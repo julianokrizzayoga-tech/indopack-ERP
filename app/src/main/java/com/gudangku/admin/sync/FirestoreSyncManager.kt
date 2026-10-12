@@ -94,6 +94,16 @@ object FirestoreSyncManager {
                         isApplyingRemoteChanges = true
                         for (doc in snapshot.documentChanges) {
                             val data = doc.document.data
+                            if (doc.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) {
+                                // Hanya draft yang boleh dihapus; invoice lain tidak pernah dihapus dari cloud
+                                database.invoiceDao().getInvoiceById(doc.document.id)
+                                    ?.takeIf { it.statusApproval == "Draft" }
+                                    ?.let {
+                                        database.invoiceItemDao().deleteItemsByInvoice(it.id)
+                                        database.invoiceDao().deleteInvoice(it)
+                                    }
+                                continue
+                            }
                             val entity = InvoiceEntity(
                                 id = doc.document.id,
                                 nomorInvoice = data["nomorInvoice"] as? String ?: "",
@@ -151,7 +161,7 @@ object FirestoreSyncManager {
                                 pairedKodeBarang = data["pairedKodeBarang"] as? String,
                                 itemType = data["itemType"] as? String ?: "BODY"
                             )
-                            database.invoiceItemDao().insertItems(listOf(entity))
+                            database.invoiceItemDao().insertItems(listOf(entity.withModalFrom(data, database.invoiceItemDao().getItemById(entity.id))))
                         }
                     } catch (e: Exception) {
                         Log.e(TAG, "Error sync invoice_items: ${e.message}")
@@ -246,6 +256,7 @@ object FirestoreSyncManager {
                                 statusApproval = data["statusApproval"] as? String ?: "Disetujui",
                                 alasanPenolakan = data["alasanPenolakan"] as? String,
                                 referensiTransaksi = data["referensiTransaksi"] as? String,
+                                hutangPiutangId = data["hutangPiutangId"] as? String,
                                 createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                             )
                             database.cashflowTransactionDao().insertTransaction(entity)
@@ -497,6 +508,20 @@ object FirestoreSyncManager {
         }
     }
 
+    /** Snapshot modal (HPP) per item; dokumen lama tanpa field ini mempertahankan nilai lokal. */
+    private fun InvoiceItemEntity.withModalFrom(data: Map<String, Any?>, local: InvoiceItemEntity?): InvoiceItemEntity {
+        fun num(key: String, fallback: Double) = (data[key] as? Number)?.toDouble() ?: fallback
+        return copy(
+            modalCup = num("modalCup", local?.modalCup ?: modalCup),
+            modalTutup = num("modalTutup", local?.modalTutup ?: modalTutup),
+            modalSablon = num("modalSablon", local?.modalSablon ?: modalSablon),
+            feeMarketing = num("feeMarketing", local?.feeMarketing ?: feeMarketing),
+            ongkirKirim = num("ongkirKirim", local?.ongkirKirim ?: ongkirKirim),
+            diskonItem = num("diskonItem", local?.diskonItem ?: diskonItem),
+            totalModalPerPcs = num("totalModalPerPcs", local?.totalModalPerPcs ?: totalModalPerPcs)
+        )
+    }
+
     /** Field tempo/piutang; dokumen lama di cloud belum punya field ini, jadi nilai lokal dipertahankan. */
     private fun InvoiceEntity.withPaymentFieldsFrom(data: Map<String, Any?>, local: InvoiceEntity?): InvoiceEntity = copy(
         paymentTerms = data["paymentTerms"] as? String ?: local?.paymentTerms ?: paymentTerms,
@@ -560,7 +585,14 @@ object FirestoreSyncManager {
                 "warnaTutup" to item.warnaTutup,
                 "qtyTutup" to item.qtyTutup,
                 "pairedKodeBarang" to item.pairedKodeBarang,
-                "itemType" to item.itemType
+                "itemType" to item.itemType,
+                "modalCup" to item.modalCup,
+                "modalTutup" to item.modalTutup,
+                "modalSablon" to item.modalSablon,
+                "feeMarketing" to item.feeMarketing,
+                "ongkirKirim" to item.ongkirKirim,
+                "diskonItem" to item.diskonItem,
+                "totalModalPerPcs" to item.totalModalPerPcs
             )
             firestore.collection("invoice_items").document(item.id)
                 .set(map, SetOptions.merge()).await()
@@ -630,6 +662,7 @@ object FirestoreSyncManager {
                 "statusApproval" to tx.statusApproval,
                 "alasanPenolakan" to tx.alasanPenolakan,
                 "referensiTransaksi" to tx.referensiTransaksi,
+                "hutangPiutangId" to tx.hutangPiutangId,
                 "createdAt" to tx.createdAt
             )
             firestore.collection("cashflow_transactions").document(tx.id)
@@ -663,6 +696,17 @@ object FirestoreSyncManager {
             firestore.collection("products").document(kodeBarang).delete().await()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to delete product from cloud: ${e.message}")
+        }
+    }
+
+    suspend fun deleteInvoiceFromCloud(invoiceId: String) {
+        try {
+            // Item dihapus dulu: item yatim akan gagal FK saat listener device lain memprosesnya
+            val items = firestore.collection("invoice_items").whereEqualTo("invoiceId", invoiceId).get().await()
+            for (doc in items.documents) doc.reference.delete().await()
+            firestore.collection("invoices").document(invoiceId).delete().await()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to delete invoice from cloud: ${e.message}")
         }
     }
 
@@ -1069,6 +1113,7 @@ object FirestoreSyncManager {
                         statusApproval = data["statusApproval"] as? String ?: "Disetujui",
                         alasanPenolakan = data["alasanPenolakan"] as? String,
                         referensiTransaksi = data["referensiTransaksi"] as? String,
+                        hutangPiutangId = data["hutangPiutangId"] as? String,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
                     database.cashflowTransactionDao().insertTransaction(entity)

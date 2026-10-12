@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gudangku.admin.data.local.entities.CashflowTransactionEntity
+import com.gudangku.admin.data.local.entities.HutangPiutangEntity
 import com.gudangku.admin.ui.theme.*
 import com.gudangku.admin.utils.Formatters
 import java.util.Calendar
@@ -56,6 +57,7 @@ fun CashflowMainDashboardSection(
     val textSecondary = if (isDark) TextSecondary else TextSecondaryLight
 
     val allHutangPiutang by viewModel.allHutangPiutang.collectAsState()
+    var pelunasanItem by remember { mutableStateOf<HutangPiutangEntity?>(null) }
 
     val totalAR = remember(allHutangPiutang) {
         allHutangPiutang.filter { it.tipe.equals("PIUTANG", ignoreCase = true) && it.status.equals("Belum Lunas", ignoreCase = true) }.sumOf { it.nominal }
@@ -664,7 +666,7 @@ fun CashflowMainDashboardSection(
                                     }
 
                                     Button(
-                                        onClick = { viewModel.toggleHutangPiutangStatus(topOverdueClient.id, true) },
+                                        onClick = { pelunasanItem = topOverdueClient },
                                         modifier = Modifier.weight(1f).height(38.dp),
                                         shape = RoundedCornerShape(10.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
@@ -835,5 +837,14 @@ fun CashflowMainDashboardSection(
                 }
             }
         }
+    }
+    pelunasanItem?.let { target ->
+        PelunasanDialog(
+            item = target,
+            onDismiss = { pelunasanItem = null },
+            onSave = { jumlah, rekening ->
+                viewModel.recordPelunasan(target, jumlah, rekening) { pelunasanItem = null }
+            }
+        )
     }
 }

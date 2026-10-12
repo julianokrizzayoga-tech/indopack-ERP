@@ -417,6 +417,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
         buktiDpUri: String? = null,
         catatKeCashflow: Boolean = false,
         rekeningSumber: String = "BCA",
+        asDraft: Boolean = false,
         onSuccess: (String) -> Unit
     ) {
         val cust = _selectedCustomer.value
@@ -499,13 +500,17 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
                     )
                 }
 
-                repository.createInvoiceAtomic(
-                    invoiceEntity,
-                    itemEntities,
-                    buktiDpPath = effectiveProof,
-                    catatKeCashflow = catatKeCashflow,
-                    rekeningSumber = rekeningSumber
-                )
+                if (asDraft) {
+                    repository.saveDraftInvoice(invoiceEntity, itemEntities)
+                } else {
+                    repository.createInvoiceAtomic(
+                        invoiceEntity,
+                        itemEntities,
+                        buktiDpPath = effectiveProof,
+                        catatKeCashflow = catatKeCashflow,
+                        rekeningSumber = rekeningSumber
+                    )
+                }
 
                 _isSaving.value = false
                 onSuccess(invoiceId)
@@ -550,7 +555,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 if (!buktiPath.isNullOrBlank()) {
-                    repository.recordInvoicePaymentWithProof(invoiceId, amount, tanggal, metode, buktiPath, "BCA", catatan)
+                    repository.recordInvoicePaymentWithProof(invoiceId, amount, tanggal, metode, buktiPath, repository.sumberDanaFromMetode(metode), catatan)
                 } else {
                     repository.recordPayment(invoiceId, amount, tanggal, metode, catatan)
                 }
@@ -558,6 +563,31 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
                 onSuccess()
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Gagal mencatat pembayaran"
+            }
+        }
+    }
+
+    /** Draft -> pesanan berjalan: stok, produksi, surat jalan, dan DP (jika sudah diterima) diproses saat ini. */
+    fun confirmDraft(invoiceId: String, dpDiterima: Boolean, rekening: String, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                repository.confirmDraftInvoice(invoiceId, dpDiterima, rekening)
+                loadInvoiceDetails(invoiceId)
+                onSuccess()
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Gagal mengonfirmasi pesanan"
+            }
+        }
+    }
+
+    fun deleteDraft(invoiceId: String, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                repository.deleteDraftInvoice(invoiceId)
+                _currentInvoiceDetails.value = null
+                onSuccess()
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Gagal menghapus draft"
             }
         }
     }

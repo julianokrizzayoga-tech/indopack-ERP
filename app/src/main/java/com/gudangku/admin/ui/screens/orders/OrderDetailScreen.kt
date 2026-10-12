@@ -92,6 +92,7 @@ fun OrderDetailScreen(
     var showDeleteInvoiceDialog by remember { mutableStateOf(false) }
     var showCancelOrderDialog by remember { mutableStateOf(false) }
     var showMarkCompletedDialog by remember { mutableStateOf(false) }
+    var showConfirmDraftDialog by remember { mutableStateOf(false) }
     var selectedProofUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(invoiceId) {
@@ -370,6 +371,81 @@ fun OrderDetailScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                // 1.2 DRAFT: belum ada efek apa pun sampai dikonfirmasi
+                if (inv.statusApproval == "Draft") {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = subCardBg),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Draft pesanan", fontWeight = FontWeight.Bold, color = textPrimary)
+                                Text(
+                                    "Stok belum dipotong, jadwal produksi dan surat jalan belum dibuat. Konfirmasi kalau pesanan sudah pasti.",
+                                    fontSize = 12.sp,
+                                    color = textSecondary
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            if (inv.downPayment > 0.0) showConfirmDraftDialog = true
+                                            else viewModel.confirmDraft(inv.id, dpDiterima = false, rekening = "BCA") {
+                                                Toast.makeText(context, "Pesanan dikonfirmasi.", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Konfirmasi Pesanan") }
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.deleteDraft(inv.id) {
+                                                Toast.makeText(context, "Draft dihapus.", Toast.LENGTH_SHORT).show()
+                                                navController.popBackStack()
+                                            }
+                                        }
+                                    ) { Text("Hapus Draft") }
+                                }
+                            }
+                        }
+                        if (showConfirmDraftDialog) {
+                            var dpDiterima by remember { mutableStateOf(true) }
+                            var rekening by remember { mutableStateOf("BCA") }
+                            AlertDialog(
+                                onDismissRequest = { showConfirmDraftDialog = false },
+                                title = { Text("Konfirmasi pesanan", fontWeight = FontWeight.Bold) },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text("Pesanan ini punya DP ${Formatters.formatRupiah(inv.downPayment)}.", fontSize = 13.sp)
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(checked = dpDiterima, onCheckedChange = { dpDiterima = it })
+                                            Text("DP sudah diterima", fontSize = 13.sp)
+                                        }
+                                        if (dpDiterima) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                com.gudangku.admin.ui.screens.cashflow.REKENING_LIST.forEach { rek ->
+                                                    FilterChip(selected = rekening == rek, onClick = { rekening = rek }, label = { Text(rek, fontSize = 11.sp) })
+                                                }
+                                            }
+                                        } else {
+                                            Text("DP dicatat nanti lewat Catat Pembayaran.", fontSize = 12.sp, color = textSecondary)
+                                        }
+                                    }
+                                },
+                                confirmButton = {
+                                    Button(onClick = {
+                                        showConfirmDraftDialog = false
+                                        viewModel.confirmDraft(inv.id, dpDiterima, rekening) {
+                                            Toast.makeText(context, "Pesanan dikonfirmasi.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }) { Text("Konfirmasi") }
+                                },
+                                dismissButton = { TextButton(onClick = { showConfirmDraftDialog = false }) { Text("Kembali") } }
+                            )
                         }
                     }
                 }
@@ -1081,7 +1157,9 @@ fun OrderDetailScreen(
                             if (d.remainingBalance > 0) {
                                 Button(
                                     onClick = {
-                                        if (inv.statusApproval.equals("Menunggu Persetujuan", ignoreCase = true)) {
+                                        if (inv.statusApproval == "Draft") {
+                                            Toast.makeText(context, "Pesanan masih Draft. Tekan Konfirmasi Pesanan dulu.", Toast.LENGTH_LONG).show()
+                                        } else if (inv.statusApproval.equals("Menunggu Persetujuan", ignoreCase = true)) {
                                             Toast.makeText(context, "Invoice belum disetujui owner! Tunggu persetujuan di tab Keuangan > Approval sebelum mencatat pembayaran/kas masuk.", Toast.LENGTH_LONG).show()
                                         } else {
                                             showPaymentDialog = true

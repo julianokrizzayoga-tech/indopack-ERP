@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gudangku.admin.ui.theme.*
+import com.gudangku.admin.data.repository.KATEGORI_TRANSFER_INTERNAL
 import com.gudangku.admin.utils.Formatters
 
 data class BankTransferCategory(val name: String, val icon: ImageVector)
@@ -55,7 +56,9 @@ fun BankTransferDialog(
     var namaPemilik by remember { mutableStateOf("") }
     var noRekening by remember { mutableStateOf("") }
     var noReferensi by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("Pelunasan Invoice") }
+    var selectedCategory by remember { mutableStateOf("Operasional Pabrik") }
+    var tujuanRekening by remember { mutableStateOf("Mandiri") }
+    val isInternal = selectedCategory == KATEGORI_TRANSFER_INTERNAL
     var catatan by remember { mutableStateOf("") }
     var buktiPath by remember { mutableStateOf<String?>(null) }
 
@@ -79,10 +82,11 @@ fun BankTransferDialog(
     }
 
     val transferCategories = listOf(
-        BankTransferCategory("Pelunasan Invoice Kafe", Icons.Default.ReceiptLong),
-        BankTransferCategory("DP Order Kemasan", Icons.Default.Payments),
-        BankTransferCategory("Bayar Supplier Bahan", Icons.Default.Inventory),
-        BankTransferCategory("Operasional Pabrik", Icons.Default.PrecisionManufacturing)
+        // Uang customer & supplier tidak dicatat di sini: lewat pesanan / Utang-Piutang agar tagihannya ikut berkurang
+        BankTransferCategory(KATEGORI_TRANSFER_INTERNAL, Icons.Default.SwapHoriz),
+        BankTransferCategory("Operasional Pabrik", Icons.Default.PrecisionManufacturing),
+        BankTransferCategory("Pendapatan Lain", Icons.Default.Payments),
+        BankTransferCategory("Biaya Admin Bank", Icons.Default.AccountBalance)
     )
 
     ModalBottomSheet(
@@ -412,6 +416,22 @@ fun BankTransferDialog(
                         }
                     }
 
+                    if (isInternal) {
+                        Text("Pindah dari $selectedBank ke", fontSize = 11.sp, color = textSecondary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            REKENING_LIST.filter { it != selectedBank }.forEach { rek ->
+                                FilterChip(selected = tujuanRekening == rek, onClick = { tujuanRekening = rek }, label = { Text(rek, fontSize = 11.sp) })
+                            }
+                        }
+                        Text("Saldo per rekening berubah, total kas dan laba tidak.", fontSize = 11.sp, color = textSecondary)
+                    } else {
+                        Text(
+                            "Uang dari customer dicatat di halaman pesanan, dan pembayaran ke supplier di Utang/Piutang, supaya tagihannya ikut berkurang.",
+                            fontSize = 11.sp,
+                            color = textSecondary
+                        )
+                    }
+
                     OutlinedTextField(
                         value = catatan,
                         onValueChange = { catatan = it },
@@ -490,6 +510,10 @@ fun BankTransferDialog(
                             return@Button
                         }
 
+                        if (isInternal) {
+                            viewModel.recordInternalTransfer(selectedBank, tujuanRekening, nom, catatan) { onSuccess() }
+                            return@Button
+                        }
                         val fullKet = "$selectedCategory: $catatan (Ref: $noReferensi • a.n $namaPemilik • Rek: $noRekening)"
                         viewModel.saveCashTransaction(
                             nominal = nom,

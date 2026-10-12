@@ -30,14 +30,6 @@ data class InvoiceWithDetails(
     val paymentStatus: String
 )
 
-data class CashflowReport(
-    val saldoAwal: Double,
-    val totalKasMasuk: Double,
-    val totalKasKeluar: Double,
-    val breakdownKeluar: Map<String, Double>,
-    val saldoAkhir: Double
-)
-
 data class DashboardMetrics(
     val totalOmset: Double,
     val omsetLunas: Double,
@@ -63,6 +55,8 @@ data class DashboardMetrics(
     val cupInvoicesBelumLunas: Int = 0,
     val hpInvoicesBelumLunas: Int = 0
 )
+
+const val KATEGORI_TRANSFER_INTERNAL = "Transfer Internal"
 
 class IndopackRepository(private val db: AppDatabase) {
 
@@ -690,23 +684,100 @@ class IndopackRepository(private val db: AppDatabase) {
         catatKeCashflow: Boolean = false,
         rekeningSumber: String = "BCA"
     ) = withContext(Dispatchers.IO) {
+        validateMoq(items)
         db.withTransaction {
-            // Validasi MOQ >= 1000
-            for (it in items) {
-                if (it.qty < 1000) {
-                    throw IllegalArgumentException("Barang ${it.kodeBarang} memiliki qty ${it.qty}. Minimum order quantity (MOQ) adalah 1000 PCS!")
-                }
-            }
+            confirmInvoiceInTransaction(invoice, items, buktiDpPath, catatKeCashflow, rekeningSumber)
+        }
+        syncInvoiceAndItems(invoice.id, items)
+    }
 
+    private fun validateMoq(items: List<InvoiceItemEntity>) {
+        require(items.isNotEmpty()) { "Pilih minimal 1 barang untuk pesanan ini!" }
+        for (it in items) {
+            if (it.qty < 1000) {
+                throw IllegalArgumentException("Barang ${it.kodeBarang} memiliki qty ${it.qty}. Minimum order quantity (MOQ) adalah 1000 PCS!")
+            }
+        }
+    }
+
+    /** Simpan pesanan sebagai Draft: tidak memotong stok, tidak membuat produksi/surat jalan/pembayaran. */
+    suspend fun saveDraftInvoice(invoice: InvoiceEntity, items: List<InvoiceItemEntity>) = withContext(Dispatchers.IO) {
+        validateMoq(items)
+        db.withTransaction {
+            invoiceDao.insertInvoice(
+                invoice.copy(statusApproval = "Draft", statusPesanan = "Draft", remainingAmount = invoice.totalAkhir)
+            )
+            invoiceItemDao.insertItems(items)
+            logActivity(
+                tipe = "INVOICE",
+                judul = "Draft Pesanan: ${invoice.nomorInvoice}",
+                deskripsi = "Total ${Formatters.formatRupiah(invoice.totalAkhir)} • belum memotong stok",
+                refId = invoice.id
+            )
+        }
+        syncInvoiceAndItems(invoice.id, items)
+    }
+
+    /** Konfirmasi draft: menjalankan semua efek pesanan (approval, stok, DP, produksi, surat jalan). */
+    suspend fun confirmDraftInvoice(
+        invoiceId: String,
+        dpDiterima: Boolean,
+        rekeningSumber: String = "BCA",
+        buktiDpPath: String? = null
+    ) = withContext(Dispatchers.IO) {
+        var items: List<InvoiceItemEntity> = emptyList()
+        db.withTransaction {
+            val inv = invoiceDao.getInvoiceById(invoiceId) ?: throw IllegalArgumentException("Pesanan tidak ditemukan")
+            if (inv.statusApproval != "Draft") throw IllegalStateException("Pesanan ${inv.nomorInvoice} sudah dikonfirmasi.")
+            items = invoiceItemDao.getItemsForInvoice(invoiceId)
+            validateMoq(items)
+            confirmInvoiceInTransaction(inv.copy(statusPesanan = "Diproses"), items, buktiDpPath, dpDiterima, rekeningSumber)
+        }
+        syncInvoiceAndItems(invoiceId, items)
+    }
+
+    suspend fun deleteDraftInvoice(invoiceId: String) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val inv = invoiceDao.getInvoiceById(invoiceId) ?: return@withTransaction
+            if (inv.statusApproval != "Draft") throw IllegalStateException("Hanya pesanan Draft yang boleh dihapus. Gunakan Batalkan Pesanan.")
+            invoiceItemDao.deleteItemsByInvoice(invoiceId)
+            invoiceDao.deleteInvoice(inv)
+            logActivity(tipe = "INVOICE", judul = "Draft Dihapus", deskripsi = "Draft ${inv.nomorInvoice} dihapus", refId = invoiceId)
+        }
+        try { com.gudangku.admin.sync.FirestoreSyncManager.deleteInvoiceFromCloud(invoiceId) } catch (_: Exception) {}
+    }
+
+    private suspend fun syncInvoiceAndItems(invoiceId: String, items: List<InvoiceItemEntity>) {
+        try {
+            invoiceDao.getInvoiceById(invoiceId)?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncInvoice(it) }
+            // Ambil dari DB supaya snapshot modal hasil konfirmasi ikut terkirim
+            for (it in invoiceItemDao.getItemsForInvoice(invoiceId)) {
+                com.gudangku.admin.sync.FirestoreSyncManager.syncInvoiceItem(it)
+            }
+            // Termasuk tutup bundling yang stoknya ikut terpotong
+            (items.map { it.kodeBarang } + stockMovementDao.getMovementsByInvoice(invoiceId).map { it.kodeBarang })
+                .distinct().forEach { syncProductByKodeSafely(it) }
+        } catch (e: Exception) {
+            // Abaikan kesalahan koneksi offline
+        }
+    }
+
+    /** Dipanggil di dalam transaksi. catatKeCashflow = DP benar-benar sudah diterima. */
+    private suspend fun confirmInvoiceInTransaction(
+        invoice: InvoiceEntity,
+        items: List<InvoiceItemEntity>,
+        buktiDpPath: String?,
+        catatKeCashflow: Boolean,
+        rekeningSumber: String
+    ) {
+        run {
             val profile = companyProfileDao.getCompanyProfile()
             val thresholdDiskon = profile?.thresholdApprovalDiskonPersen ?: 15.0
             val approvalStatus = if (invoice.diskonPersen >= thresholdDiskon) "Menunggu Persetujuan" else "Disetujui"
-            val calculatedRemaining = if (invoice.paymentTerms == "CASH" && (invoice.downPayment >= invoice.totalAkhir || invoice.totalAkhir == 0.0)) {
-                0.0
-            } else {
-                (invoice.totalAkhir - invoice.downPayment).coerceAtLeast(0.0)
-            }
-            val initialStatusPesanan = if (calculatedRemaining <= 0.0) "Lunas" else if (invoice.downPayment > 0) "DP" else if (invoice.statusPesanan.equals("Diproses", ignoreCase = true)) "Draft" else invoice.statusPesanan
+            // DP yang belum dikonfirmasi diterima tidak dihitung sebagai pembayaran
+            val dpDiterima = if (catatKeCashflow) invoice.downPayment else 0.0
+            val calculatedRemaining = (invoice.totalAkhir - dpDiterima).coerceAtLeast(0.0)
+            val initialStatusPesanan = if (calculatedRemaining <= 0.0) "Lunas" else if (dpDiterima > 0) "DP" else "Diproses"
             val invoiceToSave = invoice.copy(
                 statusApproval = approvalStatus,
                 remainingAmount = calculatedRemaining,
@@ -751,8 +822,8 @@ class IndopackRepository(private val db: AppDatabase) {
                 // 1. Kurangi stok (Boleh Minus) & Konsumsi Batch FIFO & Catat Stock Movement KELUAR
                 deductStockForInvoice(invoice, items)
 
-                // 2. Jika ada Down Payment, catat Payment & Cashflow (hanya jika catatKeCashflow = true)
-                if (invoice.downPayment > 0) {
+                // 2. Jika DP sudah diterima, catat Payment & Cashflow
+                if (invoice.downPayment > 0 && catatKeCashflow) {
                     val paymentMethodStr = if (rekeningSumber.contains("Tunai", ignoreCase = true)) "Kas Tunai" else "Transfer Bank $rekeningSumber"
                     val payment = PaymentEntity(
                         id = "PAY-${invoice.id}-DP",
@@ -796,7 +867,7 @@ class IndopackRepository(private val db: AppDatabase) {
                 }
             } else {
                 // Jika Menunggu Persetujuan: Simpan Payment DP (agar bukti ada), tapi TIDAK buat Cashflow transaksi!
-                if (invoice.downPayment > 0) {
+                if (invoice.downPayment > 0 && catatKeCashflow) {
                     val payment = PaymentEntity(
                         id = "PAY-${invoice.id}-DP",
                         invoiceId = invoice.id,
@@ -885,15 +956,6 @@ class IndopackRepository(private val db: AppDatabase) {
                 deskripsi = "Total: ${Formatters.formatRupiah(invoice.totalAkhir)} (DP: ${Formatters.formatRupiah(invoice.downPayment)}) - Status: $approvalStatus",
                 refId = invoice.id
             )
-        }
-        try {
-            com.gudangku.admin.sync.FirestoreSyncManager.syncInvoice(invoice)
-            for (it in items) {
-                com.gudangku.admin.sync.FirestoreSyncManager.syncInvoiceItem(it)
-                syncProductByKodeSafely(it.kodeBarang)
-            }
-        } catch (e: Exception) {
-            // Abaikan kesalahan koneksi offline
         }
     }
 
@@ -1039,8 +1101,8 @@ class IndopackRepository(private val db: AppDatabase) {
         jumlah: Double,
         tanggal: String,
         metode: String,
-        buktiPath: String,
-        sumberDana: String = "BCA",
+        buktiPath: String?,
+        sumberDana: String? = "BCA",
         catatan: String? = null
     ) = withContext(Dispatchers.IO) {
         var savedPayment: PaymentEntity? = null
@@ -1048,6 +1110,13 @@ class IndopackRepository(private val db: AppDatabase) {
         db.withTransaction {
             val inv = invoiceDao.getInvoiceById(invoiceId)
                 ?: throw IllegalArgumentException("Invoice tidak ditemukan!")
+            require(jumlah > 0.0) { "Nominal pembayaran harus lebih dari 0" }
+            if (inv.statusApproval == "Draft") {
+                throw IllegalStateException("Pesanan ${inv.nomorInvoice} masih Draft. Konfirmasi pesanan dulu sebelum mencatat pembayaran.")
+            }
+            if (inv.statusPesanan.equals("Batal", ignoreCase = true)) {
+                throw IllegalStateException("Pesanan ${inv.nomorInvoice} sudah dibatalkan.")
+            }
             if (inv.statusApproval.equals("Menunggu Persetujuan", ignoreCase = true)) {
                 throw IllegalStateException("Invoice ${inv.nomorInvoice} masih Menunggu Persetujuan Owner! Pembayaran & Cashflow tidak dapat dicatat sebelum disetujui.")
             }
@@ -1076,7 +1145,7 @@ class IndopackRepository(private val db: AppDatabase) {
                 keterangan = "Pelunasan/Pembayaran Invoice ${inv.nomorInvoice}" + (catatan?.let { " ($it)" } ?: ""),
                 buktiPath = buktiPath,
                 invoiceId = invoiceId,
-                statusApproval = "APPROVED",
+                statusApproval = "Disetujui",
                 referensiTransaksi = inv.nomorInvoice
             )
             cashflowTransactionDao.insertTransaction(cashflow)
@@ -1320,6 +1389,48 @@ class IndopackRepository(private val db: AppDatabase) {
         }
     }
 
+    /**
+     * Pindah dana antar rekening sendiri (mis. BCA -> Mandiri, setor tunai ke bank).
+     * Dicatat sebagai pasangan KELUAR/MASUK berkategori Transfer Internal sehingga saldo per rekening
+     * berubah tetapi total kas dan laba tidak.
+     */
+    suspend fun recordInternalTransfer(
+        dariRekening: String,
+        keRekening: String,
+        nominal: Double,
+        tanggal: String,
+        keterangan: String = ""
+    ) = withContext(Dispatchers.IO) {
+        require(nominal > 0.0) { "Nominal transfer harus lebih dari 0" }
+        require(dariRekening != keRekening) { "Rekening asal dan tujuan harus berbeda" }
+        val ref = "TRF-${System.currentTimeMillis()}"
+        fun leg(tipe: String, rekening: String) = CashflowTransactionEntity(
+            id = "$ref-$tipe",
+            tanggal = tanggal,
+            nominal = nominal,
+            kategori = KATEGORI_TRANSFER_INTERNAL,
+            tipe = tipe,
+            metodePembayaran = if (rekening == "Kas Tunai") "Tunai" else "Transfer Bank",
+            sumberDana = rekening.takeIf { it != "Kas Tunai" },
+            keterangan = "Pindah dana $dariRekening → $keRekening" + (keterangan.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""),
+            statusApproval = "Disetujui",
+            referensiTransaksi = ref
+        )
+        val keluar = leg("KELUAR", dariRekening)
+        val masuk = leg("MASUK", keRekening)
+        db.withTransaction {
+            cashflowTransactionDao.insertTransaction(keluar)
+            cashflowTransactionDao.insertTransaction(masuk)
+            logActivity("CASHFLOW", "Transfer Internal", "${Formatters.formatRupiah(nominal)}: $dariRekening → $keRekening", ref)
+        }
+        try {
+            com.gudangku.admin.sync.FirestoreSyncManager.syncCashflowTransaction(keluar)
+            com.gudangku.admin.sync.FirestoreSyncManager.syncCashflowTransaction(masuk)
+        } catch (e: Exception) {
+            // Abaikan kesalahan koneksi offline
+        }
+    }
+
     fun getPendingApprovalTransactionsFlow(): Flow<List<CashflowTransactionEntity>> =
         cashflowTransactionDao.getPendingApprovalTransactionsFlow()
 
@@ -1465,6 +1576,15 @@ class IndopackRepository(private val db: AppDatabase) {
             throw IllegalStateException("Transaksi kas dari invoice tidak boleh dihapus manual dari cashflow!")
         }
         cashflowTransactionDao.deleteTransaction(transaction)
+        // Pembayaran utang/piutang dihapus -> status catatannya mengikuti sisa terbaru
+        transaction.hutangPiutangId?.let { hpId ->
+            hutangPiutangDao.getHutangPiutangById(hpId)?.let { hp ->
+                val sisa = hp.nominal - cashflowTransactionDao.getPaidForHutangPiutang(hpId)
+                val updated = hp.copy(status = if (sisa <= 0.5) "Lunas" else "Belum Lunas")
+                hutangPiutangDao.updateHutangPiutang(updated)
+                try { com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(updated) } catch (_: Exception) {}
+            }
+        }
         logActivity(
             tipe = "CASHFLOW",
             judul = "Transaksi Kas Dihapus",
@@ -1490,9 +1610,79 @@ class IndopackRepository(private val db: AppDatabase) {
         )
     }
 
+    fun getHutangPiutangPaidFlow(): Flow<List<com.gudangku.admin.data.local.dao.HutangPiutangPaid>> =
+        cashflowTransactionDao.getHutangPiutangPaidFlow()
+
+    /**
+     * Bayar utang / terima piutang manual (boleh dicicil). Selalu mencatat kas:
+     * HUTANG -> kas KELUAR, PIUTANG -> kas MASUK. Status Lunas mengikuti sisa.
+     */
+    suspend fun recordHutangPiutangPayment(
+        id: String,
+        jumlah: Double,
+        tanggal: String,
+        metode: String,
+        sumberDana: String?,
+        catatan: String? = null
+    ) = withContext(Dispatchers.IO) {
+        var savedCashflow: CashflowTransactionEntity? = null
+        var savedItem: HutangPiutangEntity? = null
+        db.withTransaction {
+            val item = hutangPiutangDao.getHutangPiutangById(id)
+                ?: throw IllegalArgumentException("Catatan utang/piutang tidak ditemukan")
+            val sisa = item.nominal - cashflowTransactionDao.getPaidForHutangPiutang(id)
+            require(jumlah > 0.0) { "Nominal pembayaran harus lebih dari 0" }
+            require(jumlah <= sisa + 0.5) {
+                "Pembayaran ${Formatters.formatRupiah(jumlah)} melebihi sisa ${Formatters.formatRupiah(sisa)}"
+            }
+            val isHutang = item.tipe == "HUTANG"
+            val cashflow = CashflowTransactionEntity(
+                id = "CSH-${System.currentTimeMillis()}-${(100..999).random()}",
+                tanggal = tanggal,
+                nominal = jumlah,
+                kategori = if (isHutang) "Pembayaran Supplier" else "Pelunasan Piutang",
+                tipe = if (isHutang) "KELUAR" else "MASUK",
+                metodePembayaran = metode,
+                sumberDana = sumberDana,
+                keterangan = (if (isHutang) "Bayar utang ke " else "Terima piutang dari ") + item.pihak +
+                    (catatan?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""),
+                statusApproval = "Disetujui",
+                referensiTransaksi = item.keterangan.take(120),
+                hutangPiutangId = id
+            )
+            cashflowTransactionDao.insertTransaction(cashflow)
+            savedCashflow = cashflow
+
+            val newStatus = if (sisa - jumlah <= 0.5) "Lunas" else "Belum Lunas"
+            val updated = item.copy(status = newStatus)
+            hutangPiutangDao.updateHutangPiutang(updated)
+            savedItem = updated
+
+            logActivity(
+                tipe = "CASHFLOW",
+                judul = if (isHutang) "Pembayaran Utang" else "Penerimaan Piutang",
+                deskripsi = "${item.pihak}: ${Formatters.formatRupiah(jumlah)} via $metode • Sisa ${Formatters.formatRupiah((sisa - jumlah).coerceAtLeast(0.0))}",
+                refId = id
+            )
+        }
+        try {
+            savedCashflow?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncCashflowTransaction(it) }
+            savedItem?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(it) }
+        } catch (e: Exception) {
+            // Abaikan kesalahan koneksi offline
+        }
+    }
+
+    /** Hanya untuk membuka kembali catatan tanpa pembayaran; pelunasan wajib lewat recordHutangPiutangPayment. */
     suspend fun setHutangPiutangLunas(id: String, isLunas: Boolean) = withContext(Dispatchers.IO) {
         val item = hutangPiutangDao.getHutangPiutangById(id) ?: return@withContext
-        val updated = item.copy(status = if (isLunas) "Lunas" else "Belum Lunas")
+        if (isLunas) {
+            throw IllegalStateException("Catat pembayarannya agar kas ikut tercatat, jangan hanya ditandai lunas.")
+        }
+        if (cashflowTransactionDao.getPaidForHutangPiutang(id) > 0.0) {
+            throw IllegalStateException("Sudah ada pembayaran tercatat. Hapus transaksi pembayarannya di Kas & Bank untuk membukanya kembali.")
+        }
+        val updated = item.copy(status = "Belum Lunas")
         hutangPiutangDao.updateHutangPiutang(updated)
         com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(updated)
         logActivity(
@@ -1504,6 +1694,9 @@ class IndopackRepository(private val db: AppDatabase) {
     }
 
     suspend fun deleteHutangPiutang(id: String) = withContext(Dispatchers.IO) {
+        if (cashflowTransactionDao.getPaidForHutangPiutang(id) > 0.0) {
+            throw IllegalStateException("Catatan ini sudah punya pembayaran di Kas & Bank, jadi tidak bisa dihapus.")
+        }
         val item = hutangPiutangDao.getHutangPiutangById(id)
         hutangPiutangDao.deleteHutangPiutangById(id)
         com.gudangku.admin.sync.FirestoreSyncManager.deleteHutangPiutangFromCloud(id)
@@ -1886,7 +2079,10 @@ class IndopackRepository(private val db: AppDatabase) {
     // ----------------------------------------------------
     suspend fun getDashboardMetrics(): DashboardMetrics = withContext(Dispatchers.IO) {
         val allInvoices = invoiceDao.getAllInvoices()
-        val invoices = allInvoices.filter { it.statusApproval != "Menunggu Persetujuan" && it.statusApproval != "Ditolak" }
+        val invoices = allInvoices.filter {
+            it.statusApproval != "Menunggu Persetujuan" && it.statusApproval != "Ditolak" && it.statusApproval != "Draft" &&
+                !it.statusPesanan.equals("Batal", ignoreCase = true)
+        }
         val allPayments = paymentDao.getAllPayments()
         val allCustomers = customerDao.getAllCustomers()
         val allItems = invoiceItemDao.getAllItems().filter { item -> invoices.any { it.id == item.invoiceId } }
@@ -1920,7 +2116,8 @@ class IndopackRepository(private val db: AppDatabase) {
         // 7 Metrik Keuangan
         val totalUangMasukInvoice = totalOmset
         val totalDPRealMasuk = allTransactions.filter { it.tipe == "MASUK" && !it.invoiceId.isNullOrBlank() }.sumOf { it.nominal }
-        val totalUangKeluar = allTransactions.filter { it.tipe == "KELUAR" }.sumOf { it.nominal }
+        // Pindah dana antar rekening sendiri bukan pengeluaran
+        val totalUangKeluar = allTransactions.filter { it.tipe == "KELUAR" && it.kategori != KATEGORI_TRANSFER_INTERNAL }.sumOf { it.nominal }
         val labaCashBasis = totalDPRealMasuk - totalUangKeluar
 
         val piutangManual = allHutangPiutang.filter { it.tipe == "PIUTANG" && it.status == "Belum Lunas" }.sumOf { it.nominal }
@@ -1933,7 +2130,8 @@ class IndopackRepository(private val db: AppDatabase) {
         // Laba Accrual (Harga Jual - Harga Beli)
         val prodMap = allProducts.associateBy { it.kodeBarang }
         val totalProfitAccrual = allItems.sumOf { item ->
-            val hpp = prodMap[item.kodeBarang]?.hargaBeli ?: 0.0
+            // Modal yang dibekukan saat pesanan dikonfirmasi; harga beli hari ini hanya untuk data lama
+            val hpp = item.totalModalPerPcs.takeIf { it > 0.0 } ?: prodMap[item.kodeBarang]?.hargaBeli ?: 0.0
             (item.hargaSatuan - hpp) * item.qty
         }
 
@@ -2263,30 +2461,6 @@ class IndopackRepository(private val db: AppDatabase) {
         expenseDao.insertExpense(expense)
     }
 
-    suspend fun calculateCashflow(startDate: String, endDate: String): CashflowReport = withContext(Dispatchers.IO) {
-        val modalAwal = initialBalanceDao.getInitialBalance()?.jumlah ?: 0.0
-        val paymentsInRange = paymentDao.getPaymentsInRange(startDate, endDate)
-        val totalMasuk = paymentsInRange.sumOf { it.jumlah }
-
-        val expensesInRange = expenseDao.getExpensesInRange(startDate, endDate)
-        val totalKeluar = expensesInRange.sumOf { it.jumlah }
-
-        val breakdown = expensesInRange.groupBy { it.kategori }
-            .mapValues { entry -> entry.value.sumOf { it.jumlah } }
-
-        val saldoAkhir = modalAwal + totalMasuk - totalKeluar
-        CashflowReport(modalAwal, totalMasuk, totalKeluar, breakdown, saldoAkhir)
-    }
-
-    suspend fun getCurrentCashBalance(): Double = withContext(Dispatchers.IO) {
-        val modalAwal = initialBalanceDao.getInitialBalance()?.jumlah ?: 0.0
-        val allPayments = paymentDao.getAllPayments()
-        val totalMasuk = allPayments.sumOf { it.jumlah }
-        val allExpenses = expenseDao.getAllExpenses()
-        val totalKeluar = allExpenses.sumOf { it.jumlah }
-        modalAwal + totalMasuk - totalKeluar
-    }
-
     suspend fun getCustomerInvoices(customerId: String): List<InvoiceEntity> = withContext(Dispatchers.IO) {
         invoiceDao.getInvoicesByCustomerId(customerId)
     }
@@ -2303,41 +2477,27 @@ class IndopackRepository(private val db: AppDatabase) {
         invoiceDao.updateDeadline(invoiceId, deadlineTanggal)
     }
 
+    /** Pembayaran tanpa foto bukti: jalur yang sama dengan recordInvoicePaymentWithProof. */
     suspend fun recordPayment(
         invoiceId: String,
         jumlah: Double,
         tanggal: String,
         metode: String,
         catatan: String?
-    ) = withContext(Dispatchers.IO) {
-        val inv = invoiceDao.getInvoiceById(invoiceId)
-        if (inv?.statusApproval.equals("Menunggu Persetujuan", ignoreCase = true)) {
-            throw IllegalStateException("Invoice masih Menunggu Persetujuan Owner!")
-        }
-        val payment = PaymentEntity(
-            id = "PAY-${System.currentTimeMillis()}-${(100..999).random()}",
-            invoiceId = invoiceId,
-            tanggal = tanggal,
-            jumlah = jumlah,
-            metode = metode,
-            catatan = catatan
-        )
-        paymentDao.insertPayment(payment)
+    ) = recordInvoicePaymentWithProof(
+        invoiceId = invoiceId,
+        jumlah = jumlah,
+        tanggal = tanggal.ifEmpty { Formatters.getCurrentDateStr() },
+        metode = metode,
+        buktiPath = null,
+        sumberDana = sumberDanaFromMetode(metode),
+        catatan = catatan
+    )
 
-        val cashflow = CashflowTransactionEntity(
-            id = "CSH-${System.currentTimeMillis()}-${(100..999).random()}",
-            tanggal = tanggal.ifEmpty { Formatters.getCurrentDateStr() },
-            nominal = jumlah,
-            kategori = "Penjualan",
-            tipe = "MASUK",
-            metodePembayaran = metode,
-            sumberDana = if (metode.contains("Tunai", ignoreCase = true)) null else "BCA",
-            keterangan = catatan ?: "Pembayaran Invoice ${inv?.nomorInvoice ?: invoiceId}",
-            invoiceId = invoiceId,
-            statusApproval = resolveApprovalStatus(jumlah, inv?.diskonPersen ?: 0.0),
-            referensiTransaksi = inv?.nomorInvoice
-        )
-        cashflowTransactionDao.insertTransaction(cashflow)
+    /** "Transfer Bank BCA" -> "BCA", "Kas Tunai"/"Tunai" -> null (kas tunai). */
+    fun sumberDanaFromMetode(metode: String): String? = when {
+        metode.contains("Tunai", ignoreCase = true) || metode.contains("Cash", ignoreCase = true) -> null
+        else -> metode.removePrefix("Transfer Bank").trim().ifBlank { "BCA" }
     }
 
     suspend fun restockManual(

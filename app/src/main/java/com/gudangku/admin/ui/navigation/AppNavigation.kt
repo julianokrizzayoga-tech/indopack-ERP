@@ -53,8 +53,8 @@ val bottomNavItems = listOf(
     BottomNavItem(Screen.Dashboard.route, "Beranda", Icons.Default.Dashboard),
     BottomNavItem(Screen.Stock.route, "Stok", Icons.Default.Inventory2),
     BottomNavItem(Screen.Production.route, "Produksi", Icons.Default.PrecisionManufacturing),
-    BottomNavItem(Screen.Invoices.route, "Invoices", Icons.AutoMirrored.Filled.ReceiptLong),
-    BottomNavItem(Screen.Cashflow.route, "Cashflow", Icons.Default.Payments)
+    BottomNavItem(Screen.Invoices.route, "Pesanan", Icons.AutoMirrored.Filled.ReceiptLong),
+    BottomNavItem(Screen.Cashflow.route, "Kas & Bank", Icons.Default.Payments)
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -74,21 +74,21 @@ fun AppNavigation(
             com.gudangku.admin.auth.UserRole.OPERATOR -> listOf(
                 BottomNavItem(Screen.Stock.route, "Stok", Icons.Default.Inventory2),
                 BottomNavItem(Screen.Production.route, "Produksi", Icons.Default.PrecisionManufacturing),
-                BottomNavItem(Screen.Invoices.route, "Invoices", Icons.AutoMirrored.Filled.ReceiptLong)
+                BottomNavItem(Screen.Invoices.route, "Pesanan", Icons.AutoMirrored.Filled.ReceiptLong)
             )
             com.gudangku.admin.auth.UserRole.AKUNTAN -> listOf(
                 BottomNavItem(Screen.Dashboard.route, "Beranda", Icons.Default.Dashboard),
                 BottomNavItem(Screen.Stock.route, "Stok", Icons.Default.Inventory2),
-                BottomNavItem(Screen.Cashflow.route, "Cashflow", Icons.Default.Payments),
-                BottomNavItem(Screen.Invoices.route, "Invoices", Icons.AutoMirrored.Filled.ReceiptLong),
+                BottomNavItem(Screen.Cashflow.route, "Kas & Bank", Icons.Default.Payments),
+                BottomNavItem(Screen.Invoices.route, "Pesanan", Icons.AutoMirrored.Filled.ReceiptLong),
                 BottomNavItem(Screen.SuratJalan.route, "Surat Jalan", Icons.Default.LocalShipping)
             )
             com.gudangku.admin.auth.UserRole.SUPER_ADMIN -> listOf(
                 BottomNavItem(Screen.Dashboard.route, "Beranda", Icons.Default.Dashboard),
                 BottomNavItem(Screen.Stock.route, "Stok", Icons.Default.Inventory2),
                 BottomNavItem(Screen.Production.route, "Produksi", Icons.Default.PrecisionManufacturing),
-                BottomNavItem(Screen.Invoices.route, "Invoices", Icons.AutoMirrored.Filled.ReceiptLong),
-                BottomNavItem(Screen.Cashflow.route, "Cashflow", Icons.Default.Payments)
+                BottomNavItem(Screen.Invoices.route, "Pesanan", Icons.AutoMirrored.Filled.ReceiptLong),
+                BottomNavItem(Screen.Cashflow.route, "Kas & Bank", Icons.Default.Payments)
             )
         }
     }

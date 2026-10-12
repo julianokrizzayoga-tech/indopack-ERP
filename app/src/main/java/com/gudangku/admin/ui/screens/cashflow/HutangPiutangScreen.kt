@@ -48,6 +48,7 @@ fun HutangPiutangScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var showInvoiceGenerator by remember { mutableStateOf(false) }
     var selectedInvoiceItem by remember { mutableStateOf<HutangPiutangEntity?>(null) }
+    var pelunasanItem by remember { mutableStateOf<HutangPiutangEntity?>(null) }
 
     val filtered = allList.filter {
         val matchesType = when (selectedFilter) {
@@ -78,7 +79,7 @@ fun HutangPiutangScreen(
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Hutang Piutang",
+                        text = "Utang & Piutang",
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp,
                         color = textPrimary,
@@ -277,7 +278,7 @@ fun HutangPiutangScreen(
                                             color = if (isLunas) Color(0xFFD1FAE5) else Color(0xFFFEF3C7),
                                             border = androidx.compose.foundation.BorderStroke(1.dp, if (isLunas) Color(0xFFA7F3D0) else Color(0xFFFDE68A)),
                                             modifier = Modifier.clickable {
-                                                viewModel.toggleHutangPiutangStatus(item.id, !isLunas)
+                                                if (isLunas) viewModel.toggleHutangPiutangStatus(item.id, false) else pelunasanItem = item
                                             }
                                         ) {
                                             Row(
@@ -380,7 +381,7 @@ fun HutangPiutangScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     OutlinedButton(
-                                        onClick = { viewModel.toggleHutangPiutangStatus(item.id, !isLunas) },
+                                        onClick = { if (isLunas) viewModel.toggleHutangPiutangStatus(item.id, false) else pelunasanItem = item },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                         shape = RoundedCornerShape(8.dp),
                                         border = androidx.compose.foundation.BorderStroke(1.dp, if (isLunas) Color(0xFFA7F3D0) else borderCol)
@@ -393,7 +394,7 @@ fun HutangPiutangScreen(
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = if (isLunas) "Ubah Belum Lunas" else "Tandai Lunas",
+                                            text = if (isLunas) "Ubah Belum Lunas" else "Catat Pembayaran",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (isLunas) textSecondary else Color(0xFF065F46)
@@ -680,6 +681,16 @@ fun HutangPiutangScreen(
                 }
             }
         }
+    }
+
+    pelunasanItem?.let { target ->
+        PelunasanDialog(
+            item = target,
+            onDismiss = { pelunasanItem = null },
+            onSave = { jumlah, rekening ->
+                viewModel.recordPelunasan(target, jumlah, rekening) { pelunasanItem = null }
+            }
+        )
     }
 
     if (showInvoiceGenerator) {

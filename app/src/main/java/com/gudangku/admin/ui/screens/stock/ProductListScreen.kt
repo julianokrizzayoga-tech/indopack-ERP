@@ -446,7 +446,7 @@ fun ProductListScreen(
                             ) {
                                 Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Restock", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Barang Masuk", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

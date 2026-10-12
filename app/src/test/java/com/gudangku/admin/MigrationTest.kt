@@ -1,0 +1,47 @@
+package com.gudangku.admin
+
+import android.app.Application
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.platform.app.InstrumentationRegistry
+import com.gudangku.admin.data.local.AppDatabase
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34])
+class MigrationTest {
+
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), AppDatabase::class.java)
+
+    @Test
+    fun migrate17To18KeepsDataAndRetiresFakeDraftStatus() {
+        helper.createDatabase("mig.db", 17).apply {
+            execSQL("INSERT INTO customers (id, namaCustomer, alamat, createdAt) VALUES ('C1', 'Toko A', '', 0)")
+            execSQL(
+                """INSERT INTO invoices (id, nomorInvoice, tanggal, customerId, subtotal, diskonPersen, diskonNominal, downPayment,
+                   totalAkhir, statusPesanan, statusApproval, paymentTerms, remainingAmount, isCreditLocked, createdAt)
+                   VALUES ('I1', 'INV/1', '2026-10-01', 'C1', 100, 0, 0, 0, 100, 'Draft', 'Disetujui', 'CASH', 100, 0, 0)"""
+            )
+            execSQL(
+                """INSERT INTO cashflow_transactions (id, tanggal, timestamp, nominal, kategori, tipe, metodePembayaran, keterangan, statusApproval, createdAt)
+                   VALUES ('T1', '2026-10-01', 0, 50, 'Penjualan', 'MASUK', 'Tunai', '', 'Disetujui', 0)"""
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate("mig.db", 18, true, AppDatabase.MIGRATION_17_18)
+
+        // "Draft" lama = invoice yang stoknya sudah terpotong -> kini berstatus Diproses
+        db.query("SELECT statusPesanan FROM invoices WHERE id = 'I1'").use {
+            it.moveToFirst(); assertEquals("Diproses", it.getString(0))
+        }
+        db.query("SELECT COUNT(*) FROM cashflow_transactions WHERE hutangPiutangId IS NULL").use {
+            it.moveToFirst(); assertEquals(1, it.getInt(0))
+        }
+    }
+}

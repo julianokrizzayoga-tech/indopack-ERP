@@ -48,6 +48,8 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+    // Skema Room untuk MigrationTestHelper; Robolectric hanya membaca aset varian, jadi ikut APK debug saja (bukan release)
+    sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

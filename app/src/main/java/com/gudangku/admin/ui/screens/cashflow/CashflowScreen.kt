@@ -84,9 +84,6 @@ fun CashflowScreen(
         showFullJournal = false
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.loadData()
-    }
     val displayedMutasiList = remember(filteredList, bukuKasSearchQuery) {
         if (bukuKasSearchQuery.isBlank()) filteredList
         else filteredList.filter {
@@ -249,7 +246,7 @@ fun CashflowScreen(
                                         color = textPrimary
                                     )
                                 }
-                                Text("Cashflow Hub & Keuangan Pabrik", fontSize = 11.sp, color = textSecondary)
+                                Text("Kas, bank, utang & piutang", fontSize = 11.sp, color = textSecondary)
                             }
                         }
 
@@ -1331,6 +1328,7 @@ fun HutangPiutangSection(
     var selectedFilterPill by remember { mutableStateOf("Semua") } // Semua, Overdue, Belum Lunas
     var searchQuery by remember { mutableStateOf("") }
     var showAddDialog by remember { mutableStateOf(false) }
+    var pelunasanItem by remember { mutableStateOf<HutangPiutangEntity?>(null) }
 
     val piutangList = items.filter { it.tipe.equals("PIUTANG", ignoreCase = true) }
     val hutangList = items.filter { it.tipe.equals("HUTANG", ignoreCase = true) }
@@ -1800,7 +1798,7 @@ fun HutangPiutangSection(
                         // Action Buttons: Pelunasan & WA
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { viewModel.toggleHutangPiutangStatus(item.id, !isLunas) },
+                                onClick = { if (isLunas) viewModel.toggleHutangPiutangStatus(item.id, false) else pelunasanItem = item },
                                 modifier = Modifier.weight(1f).height(36.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (isLunas) subCardBg else ApexRed,
@@ -1846,6 +1844,16 @@ fun HutangPiutangSection(
         }
     }
 
+    pelunasanItem?.let { target ->
+        PelunasanDialog(
+            item = target,
+            onDismiss = { pelunasanItem = null },
+            onSave = { jumlah, rekening ->
+                viewModel.recordPelunasan(target, jumlah, rekening) { pelunasanItem = null }
+            }
+        )
+    }
+
     if (showAddDialog) {
         AddHutangPiutangDialog(
             initialIsAR = isARMode,
@@ -1863,22 +1871,12 @@ fun HutangPiutangSection(
                     nominal = nominal,
                     tanggal = tgl,
                     jatuhTempo = jt,
+                    dpNominal = dpNominal,
+                    dpRekening = sumberRekening ?: "BCA",
                     onSuccess = {
                         Toast.makeText(context, "Berhasil mencatat tagihan!", Toast.LENGTH_SHORT).show()
                     }
                 )
-                if (dpNominal > 0) {
-                    viewModel.saveTransaction(
-                        tipe = if (isARMode) "MASUK" else "KELUAR",
-                        nominal = dpNominal,
-                        kategori = if (isARMode) "Penjualan / Invoice" else "Beli Bahan Baku",
-                        keterangan = "Uang Muka (DP) $pihak - $noFaktur",
-                        metodePembayaran = "TRANSFER",
-                        sumberDana = sumberRekening,
-                        receiptUri = lampiranUri,
-                        onSuccess = {}
-                    )
-                }
                 showAddDialog = false
             }
         )

@@ -205,7 +205,7 @@ data class InvoiceEntity(
     val deadlineTanggal: String? = null,
     val jamDibutuhkan: String? = "17:00",
     val invoicePdfPath: String? = null,
-    val statusApproval: String = "Disetujui", // Disetujui, Menunggu Persetujuan, Ditolak
+    val statusApproval: String = "Disetujui", // Draft (belum dikonfirmasi, tanpa efek), Disetujui, Menunggu Persetujuan, Ditolak
     val alasanPenolakan: String? = null,
     val desainPath: String? = null,
     val paymentTerms: String = "CASH", // CASH, DP_COD, TEMPO_7, TEMPO_14, TEMPO_30
@@ -335,7 +335,7 @@ data class InitialBalanceEntity(
 
 @Entity(
     tableName = "cashflow_transactions",
-    indices = [Index(value = ["tanggal"]), Index(value = ["invoiceId"])]
+    indices = [Index(value = ["tanggal"]), Index(value = ["invoiceId"]), Index(value = ["hutangPiutangId"])]
 )
 data class CashflowTransactionEntity(
     @PrimaryKey
@@ -353,6 +353,7 @@ data class CashflowTransactionEntity(
     val statusApproval: String = "Disetujui", // Disetujui, Menunggu Persetujuan, Ditolak
     val alasanPenolakan: String? = null,
     val referensiTransaksi: String? = null,
+    val hutangPiutangId: String? = null, // pembayaran/cicilan utang-piutang manual
     val createdAt: Long = System.currentTimeMillis()
 )
 

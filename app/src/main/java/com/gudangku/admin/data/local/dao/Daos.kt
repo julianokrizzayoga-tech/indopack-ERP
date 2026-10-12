@@ -4,6 +4,9 @@ import androidx.room.*
 import com.gudangku.admin.data.local.entities.*
 import kotlinx.coroutines.flow.Flow
 
+/** Total kas yang sudah dibayarkan/diterima untuk satu catatan utang-piutang manual. */
+data class HutangPiutangPaid(val id: String, val paid: Double)
+
 // =========================================================================
 // 1. PRODUCT & STOCK DAO
 // =========================================================================
@@ -230,6 +233,9 @@ interface InvoiceItemDao {
 
     @Query("DELETE FROM invoice_items WHERE invoiceId = :invoiceId")
     suspend fun deleteItemsByInvoice(invoiceId: String)
+
+    @Query("SELECT * FROM invoice_items WHERE id = :id LIMIT 1")
+    suspend fun getItemById(id: String): InvoiceItemEntity?
 }
 
 @Dao
@@ -321,6 +327,12 @@ interface CashflowTransactionDao {
 
     @Query("DELETE FROM cashflow_transactions WHERE invoiceId = :invoiceId")
     suspend fun deleteByInvoiceId(invoiceId: String)
+
+    @Query("SELECT IFNULL(SUM(nominal), 0) FROM cashflow_transactions WHERE hutangPiutangId = :hutangPiutangId")
+    suspend fun getPaidForHutangPiutang(hutangPiutangId: String): Double
+
+    @Query("SELECT hutangPiutangId AS id, SUM(nominal) AS paid FROM cashflow_transactions WHERE hutangPiutangId IS NOT NULL GROUP BY hutangPiutangId")
+    fun getHutangPiutangPaidFlow(): Flow<List<HutangPiutangPaid>>
 
     @Query("SELECT * FROM cashflow_transactions ORDER BY tanggal DESC, timestamp DESC")
     suspend fun getAllTransactions(): List<CashflowTransactionEntity>

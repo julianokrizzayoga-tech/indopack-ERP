@@ -3611,6 +3611,7 @@ fun CreateInvoiceScreen(
                                 viewModel.submitInvoice(
                                     status = "Draft",
                                     buktiDpUri = null,
+                                    asDraft = true,
                                     onSuccess = { invId ->
                                         navController.navigate(Screen.OrderDetail.createRoute(invId)) {
                                             popUpTo(Screen.Invoices.route)

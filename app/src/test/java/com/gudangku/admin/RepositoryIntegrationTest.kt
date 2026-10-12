@@ -69,7 +69,7 @@ class RepositoryIntegrationTest {
 
     @Test
     fun updatingInvoiceKeepsItemsPaymentsAndSuratJalan() = runBlocking {
-        repo.createInvoiceAtomic(invoice("I1", dp = 100_000.0), listOf(item("I1", 1000)))
+        repo.createInvoiceAtomic(invoice("I1", dp = 100_000.0), listOf(item("I1", 1000)), catatKeCashflow = true)
         db.invoiceDao().insertInvoice(db.invoiceDao().getInvoiceById("I1")!!.copy(catatan = "edit dari device lain"))
 
         assertEquals(1, db.invoiceItemDao().getItemsForInvoice("I1").size)
@@ -121,7 +121,7 @@ class RepositoryIntegrationTest {
 
     @Test
     fun cancelIsBlockedWhileInvoiceHasNetPayment() = runBlocking {
-        repo.createInvoiceAtomic(invoice("I1", dp = 200_000.0), listOf(item("I1", 1000)))
+        repo.createInvoiceAtomic(invoice("I1", dp = 200_000.0), listOf(item("I1", 1000)), catatKeCashflow = true)
         try {
             repo.cancelInvoice("I1")
             fail("Cancel harus ditolak selama ada pembayaran")
@@ -180,5 +180,135 @@ class RepositoryIntegrationTest {
         // dibuka lagi -> dibalik, supaya selesai ulang tidak dobel
         repo.updateProductionTaskStatus(task.id, "Proses")
         assertEquals(-2000, stock("CUP"))
+    }
+
+    // ---------------- Fase 0: uang tersambung & draft ----------------
+
+    @Test
+    fun draftHasNoSideEffectsUntilConfirmed() = runBlocking {
+        repo.saveDraftInvoice(invoice("D1"), listOf(item("D1", 1000)))
+        assertEquals(5000, stock("CUP"))
+        assertTrue(db.productionTaskDao().getActiveTasks().isEmpty())
+        assertNull(db.suratJalanDao().getSuratJalanByInvoiceId("D1"))
+        assertEquals("Draft", db.invoiceDao().getInvoiceById("D1")!!.statusApproval)
+
+        repo.confirmDraftInvoice("D1", dpDiterima = false)
+        assertEquals(4000, stock("CUP"))
+        assertNotNull(db.suratJalanDao().getSuratJalanByInvoiceId("D1"))
+        assertEquals("Disetujui", db.invoiceDao().getInvoiceById("D1")!!.statusApproval)
+
+        try {
+            repo.confirmDraftInvoice("D1", dpDiterima = false)
+            fail("Konfirmasi kedua harus ditolak")
+        } catch (e: IllegalStateException) { }
+        assertEquals(4000, stock("CUP"))
+    }
+
+    @Test
+    fun draftCanBeDeletedButConfirmedOrderCannot() = runBlocking {
+        repo.saveDraftInvoice(invoice("D1"), listOf(item("D1", 1000)))
+        repo.deleteDraftInvoice("D1")
+        assertNull(db.invoiceDao().getInvoiceById("D1"))
+
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        try {
+            repo.deleteDraftInvoice("I1")
+            fail("Pesanan yang sudah dikonfirmasi tidak boleh dihapus")
+        } catch (e: IllegalStateException) { }
+    }
+
+    @Test
+    fun unconfirmedDpIsNotCountedAsPaid() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1", dp = 300_000.0), listOf(item("I1", 1000)), catatKeCashflow = false)
+        assertTrue(db.paymentDao().getPaymentsForInvoice("I1").isEmpty())
+        assertEquals(1_000_000.0, db.invoiceDao().getInvoiceById("I1")!!.remainingAmount, 0.01)
+    }
+
+    @Test
+    fun paymentOnDiscountedInvoiceCountsAsCashImmediately() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1", diskon = 20.0), listOf(item("I1", 1000)))
+        repo.approveInvoice("I1")
+        repo.recordPayment("I1", 400_000.0, "05/10/2026", "Transfer Bank Mandiri", null)
+
+        val cash = db.cashflowTransactionDao().getAllTransactions().single { it.invoiceId == "I1" }
+        assertEquals("Disetujui", cash.statusApproval)
+        assertEquals("Mandiri", cash.sumberDana)
+        assertEquals(600_000.0, db.invoiceDao().getInvoiceById("I1")!!.remainingAmount, 0.01)
+    }
+
+    @Test
+    fun paymentOnDraftIsRejected() = runBlocking {
+        repo.saveDraftInvoice(invoice("D1"), listOf(item("D1", 1000)))
+        try {
+            repo.recordPayment("D1", 100_000.0, "05/10/2026", "Kas Tunai", null)
+            fail("Draft tidak boleh menerima pembayaran")
+        } catch (e: IllegalStateException) { }
+        assertTrue(db.cashflowTransactionDao().getAllTransactions().isEmpty())
+    }
+
+    private suspend fun hutang(id: String, nominal: Double) {
+        repo.saveHutangPiutang(HutangPiutangEntity(id = id, tipe = "HUTANG", pihak = "PT Plastik", nominal = nominal, tanggal = "2026-10-01"))
+    }
+
+    @Test
+    fun payingDebtInInstallmentsRecordsCashAndClosesIt() = runBlocking {
+        hutang("H1", 1_000_000.0)
+        repo.recordHutangPiutangPayment("H1", 400_000.0, "2026-10-02", "Transfer Bank BCA", "BCA")
+        assertEquals("Belum Lunas", db.hutangPiutangDao().getHutangPiutangById("H1")!!.status)
+        val keluar = db.cashflowTransactionDao().getAllTransactions().single()
+        assertEquals("KELUAR", keluar.tipe)
+        assertEquals("H1", keluar.hutangPiutangId)
+
+        try {
+            repo.recordHutangPiutangPayment("H1", 700_000.0, "2026-10-03", "Transfer Bank BCA", "BCA")
+            fail("Bayar melebihi sisa harus ditolak")
+        } catch (e: IllegalArgumentException) { }
+
+        repo.recordHutangPiutangPayment("H1", 600_000.0, "2026-10-03", "Kas Tunai", null)
+        assertEquals("Lunas", db.hutangPiutangDao().getHutangPiutangById("H1")!!.status)
+        assertEquals(1_000_000.0, db.cashflowTransactionDao().getPaidForHutangPiutang("H1"), 0.01)
+    }
+
+    @Test
+    fun debtCannotBeMarkedPaidOrDeletedWithoutCashTrail() = runBlocking {
+        hutang("H1", 500_000.0)
+        try {
+            repo.setHutangPiutangLunas("H1", true)
+            fail("Tandai lunas tanpa pembayaran harus ditolak")
+        } catch (e: IllegalStateException) { }
+
+        repo.recordHutangPiutangPayment("H1", 100_000.0, "2026-10-02", "Kas Tunai", null)
+        try {
+            repo.deleteHutangPiutang("H1")
+            fail("Catatan berpembayaran tidak boleh dihapus")
+        } catch (e: IllegalStateException) { }
+
+        // Menghapus transaksi pembayarannya membuka kembali sisa utang
+        repo.recordHutangPiutangPayment("H1", 400_000.0, "2026-10-03", "Kas Tunai", null)
+        assertEquals("Lunas", db.hutangPiutangDao().getHutangPiutangById("H1")!!.status)
+        repo.deleteManualCashflow(db.cashflowTransactionDao().getAllTransactions().first { it.nominal == 400_000.0 })
+        assertEquals("Belum Lunas", db.hutangPiutangDao().getHutangPiutangById("H1")!!.status)
+    }
+
+    @Test
+    fun internalTransferMovesBalanceWithoutCountingAsExpense() = runBlocking {
+        repo.recordInternalTransfer("BCA", "Mandiri", 2_000_000.0, "2026-10-05")
+        val txs = db.cashflowTransactionDao().getAllTransactions()
+        assertEquals(2, txs.size)
+        assertEquals("BCA", txs.single { it.tipe == "KELUAR" }.sumberDana)
+        assertEquals("Mandiri", txs.single { it.tipe == "MASUK" }.sumberDana)
+        assertEquals(0.0, repo.getDashboardMetrics().totalUangKeluar, 0.01)
+    }
+
+    @Test
+    fun dashboardIgnoresCancelledAndDraftOrders() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1", total = 1_000_000.0), listOf(item("I1", 1000)))
+        repo.cancelInvoice("I1")
+        repo.saveDraftInvoice(invoice("D1", total = 2_000_000.0), listOf(item("D1", 1000)))
+        repo.createInvoiceAtomic(invoice("I3", total = 3_000_000.0), listOf(item("I3", 1000)))
+
+        val m = repo.getDashboardMetrics()
+        assertEquals(3_000_000.0, m.totalOmset, 0.01)
+        assertEquals(3_000_000.0, m.totalPiutang, 0.01)
     }
 }

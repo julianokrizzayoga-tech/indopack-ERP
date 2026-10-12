@@ -7,7 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gudangku.admin.GudangKuApp
 import com.gudangku.admin.data.local.entities.*
-import com.gudangku.admin.data.repository.CashflowReport
+import com.gudangku.admin.data.repository.KATEGORI_TRANSFER_INTERNAL
 import com.gudangku.admin.utils.ExcelService
 import com.gudangku.admin.utils.Formatters
 import com.gudangku.admin.utils.OcrReceiptHelper
@@ -37,6 +37,9 @@ data class CashflowPeriodBucket(
     val keluar: Double,
     val net: Double = masuk - keluar
 )
+
+/** ID buatan untuk piutang yang berasal dari pesanan (tidak tersimpan di tabel hutang_piutang). */
+const val INVOICE_PIUTANG_PREFIX = "INV-PIUTANG-"
 
 class CashflowViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as GudangKuApp).repository
@@ -97,7 +100,8 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
         list.filter { tx ->
             val dateMatch = tx.tanggal.trim().take(10) in start..end
             val accountMatch = when (account) {
-                "Semua Akun" -> true
+                // Pindah dana antar rekening sendiri hanya relevan di tampilan per rekening
+                "Semua Akun" -> tx.kategori != KATEGORI_TRANSFER_INTERNAL
                 "Kas Tunai" -> tx.metodePembayaran.contains("Tunai", ignoreCase = true) || tx.sumberDana.isNullOrBlank()
                 "Rekening BCA" -> tx.sumberDana?.contains("BCA", ignoreCase = true) == true || tx.metodePembayaran.contains("BCA", ignoreCase = true)
                 "Rekening Mandiri" -> tx.sumberDana?.contains("Mandiri", ignoreCase = true) == true
@@ -116,12 +120,19 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
     val allHutangPiutang: StateFlow<List<HutangPiutangEntity>> = combine(
         repository.getAllHutangPiutangFlow(),
         repository.getAllInvoicesFlow(),
-        repository.getAllCustomersFlow()
-    ) { manualHpList, invoices, customers ->
+        repository.getAllCustomersFlow(),
+        repository.getAllPaymentsFlow(),
+        repository.getHutangPiutangPaidFlow()
+    ) { manualHpList, invoices, customers, payments, paidList ->
         val customerMap = customers.associateBy { it.id }
+        val paidByInvoice = payments.groupBy { it.invoiceId }.mapValues { e -> e.value.sumOf { it.jumlah } }
+        val paidByHp = paidList.associate { it.id to it.paid }
+        val dueFmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+
+        // Piutang dari pesanan: sisa = total - semua pembayaran (bukan remainingAmount yang bisa basi)
         val invoicePiutangList = invoices.filter { inv ->
             val isBatal = inv.statusPesanan.equals("Dibatalkan", ignoreCase = true) || inv.statusPesanan.equals("Batal", ignoreCase = true)
-            !isBatal && (inv.remainingAmount > 0.0 || !inv.statusPesanan.equals("Lunas", ignoreCase = true))
+            !isBatal && inv.statusApproval == "Disetujui"
         }.map { inv ->
             val cust = customerMap[inv.customerId]
             val namaCust = if (cust != null) {
@@ -129,30 +140,30 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
             } else {
                 "Customer Umum"
             }
-            val sisa = if (inv.remainingAmount > 0.0) inv.remainingAmount else (inv.totalAkhir - inv.downPayment).coerceAtLeast(0.0)
-            val statusLunas = if (sisa <= 0.0) "Lunas" else "Belum Lunas"
-
+            val sisa = (inv.totalAkhir - (paidByInvoice[inv.id] ?: 0.0)).coerceAtLeast(0.0)
             HutangPiutangEntity(
-                id = "INV-PIUTANG-${inv.id}",
+                id = "$INVOICE_PIUTANG_PREFIX${inv.id}",
                 tipe = "PIUTANG",
                 pihak = namaCust,
                 nominal = sisa,
                 tanggal = inv.tanggal,
-                jatuhTempo = inv.deadlineTanggal,
-                keterangan = "Invoice #${inv.nomorInvoice} (Sisa tagihan pesanan)",
-                status = statusLunas
+                jatuhTempo = inv.dueDate?.let { dueFmt.format(Date(it)) },
+                keterangan = "Pesanan #${inv.nomorInvoice} (sisa tagihan)",
+                status = if (sisa <= 0.5) "Lunas" else "Belum Lunas"
             )
-        }.filter { it.nominal > 0.0 }
+        }.filter { it.nominal > 0.5 }
 
-        // Gabungkan catatan manual dengan piutang invoice otomatis (hindari duplikasi)
-        val combined = manualHpList.toMutableList()
-        val existingRefs = manualHpList.map { it.keterangan }.toSet()
-        for (invPtg in invoicePiutangList) {
-            if (!existingRefs.any { it.contains(invPtg.id) || (it.contains("Invoice #") && it.contains(invPtg.keterangan)) }) {
-                combined.add(invPtg)
-            }
+        // Catatan manual: yang belum lunas ditampilkan dengan SISA-nya, supaya semua total di layar benar
+        val manualWithSisa = manualHpList.map { hp ->
+            val paid = paidByHp[hp.id] ?: 0.0
+            if (paid > 0.0 && hp.status != "Lunas") {
+                hp.copy(
+                    nominal = (hp.nominal - paid).coerceAtLeast(0.0),
+                    keterangan = "${hp.keterangan} • terbayar ${Formatters.formatRupiah(paid)} dari ${Formatters.formatRupiah(hp.nominal)}"
+                )
+            } else hp
         }
-        combined.sortedByDescending { it.tanggal }
+        (manualWithSisa + invoicePiutangList).sortedByDescending { it.tanggal }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     // 4. OCR & Form State
@@ -169,27 +180,6 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
     // Backward-compatibility properties
     val expenses = repository.getAllExpensesFlow()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    private val _currentCashBalance = MutableStateFlow(0.0)
-    val currentCashBalance: StateFlow<Double> = _currentCashBalance.asStateFlow()
-
-    private val _cashflowReport = MutableStateFlow<CashflowReport?>(null)
-    val cashflowReport: StateFlow<CashflowReport?> = _cashflowReport.asStateFlow()
-
-    init {
-        loadData()
-    }
-
-    fun loadData() {
-        viewModelScope.launch {
-            try {
-                _currentCashBalance.value = repository.getCurrentCashBalance()
-                calculatePeriodReport(_startDate.value, _endDate.value)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
 
     fun setPeriodPreset(preset: String) {
         _selectedPeriod.value = preset
@@ -227,14 +217,12 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
                 _endDate.value = end
             }
         }
-        calculatePeriodReport(_startDate.value, _endDate.value)
     }
 
     fun setCustomDateRange(start: String, end: String) {
         _selectedPeriod.value = "Kustom"
         _startDate.value = start
         _endDate.value = end
-        calculatePeriodReport(start, end)
     }
 
     fun setSelectedAccount(account: String) {
@@ -245,15 +233,6 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
         _selectedFlowType.value = flowType
     }
 
-    fun calculatePeriodReport(start: String, end: String) {
-        viewModelScope.launch {
-            try {
-                _cashflowReport.value = repository.calculateCashflow(start, end)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
 
     // Hitung Saldo Berjalan Real-time
     fun getFilteredTransactions(): List<CashflowTransactionEntity> {
@@ -266,7 +245,8 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
         return list.filter { tx ->
             val dateMatch = tx.tanggal.trim().take(10) in start..end
             val accountMatch = when (account) {
-                "Semua Akun" -> true
+                // Pindah dana antar rekening sendiri hanya relevan di tampilan per rekening
+                "Semua Akun" -> tx.kategori != KATEGORI_TRANSFER_INTERNAL
                 "Kas Tunai" -> tx.metodePembayaran.contains("Tunai", ignoreCase = true) || tx.sumberDana.isNullOrBlank()
                 "Rekening BCA" -> tx.sumberDana?.contains("BCA", ignoreCase = true) == true || tx.metodePembayaran.contains("BCA", ignoreCase = true)
                 "Rekening Mandiri" -> tx.sumberDana?.contains("Mandiri", ignoreCase = true) == true
@@ -514,7 +494,6 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
                 statusApproval = "APPROVED"
             )
             repository.recordManualCashflow(tx)
-            loadData()
             onSuccess()
         }
     }
@@ -523,7 +502,6 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 repository.deleteManualCashflow(tx)
-                loadData()
                 onSuccess()
             } catch (e: Exception) {
                 onError(e.message ?: "Gagal menghapus transaksi")
@@ -575,6 +553,8 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
         nominal: Double,
         tanggal: String,
         jatuhTempo: String?,
+        dpNominal: Double = 0.0,
+        dpRekening: String = "BCA",
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
@@ -589,21 +569,89 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
                 status = "Belum Lunas"
             )
             repository.saveHutangPiutang(item)
+            if (dpNominal > 0.0) {
+                // DP = cicilan pertama, tertaut ke catatan ini sehingga sisanya langsung berkurang
+                try {
+                    repository.recordHutangPiutangPayment(
+                        item.id, dpNominal, item.tanggal,
+                        metode = if (dpRekening.contains("Tunai", ignoreCase = true)) "Kas Tunai" else "Transfer Bank $dpRekening",
+                        sumberDana = dpRekening.takeUnless { it.contains("Tunai", ignoreCase = true) },
+                        catatan = "Uang muka"
+                    )
+                } catch (e: Exception) {
+                    notify(e.message ?: "DP gagal dicatat")
+                }
+            }
             onSuccess()
         }
     }
 
+    /** Membuka kembali catatan yang ditandai lunas tanpa pembayaran (data lama). */
     fun toggleHutangPiutangStatus(id: String, isLunas: Boolean) {
         viewModelScope.launch {
-            repository.setHutangPiutangLunas(id, isLunas)
+            try {
+                repository.setHutangPiutangLunas(id, isLunas)
+            } catch (e: Exception) {
+                notify(e.message ?: "Gagal mengubah status")
+            }
         }
     }
 
     fun deleteHutangPiutang(id: String, onSuccess: () -> Unit = {}) {
-        viewModelScope.launch {
-            repository.deleteHutangPiutang(id)
-            onSuccess()
+        if (id.startsWith(INVOICE_PIUTANG_PREFIX)) {
+            notify("Piutang ini berasal dari pesanan. Batalkan lewat halaman pesanannya.")
+            return
         }
+        viewModelScope.launch {
+            try {
+                repository.deleteHutangPiutang(id)
+                onSuccess()
+            } catch (e: Exception) {
+                notify(e.message ?: "Gagal menghapus")
+            }
+        }
+    }
+
+    /**
+     * Satu pintu pelunasan dari layar utang/piutang. Piutang pesanan dicatat sebagai pembayaran pesanan,
+     * catatan manual sebagai cicilan. Keduanya otomatis mencatat kas di rekening yang dipilih.
+     */
+    fun recordPelunasan(item: HutangPiutangEntity, jumlah: Double, rekening: String, onSuccess: () -> Unit = {}) {
+        val metode = if (rekening == "Kas Tunai") "Kas Tunai" else "Transfer Bank $rekening"
+        val sumberDana = rekening.takeIf { it != "Kas Tunai" }
+        val today = Formatters.getCurrentDateStr()
+        viewModelScope.launch {
+            try {
+                if (item.id.startsWith(INVOICE_PIUTANG_PREFIX)) {
+                    repository.recordInvoicePaymentWithProof(
+                        invoiceId = item.id.removePrefix(INVOICE_PIUTANG_PREFIX),
+                        jumlah = jumlah, tanggal = today, metode = metode, buktiPath = null, sumberDana = sumberDana
+                    )
+                } else {
+                    repository.recordHutangPiutangPayment(item.id, jumlah, today, metode, sumberDana)
+                }
+                notify("Pembayaran ${Formatters.formatRupiah(jumlah)} tercatat di $rekening")
+                onSuccess()
+            } catch (e: Exception) {
+                notify(e.message ?: "Gagal mencatat pembayaran")
+            }
+        }
+    }
+
+    fun recordInternalTransfer(dari: String, ke: String, nominal: Double, keterangan: String, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                repository.recordInternalTransfer(dari, ke, nominal, Formatters.getCurrentDateStr(), keterangan)
+                notify("Dana ${Formatters.formatRupiah(nominal)} dipindah dari $dari ke $ke")
+                onSuccess()
+            } catch (e: Exception) {
+                notify(e.message ?: "Gagal memindah dana")
+            }
+        }
+    }
+
+    private fun notify(message: String) {
+        android.widget.Toast.makeText(getApplication(), message, android.widget.Toast.LENGTH_LONG).show()
     }
 
     // Bank Reconciliation (Persistent Room DB)
@@ -690,7 +738,6 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
     fun setInitialBalance(amount: Double, date: String) {
         viewModelScope.launch {
             repository.setInitialBalance(amount, date)
-            loadData()
         }
     }
 

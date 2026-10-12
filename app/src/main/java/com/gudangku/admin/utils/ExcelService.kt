@@ -8,7 +8,6 @@ import com.gudangku.admin.data.local.entities.InvoiceItemEntity
 import com.gudangku.admin.data.local.entities.ProductEntity
 import com.gudangku.admin.data.local.entities.ProductBomEntity
 import com.gudangku.admin.data.local.entities.StockMovementEntity
-import com.gudangku.admin.data.repository.CashflowReport
 import com.gudangku.admin.data.repository.InvoiceWithDetails
 import org.apache.poi.ss.usermodel.*
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
@@ -1145,11 +1144,6 @@ object ExcelService {
     }
 
     // Backward-compatibility
-    fun exportCashflow(context: Context, report: CashflowReport, periode: String): File {
-        val dummyList = emptyList<CashflowTransactionEntity>()
-        return exportCashflowRingkas(context, dummyList, report.saldoAwal, periode)
-    }
-
     fun exportBarangKeluar(
         context: Context,
         movements: List<StockMovementEntity>,
