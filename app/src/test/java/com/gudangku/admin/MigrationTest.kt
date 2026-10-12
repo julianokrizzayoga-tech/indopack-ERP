@@ -44,4 +44,16 @@ class MigrationTest {
             it.moveToFirst(); assertEquals(1, it.getInt(0))
         }
     }
+
+    @Test
+    fun migrate18To19AddsArchiveFlagDefaultActive() {
+        helper.createDatabase("mig19.db", 18).apply {
+            execSQL("INSERT INTO products (kodeBarang, namaBarang, merk, material, bottomType, model, ukuran, warna, harga, stockQty, kategori, unit, reorderPoint, hargaBeli, hargaJual, isHargaBeliEstimasi, uomDusToPcs, updatedAt) VALUES ('CUP', 'Cup', 'I', 'PP', 'Flat', '-', '16oz', 'BENING', 0, 10, 'BODY', 'PCS', 0, 0, 0, 0, 1000, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("mig19.db", 19, true, AppDatabase.MIGRATION_18_19)
+        db.query("SELECT isArchived, stockQty FROM products WHERE kodeBarang = 'CUP'").use {
+            it.moveToFirst(); assertEquals(0, it.getInt(0)); assertEquals(10, it.getInt(1))
+        }
+    }
 }

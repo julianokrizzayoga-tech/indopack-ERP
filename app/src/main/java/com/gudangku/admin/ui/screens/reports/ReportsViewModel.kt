@@ -85,8 +85,8 @@ class ReportsViewModel(application: Application) : AndroidViewModel(application)
                     val prodMovs = movByProd[prod.kodeBarang] ?: emptyList()
                     fun qtyOf(tipe: String) = prodMovs.filter { it.tipe == tipe }.sumOf { it.qty }
                     // Pembatalan invoice & hasil produksi dicatat sebagai mutasi tersendiri, bukan dihapus
-                    val masuk = qtyOf("MASUK") + qtyOf("PRODUKSI") - qtyOf("PRODUKSI_BATAL")
-                    val keluar = qtyOf("KELUAR") - qtyOf("BATAL_INVOICE")
+                    val masuk = qtyOf("MASUK") + qtyOf("STOK_AWAL") + qtyOf("PRODUKSI") - qtyOf("PRODUKSI_BATAL") - qtyOf("RETUR_KELUAR")
+                    val keluar = qtyOf("KELUAR") - qtyOf("BATAL_INVOICE") - qtyOf("RETUR_MASUK")
                     val akhir = prod.stockQty
                     val awal = akhir - masuk + keluar
 

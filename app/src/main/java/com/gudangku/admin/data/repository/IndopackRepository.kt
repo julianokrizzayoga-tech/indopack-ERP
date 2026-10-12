@@ -135,19 +135,27 @@ class IndopackRepository(private val db: AppDatabase) {
     suspend fun saveProduct(product: ProductEntity, isNew: Boolean) = withContext(Dispatchers.IO) {
         db.withTransaction {
             if (isNew) {
+                // Kode yang sudah dipakai tidak boleh menimpa barang lain (upsert akan menimpanya diam-diam)
+                productDao.getProductByKode(product.kodeBarang)?.let { existing ->
+                    throw IllegalStateException(
+                        if (existing.isArchived) "Kode ${product.kodeBarang} dipakai barang yang diarsip (${existing.namaBarang}). Pulihkan dari kategori Barang Diarsip."
+                        else "Kode ${product.kodeBarang} sudah dipakai oleh ${existing.namaBarang}."
+                    )
+                }
                 productDao.insertProduct(product)
                 if (product.stockQty > 0) {
                     val movement = StockMovementEntity(
                         tanggal = Formatters.getCurrentDateTimeStr(),
                         kodeBarang = product.kodeBarang,
-                        tipe = "MASUK",
+                        tipe = "STOK_AWAL",
                         qty = product.stockQty,
-                        referensi = "Inisialisasi Master Barang",
+                        referensi = "Stok Awal Master Barang",
                         saldoSetelah = product.stockQty,
                         catatan = "Barang baru dibuat",
                         hargaSatuan = product.hargaBeli
                     )
                     stockMovementDao.insertMovement(movement)
+                    recordIncomingStockBatch(product.kodeBarang, product.stockQty, product.hargaBeli, "STOK AWAL")
                 }
                 logActivity(
                     tipe = "PRODUCT",
@@ -186,7 +194,8 @@ class IndopackRepository(private val db: AppDatabase) {
                         )
                     }
                 }
-                productDao.updateProduct(product)
+                // Stok hanya berubah lewat mutasi (barang masuk, opname, penjualan), bukan lewat edit master
+                productDao.updateProduct(product.copy(stockQty = oldProd?.stockQty ?: product.stockQty, isArchived = oldProd?.isArchived ?: false))
                 logActivity(
                     tipe = "PRODUCT",
                     judul = "Barang Diperbarui",
@@ -320,14 +329,38 @@ class IndopackRepository(private val db: AppDatabase) {
         }
     }
 
-    suspend fun deleteProduct(product: ProductEntity) = withContext(Dispatchers.IO) {
-        productDao.deleteProduct(product)
-        logActivity(
-            tipe = "PRODUCT",
-            judul = "Barang Dihapus",
-            deskripsi = "Kode: ${product.kodeBarang} - ${product.namaBarang}",
-            refId = product.kodeBarang
-        )
+    /**
+     * Barang yang sudah punya riwayat (mutasi stok / pesanan) diarsip, bukan dihapus, supaya riwayatnya utuh.
+     * Barang tanpa riwayat (salah input) benar-benar dihapus. Return true jika diarsip.
+     */
+    suspend fun deleteProduct(product: ProductEntity): Boolean = withContext(Dispatchers.IO) {
+        val archived = db.withTransaction {
+            val current = productDao.getProductByKode(product.kodeBarang) ?: return@withTransaction false
+            val hasHistory = stockMovementDao.countByProduct(current.kodeBarang) > 0 ||
+                invoiceItemDao.countByProduct(current.kodeBarang) > 0
+            if (!hasHistory) {
+                productDao.deleteProduct(current)
+                logActivity("PRODUCT", "Barang Dihapus", "Kode: ${current.kodeBarang} - ${current.namaBarang}", current.kodeBarang)
+                return@withTransaction false
+            }
+            if (current.stockQty != 0) {
+                throw IllegalStateException("Stok ${current.namaBarang} masih ${current.stockQty}. Nolkan dulu lewat Stok Opname sebelum diarsip.")
+            }
+            productDao.setArchived(current.kodeBarang, true)
+            logActivity("PRODUCT", "Barang Diarsip", "Kode: ${current.kodeBarang} - ${current.namaBarang} (riwayat tetap tersimpan)", current.kodeBarang)
+            true
+        }
+        if (archived) syncProductByKodeSafely(product.kodeBarang)
+        else try { com.gudangku.admin.sync.FirestoreSyncManager.deleteProductFromCloud(product.kodeBarang) } catch (_: Exception) {}
+        archived
+    }
+
+    fun getArchivedProductsFlow(): Flow<List<ProductEntity>> = productDao.getArchivedProductsFlow()
+
+    suspend fun restoreProduct(kodeBarang: String) = withContext(Dispatchers.IO) {
+        productDao.setArchived(kodeBarang, false)
+        logActivity("PRODUCT", "Barang Dipulihkan", "Kode: $kodeBarang", kodeBarang)
+        syncProductByKodeSafely(kodeBarang)
     }
 
     // Auto-generate Kode Barang
@@ -643,7 +676,7 @@ class IndopackRepository(private val db: AppDatabase) {
 
     suspend fun resolveMatchingLid(cupProduct: ProductEntity, warnaTutup: String): ProductEntity? = withContext(Dispatchers.IO) {
         if (warnaTutup.isBlank() || warnaTutup == "-") return@withContext null
-        val allProducts = productDao.getAllProducts()
+        val allProducts = productDao.getAllProducts().filterNot { it.isArchived }
         val lidProducts = allProducts.filter {
             it.kategori.equals("TUTUP", ignoreCase = true) ||
             it.kategori.equals("Tutup Lid", ignoreCase = true) ||
@@ -2533,6 +2566,7 @@ class IndopackRepository(private val db: AppDatabase) {
                     if (existing != null) {
                         val newStock = existing.stockQty + item.stockQty
                         productDao.updateStock(item.kodeBarang, newStock)
+                        val cost = item.hargaBeli.takeIf { it > 0 } ?: existing.hargaBeli
                         val movement = StockMovementEntity(
                             tanggal = Formatters.getCurrentDateTimeStr(),
                             kodeBarang = item.kodeBarang,
@@ -2540,9 +2574,11 @@ class IndopackRepository(private val db: AppDatabase) {
                             qty = item.stockQty,
                             referensi = "Import Excel: $fileName",
                             saldoSetelah = newStock,
-                            catatan = "Restock otomatis via import excel"
+                            catatan = "Restock otomatis via import excel",
+                            hargaSatuan = cost
                         )
                         stockMovementDao.insertMovement(movement)
+                        recordIncomingStockBatch(item.kodeBarang, item.stockQty, cost, "Import $fileName")
                         updatedCount++
                     } else {
                         productDao.insertProduct(item)
@@ -2553,9 +2589,11 @@ class IndopackRepository(private val db: AppDatabase) {
                             qty = item.stockQty,
                             referensi = "Import Excel: $fileName",
                             saldoSetelah = item.stockQty,
-                            catatan = "Barang baru otomatis dibuat via import excel"
+                            catatan = "Barang baru otomatis dibuat via import excel",
+                            hargaSatuan = item.hargaBeli
                         )
                         stockMovementDao.insertMovement(movement)
+                        recordIncomingStockBatch(item.kodeBarang, item.stockQty, item.hargaBeli, "Import $fileName")
                         createdCount++
                     }
                 } catch (e: Exception) {
@@ -2577,93 +2615,32 @@ class IndopackRepository(private val db: AppDatabase) {
     suspend fun saveReturBarang(retur: ReturBarangEntity, kurangiTagihanInvoice: Boolean = true) = withContext(Dispatchers.IO) {
         db.withTransaction {
             returBarangDao.insertRetur(retur)
-
             if (retur.status.equals("Selesai", ignoreCase = true)) {
-                val prod = productDao.getProductByKode(retur.kodeBarang)
-                if (prod != null) {
-                    val newStock = prod.stockQty + retur.qty
-                    productDao.updateStock(retur.kodeBarang, newStock)
-
-                    val movement = StockMovementEntity(
-                        tanggal = retur.tanggal.ifEmpty { Formatters.getCurrentDateStr() },
-                        kodeBarang = retur.kodeBarang,
-                        tipe = "MASUK",
-                        qty = retur.qty,
-                        referensi = "Retur Customer: ${retur.alasan}" + (retur.invoiceIdAsal?.let { " (Inv: $it)" } ?: ""),
-                        saldoSetelah = newStock,
-                        catatan = "Barang retur dari customer masuk kembali ke stok gudang",
-                        invoiceId = retur.invoiceIdAsal,
-                        kategoriKeluarManual = null
-                    )
-                    stockMovementDao.insertMovement(movement)
-
-                    // Jika ada invoice asal dan opsi kurangiTagihanInvoice aktif
-                    if (!retur.invoiceIdAsal.isNullOrBlank() && kurangiTagihanInvoice) {
-                        val inv = invoiceDao.getInvoiceById(retur.invoiceIdAsal)
-                        if (inv != null) {
-                            val items = invoiceItemDao.getItemsForInvoice(retur.invoiceIdAsal)
-                            val matchedItem = items.find { it.kodeBarang == retur.kodeBarang }
-                            val unitPrice = matchedItem?.hargaSatuan ?: (prod.hargaJual.takeIf { it > 0 } ?: prod.harga)
-                            val deduction = unitPrice * retur.qty
-
-                            val payments = paymentDao.getPaymentsForInvoice(retur.invoiceIdAsal)
-                            val totalPaid = payments.sumOf { it.jumlah }
-                            val currentRemaining = (inv.totalAkhir - totalPaid).coerceAtLeast(0.0)
-
-                            if (currentRemaining > 0) {
-                                val newTotal = (inv.totalAkhir - deduction).coerceAtLeast(totalPaid)
-                                val updatedInv = inv.copy(
-                                    totalAkhir = newTotal,
-                                    catatan = (inv.catatan?.let { "$it\n" } ?: "") +
-                                            "[Retur ${retur.qty} ${prod.unit} ${retur.kodeBarang} -${Formatters.formatRupiah(deduction)}]"
-                                )
-                                invoiceDao.updateInvoice(updatedInv)
-                            }
-                        }
-                    }
-                }
+                applyCustomerRetur(retur, kurangiTagihanInvoice)
             }
-
             logActivity(
                 tipe = "RETUR",
                 judul = "Retur Barang: ${retur.kodeBarang} (${retur.status})",
                 deskripsi = "Qty: ${retur.qty} pcs, Alasan: ${retur.alasan}" + (retur.invoiceIdAsal?.let { " [Inv: $it]" } ?: ""),
                 refId = retur.id
             )
-            com.gudangku.admin.sync.FirestoreSyncManager.syncReturBarang(retur)
         }
+        try { com.gudangku.admin.sync.FirestoreSyncManager.syncReturBarang(retur) } catch (_: Exception) {}
     }
 
     suspend fun updateReturStatus(returId: String, newStatus: String) = withContext(Dispatchers.IO) {
+        var updated: ReturBarangEntity? = null
         db.withTransaction {
             val existing = returBarangDao.getReturById(returId) ?: return@withTransaction
             if (existing.status == newStatus) return@withTransaction
-
-            val updated = existing.copy(status = newStatus)
-            returBarangDao.updateRetur(updated)
-            com.gudangku.admin.sync.FirestoreSyncManager.syncReturBarang(updated)
-
-            if (newStatus.equals("Selesai", ignoreCase = true) && !existing.status.equals("Selesai", ignoreCase = true)) {
-                val prod = productDao.getProductByKode(existing.kodeBarang)
-                if (prod != null) {
-                    val newStock = prod.stockQty + existing.qty
-                    productDao.updateStock(existing.kodeBarang, newStock)
-
-                    val movement = StockMovementEntity(
-                        tanggal = Formatters.getCurrentDateStr(),
-                        kodeBarang = existing.kodeBarang,
-                        tipe = "MASUK",
-                        qty = existing.qty,
-                        referensi = "Retur Customer Selesai: ${existing.alasan}" + (existing.invoiceIdAsal?.let { " (Inv: $it)" } ?: ""),
-                        saldoSetelah = newStock,
-                        catatan = "Barang retur dari customer selesai diproses dan kembali ke stok",
-                        invoiceId = existing.invoiceIdAsal,
-                        kategoriKeluarManual = null
-                    )
-                    stockMovementDao.insertMovement(movement)
-                }
+            if (existing.status.equals("Selesai", ignoreCase = true)) {
+                throw IllegalStateException("Retur sudah selesai diproses (stok dan tagihan sudah disesuaikan), jadi statusnya tidak bisa diubah.")
             }
-
+            updated = existing.copy(status = newStatus)
+            returBarangDao.updateRetur(updated!!)
+            if (newStatus.equals("Selesai", ignoreCase = true)) {
+                applyCustomerRetur(existing, kurangiTagihanInvoice = true)
+            }
             logActivity(
                 tipe = "RETUR",
                 judul = "Status Retur Diperbarui: ${existing.kodeBarang} -> $newStatus",
@@ -2671,9 +2648,70 @@ class IndopackRepository(private val db: AppDatabase) {
                 refId = returId
             )
         }
+        updated?.let { try { com.gudangku.admin.sync.FirestoreSyncManager.syncReturBarang(it) } catch (_: Exception) {} }
+    }
+
+    /**
+     * Satu-satunya efek retur customer (dipanggil di dalam transaksi): stok kembali sebagai RETUR_MASUK,
+     * lalu nilai retur (harga jual setelah diskon) mengurangi tagihan pesanan asal seperti nota kredit.
+     * Bagian yang sudah terlanjur dibayar menjadi kredit customer di Utang & Piutang (bisa direfund lewat Catat Pembayaran).
+     */
+    private suspend fun applyCustomerRetur(retur: ReturBarangEntity, kurangiTagihanInvoice: Boolean) {
+        val prod = productDao.getProductByKode(retur.kodeBarang) ?: return
+        val newStock = prod.stockQty + retur.qty
+        productDao.updateStock(retur.kodeBarang, newStock)
+        // shortcut: barang retur langsung ke stok jual; lokasi karantina/rusak menunggu model stock location (Fase 2)
+        recordIncomingStockBatch(retur.kodeBarang, retur.qty, prod.hargaBeli, "RETUR ${retur.id.take(8)}")
+        stockMovementDao.insertMovement(
+            StockMovementEntity(
+                tanggal = retur.tanggal.ifEmpty { Formatters.getCurrentDateStr() },
+                kodeBarang = retur.kodeBarang,
+                tipe = "RETUR_MASUK",
+                qty = retur.qty,
+                referensi = "Retur Customer: ${retur.alasan}" + (retur.invoiceIdAsal?.let { " (Inv: $it)" } ?: ""),
+                saldoSetelah = newStock,
+                catatan = "Barang retur dari customer masuk kembali ke stok gudang",
+                invoiceId = retur.invoiceIdAsal,
+                hargaSatuan = prod.hargaBeli
+            )
+        )
+
+        if (retur.invoiceIdAsal.isNullOrBlank() || !kurangiTagihanInvoice) return
+        val inv = invoiceDao.getInvoiceById(retur.invoiceIdAsal) ?: return
+        val matchedItem = invoiceItemDao.getItemsForInvoice(inv.id).find { it.kodeBarang == retur.kodeBarang }
+        val unitPrice = matchedItem?.hargaSatuan ?: (prod.hargaJual.takeIf { it > 0 } ?: prod.harga)
+        val credit = unitPrice * retur.qty * (1 - inv.diskonPersen / 100.0)
+        val newTotal = (inv.totalAkhir - credit).coerceAtLeast(0.0)
+        invoiceDao.updateInvoice(
+            inv.copy(
+                totalAkhir = newTotal,
+                catatan = (inv.catatan?.let { "$it\n" } ?: "") +
+                    "[Retur ${retur.qty} ${prod.unit} ${retur.kodeBarang} -${Formatters.formatRupiah(credit)}]"
+            )
+        )
+        val totalPaid = paymentDao.getPaymentsForInvoice(inv.id).sumOf { it.jumlah }
+        invoiceDao.updateRemainingAmount(inv.id, (newTotal - totalPaid).coerceAtLeast(0.0))
+        val overpaid = totalPaid - newTotal
+        if (overpaid > 0.5) {
+            val customer = customerDao.getCustomerById(inv.customerId)
+            hutangPiutangDao.insertHutangPiutang(
+                HutangPiutangEntity(
+                    id = "HTG-RETUR-${retur.id}",
+                    tipe = "HUTANG",
+                    pihak = customer?.namaCustomer ?: "Customer",
+                    keterangan = "Kredit retur pesanan ${inv.nomorInvoice} (${retur.qty} ${prod.unit} ${retur.kodeBarang})",
+                    nominal = overpaid,
+                    tanggal = Formatters.getCurrentDateStr(),
+                    status = "Belum Lunas"
+                )
+            )
+        }
     }
 
     suspend fun deleteReturBarang(retur: ReturBarangEntity) = withContext(Dispatchers.IO) {
+        if (returBarangDao.getReturById(retur.id)?.status.equals("Selesai", ignoreCase = true)) {
+            throw IllegalStateException("Retur yang sudah selesai tidak bisa dihapus karena stok dan tagihannya sudah disesuaikan.")
+        }
         returBarangDao.deleteRetur(retur)
         com.gudangku.admin.sync.FirestoreSyncManager.deleteReturBarangFromCloud(retur.id)
     }

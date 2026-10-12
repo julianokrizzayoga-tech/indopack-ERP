@@ -311,4 +311,100 @@ class RepositoryIntegrationTest {
         assertEquals(3_000_000.0, m.totalOmset, 0.01)
         assertEquals(3_000_000.0, m.totalPiutang, 0.01)
     }
+
+    // ---------------- Master barang & stok ----------------
+
+    @Test
+    fun editingProductCannotChangeStock() = runBlocking {
+        val cup = db.productDao().getProductByKode("CUP")!!
+        repo.saveProduct(cup.copy(namaBarang = "Cup 16oz Baru", stockQty = 99_999), isNew = false)
+        val after = db.productDao().getProductByKode("CUP")!!
+        assertEquals("Cup 16oz Baru", after.namaBarang)
+        assertEquals(5000, after.stockQty)
+    }
+
+    @Test
+    fun newProductWithUsedCodeIsRejected() = runBlocking {
+        try {
+            repo.saveProduct(ProductEntity(kodeBarang = "CUP", namaBarang = "Barang lain", stockQty = 1), isNew = true)
+            fail("Kode yang sudah dipakai harus ditolak")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message!!.contains("sudah dipakai"))
+        }
+        assertEquals("Cup 16oz", db.productDao().getProductByKode("CUP")!!.namaBarang)
+        assertEquals(5000, stock("CUP"))
+    }
+
+    @Test
+    fun newProductOpeningStockGetsFifoBatchAndOwnType() = runBlocking {
+        repo.saveProduct(ProductEntity(kodeBarang = "NEW", namaBarang = "Cup 22oz", stockQty = 2000, hargaBeli = 120.0), isNew = true)
+        assertEquals("STOK_AWAL", db.stockMovementDao().getMovementsByProduct("NEW").first().single().tipe)
+        val batch = db.stockBatchDao().getAvailableBatchesFifo("NEW").single()
+        assertEquals(2000, batch.qtyTersisa)
+        assertEquals(120.0, batch.hargaBeliPabrik, 0.001)
+    }
+
+    @Test
+    fun productWithHistoryIsArchivedNotDeleted() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000, kode = "LID-BENING")))
+        // stok masih ada -> harus dinolkan dulu
+        try {
+            repo.deleteProduct(db.productDao().getProductByKode("LID-BENING")!!)
+            fail("Barang berstok tidak boleh diarsip")
+        } catch (e: IllegalStateException) { }
+
+        repo.performStockOpname("LID-BENING", 0)
+        assertTrue(repo.deleteProduct(db.productDao().getProductByKode("LID-BENING")!!))
+        val archived = db.productDao().getProductByKode("LID-BENING")!!
+        assertTrue(archived.isArchived)
+        assertTrue(db.stockMovementDao().getMovementsByInvoice("I1").isNotEmpty())
+        assertFalse(db.productDao().getAllProductsFlow().first().any { it.kodeBarang == "LID-BENING" })
+
+        repo.restoreProduct("LID-BENING")
+        assertFalse(db.productDao().getProductByKode("LID-BENING")!!.isArchived)
+    }
+
+    @Test
+    fun productWithoutHistoryIsReallyDeleted() = runBlocking {
+        repo.saveProduct(ProductEntity(kodeBarang = "TYPO", namaBarang = "Salah input"), isNew = true)
+        assertFalse(repo.deleteProduct(db.productDao().getProductByKode("TYPO")!!))
+        assertNull(db.productDao().getProductByKode("TYPO"))
+    }
+
+    @Test
+    fun customerReturnOnPaidOrderBecomesCustomerCredit() = runBlocking {
+        // Pesanan 1000 pcs x Rp1000 diskon 10% = Rp900.000, lunas
+        repo.createInvoiceAtomic(invoice("I1", total = 900_000.0, diskon = 10.0), listOf(item("I1", 1000)))
+        repo.recordPayment("I1", 900_000.0, "2026-10-02", "Transfer Bank BCA", null)
+
+        repo.saveReturBarang(ReturBarangEntity(id = "R1", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Penyok", invoiceIdAsal = "I1", status = "Selesai"))
+
+        assertEquals(4100, stock("CUP"))
+        assertEquals("RETUR_MASUK", db.stockMovementDao().getMovementsByProduct("CUP").first().first { it.referensi.startsWith("Retur") }.tipe)
+        // Kredit = 100 x 1000 x 90% = 90.000 -> tagihan turun, kelebihan bayar jadi utang ke customer
+        assertEquals(810_000.0, db.invoiceDao().getInvoiceById("I1")!!.totalAkhir, 0.01)
+        val kredit = db.hutangPiutangDao().getHutangPiutangById("HTG-RETUR-R1")!!
+        assertEquals("HUTANG", kredit.tipe)
+        assertEquals(90_000.0, kredit.nominal, 0.01)
+    }
+
+    @Test
+    fun returnFinishedLaterHasSameEffectAndIsFinal() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        repo.saveReturBarang(ReturBarangEntity(id = "R1", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Salah warna", invoiceIdAsal = "I1", status = "Diproses"))
+        assertEquals(4000, stock("CUP"))
+
+        repo.updateReturStatus("R1", "Selesai")
+        assertEquals(4100, stock("CUP"))
+        assertEquals(900_000.0, db.invoiceDao().getInvoiceById("I1")!!.totalAkhir, 0.01)
+
+        try {
+            repo.updateReturStatus("R1", "Diproses")
+            fail("Retur selesai tidak boleh diubah lagi")
+        } catch (e: IllegalStateException) { }
+        try {
+            repo.deleteReturBarang(db.returBarangDao().getReturById("R1")!!)
+            fail("Retur selesai tidak boleh dihapus")
+        } catch (e: IllegalStateException) { }
+    }
 }

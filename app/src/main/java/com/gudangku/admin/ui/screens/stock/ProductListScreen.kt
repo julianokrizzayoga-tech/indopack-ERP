@@ -801,6 +801,7 @@ fun ProductListScreen(
                             selectedCategory == "ALL" -> "Semua Kategori (${products.size})"
                             selectedCategory == "BODY" -> "Body Wadah ($bodyCount)"
                             selectedCategory == "TUTUP" -> "Tutup Lid ($tutupCount)"
+                            selectedCategory == CATEGORY_ARSIP -> "Barang Diarsip (${products.size})"
                             else -> "$selectedCategory (${products.count { it.kategori.equals(selectedCategory, ignoreCase = true) }})"
                         }
 
@@ -883,6 +884,19 @@ fun ProductListScreen(
                                     )
                                 }
 
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "Barang Diarsip",
+                                            fontWeight = if (selectedCategory == CATEGORY_ARSIP) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (selectedCategory == CATEGORY_ARSIP) ApexRed else textSecondary
+                                        )
+                                    },
+                                    onClick = {
+                                        viewModel.setCategory(CATEGORY_ARSIP)
+                                        expandedCatDropdown = false
+                                    }
+                                )
                                 HorizontalDivider(color = borderCol)
                                 DropdownMenuItem(
                                     text = {
@@ -1199,20 +1213,24 @@ fun ProductListScreen(
         if (productToDelete != null) {
             AlertDialog(
                 onDismissRequest = { productToDelete = null },
-                title = { Text("Hapus Barang?", color = textPrimary, fontWeight = FontWeight.Bold) },
-                text = { Text("Yakin ingin menghapus ${productToDelete!!.namaBarang} (${productToDelete!!.kodeBarang}) dari master katalog stok gudang?", color = textSecondary) },
+                title = { Text(if (productToDelete!!.isArchived) "Pulihkan Barang?" else "Hapus Barang?", color = textPrimary, fontWeight = FontWeight.Bold) },
+                text = {
+                    Text(
+                        if (productToDelete!!.isArchived) "${productToDelete!!.namaBarang} (${productToDelete!!.kodeBarang}) akan muncul lagi di daftar barang dan pemilih pesanan."
+                        else "${productToDelete!!.namaBarang} (${productToDelete!!.kodeBarang}) akan dihapus. Kalau barang ini sudah punya riwayat stok atau pesanan, barang diarsip saja supaya riwayatnya tetap utuh.",
+                        color = textSecondary
+                    )
+                },
                 confirmButton = {
                     Button(
                         onClick = {
                             val target = productToDelete!!
                             productToDelete = null
-                            viewModel.deleteProduct(target) {
-                                Toast.makeText(context, "Produk ${target.namaBarang} berhasil dihapus", Toast.LENGTH_SHORT).show()
-                            }
+                            if (target.isArchived) viewModel.restoreProduct(target) else viewModel.deleteProduct(target) {}
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
                     ) {
-                        Text("Hapus", color = Color.White)
+                        Text(if (productToDelete?.isArchived == true) "Pulihkan" else "Hapus", color = Color.White)
                     }
                 },
                 dismissButton = {

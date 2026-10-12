@@ -618,7 +618,7 @@ fun ProductDetailScreen(
             AlertDialog(
                 onDismissRequest = { showDeleteConfirm = false },
                 title = { Text("Hapus Barang?", color = textPrimary) },
-                text = { Text("Yakin ingin menghapus ${currentProduct!!.kodeBarang} (${currentProduct!!.namaBarang}) dari master data?", color = textSecondary) },
+                text = { Text("${currentProduct!!.kodeBarang} (${currentProduct!!.namaBarang}) akan dihapus. Kalau sudah punya riwayat stok atau pesanan, barang diarsip saja supaya riwayatnya tetap utuh.", color = textSecondary) },
                 confirmButton = {
                     Button(
                         onClick = {

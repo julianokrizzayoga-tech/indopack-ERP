@@ -616,7 +616,10 @@ fun ProductFormDialog(
                 OutlinedTextField(
                     value = stockStr,
                     onValueChange = { stockStr = it.filter { c -> c.isDigit() } },
-                    label = formFieldLabel("Stock Fisik Saat Ini (Pcs)", textPrimary),
+                    label = formFieldLabel(if (isNewProduct) "Stok Awal (Pcs)" else "Stok Saat Ini (Pcs)", textPrimary),
+                    // Stok barang yang sudah ada hanya berubah lewat mutasi supaya kartu stok selalu cocok
+                    enabled = isNewProduct,
+                    supportingText = if (isNewProduct) null else ({ Text("Ubah stok lewat Stok Opname atau Barang Masuk", fontSize = 11.sp) }),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     textStyle = stitchTextFieldStyle(textPrimary),

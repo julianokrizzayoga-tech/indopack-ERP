@@ -13,25 +13,32 @@ data class HutangPiutangPaid(val id: String, val paid: Double)
 
 @Dao
 interface ProductDao {
-    @Query("SELECT * FROM products ORDER BY kodeBarang ASC")
+    // Daftar & pemilih barang tidak menampilkan arsip; getAllProducts() tetap lengkap untuk laporan/riwayat
+    @Query("SELECT * FROM products WHERE isArchived = 0 ORDER BY kodeBarang ASC")
     fun getAllProductsFlow(): Flow<List<ProductEntity>>
+
+    @Query("SELECT * FROM products WHERE isArchived = 1 ORDER BY kodeBarang ASC")
+    fun getArchivedProductsFlow(): Flow<List<ProductEntity>>
+
+    @Query("UPDATE products SET isArchived = :archived, updatedAt = :updatedAt WHERE kodeBarang = :kode")
+    suspend fun setArchived(kode: String, archived: Boolean, updatedAt: Long = System.currentTimeMillis())
 
     @Query("SELECT * FROM products ORDER BY kodeBarang ASC")
     suspend fun getAllProducts(): List<ProductEntity>
 
-    @Query("SELECT * FROM products WHERE kategori = :kategori ORDER BY kodeBarang ASC")
+    @Query("SELECT * FROM products WHERE kategori = :kategori AND isArchived = 0 ORDER BY kodeBarang ASC")
     fun getProductsByCategoryFlow(kategori: String): Flow<List<ProductEntity>>
 
-    @Query("SELECT * FROM products WHERE kodeBarang LIKE '%' || :query || '%' OR namaBarang LIKE '%' || :query || '%' ORDER BY kodeBarang ASC")
+    @Query("SELECT * FROM products WHERE isArchived = 0 AND (kodeBarang LIKE '%' || :query || '%' OR namaBarang LIKE '%' || :query || '%') ORDER BY kodeBarang ASC")
     fun searchProductsFlow(query: String): Flow<List<ProductEntity>>
 
     @Query("SELECT * FROM products WHERE kodeBarang = :kode LIMIT 1")
     suspend fun getProductByKode(kode: String): ProductEntity?
 
-    @Query("SELECT * FROM products WHERE stockQty <= reorderPoint ORDER BY stockQty ASC")
+    @Query("SELECT * FROM products WHERE isArchived = 0 AND stockQty <= reorderPoint ORDER BY stockQty ASC")
     fun getLowStockProductsFlow(): Flow<List<ProductEntity>>
 
-    @Query("SELECT * FROM products WHERE stockQty <= reorderPoint ORDER BY stockQty ASC")
+    @Query("SELECT * FROM products WHERE isArchived = 0 AND stockQty <= reorderPoint ORDER BY stockQty ASC")
     suspend fun getLowStockProducts(): List<ProductEntity>
 
     // Upsert (bukan REPLACE): REPLACE = DELETE+INSERT yang memicu ON DELETE CASCADE ke tabel anak
@@ -80,6 +87,9 @@ interface StockMovementDao {
 
     @Query("SELECT * FROM stock_movements WHERE invoiceId = :invoiceId")
     suspend fun getMovementsByInvoice(invoiceId: String): List<StockMovementEntity>
+
+    @Query("SELECT COUNT(*) FROM stock_movements WHERE kodeBarang = :kode")
+    suspend fun countByProduct(kode: String): Int
 
     @Insert
     suspend fun insertMovement(movement: StockMovementEntity): Long
@@ -236,6 +246,9 @@ interface InvoiceItemDao {
 
     @Query("SELECT * FROM invoice_items WHERE id = :id LIMIT 1")
     suspend fun getItemById(id: String): InvoiceItemEntity?
+
+    @Query("SELECT COUNT(*) FROM invoice_items WHERE kodeBarang = :kode")
+    suspend fun countByProduct(kode: String): Int
 }
 
 @Dao

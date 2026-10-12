@@ -29,6 +29,7 @@ data class ProductEntity(
     val hargaJual: Double = 0.0,
     val isHargaBeliEstimasi: Boolean = false,
     val uomDusToPcs: Int = 1000,
+    val isArchived: Boolean = false, // arsip ala Odoo: barang berhistori tidak dihapus, hanya disembunyikan
     val updatedAt: Long = System.currentTimeMillis()
 )
 

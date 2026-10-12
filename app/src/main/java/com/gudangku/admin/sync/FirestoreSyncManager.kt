@@ -73,9 +73,15 @@ object FirestoreSyncManager {
                                 hargaJual = (data["hargaJual"] as? Number)?.toDouble() ?: 0.0,
                                 isHargaBeliEstimasi = data["isHargaBeliEstimasi"] as? Boolean ?: false,
                                 uomDusToPcs = (data["uomDusToPcs"] as? Number)?.toInt() ?: 1000,
+
+                                isArchived = data["isArchived"] as? Boolean ?: false,
                                 updatedAt = (data["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                             )
-                            database.productDao().insertProduct(entity)
+                            database.productDao().insertProduct(
+                        // Dokumen lama tanpa field isArchived tidak boleh memulihkan barang yang diarsip lokal
+                        if (data.containsKey("isArchived")) entity
+                        else entity.copy(isArchived = database.productDao().getProductByKode(entity.kodeBarang)?.isArchived ?: false)
+                    )
                         }
                     } catch (e: Exception) {
                         Log.e(TAG, "Error sync products: ${e.message}")
@@ -499,6 +505,7 @@ object FirestoreSyncManager {
                 "hargaJual" to product.hargaJual,
                 "isHargaBeliEstimasi" to product.isHargaBeliEstimasi,
                 "uomDusToPcs" to product.uomDusToPcs,
+                "isArchived" to product.isArchived,
                 "updatedAt" to product.updatedAt
             )
             firestore.collection("products").document(product.kodeBarang)
@@ -950,9 +957,15 @@ object FirestoreSyncManager {
                         hargaJual = (data["hargaJual"] as? Number)?.toDouble() ?: 0.0,
                         isHargaBeliEstimasi = data["isHargaBeliEstimasi"] as? Boolean ?: false,
                         uomDusToPcs = (data["uomDusToPcs"] as? Number)?.toInt() ?: 1000,
+
+                        isArchived = data["isArchived"] as? Boolean ?: false,
                         updatedAt = (data["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
-                    database.productDao().insertProduct(entity)
+                    database.productDao().insertProduct(
+                        // Dokumen lama tanpa field isArchived tidak boleh memulihkan barang yang diarsip lokal
+                        if (data.containsKey("isArchived")) entity
+                        else entity.copy(isArchived = database.productDao().getProductByKode(entity.kodeBarang)?.isArchived ?: false)
+                    )
                     pCount++
                 }
             } catch (e: Exception) {

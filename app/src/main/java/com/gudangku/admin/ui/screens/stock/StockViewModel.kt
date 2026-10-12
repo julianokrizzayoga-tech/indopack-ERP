@@ -13,6 +13,9 @@ import com.gudangku.admin.utils.PriceUpdateParseResult
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
+/** Kategori semu di filter daftar barang untuk melihat & memulihkan barang yang diarsip. */
+const val CATEGORY_ARSIP = "ARSIP"
+
 class StockViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as GudangKuApp).repository
     private val context = application.applicationContext
@@ -38,16 +41,18 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
 
     val products: StateFlow<List<ProductEntity>> = combine(
         repository.getAllProductsFlow(),
+        repository.getArchivedProductsFlow(),
         _searchQuery,
         _selectedCategory
-    ) { list, query, category ->
+    ) { active, archived, query, category ->
+        val list = if (category == CATEGORY_ARSIP) archived else active
         list.filter { item ->
             val matchQuery = query.isEmpty() ||
                     item.kodeBarang.contains(query, ignoreCase = true) ||
                     item.namaBarang.contains(query, ignoreCase = true) ||
                     item.merk.contains(query, ignoreCase = true)
             val matchCat = when {
-                category == "ALL" -> true
+                category == "ALL" || category == CATEGORY_ARSIP -> true
                 item.kategori.equals(category, ignoreCase = true) -> true
                 (category.contains("Body", ignoreCase = true) || category.contains("Wadah", ignoreCase = true)) &&
                         (item.kategori.contains("BODY", ignoreCase = true) || item.kategori.contains("Wadah", ignoreCase = true)) -> true
@@ -95,19 +100,43 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveProduct(product: ProductEntity, isNew: Boolean, onDone: () -> Unit) {
         viewModelScope.launch {
-            repository.saveProduct(product, isNew)
-            if (_currentProduct.value?.kodeBarang == product.kodeBarang) {
-                _currentProduct.value = product
+            try {
+                repository.saveProduct(product, isNew)
+                if (_currentProduct.value?.kodeBarang == product.kodeBarang) {
+                    _currentProduct.value = repository.getProductByKode(product.kodeBarang) ?: product
+                }
+                onDone()
+            } catch (e: Exception) {
+                notify(e.message ?: "Gagal menyimpan barang")
             }
-            onDone()
         }
     }
 
     fun deleteProduct(product: ProductEntity, onDone: () -> Unit) {
         viewModelScope.launch {
-            repository.deleteProduct(product)
+            try {
+                val archived = repository.deleteProduct(product)
+                notify(
+                    if (archived) "${product.namaBarang} diarsip. Riwayatnya tetap tersimpan; pulihkan dari kategori Barang Diarsip."
+                    else "${product.namaBarang} dihapus."
+                )
+                onDone()
+            } catch (e: Exception) {
+                notify(e.message ?: "Gagal menghapus barang")
+            }
+        }
+    }
+
+    fun restoreProduct(product: ProductEntity, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.restoreProduct(product.kodeBarang)
+            notify("${product.namaBarang} dipulihkan.")
             onDone()
         }
+    }
+
+    private fun notify(message: String) {
+        android.widget.Toast.makeText(getApplication(), message, android.widget.Toast.LENGTH_LONG).show()
     }
 
     fun importMasterProductsBatch(
@@ -118,14 +147,14 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             var inserted = 0
             var updated = 0
+            val gagal = mutableListOf<String>()
             for (prod in newProducts) {
-                repository.saveProduct(prod, isNew = true)
-                inserted++
+                try { repository.saveProduct(prod, isNew = true); inserted++ } catch (e: Exception) { gagal += prod.kodeBarang }
             }
             for (prod in updatedProducts) {
-                repository.saveProduct(prod, isNew = false)
-                updated++
+                try { repository.saveProduct(prod, isNew = false); updated++ } catch (e: Exception) { gagal += prod.kodeBarang }
             }
+            if (gagal.isNotEmpty()) notify("${gagal.size} baris dilewati karena kodenya bentrok: ${gagal.take(5).joinToString()}")
             onDone(inserted, updated)
         }
     }
