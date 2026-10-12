@@ -31,10 +31,12 @@ interface ProductDao {
     @Query("SELECT * FROM products WHERE stockQty <= reorderPoint ORDER BY stockQty ASC")
     suspend fun getLowStockProducts(): List<ProductEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert (bukan REPLACE): REPLACE = DELETE+INSERT yang memicu ON DELETE CASCADE ke tabel anak
+    @Upsert
     suspend fun insertProduct(product: ProductEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert (bukan REPLACE): REPLACE = DELETE+INSERT yang memicu ON DELETE CASCADE ke tabel anak
+    @Upsert
     suspend fun insertProducts(products: List<ProductEntity>)
 
     @Update
@@ -101,10 +103,12 @@ interface CustomerDao {
     @Query("SELECT * FROM customers WHERE id = :id LIMIT 1")
     suspend fun getCustomerById(id: String): CustomerEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert (bukan REPLACE): REPLACE = DELETE+INSERT yang memicu ON DELETE CASCADE ke tabel anak
+    @Upsert
     suspend fun insertCustomer(customer: CustomerEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert (bukan REPLACE): REPLACE = DELETE+INSERT yang memicu ON DELETE CASCADE ke tabel anak
+    @Upsert
     suspend fun insertCustomers(customers: List<CustomerEntity>)
 
     @Update
@@ -153,7 +157,8 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoices WHERE nomorInvoice = :nomor LIMIT 1")
     suspend fun getInvoiceByNomor(nomor: String): InvoiceEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert (bukan REPLACE): REPLACE = DELETE+INSERT yang memicu ON DELETE CASCADE ke tabel anak
+    @Upsert
     suspend fun insertInvoice(invoice: InvoiceEntity)
 
     @Update
@@ -174,6 +179,9 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoices ORDER BY createdAt DESC LIMIT 1")
     suspend fun getLatestInvoice(): InvoiceEntity?
 
+    @Query("SELECT nomorInvoice FROM invoices WHERE nomorInvoice LIKE :prefix || '%'")
+    suspend fun getInvoiceNumbersWithPrefix(prefix: String): List<String>
+
     @Query("SELECT * FROM invoices WHERE statusApproval = 'Menunggu Persetujuan' ORDER BY createdAt DESC")
     fun getPendingApprovalInvoicesFlow(): Flow<List<InvoiceEntity>>
 
@@ -186,7 +194,10 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoices WHERE customerId = :customerId ORDER BY createdAt DESC")
     suspend fun getInvoicesByCustomerId(customerId: String): List<InvoiceEntity>
 
-    @Query("SELECT * FROM invoices WHERE customerId = :customerId AND dueDate IS NOT NULL AND dueDate < :currentTime AND statusPesanan != 'Selesai'")
+    // Overdue = lewat jatuh tempo DAN masih ada sisa tagihan (dihitung dari payments, bukan statusPesanan/remainingAmount)
+    @Query("""SELECT * FROM invoices WHERE customerId = :customerId AND dueDate IS NOT NULL AND dueDate < :currentTime
+        AND statusPesanan NOT IN ('Batal', 'Dibatalkan') AND statusApproval != 'Ditolak'
+        AND totalAkhir - IFNULL((SELECT SUM(p.jumlah) FROM payments p WHERE p.invoiceId = invoices.id), 0) > 0.5""")
     suspend fun getOverdueInvoicesByCustomer(customerId: String, currentTime: Long = System.currentTimeMillis()): List<InvoiceEntity>
 
     @Query("UPDATE invoices SET deliveryReceivedDate = :receivedDate, dueDate = :dueDate, statusPesanan = :status WHERE id = :id")

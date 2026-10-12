@@ -98,6 +98,14 @@ fun OrderDetailScreen(
         viewModel.loadInvoiceDetails(invoiceId)
     }
 
+    val errorMessage by viewModel.errorMessage.collectAsState()
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            viewModel.clearError()
+        }
+    }
+
     Scaffold(
         topBar = {
             Surface(
@@ -617,17 +625,19 @@ fun OrderDetailScreen(
                                             }
                                         }
 
-                                        OutlinedButton(
-                                            onClick = { showCancelOrderDialog = true },
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ApexRed),
-                                            border = androidx.compose.foundation.BorderStroke(1.dp, ApexRed.copy(alpha = 0.7f)),
-                                            shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                            modifier = Modifier.weight(1f).height(36.dp)
-                                        ) {
-                                            Icon(Icons.Default.Cancel, contentDescription = null, tint = ApexRed, modifier = Modifier.size(15.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Batalkan Pesanan", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ApexRed)
+                                        if (!inv.statusPesanan.equals("Batal", ignoreCase = true)) {
+                                            OutlinedButton(
+                                                onClick = { showCancelOrderDialog = true },
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ApexRed),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, ApexRed.copy(alpha = 0.7f)),
+                                                shape = RoundedCornerShape(8.dp),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                                modifier = Modifier.weight(1f).height(36.dp)
+                                            ) {
+                                                Icon(Icons.Default.Cancel, contentDescription = null, tint = ApexRed, modifier = Modifier.size(15.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("Batalkan Pesanan", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ApexRed)
+                                            }
                                         }
                                     }
                                 }
@@ -1282,13 +1292,18 @@ fun OrderDetailScreen(
 
             // CONFIRMATION DIALOG BATALKAN PESANAN
             if (showCancelOrderDialog) {
+                val netPaid = d.totalPaid
+                // Refund dikirim lewat metode pembayaran terakhir customer (mis. "Transfer Bank BCA")
+                val refundMetode = d.payments.lastOrNull { it.jumlah > 0 }?.metode ?: "Transfer Bank"
                 AlertDialog(
                     onDismissRequest = { showCancelOrderDialog = false },
                     icon = { Icon(Icons.Default.WarningAmber, contentDescription = null, tint = ApexRed, modifier = Modifier.size(32.dp)) },
                     title = { Text("Batalkan Pesanan #${inv.nomorInvoice}?", fontWeight = FontWeight.Bold, color = textPrimary) },
                     text = {
                         Text(
-                            text = "Peringatan: Seluruh stok barang (${items.sumOf { it.qty }} unit) akan otomatis dikembalikan ke sistem gudang, alokasi defisit produksi MTO dihapus, dan pencatatan kas/DP terkait dibatalkan. Tindakan ini tidak dapat diurungkan.",
+                            text = "Peringatan: Seluruh stok barang (${items.sumOf { it.qty }} unit) akan otomatis dikembalikan ke sistem gudang dan alokasi defisit produksi MTO dihapus." +
+                                (if (netPaid > 0.5) "\n\nCustomer sudah membayar ${Formatters.formatRupiah(netPaid)}. Refund sebesar itu akan dicatat sebagai kas KELUAR via $refundMetode sebelum pesanan dibatalkan." else "") +
+                                "\n\nTindakan ini tidak dapat diurungkan.",
                             fontSize = 13.sp,
                             color = textSecondary
                         )
@@ -1297,13 +1312,24 @@ fun OrderDetailScreen(
                         Button(
                             onClick = {
                                 showCancelOrderDialog = false
-                                viewModel.cancelInvoice(inv.id) {
+                                val onDone = {
                                     Toast.makeText(context, "Pesanan #${inv.nomorInvoice} berhasil dibatalkan dan stok telah dikembalikan ke gudang.", Toast.LENGTH_LONG).show()
+                                }
+                                if (netPaid > 0.5) {
+                                    viewModel.refundAndCancelInvoice(
+                                        invoiceId = inv.id,
+                                        jumlah = netPaid,
+                                        metode = refundMetode,
+                                        sumberDana = refundMetode.removePrefix("Transfer Bank").trim().ifBlank { null },
+                                        onSuccess = onDone
+                                    )
+                                } else {
+                                    viewModel.cancelInvoice(inv.id, onDone)
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
                         ) {
-                            Text("Ya, Batalkan Pesanan", color = Color.White)
+                            Text(if (netPaid > 0.5) "Refund & Batalkan" else "Ya, Batalkan Pesanan", color = Color.White)
                         }
                     },
                     dismissButton = {

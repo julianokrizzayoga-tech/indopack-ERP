@@ -548,13 +548,41 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
-            if (!buktiPath.isNullOrBlank()) {
-                repository.recordInvoicePaymentWithProof(invoiceId, amount, tanggal, metode, buktiPath, "BCA", catatan)
-            } else {
-                repository.recordPayment(invoiceId, amount, tanggal, metode, catatan)
+            try {
+                if (!buktiPath.isNullOrBlank()) {
+                    repository.recordInvoicePaymentWithProof(invoiceId, amount, tanggal, metode, buktiPath, "BCA", catatan)
+                } else {
+                    repository.recordPayment(invoiceId, amount, tanggal, metode, catatan)
+                }
+                loadInvoiceDetails(invoiceId)
+                onSuccess()
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Gagal mencatat pembayaran"
             }
-            loadInvoiceDetails(invoiceId)
-            onSuccess()
+        }
+    }
+
+    fun clearError() {
+        _errorMessage.value = null
+    }
+
+    /** Refund seluruh pembayaran bersih (kas KELUAR) lalu batalkan invoice. */
+    fun refundAndCancelInvoice(
+        invoiceId: String,
+        jumlah: Double,
+        metode: String,
+        sumberDana: String?,
+        onSuccess: () -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                repository.recordInvoiceRefund(invoiceId, jumlah, Formatters.getCurrentDateStr(), metode, sumberDana, "Pembatalan pesanan")
+                repository.cancelInvoice(invoiceId)
+                loadInvoiceDetails(invoiceId)
+                onSuccess()
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Gagal refund & membatalkan invoice"
+            }
         }
     }
 

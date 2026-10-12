@@ -640,15 +640,11 @@ class IndopackRepository(private val db: AppDatabase) {
         val yy = String.format("%02d", calendar.get(Calendar.YEAR) % 100)
         val prefix = "INV/IPL/$mm/$yy/"
 
-        val latest = invoiceDao.getLatestInvoice()
-        val nextSeq = if (latest != null && latest.nomorInvoice.startsWith(prefix)) {
-            val seqStr = latest.nomorInvoice.removePrefix(prefix)
-            (seqStr.toIntOrNull() ?: 0) + 1
-        } else {
-            val totalInvoices = invoiceDao.getAllInvoices().size
-            totalInvoices + 1
-        }
-        "$prefix${String.format("%04d", nextSeq)}"
+        // shortcut: nomor dihitung per device; dua device offline bisa dapat nomor sama. Pindah ke sequence server saat ada backend.
+        val maxSeq = invoiceDao.getInvoiceNumbersWithPrefix(prefix)
+            .mapNotNull { it.removePrefix(prefix).toIntOrNull() }
+            .maxOrNull() ?: 0
+        "$prefix${String.format("%04d", maxSeq + 1)}"
     }
 
     suspend fun resolveMatchingLid(cupProduct: ProductEntity, warnaTutup: String): ProductEntity? = withContext(Dispatchers.IO) {
@@ -747,61 +743,13 @@ class IndopackRepository(private val db: AppDatabase) {
             }
             invoiceItemDao.insertItems(enrichedItems)
 
-            val nowStr = Formatters.getCurrentDateTimeStr()
+            // Stok sebelum invoice ini memotong apa pun: dasar perhitungan defisit Make-to-Order
+            val stockBeforeSale = items.map { it.kodeBarang }.distinct()
+                .associateWith { productDao.getProductByKode(it)?.stockQty ?: 0 }
 
             if (approvalStatus == "Disetujui") {
                 // 1. Kurangi stok (Boleh Minus) & Konsumsi Batch FIFO & Catat Stock Movement KELUAR
-                for (it in items) {
-                    val prod = productDao.getProductByKode(it.kodeBarang)
-                        ?: throw IllegalArgumentException("Barang dengan kode ${it.kodeBarang} tidak ditemukan di master!")
-
-                    val currentStock = prod.stockQty
-                    val newStock = currentStock - it.qty
-                    productDao.updateStock(it.kodeBarang, newStock)
-
-                    // Konsumsi batch stok tertua metode FIFO
-                    consumeStockFifo(it.kodeBarang, it.qty)
-
-                    val movement = StockMovementEntity(
-                        tanggal = nowStr,
-                        kodeBarang = it.kodeBarang,
-                        tipe = "KELUAR",
-                        qty = it.qty,
-                        referensi = "Invoice ${invoice.nomorInvoice}",
-                        saldoSetelah = newStock,
-                        catatan = if (newStock < 0) "MINUS! Make-to-Order dipicu untuk menutupi defisit" else "Penjualan Invoice (FIFO)",
-                        invoiceId = invoice.id,
-                        hargaSatuan = it.hargaSatuan
-                    )
-                    stockMovementDao.insertMovement(movement)
-
-                    // 1b. Auto-Deduct Stok Tutup (HANYA JIKA ADA TUTUP & qtyTutup > 0)
-                    val lidColor = it.warnaTutup?.trim() ?: "-"
-                    val qtyTutupDeduct = if (it.qtyTutup > 0) it.qtyTutup else 0
-                    if (lidColor.isNotBlank() && lidColor != "-" && qtyTutupDeduct > 0) {
-                        val lidProduct = resolveMatchingLid(prod, lidColor)
-                        if (lidProduct != null) {
-                            val currentLidStock = lidProduct.stockQty
-                            val newLidStock = currentLidStock - qtyTutupDeduct
-                            productDao.updateStock(lidProduct.kodeBarang, newLidStock)
-
-                            consumeStockFifo(lidProduct.kodeBarang, qtyTutupDeduct)
-
-                            val lidMovement = StockMovementEntity(
-                                tanggal = nowStr,
-                                kodeBarang = lidProduct.kodeBarang,
-                                tipe = "KELUAR",
-                                qty = qtyTutupDeduct,
-                                referensi = "Invoice ${invoice.nomorInvoice} (Bundling Tutup)",
-                                saldoSetelah = newLidStock,
-                                catatan = if (newLidStock < 0) "MINUS! Pemotongan Bundling Tutup $lidColor ($qtyTutupDeduct pcs) untuk ${it.namaBarang}" else "Penjualan Bundling Tutup ($qtyTutupDeduct pcs)",
-                                invoiceId = invoice.id,
-                                hargaSatuan = lidProduct.hargaBeli
-                            )
-                            stockMovementDao.insertMovement(lidMovement)
-                        }
-                    }
-                }
+                deductStockForInvoice(invoice, items)
 
                 // 2. Jika ada Down Payment, catat Payment & Cashflow (hanya jika catatKeCashflow = true)
                 if (invoice.downPayment > 0) {
@@ -854,7 +802,7 @@ class IndopackRepository(private val db: AppDatabase) {
                         invoiceId = invoice.id,
                         tanggal = invoice.tanggal,
                         jumlah = invoice.downPayment,
-                        metode = "Transfer Bank BCA",
+                        metode = if (rekeningSumber.contains("Tunai", ignoreCase = true)) "Kas Tunai" else "Transfer Bank $rekeningSumber",
                         catatan = "Down Payment (DP) Invoice ${invoice.nomorInvoice} (Menunggu Approval)",
                         buktiPath = buktiDpPath
                     )
@@ -863,10 +811,12 @@ class IndopackRepository(private val db: AppDatabase) {
             }
 
             // 3. Masukkan otomatis item pesanan Invoice ke Antrean Jadwal Produksi Pabrik
+            val availableStock = stockBeforeSale.toMutableMap()
             for (it in items) {
-                val prod = productDao.getProductByKode(it.kodeBarang)
-                val isDefisit = prod != null && prod.stockQty < it.qty
-                val defisitQty = if (isDefisit && prod != null) it.qty - Math.max(0, prod.stockQty) else 0
+                val available = availableStock[it.kodeBarang] ?: 0
+                val defisitQty = (it.qty - Math.max(0, available)).coerceAtLeast(0)
+                val isDefisit = defisitQty > 0
+                availableStock[it.kodeBarang] = available - it.qty
 
                 val taskId = "TASK-${System.currentTimeMillis()}-${(100..999).random()}-${it.no}"
                 val taskNumber = "PRD-${SimpleDateFormat("yyMMdd-HHmm", Locale.getDefault()).format(Date())}-${it.no}"
@@ -944,6 +894,55 @@ class IndopackRepository(private val db: AppDatabase) {
             }
         } catch (e: Exception) {
             // Abaikan kesalahan koneksi offline
+        }
+    }
+
+    /** Potong stok barang + tutup bundling, konsumsi batch FIFO, catat mutasi KELUAR. Dipanggil di dalam transaksi. */
+    private suspend fun deductStockForInvoice(invoice: InvoiceEntity, items: List<InvoiceItemEntity>) {
+        val nowStr = Formatters.getCurrentDateTimeStr()
+        for (it in items) {
+            val prod = productDao.getProductByKode(it.kodeBarang)
+                ?: throw IllegalArgumentException("Barang dengan kode ${it.kodeBarang} tidak ditemukan di master!")
+
+            val newStock = prod.stockQty - it.qty
+            productDao.updateStock(it.kodeBarang, newStock)
+            consumeStockFifo(it.kodeBarang, it.qty)
+
+            stockMovementDao.insertMovement(
+                StockMovementEntity(
+                    tanggal = nowStr,
+                    kodeBarang = it.kodeBarang,
+                    tipe = "KELUAR",
+                    qty = it.qty,
+                    referensi = "Invoice ${invoice.nomorInvoice}",
+                    saldoSetelah = newStock,
+                    catatan = if (newStock < 0) "MINUS! Make-to-Order dipicu untuk menutupi defisit" else "Penjualan Invoice (FIFO)",
+                    invoiceId = invoice.id,
+                    hargaSatuan = it.hargaSatuan
+                )
+            )
+
+            // Auto-Deduct Stok Tutup (HANYA JIKA ADA TUTUP & qtyTutup > 0)
+            val lidColor = it.warnaTutup?.trim() ?: "-"
+            if (lidColor.isBlank() || lidColor == "-" || it.qtyTutup <= 0) continue
+            val lidProduct = resolveMatchingLid(prod, lidColor) ?: continue
+            val newLidStock = lidProduct.stockQty - it.qtyTutup
+            productDao.updateStock(lidProduct.kodeBarang, newLidStock)
+            consumeStockFifo(lidProduct.kodeBarang, it.qtyTutup)
+
+            stockMovementDao.insertMovement(
+                StockMovementEntity(
+                    tanggal = nowStr,
+                    kodeBarang = lidProduct.kodeBarang,
+                    tipe = "KELUAR",
+                    qty = it.qtyTutup,
+                    referensi = "Invoice ${invoice.nomorInvoice} (Bundling Tutup)",
+                    saldoSetelah = newLidStock,
+                    catatan = if (newLidStock < 0) "MINUS! Pemotongan Bundling Tutup $lidColor (${it.qtyTutup} pcs) untuk ${it.namaBarang}" else "Penjualan Bundling Tutup (${it.qtyTutup} pcs)",
+                    invoiceId = invoice.id,
+                    hargaSatuan = lidProduct.hargaBeli
+                )
+            )
         }
     }
 
@@ -1112,23 +1111,124 @@ class IndopackRepository(private val db: AppDatabase) {
         }
     }
 
+    /**
+     * Refund ke customer: dicatat sebagai payment negatif + kas KELUAR, sehingga kas masuk asli
+     * tetap utuh di laporan. Syarat sebelum invoice berpembayaran boleh dibatalkan.
+     */
+    suspend fun recordInvoiceRefund(
+        invoiceId: String,
+        jumlah: Double,
+        tanggal: String,
+        metode: String,
+        sumberDana: String?,
+        catatan: String? = null
+    ) = withContext(Dispatchers.IO) {
+        var savedPayment: PaymentEntity? = null
+        var savedCashflow: CashflowTransactionEntity? = null
+        db.withTransaction {
+            val inv = invoiceDao.getInvoiceById(invoiceId)
+                ?: throw IllegalArgumentException("Invoice tidak ditemukan!")
+            val totalPaid = paymentDao.getPaymentsForInvoice(invoiceId).sumOf { it.jumlah }
+            require(jumlah > 0.0) { "Nominal refund harus lebih dari 0" }
+            require(jumlah <= totalPaid + 0.01) {
+                "Refund ${Formatters.formatRupiah(jumlah)} melebihi total dibayar ${Formatters.formatRupiah(totalPaid)}"
+            }
+
+            val payment = PaymentEntity(
+                id = "PAY-${System.currentTimeMillis()}-${(100..999).random()}-RF",
+                invoiceId = invoiceId,
+                tanggal = tanggal,
+                jumlah = -jumlah,
+                metode = metode,
+                catatan = "Refund" + (catatan?.let { ": $it" } ?: "")
+            )
+            paymentDao.insertPayment(payment)
+            savedPayment = payment
+
+            val cashflow = CashflowTransactionEntity(
+                id = "CSH-${System.currentTimeMillis()}-${(100..999).random()}",
+                tanggal = tanggal,
+                nominal = jumlah,
+                kategori = "Refund Penjualan",
+                tipe = "KELUAR",
+                metodePembayaran = metode,
+                sumberDana = sumberDana,
+                keterangan = "Refund Invoice ${inv.nomorInvoice}" + (catatan?.let { " ($it)" } ?: ""),
+                invoiceId = invoiceId,
+                statusApproval = "Disetujui",
+                referensiTransaksi = inv.nomorInvoice
+            )
+            cashflowTransactionDao.insertTransaction(cashflow)
+            savedCashflow = cashflow
+
+            val newPaid = totalPaid - jumlah
+            invoiceDao.updateRemainingAmount(invoiceId, (inv.totalAkhir - newPaid).coerceAtLeast(0.0))
+            if (!inv.statusPesanan.equals("Batal", ignoreCase = true)) {
+                invoiceDao.updateOrderStatus(invoiceId, if (newPaid > 0.0) "DP" else "Diproses")
+            }
+
+            logActivity(
+                tipe = "PAYMENT",
+                judul = "Refund Invoice Tercatat",
+                deskripsi = "Invoice ${inv.nomorInvoice}: refund ${Formatters.formatRupiah(jumlah)} via $metode",
+                refId = invoiceId
+            )
+        }
+        try {
+            savedPayment?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncPayment(it) }
+            savedCashflow?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncCashflowTransaction(it) }
+        } catch (e: Exception) {
+            // Abaikan kesalahan koneksi offline
+        }
+    }
+
     fun getAllPaymentsFlow(): Flow<List<PaymentEntity>> = paymentDao.getAllPaymentsFlow()
 
     // Reversal / Pembatalan Invoice
     suspend fun cancelInvoice(invoiceId: String) = withContext(Dispatchers.IO) {
+        val restoredKodes = mutableSetOf<String>()
         db.withTransaction {
             val inv = invoiceDao.getInvoiceById(invoiceId) ?: return@withTransaction
-            val items = invoiceItemDao.getItemsForInvoice(invoiceId)
+            if (inv.statusPesanan.equals("Batal", ignoreCase = true)) return@withTransaction
 
-            // 1. Kembalikan stok
-            for (it in items) {
-                val prod = productDao.getProductByKode(it.kodeBarang)
-                if (prod != null) {
-                    val restoredStock = prod.stockQty + it.qty
-                    productDao.updateStock(it.kodeBarang, restoredStock)
-                }
+            val netPaid = paymentDao.getPaymentsForInvoice(invoiceId).sumOf { it.jumlah }
+            if (netPaid > 0.5) {
+                throw IllegalStateException(
+                    "Invoice ${inv.nomorInvoice} masih memiliki pembayaran ${Formatters.formatRupiah(netPaid)}. Catat refund dulu sebelum membatalkan."
+                )
             }
-            stockMovementDao.deleteMovementsByInvoice(invoiceId)
+
+            // 1. Kembalikan stok lewat entri pembalik (riwayat KELUAR tetap disimpan untuk audit).
+            //    Invoice pending/ditolak tidak pernah memotong stok, jadi tidak ada mutasi KELUAR untuk dibalik.
+            var keluar = stockMovementDao.getMovementsByInvoice(invoiceId)
+                .filter { it.tipe == "KELUAR" }
+                .map { it.kodeBarang to it.qty }
+            if (keluar.isEmpty() && inv.statusApproval == "Disetujui") {
+                // Data lama yang riwayat mutasinya sudah terhapus: pakai item invoice (tanpa info tutup)
+                keluar = invoiceItemDao.getItemsForInvoice(invoiceId).map { it.kodeBarang to it.qty }
+            }
+            val nowStr = Formatters.getCurrentDateTimeStr()
+            for ((kode, qty) in keluar) {
+                val prod = productDao.getProductByKode(kode) ?: continue
+                val restoredStock = prod.stockQty + qty
+                productDao.updateStock(kode, restoredStock)
+                // shortcut: dikembalikan sebagai batch baru dengan HPP saat ini, bukan ke batch FIFO asal; upgrade jika butuh valuasi per batch presisi
+                recordIncomingStockBatch(kode, qty, prod.hargaBeli, "BATAL ${inv.nomorInvoice}")
+                stockMovementDao.insertMovement(
+                    StockMovementEntity(
+                        tanggal = nowStr,
+                        kodeBarang = kode,
+                        tipe = "BATAL_INVOICE",
+                        qty = qty,
+                        referensi = "Batal Invoice ${inv.nomorInvoice}",
+                        saldoSetelah = restoredStock,
+                        catatan = "Pengembalian stok karena invoice dibatalkan",
+                        invoiceId = invoiceId,
+                        hargaSatuan = prod.hargaBeli
+                    )
+                )
+                restoredKodes += kode
+            }
 
             // 2. Reversal Make-to-Order defisit
             val tasksWithRefs = productionTaskDao.getActiveTasks()
@@ -1145,8 +1245,7 @@ class IndopackRepository(private val db: AppDatabase) {
                 }
             }
 
-            // 3. Hapus Cashflow terkait
-            cashflowTransactionDao.deleteByInvoiceId(invoiceId)
+            // 3. Kas tidak dihapus: pembayaran bersih sudah 0 (kas masuk + refund keluar sama-sama tetap tercatat)
 
             // 4. Ubah status invoice ke Batal
             invoiceDao.updateOrderStatus(invoiceId, "Batal")
@@ -1154,9 +1253,13 @@ class IndopackRepository(private val db: AppDatabase) {
             logActivity(
                 tipe = "INVOICE",
                 judul = "Invoice Dibatalkan",
-                deskripsi = "Invoice ${inv.nomorInvoice} dibatalkan. Stok dan cashflow telah dibalik.",
+                deskripsi = "Invoice ${inv.nomorInvoice} dibatalkan. Stok telah dikembalikan.",
                 refId = invoiceId
             )
+        }
+        restoredKodes.forEach { syncProductByKodeSafely(it) }
+        invoiceDao.getInvoiceById(invoiceId)?.let {
+            try { com.gudangku.admin.sync.FirestoreSyncManager.syncInvoice(it) } catch (_: Exception) {}
         }
     }
 
@@ -1231,30 +1334,9 @@ class IndopackRepository(private val db: AppDatabase) {
             invoiceDao.updateApprovalStatus(invoiceId, "Disetujui", null)
 
             val items = invoiceItemDao.getItemsForInvoice(invoiceId)
-            val nowStr = Formatters.getCurrentDateTimeStr()
 
-            // 1. Kurangi stok & catat Stock Movement KELUAR resmi saat invoice disetujui
-            for (it in items) {
-                val prod = productDao.getProductByKode(it.kodeBarang)
-                if (prod != null) {
-                    val currentStock = prod.stockQty
-                    val newStock = currentStock - it.qty
-                    productDao.updateStock(it.kodeBarang, newStock)
-
-                    val movement = StockMovementEntity(
-                        tanggal = nowStr,
-                        kodeBarang = it.kodeBarang,
-                        tipe = "KELUAR",
-                        qty = it.qty,
-                        referensi = "Invoice ${invoice.nomorInvoice}",
-                        saldoSetelah = newStock,
-                        catatan = if (newStock < 0) "MINUS! Make-to-Order dipicu untuk menutupi defisit" else "Penjualan Invoice Disetujui",
-                        invoiceId = invoice.id,
-                        hargaSatuan = it.hargaSatuan
-                    )
-                    stockMovementDao.insertMovement(movement)
-                }
-            }
+            // 1. Kurangi stok (termasuk tutup & FIFO) saat invoice disetujui — sama persis dengan invoice tanpa approval
+            deductStockForInvoice(invoice, items)
 
             // 2. Buat record Cashflow untuk DP (jika ada DP dan belum ada record cashflow)
             if (invoice.downPayment > 0) {
@@ -1268,8 +1350,9 @@ class IndopackRepository(private val db: AppDatabase) {
                         nominal = invoice.downPayment,
                         kategori = "Penjualan",
                         tipe = "MASUK",
-                        metodePembayaran = "Transfer Bank",
-                        sumberDana = "BCA",
+                        // Rekening asal disimpan di metode payment DP ("Transfer Bank BCA" / "Kas Tunai")
+                        metodePembayaran = if (dpPayment?.metode == "Kas Tunai") "Kas Tunai" else "Transfer Bank",
+                        sumberDana = dpPayment?.metode?.removePrefix("Transfer Bank")?.trim()?.ifBlank { null } ?: "BCA",
                         keterangan = "DP Invoice ${invoice.nomorInvoice} (Disetujui)",
                         buktiPath = dpPayment?.buktiPath,
                         invoiceId = invoice.id,
@@ -1488,7 +1571,16 @@ class IndopackRepository(private val db: AppDatabase) {
             selesaiTimestamp = if (status == "Selesai") System.currentTimeMillis() else null,
             buktiFotoSelesai = if (status == "Selesai") (buktiFotoSelesai ?: task.buktiFotoSelesai) else task.buktiFotoSelesai
         )
-        productionTaskDao.updateTask(updated)
+        val wasDone = task.status.equals("Selesai", ignoreCase = true)
+        val nowDone = status.equals("Selesai", ignoreCase = true)
+        db.withTransaction {
+            productionTaskDao.updateTask(updated)
+            // Hanya task Make-to-Order yang menghasilkan barang jadi; task sablon biasa tidak mengubah stok
+            if (task.isAutoMTO && wasDone != nowDone) {
+                applyMtoProductionStock(task, produced = nowDone)
+            }
+        }
+        if (task.isAutoMTO && wasDone != nowDone) syncProductByKodeSafely(task.kodeBarang)
         com.gudangku.admin.sync.FirestoreSyncManager.syncProductionTask(updated)
         logActivity(
             tipe = "PRODUCTION",
@@ -1502,6 +1594,32 @@ class IndopackRepository(private val db: AppDatabase) {
         } else if (status.equals("Selesai", ignoreCase = true)) {
             syncInvoiceStatusToSiapKirimIfAllDone(taskId, task.nomorTask)
         }
+    }
+
+    /** Tambah (produced=true) atau tarik kembali (false) stok sebesar total defisit yang ditutup task MTO. */
+    private suspend fun applyMtoProductionStock(task: ProductionTaskEntity, produced: Boolean) {
+        val qty = productionTaskDao.getTaskInvoiceRefs(task.id).sumOf { it.qtyDefisit }
+        if (qty <= 0) return
+        val prod = productDao.getProductByKode(task.kodeBarang) ?: return
+        val newStock = if (produced) prod.stockQty + qty else prod.stockQty - qty
+        productDao.updateStock(task.kodeBarang, newStock)
+        if (produced) {
+            recordIncomingStockBatch(task.kodeBarang, qty, prod.hargaBeli, "PRODUKSI ${task.nomorTask}")
+        } else {
+            consumeStockFifo(task.kodeBarang, qty)
+        }
+        stockMovementDao.insertMovement(
+            StockMovementEntity(
+                tanggal = Formatters.getCurrentDateTimeStr(),
+                kodeBarang = task.kodeBarang,
+                tipe = if (produced) "PRODUKSI" else "PRODUKSI_BATAL",
+                qty = qty,
+                referensi = "Produksi ${task.nomorTask}",
+                saldoSetelah = newStock,
+                catatan = if (produced) "Hasil produksi Make-to-Order masuk gudang" else "Task produksi dibuka kembali, hasil produksi ditarik",
+                hargaSatuan = prod.hargaBeli
+            )
+        )
     }
 
     private suspend fun syncInvoiceStatusToSiapKirimIfAllDone(taskId: String, nomorTask: String) {

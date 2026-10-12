@@ -83,8 +83,10 @@ class ReportsViewModel(application: Application) : AndroidViewModel(application)
 
                 val rows = products.map { prod ->
                     val prodMovs = movByProd[prod.kodeBarang] ?: emptyList()
-                    val masuk = prodMovs.filter { it.tipe == "MASUK" }.sumOf { it.qty }
-                    val keluar = prodMovs.filter { it.tipe == "KELUAR" }.sumOf { it.qty }
+                    fun qtyOf(tipe: String) = prodMovs.filter { it.tipe == tipe }.sumOf { it.qty }
+                    // Pembatalan invoice & hasil produksi dicatat sebagai mutasi tersendiri, bukan dihapus
+                    val masuk = qtyOf("MASUK") + qtyOf("PRODUKSI") - qtyOf("PRODUKSI_BATAL")
+                    val keluar = qtyOf("KELUAR") - qtyOf("BATAL_INVOICE")
                     val akhir = prod.stockQty
                     val awal = akhir - masuk + keluar
 

@@ -114,7 +114,7 @@ object FirestoreSyncManager {
                                 desainPath = data["desainPath"] as? String,
                                 createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                             )
-                            database.invoiceDao().insertInvoice(entity)
+                            database.invoiceDao().insertInvoice(entity.withPaymentFieldsFrom(data, database.invoiceDao().getInvoiceById(entity.id)))
                         }
                     } catch (e: Exception) {
                         Log.e(TAG, "Error sync invoices: ${e.message}")
@@ -497,6 +497,15 @@ object FirestoreSyncManager {
         }
     }
 
+    /** Field tempo/piutang; dokumen lama di cloud belum punya field ini, jadi nilai lokal dipertahankan. */
+    private fun InvoiceEntity.withPaymentFieldsFrom(data: Map<String, Any?>, local: InvoiceEntity?): InvoiceEntity = copy(
+        paymentTerms = data["paymentTerms"] as? String ?: local?.paymentTerms ?: paymentTerms,
+        remainingAmount = (data["remainingAmount"] as? Number)?.toDouble() ?: local?.remainingAmount ?: remainingAmount,
+        deliveryReceivedDate = if (data.containsKey("deliveryReceivedDate")) (data["deliveryReceivedDate"] as? Number)?.toLong() else local?.deliveryReceivedDate,
+        dueDate = if (data.containsKey("dueDate")) (data["dueDate"] as? Number)?.toLong() else local?.dueDate,
+        isCreditLocked = data["isCreditLocked"] as? Boolean ?: local?.isCreditLocked ?: isCreditLocked
+    )
+
     suspend fun syncInvoice(invoice: InvoiceEntity) {
         if (isApplyingRemoteChanges) return
         try {
@@ -518,6 +527,11 @@ object FirestoreSyncManager {
                 "statusApproval" to invoice.statusApproval,
                 "alasanPenolakan" to invoice.alasanPenolakan,
                 "desainPath" to invoice.desainPath,
+                "paymentTerms" to invoice.paymentTerms,
+                "remainingAmount" to invoice.remainingAmount,
+                "deliveryReceivedDate" to invoice.deliveryReceivedDate,
+                "dueDate" to invoice.dueDate,
+                "isCreditLocked" to invoice.isCreditLocked,
                 "createdAt" to invoice.createdAt
             )
             firestore.collection("invoices").document(invoice.id)
@@ -947,7 +961,7 @@ object FirestoreSyncManager {
                         desainPath = data["desainPath"] as? String,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
-                    database.invoiceDao().insertInvoice(entity)
+                    database.invoiceDao().insertInvoice(entity.withPaymentFieldsFrom(data, database.invoiceDao().getInvoiceById(entity.id)))
                     iCount++
                 }
             } catch (e: Exception) {
