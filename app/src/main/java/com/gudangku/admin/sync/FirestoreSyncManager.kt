@@ -43,6 +43,9 @@ object FirestoreSyncManager {
     fun startRealtimeSync(database: AppDatabase, scope: CoroutineScope) {
         if (isListening) return
         isListening = true
+        com.gudangku.admin.GudangKuApp.instance.getSharedPreferences("indopack_sync_prefs", android.content.Context.MODE_PRIVATE).let { prefs ->
+            if (!prefs.contains("first_sync_timestamp")) prefs.edit().putLong("first_sync_timestamp", System.currentTimeMillis()).apply()
+        }
         Log.d(TAG, "Memulai Realtime Firestore Sync Listener...")
 
         try {
@@ -456,7 +459,9 @@ object FirestoreSyncManager {
                     val ctx = com.gudangku.admin.GudangKuApp.instance
                     val prefs = ctx.getSharedPreferences("indopack_sync_prefs", android.content.Context.MODE_PRIVATE)
                     val localResetTime = prefs.getLong("last_local_reset_timestamp", 0L)
-                    if (remoteResetTime > localResetTime) {
+                    // Reset yang terjadi sebelum HP ini pertama kali sync tidak berlaku (data hasil pull jangan dihapus)
+                    val firstSyncTime = prefs.getLong("first_sync_timestamp", Long.MAX_VALUE)
+                    if (remoteResetTime > maxOf(localResetTime, firstSyncTime)) {
                         scope.launch(Dispatchers.IO) {
                             Log.w(TAG, "Menerima sinyal Global Factory Reset dari Cloud ($remoteResetTime). Mengosongkan data lokal...")
                             purgeRoomTables(database)
