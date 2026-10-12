@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Fungsi bantuan untuk mengecek apakah user sudah login
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Koleksi transaksi cashflow
+    match /cashflow_transactions/{transactionId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    // Koleksi produk & master stok
+    match /products/{productId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    // Koleksi invoice & surat jalan
+    match /invoices/{invoiceId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    // Koleksi log aktivitas
+    match /activity_logs/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      // Mencegah perubahan atau penghapusan log audit oleh siapa pun
+      allow update, delete: if false;
+    }
+    
+    // Koleksi hutang & piutang
+    match /debts/{debtId} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    // Default: Tolak semua akses ke dokumen lain jika tidak login
+    match /{document=**} {
+      allow read, write: if isAuthenticated();
+    }
+  }
+}

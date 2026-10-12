@@ -1,0 +1,53 @@
+package com.gudangku.admin
+
+import android.app.Application
+import com.gudangku.admin.data.local.AppDatabase
+import com.gudangku.admin.data.repository.IndopackRepository
+import kotlinx.coroutines.launch
+
+class GudangKuApp : Application() {
+    val database: AppDatabase by lazy { AppDatabase.getDatabase(this) }
+    val repository: IndopackRepository by lazy { IndopackRepository(database) }
+
+    companion object {
+        lateinit var instance: GudangKuApp
+            private set
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        com.gudangku.admin.utils.IndopackAlertWorker.setupPeriodicWork(this)
+        
+        // Preload modul Barcode Scanner Play Services agar siap dipakai seketika
+        try {
+            val moduleInstallClient = com.google.android.gms.common.moduleinstall.ModuleInstall.getClient(this)
+            val scanner = com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(this)
+            moduleInstallClient.areModulesAvailable(scanner)
+                .addOnSuccessListener { response ->
+                    if (!response.areModulesAvailable()) {
+                        moduleInstallClient.installModules(
+                            com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder()
+                                .addApi(scanner)
+                                .build()
+                        )
+                    }
+                }
+        } catch (_: Exception) { }
+        try {
+            val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
+            com.gudangku.admin.sync.FirestoreSyncManager.startRealtimeSync(
+                database = database,
+                scope = appScope
+            )
+            com.gudangku.admin.utils.PaymentMethodStore.startSync(this)
+            appScope.launch {
+                com.gudangku.admin.sync.FirestoreSyncManager.purgeKnownDummyDataIfPresent(database)
+                // Tarik seluruh data terbaru dari Cloud agar perangkat langsung sinkron
+                com.gudangku.admin.sync.FirestoreSyncManager.pullAllDataFromCloud(database)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("GudangKuApp", "Gagal inisialisasi Firestore sync: ${e.message}")
+        }
+    }
+}

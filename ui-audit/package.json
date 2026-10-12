@@ -1,0 +1,11 @@
+{
+  "name": "gudangku-ui-audit",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test:audit": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.40.0"
+  }
+}

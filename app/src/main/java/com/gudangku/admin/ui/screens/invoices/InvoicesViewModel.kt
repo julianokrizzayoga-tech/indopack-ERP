@@ -1,0 +1,590 @@
+package com.gudangku.admin.ui.screens.invoices
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.gudangku.admin.GudangKuApp
+import com.gudangku.admin.data.local.entities.*
+import com.gudangku.admin.data.repository.InvoiceWithDetails
+import com.gudangku.admin.utils.Formatters
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+
+data class DraftInvoiceItem(
+    val id: String = "ITEM-${System.currentTimeMillis()}-${(100..999).random()}",
+    val kodeBarang: String,
+    val namaBarang: String,
+    var qty: Int = 1000,
+    val unit: String = "PCS",
+    val hargaSatuan: Double = 0.0,
+    var printSablon: String = "Polos",
+    var warnaSablon: String = "-",
+    var warnaSablon2: String = "-",
+    var warnaTutup: String = "-",
+    var qtyTutup: Int = 0,
+    var autoDeductTutup: Boolean = true,
+    val itemType: String = "BODY",
+    var pairedKode: String? = null,
+    val selectedUom: String = "PCS"
+) {
+    val subtotal: Double get() = qty * hargaSatuan
+}
+
+class InvoicesViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = (application as GudangKuApp).repository
+
+    val customers = repository.getAllCustomersFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val products = repository.getAllProductsFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allInvoices = repository.getAllInvoicesFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allPayments = repository.getAllPaymentsFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // Create Invoice Form State
+    private val _nextInvoiceNumber = MutableStateFlow("")
+    val nextInvoiceNumber: StateFlow<String> = _nextInvoiceNumber.asStateFlow()
+
+    private val _selectedCustomer = MutableStateFlow<CustomerEntity?>(null)
+    val selectedCustomer: StateFlow<CustomerEntity?> = _selectedCustomer.asStateFlow()
+
+    private val _draftItems = MutableStateFlow<List<DraftInvoiceItem>>(emptyList())
+    val draftItems: StateFlow<List<DraftInvoiceItem>> = _draftItems.asStateFlow()
+
+    private val _diskonPersen = MutableStateFlow(0.0)
+    val diskonPersen: StateFlow<Double> = _diskonPersen.asStateFlow()
+
+    private val _downPayment = MutableStateFlow(0.0)
+    val downPayment: StateFlow<Double> = _downPayment.asStateFlow()
+
+    private val _buktiDpUri = MutableStateFlow<String?>(null)
+    val buktiDpUri: StateFlow<String?> = _buktiDpUri.asStateFlow()
+
+    // Tenggat waktu pengiriman (format dd/MM/yyyy), diisi lewat DatePickerDialog di UI
+    private val _deadlineTanggal = MutableStateFlow("")
+    val deadlineTanggal: StateFlow<String> = _deadlineTanggal.asStateFlow()
+
+    // Syarat Pembayaran (CASH, DP_COD, TEMPO_7, TEMPO_14, TEMPO_30)
+    private val _paymentTerms = MutableStateFlow("CASH")
+    val paymentTerms: StateFlow<String> = _paymentTerms.asStateFlow()
+
+    private val _isCustomerCreditLocked = MutableStateFlow(false)
+    val isCustomerCreditLocked: StateFlow<Boolean> = _isCustomerCreditLocked.asStateFlow()
+
+    private val _overdueInvoices = MutableStateFlow<List<InvoiceEntity>>(emptyList())
+    val overdueInvoices: StateFlow<List<InvoiceEntity>> = _overdueInvoices.asStateFlow()
+
+    // FIX: kalkulasi jadi StateFlow reaktif (bukan function biasa yang dipanggil
+    // manual di Composable pakai viewModel.calculateSubtotal() dkk) — supaya UI
+    // DIJAMIN ke-update tiap kali draftItems, diskonPersen, atau downPayment
+    // berubah, apapun scope recomposition-nya. Ini yang bikin bug "Sub Total
+    // masih Rp 0 padahal udah ada item" kemarin.
+    val subtotal: StateFlow<Double> = _draftItems
+        .map { list -> list.sumOf { it.subtotal } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+
+    val diskonNominal: StateFlow<Double> = combine(subtotal, _diskonPersen) { sub, persen ->
+        sub * (persen / 100.0)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+
+    val grandTotal: StateFlow<Double> = combine(subtotal, diskonNominal) { sub, diskon ->
+        (sub - diskon).coerceAtLeast(0.0)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+
+    val sisaTagihan: StateFlow<Double> = combine(grandTotal, _downPayment) { total, dp ->
+        (total - dp).coerceAtLeast(0.0)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+
+    private val _customerInvoices = MutableStateFlow<List<InvoiceEntity>>(emptyList())
+    val customerInvoices: StateFlow<List<InvoiceEntity>> = _customerInvoices.asStateFlow()
+
+    // Invoice Detail State
+    private val _currentInvoiceDetails = MutableStateFlow<InvoiceWithDetails?>(null)
+    val currentInvoiceDetails: StateFlow<InvoiceWithDetails?> = _currentInvoiceDetails.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
+    private val _desainPath = MutableStateFlow<String?>(null)
+    val desainPath: StateFlow<String?> = _desainPath.asStateFlow()
+
+    init {
+        initCreateForm()
+    }
+
+    fun initCreateForm() {
+        viewModelScope.launch {
+            _nextInvoiceNumber.value = repository.generateNextInvoiceNumber()
+            _draftItems.value = emptyList()
+            _diskonPersen.value = 0.0
+            _downPayment.value = 0.0
+            _paymentTerms.value = "CASH"
+            _isCustomerCreditLocked.value = false
+            _overdueInvoices.value = emptyList()
+            _buktiDpUri.value = null
+            _deadlineTanggal.value = ""
+            _desainPath.value = null
+            _errorMessage.value = null
+        }
+    }
+
+    fun setPaymentTerms(terms: String) {
+        _paymentTerms.value = terms
+    }
+
+    fun setBuktiDpUri(uri: String?) {
+        _buktiDpUri.value = uri
+    }
+
+    fun setDesainPath(path: String?) {
+        _desainPath.value = path
+    }
+
+    fun selectCustomer(customer: CustomerEntity) {
+        _selectedCustomer.value = customer
+        loadCustomerHistory(customer.id)
+    }
+
+    fun loadCustomerById(customerId: String) {
+        viewModelScope.launch {
+            val cust = repository.getCustomerById(customerId)
+            if (cust != null) {
+                _selectedCustomer.value = cust
+                loadCustomerHistory(customerId)
+            }
+        }
+    }
+
+    fun loadCustomerHistory(customerId: String) {
+        viewModelScope.launch {
+            _customerInvoices.value = repository.getCustomerInvoices(customerId)
+            val overdue = repository.getCustomerOverdueInvoices(customerId)
+            _overdueInvoices.value = overdue
+            _isCustomerCreditLocked.value = overdue.isNotEmpty()
+        }
+    }
+
+    fun loadReorderData(invoiceId: String) {
+        viewModelScope.launch {
+            try {
+                val details = repository.getInvoiceWithDetails(invoiceId)
+                if (details != null) {
+                    val invoice = details.invoice
+                    val customer = details.customer
+                    if (customer != null) {
+                        _selectedCustomer.value = customer
+                        loadCustomerHistory(customer.id)
+                    }
+                    val mappedItems = details.items.map {
+                        DraftInvoiceItem(
+                            kodeBarang = it.kodeBarang,
+                            namaBarang = it.namaBarang,
+                            qty = it.qty,
+                            unit = it.unit,
+                            hargaSatuan = it.hargaSatuan,
+                            printSablon = it.printSablon ?: "Polos",
+                            warnaSablon = it.warnaSablon ?: "-",
+                            warnaSablon2 = it.warnaSablon2 ?: "-",
+                            warnaTutup = it.warnaTutup ?: "-",
+                            qtyTutup = it.qtyTutup,
+                            autoDeductTutup = it.qtyTutup > 0,
+                            itemType = it.itemType,
+                            pairedKode = it.pairedKodeBarang
+                        )
+                    }
+                    _draftItems.value = mappedItems
+                    _diskonPersen.value = invoice.diskonPersen
+                    _desainPath.value = invoice.desainPath
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun reorderFromInvoice(invoiceId: String) {
+        loadReorderData(invoiceId)
+    }
+
+    fun saveNewCustomer(customer: CustomerEntity) {
+        viewModelScope.launch {
+            repository.saveCustomer(customer)
+            _selectedCustomer.value = customer
+            loadCustomerHistory(customer.id)
+        }
+    }
+
+    fun addItemFromProduct(product: ProductEntity) {
+        viewModelScope.launch {
+            val customerId = _selectedCustomer.value?.id
+            val special = if (!customerId.isNullOrBlank()) {
+                repository.getCustomerPriceForProduct(customerId, product.kodeBarang)
+            } else {
+                null
+            }
+            val harga = special ?: (product.hargaJual.takeIf { it > 0 } ?: product.harga)
+            val currentList = _draftItems.value.toMutableList()
+            val existingIndex = currentList.indexOfFirst { it.kodeBarang == product.kodeBarang }
+            if (existingIndex >= 0) {
+                val ex = currentList[existingIndex]
+                currentList[existingIndex] = ex.copy(qty = ex.qty + 1000)
+            } else {
+                currentList.add(
+                    DraftInvoiceItem(
+                        kodeBarang = product.kodeBarang,
+                        namaBarang = product.namaBarang,
+                        qty = 1000,
+                        unit = product.unit,
+                        hargaSatuan = harga,
+                        itemType = product.kategori
+                    )
+                )
+            }
+            _draftItems.value = currentList
+        }
+    }
+
+    fun updateItemHarga(index: Int, harga: Double) {
+        val list = _draftItems.value.toMutableList()
+        if (index in list.indices) {
+            list[index] = list[index].copy(hargaSatuan = harga.coerceAtLeast(0.0))
+            _draftItems.value = list
+        }
+    }
+
+    fun saveCustomerSpecialPrice(kodeBarang: String, harga: Double, onDone: () -> Unit = {}) {
+        val customerId = _selectedCustomer.value?.id ?: return
+        viewModelScope.launch {
+            repository.saveCustomerSpecialPrice(customerId, kodeBarang, harga)
+            onDone()
+        }
+    }
+
+    fun exportCustomerOrderHistory(
+        context: android.content.Context,
+        customer: CustomerEntity,
+        onSuccess: (java.io.File) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val invoices = repository.getCustomerInvoices(customer.id)
+                val itemsByInvoice = invoices.associate { inv ->
+                    inv.id to repository.getInvoiceItems(inv.id)
+                }
+                val file = com.gudangku.admin.utils.ExcelService.exportCustomerOrderHistory(
+                    context, customer, invoices, itemsByInvoice
+                )
+                onSuccess(file)
+            } catch (e: Exception) {
+                onError(e.message ?: "Gagal ekspor riwayat pesanan")
+            }
+        }
+    }
+
+    fun addPairingLidForBody(bodyItem: DraftInvoiceItem) {
+        val allProds = products.value
+        val matchingLid = allProds.firstOrNull { it.kategori == "TUTUP" && (it.ukuran == bodyItem.kodeBarang || it.kodeBarang.contains("CAP-PP") || it.kodeBarang.contains("LID")) }
+            ?: allProds.firstOrNull { it.kategori == "TUTUP" }
+
+        if (matchingLid != null) {
+            val currentList = _draftItems.value.toMutableList()
+            val existingIndex = currentList.indexOfFirst { it.kodeBarang == matchingLid.kodeBarang }
+            if (existingIndex >= 0) {
+                val ex = currentList[existingIndex]
+                currentList[existingIndex] = ex.copy(qty = ex.qty + bodyItem.qty)
+            } else {
+                currentList.add(
+                    DraftInvoiceItem(
+                        kodeBarang = matchingLid.kodeBarang,
+                        namaBarang = "Tutup: ${matchingLid.namaBarang}",
+                        qty = bodyItem.qty,
+                        unit = matchingLid.unit,
+                        hargaSatuan = matchingLid.hargaJual.takeIf { it > 0 } ?: matchingLid.harga,
+                        itemType = "TUTUP",
+                        pairedKode = bodyItem.kodeBarang
+                    )
+                )
+            }
+            _draftItems.value = currentList
+        }
+    }
+
+    fun updateItemQty(index: Int, newQty: Int) {
+        val list = _draftItems.value.toMutableList()
+        if (index in list.indices) {
+            list[index] = list[index].copy(qty = newQty)
+            _draftItems.value = list
+        }
+    }
+
+    fun updateItemUom(index: Int, uom: String) {
+        val list = _draftItems.value.toMutableList()
+        if (index in list.indices) {
+            list[index] = list[index].copy(selectedUom = uom)
+            _draftItems.value = list
+        }
+    }
+
+    fun updateItemSablon(index: Int, sablon: String, warna: String, warna2: String? = null) {
+        val list = _draftItems.value.toMutableList()
+        if (index in list.indices) {
+            val currentWarna2 = if (warna2 != null) warna2 else list[index].warnaSablon2
+            list[index] = list[index].copy(
+                printSablon = sablon,
+                warnaSablon = warna,
+                warnaSablon2 = if (sablon.contains("2 Warna", ignoreCase = true) || sablon.contains("2 Sisi 2 Warna", ignoreCase = true)) currentWarna2 else "-"
+            )
+            _draftItems.value = list
+        }
+    }
+
+    fun updateItemWarnaSablon2(index: Int, warna2: String) {
+        val list = _draftItems.value.toMutableList()
+        if (index in list.indices) {
+            list[index] = list[index].copy(warnaSablon2 = warna2)
+            _draftItems.value = list
+        }
+    }
+
+    fun updateItemWarnaTutup(index: Int, warnaTutup: String) {
+        val list = _draftItems.value.toMutableList()
+        if (index in list.indices) {
+            val current = list[index]
+            val newQtyTutup = if (warnaTutup == "-") 0 else if (current.qtyTutup > 0) current.qtyTutup else current.qty
+            list[index] = current.copy(
+                warnaTutup = warnaTutup,
+                qtyTutup = newQtyTutup,
+                autoDeductTutup = warnaTutup != "-"
+            )
+            _draftItems.value = list
+        }
+    }
+
+    fun updateItemQtyTutup(index: Int, qtyTutup: Int) {
+        val list = _draftItems.value.toMutableList()
+        if (index in list.indices) {
+            list[index] = list[index].copy(
+                qtyTutup = qtyTutup.coerceAtLeast(0),
+                autoDeductTutup = qtyTutup > 0
+            )
+            _draftItems.value = list
+        }
+    }
+
+    fun toggleItemAutoDeductTutup(index: Int, autoDeduct: Boolean) {
+        val list = _draftItems.value.toMutableList()
+        if (index in list.indices) {
+            val current = list[index]
+            val newQty = if (autoDeduct) (if (current.qtyTutup > 0) current.qtyTutup else current.qty) else 0
+            list[index] = current.copy(
+                autoDeductTutup = autoDeduct,
+                qtyTutup = newQty
+            )
+            _draftItems.value = list
+        }
+    }
+
+    fun removeItem(index: Int) {
+        val list = _draftItems.value.toMutableList()
+        if (index in list.indices) {
+            list.removeAt(index)
+            _draftItems.value = list
+        }
+    }
+
+    fun setDiskonPersen(persen: Double) {
+        _diskonPersen.value = persen.coerceIn(0.0, 100.0)
+    }
+
+    fun setDownPayment(amount: Double) {
+        _downPayment.value = amount.coerceAtLeast(0.0)
+    }
+
+    fun setDeadlineTanggal(tanggal: String) {
+        _deadlineTanggal.value = tanggal
+    }
+
+    fun submitInvoice(
+        status: String = "Draft",
+        buktiDpUri: String? = null,
+        catatKeCashflow: Boolean = false,
+        rekeningSumber: String = "BCA",
+        onSuccess: (String) -> Unit
+    ) {
+        val cust = _selectedCustomer.value
+        if (cust == null) {
+            _errorMessage.value = "Pilih Customer terlebih dahulu!"
+            return
+        }
+        val items = _draftItems.value
+        if (items.isEmpty()) {
+            _errorMessage.value = "Pilih minimal 1 barang untuk invoice ini!"
+            return
+        }
+
+        // Hard MOQ validation
+        for (item in items) {
+            if (item.qty < 1000) {
+                _errorMessage.value = "Item ${item.kodeBarang} memiliki qty ${item.qty}. Minimum order quantity (MOQ) adalah 1000 PCS!"
+                return
+            }
+        }
+
+        val effectiveProof = buktiDpUri ?: _buktiDpUri.value
+        val effectiveStatus = if (_downPayment.value > 0 && status != "Draft") "DP" else status
+
+        _errorMessage.value = null
+        _isSaving.value = true
+
+        viewModelScope.launch {
+            try {
+                val subtotalNow = subtotal.value
+                val diskonNominalNow = diskonNominal.value
+                val grandTotalNow = grandTotal.value
+                val invoiceId = "INV-${System.currentTimeMillis()}"
+                val invoiceNumber = _nextInvoiceNumber.value.ifEmpty { repository.generateNextInvoiceNumber() }
+
+                val remaining = if (_paymentTerms.value == "CASH" && (_downPayment.value >= grandTotalNow || grandTotalNow == 0.0)) {
+                    0.0
+                } else {
+                    (grandTotalNow - _downPayment.value).coerceAtLeast(0.0)
+                }
+
+                val invoiceEntity = InvoiceEntity(
+                    id = invoiceId,
+                    nomorInvoice = invoiceNumber,
+                    tanggal = Formatters.getCurrentDateStr(),
+                    customerId = cust.id,
+                    subtotal = subtotalNow,
+                    diskonPersen = _diskonPersen.value,
+                    diskonNominal = diskonNominalNow,
+                    downPayment = _downPayment.value,
+                    totalAkhir = grandTotalNow,
+                    statusPesanan = effectiveStatus,
+                    deadlineTanggal = _deadlineTanggal.value.ifEmpty { null },
+                    desainPath = _desainPath.value,
+                    paymentTerms = _paymentTerms.value,
+                    remainingAmount = remaining,
+                    isCreditLocked = _isCustomerCreditLocked.value
+                )
+
+                val itemEntities = items.mapIndexed { idx, it ->
+                    InvoiceItemEntity(
+                        id = "INV-ITEM-${System.currentTimeMillis()}-$idx",
+                        invoiceId = invoiceId,
+                        no = idx + 1,
+                        kodeBarang = it.kodeBarang,
+                        namaBarang = it.namaBarang,
+                        qty = it.qty,
+                        unit = it.unit,
+                        hargaSatuan = it.hargaSatuan,
+                        subtotal = it.subtotal,
+                        printSablon = it.printSablon,
+                        warnaSablon = it.warnaSablon,
+                        warnaSablon2 = it.warnaSablon2.takeIf { w -> w != "-" && w.isNotBlank() },
+                        warnaTutup = it.warnaTutup.takeIf { w -> w != "-" && w.isNotBlank() },
+                        qtyTutup = if (it.warnaTutup != "-" && it.warnaTutup.isNotBlank() && it.autoDeductTutup) {
+                            if (it.qtyTutup > 0) it.qtyTutup else it.qty
+                        } else 0,
+                        pairedKodeBarang = it.pairedKode,
+                        itemType = it.itemType
+                    )
+                }
+
+                repository.createInvoiceAtomic(
+                    invoiceEntity,
+                    itemEntities,
+                    buktiDpPath = effectiveProof,
+                    catatKeCashflow = catatKeCashflow,
+                    rekeningSumber = rekeningSumber
+                )
+
+                _isSaving.value = false
+                onSuccess(invoiceId)
+            } catch (e: Exception) {
+                _isSaving.value = false
+                _errorMessage.value = e.message ?: "Gagal menyimpan invoice."
+            }
+        }
+    }
+
+    fun loadInvoiceDetails(invoiceId: String) {
+        viewModelScope.launch {
+            _currentInvoiceDetails.value = repository.getInvoiceWithDetails(invoiceId)
+        }
+    }
+
+    fun updateOrderStatus(invoiceId: String, newStatus: String) {
+        viewModelScope.launch {
+            repository.updateOrderStatus(invoiceId, newStatus)
+            loadInvoiceDetails(invoiceId)
+        }
+    }
+
+    // BARU: ubah tenggat pengiriman invoice yang sudah tersimpan.
+    // Dipanggil dari OrderDetailScreen (dialog "Ubah Tenggat Pengiriman").
+    fun updateDeadline(invoiceId: String, deadlineTanggal: String) {
+        viewModelScope.launch {
+            repository.updateInvoiceDeadline(invoiceId, deadlineTanggal)
+            loadInvoiceDetails(invoiceId)
+        }
+    }
+
+    fun recordPayment(
+        invoiceId: String,
+        amount: Double,
+        tanggal: String,
+        metode: String,
+        catatan: String?,
+        buktiPath: String? = null,
+        onSuccess: () -> Unit
+    ) {
+        viewModelScope.launch {
+            if (!buktiPath.isNullOrBlank()) {
+                repository.recordInvoicePaymentWithProof(invoiceId, amount, tanggal, metode, buktiPath, "BCA", catatan)
+            } else {
+                repository.recordPayment(invoiceId, amount, tanggal, metode, catatan)
+            }
+            loadInvoiceDetails(invoiceId)
+            onSuccess()
+        }
+    }
+
+    fun deleteCompletedInvoice(
+        invoiceId: String,
+        onSuccess: () -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                repository.deleteCompletedInvoice(invoiceId)
+                _currentInvoiceDetails.value = null
+                onSuccess()
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Gagal menghapus invoice"
+            }
+        }
+    }
+
+    fun cancelInvoice(
+        invoiceId: String,
+        onSuccess: () -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                repository.cancelInvoice(invoiceId)
+                loadInvoiceDetails(invoiceId)
+                onSuccess()
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Gagal membatalkan invoice"
+            }
+        }
+    }
+}

@@ -1,0 +1,2458 @@
+package com.gudangku.admin.data.repository
+
+import android.content.Context
+import androidx.room.withTransaction
+import com.gudangku.admin.data.local.AppDatabase
+import com.gudangku.admin.data.local.entities.*
+import com.gudangku.admin.utils.Formatters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.*
+
+data class RestockResult(
+    val totalProcessed: Int,
+    val updatedCount: Int,
+    val createdCount: Int,
+    val errorList: List<String>
+)
+
+data class InvoiceWithDetails(
+    val invoice: InvoiceEntity,
+    val customer: CustomerEntity?,
+    val items: List<InvoiceItemEntity>,
+    val payments: List<PaymentEntity>,
+    val suratJalan: SuratJalanEntity?,
+    val totalPaid: Double,
+    val remainingBalance: Double,
+    val paymentStatus: String
+)
+
+data class CashflowReport(
+    val saldoAwal: Double,
+    val totalKasMasuk: Double,
+    val totalKasKeluar: Double,
+    val breakdownKeluar: Map<String, Double>,
+    val saldoAkhir: Double
+)
+
+data class DashboardMetrics(
+    val totalOmset: Double,
+    val omsetLunas: Double,
+    val omsetBelumLunas: Double,
+    val totalInvoices: Int,
+    val totalInvoicesLunas: Int,
+    val totalInvoicesBelumLunas: Int,
+    val totalItemTerjual: Int,
+    val totalCustomers: Int,
+    val topProducts: List<Pair<String, Int>>,
+    val topCustomers: List<Pair<String, Double>>,
+    // 7 Metrik Keuangan Utama IndoPack Lestari
+    val totalUangMasukInvoice: Double = 0.0,
+    val totalDPRealMasuk: Double = 0.0,
+    val totalUangKeluar: Double = 0.0,
+    val labaCashBasis: Double = 0.0,
+    val totalPiutang: Double = 0.0,
+    val totalHutang: Double = 0.0,
+    val nilaiStokGudang: Double = 0.0,
+    val totalProfitAccrual: Double = 0.0,
+    val cupInvoicesCount: Int = 0,
+    val hpInvoicesCount: Int = 0,
+    val cupInvoicesBelumLunas: Int = 0,
+    val hpInvoicesBelumLunas: Int = 0
+)
+
+class IndopackRepository(private val db: AppDatabase) {
+
+    private val productDao = db.productDao()
+    private val stockMovementDao = db.stockMovementDao()
+    private val customerDao = db.customerDao()
+    private val customerSpecialPriceDao = db.customerSpecialPriceDao()
+    private val invoiceDao = db.invoiceDao()
+    private val invoiceItemDao = db.invoiceItemDao()
+    private val paymentDao = db.paymentDao()
+    private val suratJalanDao = db.suratJalanDao()
+    private val expenseDao = db.expenseDao()
+    private val initialBalanceDao = db.initialBalanceDao()
+    private val cashflowTransactionDao = db.cashflowTransactionDao()
+    private val cashflowCategoryDao = db.cashflowCategoryDao()
+    private val hutangPiutangDao = db.hutangPiutangDao()
+    private val productionTaskDao = db.productionTaskDao()
+    private val supplierDao = db.supplierDao()
+    private val purchaseOrderDao = db.purchaseOrderDao()
+    private val masterLookupDao = db.masterLookupDao()
+    private val companyProfileDao = db.companyProfileDao()
+    private val activityLogDao = db.activityLogDao()
+    private val returBarangDao = db.returBarangDao()
+    private val bankMutationDao = db.bankMutationDao()
+    private val priceHistoryDao = db.priceHistoryDao()
+    private val productBomDao = db.productBomDao()
+    private val stockBatchDao = db.stockBatchDao()
+
+    // ----------------------------------------------------
+    // 1. MASTER DATA BARANG & STOK
+    // ----------------------------------------------------
+    fun getAllProductsFlow(): Flow<List<ProductEntity>> = productDao.getAllProductsFlow()
+    suspend fun getAllProducts(): List<ProductEntity> = productDao.getAllProducts()
+    fun getProductsByCategoryFlow(kategori: String): Flow<List<ProductEntity>> = productDao.getProductsByCategoryFlow(kategori)
+    fun searchProductsFlow(query: String): Flow<List<ProductEntity>> = productDao.searchProductsFlow(query)
+    fun getLowStockProductsFlow(): Flow<List<ProductEntity>> = productDao.getLowStockProductsFlow()
+    suspend fun getLowStockProducts(): List<ProductEntity> = productDao.getLowStockProducts()
+
+    suspend fun getProductByKode(kode: String): ProductEntity? = productDao.getProductByKode(kode)
+
+    /**
+     * Generates the next model number for a given material+ukuran+kategori combination.
+     * Scans existing products, extracts the numeric suffix from model codes (e.g. C007 → 7),
+     * finds the maximum, and returns the next sequential value (e.g. C008).
+     * Prefix is "C" for BODY, "L" for TUTUP.
+     * If no existing products match, starts from C001 or L001.
+     */
+    suspend fun generateNextModelNumber(material: String, ukuran: String, kategori: String): String = withContext(Dispatchers.IO) {
+        val prefix = if (kategori.equals("TUTUP", ignoreCase = true)) "L" else "C"
+        val existingModels = productDao.getModelsByMaterialUkuranKategori(material, ukuran, kategori)
+
+        val maxNum = existingModels.mapNotNull { model ->
+            // Extract numeric part: "C007" → 7, "L003" → 3, "C12" → 12
+            model.trimStart { !it.isDigit() }
+                .trimEnd { !it.isDigit() }
+                .toIntOrNull()
+                ?: model.filter { it.isDigit() }.toIntOrNull()
+        }.maxOrNull() ?: 0
+
+        val nextNum = maxNum + 1
+        "$prefix${nextNum.toString().padStart(3, '0')}"
+    }
+
+
+    private suspend fun syncProductByKodeSafely(kodeBarang: String) {
+        try {
+            val prod = productDao.getProductByKode(kodeBarang)
+            if (prod != null) {
+                com.gudangku.admin.sync.FirestoreSyncManager.syncProduct(prod)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("IndopackRepository", "Gagal sync product: ${e.message}")
+        }
+    }
+
+    suspend fun saveProduct(product: ProductEntity, isNew: Boolean) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            if (isNew) {
+                productDao.insertProduct(product)
+                if (product.stockQty > 0) {
+                    val movement = StockMovementEntity(
+                        tanggal = Formatters.getCurrentDateTimeStr(),
+                        kodeBarang = product.kodeBarang,
+                        tipe = "MASUK",
+                        qty = product.stockQty,
+                        referensi = "Inisialisasi Master Barang",
+                        saldoSetelah = product.stockQty,
+                        catatan = "Barang baru dibuat",
+                        hargaSatuan = product.hargaBeli
+                    )
+                    stockMovementDao.insertMovement(movement)
+                }
+                logActivity(
+                    tipe = "PRODUCT",
+                    judul = "Barang Baru Ditambahkan",
+                    deskripsi = "Kode: ${product.kodeBarang} - ${product.namaBarang} (Stok: ${product.stockQty})",
+                    refId = product.kodeBarang
+                )
+            } else {
+                val oldProd = productDao.getProductByKode(product.kodeBarang)
+                if (oldProd != null) {
+                    val today = Formatters.getCurrentDateStr()
+                    if (product.hargaBeli != oldProd.hargaBeli) {
+                        priceHistoryDao.insertHistory(
+                            PriceHistoryEntity(
+                                kodeBarang = product.kodeBarang,
+                                jenis = "BELI",
+                                hargaLama = oldProd.hargaBeli,
+                                hargaBaru = product.hargaBeli,
+                                tanggal = today,
+                                sumber = "MANUAL"
+                            )
+                        )
+                    }
+                    val oldJual = oldProd.hargaJual.takeIf { it > 0 } ?: oldProd.harga
+                    val newJual = product.hargaJual.takeIf { it > 0 } ?: product.harga
+                    if (newJual != oldJual) {
+                        priceHistoryDao.insertHistory(
+                            PriceHistoryEntity(
+                                kodeBarang = product.kodeBarang,
+                                jenis = "JUAL",
+                                hargaLama = oldJual,
+                                hargaBaru = newJual,
+                                tanggal = today,
+                                sumber = "MANUAL"
+                            )
+                        )
+                    }
+                }
+                productDao.updateProduct(product)
+                logActivity(
+                    tipe = "PRODUCT",
+                    judul = "Barang Diperbarui",
+                    deskripsi = "Kode: ${product.kodeBarang} - ${product.namaBarang}",
+                    refId = product.kodeBarang
+                )
+            }
+        }
+        syncProductByKodeSafely(product.kodeBarang)
+    }
+
+    fun getPriceHistoryByProductFlow(kodeBarang: String): Flow<List<PriceHistoryEntity>> =
+        priceHistoryDao.getHistoryByProductFlow(kodeBarang)
+
+    suspend fun countCustomerSpecialPricesForProduct(kodeBarang: String): Int = withContext(Dispatchers.IO) {
+        customerSpecialPriceDao.countSpecialPricesByProduct(kodeBarang)
+    }
+
+    suspend fun updateProductPricesQuick(
+        kodeBarang: String,
+        newHargaBeli: Double,
+        newHargaJual: Double,
+        sumber: String = "MANUAL"
+    ) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val prod = productDao.getProductByKode(kodeBarang) ?: return@withTransaction
+            val oldBeli = prod.hargaBeli
+            val oldJual = prod.hargaJual.takeIf { it > 0 } ?: prod.harga
+            val today = Formatters.getCurrentDateStr()
+
+            if (newHargaBeli != oldBeli) {
+                priceHistoryDao.insertHistory(
+                    PriceHistoryEntity(
+                        kodeBarang = kodeBarang,
+                        jenis = "BELI",
+                        hargaLama = oldBeli,
+                        hargaBaru = newHargaBeli,
+                        tanggal = today,
+                        sumber = sumber
+                    )
+                )
+            }
+
+            if (newHargaJual != oldJual) {
+                priceHistoryDao.insertHistory(
+                    PriceHistoryEntity(
+                        kodeBarang = kodeBarang,
+                        jenis = "JUAL",
+                        hargaLama = oldJual,
+                        hargaBaru = newHargaJual,
+                        tanggal = today,
+                        sumber = sumber
+                    )
+                )
+            }
+
+            productDao.updatePrices(
+                kode = kodeBarang,
+                hargaBeli = newHargaBeli,
+                hargaJual = newHargaJual,
+                updatedAt = System.currentTimeMillis()
+            )
+
+            logActivity(
+                tipe = "HARGA",
+                judul = "Ubah Harga ($sumber)",
+                deskripsi = "$kodeBarang (${prod.namaBarang}): Beli ${Formatters.formatRupiah(oldBeli)} -> ${Formatters.formatRupiah(newHargaBeli)}, Jual ${Formatters.formatRupiah(oldJual)} -> ${Formatters.formatRupiah(newHargaJual)}",
+                refId = kodeBarang
+            )
+        }
+        syncProductByKodeSafely(kodeBarang)
+    }
+
+    suspend fun batchUpdatePricesFromExcel(
+        items: List<com.gudangku.admin.utils.PriceUpdateItemPreview>
+    ): Int = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            var count = 0
+            val today = Formatters.getCurrentDateStr()
+            for (item in items) {
+                if (!item.isSelected) continue
+                val prod = productDao.getProductByKode(item.kodeBarang) ?: continue
+                val oldBeli = prod.hargaBeli
+                val oldJual = prod.hargaJual.takeIf { it > 0 } ?: prod.harga
+
+                val finalBeli = if (item.isBeliChanged) item.hargaBeliBaru else oldBeli
+                val finalJual = if (item.isJualChanged) item.hargaJualBaru else oldJual
+
+                if (item.isBeliChanged && finalBeli != oldBeli) {
+                    priceHistoryDao.insertHistory(
+                        PriceHistoryEntity(
+                            kodeBarang = item.kodeBarang,
+                            jenis = "BELI",
+                            hargaLama = oldBeli,
+                            hargaBaru = finalBeli,
+                            tanggal = today,
+                            sumber = "IMPORT"
+                        )
+                    )
+                }
+
+                if (item.isJualChanged && finalJual != oldJual) {
+                    priceHistoryDao.insertHistory(
+                        PriceHistoryEntity(
+                            kodeBarang = item.kodeBarang,
+                            jenis = "JUAL",
+                            hargaLama = oldJual,
+                            hargaBaru = finalJual,
+                            tanggal = today,
+                            sumber = "IMPORT"
+                        )
+                    )
+                }
+
+                productDao.updatePrices(
+                    kode = item.kodeBarang,
+                    hargaBeli = finalBeli,
+                    hargaJual = finalJual,
+                    updatedAt = System.currentTimeMillis()
+                )
+                count++
+            }
+
+            logActivity(
+                tipe = "HARGA",
+                judul = "Update Harga Massal (IMPORT)",
+                deskripsi = "Berhasil mengupdate harga untuk $count barang dari file Excel Master",
+                refId = "IMPORT-EXCEL"
+            )
+            count
+        }
+    }
+
+    suspend fun deleteProduct(product: ProductEntity) = withContext(Dispatchers.IO) {
+        productDao.deleteProduct(product)
+        logActivity(
+            tipe = "PRODUCT",
+            judul = "Barang Dihapus",
+            deskripsi = "Kode: ${product.kodeBarang} - ${product.namaBarang}",
+            refId = product.kodeBarang
+        )
+    }
+
+    // Auto-generate Kode Barang
+    suspend fun generateNextProductCode(material: String, ukuran: String, bottomType: String, warna: String): String = withContext(Dispatchers.IO) {
+        val cleanMat = material.uppercase().trim().ifEmpty { "PP" }
+        val cleanUkuran = ukuran.uppercase().replace(" ", "").trim().ifEmpty { "16OZ" }
+        val count = productDao.countByMaterialAndUkuran(material, ukuran) + 1
+        val codeSeq = String.format("%03d", count)
+        val typeCode = when {
+            bottomType.contains("Oval", ignoreCase = true) -> "O"
+            bottomType.contains("Flat", ignoreCase = true) -> "F"
+            bottomType.contains("U-Cup", ignoreCase = true) -> "U"
+            else -> "X"
+        }
+        val colorCode = when {
+            warna.contains("Bening", ignoreCase = true) -> "BNG"
+            warna.contains("Hitam", ignoreCase = true) -> "HTM"
+            warna.contains("Putih", ignoreCase = true) -> "PTE"
+            warna.contains("Frosted", ignoreCase = true) -> "FROST"
+            else -> "STD"
+        }
+        "$cleanMat-$cleanMat$cleanUkuran-C$codeSeq-$typeCode-$colorCode"
+    }
+
+    // ----------------------------------------------------
+    // 1B. BILL OF MATERIALS (BOM) & HPP MODULAR
+    // ----------------------------------------------------
+    fun getBomByProductFlow(kodeBarang: String): Flow<ProductBomEntity?> = productBomDao.getBomByProductFlow(kodeBarang)
+    suspend fun getBomByProduct(kodeBarang: String): ProductBomEntity? = productBomDao.getBomByProduct(kodeBarang)
+    fun getAllBomsFlow(): Flow<List<ProductBomEntity>> = productBomDao.getAllBomsFlow()
+    suspend fun getAllBoms(): List<ProductBomEntity> = productBomDao.getAllBoms()
+
+    suspend fun saveProductBom(bom: ProductBomEntity) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            productBomDao.insertOrUpdateBom(bom)
+            val prod = productDao.getProductByKode(bom.kodeBarang)
+            if (prod != null) {
+                val hargaBeliLama = prod.hargaBeli
+                productDao.updatePrices(bom.kodeBarang, hargaBeli = bom.totalHpp, hargaJual = prod.hargaJual)
+                if (hargaBeliLama != bom.totalHpp) {
+                    priceHistoryDao.insertHistory(
+                        PriceHistoryEntity(
+                            kodeBarang = bom.kodeBarang,
+                            jenis = "BELI",
+                            hargaLama = hargaBeliLama,
+                            hargaBaru = bom.totalHpp,
+                            tanggal = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()),
+                            sumber = "BOM_RESEP"
+                        )
+                    )
+                }
+            }
+            logActivity(
+                tipe = "PRODUCT",
+                judul = "Update Resep BOM / HPP",
+                deskripsi = "BOM ${bom.kodeBarang} diatur: Total HPP Rp ${bom.totalHpp}/pcs",
+                refId = bom.kodeBarang
+            )
+        }
+    }
+
+    suspend fun deleteProductBom(kodeBarang: String) = withContext(Dispatchers.IO) {
+        productBomDao.deleteBomByKode(kodeBarang)
+    }
+
+    // ----------------------------------------------------
+    // 2. MANAJEMEN STOCK & MUTASI
+    // ----------------------------------------------------
+    fun getAllStockMovementsFlow(): Flow<List<StockMovementEntity>> = stockMovementDao.getAllMovementsFlow()
+    fun getStockMovementsByProduct(kode: String): Flow<List<StockMovementEntity>> = stockMovementDao.getMovementsByProduct(kode)
+
+    suspend fun recordManualStockMovement(
+        kodeBarang: String,
+        qty: Int,
+        tipe: String, // MASUK, KELUAR, RETUR
+        referensi: String,
+        catatan: String? = null,
+        supplierId: String? = null,
+        kategoriKeluarManual: String? = null,
+        tujuanManual: String? = null,
+        hargaSatuan: Double? = null,
+        fotoLampiranPath: String? = null
+    ) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val prod = productDao.getProductByKode(kodeBarang)
+                ?: throw IllegalArgumentException("Barang dengan kode $kodeBarang tidak ditemukan!")
+
+            val newStock = when (tipe) {
+                "MASUK", "RETUR" -> prod.stockQty + qty
+                "KELUAR" -> prod.stockQty - qty
+                else -> prod.stockQty
+            }
+            productDao.updateStock(kodeBarang, newStock)
+
+            val finalHarga = hargaSatuan ?: prod.hargaBeli
+            val movement = StockMovementEntity(
+                tanggal = Formatters.getCurrentDateTimeStr(),
+                kodeBarang = kodeBarang,
+                tipe = tipe,
+                qty = qty,
+                referensi = referensi,
+                saldoSetelah = newStock,
+                catatan = catatan,
+                supplierId = supplierId,
+                kategoriKeluarManual = kategoriKeluarManual,
+                tujuanManual = tujuanManual,
+                hargaSatuan = finalHarga,
+                fotoLampiranPath = fotoLampiranPath
+            )
+            stockMovementDao.insertMovement(movement)
+
+            if (tipe == "MASUK" && qty > 0) {
+                recordIncomingStockBatch(
+                    kodeBarang = kodeBarang,
+                    qty = qty,
+                    hppSatuan = finalHarga,
+                    noPoOrRef = referensi
+                )
+            }
+
+            logActivity(
+                tipe = "STOCK",
+                judul = "Pergerakan Stok ($tipe)",
+                deskripsi = "$kodeBarang (${prod.namaBarang}) sejumlah $qty PCS. Saldo: $newStock PCS. Ref: $referensi",
+                refId = kodeBarang
+            )
+        }
+        syncProductByKodeSafely(kodeBarang)
+    }
+
+    suspend fun recordIncomingStockBatch(
+        kodeBarang: String,
+        qty: Int,
+        hppSatuan: Double,
+        noPoOrRef: String,
+        tanggalMillis: Long = System.currentTimeMillis()
+    ) = withContext(Dispatchers.IO) {
+        if (qty <= 0) return@withContext
+        val batch = StockBatchEntity(
+            id = "BATCH-${System.currentTimeMillis()}-${(100..999).random()}",
+            kodeBarang = kodeBarang,
+            noPoPabrik = noPoOrRef,
+            tanggalMasuk = tanggalMillis,
+            qtyMasuk = qty,
+            qtyTersisa = qty,
+            hargaBeliPabrik = hppSatuan
+        )
+        stockBatchDao.insertBatch(batch)
+    }
+
+    suspend fun consumeStockFifo(kodeBarang: String, qtyNeeded: Int): Double = withContext(Dispatchers.IO) {
+        if (qtyNeeded <= 0) return@withContext 0.0
+        val batches = stockBatchDao.getAvailableBatchesFifo(kodeBarang)
+        var remainingToConsume = qtyNeeded
+        var totalCost = 0.0
+        var consumedCount = 0
+
+        for (batch in batches) {
+            if (remainingToConsume <= 0) break
+            val take = Math.min(batch.qtyTersisa, remainingToConsume)
+            val newQtyTersisa = batch.qtyTersisa - take
+            stockBatchDao.updateRemainingQty(batch.id, newQtyTersisa)
+            totalCost += take * batch.hargaBeliPabrik
+            consumedCount += take
+            remainingToConsume -= take
+        }
+
+        // Fallback jika batch tidak mencukupi (stok awal atau defisit make-to-order)
+        if (remainingToConsume > 0) {
+            val prod = productDao.getProductByKode(kodeBarang)
+            val fallbackHpp = prod?.hargaBeli ?: 0.0
+            totalCost += remainingToConsume * fallbackHpp
+            consumedCount += remainingToConsume
+        }
+
+        if (consumedCount > 0) totalCost / consumedCount else 0.0
+    }
+
+    fun getBatchesForProductFlow(kodeBarang: String): Flow<List<StockBatchEntity>> =
+        stockBatchDao.getBatchesForProductFlow(kodeBarang)
+
+    suspend fun performStockOpname(kodeBarang: String, stokFisik: Int, catatan: String? = null) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val prod = productDao.getProductByKode(kodeBarang)
+                ?: throw IllegalArgumentException("Barang tidak ditemukan!")
+            val selisih = stokFisik - prod.stockQty
+            if (selisih == 0) return@withTransaction
+
+            productDao.updateStock(kodeBarang, stokFisik)
+
+            val movement = StockMovementEntity(
+                tanggal = Formatters.getCurrentDateTimeStr(),
+                kodeBarang = kodeBarang,
+                tipe = "OPNAME",
+                qty = Math.abs(selisih),
+                referensi = "Stok Opname Gudang (Selisih: $selisih)",
+                saldoSetelah = stokFisik,
+                catatan = catatan ?: "Penyesuaian stok sistem ke fisik",
+                hargaSatuan = prod.hargaBeli
+            )
+            stockMovementDao.insertMovement(movement)
+
+            logActivity(
+                tipe = "OPNAME",
+                judul = "Stok Opname: $kodeBarang",
+                deskripsi = "Sistem: ${prod.stockQty} -> Fisik: $stokFisik (Selisih: $selisih)",
+                refId = kodeBarang
+            )
+        }
+        syncProductByKodeSafely(kodeBarang)
+    }
+
+    suspend fun recordReturBarang(
+        kodeBarang: String,
+        qty: Int,
+        isCustomerRetur: Boolean,
+        alasan: String,
+        referensiDoc: String
+    ) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val prod = productDao.getProductByKode(kodeBarang)
+                ?: throw IllegalArgumentException("Barang dengan kode $kodeBarang tidak ditemukan!")
+
+            val newStock = if (isCustomerRetur) prod.stockQty + qty else prod.stockQty - qty
+            if (newStock < 0) throw IllegalArgumentException("Stok tidak mencukupi untuk retur ke supplier!")
+
+            productDao.updateStock(kodeBarang, newStock)
+
+            val tipeStr = if (isCustomerRetur) "RETUR_MASUK" else "RETUR_KELUAR"
+            val refStr = referensiDoc.ifBlank { if (isCustomerRetur) "Retur Customer" else "Retur Supplier" }
+
+            val movement = StockMovementEntity(
+                tanggal = Formatters.getCurrentDateTimeStr(),
+                kodeBarang = kodeBarang,
+                tipe = tipeStr,
+                qty = qty,
+                referensi = refStr,
+                saldoSetelah = newStock,
+                catatan = alasan,
+                kategoriKeluarManual = if (!isCustomerRetur) "RETUR_KE_SUPPLIER" else null,
+                hargaSatuan = prod.hargaBeli
+            )
+            stockMovementDao.insertMovement(movement)
+
+            logActivity(
+                tipe = "RETUR",
+                judul = if (isCustomerRetur) "Retur Masuk Customer" else "Retur Keluar Supplier",
+                deskripsi = "$kodeBarang (${prod.namaBarang}) sejumlah $qty PCS. Saldo: $newStock PCS. Alasan: $alasan",
+                refId = kodeBarang
+            )
+        }
+        syncProductByKodeSafely(kodeBarang)
+    }
+
+    // ----------------------------------------------------
+    // 3. CUSTOMER MASTER DATA & RIWAYAT
+    // ----------------------------------------------------
+    fun getAllCustomersFlow(): Flow<List<CustomerEntity>> = customerDao.getAllCustomersFlow()
+    suspend fun getCustomerById(id: String): CustomerEntity? = customerDao.getCustomerById(id)
+    fun getInvoicesByCustomerIdFlow(customerId: String): Flow<List<InvoiceEntity>> = invoiceDao.getInvoicesByCustomerIdFlow(customerId)
+
+    suspend fun saveCustomer(customer: CustomerEntity) = withContext(Dispatchers.IO) {
+        customerDao.insertCustomer(customer)
+        logActivity(
+            tipe = "CUSTOMER",
+            judul = "Customer Disimpan",
+            deskripsi = "${customer.namaCustomer} (${customer.namaBisnis ?: "-"})",
+            refId = customer.id
+        )
+        try {
+            com.gudangku.admin.sync.FirestoreSyncManager.syncCustomer(customer)
+        } catch (e: Exception) {
+            android.util.Log.e("IndopackRepository", "Gagal sync customer: ${e.message}")
+        }
+    }
+
+    // Harga Khusus Customer
+    fun getSpecialPricesFlow(customerId: String): Flow<List<CustomerSpecialPriceEntity>> =
+        customerSpecialPriceDao.getSpecialPricesFlow(customerId)
+
+    suspend fun getCustomerPriceForProduct(customerId: String, kodeBarang: String): Double? = withContext(Dispatchers.IO) {
+        customerSpecialPriceDao.getSpecialPrice(customerId, kodeBarang)?.hargaKhusus
+    }
+
+    suspend fun saveCustomerSpecialPrice(customerId: String, kodeBarang: String, harga: Double) = withContext(Dispatchers.IO) {
+        val entity = CustomerSpecialPriceEntity(
+            id = "SP-$customerId-$kodeBarang",
+            customerId = customerId,
+            kodeBarang = kodeBarang,
+            hargaKhusus = harga
+        )
+        customerSpecialPriceDao.insertSpecialPrice(entity)
+    }
+
+    // ----------------------------------------------------
+    // 4. INVOICE & MAKE-TO-ORDER ATOMIC CREATION
+    // ----------------------------------------------------
+    fun getAllInvoicesFlow(): Flow<List<InvoiceEntity>> = invoiceDao.getAllInvoicesFlow()
+    suspend fun getAllInvoices(): List<InvoiceEntity> = invoiceDao.getAllInvoices()
+
+    suspend fun generateNextInvoiceNumber(): String = withContext(Dispatchers.IO) {
+        val calendar = Calendar.getInstance()
+        val mm = String.format("%02d", calendar.get(Calendar.MONTH) + 1)
+        val yy = String.format("%02d", calendar.get(Calendar.YEAR) % 100)
+        val prefix = "INV/IPL/$mm/$yy/"
+
+        val latest = invoiceDao.getLatestInvoice()
+        val nextSeq = if (latest != null && latest.nomorInvoice.startsWith(prefix)) {
+            val seqStr = latest.nomorInvoice.removePrefix(prefix)
+            (seqStr.toIntOrNull() ?: 0) + 1
+        } else {
+            val totalInvoices = invoiceDao.getAllInvoices().size
+            totalInvoices + 1
+        }
+        "$prefix${String.format("%04d", nextSeq)}"
+    }
+
+    suspend fun resolveMatchingLid(cupProduct: ProductEntity, warnaTutup: String): ProductEntity? = withContext(Dispatchers.IO) {
+        if (warnaTutup.isBlank() || warnaTutup == "-") return@withContext null
+        val allProducts = productDao.getAllProducts()
+        val lidProducts = allProducts.filter {
+            it.kategori.equals("TUTUP", ignoreCase = true) ||
+            it.kategori.equals("Tutup Lid", ignoreCase = true) ||
+            it.kodeBarang.startsWith("LID-", ignoreCase = true) ||
+            it.kodeBarang.startsWith("CAP-", ignoreCase = true) ||
+            it.namaBarang.contains("Tutup", ignoreCase = true) ||
+            it.namaBarang.contains("Lid", ignoreCase = true)
+        }
+
+        if (lidProducts.isEmpty()) return@withContext null
+
+        // 1. Filter yang cocok warna
+        val colorMatches = lidProducts.filter {
+            it.warna.contains(warnaTutup, ignoreCase = true) ||
+            it.namaBarang.contains(warnaTutup, ignoreCase = true) ||
+            it.kodeBarang.contains(warnaTutup, ignoreCase = true)
+        }
+        val candidates = if (colorMatches.isNotEmpty()) colorMatches else lidProducts
+
+        // 2. Cocokkan ukuran cup (diameter/leher atau oz)
+        val cupUkuran = cupProduct.ukuran.trim()
+        if (cupUkuran.isNotBlank() && cupUkuran != "-") {
+            val sizeMatch = candidates.find {
+                it.ukuran.contains(cupUkuran, ignoreCase = true) ||
+                it.namaBarang.contains(cupUkuran, ignoreCase = true)
+            }
+            if (sizeMatch != null) return@withContext sizeMatch
+        }
+
+        // 3. Fallback: ambil kandidat pertama
+        candidates.firstOrNull()
+    }
+
+    suspend fun createInvoiceAtomic(
+        invoice: InvoiceEntity,
+        items: List<InvoiceItemEntity>,
+        buktiDpPath: String? = null,
+        catatKeCashflow: Boolean = false,
+        rekeningSumber: String = "BCA"
+    ) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            // Validasi MOQ >= 1000
+            for (it in items) {
+                if (it.qty < 1000) {
+                    throw IllegalArgumentException("Barang ${it.kodeBarang} memiliki qty ${it.qty}. Minimum order quantity (MOQ) adalah 1000 PCS!")
+                }
+            }
+
+            val profile = companyProfileDao.getCompanyProfile()
+            val thresholdDiskon = profile?.thresholdApprovalDiskonPersen ?: 15.0
+            val approvalStatus = if (invoice.diskonPersen >= thresholdDiskon) "Menunggu Persetujuan" else "Disetujui"
+            val calculatedRemaining = if (invoice.paymentTerms == "CASH" && (invoice.downPayment >= invoice.totalAkhir || invoice.totalAkhir == 0.0)) {
+                0.0
+            } else {
+                (invoice.totalAkhir - invoice.downPayment).coerceAtLeast(0.0)
+            }
+            val initialStatusPesanan = if (calculatedRemaining <= 0.0) "Lunas" else if (invoice.downPayment > 0) "DP" else if (invoice.statusPesanan.equals("Diproses", ignoreCase = true)) "Draft" else invoice.statusPesanan
+            val invoiceToSave = invoice.copy(
+                statusApproval = approvalStatus,
+                remainingAmount = calculatedRemaining,
+                statusPesanan = initialStatusPesanan
+            )
+
+            invoiceDao.insertInvoice(invoiceToSave)
+
+            // Snapshot biaya modal (BOM) jika belum terisi
+            val enrichedItems = items.map { it ->
+                if (it.totalModalPerPcs <= 0.0) {
+                    val bom = productBomDao.getBomByProduct(it.kodeBarang)
+                    if (bom != null) {
+                        it.copy(
+                            modalCup = bom.modalCup,
+                            modalTutup = bom.modalTutup,
+                            modalSablon = bom.modalSablon,
+                            feeMarketing = bom.feeMarketing,
+                            ongkirKirim = bom.ongkirEst,
+                            diskonItem = bom.diskon,
+                            totalModalPerPcs = bom.totalHpp
+                        )
+                    } else {
+                        val prod = productDao.getProductByKode(it.kodeBarang)
+                        val hBeli = prod?.hargaBeli ?: 0.0
+                        it.copy(
+                            modalCup = hBeli,
+                            totalModalPerPcs = hBeli
+                        )
+                    }
+                } else {
+                    it
+                }
+            }
+            invoiceItemDao.insertItems(enrichedItems)
+
+            val nowStr = Formatters.getCurrentDateTimeStr()
+
+            if (approvalStatus == "Disetujui") {
+                // 1. Kurangi stok (Boleh Minus) & Konsumsi Batch FIFO & Catat Stock Movement KELUAR
+                for (it in items) {
+                    val prod = productDao.getProductByKode(it.kodeBarang)
+                        ?: throw IllegalArgumentException("Barang dengan kode ${it.kodeBarang} tidak ditemukan di master!")
+
+                    val currentStock = prod.stockQty
+                    val newStock = currentStock - it.qty
+                    productDao.updateStock(it.kodeBarang, newStock)
+
+                    // Konsumsi batch stok tertua metode FIFO
+                    consumeStockFifo(it.kodeBarang, it.qty)
+
+                    val movement = StockMovementEntity(
+                        tanggal = nowStr,
+                        kodeBarang = it.kodeBarang,
+                        tipe = "KELUAR",
+                        qty = it.qty,
+                        referensi = "Invoice ${invoice.nomorInvoice}",
+                        saldoSetelah = newStock,
+                        catatan = if (newStock < 0) "MINUS! Make-to-Order dipicu untuk menutupi defisit" else "Penjualan Invoice (FIFO)",
+                        invoiceId = invoice.id,
+                        hargaSatuan = it.hargaSatuan
+                    )
+                    stockMovementDao.insertMovement(movement)
+
+                    // 1b. Auto-Deduct Stok Tutup (HANYA JIKA ADA TUTUP & qtyTutup > 0)
+                    val lidColor = it.warnaTutup?.trim() ?: "-"
+                    val qtyTutupDeduct = if (it.qtyTutup > 0) it.qtyTutup else 0
+                    if (lidColor.isNotBlank() && lidColor != "-" && qtyTutupDeduct > 0) {
+                        val lidProduct = resolveMatchingLid(prod, lidColor)
+                        if (lidProduct != null) {
+                            val currentLidStock = lidProduct.stockQty
+                            val newLidStock = currentLidStock - qtyTutupDeduct
+                            productDao.updateStock(lidProduct.kodeBarang, newLidStock)
+
+                            consumeStockFifo(lidProduct.kodeBarang, qtyTutupDeduct)
+
+                            val lidMovement = StockMovementEntity(
+                                tanggal = nowStr,
+                                kodeBarang = lidProduct.kodeBarang,
+                                tipe = "KELUAR",
+                                qty = qtyTutupDeduct,
+                                referensi = "Invoice ${invoice.nomorInvoice} (Bundling Tutup)",
+                                saldoSetelah = newLidStock,
+                                catatan = if (newLidStock < 0) "MINUS! Pemotongan Bundling Tutup $lidColor ($qtyTutupDeduct pcs) untuk ${it.namaBarang}" else "Penjualan Bundling Tutup ($qtyTutupDeduct pcs)",
+                                invoiceId = invoice.id,
+                                hargaSatuan = lidProduct.hargaBeli
+                            )
+                            stockMovementDao.insertMovement(lidMovement)
+                        }
+                    }
+                }
+
+                // 2. Jika ada Down Payment, catat Payment & Cashflow (hanya jika catatKeCashflow = true)
+                if (invoice.downPayment > 0) {
+                    val paymentMethodStr = if (rekeningSumber.contains("Tunai", ignoreCase = true)) "Kas Tunai" else "Transfer Bank $rekeningSumber"
+                    val payment = PaymentEntity(
+                        id = "PAY-${invoice.id}-DP",
+                        invoiceId = invoice.id,
+                        tanggal = invoice.tanggal,
+                        jumlah = invoice.downPayment,
+                        metode = paymentMethodStr,
+                        catatan = "Down Payment (DP) Invoice ${invoice.nomorInvoice}" + (if (!buktiDpPath.isNullOrBlank()) " (Bukti Terlampir)" else ""),
+                        buktiPath = buktiDpPath
+                    )
+                    paymentDao.insertPayment(payment)
+
+                    if (catatKeCashflow) {
+                        val cashflow = CashflowTransactionEntity(
+                            id = "CSH-${System.currentTimeMillis()}-${(100..999).random()}",
+                            tanggal = invoice.tanggal,
+                            nominal = invoice.downPayment,
+                            kategori = "Penjualan",
+                            tipe = "MASUK",
+                            metodePembayaran = if (rekeningSumber.contains("Tunai", ignoreCase = true)) "Kas Tunai" else "Transfer Bank",
+                            sumberDana = rekeningSumber,
+                            keterangan = "DP Invoice ${invoice.nomorInvoice}" + (if (!buktiDpPath.isNullOrBlank()) " (Terverifikasi Bukti)" else ""),
+                            buktiPath = buktiDpPath,
+                            invoiceId = invoice.id,
+                            statusApproval = "Disetujui",
+                            referensiTransaksi = invoice.nomorInvoice
+                        )
+                        cashflowTransactionDao.insertTransaction(cashflow)
+                        logActivity(
+                            tipe = "CASHFLOW",
+                            judul = "Uang Muka (DP) Invoice: ${Formatters.formatRupiah(invoice.downPayment)}",
+                            deskripsi = "Penerimaan DP Invoice ${invoice.nomorInvoice} ke Rekening $rekeningSumber",
+                            refId = cashflow.id
+                        )
+                        try {
+                            com.gudangku.admin.sync.FirestoreSyncManager.syncCashflowTransaction(cashflow)
+                        } catch (e: Exception) {
+                            android.util.Log.e("IndopackRepository", "Gagal sync DP cashflow: ${e.message}")
+                        }
+                    }
+                }
+            } else {
+                // Jika Menunggu Persetujuan: Simpan Payment DP (agar bukti ada), tapi TIDAK buat Cashflow transaksi!
+                if (invoice.downPayment > 0) {
+                    val payment = PaymentEntity(
+                        id = "PAY-${invoice.id}-DP",
+                        invoiceId = invoice.id,
+                        tanggal = invoice.tanggal,
+                        jumlah = invoice.downPayment,
+                        metode = "Transfer Bank BCA",
+                        catatan = "Down Payment (DP) Invoice ${invoice.nomorInvoice} (Menunggu Approval)",
+                        buktiPath = buktiDpPath
+                    )
+                    paymentDao.insertPayment(payment)
+                }
+            }
+
+            // 3. Masukkan otomatis item pesanan Invoice ke Antrean Jadwal Produksi Pabrik
+            for (it in items) {
+                val prod = productDao.getProductByKode(it.kodeBarang)
+                val isDefisit = prod != null && prod.stockQty < it.qty
+                val defisitQty = if (isDefisit && prod != null) it.qty - Math.max(0, prod.stockQty) else 0
+
+                val taskId = "TASK-${System.currentTimeMillis()}-${(100..999).random()}-${it.no}"
+                val taskNumber = "PRD-${SimpleDateFormat("yyMMdd-HHmm", Locale.getDefault()).format(Date())}-${it.no}"
+                val urgencyLevel = when {
+                    isDefisit -> "Urgent"
+                    invoice.deadlineTanggal != null && invoice.deadlineTanggal == invoice.tanggal -> "Tinggi"
+                    else -> "Sedang"
+                }
+
+                val spekNotes = buildString {
+                    append("Pesanan Inv ${invoice.nomorInvoice} • ${it.qty} ${it.unit}")
+                    if (!it.warnaSablon.isNullOrBlank()) append(" • Sablon: ${it.warnaSablon}")
+                    if (!it.printSablon.isNullOrBlank()) append(" • ${it.printSablon}")
+                    if (isDefisit) append(" • (Defisit Stok: $defisitQty PCS)")
+                }
+
+                val newTask = ProductionTaskEntity(
+                    id = taskId,
+                    nomorTask = taskNumber,
+                    kodeBarang = it.kodeBarang,
+                    namaBarang = it.namaBarang,
+                    qtyTarget = it.qty,
+                    deadlineTanggal = invoice.deadlineTanggal ?: invoice.tanggal.ifBlank { Formatters.getCurrentDateStr() },
+                    deadlineJam = invoice.jamDibutuhkan ?: "17:00",
+                    urgency = urgencyLevel,
+                    isAutoMTO = isDefisit,
+                    status = "Menunggu",
+                    catatan = spekNotes,
+                    desainPath = invoice.desainPath
+                )
+                productionTaskDao.insertTask(newTask)
+                productionTaskDao.insertTaskInvoiceRef(
+                    ProductionTaskInvoiceCrossRef(
+                        taskId = taskId,
+                        invoiceId = invoice.id,
+                        qtyDefisit = if (isDefisit) defisitQty else it.qty
+                    )
+                )
+            }
+
+            // 4. Auto-generate Surat Jalan untuk Invoice ini (1 Invoice = 1 Surat Jalan)
+            val existingSj = suratJalanDao.getSuratJalanByInvoiceId(invoice.id)
+            if (existingSj == null) {
+                val sjNomor = generateNextSuratJalanNumber()
+                val autoSj = SuratJalanEntity(
+                    id = java.util.UUID.randomUUID().toString(),
+                    nomorSuratJalan = sjNomor,
+                    invoiceId = invoice.id,
+                    tanggal = invoice.tanggal,
+                    namaKurir = null,
+                    catatan = "Kurir Belum Diisi",
+                    namaKepalaGudang = "Kepala Gudang Indopack"
+                )
+                suratJalanDao.insertSuratJalan(autoSj)
+                logActivity(
+                    tipe = "DELIVERY",
+                    judul = "Surat Jalan Otomatis: $sjNomor",
+                    deskripsi = "Dibuat otomatis untuk Invoice ${invoice.nomorInvoice}. Kurir belum diisi.",
+                    refId = autoSj.id
+                )
+            }
+
+            logActivity(
+                tipe = "INVOICE",
+                judul = "Invoice Dibuat: ${invoice.nomorInvoice}",
+                deskripsi = "Total: ${Formatters.formatRupiah(invoice.totalAkhir)} (DP: ${Formatters.formatRupiah(invoice.downPayment)}) - Status: $approvalStatus",
+                refId = invoice.id
+            )
+        }
+        try {
+            com.gudangku.admin.sync.FirestoreSyncManager.syncInvoice(invoice)
+            for (it in items) {
+                com.gudangku.admin.sync.FirestoreSyncManager.syncInvoiceItem(it)
+                syncProductByKodeSafely(it.kodeBarang)
+            }
+        } catch (e: Exception) {
+            // Abaikan kesalahan koneksi offline
+        }
+    }
+
+    private suspend fun handleMakeToOrderDeficit(
+        invoiceId: String,
+        kodeBarang: String,
+        namaBarang: String,
+        defisitQty: Int,
+        deadlineTanggal: String,
+        deadlineJam: String,
+        desainPath: String? = null
+    ) {
+        val existingTask = productionTaskDao.findActiveTaskByProduct(kodeBarang)
+        if (existingTask != null) {
+            // DEDUP: Gabungkan ke task yang sudah aktif
+            val updatedQty = existingTask.qtyTarget + defisitQty
+            val updatedTask = existingTask.copy(
+                qtyTarget = updatedQty,
+                urgency = "Urgent", // Elevasi ke Urgent karena ada pesanan masuk
+                catatan = (existingTask.catatan ?: "") + " + Defisit $defisitQty PCS dari Invoice $invoiceId",
+                desainPath = existingTask.desainPath ?: desainPath
+            )
+            productionTaskDao.updateTask(updatedTask)
+            productionTaskDao.insertTaskInvoiceRef(
+                ProductionTaskInvoiceCrossRef(taskId = existingTask.id, invoiceId = invoiceId, qtyDefisit = defisitQty)
+            )
+        } else {
+            // Buat Task Baru
+            val taskId = "TASK-${System.currentTimeMillis()}-${(100..999).random()}"
+            val taskNumber = "PRD-${SimpleDateFormat("yyMMdd-HHmm", Locale.getDefault()).format(Date())}"
+            val newTask = ProductionTaskEntity(
+                id = taskId,
+                nomorTask = taskNumber,
+                kodeBarang = kodeBarang,
+                namaBarang = namaBarang,
+                qtyTarget = defisitQty,
+                deadlineTanggal = deadlineTanggal,
+                deadlineJam = deadlineJam,
+                urgency = "Urgent",
+                isAutoMTO = true,
+                status = "Menunggu",
+                catatan = "Auto-generated MTO dari invoice defisit",
+                desainPath = desainPath
+            )
+            productionTaskDao.insertTask(newTask)
+            productionTaskDao.insertTaskInvoiceRef(
+                ProductionTaskInvoiceCrossRef(taskId = taskId, invoiceId = invoiceId, qtyDefisit = defisitQty)
+            )
+        }
+    }
+
+    suspend fun getInvoiceWithDetails(invoiceId: String): InvoiceWithDetails? = withContext(Dispatchers.IO) {
+        val invoice = invoiceDao.getInvoiceById(invoiceId)
+            ?: invoiceDao.getInvoiceByNomor(invoiceId)
+            ?: return@withContext null
+        val customer = customerDao.getCustomerById(invoice.customerId)
+        val items = invoiceItemDao.getItemsForInvoice(invoice.id)
+        val payments = paymentDao.getPaymentsForInvoice(invoice.id)
+        val suratJalan = suratJalanDao.getSuratJalanByInvoiceId(invoice.id)
+
+        val totalPaid = payments.sumOf { it.jumlah }
+        val remaining = (invoice.totalAkhir - totalPaid).coerceAtLeast(0.0)
+
+        val status = when {
+            totalPaid >= invoice.totalAkhir && invoice.totalAkhir > 0 -> "Lunas"
+            totalPaid > 0 -> "DP"
+            else -> "Belum Bayar"
+        }
+
+        InvoiceWithDetails(
+            invoice = invoice,
+            customer = customer,
+            items = items,
+            payments = payments,
+            suratJalan = suratJalan,
+            totalPaid = totalPaid,
+            remainingBalance = remaining,
+            paymentStatus = status
+        )
+    }
+
+    suspend fun getAllInvoicesWithDetailsInRange(startDate: String, endDate: String): List<InvoiceWithDetails> = withContext(Dispatchers.IO) {
+        val invoices = invoiceDao.getInvoicesInRange(startDate, endDate)
+        invoices.mapNotNull { inv -> getInvoiceWithDetails(inv.id) }
+    }
+
+    suspend fun getAllInvoicesWithDetails(): List<InvoiceWithDetails> = withContext(Dispatchers.IO) {
+        val invoices = invoiceDao.getAllInvoices()
+        invoices.mapNotNull { inv -> getInvoiceWithDetails(inv.id) }
+    }
+
+    suspend fun recordInvoicePaymentWithProof(
+        invoiceId: String,
+        jumlah: Double,
+        tanggal: String,
+        metode: String,
+        buktiPath: String,
+        sumberDana: String = "BCA",
+        catatan: String? = null
+    ) = withContext(Dispatchers.IO) {
+        var savedPayment: PaymentEntity? = null
+        var savedCashflow: CashflowTransactionEntity? = null
+        db.withTransaction {
+            val inv = invoiceDao.getInvoiceById(invoiceId)
+                ?: throw IllegalArgumentException("Invoice tidak ditemukan!")
+            if (inv.statusApproval.equals("Menunggu Persetujuan", ignoreCase = true)) {
+                throw IllegalStateException("Invoice ${inv.nomorInvoice} masih Menunggu Persetujuan Owner! Pembayaran & Cashflow tidak dapat dicatat sebelum disetujui.")
+            }
+
+            val payment = PaymentEntity(
+                id = "PAY-${System.currentTimeMillis()}-${(100..999).random()}",
+                invoiceId = invoiceId,
+                tanggal = tanggal,
+                jumlah = jumlah,
+                metode = metode,
+                catatan = catatan,
+                buktiPath = buktiPath
+            )
+            paymentDao.insertPayment(payment)
+            savedPayment = payment
+
+            // Sinkronisasi otomatis ke Cashflow
+            val cashflow = CashflowTransactionEntity(
+                id = "CSH-${System.currentTimeMillis()}-${(100..999).random()}",
+                tanggal = tanggal,
+                nominal = jumlah,
+                kategori = "Penjualan",
+                tipe = "MASUK",
+                metodePembayaran = metode,
+                sumberDana = sumberDana,
+                keterangan = "Pelunasan/Pembayaran Invoice ${inv.nomorInvoice}" + (catatan?.let { " ($it)" } ?: ""),
+                buktiPath = buktiPath,
+                invoiceId = invoiceId,
+                statusApproval = "APPROVED",
+                referensiTransaksi = inv.nomorInvoice
+            )
+            cashflowTransactionDao.insertTransaction(cashflow)
+            savedCashflow = cashflow
+
+            // Hitung sisa tagihan untuk update status
+            val allPayments = paymentDao.getPaymentsForInvoice(invoiceId)
+            val totalPaid = allPayments.sumOf { it.jumlah }
+            val newRemaining = (inv.totalAkhir - totalPaid).coerceAtLeast(0.0)
+            val newStatus = if (newRemaining <= 0.0) "Lunas" else if (totalPaid > 0) "DP" else "Diproses"
+            invoiceDao.updateRemainingAmount(invoiceId, newRemaining)
+            invoiceDao.updateOrderStatus(invoiceId, newStatus)
+
+            // Cek apakah customer masih memiliki tagihan overdue lainnya untuk credit lock
+            val remainingOverdue = invoiceDao.getOverdueInvoicesByCustomer(inv.customerId)
+            if (remainingOverdue.isEmpty()) {
+                invoiceDao.updateCustomerCreditLock(inv.customerId, false)
+            }
+
+            logActivity(
+                tipe = "PAYMENT",
+                judul = "Pembayaran Invoice Tercatat",
+                deskripsi = "Invoice ${inv.nomorInvoice}: ${Formatters.formatRupiah(jumlah)} via $metode",
+                refId = invoiceId
+            )
+        }
+        try {
+            savedPayment?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncPayment(it) }
+            savedCashflow?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncCashflowTransaction(it) }
+        } catch (e: Exception) {
+            // Abaikan kesalahan koneksi offline
+        }
+    }
+
+    fun getAllPaymentsFlow(): Flow<List<PaymentEntity>> = paymentDao.getAllPaymentsFlow()
+
+    // Reversal / Pembatalan Invoice
+    suspend fun cancelInvoice(invoiceId: String) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val inv = invoiceDao.getInvoiceById(invoiceId) ?: return@withTransaction
+            val items = invoiceItemDao.getItemsForInvoice(invoiceId)
+
+            // 1. Kembalikan stok
+            for (it in items) {
+                val prod = productDao.getProductByKode(it.kodeBarang)
+                if (prod != null) {
+                    val restoredStock = prod.stockQty + it.qty
+                    productDao.updateStock(it.kodeBarang, restoredStock)
+                }
+            }
+            stockMovementDao.deleteMovementsByInvoice(invoiceId)
+
+            // 2. Reversal Make-to-Order defisit
+            val tasksWithRefs = productionTaskDao.getActiveTasks()
+            for (t in tasksWithRefs) {
+                val refs = productionTaskDao.getTaskInvoiceRefs(t.id).filter { it.invoiceId == invoiceId }
+                for (r in refs) {
+                    val newTarget = (t.qtyTarget - r.qtyDefisit).coerceAtLeast(0)
+                    productionTaskDao.deleteTaskInvoiceRef(t.id, invoiceId)
+                    if (newTarget == 0) {
+                        productionTaskDao.deleteTask(t)
+                    } else {
+                        productionTaskDao.updateTask(t.copy(qtyTarget = newTarget))
+                    }
+                }
+            }
+
+            // 3. Hapus Cashflow terkait
+            cashflowTransactionDao.deleteByInvoiceId(invoiceId)
+
+            // 4. Ubah status invoice ke Batal
+            invoiceDao.updateOrderStatus(invoiceId, "Batal")
+
+            logActivity(
+                tipe = "INVOICE",
+                judul = "Invoice Dibatalkan",
+                deskripsi = "Invoice ${inv.nomorInvoice} dibatalkan. Stok dan cashflow telah dibalik.",
+                refId = invoiceId
+            )
+        }
+    }
+
+    suspend fun deleteCompletedInvoice(invoiceId: String) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val inv = invoiceDao.getInvoiceById(invoiceId) ?: return@withTransaction
+            invoiceItemDao.deleteItemsByInvoice(invoiceId)
+            val payments = paymentDao.getPaymentsForInvoice(invoiceId)
+            for (p in payments) {
+                paymentDao.deletePayment(p)
+            }
+            cashflowTransactionDao.deleteByInvoiceId(invoiceId)
+            invoiceDao.deleteInvoice(inv)
+            logActivity(
+                tipe = "INVOICE",
+                judul = "Invoice Selesai Dihapus",
+                deskripsi = "Invoice ${inv.nomorInvoice} telah dihapus permanen dari arsip.",
+                refId = invoiceId
+            )
+        }
+    }
+
+    // ----------------------------------------------------
+    // 5. CASHFLOW TRANSACTIONS & REKONSILIASI
+    // ----------------------------------------------------
+    fun getAllCashflowTransactionsFlow(): Flow<List<CashflowTransactionEntity>> =
+        cashflowTransactionDao.getAllTransactionsFlow()
+
+    fun getTransactionsInRangeFlow(startDate: String, endDate: String): Flow<List<CashflowTransactionEntity>> =
+        cashflowTransactionDao.getTransactionsInRangeFlow(startDate, endDate)
+
+    fun getAllCashflowCategoriesFlow(): Flow<List<CashflowCategoryEntity>> =
+        cashflowCategoryDao.getAllCategoriesFlow()
+
+    suspend fun saveCashflowCategory(category: CashflowCategoryEntity) = withContext(Dispatchers.IO) {
+        cashflowCategoryDao.insertCategory(category)
+    }
+
+    suspend fun recordManualCashflow(transaction: CashflowTransactionEntity) = withContext(Dispatchers.IO) {
+        // Batas pengeluaran kas sudah dihapus: pengeluaran kas tidak lagi butuh approval nominal.
+        val status = if (transaction.statusApproval.isNotBlank() && transaction.statusApproval != "Disetujui" && transaction.statusApproval != "APPROVED") {
+            transaction.statusApproval
+        } else {
+            "Disetujui"
+        }
+        val finalTx = transaction.copy(statusApproval = status)
+        cashflowTransactionDao.insertTransaction(finalTx)
+        logActivity(
+            tipe = "CASHFLOW",
+            judul = "Transaksi Kas (${transaction.tipe}): ${Formatters.formatRupiah(transaction.nominal)}",
+            deskripsi = "[${transaction.kategori}] ${transaction.keterangan} • $status",
+            refId = transaction.id
+        )
+        try {
+            com.gudangku.admin.sync.FirestoreSyncManager.syncCashflowTransaction(finalTx)
+        } catch (e: Exception) {
+            android.util.Log.e("IndopackRepository", "Gagal sync cashflow: ${e.message}")
+        }
+    }
+
+    fun getPendingApprovalTransactionsFlow(): Flow<List<CashflowTransactionEntity>> =
+        cashflowTransactionDao.getPendingApprovalTransactionsFlow()
+
+    fun getPendingApprovalInvoicesFlow(): Flow<List<InvoiceEntity>> =
+        invoiceDao.getPendingApprovalInvoicesFlow()
+
+    suspend fun approveInvoice(invoiceId: String) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val invoice = invoiceDao.getInvoiceById(invoiceId) ?: return@withTransaction
+            if (invoice.statusApproval == "Disetujui") return@withTransaction
+
+            invoiceDao.updateApprovalStatus(invoiceId, "Disetujui", null)
+
+            val items = invoiceItemDao.getItemsForInvoice(invoiceId)
+            val nowStr = Formatters.getCurrentDateTimeStr()
+
+            // 1. Kurangi stok & catat Stock Movement KELUAR resmi saat invoice disetujui
+            for (it in items) {
+                val prod = productDao.getProductByKode(it.kodeBarang)
+                if (prod != null) {
+                    val currentStock = prod.stockQty
+                    val newStock = currentStock - it.qty
+                    productDao.updateStock(it.kodeBarang, newStock)
+
+                    val movement = StockMovementEntity(
+                        tanggal = nowStr,
+                        kodeBarang = it.kodeBarang,
+                        tipe = "KELUAR",
+                        qty = it.qty,
+                        referensi = "Invoice ${invoice.nomorInvoice}",
+                        saldoSetelah = newStock,
+                        catatan = if (newStock < 0) "MINUS! Make-to-Order dipicu untuk menutupi defisit" else "Penjualan Invoice Disetujui",
+                        invoiceId = invoice.id,
+                        hargaSatuan = it.hargaSatuan
+                    )
+                    stockMovementDao.insertMovement(movement)
+                }
+            }
+
+            // 2. Buat record Cashflow untuk DP (jika ada DP dan belum ada record cashflow)
+            if (invoice.downPayment > 0) {
+                val existingCashflow = cashflowTransactionDao.getTransactionByInvoiceId(invoiceId)
+                if (existingCashflow == null) {
+                    val payments = paymentDao.getPaymentsForInvoice(invoiceId)
+                    val dpPayment = payments.find { it.id == "PAY-${invoice.id}-DP" } ?: payments.firstOrNull()
+                    val cashflow = CashflowTransactionEntity(
+                        id = "CSH-${System.currentTimeMillis()}-${(100..999).random()}",
+                        tanggal = invoice.tanggal,
+                        nominal = invoice.downPayment,
+                        kategori = "Penjualan",
+                        tipe = "MASUK",
+                        metodePembayaran = "Transfer Bank",
+                        sumberDana = "BCA",
+                        keterangan = "DP Invoice ${invoice.nomorInvoice} (Disetujui)",
+                        buktiPath = dpPayment?.buktiPath,
+                        invoiceId = invoice.id,
+                        statusApproval = "Disetujui",
+                        referensiTransaksi = invoice.nomorInvoice
+                    )
+                    cashflowTransactionDao.insertTransaction(cashflow)
+                } else if (existingCashflow.statusApproval != "Disetujui") {
+                    cashflowTransactionDao.updateApprovalStatus(existingCashflow.id, "Disetujui", null)
+                }
+            }
+
+            logActivity(
+                tipe = "APPROVAL",
+                judul = "Invoice Disetujui",
+                deskripsi = "Invoice ${invoice.nomorInvoice} telah disetujui owner. Stok dikurangi dan cashflow dicatat.",
+                refId = invoiceId
+            )
+        }
+    }
+
+    suspend fun rejectInvoice(invoiceId: String, alasan: String? = null) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val invoice = invoiceDao.getInvoiceById(invoiceId) ?: return@withTransaction
+            invoiceDao.updateApprovalStatus(invoiceId, "Ditolak", alasan)
+
+            // Bersihkan task Make-to-Order defisit yang sempat digenerate
+            val activeTasks = productionTaskDao.getActiveTasks()
+            for (t in activeTasks) {
+                val refs = productionTaskDao.getTaskInvoiceRefs(t.id).filter { it.invoiceId == invoiceId }
+                for (r in refs) {
+                    val newTarget = (t.qtyTarget - r.qtyDefisit).coerceAtLeast(0)
+                    productionTaskDao.deleteTaskInvoiceRef(t.id, invoiceId)
+                    if (newTarget == 0) {
+                        productionTaskDao.deleteTask(t)
+                    } else {
+                        productionTaskDao.updateTask(t.copy(qtyTarget = newTarget))
+                    }
+                }
+            }
+
+            logActivity(
+                tipe = "APPROVAL",
+                judul = "Invoice Ditolak",
+                deskripsi = "Invoice ${invoice.nomorInvoice} ditolak: ${alasan ?: "Tanpa alasan"}",
+                refId = invoiceId
+            )
+        }
+    }
+
+    suspend fun approveCashflow(transactionId: String) = withContext(Dispatchers.IO) {
+        cashflowTransactionDao.updateApprovalStatus(transactionId, "Disetujui", null)
+        logActivity(
+            tipe = "APPROVAL",
+            judul = "Pengeluaran Kas Disetujui",
+            deskripsi = "Transaksi $transactionId telah disetujui",
+            refId = transactionId
+        )
+    }
+
+    suspend fun rejectCashflow(transactionId: String, alasan: String? = null) = withContext(Dispatchers.IO) {
+        cashflowTransactionDao.updateApprovalStatus(transactionId, "Ditolak", alasan)
+        logActivity(
+            tipe = "APPROVAL",
+            judul = "Pengeluaran Kas Ditolak",
+            deskripsi = "Transaksi $transactionId ditolak: ${alasan ?: "Tanpa alasan"}",
+            refId = transactionId
+        )
+    }
+
+    suspend fun setCashflowApproval(id: String, status: String) = withContext(Dispatchers.IO) {
+        if (status.equals("APPROVED", ignoreCase = true) || status.equals("Disetujui", ignoreCase = true)) {
+            approveCashflow(id)
+        } else {
+            rejectCashflow(id, null)
+        }
+    }
+
+    suspend fun reorderProductionTasks(tasks: List<ProductionTaskEntity>) = withContext(Dispatchers.IO) {
+        tasks.forEachIndexed { index, task ->
+            productionTaskDao.updateTaskOrderIndex(task.id, index + 1)
+        }
+    }
+
+    suspend fun setBankReference(id: String, bankRef: String) = withContext(Dispatchers.IO) {
+        val all = cashflowTransactionDao.getTransactionsInRange("2000-01-01", "2099-12-31")
+        val tx = all.find { it.id == id } ?: return@withContext
+        cashflowTransactionDao.updateTransaction(tx.copy(referensiTransaksi = bankRef))
+        logActivity(
+            tipe = "REKONSILIASI",
+            judul = "Ref Bank Dicocokkan",
+            deskripsi = "No. mutasi $bankRef untuk ${Formatters.formatRupiah(tx.nominal)}",
+            refId = id
+        )
+    }
+
+    private suspend fun resolveApprovalStatus(nominal: Double, diskonPersen: Double = 0.0): String {
+        val profile = companyProfileDao.getCompanyProfile()
+        val needs = Formatters.needsOwnerApproval(
+            nominal = nominal,
+            diskonPersen = diskonPersen,
+            thresholdNominal = Double.MAX_VALUE, // batas nominal dinonaktifkan; hanya diskon yang memicu approval
+            thresholdDiskon = profile?.thresholdApprovalDiskonPersen ?: 15.0
+        )
+        return if (needs) "Menunggu Persetujuan" else "Disetujui"
+    }
+
+    suspend fun deleteManualCashflow(transaction: CashflowTransactionEntity) = withContext(Dispatchers.IO) {
+        if (transaction.invoiceId != null) {
+            throw IllegalStateException("Transaksi kas dari invoice tidak boleh dihapus manual dari cashflow!")
+        }
+        cashflowTransactionDao.deleteTransaction(transaction)
+        logActivity(
+            tipe = "CASHFLOW",
+            judul = "Transaksi Kas Dihapus",
+            deskripsi = "Transaksi senilai ${Formatters.formatRupiah(transaction.nominal)} dihapus",
+            refId = transaction.id
+        )
+    }
+
+    // ----------------------------------------------------
+    // 6. HUTANG & PIUTANG MANUAL
+    // ----------------------------------------------------
+    fun getAllHutangPiutangFlow(): Flow<List<HutangPiutangEntity>> = hutangPiutangDao.getAllHutangPiutangFlow()
+    fun getHutangPiutangByTipeFlow(tipe: String): Flow<List<HutangPiutangEntity>> = hutangPiutangDao.getHutangPiutangByTipeFlow(tipe)
+
+    suspend fun saveHutangPiutang(item: HutangPiutangEntity) = withContext(Dispatchers.IO) {
+        hutangPiutangDao.insertHutangPiutang(item)
+        com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(item)
+        logActivity(
+            tipe = "CASHFLOW",
+            judul = "${item.tipe} Dicatat: ${item.pihak}",
+            deskripsi = "Nominal: ${Formatters.formatRupiah(item.nominal)} - ${item.keterangan}",
+            refId = item.id
+        )
+    }
+
+    suspend fun setHutangPiutangLunas(id: String, isLunas: Boolean) = withContext(Dispatchers.IO) {
+        val item = hutangPiutangDao.getHutangPiutangById(id) ?: return@withContext
+        val updated = item.copy(status = if (isLunas) "Lunas" else "Belum Lunas")
+        hutangPiutangDao.updateHutangPiutang(updated)
+        com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(updated)
+        logActivity(
+            tipe = "CASHFLOW",
+            judul = "${item.tipe} ${if (isLunas) "Dilunasi" else "Dibatalkan Lunas"}",
+            deskripsi = "${item.pihak} - ${Formatters.formatRupiah(item.nominal)}",
+            refId = id
+        )
+    }
+
+    suspend fun deleteHutangPiutang(id: String) = withContext(Dispatchers.IO) {
+        val item = hutangPiutangDao.getHutangPiutangById(id)
+        hutangPiutangDao.deleteHutangPiutangById(id)
+        com.gudangku.admin.sync.FirestoreSyncManager.deleteHutangPiutangFromCloud(id)
+        logActivity(
+            tipe = "CASHFLOW",
+            judul = "Hutang/Piutang Dihapus",
+            deskripsi = "${item?.pihak ?: "N/A"} - ${Formatters.formatRupiah(item?.nominal ?: 0.0)}",
+            refId = id
+        )
+    }
+
+    // ----------------------------------------------------
+    // 7. PRODUCTION SCHEDULE (JADWAL PRODUKSI)
+    // ----------------------------------------------------
+    fun getAllProductionTasksFlow(): Flow<List<ProductionTaskEntity>> = productionTaskDao.getAllTasksFlow()
+    fun getActiveProductionTasksFlow(): Flow<List<ProductionTaskEntity>> = productionTaskDao.getActiveTasksFlow()
+    suspend fun getActiveProductionTasks(): List<ProductionTaskEntity> = productionTaskDao.getActiveTasks()
+    suspend fun getProductionTaskById(id: String): ProductionTaskEntity? = productionTaskDao.getTaskById(id)
+
+    suspend fun saveProductionTask(task: ProductionTaskEntity) = withContext(Dispatchers.IO) {
+        productionTaskDao.insertTask(task)
+        com.gudangku.admin.sync.FirestoreSyncManager.syncProductionTask(task)
+        logActivity(
+            tipe = "PRODUCTION",
+            judul = "Task Produksi Disimpan: ${task.nomorTask}",
+            deskripsi = "${task.namaBarang} - ${task.qtyTarget} PCS [Urgensi: ${task.urgency}]",
+            refId = task.id
+        )
+    }
+
+    suspend fun startProductionTask(
+        taskId: String,
+        operator: String
+    ) = withContext(Dispatchers.IO) {
+        val task = productionTaskDao.getTaskById(taskId) ?: return@withContext
+        val now = System.currentTimeMillis()
+        val assignedOp = operator.ifBlank { task.operator ?: "Operator" }
+        val updated = task.copy(
+            status = "Proses",
+            operator = assignedOp,
+            mulaiTimestamp = task.mulaiTimestamp ?: now
+        )
+        productionTaskDao.updateTask(updated)
+        com.gudangku.admin.sync.FirestoreSyncManager.syncProductionTask(updated)
+        logActivity(
+            tipe = "PRODUCTION",
+            judul = "Mulai Pengerjaan: ${task.nomorTask}",
+            deskripsi = "Operator $assignedOp mulai mengerjakan ${task.namaBarang} (${Formatters.formatNumber(task.qtyTarget)} PCS)",
+            refId = taskId
+        )
+        syncInvoiceStatusToDiproses(taskId, task.nomorTask)
+    }
+
+    suspend fun updateProductionTaskStatus(
+        taskId: String,
+        status: String,
+        alasanKendala: String? = null,
+        buktiFotoSelesai: String? = null
+    ) = withContext(Dispatchers.IO) {
+        val task = productionTaskDao.getTaskById(taskId) ?: return@withContext
+        val updated = task.copy(
+            status = status,
+            alasanKendala = if (status.equals("Terkendala", ignoreCase = true)) (alasanKendala ?: task.alasanKendala) else null,
+            mulaiTimestamp = if (status.equals("Proses", ignoreCase = true)) (task.mulaiTimestamp ?: System.currentTimeMillis()) else task.mulaiTimestamp,
+            selesaiTimestamp = if (status == "Selesai") System.currentTimeMillis() else null,
+            buktiFotoSelesai = if (status == "Selesai") (buktiFotoSelesai ?: task.buktiFotoSelesai) else task.buktiFotoSelesai
+        )
+        productionTaskDao.updateTask(updated)
+        com.gudangku.admin.sync.FirestoreSyncManager.syncProductionTask(updated)
+        logActivity(
+            tipe = "PRODUCTION",
+            judul = "Status Produksi: $status",
+            deskripsi = "Task ${task.nomorTask} diubah menjadi $status" +
+                    if (!alasanKendala.isNullOrBlank()) " ($alasanKendala)" else if (!buktiFotoSelesai.isNullOrBlank()) " [Bukti foto selesai terlampir]" else "",
+            refId = taskId
+        )
+        if (status.equals("Proses", ignoreCase = true)) {
+            syncInvoiceStatusToDiproses(taskId, task.nomorTask)
+        } else if (status.equals("Selesai", ignoreCase = true)) {
+            syncInvoiceStatusToSiapKirimIfAllDone(taskId, task.nomorTask)
+        }
+    }
+
+    private suspend fun syncInvoiceStatusToSiapKirimIfAllDone(taskId: String, nomorTask: String) {
+        var invIds = productionTaskDao.getInvoicesForTask(taskId)
+        if (invIds.isEmpty()) {
+            val task = productionTaskDao.getTaskById(taskId)
+            val regex = Regex("INV-\\d+[-\\d]*")
+            val match = task?.catatan?.let { regex.find(it)?.value }
+            if (match != null) {
+                val found = invoiceDao.getInvoiceByNomor(match)
+                    ?: invoiceDao.getAllInvoices().firstOrNull { it.nomorInvoice.contains(match, ignoreCase = true) }
+                if (found != null) {
+                    invIds = listOf(found.id)
+                }
+            }
+        }
+
+        for (invId in invIds) {
+            val invoice = invoiceDao.getInvoiceById(invId) ?: continue
+            val currentStatus = invoice.statusPesanan
+            if (currentStatus.equals("Dikirim", ignoreCase = true) ||
+                currentStatus.equals("Selesai", ignoreCase = true) ||
+                currentStatus.equals("Dibatalkan", ignoreCase = true) ||
+                currentStatus.equals("Batal", ignoreCase = true)
+            ) {
+                continue
+            }
+
+            val taskIds = productionTaskDao.getTasksForInvoice(invId)
+            val tasks = taskIds.mapNotNull { productionTaskDao.getTaskById(it) }
+            val allDone = tasks.isNotEmpty() && tasks.all { it.status.equals("Selesai", ignoreCase = true) }
+
+            if (allDone && !currentStatus.equals("Siap Kirim", ignoreCase = true)) {
+                val updatedInv = invoice.copy(statusPesanan = "Siap Kirim")
+                invoiceDao.updateInvoice(updatedInv)
+                com.gudangku.admin.sync.FirestoreSyncManager.syncInvoice(updatedInv)
+                logActivity(
+                    tipe = "INVOICE",
+                    judul = "Invoice Siap Kirim",
+                    deskripsi = "Seluruh pengerjaan produksi untuk invoice ${invoice.nomorInvoice} telah SELESAI. Status pesanan diubah menjadi 'Siap Kirim'.",
+                    refId = invoice.id
+                )
+            }
+        }
+    }
+
+    private suspend fun syncInvoiceStatusToDiproses(taskId: String, nomorTask: String) {
+        var invIds = productionTaskDao.getInvoicesForTask(taskId)
+        if (invIds.isEmpty()) {
+            val task = productionTaskDao.getTaskById(taskId)
+            // Cek berbagai pola nomor invoice: INV-..., INV/..., atau angka referensi
+            val regex = Regex("INV[-/][A-Za-z0-9/_-]+")
+            val match = task?.catatan?.let { regex.find(it)?.value }
+            if (match != null) {
+                val found = invoiceDao.getInvoiceByNomor(match)
+                    ?: invoiceDao.getAllInvoices().firstOrNull { it.nomorInvoice.contains(match, ignoreCase = true) }
+                if (found != null) {
+                    invIds = listOf(found.id)
+                }
+            } else {
+                // Fallback: periksa apakah ada invoice yang catatannya atau nomornya merujuk nomor task
+                val foundByTask = invoiceDao.getAllInvoices().firstOrNull { 
+                    it.nomorInvoice.contains(nomorTask, ignoreCase = true) || 
+                    (task?.catatan?.contains(it.nomorInvoice, ignoreCase = true) == true)
+                }
+                if (foundByTask != null) {
+                    invIds = listOf(foundByTask.id)
+                }
+            }
+        }
+
+        for (invId in invIds) {
+            val invoice = invoiceDao.getInvoiceById(invId) ?: continue
+            val currentStatus = invoice.statusPesanan
+            if (!currentStatus.equals("Diproses", ignoreCase = true) &&
+                !currentStatus.equals("Dikirim", ignoreCase = true) &&
+                !currentStatus.equals("Selesai", ignoreCase = true) &&
+                !currentStatus.equals("Dibatalkan", ignoreCase = true) &&
+                !currentStatus.equals("Batal", ignoreCase = true)
+            ) {
+                val updatedInv = invoice.copy(statusPesanan = "Diproses")
+                invoiceDao.updateInvoice(updatedInv)
+                com.gudangku.admin.sync.FirestoreSyncManager.syncInvoice(updatedInv)
+                logActivity(
+                    tipe = "INVOICE",
+                    judul = "Status Invoice Diperbarui",
+                    deskripsi = "Invoice ${invoice.nomorInvoice} otomatis diubah statusnya menjadi 'Diproses' karena pengerjaan task produksi ($nomorTask) telah dimulai.",
+                    refId = invoice.id
+                )
+            }
+        }
+    }
+
+    suspend fun updateProductionTaskUrgency(taskId: String, urgency: String) = withContext(Dispatchers.IO) {
+        val task = productionTaskDao.getTaskById(taskId) ?: return@withContext
+        val updated = task.copy(urgency = urgency)
+        productionTaskDao.updateTask(updated)
+        com.gudangku.admin.sync.FirestoreSyncManager.syncProductionTask(updated)
+        logActivity(
+            tipe = "PRODUCTION",
+            judul = "Urgensi Produksi: $urgency",
+            deskripsi = "Task ${task.nomorTask} diubah urgensinya menjadi $urgency",
+            refId = taskId
+        )
+    }
+
+    suspend fun deleteProductionTask(taskId: String) = withContext(Dispatchers.IO) {
+        val task = productionTaskDao.getTaskById(taskId) ?: return@withContext
+        productionTaskDao.deleteTask(task)
+        com.gudangku.admin.sync.FirestoreSyncManager.deleteProductionTaskFromCloud(taskId)
+        logActivity(
+            tipe = "PRODUCTION",
+            judul = "Hapus Antrean Produksi",
+            deskripsi = "Task ${task.nomorTask} dihapus dari antrean produksi",
+            refId = taskId
+        )
+    }
+
+    // ----------------------------------------------------
+    // 8. PURCHASE ORDER & SUPPLIER
+    // ----------------------------------------------------
+    fun getAllSuppliersFlow(): Flow<List<SupplierEntity>> = supplierDao.getAllSuppliersFlow()
+    suspend fun getSupplierById(id: String): SupplierEntity? = supplierDao.getSupplierById(id)
+    suspend fun saveSupplier(supplier: SupplierEntity) = withContext(Dispatchers.IO) {
+        supplierDao.insertSupplier(supplier)
+        com.gudangku.admin.sync.FirestoreSyncManager.syncSupplier(supplier)
+    }
+    suspend fun deleteSupplier(supplier: SupplierEntity) = withContext(Dispatchers.IO) {
+        supplierDao.deleteSupplier(supplier)
+        com.gudangku.admin.sync.FirestoreSyncManager.deleteSupplierFromCloud(supplier.id)
+    }
+
+    fun getAllPurchaseOrdersFlow(): Flow<List<PurchaseOrderEntity>> = purchaseOrderDao.getAllPurchaseOrdersFlow()
+    suspend fun getPOById(id: String): PurchaseOrderEntity? = purchaseOrderDao.getPOById(id)
+    suspend fun getPOItems(poId: String): List<PurchaseOrderItemEntity> = purchaseOrderDao.getPOItems(poId)
+
+    suspend fun generateNextPONumber(): String = withContext(Dispatchers.IO) {
+        val ym = SimpleDateFormat("yyMM", Locale.getDefault()).format(Date())
+        val latest = purchaseOrderDao.getLatestPO()
+        val seq = if (latest != null && latest.nomorPO.startsWith("PO/IPL/$ym/")) {
+            (latest.nomorPO.substringAfterLast("/").toIntOrNull() ?: 0) + 1
+        } else {
+            1
+        }
+        "PO/IPL/$ym/${String.format("%03d", seq)}"
+    }
+
+    suspend fun createPurchaseOrder(po: PurchaseOrderEntity, items: List<PurchaseOrderItemEntity>) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            purchaseOrderDao.insertPO(po)
+            purchaseOrderDao.insertPOItems(items)
+
+            // Otomatis catat Hutang Usaha ke Supplier saat PO diterbitkan
+            if (po.totalHarga > 0) {
+                val supplier = supplierDao.getSupplierById(po.supplierId)
+                val supplierName = supplier?.nama ?: "Vendor / Supplier"
+                val jatuhTempoDate = po.estimasiTerima?.takeIf { it.isNotBlank() } ?: run {
+                    val cal = Calendar.getInstance()
+                    cal.add(Calendar.DAY_OF_YEAR, 30)
+                    SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(cal.time)
+                }
+
+                val hutang = HutangPiutangEntity(
+                    id = "HTG-PO-${po.id}",
+                    tipe = "HUTANG",
+                    pihak = supplierName,
+                    keterangan = "PO Vendor ${po.nomorPO} (${items.size} item)${if (!po.catatan.isNullOrBlank()) " • ${po.catatan}" else ""}",
+                    nominal = po.totalHarga,
+                    tanggal = po.tanggalPesan.ifBlank { Formatters.getCurrentDateStr() },
+                    jatuhTempo = jatuhTempoDate,
+                    status = "Belum Lunas"
+                )
+                hutangPiutangDao.insertHutangPiutang(hutang)
+                try {
+                    com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(hutang)
+                } catch (_: Exception) {}
+            }
+
+            logActivity(
+                tipe = "PO",
+                judul = "Purchase Order Dibuat: ${po.nomorPO}",
+                deskripsi = "Total: ${Formatters.formatRupiah(po.totalHarga)} (${items.size} item) - Otomatis Dicatat ke Buku Hutang",
+                refId = po.id
+            )
+        }
+    }
+
+    suspend fun markPOReceived(poId: String) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val po = purchaseOrderDao.getPOById(poId) ?: return@withTransaction
+            if (po.status == "Diterima") return@withTransaction
+
+            val items = purchaseOrderDao.getPOItems(poId)
+            val nowStr = Formatters.getCurrentDateTimeStr()
+
+            for (it in items) {
+                val prod = productDao.getProductByKode(it.kodeBarang)
+                if (prod != null) {
+                    val newStock = prod.stockQty + it.qty
+                    val newHpp = if (it.hargaSatuan > 0) it.hargaSatuan else prod.hargaBeli
+                    val updatedProd = prod.copy(
+                        stockQty = newStock,
+                        hargaBeli = newHpp,
+                        harga = if (prod.harga <= 0) newHpp else prod.harga
+                    )
+                    productDao.updateProduct(updatedProd)
+                    try {
+                        com.gudangku.admin.sync.FirestoreSyncManager.syncProduct(updatedProd)
+                    } catch (_: Exception) {}
+
+                    val movement = StockMovementEntity(
+                        tanggal = nowStr,
+                        kodeBarang = it.kodeBarang,
+                        tipe = "MASUK",
+                        qty = it.qty,
+                        referensi = "PO ${po.nomorPO}",
+                        saldoSetelah = newStock,
+                        catatan = "Penerimaan barang dari PO Supplier",
+                        supplierId = po.supplierId,
+                        hargaSatuan = it.hargaSatuan
+                    )
+                    stockMovementDao.insertMovement(movement)
+
+                    recordIncomingStockBatch(
+                        kodeBarang = it.kodeBarang,
+                        qty = it.qty,
+                        hppSatuan = it.hargaSatuan,
+                        noPoOrRef = po.nomorPO
+                    )
+                }
+            }
+
+            val updatedPO = po.copy(status = "Diterima", diterimaTanggal = nowStr)
+            purchaseOrderDao.updatePO(updatedPO)
+
+            logActivity(
+                tipe = "PO",
+                judul = "PO Diterima & Stok Bertambah",
+                deskripsi = "PO ${po.nomorPO} diterima, stok telah diperbarui",
+                refId = poId
+            )
+        }
+    }
+
+    // ----------------------------------------------------
+    // 9. MASTER LOOKUP & COMPANY PROFILE
+    // ----------------------------------------------------
+    fun getLookupsByCategoryFlow(kategori: String): Flow<List<MasterLookupEntity>> =
+        masterLookupDao.getLookupsByCategoryFlow(kategori)
+
+    suspend fun saveLookup(kategori: String, nama: String) = withContext(Dispatchers.IO) {
+        masterLookupDao.insertLookup(MasterLookupEntity(kategori = kategori, nama = nama.trim()))
+    }
+
+    fun getCompanyProfileFlow(): Flow<CompanyProfileEntity?> = companyProfileDao.getCompanyProfileFlow()
+    suspend fun getCompanyProfile(): CompanyProfileEntity? = companyProfileDao.getCompanyProfile()
+    suspend fun saveCompanyProfile(profile: CompanyProfileEntity) = withContext(Dispatchers.IO) {
+        companyProfileDao.saveCompanyProfile(profile)
+        com.gudangku.admin.sync.FirestoreSyncManager.syncCompanyProfile(profile)
+    }
+
+    // ----------------------------------------------------
+    // 10. METRIK DASHBOARD LENGKAP DENGAN 7 METRIK KEUANGAN
+    // ----------------------------------------------------
+    suspend fun getDashboardMetrics(): DashboardMetrics = withContext(Dispatchers.IO) {
+        val allInvoices = invoiceDao.getAllInvoices()
+        val invoices = allInvoices.filter { it.statusApproval != "Menunggu Persetujuan" && it.statusApproval != "Ditolak" }
+        val allPayments = paymentDao.getAllPayments()
+        val allCustomers = customerDao.getAllCustomers()
+        val allItems = invoiceItemDao.getAllItems().filter { item -> invoices.any { it.id == item.invoiceId } }
+        val rawTransactions = cashflowTransactionDao.getTransactionsInRange("2000-01-01", "2099-12-31")
+        val allTransactions = rawTransactions.filter { it.statusApproval != "Menunggu Persetujuan" && it.statusApproval != "Ditolak" && it.statusApproval != "PENDING" && it.statusApproval != "REJECTED" }
+        val allProducts = productDao.getAllProducts()
+        val allHutangPiutang = hutangPiutangDao.getAllHutangPiutangFlow().first()
+
+        val totalOmset = invoices.sumOf { it.totalAkhir }
+        val paymentsByInvoice = allPayments.groupBy { it.invoiceId }
+
+        var omsetLunas = 0.0
+        var omsetBelumLunas = 0.0
+        var countLunas = 0
+        var countBelumLunas = 0
+        var totalSisaPiutangInvoice = 0.0
+
+        for (inv in invoices) {
+            val paid = paymentsByInvoice[inv.id]?.sumOf { it.jumlah } ?: 0.0
+            if (paid >= inv.totalAkhir && inv.totalAkhir > 0) {
+                omsetLunas += inv.totalAkhir
+                countLunas++
+            } else {
+                val sisa = (inv.totalAkhir - paid).coerceAtLeast(0.0)
+                omsetBelumLunas += sisa
+                totalSisaPiutangInvoice += sisa
+                countBelumLunas++
+            }
+        }
+
+        // 7 Metrik Keuangan
+        val totalUangMasukInvoice = totalOmset
+        val totalDPRealMasuk = allTransactions.filter { it.tipe == "MASUK" && !it.invoiceId.isNullOrBlank() }.sumOf { it.nominal }
+        val totalUangKeluar = allTransactions.filter { it.tipe == "KELUAR" }.sumOf { it.nominal }
+        val labaCashBasis = totalDPRealMasuk - totalUangKeluar
+
+        val piutangManual = allHutangPiutang.filter { it.tipe == "PIUTANG" && it.status == "Belum Lunas" }.sumOf { it.nominal }
+        val totalPiutang = totalSisaPiutangInvoice + piutangManual
+
+        val totalHutang = allHutangPiutang.filter { it.tipe == "HUTANG" && it.status == "Belum Lunas" }.sumOf { it.nominal }
+        // 7. Nilai Stok Cup: SUM(stockQty x hargaBeli) dari seluruh master barang
+        val nilaiStokGudang = allProducts.sumOf { it.stockQty * it.hargaBeli }
+
+        // Laba Accrual (Harga Jual - Harga Beli)
+        val prodMap = allProducts.associateBy { it.kodeBarang }
+        val totalProfitAccrual = allItems.sumOf { item ->
+            val hpp = prodMap[item.kodeBarang]?.hargaBeli ?: 0.0
+            (item.hargaSatuan - hpp) * item.qty
+        }
+
+        val totalItemsSold = allItems.sumOf { it.qty }
+        val topProds = allItems.groupBy { it.kodeBarang }
+            .mapValues { it.value.sumOf { item -> item.qty } }
+            .toList()
+            .sortedByDescending { it.second }
+            .take(5)
+
+        val custMap = allCustomers.associateBy { it.id }
+        val topCusts = invoices.groupBy { it.customerId }
+            .mapValues { it.value.sumOf { inv -> inv.totalAkhir } }
+            .mapKeys { custMap[it.key]?.namaCustomer ?: it.key }
+            .toList()
+            .sortedByDescending { it.second }
+            .take(5)
+
+        val hpInvoicesCount = allHutangPiutang.size
+        val hpBelumLunasCount = allHutangPiutang.count { it.status.equals("Belum Lunas", ignoreCase = true) }
+        val hpLunasCount = allHutangPiutang.count { it.status.equals("Lunas", ignoreCase = true) }
+
+        val combinedTotalInvoices = invoices.size + hpInvoicesCount
+        val combinedTotalInvoicesLunas = countLunas + hpLunasCount
+        val combinedTotalInvoicesBelumLunas = countBelumLunas + hpBelumLunasCount
+
+        DashboardMetrics(
+            totalOmset = totalOmset,
+            omsetLunas = omsetLunas,
+            omsetBelumLunas = omsetBelumLunas,
+            totalInvoices = combinedTotalInvoices,
+            totalInvoicesLunas = combinedTotalInvoicesLunas,
+            totalInvoicesBelumLunas = combinedTotalInvoicesBelumLunas,
+            totalItemTerjual = totalItemsSold,
+            totalCustomers = allCustomers.size,
+            topProducts = topProds,
+            topCustomers = topCusts,
+            totalUangMasukInvoice = totalUangMasukInvoice,
+            totalDPRealMasuk = totalDPRealMasuk,
+            totalUangKeluar = totalUangKeluar,
+            labaCashBasis = labaCashBasis,
+            totalPiutang = totalPiutang,
+            totalHutang = totalHutang,
+            nilaiStokGudang = nilaiStokGudang,
+            totalProfitAccrual = totalProfitAccrual,
+            cupInvoicesCount = invoices.size,
+            hpInvoicesCount = hpInvoicesCount,
+            cupInvoicesBelumLunas = countBelumLunas,
+            hpInvoicesBelumLunas = hpBelumLunasCount
+        )
+    }
+
+    // Surat Jalan
+    fun getAllSuratJalanFlow(): Flow<List<SuratJalanEntity>> = suratJalanDao.getAllSuratJalanFlow()
+    suspend fun getSuratJalanByInvoice(invoiceId: String): SuratJalanEntity? = suratJalanDao.getSuratJalanByInvoiceId(invoiceId)
+    suspend fun createSuratJalan(suratJalan: SuratJalanEntity) = withContext(Dispatchers.IO) {
+        val existing = suratJalanDao.getSuratJalanByInvoiceId(suratJalan.invoiceId)
+        val target = if (existing != null) {
+            // Update existing record (e.g. fill in kurir details) instead of creating duplicate
+            existing.copy(
+                namaKurir = suratJalan.namaKurir ?: existing.namaKurir,
+                jamDatang = suratJalan.jamDatang ?: existing.jamDatang,
+                jamKeluar = suratJalan.jamKeluar ?: existing.jamKeluar,
+                catatan = if (suratJalan.catatan.isNullOrBlank() || suratJalan.catatan == "CLOSED" || suratJalan.catatan == "Kurir Belum Diisi") "Siap Muat" else suratJalan.catatan,
+                namaPenerima = suratJalan.namaPenerima ?: existing.namaPenerima,
+                namaKepalaGudang = suratJalan.namaKepalaGudang ?: existing.namaKepalaGudang
+            )
+        } else {
+            if (suratJalan.catatan.isNullOrBlank() || suratJalan.catatan == "CLOSED") {
+                suratJalan.copy(catatan = "Siap Muat")
+            } else {
+                suratJalan
+            }
+        }
+        suratJalanDao.insertSuratJalan(target)
+        logActivity(
+            tipe = "DELIVERY",
+            judul = if (existing != null) "Surat Jalan Diperbarui: ${target.nomorSuratJalan}" else "Surat Jalan Diterbitkan: ${target.nomorSuratJalan}",
+            deskripsi = "Kurir: ${target.namaKurir ?: "Belum diisi"}",
+            refId = target.id
+        )
+        try {
+            com.gudangku.admin.sync.FirestoreSyncManager.syncSuratJalan(target)
+        } catch (e: Exception) {
+            // Abaikan kesalahan koneksi offline
+        }
+    }
+
+    suspend fun updateSuratJalanKurir(id: String, namaKurir: String, catatan: String? = null) = withContext(Dispatchers.IO) {
+        val sj = suratJalanDao.getSuratJalanById(id) ?: return@withContext
+        val updated = sj.copy(
+            namaKurir = namaKurir.trim(),
+            catatan = catatan ?: if (sj.catatan == "Kurir Belum Diisi") "Siap Muat" else sj.catatan
+        )
+        suratJalanDao.updateSuratJalan(updated)
+        logActivity(
+            tipe = "DELIVERY",
+            judul = "Kurir Surat Jalan Diisi: ${updated.nomorSuratJalan}",
+            deskripsi = "Kurir: ${updated.namaKurir}",
+            refId = id
+        )
+        try {
+            com.gudangku.admin.sync.FirestoreSyncManager.syncSuratJalan(updated)
+        } catch (e: Exception) {
+            // Abaikan kesalahan koneksi offline
+        }
+    }
+
+    suspend fun updateSuratJalanStatus(id: String, status: String) = withContext(Dispatchers.IO) {
+        val sj = suratJalanDao.getSuratJalanById(id) ?: return@withContext
+        val updated = sj.copy(catatan = status)
+        suratJalanDao.updateSuratJalan(updated)
+        logActivity(
+            tipe = "DELIVERY",
+            judul = "Status SJ: $status",
+            deskripsi = "${sj.nomorSuratJalan} → $status",
+            refId = id
+        )
+        try {
+            com.gudangku.admin.sync.FirestoreSyncManager.syncSuratJalan(updated)
+        } catch (e: Exception) {
+            // Abaikan kesalahan koneksi offline
+        }
+    }
+
+    suspend fun checkCustomerCreditLock(customerId: String): Boolean = withContext(Dispatchers.IO) {
+        val overdue = invoiceDao.getOverdueInvoicesByCustomer(customerId)
+        val hasOverdue = overdue.isNotEmpty()
+        if (hasOverdue) {
+            invoiceDao.updateCustomerCreditLock(customerId, true)
+        }
+        hasOverdue
+    }
+
+    suspend fun getCustomerOverdueInvoices(customerId: String): List<InvoiceEntity> = withContext(Dispatchers.IO) {
+        invoiceDao.getOverdueInvoicesByCustomer(customerId)
+    }
+
+    suspend fun confirmDeliveryReceipt(
+        suratJalanId: String,
+        namaPenerima: String,
+        buktiFotoPath: String? = null,
+        isCodPaid: Boolean = false
+    ) = withContext(Dispatchers.IO) {
+        var savedPayment: PaymentEntity? = null
+        var savedCashflow: CashflowTransactionEntity? = null
+        var updatedSj: SuratJalanEntity? = null
+
+        db.withTransaction {
+            val sj = suratJalanDao.getSuratJalanById(suratJalanId)
+                ?: throw IllegalArgumentException("Surat Jalan dengan ID $suratJalanId tidak ditemukan!")
+            val todayMillis = System.currentTimeMillis()
+            val todayStr = Formatters.getCurrentDateStr()
+
+            // 1. Update Surat Jalan
+            suratJalanDao.updateDeliveryReceipt(
+                id = suratJalanId,
+                status = "DITERIMA",
+                buktiFoto = buktiFotoPath,
+                diterimaTanggal = todayMillis,
+                namaPenerima = namaPenerima
+            )
+            updatedSj = suratJalanDao.getSuratJalanById(suratJalanId)
+
+            // 2. Update Invoice: deliveryReceivedDate & Due Date
+            val inv = invoiceDao.getInvoiceById(sj.invoiceId)
+            if (inv != null) {
+                val daysToAdd = when (inv.paymentTerms) {
+                    "TEMPO_7" -> 7
+                    "TEMPO_14" -> 14
+                    "TEMPO_30" -> 30
+                    else -> 0
+                }
+                val dueMillis = if (daysToAdd > 0) {
+                    todayMillis + (daysToAdd * 86400000L)
+                } else {
+                    todayMillis
+                }
+                val dueDateStr = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(dueMillis))
+
+                val finalInvoiceStatus = if (isCodPaid || inv.remainingAmount <= 0.0) "Lunas" else inv.statusPesanan
+
+                invoiceDao.updateDeliveryAndDueDate(
+                    id = inv.id,
+                    receivedDate = todayMillis,
+                    dueDate = dueMillis,
+                    status = finalInvoiceStatus
+                )
+
+                // 3. Jika Pelunasan COD langsung saat terima barang
+                if (isCodPaid && inv.remainingAmount > 0.0) {
+                    val codAmount = inv.remainingAmount
+                    val payment = PaymentEntity(
+                        id = "PAY-${inv.id}-COD-${System.currentTimeMillis()}",
+                        invoiceId = inv.id,
+                        tanggal = todayStr,
+                        jumlah = codAmount,
+                        metode = "Cash on Delivery (COD)",
+                        catatan = "Pelunasan COD oleh kurir saat serah terima kepada $namaPenerima",
+                        buktiPath = buktiFotoPath
+                    )
+                    paymentDao.insertPayment(payment)
+                    savedPayment = payment
+
+                    val cashflow = CashflowTransactionEntity(
+                        id = "CSH-${System.currentTimeMillis()}-${(100..999).random()}",
+                        tanggal = todayStr,
+                        nominal = codAmount,
+                        kategori = "Penjualan",
+                        tipe = "MASUK",
+                        metodePembayaran = "Cash",
+                        sumberDana = "Kas Lapangan / Kurir",
+                        keterangan = "Pelunasan COD Invoice ${inv.nomorInvoice} (SJ: ${sj.nomorSuratJalan})",
+                        buktiPath = buktiFotoPath,
+                        invoiceId = inv.id,
+                        statusApproval = "Disetujui",
+                        referensiTransaksi = inv.nomorInvoice
+                    )
+                    cashflowTransactionDao.insertTransaction(cashflow)
+                    savedCashflow = cashflow
+
+                    invoiceDao.updateRemainingAmount(inv.id, 0.0)
+                    invoiceDao.updateOrderStatus(inv.id, "Lunas")
+                } else if (inv.remainingAmount <= 0.0) {
+                    invoiceDao.updateRemainingAmount(inv.id, 0.0)
+                    invoiceDao.updateOrderStatus(inv.id, "Lunas")
+                }
+
+                logActivity(
+                    tipe = "DELIVERY",
+                    judul = "Serah Terima SJ Selesai: ${sj.nomorSuratJalan}",
+                    deskripsi = "Penerima: $namaPenerima • Jatuh Tempo: $dueDateStr ${if (isCodPaid) "• Lunas COD" else ""}",
+                    refId = sj.id
+                )
+            }
+        }
+
+        try {
+            updatedSj?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncSuratJalan(it) }
+            savedPayment?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncPayment(it) }
+            savedCashflow?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncCashflowTransaction(it) }
+        } catch (e: Exception) {
+            // offline sync
+        }
+    }
+
+    suspend fun findSuratJalanByNomorOrInvoice(query: String): SuratJalanEntity? = withContext(Dispatchers.IO) {
+        val q = query.trim()
+        if (q.isEmpty()) return@withContext null
+        suratJalanDao.getSuratJalanByNomor(q)
+            ?: suratJalanDao.getAllSuratJalanFlow().first().firstOrNull {
+                it.nomorSuratJalan.contains(q, ignoreCase = true)
+            }
+            ?: invoiceDao.getInvoiceByNomor(q)?.let { suratJalanDao.getSuratJalanByInvoiceId(it.id) }
+            ?: invoiceDao.getAllInvoices().firstOrNull {
+                it.nomorInvoice.contains(q, ignoreCase = true)
+            }?.let { suratJalanDao.getSuratJalanByInvoiceId(it.id) }
+    }
+
+    suspend fun generateNextSuratJalanNumber(): String = withContext(Dispatchers.IO) {
+        val calendar = Calendar.getInstance()
+        val mm = String.format("%02d", calendar.get(Calendar.MONTH) + 1)
+        val yy = String.format("%02d", calendar.get(Calendar.YEAR) % 100)
+        val prefix = "OUT/IPL/$mm/$yy/"
+        val latest = suratJalanDao.getLatestSuratJalan()
+        val nextSeq = if (latest != null && latest.nomorSuratJalan.startsWith(prefix)) {
+            val seqStr = latest.nomorSuratJalan.removePrefix(prefix)
+            (seqStr.toIntOrNull() ?: 0) + 1
+        } else {
+            1
+        }
+        "$prefix${String.format("%05d", nextSeq)}"
+    }
+
+    // Activity Log
+    fun getActivityLogsFlow(): Flow<List<ActivityLogEntity>> = activityLogDao.getAllLogsFlow()
+
+    suspend fun logActivity(tipe: String, judul: String, deskripsi: String, refId: String? = null) {
+        val log = ActivityLogEntity(
+            id = "LOG-${System.currentTimeMillis()}-${(100..999).random()}",
+            timestamp = System.currentTimeMillis(),
+            tanggal = Formatters.getCurrentDateTimeStr(),
+            tipe = tipe,
+            judul = judul,
+            deskripsi = deskripsi,
+            referensiId = refId
+        )
+        activityLogDao.insertLog(log)
+    }
+
+    // ----------------------------------------------------
+    // 11. FUNGSI BACKWARD-COMPATIBLE UNTUK VIEWMODEL EXISTING
+    // ----------------------------------------------------
+    fun getInitialBalanceFlow(): Flow<InitialBalanceEntity?> = initialBalanceDao.getInitialBalanceFlow()
+    fun getAllExpensesFlow(): Flow<List<ExpenseEntity>> = expenseDao.getAllExpensesFlow()
+
+    suspend fun setInitialBalance(amount: Double, tanggal: String) = withContext(Dispatchers.IO) {
+        initialBalanceDao.setInitialBalance(
+            InitialBalanceEntity(
+                id = 1,
+                tanggal = tanggal.ifEmpty { Formatters.getCurrentDateStr() },
+                jumlah = amount,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        logActivity(
+            tipe = "CASHFLOW",
+            judul = "Saldo Awal Diperbarui",
+            deskripsi = "Saldo awal kas disetel menjadi ${Formatters.formatRupiah(amount)}",
+            refId = "initial_balance"
+        )
+    }
+
+    suspend fun recordExpense(
+        tanggal: String,
+        kategori: String,
+        jumlah: Double,
+        keterangan: String
+    ) = withContext(Dispatchers.IO) {
+        val expense = ExpenseEntity(
+            id = "EXP-${System.currentTimeMillis()}",
+            tanggal = tanggal.ifEmpty { Formatters.getCurrentDateStr() },
+            kategori = kategori,
+            jumlah = jumlah,
+            keterangan = keterangan
+        )
+        expenseDao.insertExpense(expense)
+    }
+
+    suspend fun calculateCashflow(startDate: String, endDate: String): CashflowReport = withContext(Dispatchers.IO) {
+        val modalAwal = initialBalanceDao.getInitialBalance()?.jumlah ?: 0.0
+        val paymentsInRange = paymentDao.getPaymentsInRange(startDate, endDate)
+        val totalMasuk = paymentsInRange.sumOf { it.jumlah }
+
+        val expensesInRange = expenseDao.getExpensesInRange(startDate, endDate)
+        val totalKeluar = expensesInRange.sumOf { it.jumlah }
+
+        val breakdown = expensesInRange.groupBy { it.kategori }
+            .mapValues { entry -> entry.value.sumOf { it.jumlah } }
+
+        val saldoAkhir = modalAwal + totalMasuk - totalKeluar
+        CashflowReport(modalAwal, totalMasuk, totalKeluar, breakdown, saldoAkhir)
+    }
+
+    suspend fun getCurrentCashBalance(): Double = withContext(Dispatchers.IO) {
+        val modalAwal = initialBalanceDao.getInitialBalance()?.jumlah ?: 0.0
+        val allPayments = paymentDao.getAllPayments()
+        val totalMasuk = allPayments.sumOf { it.jumlah }
+        val allExpenses = expenseDao.getAllExpenses()
+        val totalKeluar = allExpenses.sumOf { it.jumlah }
+        modalAwal + totalMasuk - totalKeluar
+    }
+
+    suspend fun getCustomerInvoices(customerId: String): List<InvoiceEntity> = withContext(Dispatchers.IO) {
+        invoiceDao.getInvoicesByCustomerId(customerId)
+    }
+
+    suspend fun getInvoiceItems(invoiceId: String): List<InvoiceItemEntity> = withContext(Dispatchers.IO) {
+        invoiceItemDao.getItemsForInvoice(invoiceId)
+    }
+
+    suspend fun updateOrderStatus(invoiceId: String, status: String) = withContext(Dispatchers.IO) {
+        invoiceDao.updateOrderStatus(invoiceId, status)
+    }
+
+    suspend fun updateInvoiceDeadline(invoiceId: String, deadlineTanggal: String) = withContext(Dispatchers.IO) {
+        invoiceDao.updateDeadline(invoiceId, deadlineTanggal)
+    }
+
+    suspend fun recordPayment(
+        invoiceId: String,
+        jumlah: Double,
+        tanggal: String,
+        metode: String,
+        catatan: String?
+    ) = withContext(Dispatchers.IO) {
+        val inv = invoiceDao.getInvoiceById(invoiceId)
+        if (inv?.statusApproval.equals("Menunggu Persetujuan", ignoreCase = true)) {
+            throw IllegalStateException("Invoice masih Menunggu Persetujuan Owner!")
+        }
+        val payment = PaymentEntity(
+            id = "PAY-${System.currentTimeMillis()}-${(100..999).random()}",
+            invoiceId = invoiceId,
+            tanggal = tanggal,
+            jumlah = jumlah,
+            metode = metode,
+            catatan = catatan
+        )
+        paymentDao.insertPayment(payment)
+
+        val cashflow = CashflowTransactionEntity(
+            id = "CSH-${System.currentTimeMillis()}-${(100..999).random()}",
+            tanggal = tanggal.ifEmpty { Formatters.getCurrentDateStr() },
+            nominal = jumlah,
+            kategori = "Penjualan",
+            tipe = "MASUK",
+            metodePembayaran = metode,
+            sumberDana = if (metode.contains("Tunai", ignoreCase = true)) null else "BCA",
+            keterangan = catatan ?: "Pembayaran Invoice ${inv?.nomorInvoice ?: invoiceId}",
+            invoiceId = invoiceId,
+            statusApproval = resolveApprovalStatus(jumlah, inv?.diskonPersen ?: 0.0),
+            referensiTransaksi = inv?.nomorInvoice
+        )
+        cashflowTransactionDao.insertTransaction(cashflow)
+    }
+
+    suspend fun restockManual(
+        kodeBarang: String,
+        qty: Int,
+        tanggal: String,
+        catatan: String?,
+        hargaSatuan: Double? = null,
+        fotoLampiranPath: String? = null,
+        supplierId: String? = null
+    ) = withContext(Dispatchers.IO) {
+        recordManualStockMovement(
+            kodeBarang = kodeBarang,
+            qty = qty,
+            tipe = "MASUK",
+            referensi = "Restock Manual",
+            catatan = catatan,
+            supplierId = supplierId,
+            hargaSatuan = hargaSatuan,
+            fotoLampiranPath = fotoLampiranPath
+        )
+    }
+
+    suspend fun processExcelRestockRows(fileName: String, rows: List<ProductEntity>, errorRows: List<String>): RestockResult = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            var updatedCount = 0
+            var createdCount = 0
+            val finalErrors = errorRows.toMutableList()
+
+            for (item in rows) {
+                try {
+                    val existing = productDao.getProductByKode(item.kodeBarang)
+                    if (existing != null) {
+                        val newStock = existing.stockQty + item.stockQty
+                        productDao.updateStock(item.kodeBarang, newStock)
+                        val movement = StockMovementEntity(
+                            tanggal = Formatters.getCurrentDateTimeStr(),
+                            kodeBarang = item.kodeBarang,
+                            tipe = "MASUK",
+                            qty = item.stockQty,
+                            referensi = "Import Excel: $fileName",
+                            saldoSetelah = newStock,
+                            catatan = "Restock otomatis via import excel"
+                        )
+                        stockMovementDao.insertMovement(movement)
+                        updatedCount++
+                    } else {
+                        productDao.insertProduct(item)
+                        val movement = StockMovementEntity(
+                            tanggal = Formatters.getCurrentDateTimeStr(),
+                            kodeBarang = item.kodeBarang,
+                            tipe = "MASUK",
+                            qty = item.stockQty,
+                            referensi = "Import Excel: $fileName",
+                            saldoSetelah = item.stockQty,
+                            catatan = "Barang baru otomatis dibuat via import excel"
+                        )
+                        stockMovementDao.insertMovement(movement)
+                        createdCount++
+                    }
+                } catch (e: Exception) {
+                    finalErrors.add("Gagal memproses ${item.kodeBarang}: ${e.message}")
+                }
+            }
+
+            RestockResult(rows.size, updatedCount, createdCount, finalErrors)
+        }
+    }
+
+    // ----------------------------------------------------
+    // 10. RETUR BARANG
+    // ----------------------------------------------------
+    fun getAllReturFlow(): Flow<List<ReturBarangEntity>> = returBarangDao.getAllReturFlow()
+    fun getReturByStatusFlow(status: String): Flow<List<ReturBarangEntity>> = returBarangDao.getReturByStatusFlow(status)
+    suspend fun getReturById(id: String): ReturBarangEntity? = returBarangDao.getReturById(id)
+
+    suspend fun saveReturBarang(retur: ReturBarangEntity, kurangiTagihanInvoice: Boolean = true) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            returBarangDao.insertRetur(retur)
+
+            if (retur.status.equals("Selesai", ignoreCase = true)) {
+                val prod = productDao.getProductByKode(retur.kodeBarang)
+                if (prod != null) {
+                    val newStock = prod.stockQty + retur.qty
+                    productDao.updateStock(retur.kodeBarang, newStock)
+
+                    val movement = StockMovementEntity(
+                        tanggal = retur.tanggal.ifEmpty { Formatters.getCurrentDateStr() },
+                        kodeBarang = retur.kodeBarang,
+                        tipe = "MASUK",
+                        qty = retur.qty,
+                        referensi = "Retur Customer: ${retur.alasan}" + (retur.invoiceIdAsal?.let { " (Inv: $it)" } ?: ""),
+                        saldoSetelah = newStock,
+                        catatan = "Barang retur dari customer masuk kembali ke stok gudang",
+                        invoiceId = retur.invoiceIdAsal,
+                        kategoriKeluarManual = null
+                    )
+                    stockMovementDao.insertMovement(movement)
+
+                    // Jika ada invoice asal dan opsi kurangiTagihanInvoice aktif
+                    if (!retur.invoiceIdAsal.isNullOrBlank() && kurangiTagihanInvoice) {
+                        val inv = invoiceDao.getInvoiceById(retur.invoiceIdAsal)
+                        if (inv != null) {
+                            val items = invoiceItemDao.getItemsForInvoice(retur.invoiceIdAsal)
+                            val matchedItem = items.find { it.kodeBarang == retur.kodeBarang }
+                            val unitPrice = matchedItem?.hargaSatuan ?: (prod.hargaJual.takeIf { it > 0 } ?: prod.harga)
+                            val deduction = unitPrice * retur.qty
+
+                            val payments = paymentDao.getPaymentsForInvoice(retur.invoiceIdAsal)
+                            val totalPaid = payments.sumOf { it.jumlah }
+                            val currentRemaining = (inv.totalAkhir - totalPaid).coerceAtLeast(0.0)
+
+                            if (currentRemaining > 0) {
+                                val newTotal = (inv.totalAkhir - deduction).coerceAtLeast(totalPaid)
+                                val updatedInv = inv.copy(
+                                    totalAkhir = newTotal,
+                                    catatan = (inv.catatan?.let { "$it\n" } ?: "") +
+                                            "[Retur ${retur.qty} ${prod.unit} ${retur.kodeBarang} -${Formatters.formatRupiah(deduction)}]"
+                                )
+                                invoiceDao.updateInvoice(updatedInv)
+                            }
+                        }
+                    }
+                }
+            }
+
+            logActivity(
+                tipe = "RETUR",
+                judul = "Retur Barang: ${retur.kodeBarang} (${retur.status})",
+                deskripsi = "Qty: ${retur.qty} pcs, Alasan: ${retur.alasan}" + (retur.invoiceIdAsal?.let { " [Inv: $it]" } ?: ""),
+                refId = retur.id
+            )
+            com.gudangku.admin.sync.FirestoreSyncManager.syncReturBarang(retur)
+        }
+    }
+
+    suspend fun updateReturStatus(returId: String, newStatus: String) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val existing = returBarangDao.getReturById(returId) ?: return@withTransaction
+            if (existing.status == newStatus) return@withTransaction
+
+            val updated = existing.copy(status = newStatus)
+            returBarangDao.updateRetur(updated)
+            com.gudangku.admin.sync.FirestoreSyncManager.syncReturBarang(updated)
+
+            if (newStatus.equals("Selesai", ignoreCase = true) && !existing.status.equals("Selesai", ignoreCase = true)) {
+                val prod = productDao.getProductByKode(existing.kodeBarang)
+                if (prod != null) {
+                    val newStock = prod.stockQty + existing.qty
+                    productDao.updateStock(existing.kodeBarang, newStock)
+
+                    val movement = StockMovementEntity(
+                        tanggal = Formatters.getCurrentDateStr(),
+                        kodeBarang = existing.kodeBarang,
+                        tipe = "MASUK",
+                        qty = existing.qty,
+                        referensi = "Retur Customer Selesai: ${existing.alasan}" + (existing.invoiceIdAsal?.let { " (Inv: $it)" } ?: ""),
+                        saldoSetelah = newStock,
+                        catatan = "Barang retur dari customer selesai diproses dan kembali ke stok",
+                        invoiceId = existing.invoiceIdAsal,
+                        kategoriKeluarManual = null
+                    )
+                    stockMovementDao.insertMovement(movement)
+                }
+            }
+
+            logActivity(
+                tipe = "RETUR",
+                judul = "Status Retur Diperbarui: ${existing.kodeBarang} -> $newStatus",
+                deskripsi = "Retur ID: $returId diubah statusnya menjadi $newStatus",
+                refId = returId
+            )
+        }
+    }
+
+    suspend fun deleteReturBarang(retur: ReturBarangEntity) = withContext(Dispatchers.IO) {
+        returBarangDao.deleteRetur(retur)
+        com.gudangku.admin.sync.FirestoreSyncManager.deleteReturBarangFromCloud(retur.id)
+    }
+
+    // ----------------------------------------------------
+    // 16. KATEGORI LOOKUP SEEDING HELPER
+    // ----------------------------------------------------
+    suspend fun ensureDefaultCategories() = withContext(Dispatchers.IO) {
+        val existing = masterLookupDao.getLookupsByCategory("KATEGORI")
+        if (existing.isEmpty()) {
+            masterLookupDao.insertLookup(MasterLookupEntity(kategori = "KATEGORI", nama = "Body Wadah"))
+            masterLookupDao.insertLookup(MasterLookupEntity(kategori = "KATEGORI", nama = "Tutup Lid"))
+        }
+    }
+
+    // ----------------------------------------------------
+    // 17. REKONSILIASI BANK (PERSISTENT MUTASI BANK)
+    // ----------------------------------------------------
+    fun getAllBankMutationsFlow(): Flow<List<BankMutationEntity>> = bankMutationDao.getAllMutationsFlow()
+
+    suspend fun insertBankMutation(mutation: BankMutationEntity) = withContext(Dispatchers.IO) {
+        bankMutationDao.insertMutation(mutation)
+        runPersistentBankReconciliation()
+    }
+
+    suspend fun updateBankMutation(mutation: BankMutationEntity) = withContext(Dispatchers.IO) {
+        bankMutationDao.updateMutation(mutation)
+        runPersistentBankReconciliation()
+    }
+
+    suspend fun deleteBankMutation(id: String) = withContext(Dispatchers.IO) {
+        bankMutationDao.deleteMutationById(id)
+    }
+
+    suspend fun runPersistentBankReconciliation() = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val mutations = bankMutationDao.getAllMutations()
+            val transactions = cashflowTransactionDao.getAllTransactions().toMutableList()
+
+            for (mut in mutations) {
+                val match = transactions.find { tx ->
+                    Math.abs(tx.nominal - mut.nominal) < 0.01 &&
+                            (tx.tanggal == mut.tanggal ||
+                             tx.referensiTransaksi?.contains(mut.keterangan, ignoreCase = true) == true ||
+                             mut.keterangan.contains(tx.keterangan, ignoreCase = true))
+                }
+                if (match != null) {
+                    transactions.remove(match)
+                    if (!mut.isMatched || mut.matchedTransactionId != match.id) {
+                        bankMutationDao.updateMutation(mut.copy(isMatched = true, matchedTransactionId = match.id))
+                    }
+                } else {
+                    if (mut.isMatched || mut.matchedTransactionId != null) {
+                        bankMutationDao.updateMutation(mut.copy(isMatched = false, matchedTransactionId = null))
+                    }
+                }
+            }
+        }
+    }
+}

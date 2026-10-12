@@ -1,0 +1,73 @@
+package com.gudangku.admin.ui.screens.dashboard
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.gudangku.admin.GudangKuApp
+import com.gudangku.admin.data.local.entities.ActivityLogEntity
+import com.gudangku.admin.data.local.entities.ProductionTaskEntity
+import com.gudangku.admin.data.repository.DashboardMetrics
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+
+class DashboardViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = (application as GudangKuApp).repository
+
+    private val _metrics = MutableStateFlow<DashboardMetrics?>(null)
+    val metrics: StateFlow<DashboardMetrics?> = _metrics.asStateFlow()
+
+    private val _recentLogs = MutableStateFlow<List<ActivityLogEntity>>(emptyList())
+    val recentLogs: StateFlow<List<ActivityLogEntity>> = _recentLogs.asStateFlow()
+
+    private val _isLoading = MutableStateFlow(true)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _pendingApprovalsCount = MutableStateFlow(0)
+    val pendingApprovalsCount: StateFlow<Int> = _pendingApprovalsCount.asStateFlow()
+
+    val runningProductionTasks: StateFlow<List<ProductionTaskEntity>> =
+        repository.getAllProductionTasksFlow()
+            .map { list ->
+                list.filter { it.status.equals("Proses", ignoreCase = true) }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        loadData()
+        observePendingApprovals()
+        observeActivityLogs()
+    }
+
+    private fun observeActivityLogs() {
+        viewModelScope.launch {
+            repository.getActivityLogsFlow().collect { logs ->
+                _recentLogs.value = logs.take(8)
+            }
+        }
+    }
+
+    private fun observePendingApprovals() {
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(
+                repository.getPendingApprovalTransactionsFlow(),
+                repository.getPendingApprovalInvoicesFlow()
+            ) { txs, invs ->
+                txs.size + invs.size
+            }.collect { count ->
+                _pendingApprovalsCount.value = count
+            }
+        }
+    }
+
+    fun loadData() {
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                _metrics.value = repository.getDashboardMetrics()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+}

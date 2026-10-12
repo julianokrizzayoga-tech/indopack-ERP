@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IndoPack UI Audit - Desain Sablon & Spesifikasi Operator</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      background: #F8FAFC;
+      padding: 16px;
+      color: #0F172A;
+    }
+    .card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px; /* StitchRadius.card */
+      padding: 14px;
+      margin-bottom: 16px;
+      box-shadow: 0 0 0 0 transparent; /* StitchElevation.level0 */
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      min-height: 36px;
+    }
+    .left-container {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0; /* Prevents flex blowout */
+      margin-right: 8px;
+    }
+    .icon-box {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: #FEE2E2; /* ApexRedContainer */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #B91C1C; /* ApexRed */
+    }
+    .title-col {
+      margin-left: 8px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .title-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0F172A;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 18px;
+    }
+    .subtitle-text {
+      font-size: 10px;
+      color: #64748B;
+      line-height: 14px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px; /* StitchRadius.chipLg */
+      padding: 4px 8px; /* Symmetrical 2:1 ratio */
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      flex-shrink: 0;
+      white-space: nowrap;
+      line-height: 12px;
+    }
+    .badge-operator {
+      background: rgba(254, 226, 226, 0.7);
+      color: #B91C1C;
+      border: 1px solid rgba(185, 28, 28, 0.3);
+    }
+    .badge-verified {
+      background: #DCFCE7;
+      color: #166534;
+      border: 1px solid #86EFAC;
+    }
+    .badge-terlampir {
+      background: #E5ECF6;
+      color: #0A1118;
+      border: 1px solid rgba(18, 28, 42, 0.25);
+    }
+    .preview-box {
+      margin-top: 10px;
+      width: 100%;
+      height: 180px;
+      border-radius: 10px;
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94A3B8;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Card 1: Desain Sablon / Spesifikasi Operator -->
+    <div class="card" id="card-desain-sablon">
+      <div class="header-row" id="row-sablon">
+        <div class="left-container">
+          <div class="icon-box" id="icon-sablon">🎨</div>
+          <div class="title-col">
+            <span class="title-text" id="title-sablon">Desain Sablon</span>
+            <span class="subtitle-text">Acuan Visual Cetak</span>
+          </div>
+        </div>
+        <div class="badge badge-operator" id="badge-operator">SPESIFIKASI OPERATOR</div>
+      </div>
+      <div class="preview-box">Acuan Mockup Cetak 1 Warna</div>
+    </div>
+
+    <!-- Card 2: Bukti Hasil Produksi / Terverifikasi -->
+    <div class="card" id="card-bukti-produksi">
+      <div class="header-row" id="row-produksi">
+        <div class="left-container">
+          <div class="icon-box" id="icon-produksi" style="background: #DCFCE7; color: #15803D;">📷</div>
+          <div class="title-col">
+            <span class="title-text" id="title-produksi">Bukti Hasil Produksi</span>
+            <span class="subtitle-text">Verifikasi Foto Fisik</span>
+          </div>
+        </div>
+        <div class="badge badge-verified" id="badge-verified">TERVERIFIKASI</div>
+      </div>
+      <div class="preview-box">Foto Fisik Hasil Cetak</div>
+    </div>
+
+    <!-- Card 3: Order Detail / Create Invoice Desain Sablon -->
+    <div class="card" id="card-order-sablon">
+      <div class="header-row" id="row-order-sablon">
+        <div class="left-container">
+          <div class="icon-box">🎨</div>
+          <div class="title-col">
+            <span class="title-text">LAMPIRAN DESAIN SABLON</span>
+            <span class="subtitle-text">Spesifikasi Visual Cetak</span>
+          </div>
+        </div>
+        <div class="badge badge-terlampir" id="badge-terlampir">TERLAMPIR</div>
+      </div>
+      <div class="preview-box">File Mockup Lampiran Invoice</div>
+    </div>
+  </div>
+</body>
+</html>
