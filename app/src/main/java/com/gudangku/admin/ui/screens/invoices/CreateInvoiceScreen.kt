@@ -302,6 +302,15 @@ fun CreateInvoiceScreen(
     val marginInvoice by
     viewModel.marginInvoice.collectAsState()
 
+    val catatanTerpilih by
+    viewModel.catatanTerpilih.collectAsState()
+
+    val catatanKhusus by
+    viewModel.catatanKhusus.collectAsState()
+
+    val semuaCatatan =
+        remember { com.gudangku.admin.utils.InvoiceTemplateSettings.load(context).noteList }
+
 
     /* =====================================================
        LOCAL UI STATE
@@ -2478,6 +2487,51 @@ fun CreateInvoiceScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+
+            /* =================================================
+               CATATAN DI INVOICE (centang per invoice)
+               ================================================= */
+
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = BorderStroke(1.dp, borderCol)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("CATATAN DI INVOICE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textTertiary)
+                        semuaCatatan.forEach { note ->
+                            val checked = note in catatanTerpilih
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.toggleCatatan(note) },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { viewModel.toggleCatatan(note) },
+                                    colors = CheckboxDefaults.colors(checkedColor = ApexRed)
+                                )
+                                Text(note, fontSize = 13.sp, color = textPrimary, modifier = Modifier.weight(1f))
+                            }
+                        }
+                        OutlinedTextField(
+                            value = catatanKhusus,
+                            onValueChange = { viewModel.setCatatanKhusus(it) },
+                            label = stitchLabel("Catatan khusus (opsional)", textPrimary),
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = stitchTextFieldStyle(textPrimary),
+                            colors = stitchTextFieldColors(textPrimary, subCardBg)
+                        )
                     }
                 }
             }

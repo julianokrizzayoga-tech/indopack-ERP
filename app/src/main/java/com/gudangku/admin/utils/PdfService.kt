@@ -56,7 +56,7 @@ object PdfService {
         y = drawCustomerBlock(canvas, details.customer, y)
         y = drawItemTable(canvas, details.items, y)
         y = drawSummaryBlock(canvas, details, tpl, y)
-        drawNotesAndSignature(canvas, tpl, y)
+        drawNotesAndSignature(canvas, tpl, y, details.invoice.catatan)
 
         document.finishPage(page)
 
@@ -334,13 +334,16 @@ object PdfService {
         return y + 16f
     }
 
-    private fun drawNotesAndSignature(canvas: Canvas, tpl: InvoiceTemplate, startY: Float) {
+    private fun drawNotesAndSignature(canvas: Canvas, tpl: InvoiceTemplate, startY: Float, catatanInvoice: String?) {
         var y = startY
-        canvas.drawText("Note", MARGIN_LEFT, y, paintNormal)
-        canvas.drawText(":", MARGIN_LEFT + 28f, y, paintNormal)
+        // Catatan yang dicentang di invoice ini; invoice lama (null) memakai catatan default Pengaturan
+        val notes = catatanInvoice?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() } ?: tpl.noteList
+        if (notes.isNotEmpty()) {
+            canvas.drawText("Note", MARGIN_LEFT, y, paintNormal)
+            canvas.drawText(":", MARGIN_LEFT + 28f, y, paintNormal)
+        }
 
         val noteListX = MARGIN_LEFT + 36f
-        val notes = tpl.noteList
 
         notes.forEachIndexed { i, note ->
             canvas.drawText("${i + 1}. $note", noteListX, y, paintSmall)

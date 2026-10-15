@@ -145,6 +145,20 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
 
     private var dpManual = false
 
+    // Catatan yang dicetak di invoice ini: default semua catatan Pengaturan tercentang + catatan khusus
+    private val _catatanTerpilih = MutableStateFlow<List<String>>(emptyList())
+    val catatanTerpilih: StateFlow<List<String>> = _catatanTerpilih.asStateFlow()
+    private val _catatanKhusus = MutableStateFlow("")
+    val catatanKhusus: StateFlow<String> = _catatanKhusus.asStateFlow()
+
+    fun toggleCatatan(note: String) {
+        _catatanTerpilih.value = _catatanTerpilih.value.let { if (note in it) it - note else it + note }
+    }
+
+    fun setCatatanKhusus(text: String) {
+        _catatanKhusus.value = text
+    }
+
     init {
         initCreateForm()
         // DP + COD: DP otomatis 50% dari total dan ikut berubah saat barang ditambah, sampai admin mengetik DP sendiri
@@ -177,6 +191,8 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
             _buktiDpUri.value = null
             _deadlineTanggal.value = defaultDeadline()
             dpManual = false
+            _catatanTerpilih.value = com.gudangku.admin.utils.InvoiceTemplateSettings.load(getApplication()).noteList
+            _catatanKhusus.value = ""
             _desainPath.value = null
             _errorMessage.value = null
         }
@@ -560,6 +576,11 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
                     totalAkhir = grandTotalNow,
                     statusPesanan = effectiveStatus,
                     deadlineTanggal = _deadlineTanggal.value.ifEmpty { null },
+                    // urutan mengikuti Pengaturan, catatan khusus paling bawah; "" = tanpa catatan
+                    catatan = (com.gudangku.admin.utils.InvoiceTemplateSettings.load(getApplication()).noteList
+                        .filter { it in _catatanTerpilih.value } + _catatanKhusus.value.trim())
+                        .filter { it.isNotEmpty() }
+                        .joinToString("\n"),
                     desainPath = _desainPath.value,
                     paymentTerms = _paymentTerms.value,
                     remainingAmount = remaining,
