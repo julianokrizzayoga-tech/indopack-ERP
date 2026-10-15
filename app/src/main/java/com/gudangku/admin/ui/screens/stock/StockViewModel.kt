@@ -288,8 +288,11 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
                     fotoLampiranPath = fotoLampiranPath,
                     supplierId = supplierName?.takeIf { it.isNotBlank() }
                 )
-                if (!supplierName.isNullOrBlank()) {
-                    val clean = supplierName.trim()
+                val clean = supplierName?.trim().orEmpty()
+                // Supplier baru hanya dibuat kalau namanya belum ada (dulu setiap restock menambah duplikat)
+                if (clean.isNotBlank() &&
+                    repository.getAllSuppliersFlow().firstOrNull().orEmpty().none { it.nama.equals(clean, ignoreCase = true) }
+                ) {
                     repository.saveSupplier(
                         SupplierEntity(
                             id = "SUP-${System.currentTimeMillis()}-${(100..999).random()}",

@@ -407,4 +407,27 @@ class RepositoryIntegrationTest {
             fail("Retur selesai tidak boleh dihapus")
         } catch (e: IllegalStateException) { }
     }
+
+    @Test
+    fun receivingGoodsFromPoCountsStockAndDebtOnce() = runBlocking {
+        val po = PurchaseOrderEntity(id = "PO1", nomorPO = "PO/IPL/2610/001", supplierId = "SUP1", tanggalPesan = "2026-10-01", totalHarga = 1_000_000.0)
+        repo.createPurchaseOrder(po, listOf(PurchaseOrderItemEntity(id = "POI1", poId = "PO1", kodeBarang = "CUP", namaBarang = "Cup", qty = 10_000, hargaSatuan = 100.0, subtotal = 1_000_000.0)))
+        // PO saja belum boleh membuat utang
+        assertTrue(db.hutangPiutangDao().getAllHutangPiutangFlow().first().isEmpty())
+
+        // Barang Masuk menarik PO: stok +9.500 (500 reject QC), lalu PO ditutup
+        repo.restockManual("CUP", 9_500, "2026-10-05", "Tarik PO", hargaSatuan = 100.0)
+        repo.markPOReceived("PO1")
+
+        assertEquals(5000 + 9_500, stock("CUP"))
+        assertEquals("Diterima", db.purchaseOrderDao().getPOById("PO1")!!.status)
+    }
+
+    @Test
+    fun receivingLegacyPoRemovesItsUnpaidOrderTimeDebt() = runBlocking {
+        db.purchaseOrderDao().insertPO(PurchaseOrderEntity(id = "PO2", nomorPO = "PO/IPL/2610/002", supplierId = "SUP1", tanggalPesan = "2026-09-01", totalHarga = 500_000.0))
+        repo.saveHutangPiutang(HutangPiutangEntity(id = "HTG-PO-PO2", tipe = "HUTANG", pihak = "Pabrik", nominal = 500_000.0, tanggal = "2026-09-01"))
+        repo.markPOReceived("PO2")
+        assertNull(db.hutangPiutangDao().getHutangPiutangById("HTG-PO-PO2"))
+    }
 }

@@ -1998,95 +1998,47 @@ class IndopackRepository(private val db: AppDatabase) {
             purchaseOrderDao.insertPO(po)
             purchaseOrderDao.insertPOItems(items)
 
-            // Otomatis catat Hutang Usaha ke Supplier saat PO diterbitkan
-            if (po.totalHarga > 0) {
-                val supplier = supplierDao.getSupplierById(po.supplierId)
-                val supplierName = supplier?.nama ?: "Vendor / Supplier"
-                val jatuhTempoDate = po.estimasiTerima?.takeIf { it.isNotBlank() } ?: run {
-                    val cal = Calendar.getInstance()
-                    cal.add(Calendar.DAY_OF_YEAR, 30)
-                    SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(cal.time)
-                }
-
-                val hutang = HutangPiutangEntity(
-                    id = "HTG-PO-${po.id}",
-                    tipe = "HUTANG",
-                    pihak = supplierName,
-                    keterangan = "PO Vendor ${po.nomorPO} (${items.size} item)${if (!po.catatan.isNullOrBlank()) " • ${po.catatan}" else ""}",
-                    nominal = po.totalHarga,
-                    tanggal = po.tanggalPesan.ifBlank { Formatters.getCurrentDateStr() },
-                    jatuhTempo = jatuhTempoDate,
-                    status = "Belum Lunas"
-                )
-                hutangPiutangDao.insertHutangPiutang(hutang)
-                try {
-                    com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(hutang)
-                } catch (_: Exception) {}
-            }
+            // Utang supplier tidak dibuat di sini: utang lahir saat barang diterima (Barang Masuk, opsi Tempo)
+            // sesuai jumlah yang benar-benar datang. Membuatnya di sini menghasilkan utang dobel.
 
             logActivity(
                 tipe = "PO",
                 judul = "Purchase Order Dibuat: ${po.nomorPO}",
-                deskripsi = "Total: ${Formatters.formatRupiah(po.totalHarga)} (${items.size} item) - Otomatis Dicatat ke Buku Hutang",
+                deskripsi = "Total: ${Formatters.formatRupiah(po.totalHarga)} (${items.size} item)",
                 refId = po.id
             )
         }
     }
 
     suspend fun markPOReceived(poId: String) = withContext(Dispatchers.IO) {
+        var removedHutangId: String? = null
         db.withTransaction {
             val po = purchaseOrderDao.getPOById(poId) ?: return@withTransaction
             if (po.status == "Diterima") return@withTransaction
 
-            val items = purchaseOrderDao.getPOItems(poId)
+            // Stok, batch FIFO, dan utang/kas sudah dicatat oleh layar Barang Masuk yang menarik PO ini
+            // (jumlah yang benar-benar diterima setelah QC). Di sini PO cukup ditutup, supaya stok tidak dobel.
             val nowStr = Formatters.getCurrentDateTimeStr()
+            purchaseOrderDao.updatePO(po.copy(status = "Diterima", diterimaTanggal = nowStr))
 
-            for (it in items) {
-                val prod = productDao.getProductByKode(it.kodeBarang)
-                if (prod != null) {
-                    val newStock = prod.stockQty + it.qty
-                    val newHpp = if (it.hargaSatuan > 0) it.hargaSatuan else prod.hargaBeli
-                    val updatedProd = prod.copy(
-                        stockQty = newStock,
-                        hargaBeli = newHpp,
-                        harga = if (prod.harga <= 0) newHpp else prod.harga
-                    )
-                    productDao.updateProduct(updatedProd)
-                    try {
-                        com.gudangku.admin.sync.FirestoreSyncManager.syncProduct(updatedProd)
-                    } catch (_: Exception) {}
-
-                    val movement = StockMovementEntity(
-                        tanggal = nowStr,
-                        kodeBarang = it.kodeBarang,
-                        tipe = "MASUK",
-                        qty = it.qty,
-                        referensi = "PO ${po.nomorPO}",
-                        saldoSetelah = newStock,
-                        catatan = "Penerimaan barang dari PO Supplier",
-                        supplierId = po.supplierId,
-                        hargaSatuan = it.hargaSatuan
-                    )
-                    stockMovementDao.insertMovement(movement)
-
-                    recordIncomingStockBatch(
-                        kodeBarang = it.kodeBarang,
-                        qty = it.qty,
-                        hppSatuan = it.hargaSatuan,
-                        noPoOrRef = po.nomorPO
-                    )
-                }
+            // Data lama: utang yang dulu dibuat saat PO terbit diganti utang dari penerimaan barang
+            val oldHutangId = "HTG-PO-${po.id}"
+            if (hutangPiutangDao.getHutangPiutangById(oldHutangId) != null &&
+                cashflowTransactionDao.getPaidForHutangPiutang(oldHutangId) <= 0.0
+            ) {
+                hutangPiutangDao.deleteHutangPiutangById(oldHutangId)
+                removedHutangId = oldHutangId
             }
-
-            val updatedPO = po.copy(status = "Diterima", diterimaTanggal = nowStr)
-            purchaseOrderDao.updatePO(updatedPO)
 
             logActivity(
                 tipe = "PO",
-                judul = "PO Diterima & Stok Bertambah",
-                deskripsi = "PO ${po.nomorPO} diterima, stok telah diperbarui",
+                judul = "PO Diterima: ${po.nomorPO}",
+                deskripsi = "Barang PO ${po.nomorPO} sudah masuk lewat Barang Masuk",
                 refId = poId
             )
+        }
+        removedHutangId?.let {
+            try { com.gudangku.admin.sync.FirestoreSyncManager.deleteHutangPiutangFromCloud(it) } catch (_: Exception) {}
         }
     }
 
