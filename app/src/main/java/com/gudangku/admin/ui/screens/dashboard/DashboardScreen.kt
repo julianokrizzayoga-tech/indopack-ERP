@@ -612,7 +612,7 @@ fun DashboardScreen(
                                         Icon(Icons.Default.Unarchive, contentDescription = null, tint = Color(0xFF121C2A), modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Barang Masuk", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+                                    Text("Restock", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
                                 }
                             }
 
@@ -674,7 +674,7 @@ fun DashboardScreen(
                                         Icon(Icons.Default.Payments, contentDescription = null, tint = ApexRedDark, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Kas & Bank", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+                                    Text("Cashflow", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
                                 }
                             }
                         }

@@ -79,7 +79,7 @@ fun HutangPiutangScreen(
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Utang & Piutang",
+                        text = "Hutang Piutang",
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp,
                         color = textPrimary,

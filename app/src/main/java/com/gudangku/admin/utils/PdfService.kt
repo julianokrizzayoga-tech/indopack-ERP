@@ -321,13 +321,14 @@ object PdfService {
         canvas.drawLine(MARGIN_LEFT, y, PAGE_WIDTH - MARGIN_RIGHT, y, dashPaint)
         y += 13f
 
+        // Satu baris penuh: label + terbilang; font dikecilkan kalau tidak muat lebar halaman
+        val terbilangText = Formatters.formatTerbilangRupiah(details.invoice.totalAkhir)
+        val terbilangLabelW = paintNormal.measureText("Terbilang : ")
+        val terbilangMaxW = PAGE_WIDTH - MARGIN_RIGHT - leftX - terbilangLabelW
+        val terbilangPaint = Paint(paintBold).apply { while (measureText(terbilangText) > terbilangMaxW && textSize > 6f) textSize -= 0.25f }
         canvas.drawText("Terbilang :", leftX, y, paintNormal)
-        val terbilangLines = wrapText(Formatters.formatTerbilangRupiah(details.invoice.totalAkhir), 80)
-        y += 12f
-        terbilangLines.forEach { line ->
-            canvas.drawText(line, leftX, y, paintBold)
-            y += 11f
-        }
+        canvas.drawText(terbilangText, leftX + terbilangLabelW, y, terbilangPaint)
+        y += 10f
         y += 4f
         canvas.drawLine(MARGIN_LEFT, y, PAGE_WIDTH - MARGIN_RIGHT, y, dashPaint)
         return y + 16f

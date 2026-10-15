@@ -168,7 +168,7 @@ fun InvoicesScreen(
                             Spacer(modifier = Modifier.width(4.dp))
                             Column {
                                 Text(
-                                    text = "Pesanan",
+                                    text = "Invoices & Pesanan",
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = textPrimary,

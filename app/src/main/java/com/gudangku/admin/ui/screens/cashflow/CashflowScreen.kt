@@ -246,7 +246,7 @@ fun CashflowScreen(
                                         color = textPrimary
                                     )
                                 }
-                                Text("Kas, bank, utang & piutang", fontSize = 11.sp, color = textSecondary)
+                                Text("Cashflow Hub & Keuangan Pabrik", fontSize = 11.sp, color = textSecondary)
                             }
                         }
 
