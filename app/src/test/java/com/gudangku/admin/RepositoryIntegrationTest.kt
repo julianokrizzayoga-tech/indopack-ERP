@@ -162,6 +162,21 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun rejectOnCompletingTaskCutsStockOnceAndCountsTheLoss() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        val task = db.productionTaskDao().getActiveTasks().single()
+
+        repo.updateProductionTaskStatus(task.id, "Selesai", qtyReject = 50)
+        repo.updateProductionTaskStatus(task.id, "Selesai", qtyReject = 50) // simpan ulang tidak memotong lagi
+
+        assertEquals(3950, stock("CUP"))
+        val reject = db.stockMovementDao().getMovementsByProduct("CUP").first().single { it.tipe == "REJECT" }
+        assertEquals(50, reject.qty)
+        // laba: 1000 x (1000 - 100) - 50 x 100 (FIFO fallback harga beli)
+        assertEquals(895_000.0, repo.getDashboardMetrics().totalProfitAccrual, 0.01)
+    }
+
+    @Test
     fun deficitQtyUsesStockBeforeTheSale() = runBlocking {
         // Stok 5000, pesan 7000 -> defisit 2000
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))

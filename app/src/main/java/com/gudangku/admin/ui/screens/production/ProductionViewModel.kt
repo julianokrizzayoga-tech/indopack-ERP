@@ -221,10 +221,11 @@ class ProductionViewModel(application: Application) : AndroidViewModel(applicati
         taskId: String,
         newStatus: String,
         alasanKendala: String? = null,
-        buktiFotoSelesai: String? = null
+        buktiFotoSelesai: String? = null,
+        qtyReject: Int = 0
     ) {
         viewModelScope.launch {
-            repository.updateProductionTaskStatus(taskId, newStatus, alasanKendala, buktiFotoSelesai)
+            repository.updateProductionTaskStatus(taskId, newStatus, alasanKendala, buktiFotoSelesai, qtyReject)
         }
     }
 

@@ -1920,10 +1920,13 @@ class IndopackRepository(private val db: AppDatabase) {
         taskId: String,
         status: String,
         alasanKendala: String? = null,
-        buktiFotoSelesai: String? = null
+        buktiFotoSelesai: String? = null,
+        qtyReject: Int = 0
     ) = withContext(Dispatchers.IO) {
         val task = productionTaskDao.getTaskById(taskId) ?: return@withContext
+        val catatReject = qtyReject > 0 && status.equals("Selesai", ignoreCase = true) && !task.status.equals("Selesai", ignoreCase = true)
         val updated = task.copy(
+            catatan = if (catatReject) listOfNotNull(task.catatan, "Reject $qtyReject pcs").joinToString(" • ") else task.catatan,
             status = status,
             alasanKendala = if (status.equals("Terkendala", ignoreCase = true)) (alasanKendala ?: task.alasanKendala) else null,
             mulaiTimestamp = if (status.equals("Proses", ignoreCase = true)) (task.mulaiTimestamp ?: System.currentTimeMillis()) else task.mulaiTimestamp,
@@ -1938,8 +1941,9 @@ class IndopackRepository(private val db: AppDatabase) {
             if (task.isAutoMTO && wasDone != nowDone) {
                 applyMtoProductionStock(task, produced = nowDone)
             }
+            if (catatReject) recordProductionReject(task, qtyReject)
         }
-        if (task.isAutoMTO && wasDone != nowDone) syncProductByKodeSafely(task.kodeBarang)
+        if ((task.isAutoMTO && wasDone != nowDone) || catatReject) syncProductByKodeSafely(task.kodeBarang)
         com.gudangku.admin.sync.FirestoreSyncManager.syncProductionTask(updated)
         logActivity(
             tipe = "PRODUCTION",
@@ -1953,6 +1957,26 @@ class IndopackRepository(private val db: AppDatabase) {
         } else if (status.equals("Selesai", ignoreCase = true)) {
             syncInvoiceStatusToSiapKirimIfAllDone(taskId, task.nomorTask)
         }
+    }
+
+    /** Cup salah cetak (reject): cup polos pengganti keluar dari stok (FIFO) dan nilainya jadi kerugian, ala Odoo Scrap. */
+    private suspend fun recordProductionReject(task: ProductionTaskEntity, qty: Int) {
+        val prod = productDao.getProductByKode(task.kodeBarang) ?: return
+        val newStock = prod.stockQty - qty
+        productDao.updateStock(task.kodeBarang, newStock)
+        val modal = consumeStockFifo(task.kodeBarang, qty)
+        stockMovementDao.insertMovement(
+            StockMovementEntity(
+                tanggal = Formatters.getCurrentDateTimeStr(),
+                kodeBarang = task.kodeBarang,
+                tipe = "REJECT",
+                qty = qty,
+                referensi = "Reject Produksi ${task.nomorTask}",
+                saldoSetelah = newStock,
+                catatan = "Salah cetak, tidak bisa dijual (kerugian ${Formatters.formatRupiah(qty * modal)})",
+                hargaSatuan = modal
+            )
+        )
     }
 
     /** Tambah (produced=true) atau tarik kembali (false) stok sebesar total defisit yang ditutup task MTO. */
@@ -2251,7 +2275,7 @@ class IndopackRepository(private val db: AppDatabase) {
             // Modal aktual (FIFO) / yang dibekukan saat konfirmasi; harga beli hari ini hanya untuk data lama
             val hpp = item.modalAktualPerPcs().takeIf { it > 0.0 } ?: prodMap[item.kodeBarang]?.hargaBeli ?: 0.0
             (item.hargaSatuan - hpp) * item.qty
-        } - stockMovementDao.getAllMovements().filter { it.tipe == "SCRAP" }.sumOf { it.qty * it.hargaSatuan } // kerugian cup batal yang sudah disablon
+        } - stockMovementDao.getAllMovements().filter { it.tipe == "SCRAP" || it.tipe == "REJECT" }.sumOf { it.qty * it.hargaSatuan } // kerugian: cup batal sudah disablon & reject produksi
 
         val totalItemsSold = allItems.sumOf { it.qty }
         val topProds = allItems.groupBy { it.kodeBarang }

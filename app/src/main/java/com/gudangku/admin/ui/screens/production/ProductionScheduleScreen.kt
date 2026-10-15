@@ -1068,9 +1068,9 @@ fun ProductionScheduleScreen(
         CompleteTaskPhotoDialog(
             task = taskToCompleteWithPhoto!!,
             onDismiss = { taskToCompleteWithPhoto = null },
-            onConfirm = { photoUrl ->
+            onConfirm = { photoUrl, qtyReject ->
                 val currentTask = taskToCompleteWithPhoto!!
-                viewModel.updateTaskStatus(currentTask.id, "Selesai", null, photoUrl)
+                viewModel.updateTaskStatus(currentTask.id, "Selesai", null, photoUrl, qtyReject)
                 com.gudangku.admin.utils.IndopackAlertWorker.notifyTaskCompleted(context, currentTask.namaBarang, currentTask.qtyTarget)
                 Toast.makeText(context, "Task selesai & bukti terverifikasi!", Toast.LENGTH_SHORT).show()
                 taskToCompleteWithPhoto = null
@@ -2012,11 +2012,13 @@ fun ProductionTaskCard(
 fun CompleteTaskPhotoDialog(
     task: ProductionTaskEntity,
     onDismiss: () -> Unit,
-    onConfirm: (photoPath: String?) -> Unit
+    onConfirm: (photoPath: String?, qtyReject: Int) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    var rejectStr by remember { mutableStateOf("") }
+    val qtyReject = rejectStr.toIntOrNull() ?: 0
     var isUploading by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -2250,6 +2252,17 @@ fun CompleteTaskPhotoDialog(
                     }
                 }
 
+                // Cup salah cetak: cup polos tambahan terpakai untuk cetak ulang -> stok dipotong & dicatat kerugian
+                OutlinedTextField(
+                    value = rejectStr,
+                    onValueChange = { v -> rejectStr = v.filter { it.isDigit() }.take(7) },
+                    label = { Text("Reject / salah cetak (pcs)", fontSize = 12.sp) },
+                    supportingText = { Text("Kosongkan kalau tidak ada. Stok cup dipotong sebanyak ini & dicatat sebagai kerugian.", fontSize = 10.sp) },
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 Spacer(modifier = Modifier.height(2.dp))
 
                 // Action Buttons Simetris (50:50 / Ergonomis)
@@ -2280,10 +2293,10 @@ fun CompleteTaskPhotoDialog(
                                         "proof_${task.id.takeLast(6)}"
                                     )
                                     isUploading = false
-                                    onConfirm(uploadedPath)
+                                    onConfirm(uploadedPath, qtyReject)
                                 }
                             } else {
-                                onConfirm(null)
+                                onConfirm(null, qtyReject)
                             }
                         },
                         enabled = !isUploading,
