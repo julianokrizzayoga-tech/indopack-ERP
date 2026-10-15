@@ -174,6 +174,17 @@ object StitchDesignTokens {
     fun saveColorOptions(context: Context, options: List<StitchOption>) =
         writeOptions(context, KEY_COLOR, options)
 
+    /** Tambah warna sablon dari form invoice; nama yang sudah ada (beda huruf besar/kecil) cukup diaktifkan lagi. */
+    fun withColor(options: List<StitchOption>, nama: String, hexColor: String): List<StitchOption> {
+        val bersih = nama.trim()
+        val ada = options.indexOfFirst { it.nama.equals(bersih, ignoreCase = true) }
+        return if (ada >= 0) {
+            options.mapIndexed { i, o -> if (i == ada) o.copy(isActive = true) else o }
+        } else {
+            options + StitchOption(nama = bersih, isActive = true, hexColor = hexColor)
+        }
+    }
+
     private fun readOptions(
         context: Context,
         key: String,

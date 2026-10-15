@@ -429,6 +429,12 @@ fun CreateInvoiceScreen(
         mutableIntStateOf(0)
     }
 
+    // index item yang sedang menambah warna sablon baru (null = dialog tertutup)
+    var addColorForIndex by
+    remember {
+        mutableStateOf<Int?>(null)
+    }
+
 
     /*
      * Listener ini membuat CreateInvoiceScreen otomatis
@@ -2068,10 +2074,13 @@ fun CreateInvoiceScreen(
 
                                     if (itemColorOptions.isEmpty()) {
                                         Text(
-                                            text = "Belum ada warna aktif. Atur melalui Pengaturan.",
-                                            fontSize = 9.sp,
+                                            text = "Belum ada warna aktif · + Tambah warna",
+                                            fontSize = 11.sp,
                                             color = ApexRed,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clickable { addColorForIndex = index }
+                                                .padding(vertical = 6.dp)
                                         )
                                     } else {
                                         Row(
@@ -2108,6 +2117,16 @@ fun CreateInvoiceScreen(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .border(1.dp, ApexRed.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                                                    .clickable { addColorForIndex = index }
+                                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("+ Warna", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = ApexRed)
                                             }
                                         }
                                     }
@@ -3421,6 +3440,63 @@ fun CreateInvoiceScreen(
                     showReorderDialog =
                         false
                 }
+            )
+        }
+
+        /* =====================================================
+           TAMBAH WARNA SABLON LANGSUNG DARI FORM
+           ===================================================== */
+
+        addColorForIndex?.let { colorIndex ->
+            var namaWarna by remember { mutableStateOf("") }
+            var hexWarna by remember { mutableStateOf("#000000") }
+            val paletWarna = listOf("#000000", "#FFFFFF", "#B61722", "#1D4ED8", "#059669", "#F59E0B", "#D4AF37", "#7C3AED")
+            AlertDialog(
+                onDismissRequest = { addColorForIndex = null },
+                title = { Text("Tambah Warna Sablon", fontWeight = FontWeight.Bold, color = textPrimary) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = namaWarna,
+                            onValueChange = { namaWarna = it },
+                            label = stitchLabel("Nama warna (cth: Biru Navy)", textPrimary),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = stitchTextFieldStyle(textPrimary),
+                            colors = stitchTextFieldColors(textPrimary)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            paletWarna.forEach { hex ->
+                                val dipilih = hexWarna == hex
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(parseHexColor(hex))
+                                        .border(if (dipilih) 3.dp else 1.dp, if (dipilih) ApexRed else borderCol, CircleShape)
+                                        .clickable { hexWarna = hex }
+                                )
+                            }
+                        }
+                        Text("Warna baru juga tersimpan di Pengaturan untuk invoice berikutnya.", fontSize = 11.sp, color = textSecondary)
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val nama = namaWarna.trim()
+                            val baru = StitchDesignTokens.withColor(StitchDesignTokens.getColorOptions(context), nama, hexWarna)
+                            StitchDesignTokens.saveColorOptions(context, baru)
+                            settingsVersion++
+                            val tersimpan = baru.first { it.nama.equals(nama, ignoreCase = true) }.nama
+                            draftItems.getOrNull(colorIndex)?.let { viewModel.updateItemSablon(colorIndex, it.printSablon, tersimpan, "-") }
+                            addColorForIndex = null
+                        },
+                        enabled = namaWarna.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
+                    ) { Text("Simpan & Pakai", color = Color.White) }
+                },
+                dismissButton = { OutlinedButton(onClick = { addColorForIndex = null }) { Text("Batal") } }
             )
         }
 
