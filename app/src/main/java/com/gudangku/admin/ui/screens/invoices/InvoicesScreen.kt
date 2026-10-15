@@ -40,6 +40,13 @@ fun InvoicesScreen(
     viewModel: InvoicesViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val errorMessage by viewModel.errorMessage.collectAsState()
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            viewModel.clearError()
+        }
+    }
     val isDark = MaterialTheme.colorScheme.background.red < 0.5f
 
     val bgPage = if (isDark) MaterialTheme.colorScheme.background else Color.White
@@ -702,10 +709,7 @@ fun InvoicesScreen(
                 borderCol = borderCol,
                 onDismiss = { invoiceToPay = null },
                 onSave = { amount, date, method, note, proofPath ->
-                    if (proofPath.isNullOrBlank()) {
-                        Toast.makeText(context, "Wajib lampirkan bukti transfer untuk pelunasan status Lunas!", Toast.LENGTH_SHORT).show()
-                        return@PaymentRecordDialog
-                    }
+                    // aturan bukti (transfer wajib, tunai tidak) dicek di dialog & repo
                     viewModel.recordPayment(
                         invoiceId = inv.id,
                         amount = amount,

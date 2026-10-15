@@ -58,6 +58,9 @@ data class DashboardMetrics(
 
 const val KATEGORI_TRANSFER_INTERNAL = "Transfer Internal"
 
+/** Pembayaran invoice maksimal 3 kali: DP, cicilan, pelunasan. */
+const val MAKS_PEMBAYARAN_INVOICE = 3
+
 class IndopackRepository(private val db: AppDatabase) {
 
     private val productDao = db.productDao()
@@ -846,6 +849,7 @@ class IndopackRepository(private val db: AppDatabase) {
             val margin = Formatters.marginPersen(pendapatan, enrichedItems.sumOf { it.totalModalPerPcs * it.qty })
             val marginRendah = margin != null && margin < Formatters.MARGIN_MIN_PERSEN
             val approvalStatus = if (invoice.diskonPersen >= thresholdDiskon || marginRendah) "Menunggu Persetujuan" else "Disetujui"
+            if (catatKeCashflow && invoice.downPayment > 0) requireBuktiTransfer(rekeningSumber, buktiDpPath)
             // DP yang belum dikonfirmasi diterima tidak dihitung sebagai pembayaran
             val dpDiterima = if (catatKeCashflow) invoice.downPayment else 0.0
             val calculatedRemaining = (invoice.totalAkhir - dpDiterima).coerceAtLeast(0.0)
@@ -1166,6 +1170,15 @@ class IndopackRepository(private val db: AppDatabase) {
             }
             if (inv.statusApproval.equals("Menunggu Persetujuan", ignoreCase = true)) {
                 throw IllegalStateException("Invoice ${inv.nomorInvoice} masih Menunggu Persetujuan Owner! Pembayaran & Cashflow tidak dapat dicatat sebelum disetujui.")
+            }
+            requireBuktiTransfer(metode, buktiPath)
+            val sudahBayar = paymentDao.getPaymentsForInvoice(invoiceId)
+            if (sudahBayar.size >= MAKS_PEMBAYARAN_INVOICE) {
+                throw IllegalStateException("Invoice ${inv.nomorInvoice} sudah ${MAKS_PEMBAYARAN_INVOICE}x dibayar (maksimal ${MAKS_PEMBAYARAN_INVOICE}).")
+            }
+            val sisa = inv.totalAkhir - sudahBayar.sumOf { it.jumlah }
+            if (sudahBayar.size == MAKS_PEMBAYARAN_INVOICE - 1 && jumlah < sisa - 0.5) {
+                throw IllegalStateException("Pembayaran ke-${MAKS_PEMBAYARAN_INVOICE} harus melunasi sisa ${Formatters.formatRupiah(sisa)}.")
             }
 
             val payment = PaymentEntity(
@@ -2565,6 +2578,14 @@ class IndopackRepository(private val db: AppDatabase) {
     )
 
     /** "Transfer Bank BCA" -> "BCA", "Kas Tunai"/"Tunai" -> null (kas tunai). */
+    /** Uang lewat bank wajib ada foto bukti transfer; tunai tidak. */
+    private fun requireBuktiTransfer(metodeAtauRekening: String, buktiPath: String?) {
+        val tunai = metodeAtauRekening.contains("Tunai", ignoreCase = true) || metodeAtauRekening.contains("Cash", ignoreCase = true)
+        if (!tunai && buktiPath.isNullOrBlank()) {
+            throw IllegalArgumentException("Pembayaran transfer wajib melampirkan foto bukti transfer.")
+        }
+    }
+
     fun sumberDanaFromMetode(metode: String): String? = when {
         metode.contains("Tunai", ignoreCase = true) || metode.contains("Cash", ignoreCase = true) -> null
         else -> metode.removePrefix("Transfer Bank").trim().ifBlank { "BCA" }

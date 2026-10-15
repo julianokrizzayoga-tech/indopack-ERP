@@ -657,10 +657,10 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Draft -> pesanan berjalan: stok, produksi, surat jalan, dan DP (jika sudah diterima) diproses saat ini. */
-    fun confirmDraft(invoiceId: String, dpDiterima: Boolean, rekening: String, onSuccess: () -> Unit) {
+    fun confirmDraft(invoiceId: String, dpDiterima: Boolean, rekening: String, buktiPath: String? = null, onSuccess: () -> Unit) {
         viewModelScope.launch {
             try {
-                repository.confirmDraftInvoice(invoiceId, dpDiterima, rekening)
+                repository.confirmDraftInvoice(invoiceId, dpDiterima, rekening, buktiPath)
                 loadInvoiceDetails(invoiceId)
                 onSuccess()
             } catch (e: Exception) {

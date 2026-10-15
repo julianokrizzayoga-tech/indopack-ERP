@@ -3213,6 +3213,12 @@ fun CreateInvoiceScreen(
                         onClick = {
                             coroutineScope.launch {
                                 val currentDp = Formatters.parseInputRibuan(dpInputStr)
+                                if (catatDpKeCashflow && currentDp > 0.0 &&
+                                    !com.gudangku.admin.ui.screens.cashflow.isRekeningTunai(rekeningPenerimaDp) && buktiDpUriStr == null
+                                ) {
+                                    Toast.makeText(context, "DP lewat transfer wajib melampirkan foto bukti transfer.", Toast.LENGTH_SHORT).show()
+                                    return@launch
+                                }
                                 val targetStatus = if (currentDp > 0.0) {
                                     if (catatDpKeCashflow) "DP" else "Draft"
                                 } else "Draft"

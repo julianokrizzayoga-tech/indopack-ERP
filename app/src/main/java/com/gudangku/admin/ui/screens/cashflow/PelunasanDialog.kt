@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.launch
 import com.gudangku.admin.data.local.entities.HutangPiutangEntity
 import com.gudangku.admin.ui.theme.*
 import com.gudangku.admin.utils.Formatters
@@ -32,6 +33,32 @@ fun rememberRekeningList(): List<String> {
 /** Nama rekening yang berarti uang tunai (tidak lewat bank). */
 fun isRekeningTunai(nama: String) = nama.contains("Tunai", ignoreCase = true)
 
+/** Tombol pilih foto bukti transfer (dipakai semua dialog pembayaran). Upload dilakukan saat simpan. */
+@Composable
+fun BuktiTransferPicker(uri: android.net.Uri?, onPick: (android.net.Uri) -> Unit) {
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { picked -> if (picked != null) onPick(picked) }
+    OutlinedButton(
+        onClick = {
+            launcher.launch(
+                androidx.activity.result.PickVisualMediaRequest(
+                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                )
+            )
+        },
+        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(1.dp, if (uri == null) ApexRed else StitchTertiary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = if (uri == null) ApexRed else StitchTertiaryDark)
+    ) {
+        Text(if (uri == null) "Lampirkan foto bukti transfer (wajib)" else "Bukti transfer terlampir · ganti", fontSize = 12.sp)
+    }
+}
+
+/** Simpan foto bukti ke penyimpanan app + cloud; null kalau gagal. */
+suspend fun uploadBuktiTransfer(context: android.content.Context, uri: android.net.Uri): String? =
+    com.gudangku.admin.utils.StorageHelper.saveAndUploadImage(context, uri, "payments", "proof")
+
 /**
  * Satu-satunya cara melunasi utang/piutang dari layar mana pun: selalu mencatat kas,
  * boleh dicicil (jumlah awal = sisa). Tampilan mengikuti dialog "Catat Pembayaran Masuk" di detail pesanan.
@@ -40,8 +67,12 @@ fun isRekeningTunai(nama: String) = nama.contains("Tunai", ignoreCase = true)
 fun PelunasanDialog(
     item: HutangPiutangEntity,
     onDismiss: () -> Unit,
-    onSave: (jumlah: Double, rekening: String) -> Unit
+    onSave: (jumlah: Double, rekening: String, buktiPath: String?) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var buktiUri by remember(item.id) { mutableStateOf<android.net.Uri?>(null) }
+    var menyimpan by remember(item.id) { mutableStateOf(false) }
     val isDark = MaterialTheme.colorScheme.background.red < 0.5f
     val cardBg = if (isDark) CardDark else Color.White
     val borderCol = if (isDark) BorderDark else BorderLight
@@ -53,7 +84,9 @@ fun PelunasanDialog(
     val rekeningList = rememberRekeningList()
     var rekening by remember(item.id) { mutableStateOf(rekeningList.first()) }
     val jumlah = Formatters.parseInputRibuan(jumlahStr)
-    val valid = jumlah > 0.0 && jumlah <= item.nominal + 0.5
+    // Pembayaran invoice lewat transfer wajib bukti (aturan sama dengan Catat Pembayaran di detail pesanan)
+    val wajibBukti = !isHutang && item.id.startsWith(INVOICE_PIUTANG_PREFIX) && !isRekeningTunai(rekening)
+    val valid = jumlah > 0.0 && jumlah <= item.nominal + 0.5 && (!wajibBukti || buktiUri != null) && !menyimpan
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = ApexRed,
@@ -112,6 +145,10 @@ fun PelunasanDialog(
                     }
                 }
 
+                if (wajibBukti) {
+                    BuktiTransferPicker(buktiUri) { buktiUri = it }
+                }
+
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = onDismiss,
@@ -121,7 +158,23 @@ fun PelunasanDialog(
                         Text("Batal")
                     }
                     Button(
-                        onClick = { onSave(jumlah, rekening) },
+                        onClick = {
+                            val uri = buktiUri
+                            if (!wajibBukti || uri == null) {
+                                onSave(jumlah, rekening, null)
+                            } else {
+                                menyimpan = true
+                                scope.launch {
+                                    val path = uploadBuktiTransfer(context, uri)
+                                    menyimpan = false
+                                    if (path == null) {
+                                        android.widget.Toast.makeText(context, "Gagal menyimpan foto bukti transfer", android.widget.Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        onSave(jumlah, rekening, path)
+                                    }
+                                }
+                            }
+                        },
                         enabled = valid,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = ApexRed)

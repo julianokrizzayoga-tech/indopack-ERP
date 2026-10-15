@@ -9,6 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -431,6 +433,9 @@ fun OrderDetailScreen(
                         if (showConfirmDraftDialog) {
                             var dpDiterima by remember { mutableStateOf(true) }
                             var rekening by remember { mutableStateOf("BCA") }
+                            var buktiDpUri by remember { mutableStateOf<Uri?>(null) }
+                            val confirmScope = rememberCoroutineScope()
+                            val wajibBuktiDp = dpDiterima && inv.downPayment > 0 && !com.gudangku.admin.ui.screens.cashflow.isRekeningTunai(rekening)
                             AlertDialog(
                                 onDismissRequest = { showConfirmDraftDialog = false },
                                 title = { Text("Konfirmasi Pesanan #${inv.nomorInvoice}?", fontWeight = FontWeight.Bold, color = textPrimary) },
@@ -468,14 +473,30 @@ fun OrderDetailScreen(
                                         } else {
                                             Text("DP dicatat nanti lewat Catat Pembayaran.", fontSize = 12.sp, color = textSecondary)
                                         }
+                                        if (wajibBuktiDp) {
+                                            com.gudangku.admin.ui.screens.cashflow.BuktiTransferPicker(buktiDpUri) { buktiDpUri = it }
+                                        }
                                     }
                                 },
                                 confirmButton = {
                                     Button(
                                         onClick = {
-                                            showConfirmDraftDialog = false
-                                            viewModel.confirmDraft(inv.id, dpDiterima, rekening) {
-                                                Toast.makeText(context, "Pesanan dikonfirmasi.", Toast.LENGTH_SHORT).show()
+                                            val uri = buktiDpUri
+                                            if (wajibBuktiDp && uri == null) {
+                                                Toast.makeText(context, "DP lewat transfer wajib melampirkan foto bukti transfer.", Toast.LENGTH_SHORT).show()
+                                                return@Button
+                                            }
+                                            confirmScope.launch {
+                                                val bukti = if (wajibBuktiDp && uri != null) {
+                                                    com.gudangku.admin.ui.screens.cashflow.uploadBuktiTransfer(context, uri) ?: run {
+                                                        Toast.makeText(context, "Gagal menyimpan foto bukti transfer", Toast.LENGTH_SHORT).show()
+                                                        return@launch
+                                                    }
+                                                } else null
+                                                showConfirmDraftDialog = false
+                                                viewModel.confirmDraft(inv.id, dpDiterima, rekening, bukti) {
+                                                    Toast.makeText(context, "Pesanan dikonfirmasi.", Toast.LENGTH_SHORT).show()
+                                                }
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
@@ -1198,6 +1219,8 @@ fun OrderDetailScreen(
                                             Toast.makeText(context, "Pesanan masih Draft. Tekan Konfirmasi Pesanan dulu.", Toast.LENGTH_LONG).show()
                                         } else if (inv.statusApproval.equals("Menunggu Persetujuan", ignoreCase = true)) {
                                             Toast.makeText(context, "Invoice belum disetujui owner! Tunggu persetujuan di tab Keuangan > Approval sebelum mencatat pembayaran/kas masuk.", Toast.LENGTH_LONG).show()
+                                        } else if (d.payments.size >= com.gudangku.admin.data.repository.MAKS_PEMBAYARAN_INVOICE) {
+                                            Toast.makeText(context, "Pembayaran invoice ini sudah ${d.payments.size}x (maksimal ${com.gudangku.admin.data.repository.MAKS_PEMBAYARAN_INVOICE}).", Toast.LENGTH_LONG).show()
                                         } else {
                                             showPaymentDialog = true
                                         }
@@ -1350,6 +1373,7 @@ fun OrderDetailScreen(
             if (showPaymentDialog) {
                 PaymentRecordDialog(
                     remainingAmount = d.remainingBalance,
+                    paymentCount = d.payments.size,
                     cardBg = cardBg,
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
@@ -1676,6 +1700,7 @@ fun PaymentRecordDialog(
     textSecondary: Color,
     borderCol: Color,
     onDismiss: () -> Unit,
+    paymentCount: Int = 0,
     onSave: (Double, String, String, String?, String?) -> Unit
 ) {
     val context = LocalContext.current
@@ -1696,7 +1721,11 @@ fun PaymentRecordDialog(
             calendar.get(java.util.Calendar.DAY_OF_MONTH)
         )
     }
-    var metodeStr by remember { mutableStateOf("Transfer Bank BCA") }
+    val rekeningList = com.gudangku.admin.ui.screens.cashflow.rememberRekeningList()
+    var rekening by remember { mutableStateOf(rekeningList.first()) }
+    val metodeStr = if (com.gudangku.admin.ui.screens.cashflow.isRekeningTunai(rekening)) "Kas Tunai" else "Transfer Bank $rekening"
+    val slotKe = paymentCount + 1
+    val slotTerakhir = slotKe >= com.gudangku.admin.data.repository.MAKS_PEMBAYARAN_INVOICE
     var catatanStr by remember { mutableStateOf(if (remainingAmount <= 0) "Pelunasan" else "Pelunasan") }
     var proofUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -1716,7 +1745,8 @@ fun PaymentRecordDialog(
     )
 
     val currentAmt = Formatters.parseInputRibuan(amountStr)
-    val isPelunasan = currentAmt >= remainingAmount || catatanStr.contains("Pelunasan", ignoreCase = true)
+    // Transfer wajib bukti, tunai tidak
+    val isPelunasan = metodeStr.startsWith("Transfer")
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -1730,6 +1760,12 @@ fun PaymentRecordDialog(
                 Text(
                     "Catat Pembayaran Masuk",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = textPrimary)
+                )
+                Text(
+                    text = "Pembayaran ke-$slotKe dari ${com.gudangku.admin.data.repository.MAKS_PEMBAYARAN_INVOICE}" +
+                        if (slotTerakhir) " · wajib melunasi sisa" else "",
+                    fontSize = 12.sp,
+                    color = if (slotTerakhir) ApexRed else textSecondary
                 )
 
                 OutlinedTextField(
@@ -1774,13 +1810,29 @@ fun PaymentRecordDialog(
                     )
                 }
 
-                OutlinedTextField(
-                    value = metodeStr,
-                    onValueChange = { metodeStr = it },
-                    label = { Text("Metode Pembayaran") },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = fieldColors
-                )
+                Text("Masuk ke", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = textSecondary)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rekeningList.forEach { rek ->
+                        val isSel = rekening == rek
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSel) ApexRed else cardBg,
+                            border = if (isSel) null else androidx.compose.foundation.BorderStroke(1.dp, borderCol),
+                            modifier = Modifier.clickable { rekening = rek }
+                        ) {
+                            Text(
+                                rek,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isSel) Color.White else textPrimary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
 
                 OutlinedTextField(
                     value = catatanStr,
@@ -1816,7 +1868,7 @@ fun PaymentRecordDialog(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(
-                                        text = if (proofUri != null) "Bukti Terlampir" else if (isPelunasan) "Bukti Pelunasan (Wajib)" else "Lampiran Bukti (Opsional)",
+                                        text = if (proofUri != null) "Bukti Terlampir" else if (isPelunasan) "Bukti Transfer (Wajib)" else "Lampiran Bukti (Opsional)",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (proofUri != null) Color(0xFF047857) else if (isPelunasan) Color(0xFFB45309) else textPrimary
@@ -1913,7 +1965,11 @@ fun PaymentRecordDialog(
                                 return@Button
                             }
                             if (isPelunasan && proofUri == null) {
-                                Toast.makeText(context, "Wajib lampirkan bukti transfer untuk pelunasan status Lunas!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Pembayaran transfer wajib melampirkan foto bukti transfer!", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
+                            if (slotTerakhir && amt < remainingAmount - 0.5) {
+                                Toast.makeText(context, "Pembayaran ke-$slotKe harus melunasi sisa ${Formatters.formatRupiah(remainingAmount)}", Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
                             scope.launch {

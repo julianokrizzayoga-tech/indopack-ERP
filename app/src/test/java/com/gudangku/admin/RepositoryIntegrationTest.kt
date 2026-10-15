@@ -69,7 +69,7 @@ class RepositoryIntegrationTest {
 
     @Test
     fun updatingInvoiceKeepsItemsPaymentsAndSuratJalan() = runBlocking {
-        repo.createInvoiceAtomic(invoice("I1", dp = 100_000.0), listOf(item("I1", 1000)), catatKeCashflow = true)
+        repo.createInvoiceAtomic(invoice("I1", dp = 100_000.0), listOf(item("I1", 1000)), buktiDpPath = "bukti.jpg", catatKeCashflow = true)
         db.invoiceDao().insertInvoice(db.invoiceDao().getInvoiceById("I1")!!.copy(catatan = "edit dari device lain"))
 
         assertEquals(1, db.invoiceItemDao().getItemsForInvoice("I1").size)
@@ -125,6 +125,28 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun transferWithoutProofIsRejectedButCashIsNot() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repo.recordPayment("I1", 100_000.0, "05/10/2026", "Transfer Bank BCA", null) }
+        }
+        repo.recordPayment("I1", 100_000.0, "05/10/2026", "Kas Tunai", null)
+        assertEquals(1, db.paymentDao().getPaymentsForInvoice("I1").size)
+    }
+
+    @Test
+    fun invoiceAcceptsAtMostThreePaymentsAndTheThirdMustSettle() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000))) // total 1.000.000
+        repo.recordPayment("I1", 300_000.0, "05/10/2026", "Kas Tunai", "DP")
+        repo.recordPayment("I1", 300_000.0, "06/10/2026", "Kas Tunai", "Cicilan")
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { repo.recordPayment("I1", 100_000.0, "07/10/2026", "Kas Tunai", null) } // sisa 400.000
+        }
+        repo.recordPayment("I1", 400_000.0, "07/10/2026", "Kas Tunai", "Pelunasan")
+        assertEquals(0.0, db.invoiceDao().getInvoiceById("I1")!!.remainingAmount, 0.01)
+    }
+
+    @Test
     fun deficitQtyUsesStockBeforeTheSale() = runBlocking {
         // Stok 5000, pesan 7000 -> defisit 2000
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))
@@ -159,7 +181,7 @@ class RepositoryIntegrationTest {
 
     @Test
     fun cancelIsBlockedWhileInvoiceHasNetPayment() = runBlocking {
-        repo.createInvoiceAtomic(invoice("I1", dp = 200_000.0), listOf(item("I1", 1000)), catatKeCashflow = true)
+        repo.createInvoiceAtomic(invoice("I1", dp = 200_000.0), listOf(item("I1", 1000)), buktiDpPath = "bukti.jpg", catatKeCashflow = true)
         try {
             repo.cancelInvoice("I1")
             fail("Cancel harus ditolak selama ada pembayaran")
@@ -266,7 +288,7 @@ class RepositoryIntegrationTest {
     fun paymentOnDiscountedInvoiceCountsAsCashImmediately() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1", diskon = 20.0), listOf(item("I1", 1000)))
         repo.approveInvoice("I1")
-        repo.recordPayment("I1", 400_000.0, "05/10/2026", "Transfer Bank Mandiri", null)
+        repo.recordInvoicePaymentWithProof("I1", 400_000.0, "05/10/2026", "Transfer Bank Mandiri", "bukti.jpg", "Mandiri")
 
         val cash = db.cashflowTransactionDao().getAllTransactions().single { it.invoiceId == "I1" }
         assertEquals("Disetujui", cash.statusApproval)
@@ -413,7 +435,7 @@ class RepositoryIntegrationTest {
     fun customerReturnOnPaidOrderBecomesCustomerCredit() = runBlocking {
         // Pesanan 1000 pcs x Rp1000 diskon 10% = Rp900.000, lunas
         repo.createInvoiceAtomic(invoice("I1", total = 900_000.0, diskon = 10.0), listOf(item("I1", 1000)))
-        repo.recordPayment("I1", 900_000.0, "2026-10-02", "Transfer Bank BCA", null)
+        repo.recordInvoicePaymentWithProof("I1", 900_000.0, "2026-10-02", "Transfer Bank BCA", "bukti.jpg")
 
         repo.saveReturBarang(ReturBarangEntity(id = "R1", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Penyok", invoiceIdAsal = "I1", status = "Selesai"))
 

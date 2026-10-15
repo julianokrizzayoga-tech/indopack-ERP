@@ -842,8 +842,8 @@ fun CashflowMainDashboardSection(
         PelunasanDialog(
             item = target,
             onDismiss = { pelunasanItem = null },
-            onSave = { jumlah, rekening ->
-                viewModel.recordPelunasan(target, jumlah, rekening) { pelunasanItem = null }
+            onSave = { jumlah, rekening, bukti ->
+                viewModel.recordPelunasan(target, jumlah, rekening, bukti) { pelunasanItem = null }
             }
         )
     }

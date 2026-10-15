@@ -616,7 +616,7 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
      * Satu pintu pelunasan dari layar utang/piutang. Piutang pesanan dicatat sebagai pembayaran pesanan,
      * catatan manual sebagai cicilan. Keduanya otomatis mencatat kas di rekening yang dipilih.
      */
-    fun recordPelunasan(item: HutangPiutangEntity, jumlah: Double, rekening: String, onSuccess: () -> Unit = {}) {
+    fun recordPelunasan(item: HutangPiutangEntity, jumlah: Double, rekening: String, buktiPath: String? = null, onSuccess: () -> Unit = {}) {
         val tunai = isRekeningTunai(rekening)
         val metode = if (tunai) "Kas Tunai" else "Transfer Bank $rekening"
         val sumberDana = rekening.takeIf { !tunai }
@@ -626,7 +626,7 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
                 if (item.id.startsWith(INVOICE_PIUTANG_PREFIX)) {
                     repository.recordInvoicePaymentWithProof(
                         invoiceId = item.id.removePrefix(INVOICE_PIUTANG_PREFIX),
-                        jumlah = jumlah, tanggal = today, metode = metode, buktiPath = null, sumberDana = sumberDana
+                        jumlah = jumlah, tanggal = today, metode = metode, buktiPath = buktiPath, sumberDana = sumberDana
                     )
                 } else {
                     repository.recordHutangPiutangPayment(item.id, jumlah, today, metode, sumberDana)
