@@ -1314,7 +1314,18 @@ class IndopackRepository(private val db: AppDatabase) {
     fun getAllPaymentsFlow(): Flow<List<PaymentEntity>> = paymentDao.getAllPaymentsFlow()
 
     // Reversal / Pembatalan Invoice
-    suspend fun cancelInvoice(invoiceId: String) = withContext(Dispatchers.IO) {
+    /** Produksi pesanan sudah mulai (ada task yang bukan "Menunggu") -> cup mungkin sudah disablon, admin perlu ditanya. */
+    suspend fun isProduksiDimulai(invoiceId: String): Boolean = withContext(Dispatchers.IO) {
+        productionTaskDao.getTasksForInvoice(invoiceId)
+            .mapNotNull { productionTaskDao.getTaskById(it) }
+            .any { !it.status.equals("Menunggu", ignoreCase = true) }
+    }
+
+    /**
+     * Batalkan pesanan. [qtyDisablon] = pcs per kode barang yang sudah dicetak logo customer:
+     * tidak kembali ke stok, dicatat sebagai SCRAP (ala Odoo Scrap) senilai modal FIFO-nya = kerugian.
+     */
+    suspend fun cancelInvoice(invoiceId: String, qtyDisablon: Map<String, Int> = emptyMap()) = withContext(Dispatchers.IO) {
         val restoredKodes = mutableSetOf<String>()
         db.withTransaction {
             val inv = invoiceDao.getInvoiceById(invoiceId) ?: return@withTransaction
@@ -1337,26 +1348,50 @@ class IndopackRepository(private val db: AppDatabase) {
                 keluar = invoiceItemDao.getItemsForInvoice(invoiceId).map { it.kodeBarang to it.qty }
             }
             val nowStr = Formatters.getCurrentDateTimeStr()
+            val itemsInv = invoiceItemDao.getItemsForInvoice(invoiceId)
+            val sisaScrap = qtyDisablon.toMutableMap()
             for ((kode, qty) in keluar) {
                 val prod = productDao.getProductByKode(kode) ?: continue
-                val restoredStock = prod.stockQty + qty
-                productDao.updateStock(kode, restoredStock)
-                // shortcut: dikembalikan sebagai batch baru dengan HPP saat ini, bukan ke batch FIFO asal; upgrade jika butuh valuasi per batch presisi
-                recordIncomingStockBatch(kode, qty, prod.hargaBeli, "BATAL ${inv.nomorInvoice}")
-                stockMovementDao.insertMovement(
-                    StockMovementEntity(
-                        tanggal = nowStr,
-                        kodeBarang = kode,
-                        tipe = "BATAL_INVOICE",
-                        qty = qty,
-                        referensi = "Batal Invoice ${inv.nomorInvoice}",
-                        saldoSetelah = restoredStock,
-                        catatan = "Pengembalian stok karena invoice dibatalkan",
-                        invoiceId = invoiceId,
-                        hargaSatuan = prod.hargaBeli
+                val scrap = (sisaScrap[kode] ?: 0).coerceIn(0, qty)
+                sisaScrap[kode] = (sisaScrap[kode] ?: 0) - scrap
+                val kembali = qty - scrap
+                val restoredStock = prod.stockQty + kembali
+                if (kembali > 0) {
+                    productDao.updateStock(kode, restoredStock)
+                    // shortcut: dikembalikan sebagai batch baru dengan HPP saat ini, bukan ke batch FIFO asal; upgrade jika butuh valuasi per batch presisi
+                    recordIncomingStockBatch(kode, kembali, prod.hargaBeli, "BATAL ${inv.nomorInvoice}")
+                    stockMovementDao.insertMovement(
+                        StockMovementEntity(
+                            tanggal = nowStr,
+                            kodeBarang = kode,
+                            tipe = "BATAL_INVOICE",
+                            qty = kembali,
+                            referensi = "Batal Invoice ${inv.nomorInvoice}",
+                            saldoSetelah = restoredStock,
+                            catatan = "Pengembalian stok karena invoice dibatalkan",
+                            invoiceId = invoiceId,
+                            hargaSatuan = prod.hargaBeli
+                        )
                     )
-                )
-                restoredKodes += kode
+                    restoredKodes += kode
+                }
+                if (scrap > 0) {
+                    // Stok sudah keluar lewat KELUAR; SCRAP hanya mencatat nilainya sebagai kerugian (saldo tidak berubah)
+                    val modal = itemsInv.firstOrNull { it.kodeBarang == kode }?.hppFifoPerPcs?.takeIf { it > 0.0 } ?: prod.hargaBeli
+                    stockMovementDao.insertMovement(
+                        StockMovementEntity(
+                            tanggal = nowStr,
+                            kodeBarang = kode,
+                            tipe = "SCRAP",
+                            qty = scrap,
+                            referensi = "Batal Invoice ${inv.nomorInvoice}",
+                            saldoSetelah = restoredStock,
+                            catatan = "Sudah disablon, tidak bisa dijual lagi (kerugian ${Formatters.formatRupiah(scrap * modal)})",
+                            invoiceId = invoiceId,
+                            hargaSatuan = modal
+                        )
+                    )
+                }
             }
 
             // 2. Reversal Make-to-Order defisit
@@ -2216,7 +2251,7 @@ class IndopackRepository(private val db: AppDatabase) {
             // Modal aktual (FIFO) / yang dibekukan saat konfirmasi; harga beli hari ini hanya untuk data lama
             val hpp = item.modalAktualPerPcs().takeIf { it > 0.0 } ?: prodMap[item.kodeBarang]?.hargaBeli ?: 0.0
             (item.hargaSatuan - hpp) * item.qty
-        }
+        } - stockMovementDao.getAllMovements().filter { it.tipe == "SCRAP" }.sumOf { it.qty * it.hargaSatuan } // kerugian cup batal yang sudah disablon
 
         val totalItemsSold = allItems.sumOf { it.qty }
         val topProds = allItems.groupBy { it.kodeBarang }

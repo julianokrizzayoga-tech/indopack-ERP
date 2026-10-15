@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -1434,25 +1435,66 @@ fun OrderDetailScreen(
                 val netPaid = d.totalPaid
                 // Refund dikirim lewat metode pembayaran terakhir customer (mis. "Transfer Bank BCA")
                 val refundMetode = d.payments.lastOrNull { it.jumlah > 0 }?.metode ?: "Transfer Bank"
+                // Produksi sudah mulai -> tanya apakah cup sudah disablon (tidak bisa kembali ke stok)
+                var produksiDimulai by remember { mutableStateOf(false) }
+                LaunchedEffect(inv.id) { produksiDimulai = viewModel.isProduksiDimulai(inv.id) }
+                var sudahDisablon by remember { mutableStateOf(false) }
+                val qtyCup = items.filterNot { it.itemType.equals("TUTUP", ignoreCase = true) }
+                    .groupBy { it.kodeBarang }
+                    .mapValues { e -> e.value.sumOf { it.qty } }
+                val namaCup = items.associate { it.kodeBarang to it.namaBarang }
+                val qtyInput = remember { mutableStateMapOf<String, String>() }
+                val qtyDisablon = if (produksiDimulai && sudahDisablon) {
+                    qtyCup.mapValues { (kode, qty) -> (qtyInput[kode]?.toIntOrNull() ?: qty).coerceIn(0, qty) }
+                } else emptyMap()
                 AlertDialog(
                     onDismissRequest = { showCancelOrderDialog = false },
                     icon = { Icon(Icons.Default.WarningAmber, contentDescription = null, tint = ApexRed, modifier = Modifier.size(32.dp)) },
                     title = { Text("Batalkan Pesanan #${inv.nomorInvoice}?", fontWeight = FontWeight.Bold, color = textPrimary) },
                     text = {
-                        Text(
-                            text = "Peringatan: Seluruh stok barang (${items.sumOf { it.qty }} unit) akan otomatis dikembalikan ke sistem gudang dan alokasi defisit produksi MTO dihapus." +
-                                (if (netPaid > 0.5) "\n\nCustomer sudah membayar ${Formatters.formatRupiah(netPaid)}. Refund sebesar itu akan dicatat sebagai kas KELUAR via $refundMetode sebelum pesanan dibatalkan." else "") +
-                                "\n\nTindakan ini tidak dapat diurungkan.",
-                            fontSize = 13.sp,
-                            color = textSecondary
-                        )
+                        Column(
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Stok barang yang belum disablon dikembalikan ke gudang dan alokasi defisit produksi MTO dihapus." +
+                                    (if (netPaid > 0.5) "\n\nCustomer sudah membayar ${Formatters.formatRupiah(netPaid)}. Refund sebesar itu akan dicatat sebagai kas KELUAR via $refundMetode sebelum pesanan dibatalkan." else "") +
+                                    "\n\nTindakan ini tidak dapat diurungkan.",
+                                fontSize = 13.sp,
+                                color = textSecondary
+                            )
+                            if (produksiDimulai && qtyCup.isNotEmpty()) {
+                                Text("Produksi pesanan ini sudah mulai. Cup sudah disablon?", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = !sudahDisablon, onClick = { sudahDisablon = false }, label = { Text("Belum") })
+                                    FilterChip(selected = sudahDisablon, onClick = { sudahDisablon = true }, label = { Text("Sudah disablon") })
+                                }
+                                if (sudahDisablon) {
+                                    qtyCup.forEach { (kode, qty) ->
+                                        OutlinedTextField(
+                                            value = qtyInput[kode] ?: qty.toString(),
+                                            onValueChange = { v -> qtyInput[kode] = v.filter { it.isDigit() }.take(9) },
+                                            label = { Text("${namaCup[kode] ?: kode}: sudah disablon (maks ${Formatters.formatNumber(qty)} pcs)", fontSize = 11.sp) },
+                                            singleLine = true,
+                                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                    Text(
+                                        "Cup yang sudah disablon tidak kembali ke stok. Modalnya dicatat sebagai kerugian (Scrap) di laporan laba.",
+                                        fontSize = 11.sp,
+                                        color = ApexRed
+                                    )
+                                }
+                            }
+                        }
                     },
                     confirmButton = {
                         Button(
                             onClick = {
                                 showCancelOrderDialog = false
                                 val onDone = {
-                                    Toast.makeText(context, "Pesanan #${inv.nomorInvoice} berhasil dibatalkan dan stok telah dikembalikan ke gudang.", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "Pesanan #${inv.nomorInvoice} dibatalkan." + if (qtyDisablon.values.sum() > 0) " ${Formatters.formatNumber(qtyDisablon.values.sum())} pcs disablon dicatat sebagai Scrap." else " Stok dikembalikan ke gudang.", Toast.LENGTH_LONG).show()
                                 }
                                 if (netPaid > 0.5) {
                                     viewModel.refundAndCancelInvoice(
@@ -1460,10 +1502,11 @@ fun OrderDetailScreen(
                                         jumlah = netPaid,
                                         metode = refundMetode,
                                         sumberDana = refundMetode.removePrefix("Transfer Bank").trim().ifBlank { null },
+                                        qtyDisablon = qtyDisablon,
                                         onSuccess = onDone
                                     )
                                 } else {
-                                    viewModel.cancelInvoice(inv.id, onDone)
+                                    viewModel.cancelInvoice(inv.id, qtyDisablon, onDone)
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ApexRed)

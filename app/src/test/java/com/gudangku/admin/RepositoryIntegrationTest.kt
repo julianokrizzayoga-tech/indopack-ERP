@@ -147,6 +147,21 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun cancelAfterSablonScrapsPrintedCupsAndCountsTheLoss() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000))) // modal Rp 100 (harga beli)
+        assertEquals(4000, stock("CUP"))
+
+        repo.cancelInvoice("I1", qtyDisablon = mapOf("CUP" to 300))
+
+        assertEquals(4700, stock("CUP")) // hanya 700 yang belum disablon kembali
+        val scrap = db.stockMovementDao().getMovementsByInvoice("I1").single { it.tipe == "SCRAP" }
+        assertEquals(300, scrap.qty)
+        assertEquals(100.0, scrap.hargaSatuan, 0.001)
+        // Invoice batal tidak dihitung; kerugian scrap 300 x 100 mengurangi laba
+        assertEquals(-30_000.0, repo.getDashboardMetrics().totalProfitAccrual, 0.01)
+    }
+
+    @Test
     fun deficitQtyUsesStockBeforeTheSale() = runBlocking {
         // Stok 5000, pesan 7000 -> defisit 2000
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))

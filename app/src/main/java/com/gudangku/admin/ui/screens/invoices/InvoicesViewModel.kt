@@ -712,12 +712,13 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
         jumlah: Double,
         metode: String,
         sumberDana: String?,
+        qtyDisablon: Map<String, Int> = emptyMap(),
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
             try {
                 repository.recordInvoiceRefund(invoiceId, jumlah, Formatters.getCurrentDateStr(), metode, sumberDana, "Pembatalan pesanan")
-                repository.cancelInvoice(invoiceId)
+                repository.cancelInvoice(invoiceId, qtyDisablon)
                 loadInvoiceDetails(invoiceId)
                 onSuccess()
             } catch (e: Exception) {
@@ -741,13 +742,16 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    suspend fun isProduksiDimulai(invoiceId: String): Boolean = repository.isProduksiDimulai(invoiceId)
+
     fun cancelInvoice(
         invoiceId: String,
+        qtyDisablon: Map<String, Int> = emptyMap(),
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
             try {
-                repository.cancelInvoice(invoiceId)
+                repository.cancelInvoice(invoiceId, qtyDisablon)
                 loadInvoiceDetails(invoiceId)
                 onSuccess()
             } catch (e: Exception) {
