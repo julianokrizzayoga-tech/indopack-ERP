@@ -90,10 +90,11 @@ fun InvoicesScreen(
 
     val totalBerjalan = activeInvoices.size
     val totalSelesai = historyInvoices.size
-    val belumLunasCount = activeInvoices.count { !isInvoiceLunas(it) && !isInvoiceBatal(it) }
+    // Draft belum jadi tagihan: tidak dihitung sebagai piutang/belum lunas
+    val belumLunasCount = activeInvoices.count { !isInvoiceLunas(it) && !isInvoiceBatal(it) && it.statusApproval != "Draft" }
     val lunasCount = allInvoices.count { isInvoiceLunas(it) }
     val batalCount = allInvoices.count { isInvoiceBatal(it) }
-    val totalPiutang = activeInvoices.sumOf { getRemainingBalance(it) }
+    val totalPiutang = activeInvoices.filter { it.statusApproval != "Draft" }.sumOf { getRemainingBalance(it) }
     val siapKirimCount = activeInvoices.count { it.statusPesanan.equals("Siap Kirim", ignoreCase = true) }
     val dikirimCount = activeInvoices.count { it.statusPesanan.equals("Dikirim", ignoreCase = true) }
     val diprosesCount = activeInvoices.count { it.statusPesanan.equals("Diproses", ignoreCase = true) }
