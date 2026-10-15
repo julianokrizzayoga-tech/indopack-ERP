@@ -419,7 +419,7 @@ fun BankTransferDialog(
                     if (isInternal) {
                         Text("Pindah dari $selectedBank ke", fontSize = 11.sp, color = textSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            REKENING_LIST.filter { it != selectedBank }.forEach { rek ->
+                            rememberRekeningList().filter { it != selectedBank }.forEach { rek ->
                                 val isSel = tujuanRekening == rek
                                 Surface(
                                     shape = RoundedCornerShape(20.dp),

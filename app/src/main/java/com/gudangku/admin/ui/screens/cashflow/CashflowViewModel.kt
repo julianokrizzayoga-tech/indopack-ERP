@@ -617,8 +617,9 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
      * catatan manual sebagai cicilan. Keduanya otomatis mencatat kas di rekening yang dipilih.
      */
     fun recordPelunasan(item: HutangPiutangEntity, jumlah: Double, rekening: String, onSuccess: () -> Unit = {}) {
-        val metode = if (rekening == "Kas Tunai") "Kas Tunai" else "Transfer Bank $rekening"
-        val sumberDana = rekening.takeIf { it != "Kas Tunai" }
+        val tunai = isRekeningTunai(rekening)
+        val metode = if (tunai) "Kas Tunai" else "Transfer Bank $rekening"
+        val sumberDana = rekening.takeIf { !tunai }
         val today = Formatters.getCurrentDateStr()
         viewModelScope.launch {
             try {

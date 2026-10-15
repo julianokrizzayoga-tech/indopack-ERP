@@ -447,7 +447,7 @@ fun OrderDetailScreen(
                                         }
                                         if (dpDiterima) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                com.gudangku.admin.ui.screens.cashflow.REKENING_LIST.forEach { rek ->
+                                                com.gudangku.admin.ui.screens.cashflow.rememberRekeningList().forEach { rek ->
                                                     val isSel = rekening == rek
                                                     Surface(
                                                         shape = RoundedCornerShape(12.dp),

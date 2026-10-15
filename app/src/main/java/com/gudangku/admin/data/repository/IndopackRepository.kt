@@ -1443,8 +1443,8 @@ class IndopackRepository(private val db: AppDatabase) {
             nominal = nominal,
             kategori = KATEGORI_TRANSFER_INTERNAL,
             tipe = tipe,
-            metodePembayaran = if (rekening == "Kas Tunai") "Tunai" else "Transfer Bank",
-            sumberDana = rekening.takeIf { it != "Kas Tunai" },
+            metodePembayaran = if (rekening.contains("Tunai", ignoreCase = true)) "Tunai" else "Transfer Bank",
+            sumberDana = rekening.takeIf { !it.contains("Tunai", ignoreCase = true) },
             keterangan = "Pindah dana $dariRekening → $keRekening" + (keterangan.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""),
             statusApproval = "Disetujui",
             referensiTransaksi = ref

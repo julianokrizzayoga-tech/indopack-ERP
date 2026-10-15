@@ -16,8 +16,21 @@ import com.gudangku.admin.data.local.entities.HutangPiutangEntity
 import com.gudangku.admin.ui.theme.*
 import com.gudangku.admin.utils.Formatters
 
-/** Rekening tempat uang masuk/keluar; sama dengan pilihan rekening DP di form pesanan. */
-val REKENING_LIST = listOf("BCA", "Mandiri", "BRI", "Kas Tunai")
+/** Rekening/kas aktif dari Pengaturan > Metode Pembayaran; daftar cadangan kalau belum diatur. */
+@Composable
+fun rememberRekeningList(): List<String> {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember {
+        com.gudangku.admin.utils.PaymentMethodStore.getAll(context)
+            .filter { it.aktif && (it.jenis == "BANK" || it.jenis == "TUNAI") }
+            .map { it.nama }
+            .distinct()
+            .ifEmpty { listOf("BCA", "Mandiri", "BRI", "Kas Tunai") }
+    }
+}
+
+/** Nama rekening yang berarti uang tunai (tidak lewat bank). */
+fun isRekeningTunai(nama: String) = nama.contains("Tunai", ignoreCase = true)
 
 /**
  * Satu-satunya cara melunasi utang/piutang dari layar mana pun: selalu mencatat kas,
@@ -37,7 +50,8 @@ fun PelunasanDialog(
 
     val isHutang = item.tipe == "HUTANG"
     var jumlahStr by remember(item.id) { mutableStateOf(Formatters.formatNumber(item.nominal)) }
-    var rekening by remember(item.id) { mutableStateOf("BCA") }
+    val rekeningList = rememberRekeningList()
+    var rekening by remember(item.id) { mutableStateOf(rekeningList.first()) }
     val jumlah = Formatters.parseInputRibuan(jumlahStr)
     val valid = jumlah > 0.0 && jumlah <= item.nominal + 0.5
 
@@ -79,7 +93,7 @@ fun PelunasanDialog(
 
                 Text(if (isHutang) "Dibayar dari" else "Masuk ke", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = textSecondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    REKENING_LIST.forEach { rek ->
+                    rekeningList.forEach { rek ->
                         val isSel = rekening == rek
                         Surface(
                             shape = RoundedCornerShape(12.dp),
