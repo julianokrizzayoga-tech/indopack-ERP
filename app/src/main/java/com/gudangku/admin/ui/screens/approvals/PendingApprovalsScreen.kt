@@ -186,7 +186,7 @@ fun PendingApprovalsScreen(
                 FilterChip(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    label = { Text("Invoice Diskon (${pendingInvoices.size})", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                    label = { Text("Invoice (${pendingInvoices.size})", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
                     shape = RoundedCornerShape(8.dp),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = ApexRed,
@@ -469,7 +469,8 @@ fun PendingApprovalsScreen(
                                             Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(15.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "Diskon (${inv.diskonPersen}%) >= Batas Persetujuan Diskon (${thresholdDiskon.toInt()}%)",
+                                                text = if (inv.diskonPersen >= thresholdDiskon) "Diskon (${inv.diskonPersen}%) >= Batas Persetujuan Diskon (${thresholdDiskon.toInt()}%)"
+                                                else "Margin di bawah ${Formatters.MARGIN_MIN_PERSEN.toInt()}%: harga jual terlalu dekat dengan modal",
                                                 fontSize = 10.sp,
                                                 color = Color(0xFF78350F),
                                                 fontWeight = FontWeight.SemiBold

@@ -99,6 +99,32 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun lowMarginWaitsForOwnerThenStoresActualFifoCost() = runBlocking {
+        // Batch lama Rp 100, batch baru Rp 150 (harga naik)
+        db.stockBatchDao().insertBatch(StockBatchEntity(id = "B1", kodeBarang = "CUP", noPoPabrik = "PO-1", tanggalMasuk = 1, qtyMasuk = 1000, qtyTersisa = 1000, hargaBeliPabrik = 100.0))
+        db.stockBatchDao().insertBatch(StockBatchEntity(id = "B2", kodeBarang = "CUP", noPoPabrik = "PO-2", tanggalMasuk = 2, qtyMasuk = 4000, qtyTersisa = 4000, hargaBeliPabrik = 150.0))
+
+        // Jual Rp 105, modal (harga beli terakhir) Rp 100 -> margin 4,8% < 10%
+        val murah = item("I1", 2000).copy(hargaSatuan = 105.0, subtotal = 2000 * 105.0)
+        repo.createInvoiceAtomic(invoice("I1", total = murah.subtotal), listOf(murah))
+        assertEquals("Menunggu Persetujuan", db.invoiceDao().getInvoiceById("I1")!!.statusApproval)
+        assertEquals(5000, stock("CUP")) // stok belum dipotong sebelum ACC
+
+        repo.approveInvoice("I1")
+        val saved = db.invoiceItemDao().getItemsForInvoice("I1").single()
+        assertEquals(3000, stock("CUP"))
+        assertEquals(100.0, saved.totalModalPerPcs, 0.001) // estimasi saat jual
+        assertEquals(125.0, saved.hppFifoPerPcs, 0.001)    // aktual FIFO: 1000 x 100 + 1000 x 150
+        assertEquals(125.0, saved.modalAktualPerPcs(), 0.001)
+    }
+
+    @Test
+    fun healthyMarginIsApprovedImmediately() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000))) // jual 1000, modal 100
+        assertEquals("Disetujui", db.invoiceDao().getInvoiceById("I1")!!.statusApproval)
+    }
+
+    @Test
     fun deficitQtyUsesStockBeforeTheSale() = runBlocking {
         // Stok 5000, pesan 7000 -> defisit 2000
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))

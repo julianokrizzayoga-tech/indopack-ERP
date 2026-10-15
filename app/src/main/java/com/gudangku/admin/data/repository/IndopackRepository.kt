@@ -390,6 +390,12 @@ class IndopackRepository(private val db: AppDatabase) {
     // ----------------------------------------------------
     fun getBomByProductFlow(kodeBarang: String): Flow<ProductBomEntity?> = productBomDao.getBomByProductFlow(kodeBarang)
     suspend fun getBomByProduct(kodeBarang: String): ProductBomEntity? = productBomDao.getBomByProduct(kodeBarang)
+
+    /** Estimasi modal per pcs untuk badge margin: (total, porsi tutup di BOM). Sama dengan snapshot saat konfirmasi. */
+    suspend fun estimateModal(kodeBarang: String): Pair<Double, Double> = withContext(Dispatchers.IO) {
+        productBomDao.getBomByProduct(kodeBarang)?.let { it.totalHpp to it.modalTutup }
+            ?: ((productDao.getProductByKode(kodeBarang)?.hargaBeli ?: 0.0) to 0.0)
+    }
     fun getAllBomsFlow(): Flow<List<ProductBomEntity>> = productBomDao.getAllBomsFlow()
     suspend fun getAllBoms(): List<ProductBomEntity> = productBomDao.getAllBoms()
 
@@ -804,34 +810,22 @@ class IndopackRepository(private val db: AppDatabase) {
         rekeningSumber: String
     ) {
         run {
-            val profile = companyProfileDao.getCompanyProfile()
-            val thresholdDiskon = profile?.thresholdApprovalDiskonPersen ?: 15.0
-            val approvalStatus = if (invoice.diskonPersen >= thresholdDiskon) "Menunggu Persetujuan" else "Disetujui"
-            // DP yang belum dikonfirmasi diterima tidak dihitung sebagai pembayaran
-            val dpDiterima = if (catatKeCashflow) invoice.downPayment else 0.0
-            val calculatedRemaining = (invoice.totalAkhir - dpDiterima).coerceAtLeast(0.0)
-            val initialStatusPesanan = if (calculatedRemaining <= 0.0) "Lunas" else if (dpDiterima > 0) "DP" else "Diproses"
-            val invoiceToSave = invoice.copy(
-                statusApproval = approvalStatus,
-                remainingAmount = calculatedRemaining,
-                statusPesanan = initialStatusPesanan
-            )
-
-            invoiceDao.insertInvoice(invoiceToSave)
-
             // Snapshot biaya modal (BOM) jika belum terisi
             val enrichedItems = items.map { it ->
                 if (it.totalModalPerPcs <= 0.0) {
                     val bom = productBomDao.getBomByProduct(it.kodeBarang)
                     if (bom != null) {
+                        // Tutup dipasang sebagai baris sendiri -> modal tutup bawaan BOM tidak dihitung dua kali
+                        val tutupTerpisah = it.pairedKodeBarang != null &&
+                            items.any { l -> l.kodeBarang == it.pairedKodeBarang && l.itemType.equals("TUTUP", ignoreCase = true) }
                         it.copy(
                             modalCup = bom.modalCup,
-                            modalTutup = bom.modalTutup,
+                            modalTutup = if (tutupTerpisah) 0.0 else bom.modalTutup,
                             modalSablon = bom.modalSablon,
                             feeMarketing = bom.feeMarketing,
                             ongkirKirim = bom.ongkirEst,
                             diskonItem = bom.diskon,
-                            totalModalPerPcs = bom.totalHpp
+                            totalModalPerPcs = if (tutupTerpisah) bom.totalHpp - bom.modalTutup else bom.totalHpp
                         )
                     } else {
                         val prod = productDao.getProductByKode(it.kodeBarang)
@@ -845,6 +839,24 @@ class IndopackRepository(private val db: AppDatabase) {
                     it
                 }
             }
+
+            val profile = companyProfileDao.getCompanyProfile()
+            val thresholdDiskon = profile?.thresholdApprovalDiskonPersen ?: 15.0
+            val pendapatan = items.sumOf { it.subtotal } * (1 - invoice.diskonPersen / 100.0)
+            val margin = Formatters.marginPersen(pendapatan, enrichedItems.sumOf { it.totalModalPerPcs * it.qty })
+            val marginRendah = margin != null && margin < Formatters.MARGIN_MIN_PERSEN
+            val approvalStatus = if (invoice.diskonPersen >= thresholdDiskon || marginRendah) "Menunggu Persetujuan" else "Disetujui"
+            // DP yang belum dikonfirmasi diterima tidak dihitung sebagai pembayaran
+            val dpDiterima = if (catatKeCashflow) invoice.downPayment else 0.0
+            val calculatedRemaining = (invoice.totalAkhir - dpDiterima).coerceAtLeast(0.0)
+            val initialStatusPesanan = if (calculatedRemaining <= 0.0) "Lunas" else if (dpDiterima > 0) "DP" else "Diproses"
+            val invoiceToSave = invoice.copy(
+                statusApproval = approvalStatus,
+                remainingAmount = calculatedRemaining,
+                statusPesanan = initialStatusPesanan
+            )
+
+            invoiceDao.insertInvoice(invoiceToSave)
             invoiceItemDao.insertItems(enrichedItems)
 
             // Stok sebelum invoice ini memotong apa pun: dasar perhitungan defisit Make-to-Order
@@ -1003,7 +1015,7 @@ class IndopackRepository(private val db: AppDatabase) {
 
             val newStock = prod.stockQty - it.qty
             productDao.updateStock(it.kodeBarang, newStock)
-            consumeStockFifo(it.kodeBarang, it.qty)
+            invoiceItemDao.updateHppFifo(it.id, consumeStockFifo(it.kodeBarang, it.qty))
 
             stockMovementDao.insertMovement(
                 StockMovementEntity(
@@ -1518,6 +1530,7 @@ class IndopackRepository(private val db: AppDatabase) {
                 refId = invoiceId
             )
         }
+        syncInvoiceAndItems(invoiceId, emptyList()) // status, modal FIFO & stok terbaru ke device lain
     }
 
     suspend fun rejectInvoice(invoiceId: String, alasan: String? = null) = withContext(Dispatchers.IO) {
@@ -2187,8 +2200,8 @@ class IndopackRepository(private val db: AppDatabase) {
         // Laba Accrual (Harga Jual - Harga Beli)
         val prodMap = allProducts.associateBy { it.kodeBarang }
         val totalProfitAccrual = allItems.sumOf { item ->
-            // Modal yang dibekukan saat pesanan dikonfirmasi; harga beli hari ini hanya untuk data lama
-            val hpp = item.totalModalPerPcs.takeIf { it > 0.0 } ?: prodMap[item.kodeBarang]?.hargaBeli ?: 0.0
+            // Modal aktual (FIFO) / yang dibekukan saat konfirmasi; harga beli hari ini hanya untuk data lama
+            val hpp = item.modalAktualPerPcs().takeIf { it > 0.0 } ?: prodMap[item.kodeBarang]?.hargaBeli ?: 0.0
             (item.hargaSatuan - hpp) * item.qty
         }
 

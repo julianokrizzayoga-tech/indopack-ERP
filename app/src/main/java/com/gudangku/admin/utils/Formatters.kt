@@ -85,6 +85,20 @@ object Formatters {
         return nominal >= thresholdNominal || diskonPersen >= thresholdDiskon
     }
 
+    /** Margin (dari harga jual) di bawah batas ini wajib persetujuan Owner. */
+    const val MARGIN_MIN_PERSEN = 10.0
+
+    /** margin = (jual - modal) / jual; null kalau belum ada penjualan atau modal belum diisi. */
+    fun marginPersen(pendapatan: Double, modal: Double): Double? =
+        if (pendapatan <= 0.0 || modal <= 0.0) null else (pendapatan - modal) / pendapatan * 100.0
+
+    fun marginTier(persen: Double): String = when {
+        persen < MARGIN_MIN_PERSEN -> "PERLU ACC OWNER"
+        persen < 15.0 -> "TIPIS"
+        persen <= 25.0 -> "NORMAL"
+        else -> "BAGUS"
+    }
+
     fun getCurrentDateStr(): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         return sdf.format(Date())

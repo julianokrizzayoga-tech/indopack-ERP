@@ -296,6 +296,12 @@ fun CreateInvoiceScreen(
     val overdueInvoices by
     viewModel.overdueInvoices.collectAsState()
 
+    val marginPerItem by
+    viewModel.marginPerItem.collectAsState()
+
+    val marginInvoice by
+    viewModel.marginInvoice.collectAsState()
+
 
     /* =====================================================
        LOCAL UI STATE
@@ -2245,6 +2251,11 @@ fun CreateInvoiceScreen(
                                TOTAL PER PCS & SUBTOTAL
                                ================================= */
 
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Margin", fontSize = 12.sp, color = textSecondary, modifier = Modifier.weight(1f))
+                                InvoiceMarginBadge(marginPerItem[item.id])
+                            }
+
                             val lidHarga = lid?.value?.hargaSatuan ?: 0.0
                             Row(
                                 modifier = Modifier
@@ -2539,6 +2550,18 @@ fun CreateInvoiceScreen(
 
                                 color =
                                     textPrimary
+                            )
+                        }
+
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Margin pesanan", fontSize = 12.sp, color = textSecondary, modifier = Modifier.weight(1f))
+                            InvoiceMarginBadge(marginInvoice)
+                        }
+                        if (marginInvoice?.let { it < Formatters.MARGIN_MIN_PERSEN } == true) {
+                            Text(
+                                text = "Margin di bawah ${Formatters.MARGIN_MIN_PERSEN.toInt()}%: pesanan masuk Persetujuan Owner dulu, stok baru dipotong setelah disetujui.",
+                                fontSize = 11.sp,
+                                color = ApexRed
                             )
                         }
 
@@ -4589,6 +4612,22 @@ private fun InvoiceItemChip(
             .background(bg)
             .padding(horizontal = 8.dp, vertical = 3.dp)
     )
+}
+
+/** Badge margin 4 tingkat: <10% perlu ACC Owner, 10-15 tipis, 15-25 normal, >25 bagus. */
+@Composable
+private fun InvoiceMarginBadge(persen: Double?) {
+    if (persen == null) {
+        InvoiceItemChip("Modal belum diisi", Color(0xFFF3F4F6), Color(0xFF6B7280), bold = true)
+        return
+    }
+    val (bg, fg) = when {
+        persen < Formatters.MARGIN_MIN_PERSEN -> ApexRedContainer to ApexRed
+        persen < 15.0 -> Color(0xFFFEF3C7) to Color(0xFF92400E)
+        else -> StitchTertiaryContainer to StitchTertiaryDark
+    }
+    val label = String.format(java.util.Locale("id", "ID"), "%.1f%% · %s", persen, Formatters.marginTier(persen))
+    InvoiceItemChip(label, bg, fg, bold = true)
 }
 
 /** Satu kolom BODY atau TUTUP: stepper qty + harga per pcs, keduanya bisa diketik langsung. */

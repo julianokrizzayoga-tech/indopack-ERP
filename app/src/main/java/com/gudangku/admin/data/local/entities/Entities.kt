@@ -253,8 +253,14 @@ data class InvoiceItemEntity(
     val feeMarketing: Double = 0.0,
     val ongkirKirim: Double = 0.0,
     val diskonItem: Double = 0.0,
-    val totalModalPerPcs: Double = 0.0
+    val totalModalPerPcs: Double = 0.0,
+    val hppFifoPerPcs: Double = 0.0 // harga beli aktual dari batch FIFO saat stok dipotong
 )
+
+/** Modal aktual per pcs: estimasi modal cup diganti harga beli FIFO yang benar-benar terpakai. */
+fun InvoiceItemEntity.modalAktualPerPcs(): Double =
+    if (hppFifoPerPcs > 0.0 && totalModalPerPcs > 0.0) totalModalPerPcs - modalCup + hppFifoPerPcs
+    else totalModalPerPcs.takeIf { it > 0.0 } ?: hppFifoPerPcs
 
 @Entity(
     tableName = "payments",

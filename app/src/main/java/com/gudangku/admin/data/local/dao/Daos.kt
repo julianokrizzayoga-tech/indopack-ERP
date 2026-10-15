@@ -249,6 +249,9 @@ interface InvoiceItemDao {
 
     @Query("SELECT COUNT(*) FROM invoice_items WHERE kodeBarang = :kode")
     suspend fun countByProduct(kode: String): Int
+
+    @Query("UPDATE invoice_items SET hppFifoPerPcs = :hpp WHERE id = :id")
+    suspend fun updateHppFifo(id: String, hpp: Double)
 }
 
 @Dao

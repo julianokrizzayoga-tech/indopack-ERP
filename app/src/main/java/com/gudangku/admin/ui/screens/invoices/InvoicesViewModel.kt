@@ -99,6 +99,31 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
         (total - dp).coerceAtLeast(0.0)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
+    // Estimasi modal per kode barang: (total per pcs, porsi tutup di BOM) — untuk badge margin di form
+    private val _modalEstimates = MutableStateFlow<Map<String, Pair<Double, Double>>>(emptyMap())
+
+    /** Modal satu baris draft; porsi tutup BOM dibuang kalau tutupnya dipasang sebagai baris sendiri (sama seperti repo). */
+    private fun modalOf(item: DraftInvoiceItem, est: Map<String, Pair<Double, Double>>): Double {
+        val (total, tutup) = est[item.kodeBarang] ?: return 0.0
+        return (if (item.pairedKode != null) total - tutup else total) * item.qty
+    }
+
+    /** Margin per kartu barang (body + tutupnya), key = id item; null = modal belum diisi. */
+    val marginPerItem: StateFlow<Map<String, Double?>> = combine(_draftItems, _modalEstimates) { items, est ->
+        items.associate { item ->
+            val lid = items.firstOrNull { it.kodeBarang == item.pairedKode && it.itemType.equals("TUTUP", true) }
+            item.id to Formatters.marginPersen(
+                item.subtotal + (lid?.subtotal ?: 0.0),
+                modalOf(item, est) + (lid?.let { modalOf(it, est) } ?: 0.0)
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /** Margin seluruh pesanan setelah diskon; di bawah batas -> invoice menunggu persetujuan Owner. */
+    val marginInvoice: StateFlow<Double?> = combine(_draftItems, _modalEstimates, grandTotal) { items, est, total ->
+        Formatters.marginPersen(total, items.sumOf { modalOf(it, est) })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     private val _customerInvoices = MutableStateFlow<List<InvoiceEntity>>(emptyList())
     val customerInvoices: StateFlow<List<InvoiceEntity>> = _customerInvoices.asStateFlow()
 
@@ -117,6 +142,14 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
 
     init {
         initCreateForm()
+        viewModelScope.launch {
+            _draftItems.collect { items ->
+                val missing = items.map { it.kodeBarang }.distinct().filterNot { it in _modalEstimates.value }
+                if (missing.isNotEmpty()) {
+                    _modalEstimates.value = _modalEstimates.value + missing.associateWith { repository.estimateModal(it) }
+                }
+            }
+        }
     }
 
     fun initCreateForm() {

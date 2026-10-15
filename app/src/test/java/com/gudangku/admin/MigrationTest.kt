@@ -68,4 +68,10 @@ class MigrationTest {
             it.moveToFirst(); assertEquals(30, it.getInt(0))
         }
     }
+
+    @Test
+    fun migrate20To21AddsFifoCostColumn() {
+        helper.createDatabase("mig21.db", 20).close()
+        helper.runMigrationsAndValidate("mig21.db", 21, true, AppDatabase.MIGRATION_20_21)
+    }
 }

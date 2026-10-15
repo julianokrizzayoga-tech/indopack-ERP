@@ -548,7 +548,8 @@ object FirestoreSyncManager {
             feeMarketing = num("feeMarketing", local?.feeMarketing ?: feeMarketing),
             ongkirKirim = num("ongkirKirim", local?.ongkirKirim ?: ongkirKirim),
             diskonItem = num("diskonItem", local?.diskonItem ?: diskonItem),
-            totalModalPerPcs = num("totalModalPerPcs", local?.totalModalPerPcs ?: totalModalPerPcs)
+            totalModalPerPcs = num("totalModalPerPcs", local?.totalModalPerPcs ?: totalModalPerPcs),
+            hppFifoPerPcs = num("hppFifoPerPcs", local?.hppFifoPerPcs ?: hppFifoPerPcs)
         )
     }
 
@@ -622,7 +623,8 @@ object FirestoreSyncManager {
                 "feeMarketing" to item.feeMarketing,
                 "ongkirKirim" to item.ongkirKirim,
                 "diskonItem" to item.diskonItem,
-                "totalModalPerPcs" to item.totalModalPerPcs
+                "totalModalPerPcs" to item.totalModalPerPcs,
+                "hppFifoPerPcs" to item.hppFifoPerPcs
             )
             firestore.collection("invoice_items").document(item.id)
                 .set(map, SetOptions.merge()).await()
