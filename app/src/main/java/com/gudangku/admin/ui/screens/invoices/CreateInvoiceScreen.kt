@@ -354,6 +354,14 @@ fun CreateInvoiceScreen(
         mutableStateOf("0")
     }
 
+    // DP bisa diisi otomatis oleh VM (50% untuk DP + COD) -> tampilkan di kolom input
+    val downPayment by viewModel.downPayment.collectAsState()
+    LaunchedEffect(downPayment) {
+        if (Formatters.parseInputRibuan(dpInputStr) != downPayment) {
+            dpInputStr = Formatters.formatInputRibuan(downPayment.toLong().toString()).ifEmpty { "0" }
+        }
+    }
+
     var buktiDpUriStr by remember { mutableStateOf<String?>(null) }
     var catatDpKeCashflow by remember { mutableStateOf(false) }
     var rekeningPenerimaDp by remember { mutableStateOf("BCA") }

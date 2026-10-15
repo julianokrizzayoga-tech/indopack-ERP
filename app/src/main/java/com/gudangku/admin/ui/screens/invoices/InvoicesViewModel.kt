@@ -30,6 +30,9 @@ data class DraftInvoiceItem(
     val subtotal: Double get() = qty * hargaSatuan
 }
 
+private const val DP_DEFAULT_PERSEN = 50.0
+private const val DEADLINE_DEFAULT_HARI = 4
+
 class InvoicesViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as GudangKuApp).repository
 
@@ -140,8 +143,18 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
     private val _desainPath = MutableStateFlow<String?>(null)
     val desainPath: StateFlow<String?> = _desainPath.asStateFlow()
 
+    private var dpManual = false
+
     init {
         initCreateForm()
+        // DP + COD: DP otomatis 50% dari total dan ikut berubah saat barang ditambah, sampai admin mengetik DP sendiri
+        viewModelScope.launch {
+            combine(grandTotal, _paymentTerms) { total, terms -> total to terms }.collect { (total, terms) ->
+                if (!dpManual) {
+                    _downPayment.value = if (terms == "DP_COD") kotlin.math.round(total * DP_DEFAULT_PERSEN / 100.0) else 0.0
+                }
+            }
+        }
         viewModelScope.launch {
             _draftItems.collect { items ->
                 val missing = items.map { it.kodeBarang }.distinct().filterNot { it in _modalEstimates.value }
@@ -162,7 +175,8 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
             _isCustomerCreditLocked.value = false
             _overdueInvoices.value = emptyList()
             _buktiDpUri.value = null
-            _deadlineTanggal.value = ""
+            _deadlineTanggal.value = defaultDeadline()
+            dpManual = false
             _desainPath.value = null
             _errorMessage.value = null
         }
@@ -183,6 +197,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
     fun selectCustomer(customer: CustomerEntity) {
         _selectedCustomer.value = customer
         loadCustomerHistory(customer.id)
+        applyLastPaymentTerms(customer.id)
     }
 
     fun loadCustomerById(customerId: String) {
@@ -191,8 +206,24 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
             if (cust != null) {
                 _selectedCustomer.value = cust
                 loadCustomerHistory(customerId)
+                applyLastPaymentTerms(customerId)
             }
         }
+    }
+
+    /** Termin default = termin invoice terakhir customer itu (bisa diganti). */
+    private fun applyLastPaymentTerms(customerId: String) {
+        viewModelScope.launch {
+            repository.getCustomerInvoices(customerId)
+                .firstOrNull { it.statusApproval != "Draft" }
+                ?.paymentTerms
+                ?.let { _paymentTerms.value = it }
+        }
+    }
+
+    private fun defaultDeadline(): String {
+        val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, DEADLINE_DEFAULT_HARI) }
+        return java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(cal.time)
     }
 
     fun loadCustomerHistory(customerId: String) {
@@ -462,6 +493,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setDownPayment(amount: Double) {
+        dpManual = true // admin mengetik sendiri -> berhenti ikut 50% otomatis
         _downPayment.value = amount.coerceAtLeast(0.0)
     }
 
