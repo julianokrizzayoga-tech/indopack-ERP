@@ -49,6 +49,7 @@ fun HutangPiutangScreen(
     var showInvoiceGenerator by remember { mutableStateOf(false) }
     var selectedInvoiceItem by remember { mutableStateOf<HutangPiutangEntity?>(null) }
     var pelunasanItem by remember { mutableStateOf<HutangPiutangEntity?>(null) }
+    var lengkapiFakturItem by remember { mutableStateOf<HutangPiutangEntity?>(null) }
 
     val filtered = allList.filter {
         val matchesType = when (selectedFilter) {
@@ -374,6 +375,11 @@ fun HutangPiutangScreen(
                                 HorizontalDivider(thickness = 0.5.dp, color = borderCol)
                                 Spacer(modifier = Modifier.height(8.dp))
 
+                                if (item.statusFaktur == "MENUNGGU") {
+                                    MenungguFakturBanner { lengkapiFakturItem = item }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+
                                 // Baris Bawah: Tombol Aksi Cepat (Status Toggle & Buka/Cetak Faktur Invoice)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -681,6 +687,16 @@ fun HutangPiutangScreen(
                 }
             }
         }
+    }
+
+    lengkapiFakturItem?.let { target ->
+        LengkapiFakturDialog(
+            item = target,
+            onDismiss = { lengkapiFakturItem = null },
+            onSave = { nomor, tanggal, biaya, potongan ->
+                viewModel.completeSupplierInvoice(target, nomor, tanggal, biaya, potongan) { lengkapiFakturItem = null }
+            }
+        )
     }
 
     pelunasanItem?.let { target ->

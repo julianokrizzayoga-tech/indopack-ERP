@@ -378,6 +378,11 @@ data class HutangPiutangEntity(
     val tanggal: String,
     val jatuhTempo: String? = null,
     val status: String = "Belum Lunas", // Belum Lunas, Lunas
+    // Utang supplier dari barang diterima: MENUNGGU (faktur belum datang) -> TERBIT. null = catatan biasa
+    val statusFaktur: String? = null,
+    val nomorFaktur: String? = null,
+    val tanggalFaktur: String? = null,
+    val poId: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -432,8 +437,13 @@ data class SupplierEntity(
     @PrimaryKey
     val id: String,
     val nama: String,
-    val kontak: String? = null,
+    val kontak: String? = null, // nomor WhatsApp
     val alamat: String = "",
+    val pic: String? = null,
+    val npwp: String? = null,
+    val rekening: String? = null, // "BCA 123456 a.n. ..."
+    val terminHari: Int = 30, // jatuh tempo default faktur supplier
+    val catatan: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 

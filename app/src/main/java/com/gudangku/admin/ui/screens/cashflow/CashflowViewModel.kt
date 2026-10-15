@@ -650,6 +650,18 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun completeSupplierInvoice(item: HutangPiutangEntity, nomor: String, tanggal: String, biaya: Double, potongan: Double, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                repository.completeSupplierInvoice(item.id, nomor, tanggal, biaya, potongan)
+                notify("Faktur ${nomor.trim()} tersimpan")
+                onSuccess()
+            } catch (e: Exception) {
+                notify(e.message ?: "Gagal menyimpan faktur")
+            }
+        }
+    }
+
     private fun notify(message: String) {
         android.widget.Toast.makeText(getApplication(), message, android.widget.Toast.LENGTH_LONG).show()
     }

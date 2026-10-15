@@ -1329,6 +1329,7 @@ fun HutangPiutangSection(
     var searchQuery by remember { mutableStateOf("") }
     var showAddDialog by remember { mutableStateOf(false) }
     var pelunasanItem by remember { mutableStateOf<HutangPiutangEntity?>(null) }
+    var lengkapiFakturItem by remember { mutableStateOf<HutangPiutangEntity?>(null) }
 
     val piutangList = items.filter { it.tipe.equals("PIUTANG", ignoreCase = true) }
     val hutangList = items.filter { it.tipe.equals("HUTANG", ignoreCase = true) }
@@ -1795,6 +1796,11 @@ fun HutangPiutangSection(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
+                        if (item.statusFaktur == "MENUNGGU") {
+                            MenungguFakturBanner { lengkapiFakturItem = item }
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+
                         // Action Buttons: Pelunasan & WA
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
@@ -1842,6 +1848,16 @@ fun HutangPiutangSection(
                 }
             }
         }
+    }
+
+    lengkapiFakturItem?.let { target ->
+        LengkapiFakturDialog(
+            item = target,
+            onDismiss = { lengkapiFakturItem = null },
+            onSave = { nomor, tanggal, biaya, potongan ->
+                viewModel.completeSupplierInvoice(target, nomor, tanggal, biaya, potongan) { lengkapiFakturItem = null }
+            }
+        )
     }
 
     pelunasanItem?.let { target ->

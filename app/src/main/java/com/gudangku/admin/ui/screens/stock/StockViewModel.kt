@@ -545,7 +545,8 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
         supplierName: String,
         noReferensi: String,
         tempoJatuhTempo: String? = null,
-        sumberDana: String = "BCA"
+        sumberDana: String = "BCA",
+        poId: String? = null
     ) {
         viewModelScope.launch {
             try {
@@ -564,17 +565,8 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     repository.recordManualCashflow(tx)
                 } else if (paymentType.equals("TEMPO", ignoreCase = true)) {
-                    val hp = HutangPiutangEntity(
-                        id = "HTG-${System.currentTimeMillis()}",
-                        tipe = "HUTANG",
-                        pihak = supplierName.ifBlank { "Supplier Pabrik" },
-                        keterangan = "Faktur Pembelian Stok (Ref: $noReferensi)",
-                        nominal = totalNominal,
-                        tanggal = tanggal,
-                        jatuhTempo = tempoJatuhTempo ?: tanggal,
-                        status = "Belum Lunas"
-                    )
-                    repository.saveHutangPiutang(hp)
+                    // Faktur supplier menyusul: utang berstatus Menunggu Faktur, jatuh tempo dari termin supplier
+                    repository.recordSupplierDebtOnReceipt(supplierName, totalNominal, tanggal, noReferensi, poId)
                 }
             } catch (e: Exception) {
                 android.util.Log.e("StockViewModel", "Gagal catat financial restock: ${e.message}")

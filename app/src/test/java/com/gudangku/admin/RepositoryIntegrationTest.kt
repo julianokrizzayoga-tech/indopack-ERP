@@ -430,4 +430,24 @@ class RepositoryIntegrationTest {
         repo.markPOReceived("PO2")
         assertNull(db.hutangPiutangDao().getHutangPiutangById("HTG-PO-PO2"))
     }
+
+    @Test
+    fun supplierDebtWaitsForInvoiceThenUsesInvoiceDateAndTerms() = runBlocking {
+        repo.saveSupplier(SupplierEntity(id = "S1", nama = "CV Plastik Jaya", terminHari = 30))
+        val h = repo.recordSupplierDebtOnReceipt("CV Plastik Jaya", 2_850_000.0, "2026-10-15", "PO/IPL/2610/004", "PO1")
+        val saved = db.hutangPiutangDao().getHutangPiutangById(h.id)!!
+        assertEquals("MENUNGGU", saved.statusFaktur)
+        assertEquals("2026-11-14", saved.jatuhTempo)
+
+        repo.completeSupplierInvoice(h.id, "INV-PJ/118", "2026-10-18", biayaTambahan = 75_000.0)
+        val done = db.hutangPiutangDao().getHutangPiutangById(h.id)!!
+        assertEquals("TERBIT", done.statusFaktur)
+        assertEquals(2_925_000.0, done.nominal, 0.01)
+        assertEquals("2026-11-17", done.jatuhTempo)
+
+        try {
+            repo.completeSupplierInvoice(h.id, "X", "2026-10-19")
+            fail("Faktur yang sudah lengkap tidak boleh diisi ulang")
+        } catch (e: IllegalArgumentException) { }
+    }
 }

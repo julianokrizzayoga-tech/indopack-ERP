@@ -56,4 +56,16 @@ class MigrationTest {
             it.moveToFirst(); assertEquals(0, it.getInt(0)); assertEquals(10, it.getInt(1))
         }
     }
+
+    @Test
+    fun migrate19To20AddsVendorAndInvoiceColumns() {
+        helper.createDatabase("mig20.db", 19).apply {
+            execSQL("INSERT INTO suppliers (id, nama, alamat, createdAt) VALUES ('S1', 'Vendor', '', 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("mig20.db", 20, true, AppDatabase.MIGRATION_19_20)
+        db.query("SELECT terminHari FROM suppliers WHERE id = 'S1'").use {
+            it.moveToFirst(); assertEquals(30, it.getInt(0))
+        }
+    }
 }

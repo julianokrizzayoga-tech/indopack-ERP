@@ -55,6 +55,11 @@ fun SupplierManagementDialog(
     var inputNama by remember { mutableStateOf("") }
     var inputKontak by remember { mutableStateOf("") }
     var inputAlamat by remember { mutableStateOf("") }
+    var inputPic by remember { mutableStateOf("") }
+    var inputNpwp by remember { mutableStateOf("") }
+    var inputRekening by remember { mutableStateOf("") }
+    var inputTermin by remember { mutableStateOf("30") }
+    var inputCatatan by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
 
     val filteredSuppliers = remember(suppliers, searchQuery) {
@@ -186,6 +191,56 @@ fun SupplierManagementDialog(
                                 shape = RoundedCornerShape(8.dp)
                             )
 
+                            OutlinedTextField(
+                                value = inputPic,
+                                onValueChange = { inputPic = it },
+                                label = { Text("Nama PIC") },
+                                placeholder = { Text("Contoh: Pak Budi") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+
+                            OutlinedTextField(
+                                value = inputRekening,
+                                onValueChange = { inputRekening = it },
+                                label = { Text("Rekening Bank") },
+                                placeholder = { Text("Contoh: BCA 1234567890 a.n. CV Plastik Jaya") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+
+                            OutlinedTextField(
+                                value = inputNpwp,
+                                onValueChange = { inputNpwp = it },
+                                label = { Text("NPWP (opsional)") },
+                                placeholder = { Text("Contoh: 01.234.567.8-901.000") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+
+                            OutlinedTextField(
+                                value = inputTermin,
+                                onValueChange = { inputTermin = it.filter { c -> c.isDigit() } },
+                                label = { Text("Termin Bayar (hari)") },
+                                placeholder = { Text("Contoh: 30") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+
+                            OutlinedTextField(
+                                value = inputCatatan,
+                                onValueChange = { inputCatatan = it },
+                                label = { Text("Catatan") },
+                                placeholder = { Text("Contoh: kirim tiap Selasa & Jumat") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -197,6 +252,7 @@ fun SupplierManagementDialog(
                                         inputNama = ""
                                         inputKontak = ""
                                         inputAlamat = ""
+                                        inputPic = ""; inputNpwp = ""; inputRekening = ""; inputTermin = "30"; inputCatatan = ""
                                     },
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(8.dp)
@@ -215,6 +271,11 @@ fun SupplierManagementDialog(
                                             nama = inputNama.trim(),
                                             kontak = inputKontak.trim().takeIf { it.isNotBlank() },
                                             alamat = inputAlamat.trim(),
+                                            pic = inputPic.trim().ifBlank { null },
+                                            npwp = inputNpwp.trim().ifBlank { null },
+                                            rekening = inputRekening.trim().ifBlank { null },
+                                            terminHari = inputTermin.toIntOrNull()?.coerceIn(0, 365) ?: 30,
+                                            catatan = inputCatatan.trim().ifBlank { null },
                                             createdAt = editingSupplier?.createdAt ?: System.currentTimeMillis()
                                         )
                                         scope.launch {
@@ -229,6 +290,7 @@ fun SupplierManagementDialog(
                                             inputNama = ""
                                             inputKontak = ""
                                             inputAlamat = ""
+                                            inputPic = ""; inputNpwp = ""; inputRekening = ""; inputTermin = "30"; inputCatatan = ""
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
@@ -363,6 +425,9 @@ fun SupplierManagementDialog(
                                                     inputNama = sup.nama
                                                     inputKontak = sup.kontak ?: ""
                                                     inputAlamat = sup.alamat
+                                                    inputPic = sup.pic.orEmpty(); inputNpwp = sup.npwp.orEmpty()
+                                                    inputRekening = sup.rekening.orEmpty(); inputTermin = sup.terminHari.toString()
+                                                    inputCatatan = sup.catatan.orEmpty()
                                                 },
                                                 modifier = Modifier.size(32.dp)
                                             ) {

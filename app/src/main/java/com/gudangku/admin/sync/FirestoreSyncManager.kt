@@ -327,6 +327,14 @@ object FirestoreSyncManager {
                                     tanggal = data["tanggal"] as? String ?: "",
                                     jatuhTempo = data["jatuhTempo"] as? String,
                                     status = data["status"] as? String ?: "Belum Lunas",
+
+                                    statusFaktur = data["statusFaktur"] as? String,
+
+                                    nomorFaktur = data["nomorFaktur"] as? String,
+
+                                    tanggalFaktur = data["tanggalFaktur"] as? String,
+
+                                    poId = data["poId"] as? String,
                                     createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                                 )
                                 database.hutangPiutangDao().insertHutangPiutang(entity)
@@ -358,6 +366,16 @@ object FirestoreSyncManager {
                                     nama = data["nama"] as? String ?: "",
                                     kontak = data["kontak"] as? String,
                                     alamat = data["alamat"] as? String ?: "",
+
+                                    pic = data["pic"] as? String,
+
+                                    npwp = data["npwp"] as? String,
+
+                                    rekening = data["rekening"] as? String,
+
+                                    terminHari = (data["terminHari"] as? Number)?.toInt() ?: 30,
+
+                                    catatan = data["catatan"] as? String,
                                     createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                                 )
                                 database.supplierDao().insertSupplier(entity)
@@ -742,6 +760,10 @@ object FirestoreSyncManager {
                 "tanggal" to item.tanggal,
                 "jatuhTempo" to item.jatuhTempo,
                 "status" to item.status,
+                "statusFaktur" to item.statusFaktur,
+                "nomorFaktur" to item.nomorFaktur,
+                "tanggalFaktur" to item.tanggalFaktur,
+                "poId" to item.poId,
                 "createdAt" to item.createdAt
             )
             firestore.collection("debts").document(item.id)
@@ -767,6 +789,11 @@ object FirestoreSyncManager {
                 "nama" to supplier.nama,
                 "kontak" to supplier.kontak,
                 "alamat" to supplier.alamat,
+                "pic" to supplier.pic,
+                "npwp" to supplier.npwp,
+                "rekening" to supplier.rekening,
+                "terminHari" to supplier.terminHari,
+                "catatan" to supplier.catatan,
                 "createdAt" to supplier.createdAt
             )
             firestore.collection("suppliers").document(supplier.id)
@@ -1155,6 +1182,14 @@ object FirestoreSyncManager {
                         tanggal = data["tanggal"] as? String ?: "",
                         jatuhTempo = data["jatuhTempo"] as? String,
                         status = data["status"] as? String ?: "Belum Lunas",
+
+                        statusFaktur = data["statusFaktur"] as? String,
+
+                        nomorFaktur = data["nomorFaktur"] as? String,
+
+                        tanggalFaktur = data["tanggalFaktur"] as? String,
+
+                        poId = data["poId"] as? String,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
                     database.hutangPiutangDao().insertHutangPiutang(entity)
@@ -1174,6 +1209,16 @@ object FirestoreSyncManager {
                         nama = data["nama"] as? String ?: "",
                         kontak = data["kontak"] as? String,
                         alamat = data["alamat"] as? String ?: "",
+
+                        pic = data["pic"] as? String,
+
+                        npwp = data["npwp"] as? String,
+
+                        rekening = data["rekening"] as? String,
+
+                        terminHari = (data["terminHari"] as? Number)?.toInt() ?: 30,
+
+                        catatan = data["catatan"] as? String,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
                     database.supplierDao().insertSupplier(entity)

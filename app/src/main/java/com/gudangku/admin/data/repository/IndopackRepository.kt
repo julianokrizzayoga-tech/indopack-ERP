@@ -1643,6 +1643,76 @@ class IndopackRepository(private val db: AppDatabase) {
         )
     }
 
+    /**
+     * Utang supplier dari barang yang sudah diterima (opsi Tempo). Faktur supplier biasanya datang beberapa hari
+     * kemudian, jadi status awalnya MENUNGGU; jatuh tempo sementara = tanggal terima + termin supplier.
+     */
+    suspend fun recordSupplierDebtOnReceipt(
+        supplierName: String,
+        nominal: Double,
+        tanggal: String,
+        noReferensi: String,
+        poId: String? = null
+    ): HutangPiutangEntity = withContext(Dispatchers.IO) {
+        require(nominal > 0.0) { "Nominal utang harus lebih dari 0" }
+        val pihak = supplierName.ifBlank { "Supplier Pabrik" }
+        val supplier = supplierDao.getAllSuppliers().firstOrNull { it.nama.equals(pihak, ignoreCase = true) }
+        val termin = supplier?.terminHari ?: 30
+        val hutang = HutangPiutangEntity(
+            id = "HTG-${System.currentTimeMillis()}-${(100..999).random()}",
+            tipe = "HUTANG",
+            pihak = pihak,
+            keterangan = "Pembelian barang (Ref: ${noReferensi.ifBlank { "-" }})",
+            nominal = nominal,
+            tanggal = tanggal,
+            jatuhTempo = addDays(tanggal, termin),
+            status = "Belum Lunas",
+            statusFaktur = "MENUNGGU",
+            poId = poId
+        )
+        saveHutangPiutang(hutang)
+        hutang
+    }
+
+    /** Faktur supplier datang: lengkapi nomor, tanggal, biaya tambahan/potongan; jatuh tempo dihitung ulang dari tanggal faktur. */
+    suspend fun completeSupplierInvoice(
+        hutangId: String,
+        nomorFaktur: String,
+        tanggalFaktur: String,
+        biayaTambahan: Double = 0.0,
+        potongan: Double = 0.0
+    ) = withContext(Dispatchers.IO) {
+        require(nomorFaktur.isNotBlank()) { "Nomor faktur wajib diisi" }
+        val item = hutangPiutangDao.getHutangPiutangById(hutangId) ?: throw IllegalArgumentException("Utang tidak ditemukan")
+        require(item.statusFaktur == "MENUNGGU") { "Faktur utang ini sudah dilengkapi" }
+        val newNominal = item.nominal + biayaTambahan - potongan
+        require(newNominal > 0.0) { "Total faktur harus lebih dari 0" }
+        val paid = cashflowTransactionDao.getPaidForHutangPiutang(hutangId)
+        require(newNominal + 0.5 >= paid) { "Total faktur lebih kecil dari yang sudah dibayar" }
+        val termin = supplierDao.getAllSuppliers().firstOrNull { it.nama.equals(item.pihak, ignoreCase = true) }?.terminHari ?: 30
+        val updated = item.copy(
+            nominal = newNominal,
+            nomorFaktur = nomorFaktur.trim(),
+            tanggalFaktur = tanggalFaktur,
+            jatuhTempo = addDays(tanggalFaktur, termin),
+            statusFaktur = "TERBIT",
+            keterangan = "${item.keterangan} • Faktur ${nomorFaktur.trim()}",
+            status = if (newNominal - paid <= 0.5) "Lunas" else "Belum Lunas"
+        )
+        hutangPiutangDao.updateHutangPiutang(updated)
+        logActivity("CASHFLOW", "Faktur Supplier Dilengkapi", "${item.pihak}: ${nomorFaktur.trim()} • ${Formatters.formatRupiah(newNominal)}", hutangId)
+        try { com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(updated) } catch (_: Exception) {}
+    }
+
+    /** Tanggal "yyyy-MM-dd" + n hari; format lain dikembalikan apa adanya. */
+    private fun addDays(tanggal: String, days: Int): String = try {
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val cal = Calendar.getInstance().apply { time = fmt.parse(tanggal.take(10))!! ; add(Calendar.DAY_OF_YEAR, days) }
+        fmt.format(cal.time)
+    } catch (e: Exception) {
+        tanggal
+    }
+
     fun getHutangPiutangPaidFlow(): Flow<List<com.gudangku.admin.data.local.dao.HutangPiutangPaid>> =
         cashflowTransactionDao.getHutangPiutangPaidFlow()
 

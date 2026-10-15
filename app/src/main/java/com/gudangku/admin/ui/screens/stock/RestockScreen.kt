@@ -383,7 +383,8 @@ fun RestockScreen(
                                         supplierName = supplierName.trim(),
                                         noReferensi = noReferensi.trim(),
                                         tempoJatuhTempo = calculatedJatuhTempo,
-                                        sumberDana = sumberDanaKas
+                                        sumberDana = sumberDanaKas,
+                                        poId = selectedPoId
                                     )
 
                                     // Jika ditarik dari PO, update status PO menjadi Diterima
@@ -2187,6 +2188,30 @@ fun RestockScreen(
         PoSelectionDialog(
             purchaseOrders = purchaseOrders,
             onDismiss = { showPoPickerDialog = false },
+            onSendWa = { po ->
+                coroutineScope.launch {
+                    val poItems = viewModel.getPOItems(po.id)
+                    val phone = viewModel.allSuppliers.value
+                        .firstOrNull { it.nama.equals(po.supplierId, ignoreCase = true) }?.kontak
+                    val waPhone = phone?.filter { it.isDigit() }?.let { if (it.startsWith("0")) "62" + it.drop(1) else it }.orEmpty()
+                    val pesan = buildString {
+                        append("Halo ${po.supplierId}, kami dari Indopack Lestari ingin memesan (PO ${po.nomorPO}):\n")
+                        poItems.forEach { poi ->
+                            val uom = products.firstOrNull { it.kodeBarang == poi.kodeBarang }?.uomDusToPcs?.takeIf { it > 0 } ?: 1000
+                            append("- ${poi.namaBarang}: ${poi.qty / uom} dus (${Formatters.formatNumber(poi.qty)} pcs) @ ${Formatters.formatRupiah(poi.hargaSatuan)}/pcs\n")
+                        }
+                        append("Total: ${Formatters.formatRupiah(po.totalHarga)}\n")
+                        append("Mohon konfirmasi ketersediaan dan jadwal kirimnya. Terima kasih.")
+                    }
+                    // Tanpa nomor supplier: WhatsApp membuka pilihan kontak
+                    val uri = android.net.Uri.parse("https://wa.me/$waPhone?text=" + android.net.Uri.encode(pesan))
+                    try {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "WhatsApp tidak ditemukan di HP ini", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
             onSelectPo = { po ->
                 coroutineScope.launch {
                     val poItems = viewModel.getPOItems(po.id)
@@ -2696,6 +2721,7 @@ fun PoSelectionDialog(
     purchaseOrders: List<PurchaseOrderEntity>,
     onDismiss: () -> Unit,
     onSelectPo: (PurchaseOrderEntity) -> Unit,
+    onSendWa: (PurchaseOrderEntity) -> Unit = {},
     onCreateNewPo: () -> Unit,
     stitchCardBg: Color,
     stitchSurfaceLow: Color,
@@ -2850,6 +2876,18 @@ fun PoSelectionDialog(
                                                 color = stitchTextPrimary
                                             )
                                         }
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { onSendWa(po) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(36.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF059669)),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF059669))
+                                    ) {
+                                        Text("Kirim PO via WA", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
 
                                     Button(
