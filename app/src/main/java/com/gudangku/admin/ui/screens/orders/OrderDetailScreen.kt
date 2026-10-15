@@ -429,6 +429,32 @@ fun OrderDetailScreen(
                                         Text("Hapus Draft", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ApexRed)
                                     }
                                 }
+                                // Penawaran harga ke customer sebelum dikonfirmasi (tidak mengubah apa pun)
+                                OutlinedButton(
+                                    onClick = {
+                                        val cal = java.util.Calendar.getInstance().apply {
+                                            add(java.util.Calendar.DAY_OF_MONTH, com.gudangku.admin.utils.PenawaranHarga.BERLAKU_HARI)
+                                        }
+                                        val berlaku = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(cal.time)
+                                        val pesan = com.gudangku.admin.utils.PenawaranHarga.buildPesan(d, berlaku)
+                                        val nomor = com.gudangku.admin.utils.PenawaranHarga.normalisasiNomor(d.customer?.phone)
+                                        try {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$nomor?text=" + android.net.Uri.encode(pesan)))
+                                            )
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, "WhatsApp tidak bisa dibuka", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF059669)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF059669)),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth().height(40.dp)
+                                ) {
+                                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Kirim Penawaran Harga via WA", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                         if (showConfirmDraftDialog) {
