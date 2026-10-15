@@ -26,6 +26,12 @@ object InvoiceTemplateSettings {
     private const val PREFS = "invoice_template_settings"
 
     const val DEFAULT_NOTES =
+        "Pengerjaan akan dilakukan setelah Down Payment dikonfirmasi.\n" +
+            "Pengerjaan akan dilakukan dalam waktu 3-4 hari.\n" +
+            "Sisa tagihan harus dikirimkan setelah barang diterima."
+
+    // Catatan default versi lama; kalau belum pernah diubah user, otomatis diganti versi baru
+    private const val OLD_DEFAULT_NOTES =
         "Pengerjaan akan dilakukan setelah down payment dikonfirmasi.\n" +
             "Pengerjaan dilakukan setelah 3-4 hari."
 
@@ -51,7 +57,7 @@ object InvoiceTemplateSettings {
             bankName = p.getString("bankName", d.bankName) ?: d.bankName,
             accountHolder = p.getString("accountHolder", d.accountHolder) ?: d.accountHolder,
             accountNumber = p.getString("accountNumber", d.accountNumber) ?: d.accountNumber,
-            notes = p.getString("notes", d.notes) ?: d.notes
+            notes = (p.getString("notes", d.notes) ?: d.notes).let { if (it.trim() == OLD_DEFAULT_NOTES) d.notes else it }
         )
     }
 
