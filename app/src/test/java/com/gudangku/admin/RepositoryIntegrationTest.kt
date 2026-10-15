@@ -87,6 +87,18 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun pairedLidLineDeductsStockButIsNotAProductionTask() = runBlocking {
+        // Kartu barang baru: tutup jadi baris sendiri, body menunjuk ke kodenya
+        val body = item("I1", 1000).copy(pairedKodeBarang = "LID-BENING")
+        val lid = item("I1", 1000, kode = "LID-BENING").copy(no = 2, itemType = "TUTUP")
+        repo.createInvoiceAtomic(invoice("I1"), listOf(body, lid))
+
+        assertEquals("CUP", db.productionTaskDao().getActiveTasks().single().kodeBarang)
+        assertEquals(4000, stock("CUP"))
+        assertEquals(4000, stock("LID-BENING"))
+    }
+
+    @Test
     fun deficitQtyUsesStockBeforeTheSale() = runBlocking {
         // Stok 5000, pesan 7000 -> defisit 2000
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))

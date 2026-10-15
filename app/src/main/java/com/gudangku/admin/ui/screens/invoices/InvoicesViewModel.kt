@@ -289,32 +289,54 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun addPairingLidForBody(bodyItem: DraftInvoiceItem) {
-        val allProds = products.value
-        val matchingLid = allProds.firstOrNull { it.kategori == "TUTUP" && (it.ukuran == bodyItem.kodeBarang || it.kodeBarang.contains("CAP-PP") || it.kodeBarang.contains("LID")) }
-            ?: allProds.firstOrNull { it.kategori == "TUTUP" }
-
-        if (matchingLid != null) {
-            val currentList = _draftItems.value.toMutableList()
-            val existingIndex = currentList.indexOfFirst { it.kodeBarang == matchingLid.kodeBarang }
-            if (existingIndex >= 0) {
-                val ex = currentList[existingIndex]
-                currentList[existingIndex] = ex.copy(qty = ex.qty + bodyItem.qty)
+    /**
+     * Pasang / ganti tutup untuk barang body. Tutup jadi baris invoice sendiri (stok & harga sendiri),
+     * body menunjuk ke kode tutupnya lewat pairedKode — relasi yang dibaca PdfService & laporan.
+     */
+    fun attachLid(bodyId: String, lid: ProductEntity) {
+        viewModelScope.launch {
+            val customerId = _selectedCustomer.value?.id
+            val special = if (!customerId.isNullOrBlank()) {
+                repository.getCustomerPriceForProduct(customerId, lid.kodeBarang)
             } else {
-                currentList.add(
+                null
+            }
+            val harga = special ?: (lid.hargaJual.takeIf { it > 0 } ?: lid.harga)
+            val list = detachLidFrom(_draftItems.value.toMutableList(), bodyId)
+            val bodyIndex = list.indexOfFirst { it.id == bodyId }
+            if (bodyIndex < 0) return@launch
+            val body = list[bodyIndex]
+            list[bodyIndex] = body.copy(pairedKode = lid.kodeBarang)
+            // shortcut: 2 body dengan tutup yang sama berbagi 1 baris tutup; pisahkan bila perlu qty beda per body
+            if (list.none { it.kodeBarang == lid.kodeBarang && it.itemType.equals("TUTUP", true) }) {
+                list.add(
+                    bodyIndex + 1,
                     DraftInvoiceItem(
-                        kodeBarang = matchingLid.kodeBarang,
-                        namaBarang = "Tutup: ${matchingLid.namaBarang}",
-                        qty = bodyItem.qty,
-                        unit = matchingLid.unit,
-                        hargaSatuan = matchingLid.hargaJual.takeIf { it > 0 } ?: matchingLid.harga,
-                        itemType = "TUTUP",
-                        pairedKode = bodyItem.kodeBarang
+                        kodeBarang = lid.kodeBarang,
+                        namaBarang = lid.namaBarang,
+                        qty = body.qty,
+                        unit = lid.unit,
+                        hargaSatuan = harga,
+                        itemType = "TUTUP"
                     )
                 )
             }
-            _draftItems.value = currentList
+            _draftItems.value = list
         }
+    }
+
+    fun detachLid(bodyId: String) {
+        _draftItems.value = detachLidFrom(_draftItems.value.toMutableList(), bodyId)
+    }
+
+    private fun detachLidFrom(list: MutableList<DraftInvoiceItem>, bodyId: String): MutableList<DraftInvoiceItem> {
+        val i = list.indexOfFirst { it.id == bodyId }
+        val kode = list.getOrNull(i)?.pairedKode ?: return list
+        list[i] = list[i].copy(pairedKode = null)
+        if (list.none { it.pairedKode == kode && !it.itemType.equals("TUTUP", true) }) {
+            list.removeAll { it.kodeBarang == kode && it.itemType.equals("TUTUP", true) }
+        }
+        return list
     }
 
     fun updateItemQty(index: Int, newQty: Int) {
@@ -395,7 +417,9 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
     fun removeItem(index: Int) {
         val list = _draftItems.value.toMutableList()
         if (index in list.indices) {
-            list.removeAt(index)
+            val id = list[index].id
+            detachLidFrom(list, id) // tutup pasangannya ikut terhapus
+            list.removeAll { it.id == id }
             _draftItems.value = list
         }
     }

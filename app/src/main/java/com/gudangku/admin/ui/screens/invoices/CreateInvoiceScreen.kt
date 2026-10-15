@@ -326,6 +326,12 @@ fun CreateInvoiceScreen(
         mutableStateOf("")
     }
 
+    // null = sheet tertutup, "" = tambah barang, id item body = pilih tutup untuk body itu
+    var pickerForBodyId by
+    remember {
+        mutableStateOf<String?>(null)
+    }
+
     var diskonInputStr by
     remember {
         mutableStateOf("0")
@@ -602,24 +608,17 @@ fun CreateInvoiceScreen(
                 }
 
 
+            // semua kata harus ketemu di salah satu atribut: "inject bening 12" dst.
+            val haystack =
+                "${product.kodeBarang} ${product.namaBarang} ${product.merk} ${product.material} ${product.ukuran} ${product.warna}"
+
             val searchMatch =
+                productSearchQuery
+                    .trim()
+                    .split(Regex("\\s+"))
+                    .filter { it.isNotEmpty() }
+                    .all { haystack.contains(it, ignoreCase = true) }
 
-                productSearchQuery.isEmpty() ||
-
-                        product.kodeBarang.contains(
-                            productSearchQuery,
-                            ignoreCase = true
-                        ) ||
-
-                        product.namaBarang.contains(
-                            productSearchQuery,
-                            ignoreCase = true
-                        ) ||
-
-                        product.merk.contains(
-                            productSearchQuery,
-                            ignoreCase = true
-                        )
 
 
             categoryMatch &&
@@ -1595,351 +1594,6 @@ fun CreateInvoiceScreen(
 
 
             /* =================================================
-               4. KATALOG BARANG
-               ================================================= */
-
-            item {
-
-                Card(
-
-                    modifier =
-                        Modifier.fillMaxWidth(),
-
-                    shape =
-                        RoundedCornerShape(14.dp),
-
-                    colors =
-                        CardDefaults.cardColors(
-                            containerColor =
-                                cardBg
-                        ),
-
-                    border =
-                        BorderStroke(
-                            1.dp,
-                            borderCol
-                        )
-                ) {
-
-                    Column(
-
-                        modifier =
-                            Modifier.padding(14.dp),
-
-                        verticalArrangement =
-                            Arrangement.spacedBy(10.dp)
-                    ) {
-
-                        Row(
-                            verticalAlignment =
-                                Alignment.CenterVertically
-                        ) {
-
-                            Icon(
-
-                                Icons.Default.Inventory2,
-
-                                contentDescription =
-                                    null,
-
-                                tint =
-                                    ApexRed,
-
-                                modifier =
-                                    Modifier.size(16.dp)
-                            )
-
-                            Spacer(
-                                modifier =
-                                    Modifier.width(6.dp)
-                            )
-
-                            Text(
-
-                                text =
-                                    "PILIH BARANG DARI KATALOG",
-
-                                fontSize = 10.sp,
-
-                                fontWeight =
-                                    FontWeight.Bold,
-
-                                color =
-                                    textTertiary
-                            )
-                        }
-
-
-                        Row(
-
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(
-                                        RoundedCornerShape(
-                                            10.dp
-                                        )
-                                    )
-                                    .background(
-                                        subCardBg
-                                    )
-                                    .padding(3.dp),
-
-                            horizontalArrangement =
-                                Arrangement.spacedBy(4.dp)
-                        ) {
-
-                            listOf(
-                                "BODY (CUP)",
-                                "TUTUP (CAP/LID)"
-                            ).forEachIndexed {
-                                    idx,
-                                    label ->
-
-                                val isSelected =
-                                    productCategoryTab ==
-                                            idx
-
-                                Box(
-
-                                    modifier =
-                                        Modifier
-                                            .weight(1f)
-                                            .clip(
-                                                RoundedCornerShape(
-                                                    8.dp
-                                                )
-                                            )
-                                            .background(
-                                                if (
-                                                    isSelected
-                                                ) {
-                                                    cardBg
-                                                } else {
-                                                    Color.Transparent
-                                                }
-                                            )
-                                            .clickable {
-                                                productCategoryTab =
-                                                    idx
-                                            }
-                                            .padding(
-                                                vertical = 8.dp
-                                            ),
-
-                                    contentAlignment =
-                                        Alignment.Center
-                                ) {
-
-                                    Text(
-
-                                        text =
-                                            label,
-
-                                        fontSize = 11.sp,
-
-                                        fontWeight =
-                                            if (
-                                                isSelected
-                                            ) {
-                                                FontWeight.Bold
-                                            } else {
-                                                FontWeight.Medium
-                                            },
-
-                                        color =
-                                            if (
-                                                isSelected
-                                            ) {
-                                                ApexRed
-                                            } else {
-                                                textSecondary
-                                            }
-                                    )
-                                }
-                            }
-                        }
-
-
-                        OutlinedTextField(
-
-                            value =
-                                productSearchQuery,
-
-                            onValueChange = {
-                                productSearchQuery =
-                                    it
-                            },
-
-                            placeholder =
-                                stitchPlaceholder(
-                                    "Filter barang...",
-                                    textTertiary
-                                ),
-
-                            leadingIcon = {
-
-                                Icon(
-
-                                    Icons.Default.Search,
-
-                                    contentDescription =
-                                        null,
-
-                                    tint =
-                                        textSecondary,
-
-                                    modifier =
-                                        Modifier.size(18.dp)
-                                )
-                            },
-
-                            modifier =
-                                Modifier.fillMaxWidth(),
-
-                            singleLine = true,
-
-                            shape =
-                                RoundedCornerShape(8.dp),
-
-                            textStyle =
-                                stitchTextFieldStyle(
-                                    textPrimary
-                                ),
-
-                            colors =
-                                stitchTextFieldColors(
-                                    textPrimary,
-                                    subCardBg
-                                )
-                        )
-
-
-                        Column(
-
-                            verticalArrangement =
-                                Arrangement.spacedBy(6.dp)
-                        ) {
-
-                            filteredCatalog
-                                .take(4)
-                                .forEach { prod ->
-
-                                    Row(
-
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .clip(
-                                                    RoundedCornerShape(
-                                                        8.dp
-                                                    )
-                                                )
-                                                .background(
-                                                    subCardBg
-                                                )
-                                                .clickable {
-
-                                                    viewModel
-                                                        .addItemFromProduct(
-                                                            prod
-                                                        )
-                                                }
-                                                .padding(10.dp),
-
-                                        horizontalArrangement =
-                                            Arrangement.SpaceBetween,
-
-                                        verticalAlignment =
-                                            Alignment.CenterVertically
-                                    ) {
-
-                                        Column(
-
-                                            modifier =
-                                                Modifier.weight(1f)
-                                        ) {
-
-                                            Text(
-
-                                                text =
-                                                    prod.namaBarang,
-
-                                                fontSize = 12.sp,
-
-                                                fontWeight =
-                                                    FontWeight.Bold,
-
-                                                color =
-                                                    textPrimary
-                                            )
-
-                                            Text(
-
-                                                text =
-                                                    "${prod.kodeBarang} • Stok: ${Formatters.formatNumber(prod.stockQty)}",
-
-                                                fontSize = 10.sp,
-
-                                                color =
-                                                    textSecondary
-                                            )
-                                        }
-
-
-                                        Row(
-
-                                            verticalAlignment =
-                                                Alignment.CenterVertically
-                                        ) {
-
-                                            Text(
-
-                                                text =
-                                                    Formatters
-                                                        .formatRupiah(
-                                                            prod.hargaJual.takeIf { it > 0 } ?: prod.harga
-                                                        ),
-
-                                                fontSize = 11.sp,
-
-                                                fontWeight =
-                                                    FontWeight.Bold,
-
-                                                color =
-                                                    ApexRed
-                                            )
-
-                                            Spacer(
-                                                modifier =
-                                                    Modifier.width(6.dp)
-                                            )
-
-                                            Icon(
-
-                                                Icons.Default.AddCircle,
-
-                                                contentDescription =
-                                                    "Tambah",
-
-                                                tint =
-                                                    ApexRed,
-
-                                                modifier =
-                                                    Modifier.size(
-                                                        20.dp
-                                                    )
-                                            )
-                                        }
-                                    }
-                                }
-                        }
-                    }
-                }
-            }
-
-
-            /* =================================================
                5. HEADER ITEM PESANAN
                ================================================= */
 
@@ -2035,7 +1689,7 @@ fun CreateInvoiceScreen(
                         Text(
 
                             text =
-                                "Belum ada item dipilih. Klik barang di katalog atau gunakan 'Order Ulang'.",
+                                "Belum ada item dipilih. Ketuk \"Tambah Barang\" di bawah atau gunakan 'Order Ulang'.",
 
                             fontSize = 11.sp,
 
@@ -2052,129 +1706,72 @@ fun CreateInvoiceScreen(
                    ITEM
                    ================================================= */
 
-                itemsIndexed(
+                // tutup yang dipasang ke body tampil di dalam kartu body-nya, bukan kartu sendiri
+                val pairedLidCodes = draftItems
+                    .filterNot { it.itemType.equals("TUTUP", true) }
+                    .mapNotNull { it.pairedKode }
+                    .toSet()
+                val visibleItems = draftItems.withIndex().filterNot {
+                    it.value.itemType.equals("TUTUP", true) && it.value.kodeBarang in pairedLidCodes
+                }
 
-                    items =
-                        draftItems,
+                items(
+                    items = visibleItems,
+                    key = { it.value.id }
+                ) { (index, item) ->
 
-                    key = {
-                            _, item ->
-                        item.id
+                    val prod = products.find { it.kodeBarang == item.kodeBarang }
+                    val isLidItem = item.itemType.equals("TUTUP", true)
+                    val lid = item.pairedKode?.let { kode ->
+                        draftItems.withIndex().firstOrNull {
+                            it.value.kodeBarang == kode && it.value.itemType.equals("TUTUP", true)
+                        }
                     }
-
-                ) { index, item ->
-
+                    val lidProd = lid?.let { l -> products.find { it.kodeBarang == l.value.kodeBarang } }
 
                     Card(
-
-                        modifier =
-                            Modifier.fillMaxWidth(),
-
-                        shape =
-                            RoundedCornerShape(12.dp),
-
-                        colors =
-                            CardDefaults.cardColors(
-                                containerColor =
-                                    cardBg
-                            ),
-
-                        border =
-                            BorderStroke(
-                                1.dp,
-                                borderCol
-                            )
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = cardBg),
+                        border = BorderStroke(1.dp, borderCol)
                     ) {
-
                         Column(
-
-                            modifier =
-                                Modifier.padding(12.dp),
-
-                            verticalArrangement =
-                                Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
 
-
                             /* =================================
-                               HEADER ITEM
+                               HEADER ITEM: SKU, NAMA, ATRIBUT
                                ================================= */
 
                             Row(
-
-                                modifier =
-                                    Modifier.fillMaxWidth(),
-
-                                horizontalArrangement =
-                                    Arrangement.SpaceBetween,
-
-                                verticalAlignment =
-                                    Alignment.CenterVertically
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Top
                             ) {
-
                                 Column(
-
-                                    modifier =
-                                        Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-
+                                    InvoiceItemChip(item.kodeBarang, subCardBg, textPrimary, mono = true)
                                     Text(
-
-                                        text =
-                                            item.namaBarang,
-
-                                        fontSize = 13.sp,
-
-                                        fontWeight =
-                                            FontWeight.Bold,
-
-                                        color =
-                                            textPrimary
+                                        text = item.namaBarang.uppercase(),
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = textPrimary
                                     )
-
-                                    Text(
-
-                                        text =
-                                            item.kodeBarang,
-
-                                        fontFamily =
-                                            FontFamily.Monospace,
-
-                                        fontSize = 10.sp,
-
-                                        color =
-                                            ApexRed
-                                    )
+                                    if (prod != null) {
+                                        Row(
+                                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            listOf("Bahan" to prod.material, "Warna" to prod.warna, "Size" to prod.ukuran)
+                                                .filter { it.second.isNotBlank() && it.second != "-" }
+                                                .forEach { (k, v) -> InvoiceItemChip("$k: ${v.uppercase()}", subCardBg, textSecondary) }
+                                        }
+                                    }
                                 }
-
-
-                                IconButton(
-
-                                    onClick = {
-
-                                        viewModel
-                                            .removeItem(
-                                                index
-                                            )
-                                    },
-
-                                    modifier =
-                                        Modifier.size(28.dp)
-                                ) {
-
-                                    Icon(
-
-                                        Icons.Default.Close,
-
-                                        contentDescription =
-                                            "Hapus",
-
-                                        tint =
-                                            ApexRed,
-
-                                        modifier =
-                                            Modifier.size(18.dp)
-                                    )
+                                IconButton(onClick = { viewModel.removeItem(index) }) {
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Hapus barang", tint = ApexRed)
                                 }
                             }
 
@@ -2515,258 +2112,194 @@ fun CreateInvoiceScreen(
                                 }
                             }
 
-                                // 4. Pilihan Tutup
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                            HorizontalDivider(color = borderCol, thickness = 0.5.dp)
+
+                            // invoice lama (order ulang) masih memakai "warna tutup"; tampilkan agar bisa dilepas
+                            if (item.warnaTutup.isNotBlank() && item.warnaTutup != "-") {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = "Tutup:",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        text = "Tutup lama: ${item.warnaTutup} · ${Formatters.formatNumber(item.qtyTutup)} pcs",
+                                        fontSize = 11.sp,
                                         color = textSecondary,
-                                        modifier = Modifier.width(42.dp)
+                                        modifier = Modifier.weight(1f)
                                     )
-                                    val tutupOptions = listOf("-" to "Tanpa Tutup", "Natural" to "Natural", "Black" to "Hitam", "White" to "Putih")
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        tutupOptions.forEach { (valKey, valLabel) ->
-                                            val isTcSelected = (item.warnaTutup.ifBlank { "-" }) == valKey
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .background(if (isTcSelected) StitchTertiary else subCardBg)
-                                                    .clickable { viewModel.updateItemWarnaTutup(index, valKey) }
-                                                    .padding(vertical = 4.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = valLabel,
-                                                    fontSize = 8.sp,
-                                                    fontWeight = if (isTcSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (isTcSelected) Color.White else textSecondary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
+                                    TextButton(onClick = { viewModel.updateItemWarnaTutup(index, "-") }) {
+                                        Text("Lepas", fontSize = 11.sp, color = ApexRed)
                                     }
                                 }
+                            }
 
-                                val isPakeTutup = (item.warnaTutup.ifBlank { "-" }) != "-"
-                                if (isPakeTutup) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = subCardBg,
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.CheckCircle,
-                                                    contentDescription = null,
-                                                    tint = StitchTertiaryDark,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Column {
-                                                    Text(
-                                                        text = "Auto-potong Stok Tutup",
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = textPrimary
-                                                    )
-                                                    Text(
-                                                        text = "Bisa disesuaikan jika pesan beda jumlah",
-                                                        fontSize = 8.sp,
-                                                        color = textSecondary
-                                                    )
-                                                }
-                                            }
+                            /* =================================
+                               BODY | TUTUP (qty & harga masing-masing)
+                               ================================= */
 
-                                            // Input Qty Tutup (Bebas Diedit!)
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                val displayQty = if (item.qtyTutup > 0) item.qtyTutup else item.qty
-                                                var textVal by remember(item.qtyTutup, item.qty) {
-                                                    mutableStateOf(displayQty.toString())
-                                                }
-                                                androidx.compose.foundation.text.BasicTextField(
-                                                    value = textVal,
-                                                    onValueChange = { input ->
-                                                        val clean = input.filter { it.isDigit() }
-                                                        textVal = clean
-                                                        val num = clean.toIntOrNull() ?: 0
-                                                        viewModel.updateItemQtyTutup(index, num)
+                            val uomRatio = prod?.uomDusToPcs ?: 1000
+                            val hasUomConversion = uomRatio > 1
+                            val isDusMode = hasUomConversion && item.selectedUom == "DUS"
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                InvoiceItemPartBox(
+                                    label = if (isLidItem) "TUTUP" else "BODY",
+                                    title = if (isLidItem) item.namaBarang else "Cup body",
+                                    subtitle = "Stok ${Formatters.formatNumber(prod?.stockQty ?: 0)}",
+                                    qty = item.qty,
+                                    step = if (isDusMode) uomRatio else 500,
+                                    harga = item.hargaSatuan,
+                                    onQtyChange = { viewModel.updateItemQty(index, it) },
+                                    onHargaChange = { viewModel.updateItemHarga(index, it) },
+                                    borderCol = borderCol,
+                                    textPrimary = textPrimary,
+                                    textSecondary = textSecondary,
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                )
+                                if (!isLidItem) {
+                                    if (lid != null) {
+                                        InvoiceItemPartBox(
+                                            label = "TUTUP",
+                                            title = lid.value.namaBarang,
+                                            subtitle = (listOfNotNull(lidProd?.material, lidProd?.warna).filter { it.isNotBlank() && it != "-" } +
+                                                "stok ${Formatters.formatNumber(lidProd?.stockQty ?: 0)}").joinToString(" · "),
+                                            qty = lid.value.qty,
+                                            step = 500,
+                                            harga = lid.value.hargaSatuan,
+                                            onQtyChange = { viewModel.updateItemQty(lid.index, it) },
+                                            onHargaChange = { viewModel.updateItemHarga(lid.index, it) },
+                                            borderCol = borderCol,
+                                            textPrimary = textPrimary,
+                                            textSecondary = textSecondary,
+                                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                                            actions = {
+                                                IconButton(
+                                                    onClick = {
+                                                        productCategoryTab = 1
+                                                        pickerForBodyId = item.id
                                                     },
-                                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
-                                                    ),
-                                                    singleLine = true,
-                                                    textStyle = androidx.compose.ui.text.TextStyle(
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = StitchTertiaryDark,
-                                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                                    ),
-                                                    modifier = Modifier
-                                                        .width(65.dp)
-                                                        .clip(RoundedCornerShape(6.dp))
-                                                        .background(cardBg)
-                                                        .border(1.dp, borderCol, RoundedCornerShape(6.dp))
-                                                        .padding(horizontal = 4.dp, vertical = 3.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text("pcs", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = textSecondary)
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(Icons.Default.SwapHoriz, contentDescription = "Ganti tutup", tint = ApexRed, modifier = Modifier.size(18.dp))
+                                                }
+                                                IconButton(
+                                                    onClick = { viewModel.detachLid(item.id) },
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Close, contentDescription = "Lepas tutup", tint = textSecondary, modifier = Modifier.size(18.dp))
+                                                }
                                             }
+                                        )
+                                    } else {
+                                        OutlinedButton(
+                                            onClick = {
+                                                productCategoryTab = 1
+                                                pickerForBodyId = item.id
+                                            },
+                                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, ApexRed.copy(alpha = 0.5f)),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ApexRed)
+                                        ) {
+                                            Text("+ Pakai tutup", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
                             }
 
-
-
-                            /* =================================
-                               PEMISAH
-                               ================================= */
-
-                            HorizontalDivider(
-
-                                color =
-                                    borderCol,
-
-                                thickness =
-                                    0.5.dp
-                            )
-
-
-                            /* =================================
-                               QTY & UOM CONVERSION
-                               ================================= */
-                            val prod = products.find { it.kodeBarang == item.kodeBarang }
-                            val uomRatio = prod?.uomDusToPcs ?: 1000
-                            val hasUomConversion = uomRatio > 1
-                            val isDusMode = hasUomConversion && item.selectedUom == "DUS"
-
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        // Stepper
-                                        IconButton(
-                                            onClick = {
-                                                if (isDusMode) {
-                                                    if (item.qty > uomRatio) {
-                                                        viewModel.updateItemQty(index, item.qty - uomRatio)
-                                                    }
-                                                } else {
-                                                    if (item.qty > 500) {
-                                                        viewModel.updateItemQty(index, item.qty - 500)
-                                                    }
-                                                }
-                                            },
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.RemoveCircleOutline,
-                                                contentDescription = "Kurang",
-                                                tint = textSecondary
-                                            )
-                                        }
-
-                                        Text(
-                                            text = if (isDusMode) {
-                                                "${item.qty / uomRatio} Dus"
+                            if (hasUomConversion) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (isDusMode) ApexRedContainer else subCardBg,
+                                        modifier = Modifier.clickable {
+                                            if (isDusMode) {
+                                                viewModel.updateItemUom(index, "PCS")
                                             } else {
-                                                "${Formatters.formatNumber(item.qty)} pcs"
-                                            },
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = textPrimary,
-                                            modifier = Modifier.padding(horizontal = 6.dp)
-                                        )
-
-                                        IconButton(
-                                            onClick = {
-                                                if (isDusMode) {
-                                                    viewModel.updateItemQty(index, item.qty + uomRatio)
-                                                } else {
-                                                    viewModel.updateItemQty(index, item.qty + 500)
-                                                }
-                                            },
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.AddCircleOutline,
-                                                contentDescription = "Tambah",
-                                                tint = ApexRed
-                                            )
-                                        }
-
-                                        // UoM Toggle (hanya jika uomDusToPcs > 1)
-                                        if (hasUomConversion) {
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = if (isDusMode) ApexRedContainer else subCardBg,
-                                                modifier = Modifier.clickable {
-                                                    if (isDusMode) {
-                                                        viewModel.updateItemUom(index, "PCS")
-                                                    } else {
-                                                        viewModel.updateItemUom(index, "DUS")
-                                                        if (item.qty < uomRatio) {
-                                                            viewModel.updateItemQty(index, uomRatio)
-                                                        }
-                                                    }
-                                                }
-                                            ) {
-                                                Text(
-                                                    text = if (isDusMode) "Mode: Dus" else "Mode: Pcs",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (isDusMode) ApexRedDark else textSecondary,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                )
+                                                viewModel.updateItemUom(index, "DUS")
+                                                if (item.qty < uomRatio) viewModel.updateItemQty(index, uomRatio)
                                             }
                                         }
+                                    ) {
+                                        Text(
+                                            text = if (isDusMode) "Satuan: Dus" else "Satuan: Pcs",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isDusMode) ApexRedDark else textSecondary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                        )
                                     }
-
-                                    Text(
-                                        text = Formatters.formatRupiah(item.subtotal),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = textPrimary
-                                    )
+                                    if (isDusMode) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "${item.qty / uomRatio} Dus (1 Dus = ${Formatters.formatNumber(uomRatio)} Pcs)",
+                                            fontSize = 11.sp,
+                                            color = ApexRed
+                                        )
+                                    }
                                 }
+                            }
 
-                                // Real-time preview jika dalam mode Dus
-                                if (isDusMode) {
+                            /* =================================
+                               TOTAL PER PCS & SUBTOTAL
+                               ================================= */
+
+                            val lidHarga = lid?.value?.hargaSatuan ?: 0.0
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(StitchTertiaryContainer)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "= ${Formatters.formatNumber(item.qty)} Pcs (1 Dus = ${Formatters.formatNumber(uomRatio)} Pcs)",
+                                        text = if (lid != null) "Body ${Formatters.formatRupiah(item.hargaSatuan)} + Tutup ${Formatters.formatRupiah(lidHarga)}"
+                                        else "Harga ${Formatters.formatRupiah(item.hargaSatuan)} / pcs",
+                                        fontSize = 12.sp,
+                                        color = StitchTertiaryDark
+                                    )
+                                    Text(
+                                        text = "Subtotal ${Formatters.formatRupiah(item.subtotal + (lid?.value?.subtotal ?: 0.0))}",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = ApexRed,
-                                        modifier = Modifier.padding(start = 28.dp, top = 2.dp)
+                                        color = StitchTertiaryDark
                                     )
                                 }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("Total / pcs", fontSize = 10.sp, color = StitchTertiaryDark)
+                                    Text(
+                                        text = Formatters.formatRupiah(item.hargaSatuan + lidHarga),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = StitchTertiaryDark
+                                    )
+                                }
+                            }
                         }
                     }
+                }
+            }
+
+
+            item {
+                OutlinedButton(
+                    onClick = {
+                        productCategoryTab = 0
+                        pickerForBodyId = ""
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, ApexRed.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ApexRed)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Tambah Barang (pilih dari stok)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             }
 
@@ -3798,6 +3331,150 @@ fun CreateInvoiceScreen(
                         false
                 }
             )
+        }
+
+        /* =====================================================
+           PILIH BARANG DARI STOK (bottom sheet + cari)
+           ===================================================== */
+
+        if (pickerForBodyId != null) {
+            val forLid = !pickerForBodyId.isNullOrEmpty()
+            val closePicker = {
+                pickerForBodyId = null
+                productSearchQuery = ""
+            }
+            ModalBottomSheet(
+                onDismissRequest = closePicker,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = bgPage
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.92f)
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = if (forLid) "Pilih Tutup" else "Pilih Barang",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textPrimary
+                    )
+                    if (!forLid) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(subCardBg)
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf("BODY (CUP)", "TUTUP (CAP/LID)").forEachIndexed { idx, label ->
+                                val isSelected = productCategoryTab == idx
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isSelected) cardBg else Color.Transparent)
+                                        .clickable { productCategoryTab = idx }
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) ApexRed else textSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = productSearchQuery,
+                        onValueChange = { productSearchQuery = it },
+                        placeholder = stitchPlaceholder("Cari kode, nama, bahan, ukuran, warna…", textTertiary),
+                        leadingIcon = {
+                            Icon(Icons.Default.Search, contentDescription = null, tint = ApexRed, modifier = Modifier.size(20.dp))
+                        },
+                        trailingIcon = {
+                            if (productSearchQuery.isNotEmpty()) {
+                                IconButton(onClick = { productSearchQuery = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Hapus pencarian", tint = textSecondary)
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = stitchTextFieldStyle(textPrimary),
+                        colors = stitchTextFieldColors(textPrimary, cardBg)
+                    )
+                    Text(
+                        text = if (productSearchQuery.isBlank()) "${filteredCatalog.size} barang di stok · ketuk untuk menambahkan"
+                        else "${filteredCatalog.size} barang cocok untuk \"${productSearchQuery.trim()}\"",
+                        fontSize = 11.sp,
+                        color = textSecondary
+                    )
+                    if (filteredCatalog.isEmpty()) {
+                        Text(
+                            text = "Tidak ketemu. Coba ketik kode, bahan, atau ukuran saja.",
+                            fontSize = 12.sp,
+                            color = textSecondary,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp)
+                    ) {
+                        items(filteredCatalog, key = { it.kodeBarang }) { prod ->
+                            val (stokBg, stokFg, stokLabel) = when {
+                                prod.stockQty <= 0 -> Triple(ApexRedContainer, ApexRed, "Stok 0")
+                                prod.stockQty <= prod.reorderPoint -> Triple(Color(0xFFFEF3C7), Color(0xFF92400E), "Stok ${Formatters.formatNumber(prod.stockQty)} · menipis")
+                                else -> Triple(StitchTertiaryContainer, StitchTertiaryDark, "Stok ${Formatters.formatNumber(prod.stockQty)}")
+                            }
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val bodyId = pickerForBodyId
+                                        if (forLid && bodyId != null) viewModel.attachLid(bodyId, prod)
+                                        else viewModel.addItemFromProduct(prod)
+                                        closePicker()
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = cardBg),
+                                border = BorderStroke(1.dp, borderCol)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        InvoiceItemChip(prod.kodeBarang, subCardBg, textPrimary, mono = true)
+                                        InvoiceItemChip(stokLabel, stokBg, stokFg, bold = true)
+                                    }
+                                    Text(prod.namaBarang, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                                    Text(
+                                        text = (listOf(prod.material, prod.warna, prod.ukuran).filter { it.isNotBlank() && it != "-" } +
+                                            "${Formatters.formatRupiah(prod.hargaJual.takeIf { it > 0 } ?: prod.harga)}/pcs").joinToString(" · "),
+                                        fontSize = 12.sp,
+                                        color = textSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -4883,6 +4560,132 @@ fun ReorderHistoryDialog(
                     )
                 }
             }
+        }
+    }
+}
+
+/* =========================================================
+   KARTU BARANG INVOICE: CHIP & KOLOM BODY/TUTUP
+   ========================================================= */
+
+@Composable
+private fun InvoiceItemChip(
+    text: String,
+    bg: Color,
+    fg: Color,
+    mono: Boolean = false,
+    bold: Boolean = mono
+) {
+    Text(
+        text = text,
+        fontSize = 11.sp,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
+        fontFamily = if (mono) FontFamily.Monospace else null,
+        color = fg,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+    )
+}
+
+/** Satu kolom BODY atau TUTUP: stepper qty + harga per pcs, keduanya bisa diketik langsung. */
+@Composable
+private fun InvoiceItemPartBox(
+    label: String,
+    title: String,
+    subtitle: String,
+    qty: Int,
+    step: Int,
+    harga: Double,
+    onQtyChange: (Int) -> Unit,
+    onHargaChange: (Double) -> Unit,
+    borderCol: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    var qtyText by remember(qty) { mutableStateOf(qty.toString()) }
+    var hargaText by remember(harga) { mutableStateOf(harga.toLong().toString()) }
+    val fieldStyle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+    val cursor = androidx.compose.ui.graphics.SolidColor(textPrimary)
+    val numberKeyboard = androidx.compose.foundation.text.KeyboardOptions(
+        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+    )
+
+    Column(
+        modifier = modifier
+            .border(1.dp, borderCol, RoundedCornerShape(10.dp))
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp,
+                color = textSecondary,
+                modifier = Modifier.weight(1f)
+            )
+            actions()
+        }
+        Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, fontSize = 11.sp, color = textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(modifier = Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .border(1.dp, borderCol, RoundedCornerShape(8.dp)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { if (qty > step) onQtyChange(qty - step) }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Remove, contentDescription = "Kurangi $label", tint = textSecondary, modifier = Modifier.size(18.dp))
+            }
+            androidx.compose.foundation.text.BasicTextField(
+                value = qtyText,
+                onValueChange = { t ->
+                    val clean = t.filter { it.isDigit() }.take(9)
+                    qtyText = clean
+                    clean.toIntOrNull()?.let(onQtyChange)
+                },
+                singleLine = true,
+                keyboardOptions = numberKeyboard,
+                textStyle = fieldStyle.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                cursorBrush = cursor,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = { onQtyChange(qty + step) }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Add, contentDescription = "Tambah $label", tint = ApexRed, modifier = Modifier.size(18.dp))
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .border(1.dp, borderCol, RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Rp", fontSize = 12.sp, color = textSecondary)
+            Spacer(modifier = Modifier.width(4.dp))
+            androidx.compose.foundation.text.BasicTextField(
+                value = hargaText,
+                onValueChange = { t ->
+                    val clean = t.filter { it.isDigit() }.take(12)
+                    hargaText = clean
+                    clean.toDoubleOrNull()?.let(onHargaChange)
+                },
+                singleLine = true,
+                keyboardOptions = numberKeyboard,
+                textStyle = fieldStyle,
+                cursorBrush = cursor,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

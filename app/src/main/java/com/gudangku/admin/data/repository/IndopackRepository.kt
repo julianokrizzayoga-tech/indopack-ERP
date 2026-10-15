@@ -921,6 +921,8 @@ class IndopackRepository(private val db: AppDatabase) {
                 val defisitQty = (it.qty - Math.max(0, available)).coerceAtLeast(0)
                 val isDefisit = defisitQty > 0
                 availableStock[it.kodeBarang] = available - it.qty
+                // tutup tidak disablon & dibeli jadi, jadi tidak masuk antrean produksi
+                if (it.itemType.equals("TUTUP", ignoreCase = true)) continue
 
                 val taskId = "TASK-${System.currentTimeMillis()}-${(100..999).random()}-${it.no}"
                 val taskNumber = "PRD-${SimpleDateFormat("yyMMdd-HHmm", Locale.getDefault()).format(Date())}-${it.no}"
