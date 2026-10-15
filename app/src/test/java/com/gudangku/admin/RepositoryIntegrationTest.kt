@@ -177,6 +177,24 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun lastPurchasePricePerItemShowsPreviousPriceForTrend() {
+        fun po(id: String, tgl: String) = PurchaseOrderEntity(id = id, nomorPO = id, supplierId = "S1", tanggalPesan = tgl)
+        fun itm(po: String, kode: String, harga: Double) = PurchaseOrderItemEntity(id = "$po-$kode", poId = po, kodeBarang = kode, namaBarang = kode, qty = 1000, hargaSatuan = harga)
+        val hasil = com.gudangku.admin.data.repository.hargaTerakhirPerBarang(
+            listOf( // terbaru dulu
+                po("PO3", "2026-10-10") to listOf(itm("PO3", "CUP", 120.0)),
+                po("PO2", "2026-09-10") to listOf(itm("PO2", "CUP", 100.0), itm("PO2", "LID", 50.0)),
+                po("PO1", "2026-08-10") to listOf(itm("PO1", "CUP", 90.0))
+            )
+        )
+        val cup = hasil.single { it.kodeBarang == "CUP" }
+        assertEquals(120.0, cup.hargaTerakhir, 0.0)
+        assertEquals(100.0, cup.hargaSebelumnya!!, 0.0)
+        assertEquals("2026-10-10", cup.tanggal)
+        assertNull(hasil.single { it.kodeBarang == "LID" }.hargaSebelumnya)
+    }
+
+    @Test
     fun deficitQtyUsesStockBeforeTheSale() = runBlocking {
         // Stok 5000, pesan 7000 -> defisit 2000
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))

@@ -51,6 +51,7 @@ fun SupplierManagementDialog(
     var isAddingNew by remember { mutableStateOf(false) }
     var editingSupplier by remember { mutableStateOf<SupplierEntity?>(null) }
     var supplierToDelete by remember { mutableStateOf<SupplierEntity?>(null) }
+    var detailSupplier by remember { mutableStateOf<SupplierEntity?>(null) }
 
     var inputNama by remember { mutableStateOf("") }
     var inputKontak by remember { mutableStateOf("") }
@@ -385,7 +386,9 @@ fun SupplierManagementDialog(
                                     shape = RoundedCornerShape(10.dp),
                                     color = surfaceLow,
                                     border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { detailSupplier = sup }
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -449,6 +452,10 @@ fun SupplierManagementDialog(
                 }
             }
         }
+    }
+
+    detailSupplier?.let { sup ->
+        VendorDetailDialog(supplier = sup, repository = repository, onDismiss = { detailSupplier = null })
     }
 
     // Dialog Konfirmasi Hapus

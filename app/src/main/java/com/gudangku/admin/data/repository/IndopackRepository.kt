@@ -58,6 +58,37 @@ data class DashboardMetrics(
 
 const val KATEGORI_TRANSFER_INTERNAL = "Transfer Internal"
 
+data class HargaBarangVendor(
+    val kodeBarang: String,
+    val namaBarang: String,
+    val hargaTerakhir: Double,
+    val tanggal: String,
+    val hargaSebelumnya: Double?
+)
+
+data class VendorSummary(
+    val pos: List<PurchaseOrderEntity>,
+    val hargaTerakhir: List<HargaBarangVendor>,
+    val totalPembelian: Double,
+    val utangBelumLunas: Double
+)
+
+/** [posTerbaruDulu] urut dari PO terbaru; per barang ambil harga PO terbaru dan PO sebelumnya (untuk naik/turun). */
+fun hargaTerakhirPerBarang(posTerbaruDulu: List<Pair<PurchaseOrderEntity, List<PurchaseOrderItemEntity>>>): List<HargaBarangVendor> {
+    val hasil = linkedMapOf<String, HargaBarangVendor>()
+    for ((po, items) in posTerbaruDulu) {
+        for (item in items) {
+            val ada = hasil[item.kodeBarang]
+            if (ada == null) {
+                hasil[item.kodeBarang] = HargaBarangVendor(item.kodeBarang, item.namaBarang, item.hargaSatuan, po.tanggalPesan, null)
+            } else if (ada.hargaSebelumnya == null) {
+                hasil[item.kodeBarang] = ada.copy(hargaSebelumnya = item.hargaSatuan)
+            }
+        }
+    }
+    return hasil.values.toList()
+}
+
 /** Pembayaran invoice maksimal 3 kali: DP, cicilan, pelunasan. */
 const val MAKS_PEMBAYARAN_INVOICE = 3
 
@@ -2136,6 +2167,21 @@ class IndopackRepository(private val db: AppDatabase) {
     }
 
     fun getAllPurchaseOrdersFlow(): Flow<List<PurchaseOrderEntity>> = purchaseOrderDao.getAllPurchaseOrdersFlow()
+
+    /** Detail vendor ala Odoo: riwayat PO, harga beli terakhir per barang, total pembelian, utang belum lunas. */
+    suspend fun getVendorSummary(supplier: SupplierEntity): VendorSummary = withContext(Dispatchers.IO) {
+        val pos = purchaseOrderDao.getPOsBySupplier(supplier.id)
+        val aktif = pos.filterNot { it.status.equals("Batal", ignoreCase = true) }
+        val utang = hutangPiutangDao.getActiveHutang()
+            .filter { it.pihak.equals(supplier.nama, ignoreCase = true) }
+            .sumOf { (it.nominal - cashflowTransactionDao.getPaidForHutangPiutang(it.id)).coerceAtLeast(0.0) }
+        VendorSummary(
+            pos = pos,
+            hargaTerakhir = hargaTerakhirPerBarang(aktif.map { it to purchaseOrderDao.getPOItems(it.id) }),
+            totalPembelian = aktif.sumOf { it.totalHarga },
+            utangBelumLunas = utang
+        )
+    }
     suspend fun getPOById(id: String): PurchaseOrderEntity? = purchaseOrderDao.getPOById(id)
     suspend fun getPOItems(poId: String): List<PurchaseOrderItemEntity> = purchaseOrderDao.getPOItems(poId)
 
