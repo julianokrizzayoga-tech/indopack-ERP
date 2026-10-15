@@ -399,16 +399,32 @@ fun OrderDetailScreen(
                                                 Toast.makeText(context, "Pesanan dikonfirmasi.", Toast.LENGTH_SHORT).show()
                                             }
                                         },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Konfirmasi Pesanan") }
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                        modifier = Modifier.weight(1f).height(36.dp)
+                                    ) {
+                                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Konfirmasi Pesanan", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    }
                                     OutlinedButton(
                                         onClick = {
                                             viewModel.deleteDraft(inv.id) {
                                                 Toast.makeText(context, "Draft dihapus.", Toast.LENGTH_SHORT).show()
                                                 navController.popBackStack()
                                             }
-                                        }
-                                    ) { Text("Hapus Draft") }
+                                        },
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ApexRed),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, ApexRed.copy(alpha = 0.7f)),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                        modifier = Modifier.weight(1f).height(36.dp)
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = null, tint = ApexRed, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Hapus Draft", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ApexRed)
+                                    }
                                 }
                             }
                         }
@@ -417,18 +433,36 @@ fun OrderDetailScreen(
                             var rekening by remember { mutableStateOf("BCA") }
                             AlertDialog(
                                 onDismissRequest = { showConfirmDraftDialog = false },
-                                title = { Text("Konfirmasi pesanan", fontWeight = FontWeight.Bold) },
+                                title = { Text("Konfirmasi Pesanan #${inv.nomorInvoice}?", fontWeight = FontWeight.Bold, color = textPrimary) },
                                 text = {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Text("Pesanan ini punya DP ${Formatters.formatRupiah(inv.downPayment)}.", fontSize = 13.sp)
+                                        Text("Pesanan ini punya DP ${Formatters.formatRupiah(inv.downPayment)}.", fontSize = 13.sp, color = textSecondary)
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Checkbox(checked = dpDiterima, onCheckedChange = { dpDiterima = it })
-                                            Text("DP sudah diterima", fontSize = 13.sp)
+                                            Checkbox(
+                                                checked = dpDiterima,
+                                                onCheckedChange = { dpDiterima = it },
+                                                colors = CheckboxDefaults.colors(checkedColor = ApexRed)
+                                            )
+                                            Text("DP sudah diterima", fontSize = 13.sp, color = textPrimary)
                                         }
                                         if (dpDiterima) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 com.gudangku.admin.ui.screens.cashflow.REKENING_LIST.forEach { rek ->
-                                                    FilterChip(selected = rekening == rek, onClick = { rekening = rek }, label = { Text(rek, fontSize = 11.sp) })
+                                                    val isSel = rekening == rek
+                                                    Surface(
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        color = if (isSel) ApexRed else cardBg,
+                                                        border = if (isSel) null else androidx.compose.foundation.BorderStroke(1.dp, borderCol),
+                                                        modifier = Modifier.clickable { rekening = rek }
+                                                    ) {
+                                                        Text(
+                                                            rek,
+                                                            fontSize = 12.sp,
+                                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                                            color = if (isSel) Color.White else textPrimary,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         } else {
@@ -437,14 +471,17 @@ fun OrderDetailScreen(
                                     }
                                 },
                                 confirmButton = {
-                                    Button(onClick = {
-                                        showConfirmDraftDialog = false
-                                        viewModel.confirmDraft(inv.id, dpDiterima, rekening) {
-                                            Toast.makeText(context, "Pesanan dikonfirmasi.", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }) { Text("Konfirmasi") }
+                                    Button(
+                                        onClick = {
+                                            showConfirmDraftDialog = false
+                                            viewModel.confirmDraft(inv.id, dpDiterima, rekening) {
+                                                Toast.makeText(context, "Pesanan dikonfirmasi.", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
+                                    ) { Text("Ya, Konfirmasi", color = Color.White) }
                                 },
-                                dismissButton = { TextButton(onClick = { showConfirmDraftDialog = false }) { Text("Kembali") } }
+                                dismissButton = { OutlinedButton(onClick = { showConfirmDraftDialog = false }) { Text("Kembali") } }
                             )
                         }
                     }

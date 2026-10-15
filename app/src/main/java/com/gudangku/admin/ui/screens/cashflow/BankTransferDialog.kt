@@ -420,7 +420,21 @@ fun BankTransferDialog(
                         Text("Pindah dari $selectedBank ke", fontSize = 11.sp, color = textSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             REKENING_LIST.filter { it != selectedBank }.forEach { rek ->
-                                FilterChip(selected = tujuanRekening == rek, onClick = { tujuanRekening = rek }, label = { Text(rek, fontSize = 11.sp) })
+                                val isSel = tujuanRekening == rek
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = if (isSel) ApexRed else subCardBg,
+                                    border = if (isSel) null else androidx.compose.foundation.BorderStroke(1.dp, borderCol),
+                                    modifier = Modifier.clickable { tujuanRekening = rek }
+                                ) {
+                                    Text(
+                                        text = rek,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSel) Color.White else textPrimary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                         Text("Saldo per rekening berubah, total kas dan laba tidak.", fontSize = 11.sp, color = textSecondary)
