@@ -53,7 +53,7 @@ object PdfService {
 
         val tpl = InvoiceTemplateSettings.load(context, profile)
         var y = drawHeader(canvas, context, details.invoice, tpl)
-        y = drawCustomerBlock(canvas, details.customer, y)
+        y = drawCustomerBlock(canvas, details.customer, y, details.invoice.alamatTujuan(details.customer))
         y = drawItemTable(canvas, details.items, y)
         y = drawSummaryBlock(canvas, details, tpl, y)
         drawNotesAndSignature(canvas, tpl, y, details.invoice.catatan)
@@ -121,7 +121,7 @@ object PdfService {
         return y + 16f
     }
 
-    private fun drawCustomerBlock(canvas: Canvas, customer: CustomerEntity?, startY: Float): Float {
+    private fun drawCustomerBlock(canvas: Canvas, customer: CustomerEntity?, startY: Float, alamatTujuan: String?): Float {
         var y = startY
         val namaLengkap = if (customer == null) {
             "Pelanggan Umum"
@@ -135,7 +135,7 @@ object PdfService {
         canvas.drawText(namaLengkap, MARGIN_LEFT + 42f, y, paintBold)
         y += 12f
 
-        val alamat = customer?.alamat ?: "-"
+        val alamat = alamatTujuan ?: "-"
         wrapText(alamat, 85).forEach { line ->
             canvas.drawText(line, MARGIN_LEFT + 15f, y, paintSmall)
             y += 10f
@@ -469,7 +469,7 @@ object PdfService {
             nomorInvoiceRef = invoice.nomorInvoice,
             namaPelanggan = customer?.namaCustomer ?: "Pelanggan Umum",
             namaBisnisPelanggan = customer?.namaBisnis,
-            alamatPelanggan = customer?.alamat ?: "-",
+            alamatPelanggan = invoice.alamatTujuan(customer) ?: "-",
             items = resultItems,
             catatan = catatanStr,
             kurirSudahDiisi = kurirSudahDiisi,

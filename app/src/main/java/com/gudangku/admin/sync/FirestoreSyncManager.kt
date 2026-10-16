@@ -131,6 +131,7 @@ object FirestoreSyncManager {
                                 statusApproval = data["statusApproval"] as? String ?: "Disetujui",
                                 alasanPenolakan = data["alasanPenolakan"] as? String,
                                 desainPath = data["desainPath"] as? String,
+                                alamatKirim = data["alamatKirim"] as? String,
                                 createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                             )
                             database.invoiceDao().insertInvoice(entity.withPaymentFieldsFrom(data, database.invoiceDao().getInvoiceById(entity.id)))
@@ -294,6 +295,7 @@ object FirestoreSyncManager {
                                 phone = data["phone"] as? String,
                                 alamat = data["alamat"] as? String ?: "",
                                 lokasi = data["lokasi"] as? String,
+                                alamatLain = data["alamatLain"] as? String,
                                 createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                             )
                             database.customerDao().insertCustomer(entity)
@@ -588,6 +590,7 @@ object FirestoreSyncManager {
                 "deliveryReceivedDate" to invoice.deliveryReceivedDate,
                 "dueDate" to invoice.dueDate,
                 "isCreditLocked" to invoice.isCreditLocked,
+                "alamatKirim" to invoice.alamatKirim,
                 "createdAt" to invoice.createdAt
             )
             firestore.collection("invoices").document(invoice.id)
@@ -714,6 +717,7 @@ object FirestoreSyncManager {
                 "phone" to customer.phone,
                 "alamat" to customer.alamat,
                 "lokasi" to customer.lokasi,
+                "alamatLain" to customer.alamatLain,
                 "createdAt" to customer.createdAt
             )
             firestore.collection("customers").document(customer.id)
@@ -1018,6 +1022,7 @@ object FirestoreSyncManager {
                         phone = data["phone"] as? String,
                         alamat = data["alamat"] as? String ?: "",
                         lokasi = data["lokasi"] as? String,
+                        alamatLain = data["alamatLain"] as? String,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
                     database.customerDao().insertCustomer(entity)
@@ -1050,6 +1055,7 @@ object FirestoreSyncManager {
                         statusApproval = data["statusApproval"] as? String ?: "Disetujui",
                         alasanPenolakan = data["alasanPenolakan"] as? String,
                         desainPath = data["desainPath"] as? String,
+                        alamatKirim = data["alamatKirim"] as? String,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
                     database.invoiceDao().insertInvoice(entity.withPaymentFieldsFrom(data, database.invoiceDao().getInvoiceById(entity.id)))

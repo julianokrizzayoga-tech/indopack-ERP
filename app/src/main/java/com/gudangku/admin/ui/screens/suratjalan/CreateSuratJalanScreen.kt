@@ -1,5 +1,6 @@
 package com.gudangku.admin.ui.screens.suratjalan
 
+import com.gudangku.admin.data.local.entities.alamatTujuan
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -271,7 +272,7 @@ fun CreateSuratJalanScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = d.customer?.alamat ?: "-",
+                                        text = d.invoice.alamatTujuan(d.customer) ?: "-",
                                         style = MaterialTheme.typography.bodySmall.copy(color = SjLight.TextSecondary),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis

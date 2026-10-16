@@ -195,6 +195,20 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun extraDeliveryAddressIsSavedOnceAndUsedByTheOrder() = runBlocking {
+        db.customerDao().insertCustomer(CustomerEntity(id = "C2", namaCustomer = "Toko B", alamat = "Jl. Utama 1"))
+        repo.addCustomerAddress("C2", "  Gudang Cabang, Jl. Dua 2 ")
+        repo.addCustomerAddress("C2", "Gudang Cabang, Jl. Dua 2") // duplikat diabaikan
+        repo.addCustomerAddress("C2", "Jl. Utama 1") // sama dengan alamat utama
+        val cust = db.customerDao().getCustomerById("C2")!!
+        assertEquals(listOf("Jl. Utama 1", "Gudang Cabang, Jl. Dua 2"), cust.semuaAlamat())
+
+        val inv = invoice("I1").copy(customerId = "C2", alamatKirim = "Gudang Cabang, Jl. Dua 2")
+        assertEquals("Gudang Cabang, Jl. Dua 2", inv.alamatTujuan(cust))
+        assertEquals("Jl. Utama 1", inv.copy(alamatKirim = null).alamatTujuan(cust))
+    }
+
+    @Test
     fun deficitQtyUsesStockBeforeTheSale() = runBlocking {
         // Stok 5000, pesan 7000 -> defisit 2000
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))

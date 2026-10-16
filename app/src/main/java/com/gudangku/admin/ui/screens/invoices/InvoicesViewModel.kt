@@ -145,6 +145,22 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
 
     private var dpManual = false
 
+    // Alamat kirim pesanan ini; null = alamat utama customer
+    private val _alamatKirim = MutableStateFlow<String?>(null)
+    val alamatKirim: StateFlow<String?> = _alamatKirim.asStateFlow()
+
+    fun setAlamatKirim(alamat: String?) {
+        _alamatKirim.value = alamat
+    }
+
+    fun addAlamatKirimBaru(alamat: String) {
+        val cust = _selectedCustomer.value ?: return
+        viewModelScope.launch {
+            repository.addCustomerAddress(cust.id, alamat)?.let { _selectedCustomer.value = it }
+            _alamatKirim.value = alamat.trim()
+        }
+    }
+
     // Catatan yang dicetak di invoice ini: default semua catatan Pengaturan tercentang + catatan khusus
     private val _catatanTerpilih = MutableStateFlow<List<String>>(emptyList())
     val catatanTerpilih: StateFlow<List<String>> = _catatanTerpilih.asStateFlow()
@@ -191,6 +207,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
             _buktiDpUri.value = null
             _deadlineTanggal.value = defaultDeadline()
             dpManual = false
+            _alamatKirim.value = null
             _catatanTerpilih.value = com.gudangku.admin.utils.InvoiceTemplateSettings.load(getApplication()).noteList
             _catatanKhusus.value = ""
             _desainPath.value = null
@@ -212,6 +229,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
 
     fun selectCustomer(customer: CustomerEntity) {
         _selectedCustomer.value = customer
+        _alamatKirim.value = null
         loadCustomerHistory(customer.id)
         applyLastPaymentTerms(customer.id)
     }
@@ -582,6 +600,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
                         .filter { it.isNotEmpty() }
                         .joinToString("\n"),
                     desainPath = _desainPath.value,
+                    alamatKirim = _alamatKirim.value?.takeIf { it != cust.alamat.trim() },
                     paymentTerms = _paymentTerms.value,
                     remainingAmount = remaining,
                     isCreditLocked = _isCustomerCreditLocked.value

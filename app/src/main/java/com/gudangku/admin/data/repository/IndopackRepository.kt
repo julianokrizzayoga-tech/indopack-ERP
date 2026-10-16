@@ -685,6 +685,17 @@ class IndopackRepository(private val db: AppDatabase) {
         customerSpecialPriceDao.getSpecialPrice(customerId, kodeBarang)?.hargaKhusus
     }
 
+    /** Simpan alamat kirim baru ke customer (dipakai lagi di pesanan berikutnya). */
+    suspend fun addCustomerAddress(customerId: String, alamat: String): CustomerEntity? = withContext(Dispatchers.IO) {
+        val cust = customerDao.getCustomerById(customerId) ?: return@withContext null
+        val bersih = alamat.trim()
+        if (bersih.isEmpty() || bersih in cust.semuaAlamat()) return@withContext cust
+        val updated = cust.copy(alamatLain = (cust.alamatLain.orEmpty().lines() + bersih).filter { it.isNotBlank() }.joinToString("\n"))
+        customerDao.insertCustomer(updated)
+        try { com.gudangku.admin.sync.FirestoreSyncManager.syncCustomer(updated) } catch (_: Exception) {}
+        updated
+    }
+
     suspend fun saveCustomerSpecialPrice(customerId: String, kodeBarang: String, harga: Double) = withContext(Dispatchers.IO) {
         val entity = CustomerSpecialPriceEntity(
             id = "SP-$customerId-$kodeBarang",

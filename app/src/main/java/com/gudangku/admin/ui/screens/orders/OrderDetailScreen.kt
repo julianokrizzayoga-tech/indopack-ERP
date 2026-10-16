@@ -1,5 +1,6 @@
 package com.gudangku.admin.ui.screens.orders
 
+import com.gudangku.admin.data.local.entities.alamatTujuan
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -336,7 +337,7 @@ fun OrderDetailScreen(
                                     Icon(Icons.Default.Place, contentDescription = null, tint = textTertiary, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "${cust?.alamat ?: "-"}, ${cust?.lokasi ?: ""}",
+                                        text = "${inv.alamatTujuan(cust) ?: "-"}, ${cust?.lokasi ?: ""}",
                                         fontSize = 11.sp,
                                         color = textSecondary
                                     )

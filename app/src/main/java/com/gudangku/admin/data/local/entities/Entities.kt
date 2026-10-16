@@ -159,8 +159,13 @@ data class CustomerEntity(
     val phone: String? = null,
     val alamat: String = "",
     val lokasi: String? = null,
+    val alamatLain: String? = null, // alamat kirim tambahan, satu per baris
     val createdAt: Long = System.currentTimeMillis()
 )
+
+/** Alamat utama + alamat tambahan, tanpa duplikat. */
+fun CustomerEntity.semuaAlamat(): List<String> =
+    (listOf(alamat) + alamatLain.orEmpty().lines()).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
 @Entity(
     tableName = "customer_special_prices",
@@ -214,8 +219,13 @@ data class InvoiceEntity(
     val deliveryReceivedDate: Long? = null,
     val dueDate: Long? = null,
     val isCreditLocked: Boolean = false,
+    val alamatKirim: String? = null, // null = alamat utama customer
     val createdAt: Long = System.currentTimeMillis()
 )
+
+/** Alamat tujuan pesanan: alamat kirim yang dipilih, kalau kosong alamat utama customer. */
+fun InvoiceEntity.alamatTujuan(customer: CustomerEntity?): String? =
+    alamatKirim?.takeIf { it.isNotBlank() } ?: customer?.alamat?.takeIf { it.isNotBlank() }
 
 @Entity(
     tableName = "invoice_items",

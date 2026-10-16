@@ -74,4 +74,10 @@ class MigrationTest {
         helper.createDatabase("mig21.db", 20).close()
         helper.runMigrationsAndValidate("mig21.db", 21, true, AppDatabase.MIGRATION_20_21)
     }
+
+    @Test
+    fun migrate21To22AddsAddressColumns() {
+        helper.createDatabase("mig22.db", 21).close()
+        helper.runMigrationsAndValidate("mig22.db", 22, true, AppDatabase.MIGRATION_21_22)
+    }
 }

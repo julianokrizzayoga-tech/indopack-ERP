@@ -1,5 +1,6 @@
 package com.gudangku.admin.ui.screens.suratjalan
 
+import com.gudangku.admin.data.local.entities.alamatTujuan
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -466,7 +467,7 @@ fun StitchSuratJalanCard(
         ?: invDetails?.customer?.namaCustomer?.takeIf { it.isNotBlank() }
         ?: "Customer Umum"
     val customerPhone = invDetails?.customer?.phone?.takeIf { it.isNotBlank() }
-    val alamatTujuan = invDetails?.customer?.alamat?.takeIf { it.isNotBlank() }
+    val alamatTujuan = invDetails?.let { it.invoice.alamatTujuan(it.customer) }
         ?: "Ambil di gudang / Lokasi toko"
     
     // Tampilkan HANYA 1 nomor faktur/SJ agar ringkas dan tidak memakan tempat

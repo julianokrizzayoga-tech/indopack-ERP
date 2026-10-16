@@ -1,5 +1,6 @@
 package com.gudangku.admin.ui.screens.invoices
 
+import com.gudangku.admin.data.local.entities.semuaAlamat
 import android.app.DatePickerDialog
 import android.content.Context
 import android.content.SharedPreferences
@@ -307,6 +308,14 @@ fun CreateInvoiceScreen(
 
     val catatanKhusus by
     viewModel.catatanKhusus.collectAsState()
+
+    val alamatKirim by
+    viewModel.alamatKirim.collectAsState()
+
+    var showAlamatBaru by
+    remember {
+        mutableStateOf(false)
+    }
 
     val semuaCatatan =
         remember { com.gudangku.admin.utils.InvoiceTemplateSettings.load(context).noteList }
@@ -1393,12 +1402,35 @@ fun CreateInvoiceScreen(
                                 Text(
 
                                     text =
-                                        "${selectedCustomer!!.alamat}, ${selectedCustomer!!.lokasi ?: ""}",
+                                        "${alamatKirim ?: selectedCustomer!!.alamat}, ${selectedCustomer!!.lokasi ?: ""}",
 
                                     fontSize = 11.sp,
 
                                     color =
                                         textSecondary
+                                )
+                            }
+
+                            // Alamat kirim: utama / tambahan / baru (tersimpan ke customer)
+                            val daftarAlamat = selectedCustomer!!.semuaAlamat()
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("Alamat kirim", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textTertiary)
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                daftarAlamat.forEachIndexed { i, alamat ->
+                                    val dipilih = (alamatKirim ?: selectedCustomer!!.alamat.trim()) == alamat
+                                    FilterChip(
+                                        selected = dipilih,
+                                        onClick = { viewModel.setAlamatKirim(if (i == 0) null else alamat) },
+                                        label = { Text(alamat.take(28) + if (alamat.length > 28) "…" else "", fontSize = 11.sp) },
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ApexRed, selectedLabelColor = Color.White)
+                                    )
+                                }
+                                AssistChip(
+                                    onClick = { showAlamatBaru = true },
+                                    label = { Text("+ Alamat baru", fontSize = 11.sp, color = ApexRed) }
                                 )
                             }
                         }
@@ -3440,6 +3472,39 @@ fun CreateInvoiceScreen(
                     showReorderDialog =
                         false
                 }
+            )
+        }
+
+        if (showAlamatBaru) {
+            var alamatBaru by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { showAlamatBaru = false },
+                title = { Text("Alamat Kirim Baru", fontWeight = FontWeight.Bold, color = textPrimary) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = alamatBaru,
+                            onValueChange = { alamatBaru = it },
+                            label = stitchLabel("Alamat lengkap", textPrimary),
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = stitchTextFieldStyle(textPrimary),
+                            colors = stitchTextFieldColors(textPrimary)
+                        )
+                        Text("Disimpan ke data customer untuk pesanan berikutnya.", fontSize = 11.sp, color = textSecondary)
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.addAlamatKirimBaru(alamatBaru)
+                            showAlamatBaru = false
+                        },
+                        enabled = alamatBaru.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
+                    ) { Text("Simpan & Pakai", color = Color.White) }
+                },
+                dismissButton = { OutlinedButton(onClick = { showAlamatBaru = false }) { Text("Batal") } }
             )
         }
 
