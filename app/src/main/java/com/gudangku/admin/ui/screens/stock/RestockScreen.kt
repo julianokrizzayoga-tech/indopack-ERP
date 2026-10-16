@@ -382,7 +382,7 @@ fun RestockScreen(
                                     // Integrasi Finansial Otomatis (Cashflow / Hutang Supplier)
                                     viewModel.recordRestockFinancials(
                                         paymentType = paymentMethodType,
-                                        totalNominal = totalAssetValuation + ongkirPabrik,
+                                        totalNominal = totalAssetValuation,
                                         tanggal = tanggalMasuk,
                                         supplierName = supplierName.trim(),
                                         noReferensi = noReferensi.trim(),
@@ -391,14 +391,17 @@ fun RestockScreen(
                                         poId = selectedPoId
                                     )
 
+                                    // Ongkir pabrik dibayar ke ekspedisi (bukan ke supplier): kas keluar terpisah
+                                    viewModel.catatOngkirPembelian(ongkirPabrik, tanggalMasuk, noReferensi.trim(), sumberDanaKas)
+
                                     // Jika ditarik dari PO, update status PO menjadi Diterima
                                     if (!selectedPoId.isNullOrBlank()) {
                                         viewModel.receivePO(selectedPoId!!, ongkir = ongkirPabrik, onSuccess = {}, onError = {})
                                     }
 
                                     val finMsg = when (paymentMethodType) {
-                                        "TUNAI" -> " • Kas Keluar ${Formatters.formatRupiah(totalAssetValuation + ongkirPabrik)} dicatat di Cashflow ($sumberDanaKas)"
-                                        "TEMPO" -> " • Hutang ${Formatters.formatRupiah(totalAssetValuation + ongkirPabrik)} dicatat ke Hutang Supplier (Tempo $tempoDays hr)"
+                                        "TUNAI" -> " • Kas Keluar ${Formatters.formatRupiah(totalAssetValuation)} dicatat di Cashflow ($sumberDanaKas)"
+                                        "TEMPO" -> " • Hutang ${Formatters.formatRupiah(totalAssetValuation)} dicatat ke Hutang Supplier (Tempo $tempoDays hr)"
                                         else -> ""
                                     }
                                     Toast.makeText(context, "Restock $count jenis barang (${Formatters.formatNumber(totalEffectiveQty.toInt())} Pcs) Berhasil Dicatat$finMsg!", Toast.LENGTH_LONG).show()
@@ -1507,7 +1510,7 @@ fun RestockScreen(
                             supportingText = {
                                 val ongkir = Formatters.parseInputRibuan(ongkirPabrikStr)
                                 if (ongkir > 0 && totalEffectiveQty > 0) {
-                                    Text("Masuk ke modal: +${Formatters.formatRupiah(ongkir / totalEffectiveQty)}/pcs")
+                                    Text("Dibayar ke ekspedisi dari rekening $sumberDanaKas • modal +${Formatters.formatRupiah(ongkir / totalEffectiveQty)}/pcs")
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),

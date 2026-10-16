@@ -44,7 +44,8 @@ fun ReturBarangDialog(
         alasan: String,
         invoiceIdAsal: String?,
         status: String,
-        kurangiTagihan: Boolean
+        kurangiTagihan: Boolean,
+        bisaDijual: Boolean
     ) -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.red < 0.5f
@@ -80,6 +81,7 @@ fun ReturBarangDialog(
     var selectedInvoiceId by remember { mutableStateOf<String?>(null) }
     var selectedStatus by remember { mutableStateOf("Selesai") } // Diproses, Selesai
     var kurangiTagihan by remember { mutableStateOf(true) }
+    var bisaDijual by remember { mutableStateOf(false) }
 
     var productDropdownExpanded by remember { mutableStateOf(false) }
     var reasonDropdownExpanded by remember { mutableStateOf(false) }
@@ -399,6 +401,23 @@ fun ReturBarangDialog(
                     }
                 }
 
+                // 4b. Kondisi barang retur: cup sablon berlogo customer tidak bisa dijual lagi -> Scrap
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { bisaDijual = !bisaDijual }
+                ) {
+                    Checkbox(
+                        checked = bisaDijual,
+                        onCheckedChange = { bisaDijual = it },
+                        colors = CheckboxDefaults.colors(checkedColor = ApexRed)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Column {
+                        Text("Barang masih bisa dijual lagi", fontSize = 11.sp, color = textPrimary)
+                        Text("Kosongkan kalau rusak / sudah berlogo customer: dicatat Scrap (kerugian), tidak masuk stok", fontSize = 10.sp, color = textTertiary)
+                    }
+                }
+
                 // 5. Status Retur (Diproses vs Selesai)
                 Column {
                     Text("STATUS RETUR", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = textTertiary)
@@ -536,7 +555,8 @@ fun ReturBarangDialog(
                                 finalReason,
                                 selectedInvoiceId,
                                 selectedStatus,
-                                kurangiTagihan
+                                kurangiTagihan,
+                                bisaDijual
                             )
                         },
                         modifier = Modifier.weight(1.5f),

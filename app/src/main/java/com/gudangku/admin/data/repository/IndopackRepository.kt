@@ -118,6 +118,21 @@ fun dihitungDiLaba(kategori: String) = kategori != KATEGORI_TRANSFER_INTERNAL &&
 /** Kategori kas keluar untuk ongkir kirim per pesanan (ditautkan lewat nomor invoice). */
 const val KATEGORI_ONGKIR_KIRIM = "Ongkir Pengiriman"
 
+/** Utang ke customer yang bisa dipotong ke pesanan berikutnya: kredit retur, kelebihan bayar, DP pesanan yang ditolak. */
+val PREFIX_KREDIT_CUSTOMER = listOf("HTG-RETUR-", "HTG-LEBIH-", "HTG-REFUND-")
+
+/**
+ * Kerugian persediaan ala akun Stock Loss Odoo: scrap & reject = rugi; selisih opname kurang = rugi, lebih = untung.
+ * Selisih opname dibaca dari referensi "Stok Opname Gudang (Selisih: n)".
+ */
+fun kerugianPersediaan(movements: List<StockMovementEntity>): Double = movements.sumOf { m ->
+    when (m.tipe) {
+        "SCRAP", "REJECT" -> m.qty * m.hargaSatuan
+        "OPNAME" -> -(Regex("""Selisih: (-?\d+)""").find(m.referensi)?.groupValues?.get(1)?.toIntOrNull() ?: 0) * m.hargaSatuan
+        else -> 0.0
+    }
+}
+
 /** Pembayaran non-tunai: kredit retur customer dipotong ke tagihan (tidak ada uang masuk/keluar). */
 const val METODE_KREDIT_RETUR = "Kredit Retur"
 
@@ -628,6 +643,13 @@ class IndopackRepository(private val db: AppDatabase) {
             if (selisih == 0) return@withTransaction
 
             productDao.updateStock(kodeBarang, stokFisik)
+            // Batch FIFO ikut disesuaikan (ala Inventory Adjustment Odoo): kurang -> keluar FIFO, lebih -> batch baru
+            val nilaiPerPcs = if (selisih < 0) {
+                consumeStockFifo(kodeBarang, -selisih)
+            } else {
+                recordIncomingStockBatch(kodeBarang, selisih, prod.hargaBeli, "OPNAME")
+                prod.hargaBeli
+            }
 
             val movement = StockMovementEntity(
                 tanggal = Formatters.getCurrentDateTimeStr(),
@@ -637,7 +659,7 @@ class IndopackRepository(private val db: AppDatabase) {
                 referensi = "Stok Opname Gudang (Selisih: $selisih)",
                 saldoSetelah = stokFisik,
                 catatan = catatan ?: "Penyesuaian stok sistem ke fisik",
-                hargaSatuan = prod.hargaBeli
+                hargaSatuan = nilaiPerPcs
             )
             stockMovementDao.insertMovement(movement)
 
@@ -992,7 +1014,8 @@ class IndopackRepository(private val db: AppDatabase) {
                     }
                 }
             } else {
-                // Jika Menunggu Persetujuan: Simpan Payment DP (agar bukti ada), tapi TIDAK buat Cashflow transaksi!
+                // Menunggu ACC: uang DP sudah nyata di rekening -> tetap masuk kas (ACC hanya menahan stok & produksi).
+                // Kalau nanti ditolak, DP ini jadi kredit customer (refund / potong ke pesanan lain).
                 if (invoice.downPayment > 0 && catatKeCashflow) {
                     val payment = PaymentEntity(
                         id = "PAY-${invoice.id}-DP",
@@ -1004,6 +1027,22 @@ class IndopackRepository(private val db: AppDatabase) {
                         buktiPath = buktiDpPath
                     )
                     paymentDao.insertPayment(payment)
+                    cashflowTransactionDao.insertTransaction(
+                        CashflowTransactionEntity(
+                            id = "CSH-${System.currentTimeMillis()}-${(100..999).random()}",
+                            tanggal = invoice.tanggal,
+                            nominal = invoice.downPayment,
+                            kategori = "Penjualan",
+                            tipe = "MASUK",
+                            metodePembayaran = if (rekeningSumber.contains("Tunai", ignoreCase = true)) "Kas Tunai" else "Transfer Bank",
+                            sumberDana = rekeningSumber,
+                            keterangan = "DP Invoice ${invoice.nomorInvoice} (menunggu ACC)",
+                            buktiPath = buktiDpPath,
+                            invoiceId = invoice.id,
+                            statusApproval = "Disetujui",
+                            referensiTransaksi = invoice.nomorInvoice
+                        )
+                    )
                 }
             }
 
@@ -1271,6 +1310,7 @@ class IndopackRepository(private val db: AppDatabase) {
     ) = withContext(Dispatchers.IO) {
         var savedPayment: PaymentEntity? = null
         var savedCashflow: CashflowTransactionEntity? = null
+        var kreditLebihId: String? = null
         db.withTransaction {
             val inv = invoiceDao.getInvoiceById(invoiceId)
                 ?: throw IllegalArgumentException("Invoice tidak ditemukan!")
@@ -1295,17 +1335,32 @@ class IndopackRepository(private val db: AppDatabase) {
                 throw IllegalStateException("Pembayaran ke-${MAKS_PEMBAYARAN_INVOICE} harus melunasi sisa ${Formatters.formatRupiah(sisa)}.")
             }
 
+            // Kelebihan bayar tidak hilang: yang dipakai hanya sebesar sisa, sisanya jadi kredit customer (ala Odoo outstanding credit)
+            val dipakaiTagihan = minOf(jumlah, sisa.coerceAtLeast(0.0))
+            val kelebihan = jumlah - dipakaiTagihan
             val payment = PaymentEntity(
                 id = "PAY-${System.currentTimeMillis()}-${(100..999).random()}",
                 invoiceId = invoiceId,
                 tanggal = tanggal,
-                jumlah = jumlah,
+                jumlah = dipakaiTagihan,
                 metode = metode,
                 catatan = catatan,
                 buktiPath = buktiPath
             )
-            paymentDao.insertPayment(payment)
-            savedPayment = payment
+            if (dipakaiTagihan > 0.0) paymentDao.insertPayment(payment)
+            savedPayment = payment.takeIf { dipakaiTagihan > 0.0 }
+            if (kelebihan > 0.5) {
+                hutangPiutangDao.insertHutangPiutang(
+                    HutangPiutangEntity(
+                        id = "HTG-LEBIH-${payment.id}",
+                        tipe = "HUTANG",
+                        pihak = customerDao.getCustomerById(inv.customerId)?.namaCustomer ?: "Customer",
+                        keterangan = "Kelebihan bayar ${inv.nomorInvoice} (refund atau potong ke pesanan berikutnya)",
+                        nominal = kelebihan,
+                        tanggal = tanggal
+                    )
+                ).also { kreditLebihId = "HTG-LEBIH-${payment.id}" }
+            }
             mulaiProduksiJikaSiap(invoiceId) // DP masuk -> produksi otomatis masuk antrean
 
             // Sinkronisasi otomatis ke Cashflow
@@ -1352,6 +1407,7 @@ class IndopackRepository(private val db: AppDatabase) {
             savedPayment?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncPayment(it) }
             savedCashflow?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncCashflowTransaction(it) }
             hutangPiutangDao.getHutangPiutangById(idFeeMarketing(invoiceId))?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(it) }
+            kreditLebihId?.let { id -> hutangPiutangDao.getHutangPiutangById(id)?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(it) } }
         } catch (e: Exception) {
             // Abaikan kesalahan koneksi offline
         }
@@ -1495,10 +1551,11 @@ class IndopackRepository(private val db: AppDatabase) {
                 sisaScrap[kode] = (sisaScrap[kode] ?: 0) - scrap
                 val kembali = qty - scrap
                 val restoredStock = prod.stockQty + kembali
+                // Odoo: barang kembali dengan nilai yang sama saat keluar -> pakai modal FIFO baris invoice ini
+                val modalAsli = itemsInv.firstOrNull { it.kodeBarang == kode }?.hppFifoPerPcs?.takeIf { it > 0.0 } ?: prod.hargaBeli
                 if (kembali > 0) {
                     productDao.updateStock(kode, restoredStock)
-                    // shortcut: dikembalikan sebagai batch baru dengan HPP saat ini, bukan ke batch FIFO asal; upgrade jika butuh valuasi per batch presisi
-                    recordIncomingStockBatch(kode, kembali, prod.hargaBeli, "BATAL ${inv.nomorInvoice}")
+                    recordIncomingStockBatch(kode, kembali, modalAsli, "BATAL ${inv.nomorInvoice}")
                     stockMovementDao.insertMovement(
                         StockMovementEntity(
                             tanggal = nowStr,
@@ -1509,7 +1566,7 @@ class IndopackRepository(private val db: AppDatabase) {
                             saldoSetelah = restoredStock,
                             catatan = "Pengembalian stok karena invoice dibatalkan",
                             invoiceId = invoiceId,
-                            hargaSatuan = prod.hargaBeli
+                            hargaSatuan = modalAsli
                         )
                     )
                     restoredKodes += kode
@@ -1734,6 +1791,20 @@ class IndopackRepository(private val db: AppDatabase) {
         db.withTransaction {
             val invoice = invoiceDao.getInvoiceById(invoiceId) ?: return@withTransaction
             invoiceDao.updateApprovalStatus(invoiceId, "Ditolak", alasan)
+            // Uang yang sudah diterima untuk pesanan ditolak jadi kredit customer: refund tunai atau potong ke pesanan lain
+            val sudahDibayar = paymentDao.getPaymentsForInvoice(invoiceId).sumOf { it.jumlah }
+            if (sudahDibayar > 0.5) {
+                hutangPiutangDao.insertHutangPiutang(
+                    HutangPiutangEntity(
+                        id = "HTG-REFUND-$invoiceId",
+                        tipe = "HUTANG",
+                        pihak = customerDao.getCustomerById(invoice.customerId)?.namaCustomer ?: "Customer",
+                        keterangan = "DP pesanan ${invoice.nomorInvoice} yang ditolak (refund atau potong ke pesanan lain)",
+                        nominal = sudahDibayar,
+                        tanggal = Formatters.getCurrentDateStr()
+                    )
+                )
+            }
 
             // Bersihkan task Make-to-Order defisit yang sempat digenerate
             val activeTasks = productionTaskDao.getActiveTasks()
@@ -1757,6 +1828,10 @@ class IndopackRepository(private val db: AppDatabase) {
                 refId = invoiceId
             )
         }
+        try {
+            hutangPiutangDao.getHutangPiutangById("HTG-REFUND-$invoiceId")?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(it) }
+            invoiceDao.getInvoiceById(invoiceId)?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncInvoice(it) }
+        } catch (_: Exception) {}
     }
 
     suspend fun approveCashflow(transactionId: String) = withContext(Dispatchers.IO) {
@@ -2593,7 +2668,7 @@ class IndopackRepository(private val db: AppDatabase) {
             // Modal aktual (FIFO) / yang dibekukan saat konfirmasi; harga beli hari ini hanya untuk data lama
             val hpp = item.modalAktualPerPcs().takeIf { it > 0.0 } ?: prodMap[item.kodeBarang]?.hargaBeli ?: 0.0
             (item.hargaSatuan - hpp) * item.qty
-        } - stockMovementDao.getAllMovements().filter { it.tipe == "SCRAP" || it.tipe == "REJECT" }.sumOf { it.qty * it.hargaSatuan } // kerugian: cup batal sudah disablon & reject produksi
+        } - kerugianPersediaan(stockMovementDao.getAllMovements()) // scrap, reject & selisih opname
 
         val totalItemsSold = allItems.sumOf { it.qty }
         val topProds = allItems.groupBy { it.kodeBarang }
@@ -3093,6 +3168,30 @@ class IndopackRepository(private val db: AppDatabase) {
      */
     private suspend fun applyCustomerRetur(retur: ReturBarangEntity, kurangiTagihanInvoice: Boolean) {
         val prod = productDao.getProductByKode(retur.kodeBarang) ?: return
+        if (!retur.bisaDijual) {
+            // Cup rusak / sudah berlogo customer: tidak kembali ke stok jual, dicatat Scrap senilai modal FIFO penjualannya
+            val modal = retur.invoiceIdAsal?.let { id -> invoiceItemDao.getItemsForInvoice(id).firstOrNull { it.kodeBarang == retur.kodeBarang } }
+                ?.let { it.hppFifoPerPcs.takeIf { h -> h > 0.0 } ?: it.modalCup.takeIf { m -> m > 0.0 } } ?: prod.hargaBeli
+            stockMovementDao.insertMovement(
+                StockMovementEntity(
+                    tanggal = retur.tanggal.ifEmpty { Formatters.getCurrentDateStr() },
+                    kodeBarang = retur.kodeBarang,
+                    tipe = "SCRAP",
+                    qty = retur.qty,
+                    referensi = "Retur rusak/berlogo: ${retur.alasan}",
+                    saldoSetelah = prod.stockQty,
+                    catatan = "Barang retur tidak bisa dijual lagi (kerugian ${Formatters.formatRupiah(retur.qty * modal)})",
+                    invoiceId = retur.invoiceIdAsal,
+                    hargaSatuan = modal
+                )
+            )
+        } else {
+            applyReturKeStok(retur, prod)
+        }
+        applyReturKeTagihan(retur, prod, kurangiTagihanInvoice)
+    }
+
+    private suspend fun applyReturKeStok(retur: ReturBarangEntity, prod: ProductEntity) {
         val newStock = prod.stockQty + retur.qty
         productDao.updateStock(retur.kodeBarang, newStock)
         // shortcut: barang retur langsung ke stok jual; lokasi karantina/rusak menunggu model stock location (Fase 2)
@@ -3110,7 +3209,9 @@ class IndopackRepository(private val db: AppDatabase) {
                 hargaSatuan = prod.hargaBeli
             )
         )
+    }
 
+    private suspend fun applyReturKeTagihan(retur: ReturBarangEntity, prod: ProductEntity, kurangiTagihanInvoice: Boolean) {
         if (retur.invoiceIdAsal.isNullOrBlank() || !kurangiTagihanInvoice) return
         val inv = invoiceDao.getInvoiceById(retur.invoiceIdAsal) ?: return
         val matchedItem = invoiceItemDao.getItemsForInvoice(inv.id).find { it.kodeBarang == retur.kodeBarang }
@@ -3141,13 +3242,41 @@ class IndopackRepository(private val db: AppDatabase) {
                 )
             )
         }
+        koreksiFeeMarketing(inv, unitPrice * retur.qty, retur.id)
+    }
+
+    /** Retur mengurangi harga jual -> fee marketing ikut dikoreksi; fee yang terlanjur dibayar lebih jadi piutang ke marketing. */
+    private suspend fun koreksiFeeMarketing(inv: InvoiceEntity, hargaJualDiretur: Double, returId: String) {
+        val fee = hutangPiutangDao.getHutangPiutangById(idFeeMarketing(inv.id)) ?: return
+        val kurang = hargaJualDiretur * Formatters.feeMarketingPersen(inv.subtotal) / 100.0
+        val baru = (fee.nominal - kurang).coerceAtLeast(0.0)
+        val dibayar = cashflowTransactionDao.getPaidForHutangPiutang(fee.id)
+        if (dibayar > baru + 0.5) {
+            hutangPiutangDao.insertHutangPiutang(
+                HutangPiutangEntity(
+                    id = "PTG-FEE-$returId",
+                    tipe = "PIUTANG",
+                    pihak = fee.pihak,
+                    keterangan = "Kelebihan fee ${inv.nomorInvoice} karena retur (potong dari fee berikutnya)",
+                    nominal = dibayar - baru,
+                    tanggal = Formatters.getCurrentDateStr()
+                )
+            )
+        }
+        hutangPiutangDao.updateHutangPiutang(
+            fee.copy(
+                nominal = maxOf(baru, dibayar),
+                keterangan = "${fee.keterangan} • dikoreksi retur -${Formatters.formatRupiah(kurang)}",
+                status = if (maxOf(baru, dibayar) - dibayar <= 0.5) "Lunas" else "Belum Lunas"
+            )
+        )
     }
 
     /** Kredit retur customer yang masih tersisa (utang HTG-RETUR-* ke customer itu). */
     private suspend fun kreditReturTerbuka(customerId: String): List<Pair<HutangPiutangEntity, Double>> {
         val nama = customerDao.getCustomerById(customerId)?.namaCustomer ?: return emptyList()
         return hutangPiutangDao.getActiveHutang()
-            .filter { it.id.startsWith("HTG-RETUR-") && it.pihak.equals(nama, ignoreCase = true) }
+            .filter { hp -> PREFIX_KREDIT_CUSTOMER.any { hp.id.startsWith(it) } && hp.pihak.equals(nama, ignoreCase = true) }
             .map { it to (it.nominal - cashflowTransactionDao.getPaidForHutangPiutang(it.id)) }
             .filter { it.second > 0.5 }
     }

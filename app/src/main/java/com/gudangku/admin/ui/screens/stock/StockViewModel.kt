@@ -541,6 +541,30 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
         return repository.generateNextPONumber()
     }
 
+    /** Ongkir pabrik dibayar Indopack ke ekspedisi: kas keluar sendiri (modal per pcs sudah ditambah saat barang masuk). */
+    fun catatOngkirPembelian(nominal: Double, tanggal: String, referensi: String, sumberDana: String) {
+        if (nominal <= 0.0) return
+        viewModelScope.launch {
+            try {
+                val tunai = sumberDana.contains("Tunai", ignoreCase = true)
+                repository.recordManualCashflow(
+                    CashflowTransactionEntity(
+                        id = "CSH-ONGKIRPO-${System.currentTimeMillis()}",
+                        tanggal = tanggal,
+                        nominal = nominal,
+                        kategori = "Ongkir Pembelian",
+                        tipe = "KELUAR",
+                        metodePembayaran = if (tunai) "Kas Tunai" else "Transfer Bank",
+                        sumberDana = sumberDana,
+                        keterangan = "Ongkir ekspedisi barang masuk (Ref: ${referensi.ifBlank { "-" }})",
+                        referensiTransaksi = referensi.ifBlank { null }
+                    )
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     fun recordRestockFinancials(
         paymentType: String, // "TUNAI", "TEMPO", "NONE"
         totalNominal: Double,
@@ -618,12 +642,14 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
         invoiceIdAsal: String?,
         status: String,
         kurangiTagihan: Boolean = true,
+        bisaDijual: Boolean = false,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
         viewModelScope.launch {
             try {
                 val retur = ReturBarangEntity(
+                    bisaDijual = bisaDijual,
                     kodeBarang = kodeBarang,
                     qty = qty,
                     tanggal = tanggal,

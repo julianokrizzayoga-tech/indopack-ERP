@@ -1174,7 +1174,7 @@ fun ProductListScreen(
                 products = products,
                 invoices = allInvoices,
                 onDismiss = { showReturDialog = false },
-                onSave = { kode, qty, tgl, alasan, invId, st, kurangiTagihan ->
+                onSave = { kode, qty, tgl, alasan, invId, st, kurangiTagihan, bisaDijual ->
                     viewModel.saveReturBarang(
                         kodeBarang = kode,
                         qty = qty,
@@ -1183,6 +1183,7 @@ fun ProductListScreen(
                         invoiceIdAsal = invId,
                         status = st,
                         kurangiTagihan = kurangiTagihan,
+                        bisaDijual = bisaDijual,
                         onSuccess = {
                             showReturDialog = false
                             android.widget.Toast.makeText(context, "Retur barang berhasil disimpan!", android.widget.Toast.LENGTH_SHORT).show()

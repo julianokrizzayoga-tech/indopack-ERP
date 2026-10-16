@@ -363,6 +363,61 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun overpaymentBecomesCustomerCredit() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000))) // tagihan Rp 1.000.000
+        repo.recordPayment("I1", 1_200_000.0, "05/10/2026", "Kas Tunai", null)
+        assertEquals(0.0, db.invoiceDao().getInvoiceById("I1")!!.remainingAmount, 0.01)
+        assertEquals(1_000_000.0, db.paymentDao().getPaymentsForInvoice("I1").sumOf { it.jumlah }, 0.01)
+        assertEquals(200_000.0, repo.kreditReturCustomer("C1"), 0.01) // kelebihan jadi kredit, kas tetap 1,2 jt
+        assertEquals(1_200_000.0, db.cashflowTransactionDao().getAllTransactions().filter { it.invoiceId == "I1" }.sumOf { it.nominal }, 0.01)
+    }
+
+    @Test
+    fun dpForPendingOrderIsCashAndBecomesCreditWhenRejected() = runBlocking {
+        // Diskon 20% >= batas 15% -> menunggu ACC; DP 300 rb transfer dengan bukti
+        repo.createInvoiceAtomic(invoice("I1", dp = 300_000.0, diskon = 20.0), listOf(item("I1", 1000)), buktiDpPath = "b.jpg", catatKeCashflow = true)
+        assertEquals(300_000.0, db.cashflowTransactionDao().getAllTransactions().filter { it.invoiceId == "I1" }.sumOf { it.nominal }, 0.01)
+        repo.rejectInvoice("I1", "Harga tidak masuk")
+        assertEquals(300_000.0, repo.kreditReturCustomer("C1"), 0.01) // bisa di-refund atau dipotong ke pesanan lain
+    }
+
+    @Test
+    fun stockCountShortageConsumesFifoAndIsALoss() = runBlocking {
+        db.stockBatchDao().insertBatch(StockBatchEntity(id = "B1", kodeBarang = "CUP", noPoPabrik = "PO-1", tanggalMasuk = 1, qtyMasuk = 5000, qtyTersisa = 5000, hargaBeliPabrik = 120.0))
+        val labaSebelum = repo.getDashboardMetrics().totalProfitAccrual
+        repo.performStockOpname("CUP", 4900) // hilang 100 pcs
+        assertEquals(4900, db.stockBatchDao().getAvailableBatchesFifo("CUP").sumOf { it.qtyTersisa })
+        assertEquals(labaSebelum - 100 * 120.0, repo.getDashboardMetrics().totalProfitAccrual, 0.01)
+    }
+
+    @Test
+    fun printedReturnIsScrapNotStock() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        repo.saveReturBarang(ReturBarangEntity(id = "R9", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Cetakan miring", invoiceIdAsal = "I1", status = "Selesai", bisaDijual = false))
+        assertEquals(4000, stock("CUP")) // tidak kembali ke stok jual
+        assertEquals(100, db.stockMovementDao().getMovementsByInvoice("I1").single { it.tipe == "SCRAP" }.qty)
+    }
+
+    @Test
+    fun cancelledStockReturnsAtItsOriginalFifoCost() = runBlocking {
+        db.stockBatchDao().insertBatch(StockBatchEntity(id = "B1", kodeBarang = "CUP", noPoPabrik = "PO-1", tanggalMasuk = 1, qtyMasuk = 5000, qtyTersisa = 5000, hargaBeliPabrik = 90.0))
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000))) // keluar @ Rp 90 FIFO, harga beli master Rp 100
+        repo.cancelInvoice("I1")
+        val kembali = db.stockBatchDao().getAvailableBatchesFifo("CUP").single { it.noPoPabrik == "BATAL INV/TEST/I1" }
+        assertEquals(90.0, kembali.hargaBeliPabrik, 0.001)
+    }
+
+    @Test
+    fun returnReducesUnpaidMarketingFee() = runBlocking {
+        val inv = invoice("I1", total = 4_000_000.0).copy(marketing = "Muslim")
+        repo.createInvoiceAtomic(inv, listOf(item("I1", 4000)))
+        repo.recordPayment("I1", 4_000_000.0, "05/10/2026", "Kas Tunai", null) // lunas -> fee 5% = 200.000
+        repo.saveReturBarang(ReturBarangEntity(id = "R2", kodeBarang = "CUP", qty = 1000, tanggal = "2026-10-06", alasan = "Rusak", invoiceIdAsal = "I1", status = "Selesai", bisaDijual = false))
+        // retur 1.000 x Rp 1.000 = Rp 1 jt -> fee berkurang 5% x 1 jt = 50.000
+        assertEquals(150_000.0, db.hutangPiutangDao().getHutangPiutangById("HTG-FEE-I1")!!.nominal, 0.01)
+    }
+
+    @Test
     fun deliveryCostIsLinkedToTheOrder() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.catatOngkirPesanan("I1", 75_000.0, "BCA")
@@ -661,7 +716,7 @@ class RepositoryIntegrationTest {
         repo.createInvoiceAtomic(invoice("I1", total = 900_000.0, diskon = 10.0), listOf(item("I1", 1000)))
         repo.recordInvoicePaymentWithProof("I1", 900_000.0, "2026-10-02", "Transfer Bank BCA", "bukti.jpg")
 
-        repo.saveReturBarang(ReturBarangEntity(id = "R1", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Penyok", invoiceIdAsal = "I1", status = "Selesai"))
+        repo.saveReturBarang(ReturBarangEntity(id = "R1", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Penyok", invoiceIdAsal = "I1", status = "Selesai", bisaDijual = true))
 
         assertEquals(4100, stock("CUP"))
         assertEquals("RETUR_MASUK", db.stockMovementDao().getMovementsByProduct("CUP").first().first { it.referensi.startsWith("Retur") }.tipe)
@@ -675,7 +730,7 @@ class RepositoryIntegrationTest {
     @Test
     fun returnFinishedLaterHasSameEffectAndIsFinal() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
-        repo.saveReturBarang(ReturBarangEntity(id = "R1", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Salah warna", invoiceIdAsal = "I1", status = "Diproses"))
+        repo.saveReturBarang(ReturBarangEntity(id = "R1", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Salah warna", invoiceIdAsal = "I1", status = "Diproses", bisaDijual = true))
         assertEquals(4000, stock("CUP"))
 
         repo.updateReturStatus("R1", "Selesai")

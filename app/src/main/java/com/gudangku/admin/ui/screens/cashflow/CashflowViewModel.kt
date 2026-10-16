@@ -499,6 +499,10 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun deleteTransaction(tx: CashflowTransactionEntity, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        if (!com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) {
+            onError("Hanya Owner yang bisa menghapus transaksi kas. Untuk koreksi, catat transaksi pembalik.")
+            return
+        }
         viewModelScope.launch {
             try {
                 repository.deleteManualCashflow(tx)
@@ -598,6 +602,10 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun deleteHutangPiutang(id: String, onSuccess: () -> Unit = {}) {
+        if (!com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) {
+            notify("Hanya Owner yang bisa menghapus catatan utang/piutang.")
+            return
+        }
         if (id.startsWith(INVOICE_PIUTANG_PREFIX)) {
             notify("Piutang ini berasal dari pesanan. Batalkan lewat halaman pesanannya.")
             return
