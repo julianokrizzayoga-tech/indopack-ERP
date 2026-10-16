@@ -460,7 +460,9 @@ fun OrderDetailScreen(
                         }
                         if (showConfirmDraftDialog) {
                             var dpDiterima by remember { mutableStateOf(true) }
-                            var rekening by remember { mutableStateOf("BCA") }
+                            val rekeningDraft = com.gudangku.admin.ui.screens.cashflow.rememberRekeningList()
+                            val rekeningDraftAwal = com.gudangku.admin.ui.screens.cashflow.rememberRekeningAwal(rekeningDraft)
+                            var rekening by remember { mutableStateOf(rekeningDraftAwal) }
                             var buktiDpUri by remember { mutableStateOf<Uri?>(null) }
                             val confirmScope = rememberCoroutineScope()
                             val wajibBuktiDp = dpDiterima && inv.downPayment > 0 && !com.gudangku.admin.ui.screens.cashflow.isRekeningTunai(rekening)
@@ -503,6 +505,11 @@ fun OrderDetailScreen(
                                         }
                                         if (wajibBuktiDp) {
                                             com.gudangku.admin.ui.screens.cashflow.BuktiTransferPicker(buktiDpUri) { buktiDpUri = it }
+                                            com.gudangku.admin.ui.screens.cashflow.OcrNominalHint(
+                                                uri = buktiDpUri,
+                                                nominal = inv.downPayment,
+                                                onBank = { bank -> rekeningDraft.firstOrNull { bank.contains(it, ignoreCase = true) }?.let { rekening = it } }
+                                            )
                                         }
                                     }
                                 },
@@ -522,6 +529,7 @@ fun OrderDetailScreen(
                                                     }
                                                 } else null
                                                 showConfirmDraftDialog = false
+                                                if (dpDiterima) com.gudangku.admin.ui.screens.cashflow.simpanRekeningTerakhir(context, rekening)
                                                 viewModel.confirmDraft(inv.id, dpDiterima, rekening, bukti) {
                                                     Toast.makeText(context, "Pesanan dikonfirmasi.", Toast.LENGTH_SHORT).show()
                                                 }
@@ -1792,7 +1800,8 @@ fun PaymentRecordDialog(
         )
     }
     val rekeningList = com.gudangku.admin.ui.screens.cashflow.rememberRekeningList()
-    var rekening by remember { mutableStateOf(rekeningList.first()) }
+    val rekeningAwal = com.gudangku.admin.ui.screens.cashflow.rememberRekeningAwal(rekeningList)
+    var rekening by remember { mutableStateOf(rekeningAwal) }
     val metodeStr = if (com.gudangku.admin.ui.screens.cashflow.isRekeningTunai(rekening)) "Kas Tunai" else "Transfer Bank $rekening"
     val slotKe = paymentCount + 1
     val slotTerakhir = slotKe >= com.gudangku.admin.data.repository.MAKS_PEMBAYARAN_INVOICE
@@ -2079,6 +2088,7 @@ fun PaymentRecordDialog(
                                     }
                                     saved
                                 } else null
+                                com.gudangku.admin.ui.screens.cashflow.simpanRekeningTerakhir(context, rekening)
                                 onSave(amt, tanggalStr, metodeStr, catatanStr.ifBlank { null }, persistentProofPath)
                             }
                         },

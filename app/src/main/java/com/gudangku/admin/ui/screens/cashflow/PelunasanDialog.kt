@@ -30,6 +30,62 @@ fun rememberRekeningList(): List<String> {
     }
 }
 
+private const val PREF_UI = "gudangku_ui"
+private const val KEY_REKENING_TERAKHIR = "rekening_terakhir"
+
+/** Rekening awal di dialog bayar: yang terakhir dipakai (kalau masih aktif), selain itu yang pertama. */
+@Composable
+fun rememberRekeningAwal(rekeningList: List<String>): String {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember(rekeningList) {
+        context.getSharedPreferences(PREF_UI, android.content.Context.MODE_PRIVATE)
+            .getString(KEY_REKENING_TERAKHIR, null)
+            ?.takeIf { it in rekeningList }
+            ?: rekeningList.first()
+    }
+}
+
+fun simpanRekeningTerakhir(context: android.content.Context, rekening: String) {
+    context.getSharedPreferences(PREF_UI, android.content.Context.MODE_PRIVATE)
+        .edit().putString(KEY_REKENING_TERAKHIR, rekening).apply()
+}
+
+/**
+ * Baca foto bukti transfer (OCR offline) lalu tampilkan nominalnya: cocok / beda + tombol Pakai.
+ * [onBank] menerima nama bank yang terbaca supaya rekening bisa ikut dipilih. Hanya saran, admin yang memutuskan.
+ */
+@Composable
+fun OcrNominalHint(
+    uri: android.net.Uri?,
+    nominal: Double,
+    onPakai: ((Double) -> Unit)? = null,
+    onBank: (String) -> Unit = {}
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var terbaca by remember { mutableStateOf<Double?>(null) }
+    LaunchedEffect(uri) {
+        terbaca = null
+        val u = uri ?: return@LaunchedEffect
+        val hasil = com.gudangku.admin.utils.OcrReceiptHelper.parseReceiptImage(context, u)
+        terbaca = hasil.nominal
+        hasil.bankName?.let(onBank)
+    }
+    val t = terbaca ?: return
+    val cocok = kotlin.math.abs(t - nominal) < 1.0
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(
+            text = if (cocok) "✓ Nominal di bukti cocok: ${Formatters.formatRupiah(t)}"
+            else "Terbaca di bukti: ${Formatters.formatRupiah(t)} (beda dengan jumlah)",
+            fontSize = 11.sp,
+            color = if (cocok) Color(0xFF059669) else Color(0xFFB45309),
+            modifier = Modifier.weight(1f)
+        )
+        if (!cocok && onPakai != null) {
+            TextButton(onClick = { onPakai(t) }) { Text("Pakai", fontSize = 11.sp, color = ApexRed) }
+        }
+    }
+}
+
 /** Nama rekening yang berarti uang tunai (tidak lewat bank). */
 fun isRekeningTunai(nama: String) = nama.contains("Tunai", ignoreCase = true)
 
@@ -82,7 +138,8 @@ fun PelunasanDialog(
     val isHutang = item.tipe == "HUTANG"
     var jumlahStr by remember(item.id) { mutableStateOf(Formatters.formatNumber(item.nominal)) }
     val rekeningList = rememberRekeningList()
-    var rekening by remember(item.id) { mutableStateOf(rekeningList.first()) }
+    val rekeningAwal = rememberRekeningAwal(rekeningList)
+    var rekening by remember(item.id) { mutableStateOf(rekeningAwal) }
     val jumlah = Formatters.parseInputRibuan(jumlahStr)
     // Pembayaran invoice lewat transfer wajib bukti (aturan sama dengan Catat Pembayaran di detail pesanan)
     val wajibBukti = !isHutang && item.id.startsWith(INVOICE_PIUTANG_PREFIX) && !isRekeningTunai(rekening)
@@ -147,6 +204,12 @@ fun PelunasanDialog(
 
                 if (wajibBukti) {
                     BuktiTransferPicker(buktiUri) { buktiUri = it }
+                    OcrNominalHint(
+                        uri = buktiUri,
+                        nominal = jumlah,
+                        onPakai = { jumlahStr = Formatters.formatInputRibuan(it.toLong().toString()) },
+                        onBank = { bank -> rekeningList.firstOrNull { bank.contains(it, ignoreCase = true) }?.let { rekening = it } }
+                    )
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -161,6 +224,7 @@ fun PelunasanDialog(
                         onClick = {
                             val uri = buktiUri
                             if (!wajibBukti || uri == null) {
+                                simpanRekeningTerakhir(context, rekening)
                                 onSave(jumlah, rekening, null)
                             } else {
                                 menyimpan = true
@@ -170,6 +234,7 @@ fun PelunasanDialog(
                                     if (path == null) {
                                         android.widget.Toast.makeText(context, "Gagal menyimpan foto bukti transfer", android.widget.Toast.LENGTH_SHORT).show()
                                     } else {
+                                        simpanRekeningTerakhir(context, rekening)
                                         onSave(jumlah, rekening, path)
                                     }
                                 }

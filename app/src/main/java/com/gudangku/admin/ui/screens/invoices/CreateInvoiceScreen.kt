@@ -382,7 +382,9 @@ fun CreateInvoiceScreen(
 
     var buktiDpUriStr by remember { mutableStateOf<String?>(null) }
     var catatDpKeCashflow by remember { mutableStateOf(false) }
-    var rekeningPenerimaDp by remember { mutableStateOf("BCA") }
+    val rekeningDpList = com.gudangku.admin.ui.screens.cashflow.rememberRekeningList()
+    val rekeningDpAwal = com.gudangku.admin.ui.screens.cashflow.rememberRekeningAwal(rekeningDpList)
+    var rekeningPenerimaDp by remember { mutableStateOf(rekeningDpAwal) }
     var isUploadingBuktiDp by remember { mutableStateOf(false) }
 
     val buktiDpPickerLauncher =
@@ -3012,7 +3014,7 @@ fun CreateInvoiceScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text("Rekening Masuk:", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = textSecondary)
-                                            listOf("BCA", "Mandiri", "BRI", "Kas Tunai").forEach { rek ->
+                                            rekeningDpList.forEach { rek ->
                                                 val isSel = rekeningPenerimaDp == rek
                                                 Surface(
                                                     shape = RoundedCornerShape(12.dp),
@@ -3344,7 +3346,7 @@ fun CreateInvoiceScreen(
                                     status = targetStatus,
                                     buktiDpUri = buktiDpUriStr,
                                     catatKeCashflow = catatDpKeCashflow && currentDp > 0.0,
-                                    rekeningSumber = rekeningPenerimaDp,
+                                    rekeningSumber = rekeningPenerimaDp.also { if (catatDpKeCashflow) com.gudangku.admin.ui.screens.cashflow.simpanRekeningTerakhir(context, it) },
                                     onSuccess = { invId ->
                                         navController.navigate(Screen.OrderDetail.createRoute(invId)) {
                                             popUpTo(Screen.Invoices.route)
