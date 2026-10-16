@@ -331,6 +331,7 @@ fun CustomerDetailScreen(
                                     }
                                     Switch(
                                         checked = customer?.bolehTanpaDp == true,
+                                        enabled = com.gudangku.admin.auth.FirebaseAuthManager.isOwner(),
                                         onCheckedChange = { boleh ->
                                             val c = customer ?: return@Switch
                                             izinScope.launch {

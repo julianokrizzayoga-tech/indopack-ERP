@@ -49,6 +49,7 @@ class PendingApprovalsViewModel(application: Application) : AndroidViewModel(app
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun approveCashflow(id: String, onDone: () -> Unit) {
+        if (!com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) return // hanya Owner yang boleh memutuskan
         viewModelScope.launch {
             repo.approveCashflow(id)
             onDone()
@@ -56,6 +57,7 @@ class PendingApprovalsViewModel(application: Application) : AndroidViewModel(app
     }
 
     fun rejectCashflow(id: String, alasan: String?, onDone: () -> Unit) {
+        if (!com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) return // hanya Owner yang boleh memutuskan
         viewModelScope.launch {
             repo.rejectCashflow(id, alasan)
             onDone()
@@ -65,6 +67,7 @@ class PendingApprovalsViewModel(application: Application) : AndroidViewModel(app
     suspend fun alasanPerluApproval(invoiceId: String): List<String> = repo.alasanPerluApproval(invoiceId)
 
     fun approveInvoice(id: String, onDone: () -> Unit) {
+        if (!com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) return // hanya Owner yang boleh memutuskan
         viewModelScope.launch {
             repo.approveInvoice(id)
             onDone()
@@ -72,6 +75,7 @@ class PendingApprovalsViewModel(application: Application) : AndroidViewModel(app
     }
 
     fun rejectInvoice(id: String, alasan: String?, onDone: () -> Unit) {
+        if (!com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) return // hanya Owner yang boleh memutuskan
         viewModelScope.launch {
             repo.rejectInvoice(id, alasan)
             onDone()
@@ -101,6 +105,7 @@ fun PendingApprovalsScreen(
 
     val thresholdPengeluaran = companyProfile?.thresholdApprovalNominal ?: 1_000_000.0
     val thresholdDiskon = companyProfile?.thresholdApprovalDiskonPersen ?: 15.0
+    val isOwner = remember { com.gudangku.admin.auth.FirebaseAuthManager.isOwner() }
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Semua, 1: Pengeluaran Kas, 2: Invoice Diskon
 
@@ -213,7 +218,8 @@ fun PendingApprovalsScreen(
                     Icon(Icons.Default.Info, contentDescription = null, tint = ApexRed, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Ambang batas: Pengeluaran >= ${Formatters.formatRupiah(thresholdPengeluaran)} • Diskon >= ${thresholdDiskon.toInt()}%. Transaksi belum disetujui tidak masuk laporan.",
+                        text = (if (isOwner) "" else "Hanya Owner yang bisa menyetujui atau menolak. ") +
+                            "Ambang batas: Pengeluaran >= ${Formatters.formatRupiah(thresholdPengeluaran)} • Diskon >= ${thresholdDiskon.toInt()}%. Transaksi belum disetujui tidak masuk laporan.",
                         fontSize = 11.sp,
                         color = textSecondary
                     )
@@ -368,6 +374,7 @@ fun PendingApprovalsScreen(
                                                 rejectReason = ""
                                                 showRejectDialog = true
                                             },
+                                            enabled = isOwner,
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(8.dp),
                                             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDC2626)),
@@ -384,6 +391,7 @@ fun PendingApprovalsScreen(
                                                     Toast.makeText(context, "Pengeluaran kas disetujui!", Toast.LENGTH_SHORT).show()
                                                 }
                                             },
+                                            enabled = isOwner,
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(8.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
@@ -496,6 +504,7 @@ fun PendingApprovalsScreen(
                                                 rejectReason = ""
                                                 showRejectDialog = true
                                             },
+                                            enabled = isOwner,
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(8.dp),
                                             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFDC2626)),
@@ -512,6 +521,7 @@ fun PendingApprovalsScreen(
                                                     Toast.makeText(context, "Invoice ${inv.nomorInvoice} disetujui!", Toast.LENGTH_SHORT).show()
                                                 }
                                             },
+                                            enabled = isOwner,
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(8.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
