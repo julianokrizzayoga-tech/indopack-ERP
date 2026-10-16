@@ -2325,6 +2325,7 @@ class IndopackRepository(private val db: AppDatabase) {
                 refId = po.id
             )
         }
+        try { com.gudangku.admin.sync.FirestoreSyncManager.syncPurchaseOrder(po, items) } catch (_: Exception) {}
     }
 
     /** Tutup PO yang barangnya sudah masuk; [ongkir] = ongkir pabrik PO ini (dipakai banding harga supplier). */
@@ -2358,6 +2359,9 @@ class IndopackRepository(private val db: AppDatabase) {
         removedHutangId?.let {
             try { com.gudangku.admin.sync.FirestoreSyncManager.deleteHutangPiutangFromCloud(it) } catch (_: Exception) {}
         }
+        try {
+            purchaseOrderDao.getPOById(poId)?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncPurchaseOrder(it, purchaseOrderDao.getPOItems(poId)) }
+        } catch (_: Exception) {}
     }
 
     // ----------------------------------------------------

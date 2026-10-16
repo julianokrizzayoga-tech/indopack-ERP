@@ -473,6 +473,27 @@ object FirestoreSyncManager {
             }
             listeners.add(regRetur)
 
+            // 11b. Listen Purchase Orders (dulu hanya lokal per HP)
+            val regPo = firestore.collection("purchase_orders").addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        isApplyingRemoteChanges = true
+                        for (doc in snapshot.documentChanges) {
+                            if (doc.type != com.google.firebase.firestore.DocumentChange.Type.REMOVED) {
+                                savePoFromCloud(database, doc.document.id, doc.document.data)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error sync purchase_orders: ${e.message}")
+                    } finally {
+                        isApplyingRemoteChanges = false
+                    }
+                }
+            }
+            listeners.add(regPo)
+            scope.launch(Dispatchers.IO) { uploadLocalOnlyPurchaseOrders(database) }
+
             // 12. Listen Global System Reset (Multi-Device Auto Wipe)
             val regMeta = firestore.collection("system").document("meta").addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null || !snapshot.exists()) return@addSnapshotListener
@@ -888,6 +909,91 @@ object FirestoreSyncManager {
         }
     }
 
+    private fun poToMap(po: PurchaseOrderEntity, items: List<PurchaseOrderItemEntity>) = hashMapOf(
+        "id" to po.id,
+        "nomorPO" to po.nomorPO,
+        "supplierId" to po.supplierId,
+        "tanggalPesan" to po.tanggalPesan,
+        "estimasiTerima" to po.estimasiTerima,
+        "status" to po.status,
+        "totalHarga" to po.totalHarga,
+        "catatan" to po.catatan,
+        "diterimaTanggal" to po.diterimaTanggal,
+        "ongkir" to po.ongkir,
+        "createdAt" to po.createdAt,
+        "items" to items.map {
+            mapOf(
+                "id" to it.id,
+                "kodeBarang" to it.kodeBarang,
+                "namaBarang" to it.namaBarang,
+                "qty" to it.qty,
+                "hargaSatuan" to it.hargaSatuan,
+                "subtotal" to it.subtotal
+            )
+        }
+    )
+
+    suspend fun syncPurchaseOrder(po: PurchaseOrderEntity, items: List<PurchaseOrderItemEntity>) {
+        if (isApplyingRemoteChanges) return
+        try {
+            firestore.collection("purchase_orders").document(po.id)
+                .set(poToMap(po, items), SetOptions.merge()).await()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to sync PO: ${e.message}")
+        }
+    }
+
+    /** PO dulu hanya tersimpan lokal: unggah yang belum ada di cloud, tanpa menimpa PO yang sudah ada (status bisa lebih baru). */
+    suspend fun uploadLocalOnlyPurchaseOrders(database: AppDatabase) {
+        try {
+            val dao = database.purchaseOrderDao()
+            for (po in dao.getAllPurchaseOrders()) {
+                val ref = firestore.collection("purchase_orders").document(po.id)
+                if (!ref.get().await().exists()) ref.set(poToMap(po, dao.getPOItems(po.id))).await()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Upload PO lokal gagal: ${e.message}")
+        }
+    }
+
+    private suspend fun savePoFromCloud(database: AppDatabase, id: String, data: Map<String, Any?>) {
+        val dao = database.purchaseOrderDao()
+        val nomor = data["nomorPO"] as? String ?: ""
+        // Nomor PO unik: kalau HP lain membuat nomor yang sama (offline), jangan sampai REPLACE menghapus PO lokal
+        if (dao.getAllPurchaseOrders().any { it.nomorPO == nomor && it.id != id }) {
+            Log.w(TAG, "PO $nomor dari cloud bentrok dengan PO lokal lain, dilewati")
+            return
+        }
+        dao.insertPO(
+            PurchaseOrderEntity(
+                id = id,
+                nomorPO = nomor,
+                supplierId = data["supplierId"] as? String ?: "",
+                tanggalPesan = data["tanggalPesan"] as? String ?: "",
+                estimasiTerima = data["estimasiTerima"] as? String,
+                status = data["status"] as? String ?: "Dipesan",
+                totalHarga = (data["totalHarga"] as? Number)?.toDouble() ?: 0.0,
+                catatan = data["catatan"] as? String,
+                diterimaTanggal = data["diterimaTanggal"] as? String,
+                ongkir = (data["ongkir"] as? Number)?.toDouble() ?: 0.0,
+                createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+            )
+        )
+        val items = (data["items"] as? List<*>).orEmpty().mapNotNull { raw ->
+            val m = raw as? Map<*, *> ?: return@mapNotNull null
+            PurchaseOrderItemEntity(
+                id = m["id"] as? String ?: return@mapNotNull null,
+                poId = id,
+                kodeBarang = m["kodeBarang"] as? String ?: "",
+                namaBarang = m["namaBarang"] as? String ?: "",
+                qty = (m["qty"] as? Number)?.toInt() ?: 0,
+                hargaSatuan = (m["hargaSatuan"] as? Number)?.toDouble() ?: 0.0,
+                subtotal = (m["subtotal"] as? Number)?.toDouble() ?: 0.0
+            )
+        }
+        if (items.isNotEmpty()) dao.insertPOItems(items)
+    }
+
     suspend fun syncCompanyProfile(profile: CompanyProfileEntity) {
         if (isApplyingRemoteChanges) return
         try {
@@ -1295,6 +1401,14 @@ object FirestoreSyncManager {
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Pull retur_barang error: ${e.message}")
+            }
+
+            // 12. Purchase Orders
+            try {
+                val snap = firestore.collection("purchase_orders").get().await()
+                for (doc in snap.documents) savePoFromCloud(database, doc.id, doc.data ?: continue)
+            } catch (e: Exception) {
+                Log.e(TAG, "Pull purchase_orders error: ${e.message}")
             }
 
             val summary = SyncSummary(
