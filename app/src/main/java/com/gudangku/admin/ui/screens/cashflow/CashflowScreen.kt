@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1328,6 +1329,8 @@ fun HutangPiutangSection(
     var selectedFilterPill by remember { mutableStateOf("Semua") } // Semua, Overdue, Belum Lunas
     var searchQuery by remember { mutableStateOf("") }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showHpGenerator by remember { mutableStateOf(false) }
+    val waScope = rememberCoroutineScope()
     var pelunasanItem by remember { mutableStateOf<HutangPiutangEntity?>(null) }
     var lengkapiFakturItem by remember { mutableStateOf<HutangPiutangEntity?>(null) }
 
@@ -1356,6 +1359,21 @@ fun HutangPiutangSection(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 85.dp)
     ) {
+        // 0. Tagihan di luar pesanan (generator invoice HP -> PDF + tercatat di buku hutang piutang)
+        item {
+            OutlinedButton(
+                onClick = { showHpGenerator = true },
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(10.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ApexRed.copy(alpha = 0.6f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ApexRed)
+            ) {
+                Icon(Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Buat Tagihan / Invoice Manual (PDF)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
         // 1. Dual Sub-Tab Switcher (AR vs AP Ledger)
         item {
             Row(
@@ -1823,18 +1841,28 @@ fun HutangPiutangSection(
 
                             OutlinedButton(
                                 onClick = {
-                                    val pesan = "Halo ${item.pihak}, ini pengingat dari IndoPack Lestari terkait ${if (isARMode) "tagihan piutang" else "hutang"} senilai ${Formatters.formatRupiah(item.nominal)} jatuh tempo ${item.jatuhTempo ?: item.tanggal}. Terima kasih."
-                                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                                        data = Uri.parse("https://wa.me/?text=" + Uri.encode(pesan))
+                                    waScope.launch {
+                                        val nomor = viewModel.nomorWa(item)
+                                        // Piutang: pengingat bayar + rekening Utama; hutang: cukup buka chat vendor
+                                        val pesan = if (isARMode) com.gudangku.admin.utils.PengingatTagihan.pesanPengingat(
+                                            pihak = item.pihak,
+                                            keterangan = item.keterangan,
+                                            sisa = item.nominal,
+                                            jatuhTempo = item.jatuhTempo,
+                                            hariIni = Formatters.getCurrentDateStr(),
+                                            rekening = com.gudangku.admin.utils.PengingatTagihan.rekeningUtama(context)
+                                        ) else ""
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$nomor?text=" + Uri.encode(pesan))))
+                                        }
                                     }
-                                    context.startActivity(intent)
                                 },
                                 modifier = Modifier.weight(0.8f).height(36.dp),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Icon(Icons.Default.Chat, contentDescription = null, tint = StitchTertiaryDark, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Kirim WA", fontSize = 11.sp, color = textPrimary)
+                                Text(if (isARMode) "Ingatkan WA" else "Chat WA", fontSize = 11.sp, color = textPrimary)
                             }
 
                             IconButton(
@@ -1856,6 +1884,26 @@ fun HutangPiutangSection(
             onDismiss = { lengkapiFakturItem = null },
             onSave = { nomor, tanggal, biaya, potongan ->
                 viewModel.completeSupplierInvoice(target, nomor, tanggal, biaya, potongan) { lengkapiFakturItem = null }
+            }
+        )
+    }
+
+    if (showHpGenerator) {
+        HpInvoiceGeneratorDialog(
+            initialItem = null,
+            onDismiss = { showHpGenerator = false },
+            onSaveToLedger = { tipe, pihak, nominal, tanggal, jatuhTempo, keterangan, _ ->
+                viewModel.saveHutangPiutang(
+                    tipe = tipe,
+                    pihak = pihak,
+                    keterangan = keterangan,
+                    nominal = nominal,
+                    tanggal = tanggal,
+                    jatuhTempo = jatuhTempo,
+                    onSuccess = {
+                        Toast.makeText(context, "Tagihan tersimpan ke buku Hutang Piutang!", Toast.LENGTH_SHORT).show()
+                    }
+                )
             }
         )
     }

@@ -69,3 +69,42 @@ object PenawaranHarga {
         }
     }
 }
+
+/** Teks WA penagihan: pengingat satu tagihan & rekap semua tagihan customer. Tujuan transfer = rekening Utama. */
+object PengingatTagihan {
+
+    data class Rekening(val bank: String, val nomor: String, val atasNama: String)
+
+    private fun tujuanTransfer(rek: Rekening?) =
+        rek?.let { "Pembayaran bisa ditransfer ke ${it.bank} ${it.nomor}" + (if (it.atasNama.isNotBlank()) " a.n. ${it.atasNama}" else "") + "." }
+
+    /** [jatuhTempo] & [hariIni] format yyyy-MM-dd. */
+    fun pesanPengingat(pihak: String, keterangan: String, sisa: Double, jatuhTempo: String?, hariIni: String, rekening: Rekening?): String = buildString {
+        append("Halo $pihak, kami dari Indopack Lestari ingin mengingatkan tagihan $keterangan sebesar *${Formatters.formatRupiah(sisa)}*")
+        when {
+            jatuhTempo.isNullOrBlank() -> append(".")
+            jatuhTempo < hariIni -> append(", sudah melewati jatuh tempo $jatuhTempo.")
+            else -> append(", jatuh tempo $jatuhTempo.")
+        }
+        tujuanTransfer(rekening)?.let { append("\n$it") }
+        append("\nAbaikan pesan ini jika sudah membayar. Terima kasih.")
+    }
+
+    /** [tagihan] = (nomor invoice, tanggal, sisa). */
+    fun pesanRekap(namaCustomer: String, tagihan: List<Triple<String, String, Double>>, rekening: Rekening?): String = buildString {
+        appendLine("*REKAP TAGIHAN - INDOPACK LESTARI*")
+        appendLine("Kepada: $namaCustomer")
+        appendLine("--------------------------------")
+        tagihan.forEachIndexed { i, (nomor, tanggal, sisa) ->
+            appendLine("${i + 1}. $nomor ($tanggal): ${Formatters.formatRupiah(sisa)}")
+        }
+        appendLine("--------------------------------")
+        appendLine("*Total belum dibayar: ${Formatters.formatRupiah(tagihan.sumOf { it.third })}*")
+        tujuanTransfer(rekening)?.let { appendLine(it) }
+        append("Terima kasih.")
+    }
+
+    /** Rekening Utama dari Pengaturan > Metode Pembayaran (null kalau belum diisi nomornya). */
+    fun rekeningUtama(context: android.content.Context): Rekening? =
+        PaymentMethodStore.utama(context)?.takeIf { it.nomorRekening.isNotBlank() }?.let { Rekening(it.nama, it.nomorRekening, it.atasNama) }
+}

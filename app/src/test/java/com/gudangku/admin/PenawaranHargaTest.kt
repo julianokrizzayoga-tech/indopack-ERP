@@ -38,6 +38,28 @@ class PenawaranHargaTest {
     }
 
     @Test
+    fun reminderSaysOverdueAndWhereToTransfer() {
+        val rek = com.gudangku.admin.utils.PengingatTagihan.Rekening("BCA", "0450940534", "ANDRIANSYAH")
+        val lewat = com.gudangku.admin.utils.PengingatTagihan.pesanPengingat("Toni", "INV-1", 725_000.0, "2026-10-10", "2026-10-16", rek)
+        assertTrue(lewat.contains("sudah melewati jatuh tempo 2026-10-10"))
+        assertTrue(lewat.contains("BCA 0450940534 a.n. ANDRIANSYAH"))
+        val belum = com.gudangku.admin.utils.PengingatTagihan.pesanPengingat("Toni", "INV-1", 725_000.0, "2026-10-20", "2026-10-16", null)
+        assertTrue(belum.contains(", jatuh tempo 2026-10-20."))
+        assertFalse(belum.contains("ditransfer"))
+    }
+
+    @Test
+    fun statementListsOpenInvoicesAndTotal() {
+        val rekap = com.gudangku.admin.utils.PengingatTagihan.pesanRekap(
+            "Kopi Jowkowee",
+            listOf(Triple("INV-1", "01/10/2026", 500_000.0), Triple("INV-2", "05/10/2026", 250_000.0)),
+            null
+        )
+        assertTrue(rekap.contains("2. INV-2 (05/10/2026)"))
+        assertTrue(rekap.contains("Total belum dibayar: Rp 750.000") || rekap.contains("Total belum dibayar: Rp750.000"))
+    }
+
+    @Test
     fun phoneIsNormalisedForWa() {
         assertEquals("628123456789", PenawaranHarga.normalisasiNomor("0812-3456-789"))
         assertEquals("628123", PenawaranHarga.normalisasiNomor("8123"))

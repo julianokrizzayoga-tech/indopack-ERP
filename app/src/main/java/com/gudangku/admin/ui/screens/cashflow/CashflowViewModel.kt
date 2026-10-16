@@ -616,6 +616,19 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
      * Satu pintu pelunasan dari layar utang/piutang. Piutang pesanan dicatat sebagai pembayaran pesanan,
      * catatan manual sebagai cicilan. Keduanya otomatis mencatat kas di rekening yang dipilih.
      */
+    /** Nomor WA pihak: piutang pesanan -> customer pesanan itu; piutang manual -> customer bernama sama; hutang -> kontak supplier. */
+    suspend fun nomorWa(item: HutangPiutangEntity): String {
+        val phone = if (item.tipe.equals("PIUTANG", ignoreCase = true)) {
+            val dariPesanan = item.id.takeIf { it.startsWith(INVOICE_PIUTANG_PREFIX) }
+                ?.let { repository.getInvoiceWithDetails(it.removePrefix(INVOICE_PIUTANG_PREFIX))?.customer }
+            (dariPesanan ?: repository.getAllCustomersFlow().first()
+                .firstOrNull { it.namaCustomer.equals(item.pihak, ignoreCase = true) || it.namaBisnis.equals(item.pihak, ignoreCase = true) })?.phone
+        } else {
+            repository.getAllSuppliersFlow().first().firstOrNull { it.nama.equals(item.pihak, ignoreCase = true) }?.kontak
+        }
+        return com.gudangku.admin.utils.PenawaranHarga.normalisasiNomor(phone)
+    }
+
     fun recordPelunasan(item: HutangPiutangEntity, jumlah: Double, rekening: String, buktiPath: String? = null, onSuccess: () -> Unit = {}) {
         val tunai = isRekeningTunai(rekening)
         val metode = if (tunai) "Kas Tunai" else "Transfer Bank $rekening"

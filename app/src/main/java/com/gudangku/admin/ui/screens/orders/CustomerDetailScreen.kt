@@ -343,6 +343,37 @@ fun CustomerDetailScreen(
                                     )
                                 }
 
+                                // Rekap semua tagihan yang belum dibayar, langsung ke WA customer
+                                val tagihanTerbuka = invoices
+                                    .filter { it.statusApproval == "Disetujui" && !it.statusPesanan.equals("Batal", ignoreCase = true) }
+                                    .map { inv -> Triple(inv.nomorInvoice, inv.tanggal, inv.totalAkhir - (paymentsByInvoice[inv.id]?.sumOf { it.jumlah } ?: 0.0)) }
+                                    .filter { it.third > 0.5 }
+                                if (tagihanTerbuka.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    OutlinedButton(
+                                        onClick = {
+                                            val c = customer ?: return@OutlinedButton
+                                            val pesan = com.gudangku.admin.utils.PengingatTagihan.pesanRekap(
+                                                c.namaBisnis?.takeIf { it.isNotBlank() } ?: c.namaCustomer,
+                                                tagihanTerbuka,
+                                                com.gudangku.admin.utils.PengingatTagihan.rekeningUtama(context)
+                                            )
+                                            val nomor = com.gudangku.admin.utils.PenawaranHarga.normalisasiNomor(c.phone)
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$nomor?text=" + android.net.Uri.encode(pesan))))
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            "Kirim Rekap Tagihan via WA (${tagihanTerbuka.size} tagihan, ${Formatters.formatRupiah(tagihanTerbuka.sumOf { it.third })})",
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF059669)
+                                        )
+                                    }
+                                }
+
                                 Spacer(modifier = Modifier.height(6.dp))
 
                                 Row(
