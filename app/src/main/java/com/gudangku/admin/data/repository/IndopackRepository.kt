@@ -66,6 +66,13 @@ data class HargaBarangVendor(
     val hargaSebelumnya: Double?
 )
 
+data class JatuhTempoRingkas(
+    val hutangJumlah: Int,
+    val hutangTotal: Double,
+    val piutangJumlah: Int,
+    val piutangTotal: Double
+)
+
 data class HargaSupplierBarang(
     val kodeBarang: String,
     val namaBarang: String,
@@ -1896,6 +1903,29 @@ class IndopackRepository(private val db: AppDatabase) {
         hutangPiutangDao.updateHutangPiutang(updated)
         logActivity("CASHFLOW", "Faktur Supplier Dilengkapi", "${item.pihak}: ${nomorFaktur.trim()} • ${Formatters.formatRupiah(newNominal)}", hutangId)
         try { com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(updated) } catch (_: Exception) {}
+    }
+
+    /** Untuk notifikasi harian: utang yang jatuh tempo <= 2 hari lagi (atau sudah lewat) & piutang yang sudah lewat jatuh tempo. */
+    suspend fun ringkasanJatuhTempo(
+        hariIni: String = Formatters.getCurrentDateStr(),
+        nowMillis: Long = System.currentTimeMillis()
+    ): JatuhTempoRingkas = withContext(Dispatchers.IO) {
+        val batasUtang = addDays(hariIni, 2)
+        suspend fun sisa(hp: HutangPiutangEntity) = hp.nominal - cashflowTransactionDao.getPaidForHutangPiutang(hp.id)
+        val utang = hutangPiutangDao.getActiveHutang()
+            .filter { val jt = it.jatuhTempo; !jt.isNullOrBlank() && jt <= batasUtang }
+            .map { sisa(it) }.filter { it > 0.5 }
+        val piutangManual = hutangPiutangDao.getActivePiutang()
+            .filter { val jt = it.jatuhTempo; !jt.isNullOrBlank() && jt < hariIni }
+            .map { sisa(it) }.filter { it > 0.5 }
+        val piutangPesanan = invoiceDao.getAllInvoices()
+            .filter {
+                it.statusApproval == "Disetujui" && !it.statusPesanan.equals("Batal", ignoreCase = true) &&
+                    (it.dueDate ?: Long.MAX_VALUE) < nowMillis && it.remainingAmount > 0.5
+            }
+            .map { it.remainingAmount }
+        val piutang = piutangManual + piutangPesanan
+        JatuhTempoRingkas(utang.size, utang.sum(), piutang.size, piutang.sum())
     }
 
     /** Tanggal "yyyy-MM-dd" + n hari; format lain dikembalikan apa adanya. */

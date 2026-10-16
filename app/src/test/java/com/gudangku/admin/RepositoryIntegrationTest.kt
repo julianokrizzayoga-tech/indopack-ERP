@@ -319,6 +319,20 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun dueSummaryCountsDebtsDueSoonAndOverdueReceivables() = runBlocking {
+        db.hutangPiutangDao().insertHutangPiutang(HutangPiutangEntity(id = "H1", tipe = "HUTANG", pihak = "Pabrik A", nominal = 1_000_000.0, tanggal = "2026-10-01", jatuhTempo = "2026-10-17"))
+        db.hutangPiutangDao().insertHutangPiutang(HutangPiutangEntity(id = "H2", tipe = "HUTANG", pihak = "Pabrik B", nominal = 500_000.0, tanggal = "2026-10-01", jatuhTempo = "2026-11-30")) // masih lama
+        db.hutangPiutangDao().insertHutangPiutang(HutangPiutangEntity(id = "P1", tipe = "PIUTANG", pihak = "Toko X", nominal = 300_000.0, tanggal = "2026-09-01", jatuhTempo = "2026-10-10"))
+        repo.createInvoiceAtomic(invoice("I1").copy(dueDate = 1L), listOf(item("I1", 1000))) // tempo sudah lewat, belum bayar
+
+        val jt = repo.ringkasanJatuhTempo(hariIni = "2026-10-16", nowMillis = 2L)
+        assertEquals(1, jt.hutangJumlah)
+        assertEquals(1_000_000.0, jt.hutangTotal, 0.01)
+        assertEquals(2, jt.piutangJumlah)
+        assertEquals(1_300_000.0, jt.piutangTotal, 0.01)
+    }
+
+    @Test
     fun deliveryCostIsLinkedToTheOrder() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.catatOngkirPesanan("I1", 75_000.0, "BCA")

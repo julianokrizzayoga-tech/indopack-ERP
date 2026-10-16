@@ -255,6 +255,25 @@ class IndopackAlertWorker(
                 showNotification(402, title, body, isUrgent = false)
             }
 
+            // 4. Jatuh tempo: utang yang harus segera dibayar & piutang customer yang sudah lewat
+            val jt = repository.ringkasanJatuhTempo()
+            if (jt.hutangJumlah > 0) {
+                showNotification(
+                    501,
+                    "💸 Utang jatuh tempo (${jt.hutangJumlah})",
+                    "Total ${Formatters.formatRupiah(jt.hutangTotal)} jatuh tempo dalam 2 hari atau sudah lewat. Cek tab Hutang Piutang.",
+                    isUrgent = true
+                )
+            }
+            if (jt.piutangJumlah > 0) {
+                showNotification(
+                    502,
+                    "📌 Piutang lewat jatuh tempo (${jt.piutangJumlah})",
+                    "Total ${Formatters.formatRupiah(jt.piutangTotal)} belum dibayar customer. Kirim pengingat lewat tombol Ingatkan WA.",
+                    isUrgent = true
+                )
+            }
+
             Result.success()
         } catch (e: Exception) {
             Result.retry()
