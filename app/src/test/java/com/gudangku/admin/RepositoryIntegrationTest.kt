@@ -354,6 +354,15 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun stockChangeIsMarkedSentAsADeltaOnce() = runBlocking {
+        db.productDao().insertProduct(db.productDao().getProductByKode("CUP")!!.copy(stokTersinkron = 5000))
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        val cup = db.productDao().getProductByKode("CUP")!!
+        assertEquals(4000, cup.stockQty)
+        assertEquals(4000, cup.stokTersinkron) // selisih -1.000 sudah dikirim, tidak akan dikirim ulang
+    }
+
+    @Test
     fun deliveryCostIsLinkedToTheOrder() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.catatOngkirPesanan("I1", 75_000.0, "BCA")

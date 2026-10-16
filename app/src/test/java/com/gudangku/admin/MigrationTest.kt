@@ -82,6 +82,18 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate27To28MarksCurrentStockAsSynced() {
+        helper.createDatabase("mig28.db", 27).apply {
+            execSQL("INSERT INTO products (kodeBarang, namaBarang, merk, material, bottomType, model, ukuran, warna, harga, stockQty, kategori, unit, reorderPoint, hargaBeli, hargaJual, isHargaBeliEstimasi, uomDusToPcs, moq, isArchived, updatedAt) VALUES ('CUP', 'Cup', 'I', 'PP', 'Flat', '-', '16oz', 'BENING', 0, 750, 'BODY', 'PCS', 0, 0, 0, 0, 1000, 1000, 0, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("mig28.db", 28, true, AppDatabase.MIGRATION_27_28)
+        db.query("SELECT stokTersinkron FROM products WHERE kodeBarang = 'CUP'").use {
+            it.moveToFirst(); assertEquals(750, it.getInt(0))
+        }
+    }
+
+    @Test
     fun migrate26To27AddsMarketingColumns() {
         helper.createDatabase("mig27.db", 26).close()
         helper.runMigrationsAndValidate("mig27.db", 27, true, AppDatabase.MIGRATION_26_27)

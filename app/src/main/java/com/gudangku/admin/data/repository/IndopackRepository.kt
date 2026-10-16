@@ -1,5 +1,6 @@
 package com.gudangku.admin.data.repository
 
+import kotlinx.coroutines.sync.withLock
 import android.content.Context
 import androidx.room.withTransaction
 import com.gudangku.admin.data.local.AppDatabase
@@ -186,12 +187,18 @@ class IndopackRepository(private val db: AppDatabase) {
     }
 
 
+    private val stokSyncMutex = kotlinx.coroutines.sync.Mutex()
+
     private suspend fun syncProductByKodeSafely(kodeBarang: String) {
         try {
-            val prod = productDao.getProductByKode(kodeBarang)
-            if (prod != null) {
-                com.gudangku.admin.sync.FirestoreSyncManager.syncProduct(prod)
+            // Selisih dihitung & dicatat terkirim dulu (antri offline di Firestore), baru dikirim: tidak ada selisih yang terkirim dua kali
+            val (prod, delta) = stokSyncMutex.withLock {
+                val p = productDao.getProductByKode(kodeBarang) ?: return
+                val d = p.stockQty - p.stokTersinkron
+                if (d != 0) productDao.tambahStokTersinkron(kodeBarang, d)
+                p to d
             }
+            com.gudangku.admin.sync.FirestoreSyncManager.syncProduct(prod, delta)
         } catch (e: Exception) {
             android.util.Log.e("IndopackRepository", "Gagal sync product: ${e.message}")
         }

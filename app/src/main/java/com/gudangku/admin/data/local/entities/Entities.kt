@@ -30,6 +30,8 @@ data class ProductEntity(
     val isHargaBeliEstimasi: Boolean = false,
     val uomDusToPcs: Int = 1000,
     val moq: Int = 1000, // minimum order per pesanan; 0 = tanpa MOQ (mis. tutup). Di bawah MOQ perlu ACC Owner
+    // Stok yang sudah sama dengan cloud: stok dikirim sebagai selisih (stockQty - stokTersinkron) supaya 2 HP tidak saling menimpa
+    val stokTersinkron: Int = 0,
     val isArchived: Boolean = false, // arsip ala Odoo: barang berhistori tidak dihapus, hanya disembunyikan
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -580,6 +582,8 @@ data class ReturBarangEntity(
     val alasan: String,
     val invoiceIdAsal: String? = null,
     val status: String = "Diproses", // Diproses, Selesai
+    // Retur customer: true = barang kembali ke stok jual; false = rusak/berlogo customer -> Scrap (kerugian)
+    val bisaDijual: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 )
 

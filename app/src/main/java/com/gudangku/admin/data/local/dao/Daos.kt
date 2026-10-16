@@ -58,6 +58,9 @@ interface ProductDao {
     @Query("UPDATE products SET stockQty = :newStock, updatedAt = :updatedAt WHERE kodeBarang = :kode")
     suspend fun updateStock(kode: String, newStock: Int, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE products SET stokTersinkron = stokTersinkron + :delta WHERE kodeBarang = :kode")
+    suspend fun tambahStokTersinkron(kode: String, delta: Int)
+
     @Query("UPDATE products SET hargaBeli = :hargaBeli, hargaJual = :hargaJual, isHargaBeliEstimasi = 0, updatedAt = :updatedAt WHERE kodeBarang = :kode")
     suspend fun updatePrices(kode: String, hargaBeli: Double, hargaJual: Double, updatedAt: Long = System.currentTimeMillis())
 

@@ -83,8 +83,8 @@ object FirestoreSyncManager {
                             )
                             database.productDao().insertProduct(
                         // Dokumen lama tanpa field isArchived tidak boleh memulihkan barang yang diarsip lokal
-                        if (data.containsKey("isArchived")) entity
-                        else entity.copy(isArchived = database.productDao().getProductByKode(entity.kodeBarang)?.isArchived ?: false)
+                        if (data.containsKey("isArchived")) entity.withStokSinkron(database)
+                        else entity.withStokSinkron(database).copy(isArchived = database.productDao().getProductByKode(entity.kodeBarang)?.isArchived ?: false)
                     )
                         }
                     } catch (e: Exception) {
@@ -462,6 +462,7 @@ object FirestoreSyncManager {
                                     alasan = data["alasan"] as? String ?: "",
                                     invoiceIdAsal = data["invoiceIdAsal"] as? String,
                                     status = data["status"] as? String ?: "Diproses",
+                                    bisaDijual = data["bisaDijual"] as? Boolean ?: true,
                                     createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                                 )
                                 database.returBarangDao().insertRetur(entity)
@@ -535,7 +536,8 @@ object FirestoreSyncManager {
     // UPLOAD LOCAL DATA TO FIRESTORE (PUSH)
     // =========================================================================
 
-    suspend fun syncProduct(product: ProductEntity) {
+    /** Stok dikirim sebagai selisih sejak sync terakhir lewat increment atomik (ala stock move Odoo), bukan angka akhir. */
+    suspend fun syncProduct(product: ProductEntity, deltaStok: Int) {
         if (isApplyingRemoteChanges) return
         try {
             val map = hashMapOf(
@@ -548,7 +550,7 @@ object FirestoreSyncManager {
                 "ukuran" to product.ukuran,
                 "warna" to product.warna,
                 "harga" to product.harga,
-                "stockQty" to product.stockQty,
+                "stockQty" to com.google.firebase.firestore.FieldValue.increment(deltaStok.toLong()),
                 "kategori" to product.kategori,
                 "unit" to product.unit,
                 "reorderPoint" to product.reorderPoint,
@@ -565,6 +567,12 @@ object FirestoreSyncManager {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to sync product: ${e.message}")
         }
+    }
+
+    /** Stok cloud + perubahan lokal yang belum terkirim; stokTersinkron = nilai cloud. */
+    private suspend fun ProductEntity.withStokSinkron(database: AppDatabase): ProductEntity {
+        val lokal = database.productDao().getProductByKode(kodeBarang)
+        return copy(stockQty = gabungStok(stockQty, lokal?.stockQty, lokal?.stokTersinkron), stokTersinkron = stockQty)
     }
 
     /** Snapshot modal (HPP) per item; dokumen lama tanpa field ini mempertahankan nilai lokal. */
@@ -898,6 +906,7 @@ object FirestoreSyncManager {
                 "alasan" to retur.alasan,
                 "invoiceIdAsal" to retur.invoiceIdAsal,
                 "status" to retur.status,
+                "bisaDijual" to retur.bisaDijual,
                 "createdAt" to retur.createdAt
             )
             firestore.collection("retur_barang").document(retur.id)
@@ -1118,8 +1127,8 @@ object FirestoreSyncManager {
                     )
                     database.productDao().insertProduct(
                         // Dokumen lama tanpa field isArchived tidak boleh memulihkan barang yang diarsip lokal
-                        if (data.containsKey("isArchived")) entity
-                        else entity.copy(isArchived = database.productDao().getProductByKode(entity.kodeBarang)?.isArchived ?: false)
+                        if (data.containsKey("isArchived")) entity.withStokSinkron(database)
+                        else entity.withStokSinkron(database).copy(isArchived = database.productDao().getProductByKode(entity.kodeBarang)?.isArchived ?: false)
                     )
                     pCount++
                 }
@@ -1403,6 +1412,7 @@ object FirestoreSyncManager {
                         alasan = data["alasan"] as? String ?: "",
                         invoiceIdAsal = data["invoiceIdAsal"] as? String,
                         status = data["status"] as? String ?: "Diproses",
+                        bisaDijual = data["bisaDijual"] as? Boolean ?: true,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
                     database.returBarangDao().insertRetur(entity)
@@ -1603,3 +1613,7 @@ object FirestoreSyncManager {
         }
     }
 }
+
+/** Stok gabungan: nilai cloud + perubahan lokal yang belum terkirim (stok lokal - stok terakhir yang sama dengan cloud). */
+internal fun gabungStok(remote: Int, lokal: Int?, lokalTersinkron: Int?): Int =
+    remote + ((lokal ?: 0) - (lokalTersinkron ?: lokal ?: 0))
