@@ -167,6 +167,8 @@ fun RestockScreen(
 
     // Dokumen, Supplier & Penerima details
     var noReferensi by remember { mutableStateOf("") }
+    // Ongkir pabrik dibayar per PO: dibagi rata ke modal per pcs (landed cost ala Odoo)
+    var ongkirPabrikStr by remember { mutableStateOf("") }
     var penerimaName by remember { mutableStateOf("Admin Gudang") }
     var isQcPass by remember { mutableStateOf(true) }
     var supplierName by remember { mutableStateOf("") }
@@ -347,11 +349,13 @@ fun RestockScreen(
                                 Toast.makeText(context, "Mohon tambahkan minimal 1 barang dengan jumlah > 0", Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
+                            val ongkirPabrik = Formatters.parseInputRibuan(ongkirPabrikStr)
+                            val ongkirPerPcs = if (totalEffectiveQty > 0) ongkirPabrik / totalEffectiveQty else 0.0
                             val batchEntries = validItems.map {
                                 StockViewModel.RestockBatchEntry(
                                     kodeBarang = it.product.kodeBarang,
                                     qty = it.effectiveQty,
-                                    hargaBeli = it.unitHpp
+                                    hargaBeli = it.unitHpp + ongkirPerPcs
                                 )
                             }
                             viewModel.restockMultipleItems(
@@ -367,7 +371,7 @@ fun RestockScreen(
                                         validItems.forEach { item ->
                                             viewModel.updateProductPricesQuick(
                                                 kodeBarang = item.product.kodeBarang,
-                                                hargaBeli = item.unitHpp,
+                                                hargaBeli = item.unitHpp + ongkirPerPcs,
                                                 hargaJual = item.product.hargaJual,
                                                 onSuccess = {},
                                                 onError = {}
@@ -378,7 +382,7 @@ fun RestockScreen(
                                     // Integrasi Finansial Otomatis (Cashflow / Hutang Supplier)
                                     viewModel.recordRestockFinancials(
                                         paymentType = paymentMethodType,
-                                        totalNominal = totalAssetValuation,
+                                        totalNominal = totalAssetValuation + ongkirPabrik,
                                         tanggal = tanggalMasuk,
                                         supplierName = supplierName.trim(),
                                         noReferensi = noReferensi.trim(),
@@ -389,12 +393,12 @@ fun RestockScreen(
 
                                     // Jika ditarik dari PO, update status PO menjadi Diterima
                                     if (!selectedPoId.isNullOrBlank()) {
-                                        viewModel.receivePO(selectedPoId!!, onSuccess = {}, onError = {})
+                                        viewModel.receivePO(selectedPoId!!, ongkir = ongkirPabrik, onSuccess = {}, onError = {})
                                     }
 
                                     val finMsg = when (paymentMethodType) {
-                                        "TUNAI" -> " • Kas Keluar ${Formatters.formatRupiah(totalAssetValuation)} dicatat di Cashflow ($sumberDanaKas)"
-                                        "TEMPO" -> " • Hutang ${Formatters.formatRupiah(totalAssetValuation)} dicatat ke Hutang Supplier (Tempo $tempoDays hr)"
+                                        "TUNAI" -> " • Kas Keluar ${Formatters.formatRupiah(totalAssetValuation + ongkirPabrik)} dicatat di Cashflow ($sumberDanaKas)"
+                                        "TEMPO" -> " • Hutang ${Formatters.formatRupiah(totalAssetValuation + ongkirPabrik)} dicatat ke Hutang Supplier (Tempo $tempoDays hr)"
                                         else -> ""
                                     }
                                     Toast.makeText(context, "Restock $count jenis barang (${Formatters.formatNumber(totalEffectiveQty.toInt())} Pcs) Berhasil Dicatat$finMsg!", Toast.LENGTH_LONG).show()
@@ -1494,6 +1498,30 @@ fun RestockScreen(
                             )
                         )
 
+                        // Ongkir dari pabrik (per PO): masuk ke modal per pcs & ke total kas/utang
+                        OutlinedTextField(
+                            value = ongkirPabrikStr,
+                            onValueChange = { ongkirPabrikStr = Formatters.formatInputRibuan(it) },
+                            label = { Text("Ongkir dari pabrik (Rp)") },
+                            placeholder = { Text("Kosongkan kalau gratis ongkir") },
+                            supportingText = {
+                                val ongkir = Formatters.parseInputRibuan(ongkirPabrikStr)
+                                if (ongkir > 0 && totalEffectiveQty > 0) {
+                                    Text("Masuk ke modal: +${Formatters.formatRupiah(ongkir / totalEffectiveQty)}/pcs")
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            singleLine = true,
+                            leadingIcon = { Icon(Icons.Default.LocalShipping, contentDescription = null, tint = ApexRed, modifier = Modifier.size(16.dp)) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = ApexRed,
+                                unfocusedBorderColor = stitchBorder,
+                                focusedContainerColor = stitchSurfaceLow,
+                                unfocusedContainerColor = stitchSurfaceLow
+                            )
+                        )
+
                         // Petugas Penerima Gudang
                         OutlinedTextField(
                             value = penerimaName,
@@ -2275,6 +2303,7 @@ fun RestockScreen(
                 )
             },
             onGeneratePONumber = { viewModel.generateNextPONumber() },
+            bandingHarga = { kode -> viewModel.bandingHargaSupplier(kode) },
             stitchCardBg = stitchCardBg,
             stitchSurfaceLow = stitchSurfaceLow,
             stitchBorder = stitchBorder,
@@ -2942,7 +2971,8 @@ fun CreatePoDialog(
     stitchSurfaceLow: Color,
     stitchBorder: Color,
     stitchTextPrimary: Color,
-    stitchTextSecondary: Color
+    stitchTextSecondary: Color,
+    bandingHarga: suspend (String) -> List<com.gudangku.admin.data.repository.HargaSupplierBarang> = { emptyList() }
 ) {
     val context = LocalContext.current
     var autoPoNumber by remember { mutableStateOf("Memuat No PO...") }
@@ -3058,6 +3088,17 @@ fun CreatePoDialog(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(pItem.product.kodeBarang, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ApexRed)
                                         Text(pItem.product.namaBarang, fontSize = 11.sp, color = stitchTextPrimary, maxLines = 1)
+                                        // Saran supplier termurah (harga + ongkir per pcs) untuk jenis cup yang sama
+                                        var termurah by remember(pItem.product.kodeBarang) { mutableStateOf<com.gudangku.admin.data.repository.HargaSupplierBarang?>(null) }
+                                        LaunchedEffect(pItem.product.kodeBarang) { termurah = bandingHarga(pItem.product.kodeBarang).firstOrNull() }
+                                        termurah?.takeIf { !it.supplier.equals(selectedSupplierName.trim(), ignoreCase = true) }?.let { t ->
+                                            Text(
+                                                "Termurah: ${t.supplier} ${Formatters.formatRupiah(t.hargaSampaiGudang)}/pcs sampai gudang",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF92400E)
+                                            )
+                                        }
                                     }
                                     if (poItems.size > 1) {
                                         IconButton(onClick = { poItems.removeAt(idx) }, modifier = Modifier.size(24.dp)) {

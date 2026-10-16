@@ -427,6 +427,57 @@ fun ProductDetailScreen(
                     }
                 }
 
+                // Banding harga supplier untuk jenis cup yang sama (harga + ongkir PO per pcs, reject)
+                item {
+                    var banding by remember(kodeBarang) { mutableStateOf<List<com.gudangku.admin.data.repository.HargaSupplierBarang>>(emptyList()) }
+                    LaunchedEffect(kodeBarang) { banding = viewModel.bandingHargaSupplier(kodeBarang) }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = cardBg),
+                        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(borderCol))
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "BANDING SUPPLIER",
+                                style = MaterialTheme.typography.labelSmall.copy(color = textSecondary, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            )
+                            if (banding.isEmpty()) {
+                                Text("Belum ada harga dari supplier untuk jenis barang ini.", fontSize = 12.sp, color = textSecondary)
+                            }
+                            banding.forEachIndexed { i, h ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            h.supplier + if (h.kodeBarang == kodeBarang) " (barang ini)" else "",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = textPrimary
+                                        )
+                                        Text(
+                                            listOfNotNull(
+                                                h.kodeBarang,
+                                                h.tanggal,
+                                                "beli ${Formatters.formatRupiah(h.hargaBeli)}",
+                                                h.ongkirPerPcs.takeIf { it > 0 }?.let { "ongkir ${Formatters.formatRupiah(it)}/pcs" },
+                                                h.rejectPersen?.let { String.format(java.util.Locale("id", "ID"), "reject %.1f%%", it) }
+                                            ).joinToString(" · "),
+                                            fontSize = 11.sp,
+                                            color = textSecondary
+                                        )
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(Formatters.formatRupiah(h.hargaSampaiGudang), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                                        if (i == 0 && banding.size > 1) {
+                                            Text("✓ termurah sampai gudang", fontSize = 10.sp, color = Color(0xFF059669), fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Riwayat Perubahan Harga Header
                 item {
                     Row(

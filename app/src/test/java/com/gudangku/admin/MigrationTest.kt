@@ -82,6 +82,12 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate24To25AddsPoShippingCost() {
+        helper.createDatabase("mig25.db", 24).close()
+        helper.runMigrationsAndValidate("mig25.db", 25, true, AppDatabase.MIGRATION_24_25)
+    }
+
+    @Test
     fun migrate23To24AddsNoDpPermissionDefaultOff() {
         helper.createDatabase("mig24.db", 23).apply {
             execSQL("INSERT INTO customers (id, namaCustomer, alamat, createdAt) VALUES ('C1', 'Toko', '', 0)")

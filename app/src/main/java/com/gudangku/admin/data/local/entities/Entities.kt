@@ -480,6 +480,7 @@ data class PurchaseOrderEntity(
     val totalHarga: Double = 0.0,
     val catatan: String? = null,
     val diterimaTanggal: String? = null,
+    val ongkir: Double = 0.0, // ongkir dari pabrik untuk PO ini; ikut masuk modal per pcs (landed cost)
     val createdAt: Long = System.currentTimeMillis()
 )
 

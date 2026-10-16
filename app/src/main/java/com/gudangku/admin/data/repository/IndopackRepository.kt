@@ -66,6 +66,18 @@ data class HargaBarangVendor(
     val hargaSebelumnya: Double?
 )
 
+data class HargaSupplierBarang(
+    val kodeBarang: String,
+    val namaBarang: String,
+    val supplier: String,
+    val hargaBeli: Double,
+    val ongkirPerPcs: Double,
+    val tanggal: String,
+    val rejectPersen: Double?
+) {
+    val hargaSampaiGudang: Double get() = hargaBeli + ongkirPerPcs
+}
+
 data class VendorSummary(
     val pos: List<PurchaseOrderEntity>,
     val hargaTerakhir: List<HargaBarangVendor>,
@@ -2233,9 +2245,46 @@ class IndopackRepository(private val db: AppDatabase) {
 
     fun getAllPurchaseOrdersFlow(): Flow<List<PurchaseOrderEntity>> = purchaseOrderDao.getAllPurchaseOrdersFlow()
 
+    /**
+     * Banding harga supplier untuk satu jenis cup (bahan + ukuran + tipe bawah + warna + kategori sama, beda kode/vendor):
+     * harga PO terakhir per vendor + ongkir PO per pcs (landed cost) + % reject produksi. Urut dari yang termurah sampai gudang.
+     */
+    suspend fun bandingHargaSupplier(kodeBarang: String): List<HargaSupplierBarang> = withContext(Dispatchers.IO) {
+        val acuan = productDao.getProductByKode(kodeBarang) ?: return@withContext emptyList()
+        fun jenis(p: ProductEntity) = listOf(p.material, p.ukuran, p.bottomType, p.warna, p.kategori).map { it.trim().lowercase() }
+        val sejenis = productDao.getAllProducts().filter { !it.isArchived && jenis(it) == jenis(acuan) }.associateBy { it.kodeBarang }
+        val supplierById = supplierDao.getAllSuppliers().associateBy { it.id }
+        val movements = stockMovementDao.getAllMovements().filter { it.kodeBarang in sejenis.keys }
+        fun rejectPersen(kode: String): Double? {
+            val keluar = movements.filter { it.kodeBarang == kode && it.tipe == "KELUAR" }.sumOf { it.qty }
+            if (keluar <= 0) return null
+            return movements.filter { it.kodeBarang == kode && it.tipe == "REJECT" }.sumOf { it.qty } * 100.0 / keluar
+        }
+
+        val hasil = linkedMapOf<Pair<String, String>, HargaSupplierBarang>() // (supplier, kode) -> harga terbaru
+        for (po in purchaseOrderDao.getAllPurchaseOrders().filterNot { it.status.equals("Batal", ignoreCase = true) }) {
+            val items = purchaseOrderDao.getPOItems(po.id)
+            val ongkirPerPcs = items.sumOf { it.qty }.takeIf { it > 0 }?.let { po.ongkir / it } ?: 0.0
+            val supplier = supplierById[po.supplierId]?.nama ?: po.supplierId.ifBlank { "Supplier" }
+            for (item in items.filter { it.kodeBarang in sejenis.keys }) {
+                hasil.getOrPut(supplier to item.kodeBarang) {
+                    HargaSupplierBarang(item.kodeBarang, item.namaBarang, supplier, item.hargaSatuan, ongkirPerPcs, po.tanggalPesan, rejectPersen(item.kodeBarang))
+                }
+            }
+        }
+        // Barang sejenis yang belum pernah di-PO: pakai harga beli master supaya tetap bisa dibandingkan
+        val sudahAda = hasil.values.map { it.kodeBarang }.toSet()
+        sejenis.values.filter { it.kodeBarang !in sudahAda && it.hargaBeli > 0 }.forEach { p ->
+            hasil[p.merk to p.kodeBarang] = HargaSupplierBarang(p.kodeBarang, p.namaBarang, p.merk, p.hargaBeli, 0.0, "harga master", rejectPersen(p.kodeBarang))
+        }
+        hasil.values.sortedBy { it.hargaSampaiGudang }
+    }
+
     /** Detail vendor ala Odoo: riwayat PO, harga beli terakhir per barang, total pembelian, utang belum lunas. */
     suspend fun getVendorSummary(supplier: SupplierEntity): VendorSummary = withContext(Dispatchers.IO) {
-        val pos = purchaseOrderDao.getPOsBySupplier(supplier.id)
+        // PO dari dialog Buat PO menyimpan nama supplier di supplierId, jadi cocokkan id maupun nama
+        val pos = purchaseOrderDao.getAllPurchaseOrders()
+            .filter { it.supplierId == supplier.id || it.supplierId.equals(supplier.nama, ignoreCase = true) }
         val aktif = pos.filterNot { it.status.equals("Batal", ignoreCase = true) }
         val utang = hutangPiutangDao.getActiveHutang()
             .filter { it.pihak.equals(supplier.nama, ignoreCase = true) }
@@ -2278,7 +2327,8 @@ class IndopackRepository(private val db: AppDatabase) {
         }
     }
 
-    suspend fun markPOReceived(poId: String) = withContext(Dispatchers.IO) {
+    /** Tutup PO yang barangnya sudah masuk; [ongkir] = ongkir pabrik PO ini (dipakai banding harga supplier). */
+    suspend fun markPOReceived(poId: String, ongkir: Double = 0.0) = withContext(Dispatchers.IO) {
         var removedHutangId: String? = null
         db.withTransaction {
             val po = purchaseOrderDao.getPOById(poId) ?: return@withTransaction
@@ -2287,7 +2337,7 @@ class IndopackRepository(private val db: AppDatabase) {
             // Stok, batch FIFO, dan utang/kas sudah dicatat oleh layar Barang Masuk yang menarik PO ini
             // (jumlah yang benar-benar diterima setelah QC). Di sini PO cukup ditutup, supaya stok tidak dobel.
             val nowStr = Formatters.getCurrentDateTimeStr()
-            purchaseOrderDao.updatePO(po.copy(status = "Diterima", diterimaTanggal = nowStr))
+            purchaseOrderDao.updatePO(po.copy(status = "Diterima", diterimaTanggal = nowStr, ongkir = ongkir.coerceAtLeast(0.0)))
 
             // Data lama: utang yang dulu dibuat saat PO terbit diganti utang dari penerimaan barang
             val oldHutangId = "HTG-PO-${po.id}"

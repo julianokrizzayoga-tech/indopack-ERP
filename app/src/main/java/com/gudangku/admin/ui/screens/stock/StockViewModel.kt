@@ -166,6 +166,8 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
     private val _isPriceUpdating = MutableStateFlow(false)
     val isPriceUpdating: StateFlow<Boolean> = _isPriceUpdating.asStateFlow()
 
+    suspend fun bandingHargaSupplier(kodeBarang: String) = repository.bandingHargaSupplier(kodeBarang)
+
     fun getPriceHistory(kodeBarang: String): Flow<List<PriceHistoryEntity>> =
         repository.getPriceHistoryByProductFlow(kodeBarang)
 
@@ -517,12 +519,13 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
 
     fun receivePO(
         poId: String,
+        ongkir: Double = 0.0,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
         viewModelScope.launch {
             try {
-                repository.markPOReceived(poId)
+                repository.markPOReceived(poId, ongkir)
                 onSuccess()
             } catch (e: Exception) {
                 onError(e.message ?: "Gagal menerima barang PO")

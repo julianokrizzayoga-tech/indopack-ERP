@@ -245,6 +245,30 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun supplierCompareRanksBySameTypeLandedCost() = runBlocking {
+        // Jenis sama (PP, 16oz, Flat, BENING, BODY), beda vendor/kode
+        val cupA = db.productDao().getProductByKode("CUP")!!
+        db.productDao().insertProduct(cupA.copy(kodeBarang = "CUP-B", namaBarang = "Cup 16oz Pabrik B", merk = "Pabrik B"))
+        db.supplierDao().insertSupplier(SupplierEntity(id = "SA", nama = "Pabrik A"))
+        db.supplierDao().insertSupplier(SupplierEntity(id = "SB", nama = "Pabrik B"))
+        // A: Rp 900 + ongkir 100.000 / 5.000 pcs = Rp 920 ; B: Rp 880 + ongkir 300.000 / 5.000 = Rp 940
+        db.purchaseOrderDao().insertPO(PurchaseOrderEntity(id = "PA", nomorPO = "PO-A", supplierId = "SA", tanggalPesan = "2026-10-01", status = "Diterima", ongkir = 100_000.0))
+        db.purchaseOrderDao().insertPOItems(listOf(PurchaseOrderItemEntity(id = "PA1", poId = "PA", kodeBarang = "CUP", namaBarang = "Cup 16oz", qty = 5000, hargaSatuan = 900.0)))
+        db.purchaseOrderDao().insertPO(PurchaseOrderEntity(id = "PB", nomorPO = "PO-B", supplierId = "SB", tanggalPesan = "2026-10-02", status = "Diterima", ongkir = 300_000.0))
+        db.purchaseOrderDao().insertPOItems(listOf(PurchaseOrderItemEntity(id = "PB1", poId = "PB", kodeBarang = "CUP-B", namaBarang = "Cup 16oz Pabrik B", qty = 5000, hargaSatuan = 880.0)))
+
+        val banding = repo.bandingHargaSupplier("CUP-B")
+        assertEquals(listOf("Pabrik A", "Pabrik B"), banding.map { it.supplier })
+        assertEquals(920.0, banding.first().hargaSampaiGudang, 0.001)
+        assertEquals(940.0, banding.last().hargaSampaiGudang, 0.001)
+        assertTrue(repo.bandingHargaSupplier("LID-BENING").none { it.kodeBarang.startsWith("CUP") }) // tutup bukan jenis yang sama
+
+        // PO dari dialog Buat PO menyimpan NAMA supplier di supplierId: tetap muncul di Detail Vendor
+        db.purchaseOrderDao().insertPO(PurchaseOrderEntity(id = "PA2", nomorPO = "PO-A2", supplierId = "Pabrik A", tanggalPesan = "2026-10-05"))
+        assertEquals(2, repo.getVendorSummary(db.supplierDao().getAllSuppliers().single { it.id == "SA" }).pos.size)
+    }
+
+    @Test
     fun deficitQtyUsesStockBeforeTheSale() = runBlocking {
         // Stok 5000, pesan 7000 -> defisit 2000
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))
