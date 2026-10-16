@@ -312,6 +312,12 @@ fun CreateInvoiceScreen(
     val alamatKirim by
     viewModel.alamatKirim.collectAsState()
 
+    val marketing by
+    viewModel.marketing.collectAsState()
+
+    val marketingList by
+    viewModel.marketingList.collectAsState()
+
     var showAlamatBaru by
     remember {
         mutableStateOf(false)
@@ -1434,6 +1440,25 @@ fun CreateInvoiceScreen(
                                     onClick = { showAlamatBaru = true },
                                     label = { Text("+ Alamat baru", fontSize = 11.sp, color = ApexRed) }
                                 )
+                            }
+
+                            // Marketing penerima fee (kontak bertanda Marketing di Pengaturan > Supplier)
+                            if (marketingList.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text("Marketing (fee)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textTertiary)
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    (listOf<String?>(null) + marketingList).forEach { nama ->
+                                        FilterChip(
+                                            selected = marketing == nama,
+                                            onClick = { viewModel.setMarketing(nama) },
+                                            label = { Text(nama ?: "Tanpa marketing", fontSize = 11.sp) },
+                                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ApexRed, selectedLabelColor = Color.White)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

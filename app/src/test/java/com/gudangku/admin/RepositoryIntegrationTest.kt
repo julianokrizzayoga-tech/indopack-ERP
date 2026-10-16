@@ -285,6 +285,30 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun marketingFeeIsRecordedOnceWhenInvoiceIsPaidInFull() = runBlocking {
+        // Harga jual Rp 4 jt -> tingkat 2,5-5 jt = 5% = Rp 200.000
+        val inv = invoice("I1", total = 4_000_000.0).copy(marketing = "Muslim")
+        repo.createInvoiceAtomic(inv, listOf(item("I1", 4000)))
+        assertNull(db.hutangPiutangDao().getHutangPiutangById("HTG-FEE-I1")) // belum lunas
+
+        repo.recordPayment("I1", 2_000_000.0, "05/10/2026", "Kas Tunai", "DP")
+        assertNull(db.hutangPiutangDao().getHutangPiutangById("HTG-FEE-I1"))
+        repo.recordPayment("I1", 2_000_000.0, "06/10/2026", "Kas Tunai", "Pelunasan")
+        val fee = db.hutangPiutangDao().getHutangPiutangById("HTG-FEE-I1")!!
+        assertEquals("Muslim", fee.pihak)
+        assertEquals(200_000.0, fee.nominal, 0.01)
+    }
+
+    @Test
+    fun marketingFeeTiersFollowTheSheet() {
+        assertEquals(6.0, com.gudangku.admin.utils.Formatters.feeMarketingPersen(2_000_000.0), 0.0)
+        assertEquals(5.0, com.gudangku.admin.utils.Formatters.feeMarketingPersen(2_500_000.0), 0.0)
+        assertEquals(4.0, com.gudangku.admin.utils.Formatters.feeMarketingPersen(5_000_001.0), 0.0)
+        assertEquals(3.0, com.gudangku.admin.utils.Formatters.feeMarketingPersen(25_000_000.0), 0.0)
+        assertEquals(2.0, com.gudangku.admin.utils.Formatters.feeMarketingPersen(30_000_000.0), 0.0)
+    }
+
+    @Test
     fun deliveryCostIsLinkedToTheOrder() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.catatOngkirPesanan("I1", 75_000.0, "BCA")

@@ -145,6 +145,17 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
 
     private var dpManual = false
 
+    // Marketing penerima fee pesanan ini (kontak bertanda Marketing); default dari invoice terakhir customer
+    private val _marketing = MutableStateFlow<String?>(null)
+    val marketing: StateFlow<String?> = _marketing.asStateFlow()
+    val marketingList: StateFlow<List<String>> = repository.getAllSuppliersFlow()
+        .map { list -> list.filter { it.isMarketing }.map { it.nama } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setMarketing(nama: String?) {
+        _marketing.value = nama
+    }
+
     // Alamat kirim pesanan ini; null = alamat utama customer
     private val _alamatKirim = MutableStateFlow<String?>(null)
     val alamatKirim: StateFlow<String?> = _alamatKirim.asStateFlow()
@@ -208,6 +219,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
             _deadlineTanggal.value = defaultDeadline()
             dpManual = false
             _alamatKirim.value = null
+            _marketing.value = null
             _catatanTerpilih.value = com.gudangku.admin.utils.InvoiceTemplateSettings.load(getApplication()).noteList
             _catatanKhusus.value = ""
             _desainPath.value = null
@@ -248,10 +260,9 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
     /** Termin default = termin invoice terakhir customer itu (bisa diganti). */
     private fun applyLastPaymentTerms(customerId: String) {
         viewModelScope.launch {
-            repository.getCustomerInvoices(customerId)
-                .firstOrNull { it.statusApproval != "Draft" }
-                ?.paymentTerms
-                ?.let { _paymentTerms.value = it }
+            val terakhir = repository.getCustomerInvoices(customerId).firstOrNull { it.statusApproval != "Draft" }
+            terakhir?.paymentTerms?.let { _paymentTerms.value = it }
+            _marketing.value = terakhir?.marketing
         }
     }
 
@@ -599,6 +610,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
                         .joinToString("\n"),
                     desainPath = _desainPath.value,
                     alamatKirim = _alamatKirim.value?.takeIf { it != cust.alamat.trim() },
+                    marketing = _marketing.value,
                     paymentTerms = _paymentTerms.value,
                     remainingAmount = remaining,
                     isCreditLocked = _isCustomerCreditLocked.value

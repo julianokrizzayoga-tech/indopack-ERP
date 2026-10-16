@@ -133,6 +133,7 @@ object FirestoreSyncManager {
                                 alasanPenolakan = data["alasanPenolakan"] as? String,
                                 desainPath = data["desainPath"] as? String,
                                 alamatKirim = data["alamatKirim"] as? String,
+                                marketing = data["marketing"] as? String,
                                 createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                             )
                             database.invoiceDao().insertInvoice(entity.withPaymentFieldsFrom(data, database.invoiceDao().getInvoiceById(entity.id)))
@@ -379,6 +380,7 @@ object FirestoreSyncManager {
 
                                     terminHari = (data["terminHari"] as? Number)?.toInt() ?: 30,
                                     tarifSablonPerPcs = (data["tarifSablonPerPcs"] as? Number)?.toDouble() ?: 0.0,
+                                    isMarketing = data["isMarketing"] as? Boolean ?: false,
 
                                     catatan = data["catatan"] as? String,
                                     createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
@@ -616,6 +618,7 @@ object FirestoreSyncManager {
                 "dueDate" to invoice.dueDate,
                 "isCreditLocked" to invoice.isCreditLocked,
                 "alamatKirim" to invoice.alamatKirim,
+                "marketing" to invoice.marketing,
                 "createdAt" to invoice.createdAt
             )
             firestore.collection("invoices").document(invoice.id)
@@ -826,6 +829,7 @@ object FirestoreSyncManager {
                 "rekening" to supplier.rekening,
                 "terminHari" to supplier.terminHari,
                 "tarifSablonPerPcs" to supplier.tarifSablonPerPcs,
+                "isMarketing" to supplier.isMarketing,
                 "catatan" to supplier.catatan,
                 "createdAt" to supplier.createdAt
             )
@@ -1170,6 +1174,7 @@ object FirestoreSyncManager {
                         alasanPenolakan = data["alasanPenolakan"] as? String,
                         desainPath = data["desainPath"] as? String,
                         alamatKirim = data["alamatKirim"] as? String,
+                        marketing = data["marketing"] as? String,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
                     database.invoiceDao().insertInvoice(entity.withPaymentFieldsFrom(data, database.invoiceDao().getInvoiceById(entity.id)))
@@ -1340,6 +1345,7 @@ object FirestoreSyncManager {
 
                         terminHari = (data["terminHari"] as? Number)?.toInt() ?: 30,
                         tarifSablonPerPcs = (data["tarifSablonPerPcs"] as? Number)?.toDouble() ?: 0.0,
+                        isMarketing = data["isMarketing"] as? Boolean ?: false,
 
                         catatan = data["catatan"] as? String,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()

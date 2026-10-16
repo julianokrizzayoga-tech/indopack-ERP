@@ -99,6 +99,15 @@ object Formatters {
         else -> "BAGUS"
     }
 
+    /** Fee marketing (% dari harga jual) bertingkat menurut nilai pesanan, sesuai tabel Sheet1 Pencatatan Bulanan. */
+    fun feeMarketingPersen(hargaJual: Double): Double = when {
+        hargaJual < 2_500_000.0 -> 6.0
+        hargaJual <= 5_000_000.0 -> 5.0
+        hargaJual <= 10_000_000.0 -> 4.0
+        hargaJual <= 25_000_000.0 -> 3.0
+        else -> 2.0
+    }
+
     fun getCurrentDateStr(): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         return sdf.format(Date())

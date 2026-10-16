@@ -82,6 +82,12 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate26To27AddsMarketingColumns() {
+        helper.createDatabase("mig27.db", 26).close()
+        helper.runMigrationsAndValidate("mig27.db", 27, true, AppDatabase.MIGRATION_26_27)
+    }
+
+    @Test
     fun migrate25To26AddsSablonTariff() {
         helper.createDatabase("mig26.db", 25).close()
         helper.runMigrationsAndValidate("mig26.db", 26, true, AppDatabase.MIGRATION_25_26)

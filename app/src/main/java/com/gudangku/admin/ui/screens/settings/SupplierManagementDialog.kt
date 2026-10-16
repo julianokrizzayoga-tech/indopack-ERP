@@ -62,6 +62,7 @@ fun SupplierManagementDialog(
     var inputTermin by remember { mutableStateOf("30") }
     var inputCatatan by remember { mutableStateOf("") }
     var inputTarif by remember { mutableStateOf("") }
+    var inputMarketing by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
     val filteredSuppliers = remember(suppliers, searchQuery) {
@@ -244,6 +245,14 @@ fun SupplierManagementDialog(
                                 shape = RoundedCornerShape(8.dp)
                             )
 
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = inputMarketing, onCheckedChange = { inputMarketing = it })
+                                Column {
+                                    Text("Marketing (dapat fee penjualan)", fontSize = 13.sp)
+                                    Text("Fee otomatis saat invoice lunas, % dari harga jual sesuai tabel", fontSize = 10.sp, color = textSecondaryCol)
+                                }
+                            }
+
                             OutlinedTextField(
                                 value = inputCatatan,
                                 onValueChange = { inputCatatan = it },
@@ -265,7 +274,7 @@ fun SupplierManagementDialog(
                                         inputNama = ""
                                         inputKontak = ""
                                         inputAlamat = ""
-                                        inputPic = ""; inputNpwp = ""; inputRekening = ""; inputTermin = "30"; inputCatatan = ""; inputTarif = ""
+                                        inputPic = ""; inputNpwp = ""; inputRekening = ""; inputTermin = "30"; inputCatatan = ""; inputTarif = ""; inputMarketing = false
                                     },
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(8.dp)
@@ -290,6 +299,7 @@ fun SupplierManagementDialog(
                                             terminHari = inputTermin.toIntOrNull()?.coerceIn(0, 365) ?: 30,
                                             catatan = inputCatatan.trim().ifBlank { null },
                                             tarifSablonPerPcs = inputTarif.toDoubleOrNull() ?: 0.0,
+                                            isMarketing = inputMarketing,
                                             createdAt = editingSupplier?.createdAt ?: System.currentTimeMillis()
                                         )
                                         scope.launch {
@@ -304,7 +314,7 @@ fun SupplierManagementDialog(
                                             inputNama = ""
                                             inputKontak = ""
                                             inputAlamat = ""
-                                            inputPic = ""; inputNpwp = ""; inputRekening = ""; inputTermin = "30"; inputCatatan = ""; inputTarif = ""
+                                            inputPic = ""; inputNpwp = ""; inputRekening = ""; inputTermin = "30"; inputCatatan = ""; inputTarif = ""; inputMarketing = false
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
@@ -445,6 +455,7 @@ fun SupplierManagementDialog(
                                                     inputRekening = sup.rekening.orEmpty(); inputTermin = sup.terminHari.toString()
                                                     inputCatatan = sup.catatan.orEmpty()
                                                     inputTarif = sup.tarifSablonPerPcs.takeIf { it > 0 }?.toLong()?.toString().orEmpty()
+                                                    inputMarketing = sup.isMarketing
                                                 },
                                                 modifier = Modifier.size(32.dp)
                                             ) {

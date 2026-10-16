@@ -222,6 +222,7 @@ data class InvoiceEntity(
     val dueDate: Long? = null,
     val isCreditLocked: Boolean = false,
     val alamatKirim: String? = null, // null = alamat utama customer
+    val marketing: String? = null, // nama marketing penerima fee pesanan ini
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -463,6 +464,7 @@ data class SupplierEntity(
     val terminHari: Int = 30, // jatuh tempo default faktur supplier
     val catatan: String? = null,
     val tarifSablonPerPcs: Double = 0.0, // > 0 = mitra jasa sablon (mis. Iqbal): utang otomatis saat produksi selesai
+    val isMarketing: Boolean = false, // marketing penerima fee penjualan (mis. Muslim)
     val createdAt: Long = System.currentTimeMillis()
 )
 

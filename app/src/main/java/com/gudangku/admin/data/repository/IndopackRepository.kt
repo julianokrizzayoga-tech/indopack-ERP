@@ -848,6 +848,7 @@ class IndopackRepository(private val db: AppDatabase) {
     private suspend fun syncInvoiceAndItems(invoiceId: String, items: List<InvoiceItemEntity>) {
         try {
             invoiceDao.getInvoiceById(invoiceId)?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncInvoice(it) }
+            hutangPiutangDao.getHutangPiutangById(idFeeMarketing(invoiceId))?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(it) }
             // Ambil dari DB supaya snapshot modal hasil konfirmasi ikut terkirim
             for (it in invoiceItemDao.getItemsForInvoice(invoiceId)) {
                 com.gudangku.admin.sync.FirestoreSyncManager.syncInvoiceItem(it)
@@ -985,6 +986,7 @@ class IndopackRepository(private val db: AppDatabase) {
 
             // 3. Antrean produksi: hanya kalau DP sudah masuk / customer boleh tanpa DP (lihat mulaiProduksiJikaSiap)
             mulaiProduksiJikaSiap(invoice.id)
+            catatFeeMarketing(invoice.id)
 
             // 4. Auto-generate Surat Jalan untuk Invoice ini (1 Invoice = 1 Surat Jalan)
             val existingSj = suratJalanDao.getSuratJalanByInvoiceId(invoice.id)
@@ -1307,6 +1309,7 @@ class IndopackRepository(private val db: AppDatabase) {
             val newStatus = if (newRemaining <= 0.0) "Lunas" else if (totalPaid > 0) "DP" else "Diproses"
             invoiceDao.updateRemainingAmount(invoiceId, newRemaining)
             invoiceDao.updateOrderStatus(invoiceId, newStatus)
+            catatFeeMarketing(invoiceId) // lunas -> fee marketing
 
             // Cek apakah customer masih memiliki tagihan overdue lainnya untuk credit lock
             val remainingOverdue = invoiceDao.getOverdueInvoicesByCustomer(inv.customerId)
@@ -1324,6 +1327,7 @@ class IndopackRepository(private val db: AppDatabase) {
         try {
             savedPayment?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncPayment(it) }
             savedCashflow?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncCashflowTransaction(it) }
+            hutangPiutangDao.getHutangPiutangById(idFeeMarketing(invoiceId))?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(it) }
         } catch (e: Exception) {
             // Abaikan kesalahan koneksi offline
         }
@@ -1437,6 +1441,7 @@ class IndopackRepository(private val db: AppDatabase) {
      */
     suspend fun cancelInvoice(invoiceId: String, qtyDisablon: Map<String, Int> = emptyMap()) = withContext(Dispatchers.IO) {
         val restoredKodes = mutableSetOf<String>()
+        var feeDibatalkan = false
         db.withTransaction {
             val inv = invoiceDao.getInvoiceById(invoiceId) ?: return@withTransaction
             if (inv.statusPesanan.equals("Batal", ignoreCase = true)) return@withTransaction
@@ -1523,6 +1528,11 @@ class IndopackRepository(private val db: AppDatabase) {
 
             // 4. Ubah status invoice ke Batal
             invoiceDao.updateOrderStatus(invoiceId, "Batal")
+            val feeId = idFeeMarketing(invoiceId)
+            if (hutangPiutangDao.getHutangPiutangById(feeId) != null && cashflowTransactionDao.getPaidForHutangPiutang(feeId) <= 0.0) {
+                hutangPiutangDao.deleteHutangPiutangById(feeId)
+                feeDibatalkan = true
+            }
 
             logActivity(
                 tipe = "INVOICE",
@@ -1532,6 +1542,9 @@ class IndopackRepository(private val db: AppDatabase) {
             )
         }
         restoredKodes.forEach { syncProductByKodeSafely(it) }
+        if (feeDibatalkan) {
+            try { com.gudangku.admin.sync.FirestoreSyncManager.deleteHutangPiutangFromCloud(idFeeMarketing(invoiceId)) } catch (_: Exception) {}
+        }
         invoiceDao.getInvoiceById(invoiceId)?.let {
             try { com.gudangku.admin.sync.FirestoreSyncManager.syncInvoice(it) } catch (_: Exception) {}
         }
@@ -1654,6 +1667,7 @@ class IndopackRepository(private val db: AppDatabase) {
             // 1. Kurangi stok (termasuk tutup & FIFO) saat invoice disetujui — sama persis dengan invoice tanpa approval
             deductStockForInvoice(invoice, items)
             mulaiProduksiJikaSiap(invoiceId)
+            catatFeeMarketing(invoiceId)
 
             // 2. Buat record Cashflow untuk DP (jika ada DP dan belum ada record cashflow)
             if (invoice.downPayment > 0) {
@@ -2078,6 +2092,30 @@ class IndopackRepository(private val db: AppDatabase) {
         } else if (status.equals("Selesai", ignoreCase = true)) {
             syncInvoiceStatusToSiapKirimIfAllDone(taskId, task.nomorTask)
         }
+    }
+
+    private fun idFeeMarketing(invoiceId: String) = "HTG-FEE-$invoiceId"
+
+    /**
+     * Invoice lunas & disetujui -> utang fee ke marketing pesanan ini: harga jual (subtotal sebelum diskon) x % tabel fee.
+     * Satu fee per invoice; aman dipanggil berulang.
+     */
+    private suspend fun catatFeeMarketing(invoiceId: String) {
+        val inv = invoiceDao.getInvoiceById(invoiceId) ?: return
+        val marketing = inv.marketing?.takeIf { it.isNotBlank() } ?: return
+        if (inv.statusApproval != "Disetujui" || inv.remainingAmount > 0.5 || inv.statusPesanan.equals("Batal", ignoreCase = true)) return
+        if (hutangPiutangDao.getHutangPiutangById(idFeeMarketing(invoiceId)) != null) return
+        val persen = Formatters.feeMarketingPersen(inv.subtotal)
+        hutangPiutangDao.insertHutangPiutang(
+            HutangPiutangEntity(
+                id = idFeeMarketing(invoiceId),
+                tipe = "HUTANG",
+                pihak = marketing,
+                keterangan = "Fee marketing ${inv.nomorInvoice} • ${persen.toInt()}% x ${Formatters.formatRupiah(inv.subtotal)}",
+                nominal = inv.subtotal * persen / 100.0,
+                tanggal = Formatters.getCurrentDateStr()
+            )
+        )
     }
 
     private fun idJasaSablon(taskId: String) = "HTG-SABLON-$taskId"
