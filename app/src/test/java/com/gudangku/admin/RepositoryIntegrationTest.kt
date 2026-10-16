@@ -209,6 +209,22 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun belowMoqNeedsOwnerApprovalButLidWithoutMoqDoesNot() = runBlocking {
+        db.productDao().insertProduct(db.productDao().getProductByKode("LID-BENING")!!.copy(moq = 0))
+
+        // Cup 1000 (MOQ 1000) + tutup 500 (tanpa MOQ) -> langsung disetujui
+        val body = item("I1", 1000).copy(pairedKodeBarang = "LID-BENING")
+        val lid = item("I1", 500, kode = "LID-BENING").copy(no = 2, itemType = "TUTUP")
+        repo.createInvoiceAtomic(invoice("I1", total = 1_500_000.0), listOf(body, lid))
+        assertEquals("Disetujui", db.invoiceDao().getInvoiceById("I1")!!.statusApproval)
+
+        // Cup 500 < MOQ 1000 -> tidak ditolak, tapi menunggu ACC Owner dan alasannya jelas
+        repo.createInvoiceAtomic(invoice("I2", total = 500_000.0), listOf(item("I2", 500)))
+        assertEquals("Menunggu Persetujuan", db.invoiceDao().getInvoiceById("I2")!!.statusApproval)
+        assertTrue(repo.alasanPerluApproval("I2").single().contains("MOQ 1.000"))
+    }
+
+    @Test
     fun deficitQtyUsesStockBeforeTheSale() = runBlocking {
         // Stok 5000, pesan 7000 -> defisit 2000
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))

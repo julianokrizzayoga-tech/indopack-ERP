@@ -80,4 +80,18 @@ class MigrationTest {
         helper.createDatabase("mig22.db", 21).close()
         helper.runMigrationsAndValidate("mig22.db", 22, true, AppDatabase.MIGRATION_21_22)
     }
+
+    @Test
+    fun migrate22To23SetsMoqAndLidsHaveNone() {
+        helper.createDatabase("mig23.db", 22).apply {
+            execSQL("INSERT INTO products (kodeBarang, namaBarang, merk, material, bottomType, model, ukuran, warna, harga, stockQty, kategori, unit, reorderPoint, hargaBeli, hargaJual, isHargaBeliEstimasi, uomDusToPcs, isArchived, updatedAt) VALUES ('CUP', 'Cup', 'I', 'PP', 'Flat', '-', '16oz', 'BENING', 0, 10, 'BODY', 'PCS', 0, 0, 0, 0, 1000, 0, 0)")
+            execSQL("INSERT INTO products (kodeBarang, namaBarang, merk, material, bottomType, model, ukuran, warna, harga, stockQty, kategori, unit, reorderPoint, hargaBeli, hargaJual, isHargaBeliEstimasi, uomDusToPcs, isArchived, updatedAt) VALUES ('LID', 'Tutup', 'I', 'PP', 'Flat', '-', '95mm', 'BENING', 0, 10, 'TUTUP', 'PCS', 0, 0, 0, 0, 1000, 0, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("mig23.db", 23, true, AppDatabase.MIGRATION_22_23)
+        db.query("SELECT kodeBarang, moq FROM products ORDER BY kodeBarang").use {
+            it.moveToFirst(); assertEquals(1000, it.getInt(1)) // CUP
+            it.moveToNext(); assertEquals(0, it.getInt(1))     // LID
+        }
+    }
 }

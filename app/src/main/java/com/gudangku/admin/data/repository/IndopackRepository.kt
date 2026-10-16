@@ -777,10 +777,9 @@ class IndopackRepository(private val db: AppDatabase) {
 
     private fun validateMoq(items: List<InvoiceItemEntity>) {
         require(items.isNotEmpty()) { "Pilih minimal 1 barang untuk pesanan ini!" }
+        // MOQ per barang tidak memblokir: pesanan di bawah MOQ masuk Persetujuan Owner (lihat confirmInvoiceInTransaction)
         for (it in items) {
-            if (it.qty < 1000) {
-                throw IllegalArgumentException("Barang ${it.kodeBarang} memiliki qty ${it.qty}. Minimum order quantity (MOQ) adalah 1000 PCS!")
-            }
+            require(it.qty > 0) { "Qty ${it.namaBarang} harus lebih dari 0." }
         }
     }
 
@@ -890,7 +889,8 @@ class IndopackRepository(private val db: AppDatabase) {
             val pendapatan = items.sumOf { it.subtotal } * (1 - invoice.diskonPersen / 100.0)
             val margin = Formatters.marginPersen(pendapatan, enrichedItems.sumOf { it.totalModalPerPcs * it.qty })
             val marginRendah = margin != null && margin < Formatters.MARGIN_MIN_PERSEN
-            val approvalStatus = if (invoice.diskonPersen >= thresholdDiskon || marginRendah) "Menunggu Persetujuan" else "Disetujui"
+            val dibawahMoq = items.any { item -> productDao.getProductByKode(item.kodeBarang)?.let { it.moq > 0 && item.qty < it.moq } == true }
+            val approvalStatus = if (invoice.diskonPersen >= thresholdDiskon || marginRendah || dibawahMoq) "Menunggu Persetujuan" else "Disetujui"
             if (catatKeCashflow && invoice.downPayment > 0) requireBuktiTransfer(rekeningSumber, buktiDpPath)
             // DP yang belum dikonfirmasi diterima tidak dihitung sebagai pembayaran
             val dpDiterima = if (catatKeCashflow) invoice.downPayment else 0.0
@@ -1357,6 +1357,27 @@ class IndopackRepository(private val db: AppDatabase) {
 
     // Reversal / Pembatalan Invoice
     /** Produksi pesanan sudah mulai (ada task yang bukan "Menunggu") -> cup mungkin sudah disablon, admin perlu ditanya. */
+    /** Alasan invoice menunggu ACC Owner, untuk layar Persetujuan. */
+    suspend fun alasanPerluApproval(invoiceId: String): List<String> = withContext(Dispatchers.IO) {
+        val inv = invoiceDao.getInvoiceById(invoiceId) ?: return@withContext emptyList()
+        val items = invoiceItemDao.getItemsForInvoice(invoiceId)
+        val threshold = companyProfileDao.getCompanyProfile()?.thresholdApprovalDiskonPersen ?: 15.0
+        buildList {
+            if (inv.diskonPersen >= threshold) add("Diskon ${inv.diskonPersen}% ≥ batas ${threshold.toInt()}%")
+            val margin = Formatters.marginPersen(
+                items.sumOf { it.subtotal } * (1 - inv.diskonPersen / 100.0),
+                items.sumOf { it.totalModalPerPcs * it.qty }
+            )
+            if (margin != null && margin < Formatters.MARGIN_MIN_PERSEN) {
+                add(String.format(Locale("id", "ID"), "Margin %.1f%% < %d%%", margin, Formatters.MARGIN_MIN_PERSEN.toInt()))
+            }
+            for (item in items) {
+                val p = productDao.getProductByKode(item.kodeBarang) ?: continue
+                if (p.moq > 0 && item.qty < p.moq) add("${item.namaBarang}: ${Formatters.formatNumber(item.qty)} pcs < MOQ ${Formatters.formatNumber(p.moq)}")
+            }
+        }
+    }
+
     suspend fun isProduksiDimulai(invoiceId: String): Boolean = withContext(Dispatchers.IO) {
         productionTaskDao.getTasksForInvoice(invoiceId)
             .mapNotNull { productionTaskDao.getTaskById(it) }

@@ -554,12 +554,10 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
             return
         }
 
-        // Hard MOQ validation
-        for (item in items) {
-            if (item.qty < 1000) {
-                _errorMessage.value = "Item ${item.kodeBarang} memiliki qty ${item.qty}. Minimum order quantity (MOQ) adalah 1000 PCS!"
-                return
-            }
+        // MOQ per barang dicek di repo: di bawah MOQ -> menunggu ACC Owner, bukan ditolak
+        items.firstOrNull { it.qty <= 0 }?.let {
+            _errorMessage.value = "Qty ${it.namaBarang} harus lebih dari 0."
+            return
         }
 
         val effectiveProof = buktiDpUri ?: _buktiDpUri.value

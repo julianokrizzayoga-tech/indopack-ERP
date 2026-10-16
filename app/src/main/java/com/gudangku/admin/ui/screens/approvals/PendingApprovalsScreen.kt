@@ -62,6 +62,8 @@ class PendingApprovalsViewModel(application: Application) : AndroidViewModel(app
         }
     }
 
+    suspend fun alasanPerluApproval(invoiceId: String): List<String> = repo.alasanPerluApproval(invoiceId)
+
     fun approveInvoice(id: String, onDone: () -> Unit) {
         viewModelScope.launch {
             repo.approveInvoice(id)
@@ -430,6 +432,8 @@ fun PendingApprovalsScreen(
                                     }
 
                                     Spacer(modifier = Modifier.height(8.dp))
+                                    var alasanApproval by remember(inv.id) { mutableStateOf<List<String>>(emptyList()) }
+                                    LaunchedEffect(inv.id) { alasanApproval = viewModel.alasanPerluApproval(inv.id) }
                                     Text(
                                         text = "Subtotal: ${Formatters.formatRupiah(inv.subtotal)}",
                                         fontSize = 12.sp,
@@ -469,8 +473,7 @@ fun PendingApprovalsScreen(
                                             Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(15.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = if (inv.diskonPersen >= thresholdDiskon) "Diskon (${inv.diskonPersen}%) >= Batas Persetujuan Diskon (${thresholdDiskon.toInt()}%)"
-                                                else "Margin di bawah ${Formatters.MARGIN_MIN_PERSEN.toInt()}%: harga jual terlalu dekat dengan modal",
+                                                text = alasanApproval.ifEmpty { listOf("Menunggu persetujuan Owner") }.joinToString("\n"),
                                                 fontSize = 10.sp,
                                                 color = Color(0xFF78350F),
                                                 fontWeight = FontWeight.SemiBold

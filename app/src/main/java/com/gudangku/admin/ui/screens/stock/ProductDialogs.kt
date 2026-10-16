@@ -345,6 +345,8 @@ fun ProductFormDialog(
     var hargaBeliStr by remember { mutableStateOf(productToEdit?.hargaBeli?.takeIf { it > 0 }?.let { Formatters.formatInputRibuan(it.toLong().toString()) } ?: "") }
     var hargaJualStr by remember { mutableStateOf((productToEdit?.hargaJual?.takeIf { it > 0 } ?: productToEdit?.harga)?.takeIf { it > 0 }?.let { Formatters.formatInputRibuan(it.toLong().toString()) } ?: "") }
     var stockStr by remember { mutableStateOf(if (isDuplicate) "0" else (productToEdit?.stockQty?.toString() ?: "")) }
+    // kosong = default menurut kategori (cup 1000, tutup tanpa MOQ)
+    var moqStr by remember { mutableStateOf(productToEdit?.moq?.toString() ?: "") }
     var kategoriName by remember {
         mutableStateOf(
             productToEdit?.kategori?.let {
@@ -626,6 +628,18 @@ fun ProductFormDialog(
                     colors = stitchTextFieldColors(textPrimary, subCardBg)
                 )
 
+                // ── MOQ: di bawah ini pesanan perlu ACC Owner ──
+                OutlinedTextField(
+                    value = moqStr,
+                    onValueChange = { moqStr = it.filter { c -> c.isDigit() }.take(7) },
+                    label = formFieldLabel("MOQ (pcs per pesanan)", textPrimary),
+                    supportingText = { Text("Pesanan di bawah MOQ perlu ACC Owner. Isi 0 kalau tanpa MOQ. Kosong = 1000 (tutup: 0)", fontSize = 11.sp) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    textStyle = stitchTextFieldStyle(textPrimary),
+                    colors = stitchTextFieldColors(textPrimary, subCardBg)
+                )
+
                 // ── Info Estimasi Harga Beli ──
                 if (productToEdit != null && (productToEdit.isHargaBeliEstimasi || productToEdit.hargaBeli <= 0 || productToEdit.hargaBeli == productToEdit.hargaJual)) {
                     Surface(
@@ -683,7 +697,9 @@ fun ProductFormDialog(
                             val hargaJualVal = Formatters.parseInputRibuan(hargaJualStr)
                             val stockVal = stockStr.toIntOrNull() ?: 0
 
-                            val entity = ProductEntity(
+                            val kategoriFinal = if (kategoriName.contains("Tutup", ignoreCase = true) || kategoriName.contains("Lid", ignoreCase = true)) "TUTUP" else if (kategoriName.contains("Body", ignoreCase = true)) "BODY" else kategoriName.trim()
+                            // copy dari barang lama supaya field yang tidak ada di form (UoM, reorder, arsip) tidak ter-reset
+                            val entity = (productToEdit ?: ProductEntity(kodeBarang = kode.trim(), namaBarang = nama.trim())).copy(
                                 kodeBarang = kode.trim(),
                                 namaBarang = nama.trim(),
                                 merk = merk.trim(),
@@ -697,7 +713,10 @@ fun ProductFormDialog(
                                 hargaBeli = hargaBeliVal,
                                 isHargaBeliEstimasi = false,
                                 stockQty = stockVal,
-                                kategori = if (kategoriName.contains("Tutup", ignoreCase = true) || kategoriName.contains("Lid", ignoreCase = true)) "TUTUP" else if (kategoriName.contains("Body", ignoreCase = true)) "BODY" else kategoriName.trim()
+                                kategori = kategoriFinal,
+                                moq = moqStr.toIntOrNull() ?: if (kategoriFinal == "TUTUP") 0 else 1000,
+                                isArchived = if (isDuplicate) false else (productToEdit?.isArchived ?: false),
+                                updatedAt = System.currentTimeMillis()
                             )
                             onSave(entity, isNewProduct)
                         },

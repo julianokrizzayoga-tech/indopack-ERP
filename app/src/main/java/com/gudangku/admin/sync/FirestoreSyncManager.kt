@@ -76,6 +76,7 @@ object FirestoreSyncManager {
                                 hargaJual = (data["hargaJual"] as? Number)?.toDouble() ?: 0.0,
                                 isHargaBeliEstimasi = data["isHargaBeliEstimasi"] as? Boolean ?: false,
                                 uomDusToPcs = (data["uomDusToPcs"] as? Number)?.toInt() ?: 1000,
+                                moq = (data["moq"] as? Number)?.toInt() ?: if ((data["kategori"] as? String).equals("TUTUP", ignoreCase = true)) 0 else 1000,
 
                                 isArchived = data["isArchived"] as? Boolean ?: false,
                                 updatedAt = (data["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
@@ -530,6 +531,7 @@ object FirestoreSyncManager {
                 "hargaJual" to product.hargaJual,
                 "isHargaBeliEstimasi" to product.isHargaBeliEstimasi,
                 "uomDusToPcs" to product.uomDusToPcs,
+                "moq" to product.moq,
                 "isArchived" to product.isArchived,
                 "updatedAt" to product.updatedAt
             )
@@ -995,6 +997,7 @@ object FirestoreSyncManager {
                         hargaJual = (data["hargaJual"] as? Number)?.toDouble() ?: 0.0,
                         isHargaBeliEstimasi = data["isHargaBeliEstimasi"] as? Boolean ?: false,
                         uomDusToPcs = (data["uomDusToPcs"] as? Number)?.toInt() ?: 1000,
+                        moq = (data["moq"] as? Number)?.toInt() ?: if ((data["kategori"] as? String).equals("TUTUP", ignoreCase = true)) 0 else 1000,
 
                         isArchived = data["isArchived"] as? Boolean ?: false,
                         updatedAt = (data["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()

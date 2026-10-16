@@ -2282,6 +2282,19 @@ fun CreateInvoiceScreen(
                                 }
                             }
 
+                            prod?.takeIf { it.moq > 0 && item.qty < it.moq }?.let { p ->
+                                Text(
+                                    text = "Di bawah MOQ ${Formatters.formatNumber(p.moq)} pcs · pesanan perlu ACC Owner",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF92400E),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0xFFFEF3C7))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+
                             if (hasUomConversion) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Surface(
