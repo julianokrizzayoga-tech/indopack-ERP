@@ -297,6 +297,7 @@ object FirestoreSyncManager {
                                 alamat = data["alamat"] as? String ?: "",
                                 lokasi = data["lokasi"] as? String,
                                 alamatLain = data["alamatLain"] as? String,
+                                bolehTanpaDp = data["bolehTanpaDp"] as? Boolean ?: false,
                                 createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                             )
                             database.customerDao().insertCustomer(entity)
@@ -720,6 +721,7 @@ object FirestoreSyncManager {
                 "alamat" to customer.alamat,
                 "lokasi" to customer.lokasi,
                 "alamatLain" to customer.alamatLain,
+                "bolehTanpaDp" to customer.bolehTanpaDp,
                 "createdAt" to customer.createdAt
             )
             firestore.collection("customers").document(customer.id)
@@ -1026,6 +1028,7 @@ object FirestoreSyncManager {
                         alamat = data["alamat"] as? String ?: "",
                         lokasi = data["lokasi"] as? String,
                         alamatLain = data["alamatLain"] as? String,
+                                bolehTanpaDp = data["bolehTanpaDp"] as? Boolean ?: false,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
                     database.customerDao().insertCustomer(entity)

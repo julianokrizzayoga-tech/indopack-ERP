@@ -544,6 +544,29 @@ fun OrderDetailScreen(
                     }
                 }
 
+                // 1.24 MENUNGGU DP: pesanan sudah terbit, produksi menunggu DP (kecuali customer diizinkan Owner)
+                if (inv.statusApproval == "Disetujui" && d.totalPaid <= 0.0 && d.customer?.bolehTanpaDp != true &&
+                    !inv.statusPesanan.equals("Batal", ignoreCase = true)
+                ) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B))
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Menunggu DP", fontWeight = FontWeight.Bold, color = Color(0xFF92400E))
+                                Text(
+                                    "Kirim invoice ke customer. Produksi otomatis masuk antrean setelah DP dicatat lewat Catat Kas Masuk.",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF78350F)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // 1.25 APPROVAL WARNING CARD (Jika Diskon Tinggi Menunggu Approval Owner)
                 if (inv.statusApproval.equals("Menunggu Persetujuan", ignoreCase = true)) {
                     item {

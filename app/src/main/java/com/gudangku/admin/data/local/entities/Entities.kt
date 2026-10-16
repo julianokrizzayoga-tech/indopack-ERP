@@ -161,6 +161,7 @@ data class CustomerEntity(
     val alamat: String = "",
     val lokasi: String? = null,
     val alamatLain: String? = null, // alamat kirim tambahan, satu per baris
+    val bolehTanpaDp: Boolean = false, // izin Owner: pesanan langsung diproduksi walau DP belum masuk
     val createdAt: Long = System.currentTimeMillis()
 )
 

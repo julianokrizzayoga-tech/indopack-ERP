@@ -82,6 +82,18 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate23To24AddsNoDpPermissionDefaultOff() {
+        helper.createDatabase("mig24.db", 23).apply {
+            execSQL("INSERT INTO customers (id, namaCustomer, alamat, createdAt) VALUES ('C1', 'Toko', '', 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("mig24.db", 24, true, AppDatabase.MIGRATION_23_24)
+        db.query("SELECT bolehTanpaDp FROM customers WHERE id = 'C1'").use {
+            it.moveToFirst(); assertEquals(0, it.getInt(0))
+        }
+    }
+
+    @Test
     fun migrate22To23SetsMoqAndLidsHaveNone() {
         helper.createDatabase("mig23.db", 22).apply {
             execSQL("INSERT INTO products (kodeBarang, namaBarang, merk, material, bottomType, model, ukuran, warna, harga, stockQty, kategori, unit, reorderPoint, hargaBeli, hargaJual, isHargaBeliEstimasi, uomDusToPcs, isArchived, updatedAt) VALUES ('CUP', 'Cup', 'I', 'PP', 'Flat', '-', '16oz', 'BENING', 0, 10, 'BODY', 'PCS', 0, 0, 0, 0, 1000, 0, 0)")

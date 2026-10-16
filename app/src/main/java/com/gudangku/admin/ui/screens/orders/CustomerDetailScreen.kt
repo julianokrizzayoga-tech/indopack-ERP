@@ -51,6 +51,7 @@ fun CustomerDetailScreen(
     customerId: String,
     navController: NavController
 ) {
+    val izinScope = rememberCoroutineScope()
     val context = LocalContext.current
     val repository = (context.applicationContext as GudangKuApp).repository
     val scope = rememberCoroutineScope()
@@ -319,6 +320,25 @@ fun CustomerDetailScreen(
                                         text = "${customer?.alamat ?: "-"}, ${customer?.lokasi ?: ""}",
                                         fontSize = 11.sp,
                                         color = textSecondary
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Boleh produksi tanpa DP", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                                        Text("Izin Owner: pesanan customer ini langsung diproduksi walau DP belum masuk", fontSize = 10.sp, color = textSecondary)
+                                    }
+                                    Switch(
+                                        checked = customer?.bolehTanpaDp == true,
+                                        onCheckedChange = { boleh ->
+                                            val c = customer ?: return@Switch
+                                            izinScope.launch {
+                                                repository.setBolehTanpaDp(c.id, boleh)
+                                                customer = repository.getCustomerById(c.id)
+                                            }
+                                        },
+                                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF059669))
                                     )
                                 }
 

@@ -905,10 +905,6 @@ class IndopackRepository(private val db: AppDatabase) {
             invoiceDao.insertInvoice(invoiceToSave)
             invoiceItemDao.insertItems(enrichedItems)
 
-            // Stok sebelum invoice ini memotong apa pun: dasar perhitungan defisit Make-to-Order
-            val stockBeforeSale = items.map { it.kodeBarang }.distinct()
-                .associateWith { productDao.getProductByKode(it)?.stockQty ?: 0 }
-
             if (approvalStatus == "Disetujui") {
                 // 1. Kurangi stok (Boleh Minus) & Konsumsi Batch FIFO & Catat Stock Movement KELUAR
                 deductStockForInvoice(invoice, items)
@@ -972,8 +968,56 @@ class IndopackRepository(private val db: AppDatabase) {
                 }
             }
 
-            // 3. Masukkan otomatis item pesanan Invoice ke Antrean Jadwal Produksi Pabrik
-            val availableStock = stockBeforeSale.toMutableMap()
+            // 3. Antrean produksi: hanya kalau DP sudah masuk / customer boleh tanpa DP (lihat mulaiProduksiJikaSiap)
+            mulaiProduksiJikaSiap(invoice.id)
+
+            // 4. Auto-generate Surat Jalan untuk Invoice ini (1 Invoice = 1 Surat Jalan)
+            val existingSj = suratJalanDao.getSuratJalanByInvoiceId(invoice.id)
+            if (existingSj == null) {
+                val sjNomor = generateNextSuratJalanNumber()
+                val autoSj = SuratJalanEntity(
+                    id = java.util.UUID.randomUUID().toString(),
+                    nomorSuratJalan = sjNomor,
+                    invoiceId = invoice.id,
+                    tanggal = invoice.tanggal,
+                    namaKurir = null,
+                    catatan = "Kurir Belum Diisi",
+                    namaKepalaGudang = "Kepala Gudang Indopack"
+                )
+                suratJalanDao.insertSuratJalan(autoSj)
+                logActivity(
+                    tipe = "DELIVERY",
+                    judul = "Surat Jalan Otomatis: $sjNomor",
+                    deskripsi = "Dibuat otomatis untuk Invoice ${invoice.nomorInvoice}. Kurir belum diisi.",
+                    refId = autoSj.id
+                )
+            }
+
+            logActivity(
+                tipe = "INVOICE",
+                judul = "Invoice Dibuat: ${invoice.nomorInvoice}",
+                deskripsi = "Total: ${Formatters.formatRupiah(invoice.totalAkhir)} (DP: ${Formatters.formatRupiah(invoice.downPayment)}) - Status: $approvalStatus",
+                refId = invoice.id
+            )
+        }
+    }
+
+    /**
+     * Produksi baru masuk antrean kalau pesanan sudah disetujui DAN (sudah ada pembayaran/DP, atau customer
+     * diizinkan Owner produksi tanpa DP). Dipanggil saat konfirmasi, ACC Owner, dan pembayaran; aman dipanggil berulang.
+     */
+    private suspend fun mulaiProduksiJikaSiap(invoiceId: String) {
+        val invoice = invoiceDao.getInvoiceById(invoiceId) ?: return
+        if (invoice.statusApproval != "Disetujui" || invoice.statusPesanan.equals("Batal", ignoreCase = true)) return
+        if (productionTaskDao.getTasksForInvoice(invoiceId).isNotEmpty()) return
+        val sudahBayar = paymentDao.getPaymentsForInvoice(invoiceId).sumOf { it.jumlah } > 0.0
+        val bolehTanpaDp = customerDao.getCustomerById(invoice.customerId)?.bolehTanpaDp == true
+        if (!sudahBayar && !bolehTanpaDp) return
+        val items = invoiceItemDao.getItemsForInvoice(invoiceId)
+        // Stok pesanan ini sudah dipotong saat disetujui: stok sebelum pesanan = stok sekarang + qty pesanan ini
+        val availableStock = items.groupBy { it.kodeBarang }
+            .mapValues { (kode, list) -> (productDao.getProductByKode(kode)?.stockQty ?: 0) + list.sumOf { it.qty } }
+            .toMutableMap()
             for (it in items) {
                 val available = availableStock[it.kodeBarang] ?: 0
                 val defisitQty = (it.qty - Math.max(0, available)).coerceAtLeast(0)
@@ -1020,36 +1064,23 @@ class IndopackRepository(private val db: AppDatabase) {
                     )
                 )
             }
+    }
 
-            // 4. Auto-generate Surat Jalan untuk Invoice ini (1 Invoice = 1 Surat Jalan)
-            val existingSj = suratJalanDao.getSuratJalanByInvoiceId(invoice.id)
-            if (existingSj == null) {
-                val sjNomor = generateNextSuratJalanNumber()
-                val autoSj = SuratJalanEntity(
-                    id = java.util.UUID.randomUUID().toString(),
-                    nomorSuratJalan = sjNomor,
-                    invoiceId = invoice.id,
-                    tanggal = invoice.tanggal,
-                    namaKurir = null,
-                    catatan = "Kurir Belum Diisi",
-                    namaKepalaGudang = "Kepala Gudang Indopack"
-                )
-                suratJalanDao.insertSuratJalan(autoSj)
-                logActivity(
-                    tipe = "DELIVERY",
-                    judul = "Surat Jalan Otomatis: $sjNomor",
-                    deskripsi = "Dibuat otomatis untuk Invoice ${invoice.nomorInvoice}. Kurir belum diisi.",
-                    refId = autoSj.id
-                )
-            }
-
-            logActivity(
-                tipe = "INVOICE",
-                judul = "Invoice Dibuat: ${invoice.nomorInvoice}",
-                deskripsi = "Total: ${Formatters.formatRupiah(invoice.totalAkhir)} (DP: ${Formatters.formatRupiah(invoice.downPayment)}) - Status: $approvalStatus",
-                refId = invoice.id
-            )
+    /** Izin Owner per customer: produksi tanpa menunggu DP. Pesanan customer ini yang sedang menunggu ikut masuk antrean. */
+    suspend fun setBolehTanpaDp(customerId: String, boleh: Boolean) = withContext(Dispatchers.IO) {
+        val cust = customerDao.getCustomerById(customerId) ?: return@withContext
+        val updated = cust.copy(bolehTanpaDp = boleh)
+        db.withTransaction {
+            customerDao.insertCustomer(updated)
+            if (boleh) invoiceDao.getInvoicesByCustomerId(customerId).forEach { mulaiProduksiJikaSiap(it.id) }
         }
+        try { com.gudangku.admin.sync.FirestoreSyncManager.syncCustomer(updated) } catch (_: Exception) {}
+        logActivity(
+            tipe = "CUSTOMER",
+            judul = if (boleh) "Izin Produksi Tanpa DP" else "Izin Produksi Tanpa DP Dicabut",
+            deskripsi = cust.namaCustomer,
+            refId = customerId
+        )
     }
 
     /** Potong stok barang + tutup bundling, konsumsi batch FIFO, catat mutasi KELUAR. Dipanggil di dalam transaksi. */
@@ -1234,6 +1265,7 @@ class IndopackRepository(private val db: AppDatabase) {
             )
             paymentDao.insertPayment(payment)
             savedPayment = payment
+            mulaiProduksiJikaSiap(invoiceId) // DP masuk -> produksi otomatis masuk antrean
 
             // Sinkronisasi otomatis ke Cashflow
             val cashflow = CashflowTransactionEntity(
@@ -1606,6 +1638,7 @@ class IndopackRepository(private val db: AppDatabase) {
 
             // 1. Kurangi stok (termasuk tutup & FIFO) saat invoice disetujui — sama persis dengan invoice tanpa approval
             deductStockForInvoice(invoice, items)
+            mulaiProduksiJikaSiap(invoiceId)
 
             // 2. Buat record Cashflow untuk DP (jika ada DP dan belum ada record cashflow)
             if (invoice.downPayment > 0) {

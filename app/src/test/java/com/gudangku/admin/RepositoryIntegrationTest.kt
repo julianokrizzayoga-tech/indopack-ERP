@@ -34,7 +34,8 @@ class RepositoryIntegrationTest {
             .build()
         repo = IndopackRepository(db)
         runBlocking {
-            db.customerDao().insertCustomer(CustomerEntity(id = "C1", namaCustomer = "Toko A"))
+            // C1 diizinkan produksi tanpa DP supaya skenario produksi lama tetap teruji; alur tunggu DP diuji terpisah
+            db.customerDao().insertCustomer(CustomerEntity(id = "C1", namaCustomer = "Toko A", bolehTanpaDp = true))
             db.productDao().insertProduct(ProductEntity(kodeBarang = "CUP", namaBarang = "Cup 16oz", stockQty = 5000, hargaBeli = 100.0))
             db.productDao().insertProduct(ProductEntity(kodeBarang = "LID-BENING", namaBarang = "Tutup Bening", kategori = "TUTUP", warna = "BENING", stockQty = 5000, hargaBeli = 50.0))
         }
@@ -222,6 +223,25 @@ class RepositoryIntegrationTest {
         repo.createInvoiceAtomic(invoice("I2", total = 500_000.0), listOf(item("I2", 500)))
         assertEquals("Menunggu Persetujuan", db.invoiceDao().getInvoiceById("I2")!!.statusApproval)
         assertTrue(repo.alasanPerluApproval("I2").single().contains("MOQ 1.000"))
+    }
+
+    @Test
+    fun productionWaitsForDpUnlessOwnerAllowsTheCustomer() = runBlocking {
+        db.customerDao().insertCustomer(CustomerEntity(id = "C3", namaCustomer = "Toko Baru"))
+        repo.createInvoiceAtomic(invoice("I1").copy(customerId = "C3"), listOf(item("I1", 1000)))
+        assertEquals(4000, stock("CUP")) // stok dipesan saat konfirmasi
+        assertTrue(db.productionTaskDao().getActiveTasks().isEmpty()) // produksi menunggu DP
+
+        repo.recordPayment("I1", 500_000.0, "05/10/2026", "Kas Tunai", "DP")
+        assertEquals(1, db.productionTaskDao().getActiveTasks().size) // DP masuk -> antre produksi
+        repo.recordPayment("I1", 500_000.0, "06/10/2026", "Kas Tunai", "Pelunasan")
+        assertEquals(1, db.productionTaskDao().getActiveTasks().size) // tidak dobel
+
+        // Izin Owner: pesanan customer ini yang masih menunggu langsung masuk antrean
+        repo.createInvoiceAtomic(invoice("I2").copy(customerId = "C3"), listOf(item("I2", 1000)))
+        assertEquals(1, db.productionTaskDao().getActiveTasks().size)
+        repo.setBolehTanpaDp("C3", true)
+        assertEquals(2, db.productionTaskDao().getActiveTasks().size)
     }
 
     @Test
