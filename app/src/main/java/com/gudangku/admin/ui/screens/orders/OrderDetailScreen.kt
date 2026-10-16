@@ -1315,6 +1315,49 @@ fun OrderDetailScreen(
                     }
                 }
 
+                // 5.7 LABA PESANAN (biaya nyata), hanya untuk Owner
+                if (com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) {
+                    item {
+                        var laba by remember(inv.id) { mutableStateOf<com.gudangku.admin.data.repository.LabaPesanan?>(null) }
+                        LaunchedEffect(inv.id, d.totalPaid, inv.statusPesanan) { laba = viewModel.labaPesanan(inv.id) }
+                        laba?.let { l ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = cardBg),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("LABA PESANAN (BIAYA NYATA)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textSecondary)
+                                    listOf(
+                                        "Harga jual" to l.pendapatan,
+                                        "Modal barang (FIFO)" to -l.hppBarang,
+                                        "Jasa sablon" to -l.jasaSablon,
+                                        "Ongkir kirim" to -l.ongkirKirim,
+                                        "Fee marketing" to -l.feeMarketing,
+                                        "Kerugian (scrap/reject)" to -l.kerugian
+                                    ).filter { it.second != 0.0 || it.first == "Harga jual" }.forEach { (label, nilai) ->
+                                        Row {
+                                            Text(label, fontSize = 12.sp, color = textSecondary, modifier = Modifier.weight(1f))
+                                            Text(Formatters.formatRupiah(nilai), fontSize = 12.sp, color = textPrimary)
+                                        }
+                                    }
+                                    HorizontalDivider(color = borderCol)
+                                    Row {
+                                        Text("Laba", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = textPrimary, modifier = Modifier.weight(1f))
+                                        Text(
+                                            Formatters.formatRupiah(l.laba) + String.format(java.util.Locale("id", "ID"), " (%.1f%%)", l.marginPersen),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (l.laba < 0) ApexRed else Color(0xFF059669)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 5.8 KREDIT RETUR CUSTOMER: potong ke tagihan ini (pilihan selain refund tunai)
                 if (d.remainingBalance > 0.5 && inv.statusApproval == "Disetujui" && !inv.statusPesanan.equals("Batal", ignoreCase = true)) {
                     item {

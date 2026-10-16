@@ -67,6 +67,32 @@ data class HargaBarangVendor(
     val hargaSebelumnya: Double?
 )
 
+/** Laba satu pesanan dari biaya nyata (bukan estimasi BOM). */
+data class LabaPesanan(
+    val pendapatan: Double,
+    val hppBarang: Double,
+    val jasaSablon: Double,
+    val ongkirKirim: Double,
+    val feeMarketing: Double,
+    val kerugian: Double
+) {
+    val laba: Double get() = pendapatan - hppBarang - jasaSablon - ongkirKirim - feeMarketing - kerugian
+    val marginPersen: Double get() = if (pendapatan > 0.0) laba / pendapatan * 100.0 else 0.0
+}
+
+/** Neraca sederhana per hari ini: Aset = Utang + Ekuitas (modal disetor + laba ditahan). */
+data class Neraca(
+    val kas: Double,
+    val piutang: Double,
+    val persediaan: Double,
+    val utang: Double,
+    val modalDisetor: Double
+) {
+    val totalAset: Double get() = kas + piutang + persediaan
+    val ekuitas: Double get() = totalAset - utang
+    val labaDitahan: Double get() = ekuitas - modalDisetor
+}
+
 data class JatuhTempoRingkas(
     val hutangJumlah: Int,
     val hutangTotal: Double,
@@ -1989,6 +2015,66 @@ class IndopackRepository(private val db: AppDatabase) {
         hutangPiutangDao.updateHutangPiutang(updated)
         logActivity("CASHFLOW", "Faktur Supplier Dilengkapi", "${item.pihak}: ${nomorFaktur.trim()} • ${Formatters.formatRupiah(newNominal)}", hutangId)
         try { com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(updated) } catch (_: Exception) {}
+    }
+
+    /**
+     * Laba per pesanan dari biaya nyata: harga jual - modal FIFO (termasuk ongkir pabrik) - jasa sablon - ongkir kirim
+     * - fee marketing - kerugian (scrap/reject pesanan ini). Pesanan batal: tanpa pendapatan & modal barang, sisa biayanya = rugi.
+     */
+    suspend fun labaPesanan(invoiceId: String): LabaPesanan? = withContext(Dispatchers.IO) {
+        val inv = invoiceDao.getInvoiceById(invoiceId) ?: return@withContext null
+        val batal = inv.statusPesanan.equals("Batal", ignoreCase = true)
+        val items = invoiceItemDao.getItemsForInvoice(invoiceId)
+        var hpp = 0.0
+        if (!batal && inv.statusApproval == "Disetujui") {
+            for (it in items) {
+                val perPcs = it.hppFifoPerPcs.takeIf { h -> h > 0.0 } ?: it.modalCup.takeIf { m -> m > 0.0 }
+                    ?: productDao.getProductByKode(it.kodeBarang)?.hargaBeli ?: 0.0
+                hpp += it.qty * perPcs
+            }
+        }
+        val taskIds = productionTaskDao.getTasksForInvoice(invoiceId)
+        var sablon = 0.0
+        val nomorTask = mutableListOf<String>()
+        for (id in taskIds) {
+            sablon += hutangPiutangDao.getHutangPiutangById(idJasaSablon(id))?.nominal ?: 0.0
+            productionTaskDao.getTaskById(id)?.nomorTask?.let { nomorTask += it }
+        }
+        val kerugian = kerugianPersediaan(
+            stockMovementDao.getMovementsByInvoice(invoiceId).filter { it.tipe == "SCRAP" } +
+                stockMovementDao.getAllMovements().filter { m -> m.tipe == "REJECT" && nomorTask.any { m.referensi.endsWith(it) } }
+        )
+        LabaPesanan(
+            pendapatan = if (batal) 0.0 else inv.totalAkhir,
+            hppBarang = hpp,
+            jasaSablon = sablon,
+            ongkirKirim = cashflowTransactionDao.sumKeluarByKategoriRef(KATEGORI_ONGKIR_KIRIM, inv.nomorInvoice),
+            feeMarketing = hutangPiutangDao.getHutangPiutangById(idFeeMarketing(invoiceId))?.nominal ?: 0.0,
+            kerugian = kerugian
+        )
+    }
+
+    /** Neraca sederhana per hari ini (kas, piutang, persediaan FIFO vs utang & modal). */
+    suspend fun neraca(): Neraca = withContext(Dispatchers.IO) {
+        val transaksi = cashflowTransactionDao.getAllTransactionsFlow().first() // semua baris, format tanggal campur
+            .filter { it.statusApproval !in setOf("Menunggu Persetujuan", "Ditolak", "PENDING", "REJECTED") }
+        val dibayarPerInvoice = paymentDao.getAllPayments().groupBy { it.invoiceId }.mapValues { e -> e.value.sumOf { it.jumlah } }
+        val piutangPesanan = invoiceDao.getAllInvoices()
+            .filter { it.statusApproval == "Disetujui" && !it.statusPesanan.equals("Batal", ignoreCase = true) }
+            .sumOf { (it.totalAkhir - (dibayarPerInvoice[it.id] ?: 0.0)).coerceAtLeast(0.0) }
+        suspend fun sisa(hp: HutangPiutangEntity) = (hp.nominal - cashflowTransactionDao.getPaidForHutangPiutang(hp.id)).coerceAtLeast(0.0)
+        var piutangManual = 0.0
+        for (hp in hutangPiutangDao.getActivePiutang()) piutangManual += sisa(hp)
+        var utang = 0.0
+        for (hp in hutangPiutangDao.getActiveHutang()) utang += sisa(hp)
+        Neraca(
+            kas = transaksi.sumOf { if (it.tipe == "MASUK") it.nominal else -it.nominal },
+            piutang = piutangPesanan + piutangManual,
+            persediaan = stockBatchDao.getAllBatchesFlow().first().sumOf { it.qtyTersisa * it.hargaBeliPabrik },
+            utang = utang,
+            modalDisetor = transaksi.filter { it.kategori == "Setoran Modal" }.sumOf { it.nominal } -
+                transaksi.filter { it.kategori == "Pengembalian Modal / Dividen" }.sumOf { it.nominal }
+        )
     }
 
     /** Untuk notifikasi harian: utang yang jatuh tempo <= 2 hari lagi (atau sudah lewat) & piutang yang sudah lewat jatuh tempo. */

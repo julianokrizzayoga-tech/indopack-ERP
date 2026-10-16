@@ -777,6 +777,8 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
 
     suspend fun kreditReturCustomer(customerId: String): Double = repository.kreditReturCustomer(customerId)
 
+    suspend fun labaPesanan(invoiceId: String) = repository.labaPesanan(invoiceId)
+
     fun pakaiKreditRetur(invoiceId: String, onDone: (Double) -> Unit) {
         viewModelScope.launch {
             try {

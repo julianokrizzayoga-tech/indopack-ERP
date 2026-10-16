@@ -224,7 +224,8 @@ class ReportsViewModel(application: Application) : AndroidViewModel(application)
                 }
 
                 val file = createExportFile(context, "Buku_Kas_Arus_Kas", periodLabel)
-                FileOutputStream(file).use { out -> ExcelReportExporter.exportBukuKas(rowsByBulan, out) }
+                val neraca = repository.neraca()
+                FileOutputStream(file).use { out -> ExcelReportExporter.exportBukuKas(rowsByBulan, out, neraca) }
                 file
             }
             4 -> {

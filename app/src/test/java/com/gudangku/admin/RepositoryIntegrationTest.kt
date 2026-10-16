@@ -426,6 +426,29 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun orderProfitUsesRealCosts() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        repo.catatOngkirPesanan("I1", 75_000.0, "BCA")
+        val l = repo.labaPesanan("I1")!!
+        assertEquals(1_000_000.0, l.pendapatan, 0.01)
+        assertEquals(100_000.0, l.hppBarang, 0.01) // 1.000 x Rp 100
+        assertEquals(75_000.0, l.ongkirKirim, 0.01)
+        assertEquals(825_000.0, l.laba, 0.01)
+    }
+
+    @Test
+    fun balanceSheetBalances() = runBlocking {
+        repo.recordManualCashflow(CashflowTransactionEntity(id = "M1", tanggal = "2026-10-01", nominal = 5_000_000.0, kategori = "Setoran Modal", tipe = "MASUK", keterangan = "Modal", metodePembayaran = "Transfer Bank"))
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        repo.recordPayment("I1", 400_000.0, "05/10/2026", "Kas Tunai", null)
+        val n = repo.neraca()
+        assertEquals(5_400_000.0, n.kas, 0.01)
+        assertEquals(600_000.0, n.piutang, 0.01)
+        assertEquals(5_000_000.0, n.modalDisetor, 0.01)
+        assertEquals(n.totalAset, n.utang + n.modalDisetor + n.labaDitahan, 0.01)
+    }
+
+    @Test
     fun deficitQtyUsesStockBeforeTheSale() = runBlocking {
         // Stok 5000, pesan 7000 -> defisit 2000
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))

@@ -271,8 +271,30 @@ object ExcelReportExporter {
     }
 
     // ============ MODUL 5: Buku Kas & Arus Kas (1 sheet per bulan) ============
-    fun exportBukuKas(rowsByBulan: Map<String, List<BukuKasRow>>, out: OutputStream) {
+    fun exportBukuKas(rowsByBulan: Map<String, List<BukuKasRow>>, out: OutputStream, neraca: com.gudangku.admin.data.repository.Neraca? = null) {
         XSSFWorkbook().use { wb ->
+            // Neraca sederhana per hari ini: Aset = Utang + Ekuitas
+            neraca?.let { n ->
+                val sheet = wb.createSheet("Neraca")
+                ExcelStyleHelper.writeHeader(sheet, listOf("Pos", "Nilai"), wb)
+                val textS = ExcelStyleHelper.textStyle(wb)
+                val rupiahS = ExcelStyleHelper.rupiahStyle(wb)
+                listOf(
+                    "ASET: Kas & Bank" to n.kas,
+                    "ASET: Piutang Customer" to n.piutang,
+                    "ASET: Persediaan (FIFO)" to n.persediaan,
+                    "TOTAL ASET" to n.totalAset,
+                    "KEWAJIBAN: Utang" to n.utang,
+                    "EKUITAS: Modal Disetor" to n.modalDisetor,
+                    "EKUITAS: Laba Ditahan" to n.labaDitahan,
+                    "TOTAL KEWAJIBAN + EKUITAS" to (n.utang + n.ekuitas)
+                ).forEachIndexed { idx, (pos, nilai) ->
+                    val row = sheet.createRow(idx + 2)
+                    row.createCell(0).apply { setCellValue(pos); setCellStyle(textS) }
+                    row.createCell(1).apply { setCellValue(nilai); setCellStyle(rupiahS) }
+                }
+                ExcelStyleHelper.autosizeColumns(sheet, 2)
+            }
             // Ringkasan per bulan: laba kas tanpa modal (Setoran / Pengembalian Modal) & tanpa pindah dana antar rekening
             run {
                 val sheet = wb.createSheet("Ringkasan")
