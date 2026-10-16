@@ -775,6 +775,20 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
 
     suspend fun totalOngkirPesanan(invoiceId: String): Double = repository.totalOngkirPesanan(invoiceId)
 
+    suspend fun kreditReturCustomer(customerId: String): Double = repository.kreditReturCustomer(customerId)
+
+    fun pakaiKreditRetur(invoiceId: String, onDone: (Double) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val dipakai = repository.pakaiKreditRetur(invoiceId)
+                loadInvoiceDetails(invoiceId)
+                onDone(dipakai)
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Gagal memakai kredit retur"
+            }
+        }
+    }
+
     fun catatOngkir(invoiceId: String, nominal: Double, rekening: String, onDone: () -> Unit) {
         viewModelScope.launch {
             try {

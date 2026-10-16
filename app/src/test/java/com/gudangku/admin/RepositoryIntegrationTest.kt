@@ -333,6 +333,27 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun returnCreditCanPayTheNextOrderWithoutCash() = runBlocking {
+        // Kredit retur Rp 300.000 untuk customer Toko A
+        db.hutangPiutangDao().insertHutangPiutang(HutangPiutangEntity(id = "HTG-RETUR-R1", tipe = "HUTANG", pihak = "Toko A", nominal = 300_000.0, tanggal = "2026-10-01"))
+        repo.createInvoiceAtomic(invoice("I2"), listOf(item("I2", 1000))) // tagihan Rp 1.000.000
+        val kasSebelum = db.cashflowTransactionDao().getAllTransactions().size
+
+        assertEquals(300_000.0, repo.kreditReturCustomer("C1"), 0.01)
+        assertEquals(300_000.0, repo.pakaiKreditRetur("I2"), 0.01)
+
+        assertEquals(700_000.0, db.invoiceDao().getInvoiceById("I2")!!.remainingAmount, 0.01)
+        assertEquals(0.0, repo.kreditReturCustomer("C1"), 0.01)
+        assertEquals("Lunas", db.hutangPiutangDao().getHutangPiutangById("HTG-RETUR-R1")!!.status)
+        assertEquals(kasSebelum, db.cashflowTransactionDao().getAllTransactions().size) // tidak ada uang masuk/keluar
+        // Kredit tidak memakan jatah 3 kali bayar
+        repo.recordPayment("I2", 200_000.0, "05/10/2026", "Kas Tunai", null)
+        repo.recordPayment("I2", 200_000.0, "06/10/2026", "Kas Tunai", null)
+        repo.recordPayment("I2", 300_000.0, "07/10/2026", "Kas Tunai", null)
+        assertEquals(0.0, db.invoiceDao().getInvoiceById("I2")!!.remainingAmount, 0.01)
+    }
+
+    @Test
     fun deliveryCostIsLinkedToTheOrder() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.catatOngkirPesanan("I1", 75_000.0, "BCA")

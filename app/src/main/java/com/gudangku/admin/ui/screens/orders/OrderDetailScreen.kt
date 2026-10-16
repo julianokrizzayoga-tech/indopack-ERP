@@ -1278,7 +1278,7 @@ fun OrderDetailScreen(
                                             Toast.makeText(context, "Pesanan masih Draft. Tekan Konfirmasi Pesanan dulu.", Toast.LENGTH_LONG).show()
                                         } else if (inv.statusApproval.equals("Menunggu Persetujuan", ignoreCase = true)) {
                                             Toast.makeText(context, "Invoice belum disetujui owner! Tunggu persetujuan di tab Keuangan > Approval sebelum mencatat pembayaran/kas masuk.", Toast.LENGTH_LONG).show()
-                                        } else if (d.payments.size >= com.gudangku.admin.data.repository.MAKS_PEMBAYARAN_INVOICE) {
+                                        } else if (d.payments.count { it.metode != com.gudangku.admin.data.repository.METODE_KREDIT_RETUR } >= com.gudangku.admin.data.repository.MAKS_PEMBAYARAN_INVOICE) {
                                             Toast.makeText(context, "Pembayaran invoice ini sudah ${d.payments.size}x (maksimal ${com.gudangku.admin.data.repository.MAKS_PEMBAYARAN_INVOICE}).", Toast.LENGTH_LONG).show()
                                         } else {
                                             showPaymentDialog = true
@@ -1309,6 +1309,37 @@ fun OrderDetailScreen(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text("LUNAS TUNTAS", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF166534))
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 5.8 KREDIT RETUR CUSTOMER: potong ke tagihan ini (pilihan selain refund tunai)
+                if (d.remainingBalance > 0.5 && inv.statusApproval == "Disetujui" && !inv.statusPesanan.equals("Batal", ignoreCase = true)) {
+                    item {
+                        var kredit by remember(inv.id) { mutableStateOf(0.0) }
+                        LaunchedEffect(inv.id, d.totalPaid) { kredit = viewModel.kreditReturCustomer(inv.customerId) }
+                        if (kredit > 0.5) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFECFDF5)),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFA7F3D0))
+                            ) {
+                                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Customer punya kredit retur", fontSize = 12.sp, color = Color(0xFF065F46))
+                                        Text(Formatters.formatRupiah(kredit), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF065F46))
+                                    }
+                                    Button(
+                                        onClick = {
+                                            viewModel.pakaiKreditRetur(inv.id) { dipakai ->
+                                                Toast.makeText(context, "Kredit ${Formatters.formatRupiah(dipakai)} dipotong ke tagihan ini", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669))
+                                    ) { Text("Pakai", color = Color.White) }
                                 }
                             }
                         }
@@ -1502,7 +1533,7 @@ fun OrderDetailScreen(
             if (showPaymentDialog) {
                 PaymentRecordDialog(
                     remainingAmount = d.remainingBalance,
-                    paymentCount = d.payments.size,
+                    paymentCount = d.payments.count { it.metode != com.gudangku.admin.data.repository.METODE_KREDIT_RETUR },
                     cardBg = cardBg,
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,

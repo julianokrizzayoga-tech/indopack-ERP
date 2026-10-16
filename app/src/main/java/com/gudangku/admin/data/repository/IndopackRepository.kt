@@ -117,6 +117,9 @@ fun dihitungDiLaba(kategori: String) = kategori != KATEGORI_TRANSFER_INTERNAL &&
 /** Kategori kas keluar untuk ongkir kirim per pesanan (ditautkan lewat nomor invoice). */
 const val KATEGORI_ONGKIR_KIRIM = "Ongkir Pengiriman"
 
+/** Pembayaran non-tunai: kredit retur customer dipotong ke tagihan (tidak ada uang masuk/keluar). */
+const val METODE_KREDIT_RETUR = "Kredit Retur"
+
 /** Pembayaran invoice maksimal 3 kali: DP, cicilan, pelunasan. */
 const val MAKS_PEMBAYARAN_INVOICE = 3
 
@@ -1276,11 +1279,12 @@ class IndopackRepository(private val db: AppDatabase) {
             }
             requireBuktiTransfer(metode, buktiPath)
             val sudahBayar = paymentDao.getPaymentsForInvoice(invoiceId)
-            if (sudahBayar.size >= MAKS_PEMBAYARAN_INVOICE) {
+            val slotTerpakai = sudahBayar.count { it.metode != METODE_KREDIT_RETUR }
+            if (slotTerpakai >= MAKS_PEMBAYARAN_INVOICE) {
                 throw IllegalStateException("Invoice ${inv.nomorInvoice} sudah ${MAKS_PEMBAYARAN_INVOICE}x dibayar (maksimal ${MAKS_PEMBAYARAN_INVOICE}).")
             }
             val sisa = inv.totalAkhir - sudahBayar.sumOf { it.jumlah }
-            if (sudahBayar.size == MAKS_PEMBAYARAN_INVOICE - 1 && jumlah < sisa - 0.5) {
+            if (slotTerpakai == MAKS_PEMBAYARAN_INVOICE - 1 && jumlah < sisa - 0.5) {
                 throw IllegalStateException("Pembayaran ke-${MAKS_PEMBAYARAN_INVOICE} harus melunasi sisa ${Formatters.formatRupiah(sisa)}.")
             }
 
@@ -3130,6 +3134,71 @@ class IndopackRepository(private val db: AppDatabase) {
                 )
             )
         }
+    }
+
+    /** Kredit retur customer yang masih tersisa (utang HTG-RETUR-* ke customer itu). */
+    private suspend fun kreditReturTerbuka(customerId: String): List<Pair<HutangPiutangEntity, Double>> {
+        val nama = customerDao.getCustomerById(customerId)?.namaCustomer ?: return emptyList()
+        return hutangPiutangDao.getActiveHutang()
+            .filter { it.id.startsWith("HTG-RETUR-") && it.pihak.equals(nama, ignoreCase = true) }
+            .map { it to (it.nominal - cashflowTransactionDao.getPaidForHutangPiutang(it.id)) }
+            .filter { it.second > 0.5 }
+    }
+
+    suspend fun kreditReturCustomer(customerId: String): Double = withContext(Dispatchers.IO) {
+        kreditReturTerbuka(customerId).sumOf { it.second }
+    }
+
+    /**
+     * Potong kredit retur customer ke tagihan pesanan ini (pilihan selain refund tunai). Tidak ada uang masuk/keluar:
+     * tercatat sebagai pembayaran metode Kredit Retur dan kreditnya berkurang. Mengembalikan jumlah yang dipotong.
+     */
+    suspend fun pakaiKreditRetur(invoiceId: String): Double = withContext(Dispatchers.IO) {
+        var dipakai = 0.0
+        val kreditDiubah = mutableListOf<HutangPiutangEntity>()
+        var pembayaran: PaymentEntity? = null
+        db.withTransaction {
+            val inv = invoiceDao.getInvoiceById(invoiceId) ?: throw IllegalArgumentException("Pesanan tidak ditemukan")
+            require(inv.statusApproval == "Disetujui" && !inv.statusPesanan.equals("Batal", ignoreCase = true)) {
+                "Kredit hanya bisa dipakai untuk pesanan yang sudah disetujui"
+            }
+            var sisaTagihan = inv.totalAkhir - paymentDao.getPaymentsForInvoice(invoiceId).sumOf { it.jumlah }
+            for ((kredit, sisaKredit) in kreditReturTerbuka(inv.customerId)) {
+                if (sisaTagihan <= 0.5) break
+                val pakai = minOf(sisaKredit, sisaTagihan)
+                val baru = kredit.copy(
+                    nominal = kredit.nominal - pakai,
+                    keterangan = "${kredit.keterangan} • dipotong ${Formatters.formatRupiah(pakai)} ke ${inv.nomorInvoice}",
+                    status = if (sisaKredit - pakai <= 0.5) "Lunas" else kredit.status
+                )
+                hutangPiutangDao.updateHutangPiutang(baru)
+                kreditDiubah += baru
+                dipakai += pakai
+                sisaTagihan -= pakai
+            }
+            if (dipakai <= 0.0) return@withTransaction
+            pembayaran = PaymentEntity(
+                id = "PAY-${System.currentTimeMillis()}-KREDIT",
+                invoiceId = invoiceId,
+                tanggal = Formatters.getCurrentDateStr(),
+                jumlah = dipakai,
+                metode = METODE_KREDIT_RETUR,
+                catatan = "Potong kredit retur"
+            ).also { paymentDao.insertPayment(it) }
+            val totalPaid = paymentDao.getPaymentsForInvoice(invoiceId).sumOf { it.jumlah }
+            val newRemaining = (inv.totalAkhir - totalPaid).coerceAtLeast(0.0)
+            invoiceDao.updateRemainingAmount(invoiceId, newRemaining)
+            invoiceDao.updateOrderStatus(invoiceId, if (newRemaining <= 0.0) "Lunas" else "DP")
+            mulaiProduksiJikaSiap(invoiceId)
+            catatFeeMarketing(invoiceId)
+            logActivity("PAYMENT", "Kredit Retur Dipakai", "${inv.nomorInvoice}: ${Formatters.formatRupiah(dipakai)}", invoiceId)
+        }
+        try {
+            pembayaran?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncPayment(it) }
+            kreditDiubah.forEach { com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(it) }
+            invoiceDao.getInvoiceById(invoiceId)?.let { com.gudangku.admin.sync.FirestoreSyncManager.syncInvoice(it) }
+        } catch (_: Exception) {}
+        dipakai
     }
 
     suspend fun deleteReturBarang(retur: ReturBarangEntity) = withContext(Dispatchers.IO) {
