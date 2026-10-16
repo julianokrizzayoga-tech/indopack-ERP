@@ -26,7 +26,7 @@ object FirebaseAuthManager {
     fun isLoggedIn(): Boolean = auth.currentUser != null
 
     /** Owner: satu-satunya akun yang boleh ACC (margin, MOQ, diskon, pengeluaran) & memberi izin produksi tanpa DP. */
-    private val OWNER_EMAILS = setOf("andrisyah484@gmail.com")
+    private val OWNER_EMAILS = setOf("andrisyah484@gmail.com", "julianokrizzayoga@gmail.com") // samakan dengan isOwner() di firestore.rules
 
     fun isOwner(): Boolean = auth.currentUser?.email?.trim()?.lowercase() in OWNER_EMAILS
 

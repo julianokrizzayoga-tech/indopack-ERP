@@ -15,17 +15,65 @@ service cloud.firestore {
         ];
     }
 
+    // Owner: yang boleh menyetujui/menolak, menghapus kas, dan mengizinkan customer tanpa DP.
+    // Samakan dengan OWNER_EMAILS di FirebaseAuthManager.kt.
+    function isOwner() {
+      return isStaff() && request.auth.token.email.lower() in [
+        'andrisyah484@gmail.com',
+        'julianokrizzayoga@gmail.com'
+      ];
+    }
+
+    function menunggu(s) {
+      return s in ['Menunggu Persetujuan', 'PENDING'];
+    }
+
+    function diputuskan(s) {
+      return s in ['Disetujui', 'Ditolak', 'APPROVED', 'REJECTED'];
+    }
+
+    // Selain Owner tidak boleh mengubah status "Menunggu Persetujuan" menjadi Disetujui/Ditolak.
+    // Batasan: dokumen baru yang langsung "Disetujui" tetap boleh (alur normal saat margin & MOQ aman),
+    // karena server tidak menghitung margin.
+    function approvalSah() {
+      return isOwner()
+        || !(menunggu(resource.data.get('statusApproval', ''))
+             && diputuskan(request.resource.data.get('statusApproval', '')));
+    }
+
     // Log aktivitas hanya boleh ditambah, tidak boleh diubah atau dihapus siapa pun
     match /activity_logs/{logId} {
       allow read, create: if isStaff();
       allow update, delete: if false;
     }
 
-    // Semua koleksi lain (produk, invoice, kas, utang/piutang, peran user, sinyal reset, dll.).
-    // activity_logs dikecualikan: aturan Firestore digabung OR, jadi tanpa pengecualian ini
-    // blok umum akan membuka update/delete log.
+    match /invoices/{id} {
+      allow read, create: if isStaff();
+      allow update: if isStaff() && approvalSah();
+      // Invoice yang masih menunggu persetujuan hanya boleh dihapus Owner (supaya tidak dihapus lalu dibuat ulang sebagai Disetujui)
+      allow delete: if isOwner() || (isStaff() && !menunggu(resource.data.get('statusApproval', '')));
+    }
+
+    match /cashflow_transactions/{id} {
+      allow read, create: if isStaff();
+      allow update: if isStaff() && approvalSah();
+      allow delete: if isOwner();
+    }
+
+    match /customers/{id} {
+      allow read: if isStaff();
+      allow create: if isOwner() || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == false);
+      allow update: if isOwner()
+        || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == resource.data.get('bolehTanpaDp', false));
+      allow delete: if isStaff();
+    }
+
+    // Semua koleksi lain (produk, kas, utang/piutang, peran user, sinyal reset, dll.).
+    // Koleksi yang punya blok sendiri di atas dikecualikan: aturan Firestore digabung OR,
+    // jadi tanpa pengecualian ini blok umum akan membuka semuanya lagi.
     match /{collection}/{document=**} {
-      allow read, write: if isStaff() && collection != 'activity_logs';
+      allow read, write: if isStaff()
+        && !(collection in ['activity_logs', 'invoices', 'cashflow_transactions', 'customers']);
     }
   }
 }
