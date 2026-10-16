@@ -462,6 +462,7 @@ data class SupplierEntity(
     val rekening: String? = null, // "BCA 123456 a.n. ..."
     val terminHari: Int = 30, // jatuh tempo default faktur supplier
     val catatan: String? = null,
+    val tarifSablonPerPcs: Double = 0.0, // > 0 = mitra jasa sablon (mis. Iqbal): utang otomatis saat produksi selesai
     val createdAt: Long = System.currentTimeMillis()
 )
 

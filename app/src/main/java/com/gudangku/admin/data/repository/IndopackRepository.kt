@@ -101,6 +101,9 @@ fun hargaTerakhirPerBarang(posTerbaruDulu: List<Pair<PurchaseOrderEntity, List<P
     return hasil.values.toList()
 }
 
+/** Kategori kas keluar untuk ongkir kirim per pesanan (ditautkan lewat nomor invoice). */
+const val KATEGORI_ONGKIR_KIRIM = "Ongkir Pengiriman"
+
 /** Pembayaran invoice maksimal 3 kali: DP, cicilan, pelunasan. */
 const val MAKS_PEMBAYARAN_INVOICE = 3
 
@@ -2050,8 +2053,18 @@ class IndopackRepository(private val db: AppDatabase) {
                 applyMtoProductionStock(task, produced = nowDone)
             }
             if (catatReject) recordProductionReject(task, qtyReject)
+            if (wasDone != nowDone) {
+                if (nowDone) catatJasaSablon(task, if (catatReject) qtyReject else 0) else hapusJasaSablon(task)
+            }
         }
         if ((task.isAutoMTO && wasDone != nowDone) || catatReject) syncProductByKodeSafely(task.kodeBarang)
+        if (wasDone != nowDone) {
+            try {
+                val hp = hutangPiutangDao.getHutangPiutangById(idJasaSablon(task.id))
+                if (hp != null) com.gudangku.admin.sync.FirestoreSyncManager.syncHutangPiutang(hp)
+                else com.gudangku.admin.sync.FirestoreSyncManager.deleteHutangPiutangFromCloud(idJasaSablon(task.id))
+            } catch (_: Exception) {}
+        }
         com.gudangku.admin.sync.FirestoreSyncManager.syncProductionTask(updated)
         logActivity(
             tipe = "PRODUCTION",
@@ -2065,6 +2078,61 @@ class IndopackRepository(private val db: AppDatabase) {
         } else if (status.equals("Selesai", ignoreCase = true)) {
             syncInvoiceStatusToSiapKirimIfAllDone(taskId, task.nomorTask)
         }
+    }
+
+    private fun idJasaSablon(taskId: String) = "HTG-SABLON-$taskId"
+
+    /** Produksi selesai -> utang jasa sablon ke mitra: (qty + reject, ikut dicetak) x tarif per pcs. Satu utang per task. */
+    private suspend fun catatJasaSablon(task: ProductionTaskEntity, qtyReject: Int) {
+        // shortcut: satu mitra sablon (kontak pertama yang punya tarif); pilih mitra per task kalau nanti lebih dari satu
+        val mitra = supplierDao.getAllSuppliers().firstOrNull { it.tarifSablonPerPcs > 0 } ?: return
+        if (hutangPiutangDao.getHutangPiutangById(idJasaSablon(task.id)) != null) return
+        val qty = task.qtyTarget + qtyReject
+        val today = Formatters.getCurrentDateStr()
+        hutangPiutangDao.insertHutangPiutang(
+            HutangPiutangEntity(
+                id = idJasaSablon(task.id),
+                tipe = "HUTANG",
+                pihak = mitra.nama,
+                keterangan = "Jasa sablon ${task.nomorTask} • ${task.namaBarang} ${Formatters.formatNumber(qty)} pcs x ${Formatters.formatRupiah(mitra.tarifSablonPerPcs)}",
+                nominal = qty * mitra.tarifSablonPerPcs,
+                tanggal = today,
+                jatuhTempo = addDays(today, mitra.terminHari)
+            )
+        )
+    }
+
+    /** Task dibuka lagi: utang jasa sablonnya dibatalkan selama belum dibayar. */
+    private suspend fun hapusJasaSablon(task: ProductionTaskEntity) {
+        val id = idJasaSablon(task.id)
+        if (hutangPiutangDao.getHutangPiutangById(id) != null && cashflowTransactionDao.getPaidForHutangPiutang(id) <= 0.0) {
+            hutangPiutangDao.deleteHutangPiutangById(id)
+        }
+    }
+
+    /** Ongkir kirim satu pesanan: kas keluar kategori Ongkir Pengiriman, ditautkan ke nomor invoice (untuk laba per pesanan). */
+    suspend fun catatOngkirPesanan(invoiceId: String, nominal: Double, rekening: String) = withContext(Dispatchers.IO) {
+        require(nominal > 0.0) { "Ongkir harus lebih dari 0" }
+        val inv = invoiceDao.getInvoiceById(invoiceId) ?: throw IllegalArgumentException("Pesanan tidak ditemukan")
+        val tunai = rekening.contains("Tunai", ignoreCase = true)
+        recordManualCashflow(
+            CashflowTransactionEntity(
+                id = "CSH-ONGKIR-${System.currentTimeMillis()}-${(100..999).random()}",
+                tanggal = Formatters.getCurrentDateStr(),
+                nominal = nominal,
+                kategori = KATEGORI_ONGKIR_KIRIM,
+                tipe = "KELUAR",
+                metodePembayaran = if (tunai) "Kas Tunai" else "Transfer Bank",
+                sumberDana = rekening,
+                keterangan = "Ongkir kirim ${inv.nomorInvoice}",
+                referensiTransaksi = inv.nomorInvoice
+            )
+        )
+    }
+
+    suspend fun totalOngkirPesanan(invoiceId: String): Double = withContext(Dispatchers.IO) {
+        val inv = invoiceDao.getInvoiceById(invoiceId) ?: return@withContext 0.0
+        cashflowTransactionDao.sumKeluarByKategoriRef(KATEGORI_ONGKIR_KIRIM, inv.nomorInvoice)
     }
 
     /** Cup salah cetak (reject): cup polos pengganti keluar dari stok (FIFO) dan nilainya jadi kerugian, ala Odoo Scrap. */

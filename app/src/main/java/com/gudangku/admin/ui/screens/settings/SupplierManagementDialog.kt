@@ -61,6 +61,7 @@ fun SupplierManagementDialog(
     var inputRekening by remember { mutableStateOf("") }
     var inputTermin by remember { mutableStateOf("30") }
     var inputCatatan by remember { mutableStateOf("") }
+    var inputTarif by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
 
     val filteredSuppliers = remember(suppliers, searchQuery) {
@@ -233,6 +234,17 @@ fun SupplierManagementDialog(
                             )
 
                             OutlinedTextField(
+                                value = inputTarif,
+                                onValueChange = { inputTarif = it.filter { c -> c.isDigit() }.take(7) },
+                                label = { Text("Tarif jasa sablon per pcs (Rp)") },
+                                placeholder = { Text("Isi untuk mitra sablon, contoh: 35") },
+                                supportingText = { Text("Produksi selesai = utang otomatis (qty + reject) × tarif", fontSize = 10.sp) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+
+                            OutlinedTextField(
                                 value = inputCatatan,
                                 onValueChange = { inputCatatan = it },
                                 label = { Text("Catatan") },
@@ -253,7 +265,7 @@ fun SupplierManagementDialog(
                                         inputNama = ""
                                         inputKontak = ""
                                         inputAlamat = ""
-                                        inputPic = ""; inputNpwp = ""; inputRekening = ""; inputTermin = "30"; inputCatatan = ""
+                                        inputPic = ""; inputNpwp = ""; inputRekening = ""; inputTermin = "30"; inputCatatan = ""; inputTarif = ""
                                     },
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(8.dp)
@@ -277,6 +289,7 @@ fun SupplierManagementDialog(
                                             rekening = inputRekening.trim().ifBlank { null },
                                             terminHari = inputTermin.toIntOrNull()?.coerceIn(0, 365) ?: 30,
                                             catatan = inputCatatan.trim().ifBlank { null },
+                                            tarifSablonPerPcs = inputTarif.toDoubleOrNull() ?: 0.0,
                                             createdAt = editingSupplier?.createdAt ?: System.currentTimeMillis()
                                         )
                                         scope.launch {
@@ -291,7 +304,7 @@ fun SupplierManagementDialog(
                                             inputNama = ""
                                             inputKontak = ""
                                             inputAlamat = ""
-                                            inputPic = ""; inputNpwp = ""; inputRekening = ""; inputTermin = "30"; inputCatatan = ""
+                                            inputPic = ""; inputNpwp = ""; inputRekening = ""; inputTermin = "30"; inputCatatan = ""; inputTarif = ""
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
@@ -431,6 +444,7 @@ fun SupplierManagementDialog(
                                                     inputPic = sup.pic.orEmpty(); inputNpwp = sup.npwp.orEmpty()
                                                     inputRekening = sup.rekening.orEmpty(); inputTermin = sup.terminHari.toString()
                                                     inputCatatan = sup.catatan.orEmpty()
+                                                    inputTarif = sup.tarifSablonPerPcs.takeIf { it > 0 }?.toLong()?.toString().orEmpty()
                                                 },
                                                 modifier = Modifier.size(32.dp)
                                             ) {

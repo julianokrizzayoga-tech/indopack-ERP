@@ -82,6 +82,12 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate25To26AddsSablonTariff() {
+        helper.createDatabase("mig26.db", 25).close()
+        helper.runMigrationsAndValidate("mig26.db", 26, true, AppDatabase.MIGRATION_25_26)
+    }
+
+    @Test
     fun migrate24To25AddsPoShippingCost() {
         helper.createDatabase("mig25.db", 24).close()
         helper.runMigrationsAndValidate("mig25.db", 25, true, AppDatabase.MIGRATION_24_25)

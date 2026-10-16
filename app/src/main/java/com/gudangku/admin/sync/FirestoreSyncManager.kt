@@ -378,6 +378,7 @@ object FirestoreSyncManager {
                                     rekening = data["rekening"] as? String,
 
                                     terminHari = (data["terminHari"] as? Number)?.toInt() ?: 30,
+                                    tarifSablonPerPcs = (data["tarifSablonPerPcs"] as? Number)?.toDouble() ?: 0.0,
 
                                     catatan = data["catatan"] as? String,
                                     createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
@@ -824,6 +825,7 @@ object FirestoreSyncManager {
                 "npwp" to supplier.npwp,
                 "rekening" to supplier.rekening,
                 "terminHari" to supplier.terminHari,
+                "tarifSablonPerPcs" to supplier.tarifSablonPerPcs,
                 "catatan" to supplier.catatan,
                 "createdAt" to supplier.createdAt
             )
@@ -1337,6 +1339,7 @@ object FirestoreSyncManager {
                         rekening = data["rekening"] as? String,
 
                         terminHari = (data["terminHari"] as? Number)?.toInt() ?: 30,
+                        tarifSablonPerPcs = (data["tarifSablonPerPcs"] as? Number)?.toDouble() ?: 0.0,
 
                         catatan = data["catatan"] as? String,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()

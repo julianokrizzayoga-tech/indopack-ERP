@@ -269,6 +269,30 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun finishedTaskCreatesSablonDebtOnceAndReopenCancelsIt() = runBlocking {
+        db.supplierDao().insertSupplier(SupplierEntity(id = "IQ", nama = "Iqbal", tarifSablonPerPcs = 35.0, terminHari = 7))
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        val task = db.productionTaskDao().getActiveTasks().single()
+
+        repo.updateProductionTaskStatus(task.id, "Selesai", qtyReject = 20)
+        repo.updateProductionTaskStatus(task.id, "Selesai") // simpan ulang tidak dobel
+        val utang = db.hutangPiutangDao().getHutangPiutangById("HTG-SABLON-${task.id}")!!
+        assertEquals("Iqbal", utang.pihak)
+        assertEquals(1020 * 35.0, utang.nominal, 0.01) // reject ikut dicetak
+
+        repo.updateProductionTaskStatus(task.id, "Proses") // dibuka lagi, belum dibayar -> batal
+        assertNull(db.hutangPiutangDao().getHutangPiutangById("HTG-SABLON-${task.id}"))
+    }
+
+    @Test
+    fun deliveryCostIsLinkedToTheOrder() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        repo.catatOngkirPesanan("I1", 75_000.0, "BCA")
+        repo.catatOngkirPesanan("I1", 25_000.0, "Kas Tunai")
+        assertEquals(100_000.0, repo.totalOngkirPesanan("I1"), 0.01)
+    }
+
+    @Test
     fun deficitQtyUsesStockBeforeTheSale() = runBlocking {
         // Stok 5000, pesan 7000 -> defisit 2000
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))

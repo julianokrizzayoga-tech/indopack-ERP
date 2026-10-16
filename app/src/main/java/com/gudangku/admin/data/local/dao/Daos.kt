@@ -329,6 +329,9 @@ interface CashflowTransactionDao {
     @Query("SELECT * FROM cashflow_transactions WHERE statusApproval = 'Menunggu Persetujuan' OR statusApproval = 'PENDING' ORDER BY timestamp DESC")
     fun getPendingApprovalTransactionsFlow(): Flow<List<CashflowTransactionEntity>>
 
+    @Query("SELECT COALESCE(SUM(nominal), 0) FROM cashflow_transactions WHERE tipe = 'KELUAR' AND kategori = :kategori AND referensiTransaksi = :referensi")
+    suspend fun sumKeluarByKategoriRef(kategori: String, referensi: String): Double
+
     @Query("UPDATE cashflow_transactions SET statusApproval = :status, alasanPenolakan = :alasan WHERE id = :id")
     suspend fun updateApprovalStatus(id: String, status: String, alasan: String? = null)
 

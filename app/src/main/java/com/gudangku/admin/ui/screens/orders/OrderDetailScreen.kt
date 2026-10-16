@@ -1315,6 +1315,76 @@ fun OrderDetailScreen(
                     }
                 }
 
+                // 5.9 ONGKIR KIRIM PESANAN INI (kas keluar, ikut hitungan laba per pesanan)
+                item {
+                    var totalOngkir by remember(inv.id) { mutableStateOf(0.0) }
+                    var ongkirKey by remember { mutableIntStateOf(0) }
+                    var showOngkir by remember { mutableStateOf(false) }
+                    LaunchedEffect(inv.id, ongkirKey) { totalOngkir = viewModel.totalOngkirPesanan(inv.id) }
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = cardBg),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
+                    ) {
+                        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("ONGKIR PENGIRIMAN", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textSecondary)
+                                Text(Formatters.formatRupiah(totalOngkir), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                            }
+                            OutlinedButton(onClick = { showOngkir = true }, shape = RoundedCornerShape(8.dp)) {
+                                Text("Catat Ongkir", fontSize = 12.sp, color = ApexRed)
+                            }
+                        }
+                    }
+                    if (showOngkir) {
+                        var nominalStr by remember { mutableStateOf("") }
+                        val rekeningOngkir = com.gudangku.admin.ui.screens.cashflow.rememberRekeningList()
+                        val rekeningOngkirAwal = com.gudangku.admin.ui.screens.cashflow.rememberRekeningAwal(rekeningOngkir)
+                        var rekOngkir by remember { mutableStateOf(rekeningOngkirAwal) }
+                        AlertDialog(
+                            onDismissRequest = { showOngkir = false },
+                            title = { Text("Catat Ongkir Kirim", fontWeight = FontWeight.Bold, color = textPrimary) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = nominalStr,
+                                        onValueChange = { nominalStr = Formatters.formatInputRibuan(it) },
+                                        label = { Text("Ongkir (Rp)") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Text("Dibayar dari", fontSize = 12.sp, color = textSecondary)
+                                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        rekeningOngkir.forEach { rek ->
+                                            FilterChip(
+                                                selected = rekOngkir == rek,
+                                                onClick = { rekOngkir = rek },
+                                                label = { Text(rek, fontSize = 12.sp) },
+                                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ApexRed, selectedLabelColor = Color.White)
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        viewModel.catatOngkir(inv.id, Formatters.parseInputRibuan(nominalStr), rekOngkir) {
+                                            showOngkir = false
+                                            ongkirKey++
+                                            Toast.makeText(context, "Ongkir dicatat di kas keluar", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    enabled = Formatters.parseInputRibuan(nominalStr) > 0,
+                                    colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
+                                ) { Text("Simpan", color = Color.White) }
+                            },
+                            dismissButton = { OutlinedButton(onClick = { showOngkir = false }) { Text("Batal") } }
+                        )
+                    }
+                }
+
                 // 6. RIWAYAT TRANSAKSI & BUKTI TRANSFER (AKUNTAN & SUPER ADMIN)
                 item {
                     val hasProofs = d.payments.any { !it.buktiPath.isNullOrBlank() }

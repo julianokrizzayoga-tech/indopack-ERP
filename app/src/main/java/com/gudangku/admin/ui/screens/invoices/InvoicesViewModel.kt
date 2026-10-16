@@ -761,6 +761,19 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
 
     suspend fun isProduksiDimulai(invoiceId: String): Boolean = repository.isProduksiDimulai(invoiceId)
 
+    suspend fun totalOngkirPesanan(invoiceId: String): Double = repository.totalOngkirPesanan(invoiceId)
+
+    fun catatOngkir(invoiceId: String, nominal: Double, rekening: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                repository.catatOngkirPesanan(invoiceId, nominal, rekening)
+                onDone()
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Gagal mencatat ongkir"
+            }
+        }
+    }
+
     fun cancelInvoice(
         invoiceId: String,
         qtyDisablon: Map<String, Int> = emptyMap(),
