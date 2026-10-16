@@ -273,6 +273,32 @@ object ExcelReportExporter {
     // ============ MODUL 5: Buku Kas & Arus Kas (1 sheet per bulan) ============
     fun exportBukuKas(rowsByBulan: Map<String, List<BukuKasRow>>, out: OutputStream) {
         XSSFWorkbook().use { wb ->
+            // Ringkasan per bulan: laba kas tanpa modal (Setoran / Pengembalian Modal) & tanpa pindah dana antar rekening
+            run {
+                val sheet = wb.createSheet("Ringkasan")
+                val kolom = listOf("Bulan", "Saldo Awal", "Pendapatan", "Biaya", "Laba Kas", "Modal Masuk", "Modal Keluar / Bagi Hasil", "Saldo Akhir")
+                ExcelStyleHelper.writeHeader(sheet, kolom, wb)
+                val textS = ExcelStyleHelper.textStyle(wb)
+                val rupiahS = ExcelStyleHelper.rupiahStyle(wb)
+                rowsByBulan.entries.forEachIndexed { idx, (bulan, rows) ->
+                    val transaksi = rows.filter { it.kategori != "Saldo Awal" }
+                    val laba = transaksi.filter { com.gudangku.admin.data.repository.dihitungDiLaba(it.kategori) }
+                    val ekuitas = transaksi.filter { it.kategori in com.gudangku.admin.data.repository.KATEGORI_EKUITAS }
+                    val pendapatan = laba.sumOf { it.debit }
+                    val biaya = laba.sumOf { it.kredit }
+                    val nilai = listOf(
+                        rows.firstOrNull { it.kategori == "Saldo Awal" }?.saldoBerjalan ?: 0L,
+                        pendapatan, biaya, pendapatan - biaya,
+                        ekuitas.sumOf { it.debit }, ekuitas.sumOf { it.kredit },
+                        rows.lastOrNull()?.saldoBerjalan ?: 0L
+                    )
+                    val row = sheet.createRow(idx + 2)
+                    row.createCell(0).apply { setCellValue(bulan); setCellStyle(textS) }
+                    nilai.forEachIndexed { i, v -> row.createCell(i + 1).apply { setCellValue(v.toDouble()); setCellStyle(rupiahS) } }
+                }
+                ExcelStyleHelper.autosizeColumns(sheet, kolom.size)
+            }
+
             val columns = listOf("Tanggal", "Kategori", "Item/Keterangan", "Akun Kas", "Debit", "Kredit", "Saldo Berjalan")
             rowsByBulan.forEach { (namaBulan, rows) ->
                 val sheet = wb.createSheet(namaBulan.take(31))

@@ -309,6 +309,16 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun ownerCapitalIsNotCountedAsProfit() = runBlocking {
+        val sebelum = repo.getDashboardMetrics()
+        repo.recordManualCashflow(CashflowTransactionEntity(id = "M1", tanggal = "2026-10-01", nominal = 5_000_000.0, kategori = "Setoran Modal", tipe = "MASUK", keterangan = "Modal Andre", metodePembayaran = "Transfer Bank"))
+        repo.recordManualCashflow(CashflowTransactionEntity(id = "M2", tanggal = "2026-10-02", nominal = 1_000_000.0, kategori = "Pengembalian Modal / Dividen", tipe = "KELUAR", keterangan = "Bagi hasil Andre", metodePembayaran = "Transfer Bank"))
+        repo.recordManualCashflow(CashflowTransactionEntity(id = "B1", tanggal = "2026-10-03", nominal = 100_000.0, kategori = "Biaya Operasional", tipe = "KELUAR", keterangan = "Listrik", metodePembayaran = "Kas Tunai"))
+        // Hanya biaya operasional yang mengurangi laba kas; modal masuk/keluar tidak
+        assertEquals(sebelum.labaCashBasis - 100_000.0, repo.getDashboardMetrics().labaCashBasis, 0.01)
+    }
+
+    @Test
     fun deliveryCostIsLinkedToTheOrder() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.catatOngkirPesanan("I1", 75_000.0, "BCA")

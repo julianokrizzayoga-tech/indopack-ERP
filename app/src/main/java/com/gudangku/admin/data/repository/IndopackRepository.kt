@@ -101,6 +101,12 @@ fun hargaTerakhirPerBarang(posTerbaruDulu: List<Pair<PurchaseOrderEntity, List<P
     return hasil.values.toList()
 }
 
+/** Kategori modal pemilik/investor (mis. Andre): bukan pendapatan & bukan biaya, tidak dihitung di laba. */
+val KATEGORI_EKUITAS = setOf("Setoran Modal", "Pengembalian Modal / Dividen")
+
+/** Laba kas: tanpa pindah dana antar rekening sendiri dan tanpa transaksi modal. */
+fun dihitungDiLaba(kategori: String) = kategori != KATEGORI_TRANSFER_INTERNAL && kategori !in KATEGORI_EKUITAS
+
 /** Kategori kas keluar untuk ongkir kirim per pesanan (ditautkan lewat nomor invoice). */
 const val KATEGORI_ONGKIR_KIRIM = "Ongkir Pengiriman"
 
@@ -2530,7 +2536,7 @@ class IndopackRepository(private val db: AppDatabase) {
         val totalUangMasukInvoice = totalOmset
         val totalDPRealMasuk = allTransactions.filter { it.tipe == "MASUK" && !it.invoiceId.isNullOrBlank() }.sumOf { it.nominal }
         // Pindah dana antar rekening sendiri bukan pengeluaran
-        val totalUangKeluar = allTransactions.filter { it.tipe == "KELUAR" && it.kategori != KATEGORI_TRANSFER_INTERNAL }.sumOf { it.nominal }
+        val totalUangKeluar = allTransactions.filter { it.tipe == "KELUAR" && dihitungDiLaba(it.kategori) }.sumOf { it.nominal }
         val labaCashBasis = totalDPRealMasuk - totalUangKeluar
 
         val piutangManual = allHutangPiutang.filter { it.tipe == "PIUTANG" && it.status == "Belum Lunas" }.sumOf { it.nominal }

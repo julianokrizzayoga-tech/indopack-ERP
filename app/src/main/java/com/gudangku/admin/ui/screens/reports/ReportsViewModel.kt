@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import com.gudangku.admin.data.local.entities.CashflowTransactionEntity
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -149,15 +150,30 @@ class ReportsViewModel(application: Application) : AndroidViewModel(application)
             }
             3 -> {
                 // Modul 5 Template: Buku Kas & Arus Kas (Sheet per bulan)
-                val transactions = db.cashflowTransactionDao().getTransactionsInRange(startDate, endDate)
+                // Hanya transaksi yang sudah sah (bukan menunggu ACC / ditolak)
+                fun sah(tx: CashflowTransactionEntity) = tx.statusApproval !in setOf("Menunggu Persetujuan", "Ditolak", "PENDING", "REJECTED")
+                val sampaiAkhir = db.cashflowTransactionDao().getTransactionsInRange("2000-01-01", endDate).filter { sah(it) }
+                val transactions = sampaiAkhir.filter { it.tanggal >= startDate }
+                // Tutup buku otomatis: sisa kas sebelum periode = saldo awal
+                val saldoSebelumPeriode = sampaiAkhir.filter { it.tanggal < startDate }
+                    .sumOf { if (it.tipe == "MASUK") it.nominal else -it.nominal }.toLong()
                 val payments = db.paymentDao().getPaymentsInRange(startDate, endDate)
                 val expenses = db.expenseDao().getExpensesInRange(startDate, endDate)
 
                 val combinedList = mutableListOf<BukuKasRow>()
-                var runningBalance = 0L
+                var runningBalance = saldoSebelumPeriode
+                val bulanFmt = SimpleDateFormat("MMMM yyyy", Locale("in", "ID"))
+                var bulanBerjalan: String? = null
 
                 if (transactions.isNotEmpty()) {
                     transactions.sortedBy { it.tanggal }.forEach { tx ->
+                        val tgl = parseDateOrFallback(tx.tanggal)
+                        // Tiap bulan dibuka dengan Saldo Awal = sisa kas bulan sebelumnya (seperti Pencatatan Bulanan)
+                        val bulan = bulanFmt.format(tgl)
+                        if (bulan != bulanBerjalan) {
+                            bulanBerjalan = bulan
+                            combinedList.add(BukuKasRow(tgl, "Saldo Awal", "Sisa kas bulan sebelumnya", "-", 0L, 0L, runningBalance))
+                        }
                         val debit = if (tx.tipe == "MASUK") tx.nominal.toLong() else 0L
                         val kredit = if (tx.tipe == "KELUAR") tx.nominal.toLong() else 0L
                         runningBalance += (debit - kredit)
