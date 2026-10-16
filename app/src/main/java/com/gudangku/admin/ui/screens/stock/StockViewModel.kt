@@ -509,7 +509,7 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             try {
-                repository.createPurchaseOrder(po, items)
+                repository.createPurchaseOrder(po.copy(nomorPO = repository.ambilNomorPOResmi()), items)
                 onSuccess()
             } catch (e: Exception) {
                 onError(e.message ?: "Gagal membuat Purchase Order")

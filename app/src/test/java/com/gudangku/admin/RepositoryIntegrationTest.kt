@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.gudangku.admin.data.local.AppDatabase
 import com.gudangku.admin.data.local.entities.*
 import com.gudangku.admin.data.repository.IndopackRepository
+import com.gudangku.admin.data.repository.urutanTerbesar
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -520,6 +521,19 @@ class RepositoryIntegrationTest {
 
         repo.recordInvoicePaymentWithProof("I1", 1_000_000.0, "05/10/2026", "Transfer Bank", "bukti.jpg")
         assertFalse(repo.checkCustomerCreditLock("C1"))
+    }
+
+    @Test
+    fun offlineNumbersWithUserCodeKeepTheSequence() {
+        val prefix = "PO/IPL/2610/"
+        assertEquals(15, urutanTerbesar(listOf("PO/IPL/2610/014", "PO/IPL/2610/015-J", "PO/IPL/2609/099"), prefix))
+        assertEquals(0, urutanTerbesar(listOf("PO/IPL/2609/099"), prefix))
+    }
+
+    @Test
+    fun officialNumberFallsBackToLocalWhenServerUnavailable() = runBlocking {
+        db.invoiceDao().insertInvoice(invoice("OLD").copy(nomorInvoice = repo.generateNextInvoiceNumber()))
+        assertTrue(repo.ambilNomorInvoiceResmi().endsWith("/0002"))
     }
 
     @Test

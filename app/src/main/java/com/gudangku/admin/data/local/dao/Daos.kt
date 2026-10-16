@@ -524,8 +524,6 @@ interface PurchaseOrderDao {
     @Query("SELECT * FROM purchase_order_items WHERE poId = :poId")
     suspend fun getPOItems(poId: String): List<PurchaseOrderItemEntity>
 
-    @Query("SELECT * FROM purchase_orders ORDER BY createdAt DESC LIMIT 1")
-    suspend fun getLatestPO(): PurchaseOrderEntity?
 
     @Query("SELECT * FROM purchase_orders ORDER BY createdAt DESC")
     suspend fun getAllPurchaseOrders(): List<PurchaseOrderEntity>

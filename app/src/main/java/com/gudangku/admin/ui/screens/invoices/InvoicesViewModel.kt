@@ -583,7 +583,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
                 val diskonNominalNow = diskonNominal.value
                 val grandTotalNow = grandTotal.value
                 val invoiceId = "INV-${System.currentTimeMillis()}"
-                val invoiceNumber = _nextInvoiceNumber.value.ifEmpty { repository.generateNextInvoiceNumber() }
+                val invoiceNumber = repository.ambilNomorInvoiceResmi()
 
                 val remaining = if (_paymentTerms.value == "CASH" && (_downPayment.value >= grandTotalNow || grandTotalNow == 0.0)) {
                     0.0

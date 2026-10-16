@@ -93,6 +93,12 @@ data class Neraca(
     val labaDitahan: Double get() = ekuitas - modalDisetor
 }
 
+/** Urutan terbesar dari nomor berawalan [prefix]; akhiran kode user nomor offline ("0015-J") diabaikan. */
+internal fun urutanTerbesar(nomor: List<String>, prefix: String): Int =
+    nomor.filter { it.startsWith(prefix) }
+        .mapNotNull { it.removePrefix(prefix).takeWhile(Char::isDigit).toIntOrNull() }
+        .maxOrNull() ?: 0
+
 data class JatuhTempoRingkas(
     val hutangJumlah: Int,
     val hutangTotal: Double,
@@ -804,11 +810,45 @@ class IndopackRepository(private val db: AppDatabase) {
         val yy = String.format("%02d", calendar.get(Calendar.YEAR) % 100)
         val prefix = "INV/IPL/$mm/$yy/"
 
-        // shortcut: nomor dihitung per device; dua device offline bisa dapat nomor sama. Pindah ke sequence server saat ada backend.
-        val maxSeq = invoiceDao.getInvoiceNumbersWithPrefix(prefix)
-            .mapNotNull { it.removePrefix(prefix).toIntOrNull() }
-            .maxOrNull() ?: 0
-        "$prefix${String.format("%04d", maxSeq + 1)}"
+        // Perkiraan untuk tampilan form; nomor resmi diambil saat simpan (ambilNomorInvoiceResmi)
+        "$prefix${String.format("%04d", urutanTerbesar(invoiceDao.getInvoiceNumbersWithPrefix(prefix), prefix) + 1)}"
+    }
+
+    private fun prefixInvoice(): String {
+        val calendar = Calendar.getInstance()
+        return "INV/IPL/${String.format("%02d", calendar.get(Calendar.MONTH) + 1)}/${String.format("%02d", calendar.get(Calendar.YEAR) % 100)}/"
+    }
+
+    private fun prefixPO() = "PO/IPL/${SimpleDateFormat("yyMM", Locale.getDefault()).format(Date())}/"
+
+    /** Nomor invoice resmi saat disimpan (lihat nomorResmi). */
+    suspend fun ambilNomorInvoiceResmi(): String = withContext(Dispatchers.IO) {
+        val prefix = prefixInvoice()
+        nomorResmi(prefix, 4, urutanTerbesar(invoiceDao.getInvoiceNumbersWithPrefix(prefix), prefix))
+    }
+
+    /** Nomor PO resmi saat disimpan (lihat nomorResmi). */
+    suspend fun ambilNomorPOResmi(): String = withContext(Dispatchers.IO) {
+        val prefix = prefixPO()
+        nomorResmi(prefix, 3, urutanTerbesar(purchaseOrderDao.getAllPurchaseOrders().map { it.nomorPO }, prefix))
+    }
+
+    /**
+     * Online: urutan dari server, sama untuk semua HP (seperti sequence Odoo).
+     * Offline: urutan lokal + kode user (mis. "0015-J") supaya tidak bentrok dengan HP lain. Nomor tidak pernah diganti,
+     * karena nomor invoice dipakai sebagai referensi di kas, mutasi stok & ongkir.
+     */
+    private suspend fun nomorResmi(prefix: String, digit: Int, lokalMax: Int): String {
+        val server = com.gudangku.admin.sync.FirestoreSyncManager.ambilUrutanNomor(prefix.replace("/", "_").trimEnd('_'), lokalMax)
+        val urut = String.format("%0${digit}d", server ?: (lokalMax + 1))
+        return if (server != null) "$prefix$urut" else "$prefix$urut${kodeUserOffline()}"
+    }
+
+    // shortcut: kode = huruf depan email; dua HP dengan akun yang sama & sama-sama offline masih bisa bentrok
+    private fun kodeUserOffline(): String = try {
+        com.gudangku.admin.auth.FirebaseAuthManager.getCurrentUser()?.email?.firstOrNull()?.uppercaseChar()?.let { "-$it" } ?: ""
+    } catch (_: Exception) {
+        ""
     }
 
     suspend fun resolveMatchingLid(cupProduct: ProductEntity, warnaTutup: String): ProductEntity? = withContext(Dispatchers.IO) {
@@ -2613,15 +2653,10 @@ class IndopackRepository(private val db: AppDatabase) {
     suspend fun getPOById(id: String): PurchaseOrderEntity? = purchaseOrderDao.getPOById(id)
     suspend fun getPOItems(poId: String): List<PurchaseOrderItemEntity> = purchaseOrderDao.getPOItems(poId)
 
+    /** Perkiraan untuk tampilan form; nomor resmi diambil saat simpan (ambilNomorPOResmi). */
     suspend fun generateNextPONumber(): String = withContext(Dispatchers.IO) {
-        val ym = SimpleDateFormat("yyMM", Locale.getDefault()).format(Date())
-        val latest = purchaseOrderDao.getLatestPO()
-        val seq = if (latest != null && latest.nomorPO.startsWith("PO/IPL/$ym/")) {
-            (latest.nomorPO.substringAfterLast("/").toIntOrNull() ?: 0) + 1
-        } else {
-            1
-        }
-        "PO/IPL/$ym/${String.format("%03d", seq)}"
+        val prefix = prefixPO()
+        "$prefix${String.format("%03d", urutanTerbesar(purchaseOrderDao.getAllPurchaseOrders().map { it.nomorPO }, prefix) + 1)}"
     }
 
     suspend fun createPurchaseOrder(po: PurchaseOrderEntity, items: List<PurchaseOrderItemEntity>) = withContext(Dispatchers.IO) {

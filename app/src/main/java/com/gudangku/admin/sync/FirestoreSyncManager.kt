@@ -30,6 +30,25 @@ object FirestoreSyncManager {
     }
 
     private val listeners = mutableListOf<ListenerRegistration>()
+
+    /**
+     * Ambil urutan nomor dokumen berikutnya dari server (transaksi Firestore di system/nomor_<kunci>).
+     * [minimal] = urutan terbesar di HP ini, supaya penghitung baru tidak mulai dari 1.
+     * null kalau offline / gagal: pemanggil memakai nomor lokal.
+     */
+    suspend fun ambilUrutanNomor(kunci: String, minimal: Int): Int? = try {
+        kotlinx.coroutines.withTimeoutOrNull(5_000) {
+            val ref = firestore.collection("system").document("nomor_$kunci")
+            firestore.runTransaction { tx ->
+                val berikut = maxOf(tx.get(ref).getLong("seq")?.toInt() ?: 0, minimal) + 1
+                tx.set(ref, mapOf("seq" to berikut))
+                berikut
+            }.await()
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Nomor dari server gagal, pakai nomor lokal: ${e.message}")
+        null
+    }
     @Volatile
     private var isListening = false
 
