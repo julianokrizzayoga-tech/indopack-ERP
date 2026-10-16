@@ -93,6 +93,15 @@ object OcrReceiptHelper {
             }
         }
 
+    /** "2.175.000,00" (gaya Indonesia) maupun "2,175,000.00" (gaya m-banking) -> 2175000.0; 2 digit terakhir setelah pemisah = sen. */
+    fun parseAngkaRupiah(raw: String): Double? {
+        val sen = Regex("""[.,](\d{2})$""").find(raw)
+        val bulat = if (sen != null) raw.substring(0, sen.range.first) else raw
+        val digit = bulat.filter { it.isDigit() }
+        if (digit.isEmpty()) return null
+        return "$digit.${sen?.groupValues?.get(1) ?: "0"}".toDoubleOrNull()
+    }
+
     fun parseExtractedText(raw: String): OcrReceiptResult {
         var nominal: Double? = null
         var tanggal: String? = null
@@ -129,8 +138,7 @@ object OcrReceiptHelper {
             if (upper.contains("RP") || upper.contains("IDR") || upper.contains("TOTAL") || upper.contains("JUMLAH") || upper.contains("NOMINAL") || upper.contains("TRANSFER")) {
                 val matcher = nominalRegex.matcher(line)
                 if (matcher.find()) {
-                    val rawNum = matcher.group(1)?.replace(".", "")?.replace(",", ".")
-                    val parsed = rawNum?.toDoubleOrNull()
+                    val parsed = matcher.group(1)?.let { parseAngkaRupiah(it) }
                     if (parsed != null && parsed >= 1000) {
                         nominal = parsed
                         break

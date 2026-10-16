@@ -1815,6 +1815,16 @@ fun PaymentRecordDialog(
     )
 
     val currentAmt = Formatters.parseInputRibuan(amountStr)
+
+    // Baca bukti transfer (OCR offline): nominal & bank, dipakai sebagai saran, admin tetap yang memutuskan
+    var ocrNominal by remember { mutableStateOf<Double?>(null) }
+    LaunchedEffect(proofUri) {
+        ocrNominal = null
+        val uri = proofUri ?: return@LaunchedEffect
+        val hasil = com.gudangku.admin.utils.OcrReceiptHelper.parseReceiptImage(context, uri)
+        ocrNominal = hasil.nominal
+        hasil.bankName?.let { bank -> rekeningList.firstOrNull { bank.contains(it, ignoreCase = true) }?.let { rekening = it } }
+    }
     // Transfer wajib bukti, tunai tidak
     val isPelunasan = metodeStr.startsWith("Transfer")
 
@@ -2011,6 +2021,24 @@ fun PaymentRecordDialog(
                                         Icon(Icons.Default.Close, contentDescription = "Hapus", tint = ApexRed, modifier = Modifier.size(16.dp))
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                ocrNominal?.let { terbaca ->
+                    val cocok = kotlin.math.abs(terbaca - currentAmt) < 1.0
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (cocok) "✓ Nominal di bukti cocok: ${Formatters.formatRupiah(terbaca)}"
+                            else "Terbaca di bukti: ${Formatters.formatRupiah(terbaca)} (beda dengan jumlah)",
+                            fontSize = 11.sp,
+                            color = if (cocok) Color(0xFF059669) else Color(0xFFB45309),
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (!cocok) {
+                            TextButton(onClick = { amountStr = Formatters.formatInputRibuan(terbaca.toLong().toString()) }) {
+                                Text("Pakai", fontSize = 11.sp, color = ApexRed)
                             }
                         }
                     }
