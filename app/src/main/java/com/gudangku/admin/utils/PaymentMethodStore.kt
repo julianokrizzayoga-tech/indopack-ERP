@@ -15,7 +15,8 @@ data class PaymentMethod(
     val jenis: String, // "TUNAI", "BANK", "EWALLET", "QRIS", "LAINNYA"
     val nomorRekening: String = "",
     val atasNama: String = "",
-    val aktif: Boolean = true
+    val aktif: Boolean = true,
+    val utama: Boolean = false // rekening default: terpilih otomatis & tercetak di invoice
 )
 
 object PaymentMethodStore {
@@ -72,7 +73,8 @@ object PaymentMethodStore {
                                         jenis = (map["jenis"] as? String) ?: "LAINNYA",
                                         nomorRekening = (map["nomorRekening"] as? String) ?: "",
                                         atasNama = (map["atasNama"] as? String) ?: "",
-                                        aktif = (map["aktif"] as? Boolean) ?: true
+                                        aktif = (map["aktif"] as? Boolean) ?: true,
+                                        utama = (map["utama"] as? Boolean) ?: false
                                     )
                                 }
                                 if (loaded.isNotEmpty()) {
@@ -93,6 +95,9 @@ object PaymentMethodStore {
         if (_methodsFlow.value.isEmpty()) init(context)
         return _methodsFlow.value
     }
+
+    /** Rekening Utama yang aktif (satu untuk semua HP), null kalau belum ditandai. */
+    fun utama(context: Context): PaymentMethod? = getAll(context).firstOrNull { it.utama && it.aktif }
 
     fun methodsFor(context: Context, tipe: String): List<PaymentMethod> {
         return getAll(context).filter { it.aktif && (it.tipe == "SEMUA" || it.tipe.equals(tipe, ignoreCase = true)) }
@@ -126,7 +131,8 @@ object PaymentMethodStore {
                         "jenis" to m.jenis,
                         "nomorRekening" to m.nomorRekening,
                         "atasNama" to m.atasNama,
-                        "aktif" to m.aktif
+                        "aktif" to m.aktif,
+                        "utama" to m.utama
                     )
                 }
             )

@@ -335,11 +335,25 @@ fun PaymentMethodSettingsDialog(
                                             }
                                         }
 
-                                        // Action Buttons: Edit & Hapus
+                                        // Action Buttons: Utama, Edit & Hapus
                                         Row(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            TextButton(
+                                                onClick = {
+                                                    PaymentMethodStore.saveMethods(context, allMethods.map { it.copy(utama = it.id == item.id) })
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                                modifier = Modifier.height(30.dp)
+                                            ) {
+                                                Text(
+                                                    if (item.utama) "★ Utama" else "Jadikan Utama",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (item.utama) Color(0xFF059669) else textSecondary
+                                                )
+                                            }
                                             FilledTonalButton(
                                                 onClick = {
                                                     editingMethod = item

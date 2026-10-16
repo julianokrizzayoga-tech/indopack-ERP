@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.gudangku.admin.data.local.entities.HutangPiutangEntity
 import com.gudangku.admin.ui.theme.*
@@ -33,14 +34,16 @@ fun rememberRekeningList(): List<String> {
 private const val PREF_UI = "gudangku_ui"
 private const val KEY_REKENING_TERAKHIR = "rekening_terakhir"
 
-/** Rekening awal di dialog bayar: yang terakhir dipakai (kalau masih aktif), selain itu yang pertama. */
+/** Rekening awal di dialog bayar: rekening Utama, kalau belum ada yang terakhir dipakai, selain itu yang pertama. */
 @Composable
 fun rememberRekeningAwal(rekeningList: List<String>): String {
     val context = androidx.compose.ui.platform.LocalContext.current
     return remember(rekeningList) {
-        context.getSharedPreferences(PREF_UI, android.content.Context.MODE_PRIVATE)
-            .getString(KEY_REKENING_TERAKHIR, null)
-            ?.takeIf { it in rekeningList }
+        // Utama (diatur di Pengaturan, sama di semua HP) > terakhir dipakai di HP ini > pertama
+        com.gudangku.admin.utils.PaymentMethodStore.utama(context)?.nama?.takeIf { it in rekeningList }
+            ?: context.getSharedPreferences(PREF_UI, android.content.Context.MODE_PRIVATE)
+                .getString(KEY_REKENING_TERAKHIR, null)
+                ?.takeIf { it in rekeningList }
             ?: rekeningList.first()
     }
 }
@@ -166,6 +169,27 @@ fun PelunasanDialog(
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = textPrimary)
                 )
                 Text("Sisa ${Formatters.formatRupiah(item.nominal)} • ${item.keterangan}", fontSize = 12.sp, color = textSecondary)
+
+                // Bayar utang: tampilkan rekening tujuan dari data vendor, tinggal salin
+                if (isHutang) {
+                    var rekeningTujuan by remember(item.id) { mutableStateOf<String?>(null) }
+                    LaunchedEffect(item.pihak) {
+                        val repo = (context.applicationContext as com.gudangku.admin.GudangKuApp).repository
+                        rekeningTujuan = repo.getAllSuppliersFlow().first()
+                            .firstOrNull { it.nama.equals(item.pihak, ignoreCase = true) }
+                            ?.rekening?.takeIf { it.isNotBlank() }
+                    }
+                    rekeningTujuan?.let { rek ->
+                        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("Transfer ke: $rek", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = textPrimary, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(rek.filter { it.isDigit() }.ifEmpty { rek }))
+                                android.widget.Toast.makeText(context, "No. rekening disalin", android.widget.Toast.LENGTH_SHORT).show()
+                            }) { Text("Salin", fontSize = 11.sp, color = ApexRed) }
+                        }
+                    }
+                }
 
                 OutlinedTextField(
                     value = jumlahStr,

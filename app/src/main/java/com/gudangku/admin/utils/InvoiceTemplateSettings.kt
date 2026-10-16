@@ -49,14 +49,16 @@ object InvoiceTemplateSettings {
     fun load(context: Context, profile: CompanyProfileEntity? = null): InvoiceTemplate {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val d = defaults(profile)
+        // Rekening Utama (Pengaturan > Metode Pembayaran) yang tercetak sebagai tujuan transfer
+        val utama = PaymentMethodStore.utama(context)?.takeIf { it.nomorRekening.isNotBlank() }
         return InvoiceTemplate(
             companyName = p.getString("companyName", d.companyName) ?: d.companyName,
             invoiceTitle = p.getString("invoiceTitle", d.invoiceTitle) ?: d.invoiceTitle,
             street = p.getString("street", d.street) ?: d.street,
             cityPostal = p.getString("cityPostal", d.cityPostal) ?: d.cityPostal,
-            bankName = p.getString("bankName", d.bankName) ?: d.bankName,
-            accountHolder = p.getString("accountHolder", d.accountHolder) ?: d.accountHolder,
-            accountNumber = p.getString("accountNumber", d.accountNumber) ?: d.accountNumber,
+            bankName = utama?.nama ?: p.getString("bankName", d.bankName) ?: d.bankName,
+            accountHolder = utama?.atasNama?.takeIf { it.isNotBlank() } ?: p.getString("accountHolder", d.accountHolder) ?: d.accountHolder,
+            accountNumber = utama?.nomorRekening ?: p.getString("accountNumber", d.accountNumber) ?: d.accountNumber,
             notes = (p.getString("notes", d.notes) ?: d.notes).let { if (it.trim() == OLD_DEFAULT_NOTES) d.notes else it }
         )
     }
