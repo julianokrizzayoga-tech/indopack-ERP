@@ -1548,6 +1548,7 @@ fun RestockScreen(
                         OutlinedTextField(
                             value = ongkirPabrikStr,
                             onValueChange = { ongkirPabrikStr = Formatters.formatInputRibuan(it) },
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                             label = { Text("Ongkir dari pabrik (Rp)") },
                             placeholder = { Text("Kosongkan kalau gratis ongkir") },
                             supportingText = {

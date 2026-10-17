@@ -82,6 +82,12 @@ fun LengkapiFakturDialog(
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = textPrimary)
                 )
                 Text("Utang dari barang diterima: ${Formatters.formatRupiah(item.nominal)}", fontSize = 12.sp, color = textSecondary)
+                Text(
+                    "Isi setelah kertas faktur/nota tagihan dari supplier datang: salin nomor faktur & tanggal yang tertulis di kertas itu. " +
+                        "Jatuh tempo bayar dihitung dari tanggal faktur. Kalau supplier tidak memberi faktur, isi nomor surat jalan / PO dan tanggal barang datang.",
+                    fontSize = 11.sp,
+                    color = textSecondary
+                )
                 OutlinedTextField(
                     value = nomor, onValueChange = { nomor = it },
                     label = { Text("No. faktur supplier") }, singleLine = true,
@@ -100,6 +106,7 @@ fun LengkapiFakturDialog(
                     )
                     OutlinedTextField(
                         value = potonganStr, onValueChange = { potonganStr = Formatters.formatInputRibuan(it) },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                         label = { Text("Potongan") }, singleLine = true,
                         modifier = Modifier.weight(1f), colors = fieldColors
                     )

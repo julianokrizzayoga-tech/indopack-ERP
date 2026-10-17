@@ -608,6 +608,7 @@ fun ProductFormDialog(
                     OutlinedTextField(
                         value = hargaJualStr,
                         onValueChange = { hargaJualStr = Formatters.formatInputRibuan(it) },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                         label = formFieldLabel("Harga Jual", textPrimary),
                         placeholder = stitchPlaceholder("Contoh: 450", textPrimary),
                         modifier = Modifier.weight(1f),

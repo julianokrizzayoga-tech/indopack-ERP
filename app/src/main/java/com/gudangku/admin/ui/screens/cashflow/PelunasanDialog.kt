@@ -194,6 +194,7 @@ fun PelunasanDialog(
                 OutlinedTextField(
                     value = jumlahStr,
                     onValueChange = { jumlahStr = Formatters.formatInputRibuan(it) },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                     label = { Text("Jumlah (Rp)") },
                     singleLine = true,
                     isError = jumlahStr.isNotBlank() && !valid,

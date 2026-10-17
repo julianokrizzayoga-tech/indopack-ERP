@@ -73,7 +73,7 @@ fun InvoicesScreen(
 
     fun isInvoiceLunas(inv: InvoiceEntity): Boolean {
         if (isInvoiceBatal(inv)) return false
-        val totalPaid = maxOf(inv.downPayment, paymentMap[inv.id] ?: 0.0)
+        val totalPaid = paymentMap[inv.id] ?: 0.0 // DP di form hanya rencana; yang dihitung pembayaran nyata
         val remaining = (inv.totalAkhir - totalPaid).coerceAtLeast(0.0)
         return inv.statusPesanan.equals("Selesai", ignoreCase = true) ||
                 inv.statusPesanan.equals("Lunas", ignoreCase = true) ||
@@ -82,7 +82,7 @@ fun InvoicesScreen(
 
     fun getRemainingBalance(inv: InvoiceEntity): Double {
         if (isInvoiceBatal(inv)) return 0.0
-        val totalPaid = maxOf(inv.downPayment, paymentMap[inv.id] ?: 0.0)
+        val totalPaid = paymentMap[inv.id] ?: 0.0 // DP di form hanya rencana; yang dihitung pembayaran nyata
         return (inv.totalAkhir - totalPaid).coerceAtLeast(0.0)
     }
 
@@ -903,8 +903,12 @@ fun StitchInvoiceCard(
                             shape = RoundedCornerShape(6.dp),
                             color = statusBadgeBg
                         ) {
+                            // Pesanan sah yang belum dibayar sama sekali: produksi masih menunggu DP
+                            val menungguDp = invoice.statusApproval == "Disetujui" && !isLunas && !isBatal &&
+                                invoice.statusPesanan.equals("Diproses", ignoreCase = true) &&
+                                invoice.totalAkhir > 0 && remainingBalance >= invoice.totalAkhir - 0.5
                             Text(
-                                text = invoice.statusPesanan.uppercase(),
+                                text = if (menungguDp) "MENUNGGU DP" else invoice.statusPesanan.uppercase(),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = statusBadgeText,

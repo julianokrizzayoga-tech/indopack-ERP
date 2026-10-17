@@ -650,7 +650,7 @@ class CashflowViewModel(application: Application) : AndroidViewModel(application
                         jumlah = jumlah, tanggal = today, metode = metode, buktiPath = buktiPath, sumberDana = sumberDana
                     )
                 } else {
-                    repository.recordHutangPiutangPayment(item.id, jumlah, today, metode, sumberDana)
+                    repository.recordHutangPiutangPayment(item.id, jumlah, today, metode, sumberDana, buktiPath = buktiPath)
                 }
                 notify("Pembayaran ${Formatters.formatRupiah(jumlah)} tercatat di $rekening")
                 onSuccess()

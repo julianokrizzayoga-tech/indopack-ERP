@@ -241,6 +241,7 @@ fun BankTransferDialog(
                             OutlinedTextField(
                                 value = nominalInput,
                                 onValueChange = { nominalInput = Formatters.formatInputRibuan(it) },
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                                 singleLine = true,
                                 textStyle = LocalTextStyle.current.copy(
                                     fontSize = 20.sp,

@@ -1424,6 +1424,7 @@ fun OrderDetailScreen(
                                     OutlinedTextField(
                                         value = nominalStr,
                                         onValueChange = { nominalStr = Formatters.formatInputRibuan(it) },
+                                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                                         label = { Text("Ongkir (Rp)") },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
@@ -2027,6 +2028,7 @@ fun PaymentRecordDialog(
                 OutlinedTextField(
                     value = amountStr,
                     onValueChange = { amountStr = Formatters.formatInputRibuan(it) },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                     label = { Text("Jumlah Uang Masuk (Rp)") },
                     modifier = Modifier.fillMaxWidth(),
                     colors = fieldColors

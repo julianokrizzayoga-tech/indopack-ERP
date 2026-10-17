@@ -35,6 +35,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
+        observeTindakan()
         loadData()
         observePendingApprovals()
         observeActivityLogs()
@@ -76,6 +77,21 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             _tindakan.value = daftar
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+    }
+
+    /** Perlu Tindakan ikut berubah saat pesanan, pembayaran, utang, atau task produksi berubah. */
+    private fun observeTindakan() {
+        viewModelScope.launch {
+            combine(
+                repository.getAllInvoicesFlow(),
+                repository.getAllPaymentsFlow(),
+                repository.getAllHutangPiutangFlow(),
+                repository.getAllProductionTasksFlow()
+            ) { _, _, _, _ -> Unit }.collectLatest {
+                kotlinx.coroutines.delay(500)
+                muatTindakan()
+            }
         }
     }
 

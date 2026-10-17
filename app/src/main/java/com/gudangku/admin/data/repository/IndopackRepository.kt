@@ -2461,7 +2461,8 @@ class IndopackRepository(private val db: AppDatabase) {
         tanggal: String,
         metode: String,
         sumberDana: String?,
-        catatan: String? = null
+        catatan: String? = null,
+        buktiPath: String? = null
     ) = withContext(Dispatchers.IO) {
         var savedCashflow: CashflowTransactionEntity? = null
         var savedItem: HutangPiutangEntity? = null
@@ -2486,7 +2487,8 @@ class IndopackRepository(private val db: AppDatabase) {
                     (catatan?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""),
                 statusApproval = "Disetujui",
                 referensiTransaksi = item.keterangan.take(120),
-                hutangPiutangId = id
+                hutangPiutangId = id,
+                buktiPath = buktiPath
             )
             cashflowTransactionDao.insertTransaction(cashflow)
             savedCashflow = cashflow

@@ -2214,7 +2214,7 @@ fun CreateInvoiceScreen(
                             }
 
                             // Ukuran logo vs area cetak cup
-                            if (item.itemType != "TUTUP" && !item.printSablon.equals("Polos", ignoreCase = true)) {
+                            if (item.itemType != "TUTUP") {
                                 OutlinedTextField(
                                     value = item.ukuranLogo,
                                     onValueChange = { viewModel.updateItemUkuranLogo(index, it) },

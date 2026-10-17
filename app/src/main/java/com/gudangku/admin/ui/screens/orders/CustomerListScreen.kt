@@ -244,15 +244,6 @@ fun CustomerListScreen(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { pilihExcel.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel")) }) {
-                                Text("Impor", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ApexRed)
-                            }
-                            TextButton(onClick = { navController.navigate(com.gudangku.admin.ui.navigation.Screen.Prospek.route) }) {
-                                Text("Prospek", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ApexRed)
-                            }
-                            IconButton(onClick = { exportCustomerRankingExcel() }) {
-                                Icon(Icons.Default.Download, contentDescription = "Ekspor Excel", tint = StitchTertiaryDark)
-                            }
                             Button(
                                 onClick = { showNewCustomerDialog = true },
                                 shape = RoundedCornerShape(10.dp),
@@ -263,6 +254,27 @@ fun CustomerListScreen(
                                 Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("+ Baru", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            // Menu lain: calon customer (prospek), impor Excel lama, ekspor ranking
+                            Box {
+                                var menuLain by remember { mutableStateOf(false) }
+                                IconButton(onClick = { menuLain = true }) {
+                                    Icon(Icons.Default.MoreVert, contentDescription = "Menu lain", tint = textPrimary)
+                                }
+                                DropdownMenu(expanded = menuLain, onDismissRequest = { menuLain = false }) {
+                                    DropdownMenuItem(
+                                        text = { Column { Text("Prospek"); Text("Calon customer & follow-up", fontSize = 11.sp, color = textSecondary) } },
+                                        onClick = { menuLain = false; navController.navigate(com.gudangku.admin.ui.navigation.Screen.Prospek.route) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Column { Text("Impor dari Excel"); Text("Customer dari Master List lama", fontSize = 11.sp, color = textSecondary) } },
+                                        onClick = { menuLain = false; pilihExcel.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel")) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Ekspor ranking ke Excel") },
+                                        onClick = { menuLain = false; exportCustomerRankingExcel() }
+                                    )
+                                }
                             }
                         }
                     }
