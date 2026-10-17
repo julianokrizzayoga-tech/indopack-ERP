@@ -135,6 +135,7 @@ Draf memakai skema yang sama persis dengan yang ditulis app (lihat `FirestoreSyn
 - Rahasia di Secret Manager; service account Firestore dengan izin minimum.
 - Data yang dikirim ke LLM: hanya teks pesan + daftar kandidat barang/customer yang relevan, bukan seluruh database.
 - Semua aksi tercatat di `wa_log`; draf bisa dilacak `dibuatOleh`.
+- Kuota chat per nomor per hari (default 30, diubah Owner di `settings/wa_pengguna`); kuota habis = bot membalas tanpa memanggil LLM. Ditambah batas pengeluaran bulanan di Anthropic Console (mis. $3).
 
 ## 9. Biaya (perkiraan untuk 3 pengguna)
 
@@ -143,7 +144,7 @@ Draf memakai skema yang sama persis dengan yang ditulis app (lihat `FirestoreSyn
 | Cloud Run, Cloud Scheduler, Secret Manager | dalam kuota gratis (akun billing tetap harus aktif) |
 | Firestore, Storage | sudah dipakai, tetap dalam kuota gratis |
 | WhatsApp Cloud API | pesan balasan dalam 24 jam setelah pengguna chat: gratis; pesan yang dikirim bot duluan (Fase 3) memakai template berbayar per pesan |
-| LLM | Claude Haiku: sangat kecil per bulan untuk volume 3 orang; alternatif gratis dengan batas kuota |
+| LLM | Claude Haiku 5.5 ($0,10 / $0,50 per juta token input/output): ±Rp 27 per chat (3 panggilan), ±1.800 chat ≈ $3/bulan; alternatif gratis dengan batas kuota |
 
 ## 10. Tahapan & kriteria selesai
 
