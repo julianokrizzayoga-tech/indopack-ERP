@@ -155,6 +155,8 @@ Draf memakai skema yang sama persis dengan yang ditulis app (lihat `FirestoreSyn
 | 2. Draf | draf invoice/penawaran, draf PO, catat pengeluaran + foto, prospek | Draf muncul di app dan bisa dikonfirmasi; 0 data dobel saat pesan dikirim ulang; harga sama persis dengan app |
 | 3. Notifikasi | Ringkasan pagi ke Owner: Perlu Tindakan, jatuh tempo, approval menunggu | Pesan terkirim tiap pagi; biaya template sesuai perkiraan |
 
+Skenario uji lengkap per fase: docs/SKENARIO_UJI_WA.md.
+
 ## 11. Di luar cakupan
 
 App Flutter baru, Supabase, payment gateway, approval / pembayaran / pembatalan lewat WA, akses untuk customer (bot hanya untuk tim internal).
