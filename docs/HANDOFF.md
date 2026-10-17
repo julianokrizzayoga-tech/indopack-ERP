@@ -69,7 +69,7 @@ Do once:
 - Approve invoices only from the main ERP phone (FIFO lives there).
 
 Test on the phone:
-- Laporan: Tutup Buku card, Laporan Keuangan card + Cek Konsistensi, export Buku Kas (sheets Laba Rugi, Neraca, Neraca Saldo, Jurnal Umum, Buku Besar, Cek Konsistensi), export Master List (one row per cup + lid, real costs).
+- Laporan: Tutup Buku card, Laporan Keuangan card (‹ › to change month, laba per pesanan list) + Cek Konsistensi, export Buku Kas (sheets Laba Rugi, Neraca, Neraca Saldo, Jurnal Umum, Buku Besar, Cek Konsistensi), export Master List (one row per cup + lid, real costs).
 - Pengaturan > Backup Data: makes a copy and opens share (save to Google Drive).
 - Beranda: Perlu Tindakan card, each row opens the right menu.
 - Restock: Saran Restock card + Buat PO.
@@ -97,4 +97,4 @@ Test on the phone:
 2. Sync `stock_batches` + `stock_movements` only if a second device starts doing transactions.
 3. Batch 4: Beranda "Perlu Tindakan" DONE (`IndopackRepository.perluTindakan`, card on Dashboard replaces the approvals banner). Reorder suggestions DONE (products.reorderPoint = min, stokMaks = max (0 = 2x min), `saranRestock`/`buatPoDariSaran`, card on Restock screen, Perlu Tindakan entry). Stock-count sessions DONE (`SesiOpnameDialog`, Stok menu > "Sesi Opname (banyak barang)", draft kept in SharedPreferences until applied, `terapkanSesiOpname`). Batch 4 complete.
 4. Batch 5: sablon QC checklist DONE (4 mandatory checks in the Selesai dialog, result appended to task catatan). Customer design library DONE (`ui/components/GaleriDesain.kt`: gallery on Customer page, pick an old design in Buat Invoice). Print-area check DONE (products.areaCetak + invoice_items.ukuranLogo as "LxT" cm, `cekAreaCetak` warning on the invoice item card, logo size in the production task notes). Batch 5 complete.
-5. Batch 6 (versionCode 3 / 3.0.0 + Crashlytics DONE; auto backup DONE: `utils/BackupData.kt` weekly DB copy, 8 kept, Settings > Backup Data shares a copy; no restore screen yet): in-app Master List report + monthly P&L like the owner's Excel, CRM prospect pipeline, import the old Excel master list, auto backup, versionCode, Crashlytics.
+5. Batch 6 (versionCode 3 / 3.0.0 + Crashlytics DONE; auto backup DONE: `utils/BackupData.kt` weekly DB copy, 8 kept, Settings > Backup Data shares a copy; no restore screen yet; in-app monthly report DONE: Laporan card has month arrows + laba per pesanan list via `labaPesananPeriode`): in-app Master List report + monthly P&L like the owner's Excel, CRM prospect pipeline, import the old Excel master list, auto backup, versionCode, Crashlytics.

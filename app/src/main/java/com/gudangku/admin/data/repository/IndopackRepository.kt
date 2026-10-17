@@ -2262,6 +2262,14 @@ class IndopackRepository(private val db: AppDatabase) {
         )
     }
 
+    /** Laba nyata semua pesanan sah dalam periode (Master List di dalam app), laba terbesar dulu. */
+    suspend fun labaPesananPeriode(dari: String, sampai: String): List<Pair<InvoiceEntity, LabaPesanan>> = withContext(Dispatchers.IO) {
+        invoiceDao.getInvoicesInRange(dari, sampai)
+            .filter { it.statusApproval == "Disetujui" && !it.statusPesanan.equals("Batal", ignoreCase = true) }
+            .mapNotNull { inv -> labaPesanan(inv.id)?.let { inv to it } }
+            .sortedByDescending { it.second.laba }
+    }
+
     /** Neraca sederhana per hari ini (kas, piutang, persediaan FIFO vs utang & modal). */
     suspend fun neraca(): Neraca = withContext(Dispatchers.IO) {
         val transaksi = cashflowTransactionDao.getAllTransactionsFlow().first() // semua baris, format tanggal campur

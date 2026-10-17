@@ -590,6 +590,16 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun monthlyOrderProfitListSkipsCancelledOrders() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1").copy(tanggal = "2026-10-05"), listOf(item("I1", 1000)))
+        repo.createInvoiceAtomic(invoice("I2").copy(tanggal = "2026-10-06"), listOf(item("I2", 500)))
+        repo.cancelInvoice("I2")
+        val daftar = repo.labaPesananPeriode("2026-10-01", "2026-10-31")
+        assertEquals(listOf("I1"), daftar.map { it.first.id })
+        assertEquals(900_000.0, daftar.single().second.laba, 0.01)
+    }
+
+    @Test
     fun countSessionAdjustsOnlyChangedProducts() = runBlocking {
         assertEquals(1, repo.terapkanSesiOpname(mapOf("CUP" to 4900, "LID-BENING" to 5000), "Sesi opname"))
         assertEquals(4900, stock("CUP"))

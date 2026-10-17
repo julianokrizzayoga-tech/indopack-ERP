@@ -136,7 +136,12 @@ fun ExportReportsScreen(
                         }
                     }
                     var laporan by remember { mutableStateOf<com.gudangku.admin.data.repository.LaporanJurnal?>(null) }
-                    LaunchedEffect(terkunci) { laporan = viewModel.laporanBulanIni() }
+                    var bulan by remember { mutableStateOf(java.time.YearMonth.now()) }
+                    var pesananBulan by remember { mutableStateOf<List<Pair<com.gudangku.admin.data.local.entities.InvoiceEntity, com.gudangku.admin.data.repository.LabaPesanan>>>(emptyList()) }
+                    LaunchedEffect(terkunci, bulan) {
+                        laporan = viewModel.laporanBulan(bulan)
+                        pesananBulan = viewModel.labaPesananBulan(bulan)
+                    }
                     laporan?.let { lj ->
                         val l = lj.laporan
                         val rp = { v: Double -> com.gudangku.admin.utils.Formatters.formatRupiah(v) }
@@ -147,7 +152,17 @@ fun ExportReportsScreen(
                             border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("LAPORAN KEUANGAN BULAN INI (DARI JURNAL)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textSecondary)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("LAPORAN KEUANGAN (DARI JURNAL)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textSecondary, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { bulan = bulan.minusMonths(1) }) { Text("‹") }
+                                    Text(
+                                        bulan.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale("id", "ID")) + " ${bulan.year}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = textPrimary
+                                    )
+                                    TextButton(onClick = { bulan = bulan.plusMonths(1) }, enabled = bulan < java.time.YearMonth.now()) { Text("›") }
+                                }
                                 listOf(
                                     "Pendapatan" to l.pendapatan,
                                     "Beban (HPP, sablon, ongkir, fee, biaya)" to -l.beban,
@@ -179,6 +194,20 @@ fun ExportReportsScreen(
                                     }
                                 }
                                 Text("Rincian lengkap (neraca saldo, jurnal umum, buku besar) ada di ekspor Buku Kas.", fontSize = 11.sp, color = textSecondary)
+                                if (pesananBulan.isNotEmpty()) {
+                                    HorizontalDivider(color = borderCol)
+                                    Text("LABA PER PESANAN (${pesananBulan.size})", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textSecondary)
+                                    pesananBulan.forEach { (inv, lp) ->
+                                        Row {
+                                            Text(inv.nomorInvoice, fontSize = 11.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = ApexRed, modifier = Modifier.weight(1f))
+                                            Text(
+                                                rp(lp.laba) + String.format(java.util.Locale("id", "ID"), " (%.1f%%)", lp.marginPersen),
+                                                fontSize = 11.sp,
+                                                color = if (lp.laba < 0) ApexRed else Color(0xFF059669)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
