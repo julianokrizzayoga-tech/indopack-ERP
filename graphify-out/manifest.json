@@ -1,9 +1,9 @@
 {
   "app/build.gradle.kts": {
-    "mtime": 1791637989.6514494,
-    "seen": 1791658229.9536238,
-    "ast_hash": "de004bbe74c3b857aa77838cd9cf1b49",
-    "semantic_hash": "de004bbe74c3b857aa77838cd9cf1b49"
+    "mtime": 1792223628.7754107,
+    "seen": 1792239945.0304296,
+    "ast_hash": "22e51094ec1c7549e1618a277404c036",
+    "semantic_hash": ""
   },
   "app/schemas/com.gudangku.admin.data.local.AppDatabase/10.json": {
     "mtime": 1790919868.6392899,
@@ -66,10 +66,10 @@
     "semantic_hash": "8604a8c046df921f65a3c4771f4a4f34"
   },
   "app/src/main/java/com/gudangku/admin/GudangKuApp.kt": {
-    "mtime": 1791391085.544861,
-    "seen": 1791658229.9536238,
-    "ast_hash": "c68b93fc45fc6501bda9c02a18a3fe8c",
-    "semantic_hash": "c68b93fc45fc6501bda9c02a18a3fe8c"
+    "mtime": 1792224499.3450148,
+    "seen": 1792239945.0304296,
+    "ast_hash": "fffb1fd7b3ab66b715ef013162ab6d32",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/MainActivity.kt": {
     "mtime": 1791361358.8502927,
@@ -78,46 +78,46 @@
     "semantic_hash": "8624152f6e6b24a25c8518b084dc8150"
   },
   "app/src/main/java/com/gudangku/admin/auth/FirebaseAuthManager.kt": {
-    "mtime": 1791116120.723927,
-    "seen": 1791658229.9536238,
-    "ast_hash": "2a68a32ca47a2d60055168e51c557871",
-    "semantic_hash": "2a68a32ca47a2d60055168e51c557871"
+    "mtime": 1792156949.7692368,
+    "seen": 1792239945.0304296,
+    "ast_hash": "d1e38363660ea7c46234fb712daa6479",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/data/local/AppDatabase.kt": {
-    "mtime": 1791523875.0396678,
-    "seen": 1791658229.9536238,
-    "ast_hash": "e7f5f05a8d740791eef21b79c26b71b5",
-    "semantic_hash": "e7f5f05a8d740791eef21b79c26b71b5"
+    "mtime": 1792224861.9121146,
+    "seen": 1792239945.0304296,
+    "ast_hash": "5b1efa2cf0dfde4f9c5f1d8e4c5422da",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/data/local/dao/Daos.kt": {
-    "mtime": 1791395436.12307,
-    "seen": 1791658229.9536238,
-    "ast_hash": "76b5120662be523955adc52ef564d797",
-    "semantic_hash": "76b5120662be523955adc52ef564d797"
+    "mtime": 1792224861.9111001,
+    "seen": 1792239945.0304296,
+    "ast_hash": "29a7eda25402b06e1313cbe8ac4318c1",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/data/local/entities/Entities.kt": {
-    "mtime": 1791523849.1065414,
-    "seen": 1791658229.9536238,
-    "ast_hash": "1d0c268f2b1e8f0c168e88400ea538d4",
-    "semantic_hash": "1d0c268f2b1e8f0c168e88400ea538d4"
+    "mtime": 1792224861.9111001,
+    "seen": 1792239945.0304296,
+    "ast_hash": "272315160002d754e80bbe91caff1ad6",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/data/repository/IndopackRepository.kt": {
-    "mtime": 1791524000.3084738,
-    "seen": 1791658229.9536238,
-    "ast_hash": "b28a43ed6b7b904ace18f9ee658fb60c",
-    "semantic_hash": "b28a43ed6b7b904ace18f9ee658fb60c"
+    "mtime": 1792239384.638813,
+    "seen": 1792239945.031423,
+    "ast_hash": "fbb55daefbb14929235604247c604156",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/export/ExcelReportExporter.kt": {
-    "mtime": 1791642042.6735952,
-    "seen": 1791658229.9536238,
-    "ast_hash": "8ea5ca9a437f9563244c195190f1cc4c",
-    "semantic_hash": "8ea5ca9a437f9563244c195190f1cc4c"
+    "mtime": 1792236579.6196713,
+    "seen": 1792239945.031423,
+    "ast_hash": "767e277ff4247216e2df18490c945411",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/export/ExcelReportModels.kt": {
-    "mtime": 1791642023.1093042,
-    "seen": 1791658229.9536238,
-    "ast_hash": "05df2e549f9b1f59a3bb420c0fd18356",
-    "semantic_hash": "05df2e549f9b1f59a3bb420c0fd18356"
+    "mtime": 1791709283.5695553,
+    "seen": 1792239945.031423,
+    "ast_hash": "fbb6d87de8efe19a4c88eca4f737db3a",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/export/TemplateExportBaru.kt": {
     "mtime": 1791350842.7862182,
@@ -132,16 +132,16 @@
     "semantic_hash": "085dbc6fdbbc27df80df4de92be07798"
   },
   "app/src/main/java/com/gudangku/admin/pdf/SuratJalanPdfGenerator.kt": {
-    "mtime": 1791454193.8094807,
-    "seen": 1791658229.9536238,
-    "ast_hash": "fffdb80c8d64ca4ed1c47ccb3cca6721",
-    "semantic_hash": "fffdb80c8d64ca4ed1c47ccb3cca6721"
+    "mtime": 1791707394.9409165,
+    "seen": 1792239945.031423,
+    "ast_hash": "27f1e14a63a16ba8702fa0ce83a7640e",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/sync/FirestoreSyncManager.kt": {
-    "mtime": 1791524033.6006174,
-    "seen": 1791658229.9536238,
-    "ast_hash": "f3fe9d0dfa62886c1e02b9162ea399f3",
-    "semantic_hash": "f3fe9d0dfa62886c1e02b9162ea399f3"
+    "mtime": 1792224988.4681897,
+    "seen": 1792239945.031423,
+    "ast_hash": "8c10e8e11636bace2afe6723e93568a4",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/components/AppComponents.kt": {
     "mtime": 1789282157.9531138,
@@ -174,16 +174,16 @@
     "semantic_hash": "d916271f042fdee7ce320f8ceab9f16d"
   },
   "app/src/main/java/com/gudangku/admin/ui/navigation/AppNavigation.kt": {
-    "mtime": 1791457990.3278103,
-    "seen": 1791658229.9536238,
-    "ast_hash": "39f54e7f244b5196082c03adc6bc188e",
-    "semantic_hash": "39f54e7f244b5196082c03adc6bc188e"
+    "mtime": 1792224861.9155133,
+    "seen": 1792239945.031423,
+    "ast_hash": "966e057326f4ec4f8d93b80ade32851c",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/navigation/NavRoutes.kt": {
-    "mtime": 1791457976.9167671,
-    "seen": 1791658229.9536238,
-    "ast_hash": "b0a20f00f2be254e6f6a02ccbff3045f",
-    "semantic_hash": "b0a20f00f2be254e6f6a02ccbff3045f"
+    "mtime": 1792224861.9142046,
+    "seen": 1792239945.031423,
+    "ast_hash": "8c80e7326175206f2f04ea012d01597b",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/activity/ActivityLogScreen.kt": {
     "mtime": 1791357481.8426044,
@@ -192,10 +192,10 @@
     "semantic_hash": "4f73099842cb608b626e2446aeb033bd"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/approvals/PendingApprovalsScreen.kt": {
-    "mtime": 1790566983.650847,
-    "seen": 1791658229.9536238,
-    "ast_hash": "69b8b29cfa68640426ed922a4d48e542",
-    "semantic_hash": "69b8b29cfa68640426ed922a4d48e542"
+    "mtime": 1792139121.6200209,
+    "seen": 1792239945.031423,
+    "ast_hash": "b23dfc2f427a96237d252585510d0a79",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/auth/LoginScreen.kt": {
     "mtime": 1791359140.7784743,
@@ -204,10 +204,10 @@
     "semantic_hash": "e85a0c153594f427eb4c6e361e63285d"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/AddCashTransactionSheet.kt": {
-    "mtime": 1791454415.7078197,
-    "seen": 1791658229.955075,
-    "ast_hash": "31c8ad62cb2ddc96648db87cad282912",
-    "semantic_hash": "31c8ad62cb2ddc96648db87cad282912"
+    "mtime": 1791712430.033962,
+    "seen": 1792239945.031423,
+    "ast_hash": "0be8a286f9b61c75872a6ed78ea5fe6e",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/AddHutangPiutangDialog.kt": {
     "mtime": 1791458421.0638874,
@@ -216,16 +216,16 @@
     "semantic_hash": "fca873bdee3e2242948996d7acc90cd0"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/BankTransferDialog.kt": {
-    "mtime": 1791439956.268702,
-    "seen": 1791658229.955075,
-    "ast_hash": "e010d6b616d19027bf789b4c5724d8f3",
-    "semantic_hash": "e010d6b616d19027bf789b4c5724d8f3"
+    "mtime": 1792239335.5232587,
+    "seen": 1792239945.031423,
+    "ast_hash": "7014064b40ad273433ab60115a1dd3c7",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/CashflowMainDashboardSection.kt": {
-    "mtime": 1791514355.0184207,
-    "seen": 1791658229.955075,
-    "ast_hash": "0f84e1f090d459bad8c95fcac6b27f0e",
-    "semantic_hash": "0f84e1f090d459bad8c95fcac6b27f0e"
+    "mtime": 1792073348.6485798,
+    "seen": 1792239945.031423,
+    "ast_hash": "cc7d44a69d8db76d003cca962d94979e",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/CashflowPeriodicRecapSection.kt": {
     "mtime": 1791010903.4928012,
@@ -234,64 +234,64 @@
     "semantic_hash": "e383234d214d8519bb8d768fc82d91f7"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/CashflowScreen.kt": {
-    "mtime": 1791655476.2730205,
-    "seen": 1791658229.955075,
-    "ast_hash": "c6cab7a099fe6e9ff71f52940b63c64b",
-    "semantic_hash": "c6cab7a099fe6e9ff71f52940b63c64b"
+    "mtime": 1792139438.6608334,
+    "seen": 1792239945.031423,
+    "ast_hash": "5c58a90caeb093aa2d10e1c057aebd0d",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/CashflowViewModel.kt": {
-    "mtime": 1791514463.359612,
-    "seen": 1791658229.955075,
-    "ast_hash": "7b2804f2cf46125579df26ad14c32eeb",
-    "semantic_hash": "7b2804f2cf46125579df26ad14c32eeb"
+    "mtime": 1792239384.6421125,
+    "seen": 1792239945.031423,
+    "ast_hash": "49f0981b2662c34128f878c1543f92f6",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/HpInvoiceGeneratorDialog.kt": {
-    "mtime": 1791656465.0852535,
-    "seen": 1791658229.955075,
-    "ast_hash": "4f51d37253208c5f0ba9414112c6ff1b",
-    "semantic_hash": "4f51d37253208c5f0ba9414112c6ff1b"
+    "mtime": 1791707191.0205998,
+    "seen": 1792239945.031423,
+    "ast_hash": "a262aa8086be80b5b4c11c4107be6014",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/HutangPiutangScreen.kt": {
-    "mtime": 1791655246.6764402,
-    "seen": 1791658229.955075,
-    "ast_hash": "6fb3c2ccd40852ad94037a624b0c4007",
-    "semantic_hash": "6fb3c2ccd40852ad94037a624b0c4007"
+    "mtime": 1792073348.467801,
+    "seen": 1792239945.031423,
+    "ast_hash": "0e0ac529def93e45417c9545a011e528",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/dashboard/DashboardScreen.kt": {
-    "mtime": 1791653376.808686,
-    "seen": 1791658229.955075,
-    "ast_hash": "790cfcced5adf4bded253ade417a85d6",
-    "semantic_hash": "790cfcced5adf4bded253ade417a85d6"
+    "mtime": 1792221614.511001,
+    "seen": 1792239945.031423,
+    "ast_hash": "4781fcf0cde49b14ad85d9d68b25241f",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/dashboard/DashboardViewModel.kt": {
-    "mtime": 1791293693.3126698,
-    "seen": 1791658229.955075,
-    "ast_hash": "525f7540d43829bbc75ddad395702c9e",
-    "semantic_hash": "525f7540d43829bbc75ddad395702c9e"
+    "mtime": 1792239504.589601,
+    "seen": 1792239945.031423,
+    "ast_hash": "350bc06312a685b47ccedc502cfba2be",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/invoices/CreateInvoiceScreen.kt": {
-    "mtime": 1791654299.7838335,
-    "seen": 1791658229.955075,
-    "ast_hash": "625b42c269d59de54a2f75945d7cce0f",
-    "semantic_hash": "625b42c269d59de54a2f75945d7cce0f"
+    "mtime": 1792239557.0481274,
+    "seen": 1792239945.031423,
+    "ast_hash": "69bb6dacf9c7a04ffb067253cc36eb64",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/invoices/InvoicesScreen.kt": {
-    "mtime": 1791653224.631762,
-    "seen": 1791658229.955075,
-    "ast_hash": "6c945daab6d123cfbf120f543063bbac",
-    "semantic_hash": "6c945daab6d123cfbf120f543063bbac"
+    "mtime": 1792239504.589601,
+    "seen": 1792239945.031423,
+    "ast_hash": "031677b28360813112a3f4f462ec99b7",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/invoices/InvoicesViewModel.kt": {
-    "mtime": 1791523925.7512147,
-    "seen": 1791658229.955075,
-    "ast_hash": "13a55f4323e933aa0c25089adb8dd7e7",
-    "semantic_hash": "13a55f4323e933aa0c25089adb8dd7e7"
+    "mtime": 1792222999.499011,
+    "seen": 1792239945.031423,
+    "ast_hash": "f232875002d403a30a83e2110f4bf525",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/masterlist/MasterListBomScreen.kt": {
-    "mtime": 1791655275.3177533,
-    "seen": 1791658229.955075,
-    "ast_hash": "c620846d638be189862574128987538a",
-    "semantic_hash": "c620846d638be189862574128987538a"
+    "mtime": 1791659026.2002537,
+    "seen": 1792239945.031423,
+    "ast_hash": "c71c9293b81ea2881a7e7bba9540bfbf",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/onboarding/OnboardingScreen.kt": {
     "mtime": 1791357518.6502962,
@@ -300,22 +300,22 @@
     "semantic_hash": "ceb3bc76aad603300d44c198e26b775a"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/orders/CustomerDetailScreen.kt": {
-    "mtime": 1791018544.276042,
-    "seen": 1791658229.955075,
-    "ast_hash": "52677966c0860a1317a1d52709807b62",
-    "semantic_hash": "52677966c0860a1317a1d52709807b62"
+    "mtime": 1792222594.7219477,
+    "seen": 1792239945.031423,
+    "ast_hash": "82c13b63d79ed369023f19f579b0b0b0",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/orders/CustomerListScreen.kt": {
-    "mtime": 1791460962.8955421,
-    "seen": 1791658229.955075,
-    "ast_hash": "33e7ed0f6c3b80267d671ab437e2a5db",
-    "semantic_hash": "33e7ed0f6c3b80267d671ab437e2a5db"
+    "mtime": 1792239283.5382583,
+    "seen": 1792239945.031423,
+    "ast_hash": "3f690ef0b9e19fd6b8a9944c53f6cbe6",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/orders/OrderDetailScreen.kt": {
-    "mtime": 1791654287.1457398,
-    "seen": 1791658229.955075,
-    "ast_hash": "e75d45103a68ced2e3f26d0c93bc2308",
-    "semantic_hash": "e75d45103a68ced2e3f26d0c93bc2308"
+    "mtime": 1792239335.5298219,
+    "seen": 1792239945.031423,
+    "ast_hash": "a1c7bca309724a0ea9696b8f56973ec0",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/production/CreateManualTaskDialog.kt": {
     "mtime": 1791373599.1523256,
@@ -324,16 +324,16 @@
     "semantic_hash": "04e021f4148aa3f3f8f81c00c22bed80"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/production/ProductionScheduleScreen.kt": {
-    "mtime": 1791458081.6016433,
-    "seen": 1791658229.955075,
-    "ast_hash": "2fcc8b977044b10b626181210b557403",
-    "semantic_hash": "2fcc8b977044b10b626181210b557403"
+    "mtime": 1792222430.713838,
+    "seen": 1792239945.031423,
+    "ast_hash": "34e56f595edbd059cd0a4412b37aad1c",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/production/ProductionViewModel.kt": {
-    "mtime": 1791377777.6696386,
-    "seen": 1791658229.955075,
-    "ast_hash": "f4b26fe8902b1ee74bb5816534b36c73",
-    "semantic_hash": "f4b26fe8902b1ee74bb5816534b36c73"
+    "mtime": 1792222430.712586,
+    "seen": 1792239945.031423,
+    "ast_hash": "a8bc49e5fcedfeb32dc98bb344fbc92a",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/production/TaskDetailDialog.kt": {
     "mtime": 1791654270.3191733,
@@ -342,16 +342,16 @@
     "semantic_hash": "c7829b7a9f6bc1d0ebcbda98ee40e971"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/reports/ExportReportsScreen.kt": {
-    "mtime": 1791439809.1987367,
-    "seen": 1791658229.955075,
-    "ast_hash": "c1c38bddf522e27b47d582648040bd28",
-    "semantic_hash": "c1c38bddf522e27b47d582648040bd28"
+    "mtime": 1792224598.8280518,
+    "seen": 1792239945.031423,
+    "ast_hash": "2b4327681932546154dab6bc317ab62d",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/reports/ReportsViewModel.kt": {
-    "mtime": 1791642028.8054805,
-    "seen": 1791658229.955075,
-    "ast_hash": "3373b48530ecafba08a6a3ea65b17ccb",
-    "semantic_hash": "3373b48530ecafba08a6a3ea65b17ccb"
+    "mtime": 1792236579.621034,
+    "seen": 1792239945.031423,
+    "ast_hash": "d6d5fbc3c5a79c977210344523311270",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/settings/InvoiceSettingsScreen.kt": {
     "mtime": 1791010348.0558543,
@@ -360,10 +360,10 @@
     "semantic_hash": "b3ef84c104d236ca2f46d46291f526fe"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/settings/PaymentMethodSettingsDialog.kt": {
-    "mtime": 1791137858.9724498,
-    "seen": 1791658229.955075,
-    "ast_hash": "5f1e586b8de8215d04b079ff67b588ce",
-    "semantic_hash": "5f1e586b8de8215d04b079ff67b588ce"
+    "mtime": 1792137321.4137166,
+    "seen": 1792239945.031423,
+    "ast_hash": "12a08006d7065bac2f17d8d7b5b94049",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/settings/SettingsOptions.kt": {
     "mtime": 1789626958.9622598,
@@ -372,16 +372,16 @@
     "semantic_hash": "621ba0bf56603c43e32f8712bca8ddbc"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/settings/SettingsScreen.kt": {
-    "mtime": 1791359192.5622175,
-    "seen": 1791658229.955075,
-    "ast_hash": "c170a631e241a8637f36d220758406b4",
-    "semantic_hash": "c170a631e241a8637f36d220758406b4"
+    "mtime": 1792225040.4880025,
+    "seen": 1792239945.031423,
+    "ast_hash": "7cbf957c8f866f998748b374ee373f8b",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/settings/SupplierManagementDialog.kt": {
-    "mtime": 1791033373.6698034,
-    "seen": 1791658229.955075,
-    "ast_hash": "525a7bddafcb9366804ffd701569b582",
-    "semantic_hash": "525a7bddafcb9366804ffd701569b582"
+    "mtime": 1792138632.0732756,
+    "seen": 1792239945.031423,
+    "ast_hash": "6b307d3348fe04e7f0f0a8efb57c7c8b",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/PriceUpdateDialogs.kt": {
     "mtime": 1791440254.398991,
@@ -390,34 +390,34 @@
     "semantic_hash": "2607c5a6495bac44684094b667b9966f"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/ProductDetailScreen.kt": {
-    "mtime": 1791655331.1876853,
-    "seen": 1791658229.955075,
-    "ast_hash": "2e484561696040b3c5772c87d5917ca7",
-    "semantic_hash": "2e484561696040b3c5772c87d5917ca7"
+    "mtime": 1792137585.8148975,
+    "seen": 1792239945.031423,
+    "ast_hash": "6275dba9830079651e265568f24531dc",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/ProductDialogs.kt": {
-    "mtime": 1791441528.026345,
-    "seen": 1791658229.955075,
-    "ast_hash": "3fcf797453b6d6edd222b63afb0e2b31",
-    "semantic_hash": "3fcf797453b6d6edd222b63afb0e2b31"
+    "mtime": 1792239335.5308185,
+    "seen": 1792239945.031423,
+    "ast_hash": "9868cd971ca6d24c9862757878a369fa",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/ProductListScreen.kt": {
-    "mtime": 1791655223.3642862,
-    "seen": 1791658229.955075,
-    "ast_hash": "c1d109e0ee31137daf3573d202d2ae16",
-    "semantic_hash": "c1d109e0ee31137daf3573d202d2ae16"
+    "mtime": 1792222310.2043357,
+    "seen": 1792239945.031423,
+    "ast_hash": "35f0ccfd02e7277cc2ec55affc449bd2",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/RestockScreen.kt": {
-    "mtime": 1791440554.848001,
-    "seen": 1791658229.955075,
-    "ast_hash": "ff383432e08b2146c030eac6bf9ae579",
-    "semantic_hash": "ff383432e08b2146c030eac6bf9ae579"
+    "mtime": 1792239335.5330896,
+    "seen": 1792239945.031423,
+    "ast_hash": "1874abb6505674655301e6d65d217d12",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/ReturBarangDialog.kt": {
-    "mtime": 1791026767.2417202,
-    "seen": 1791658229.955075,
-    "ast_hash": "601adacf1f558d78aefa274ed55f93d7",
-    "semantic_hash": "601adacf1f558d78aefa274ed55f93d7"
+    "mtime": 1792156166.7565126,
+    "seen": 1792239945.031423,
+    "ast_hash": "00d039d0c892dc0c51a0faa15ccda802",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/ReturBarangTabContent.kt": {
     "mtime": 1790505342.3095837,
@@ -438,22 +438,22 @@
     "semantic_hash": "363695cfd942aac987079a527155ede8"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/StockViewModel.kt": {
-    "mtime": 1791286792.4074361,
-    "seen": 1791658229.955075,
-    "ast_hash": "395debaf9ce277190709775a4944a85e",
-    "semantic_hash": "395debaf9ce277190709775a4944a85e"
+    "mtime": 1792222310.2033288,
+    "seen": 1792239945.031423,
+    "ast_hash": "c41f2e183cc382084e57fb45c8c6851b",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/suratjalan/CreateSuratJalanScreen.kt": {
-    "mtime": 1790589650.523446,
-    "seen": 1791658229.955075,
-    "ast_hash": "69a6d9cddf483c54397ce12ac6a60958",
-    "semantic_hash": "69a6d9cddf483c54397ce12ac6a60958"
+    "mtime": 1792077303.5400772,
+    "seen": 1792239945.031423,
+    "ast_hash": "d5ee8108bcfdebed9f45e903c11f6912",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/suratjalan/SuratJalanScreen.kt": {
-    "mtime": 1791458266.2820177,
-    "seen": 1791658229.955075,
-    "ast_hash": "170084767fd2f8dd9a61debb85921c18",
-    "semantic_hash": "170084767fd2f8dd9a61debb85921c18"
+    "mtime": 1792077303.5400772,
+    "seen": 1792239945.031423,
+    "ast_hash": "695b3d114901209fba4d8f47b78fb1e3",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/suratjalan/SuratJalanViewModel.kt": {
     "mtime": 1791279824.2192822,
@@ -474,10 +474,10 @@
     "semantic_hash": "102dc172ab299aa512da3a8202e0cd81"
   },
   "app/src/main/java/com/gudangku/admin/ui/theme/StitchDesignTokens.kt": {
-    "mtime": 1791653170.4383507,
-    "seen": 1791658229.955075,
-    "ast_hash": "6892f0192da5748f3f1c77a79b00d0af",
-    "semantic_hash": "6892f0192da5748f3f1c77a79b00d0af"
+    "mtime": 1792074826.1547368,
+    "seen": 1792239945.031423,
+    "ast_hash": "5f43c2e8591b0f8dcd0d44dc328d1058",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/theme/Theme.kt": {
     "mtime": 1790863002.7851374,
@@ -516,16 +516,16 @@
     "semantic_hash": "11f7b94c80ecfd59da4af550a8a959db"
   },
   "app/src/main/java/com/gudangku/admin/utils/ExcelService.kt": {
-    "mtime": 1791642080.1333678,
-    "seen": 1791658229.955075,
-    "ast_hash": "14fa5e68fe1ff74fef31293b3c07f6a5",
-    "semantic_hash": "14fa5e68fe1ff74fef31293b3c07f6a5"
+    "mtime": 1792219472.1919417,
+    "seen": 1792239945.031423,
+    "ast_hash": "8ed407077488f2f1f60c09e3c5905b7b",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/ExcelStyleHelper.kt": {
-    "mtime": 1791636467.1360583,
-    "seen": 1791658229.955075,
-    "ast_hash": "70df54ad211caba14e12ea33477c85b0",
-    "semantic_hash": "70df54ad211caba14e12ea33477c85b0"
+    "mtime": 1791708992.122818,
+    "seen": 1792239945.031423,
+    "ast_hash": "838d0fcc20467afbb2f73d6b5d53b14c",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/FirebaseStorageHelper.kt": {
     "mtime": 1791637998.8035913,
@@ -534,10 +534,10 @@
     "semantic_hash": "56de021dafa901c2825553b8b4aed086"
   },
   "app/src/main/java/com/gudangku/admin/utils/Formatters.kt": {
-    "mtime": 1791454127.5203867,
-    "seen": 1791658229.955075,
-    "ast_hash": "14838f21118801ea01b6e8bb637d365e",
-    "semantic_hash": "14838f21118801ea01b6e8bb637d365e"
+    "mtime": 1792138632.0694351,
+    "seen": 1792239945.031423,
+    "ast_hash": "eec2821d3ecefdcd4776cdb1f33198ea",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/GoogleCloudStorageHelper.kt": {
     "mtime": 1791638006.9102626,
@@ -546,28 +546,28 @@
     "semantic_hash": "87163681e9982e64aedd4d50171a6294"
   },
   "app/src/main/java/com/gudangku/admin/utils/HpInvoicePdfGenerator.kt": {
-    "mtime": 1791656222.9597392,
-    "seen": 1791658229.955075,
-    "ast_hash": "d38b00452fceb4659bb902c3af97d792",
-    "semantic_hash": "d38b00452fceb4659bb902c3af97d792"
+    "mtime": 1792053380.2726183,
+    "seen": 1792239945.031423,
+    "ast_hash": "3c7415277efaece21a234665eafa2af0",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/IndopackAlertWorker.kt": {
-    "mtime": 1791361333.4756978,
-    "seen": 1791658229.955075,
-    "ast_hash": "425be5bb6ea25564f55ec8d80bc5ca6a",
-    "semantic_hash": "425be5bb6ea25564f55ec8d80bc5ca6a"
+    "mtime": 1792139601.8777807,
+    "seen": 1792239945.031423,
+    "ast_hash": "58f0f467efd2ce01861670664682f4ce",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/InvoiceTemplateSettings.kt": {
-    "mtime": 1791010289.1346135,
-    "seen": 1791658229.955075,
-    "ast_hash": "182714c91de203896bd009c29a213116",
-    "semantic_hash": "182714c91de203896bd009c29a213116"
+    "mtime": 1792137321.415853,
+    "seen": 1792239945.031423,
+    "ast_hash": "69800c6b288b67a3dece38a08dfcbdc7",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/OcrReceiptHelper.kt": {
-    "mtime": 1790307918.8100612,
-    "seen": 1791658229.955075,
-    "ast_hash": "ad672f73eaba89c40ab4633b410b006c",
-    "semantic_hash": "ad672f73eaba89c40ab4633b410b006c"
+    "mtime": 1792132468.512983,
+    "seen": 1792239945.031423,
+    "ast_hash": "1b60f13c3085da153c1008dfadb428c9",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/OcrSuratJalanHelper.kt": {
     "mtime": 1790868475.87767,
@@ -576,16 +576,16 @@
     "semantic_hash": "9cb0047a17049e7a70b550a0e1525948"
   },
   "app/src/main/java/com/gudangku/admin/utils/PaymentMethodStore.kt": {
-    "mtime": 1791137815.420685,
-    "seen": 1791658229.955075,
-    "ast_hash": "65f0126f973fcfe44a5bf72c1c4f8436",
-    "semantic_hash": "65f0126f973fcfe44a5bf72c1c4f8436"
+    "mtime": 1792137321.4122133,
+    "seen": 1792239945.031423,
+    "ast_hash": "b6ceeec936bc4bc3e8aea4876f856695",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/PdfService.kt": {
-    "mtime": 1791525388.3384962,
-    "seen": 1791658229.955075,
-    "ast_hash": "cdcedbedbbdfdce4703eeb560357ddd5",
-    "semantic_hash": "cdcedbedbbdfdce4703eeb560357ddd5"
+    "mtime": 1792077257.642365,
+    "seen": 1792239945.031423,
+    "ast_hash": "8ca5c8ffc0aef7ab9a47c470e977f004",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/QrGenerator.kt": {
     "mtime": 1790307909.6625826,
@@ -702,10 +702,10 @@
     "semantic_hash": "694de5b4fb50a917a504fddbedb50c0b"
   },
   "build.gradle.kts": {
-    "mtime": 1790929445.9868937,
-    "seen": 1791658229.955075,
-    "ast_hash": "b8a180716b987b64119e3001b8e884df",
-    "semantic_hash": "b8a180716b987b64119e3001b8e884df"
+    "mtime": 1792223628.7694306,
+    "seen": 1792239945.031423,
+    "ast_hash": "4fe230d1067cc4733f0af2e34d5c55b7",
+    "semantic_hash": ""
   },
   "gradlew": {
     "mtime": 1785512756.0,
@@ -737,16 +737,1414 @@
     "ast_hash": "633fc222de58abb63184e37f173387ac",
     "semantic_hash": "633fc222de58abb63184e37f173387ac"
   },
-  "ui-audit/test-results/.last-run.json": {
-    "mtime": 1791655368.813829,
-    "seen": 1791658229.955075,
-    "ast_hash": "f196824657d8858bc7fa44eecbba38b1",
-    "semantic_hash": "f196824657d8858bc7fa44eecbba38b1"
-  },
   "ui-audit/tests/ui-symmetry.spec.ts": {
     "mtime": 1791654347.1286855,
     "seen": 1791658229.955075,
     "ast_hash": "415d35a0c7d17f4889b1d1a94c98e2f9",
     "semantic_hash": "415d35a0c7d17f4889b1d1a94c98e2f9"
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/18.json": {
+    "mtime": 1791823200.8820145,
+    "seen": 1792239945.0304296,
+    "ast_hash": "46fd4a344ac14d647b96a70e6139a0af",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/19.json": {
+    "mtime": 1791824675.3564372,
+    "seen": 1792239945.0304296,
+    "ast_hash": "1e1f455de1aad9d7ed5cc2d394939947",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/20.json": {
+    "mtime": 1792069424.9272015,
+    "seen": 1792239945.0304296,
+    "ast_hash": "8ee87acd6396babb3e8693eedfe463ff",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/21.json": {
+    "mtime": 1792072641.1939387,
+    "seen": 1792239945.0304296,
+    "ast_hash": "b086e4b6bf258530a4fe43f9f38496a6",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/22.json": {
+    "mtime": 1792077282.3452108,
+    "seen": 1792239945.0304296,
+    "ast_hash": "73b39011d45d182e9c42b72ea15d23d6",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/23.json": {
+    "mtime": 1792133217.207539,
+    "seen": 1792239945.0304296,
+    "ast_hash": "1b62e8713e9365f47b17b88e8e1bd5eb",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/24.json": {
+    "mtime": 1792136800.8976471,
+    "seen": 1792239945.0304296,
+    "ast_hash": "3cb14784ee9390caea68219f274e266a",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/25.json": {
+    "mtime": 1792137618.6444476,
+    "seen": 1792239945.0304296,
+    "ast_hash": "ac9cf30182ec8f1490b5b0a954d68494",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/26.json": {
+    "mtime": 1792138347.1948366,
+    "seen": 1792239945.0304296,
+    "ast_hash": "8fe03508d9c0e2788754e913fa634029",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/27.json": {
+    "mtime": 1792138666.1084938,
+    "seen": 1792239945.0304296,
+    "ast_hash": "eb3187aaa840074f12b260a52c9bec66",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/28.json": {
+    "mtime": 1792155921.1764007,
+    "seen": 1792239945.0304296,
+    "ast_hash": "3b35a2fd34c9c75c3f3a056bd652c7e3",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/29.json": {
+    "mtime": 1792218293.2923656,
+    "seen": 1792239945.0304296,
+    "ast_hash": "5833da8570e88cc8197936b3b94fdefa",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/30.json": {
+    "mtime": 1792219490.0565803,
+    "seen": 1792239945.0304296,
+    "ast_hash": "bf6f8642a99150884c3155e28e46e186",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/31.json": {
+    "mtime": 1792221833.0946393,
+    "seen": 1792239945.0304296,
+    "ast_hash": "d5cf88feea1ab3485f7dc9bfb68daf26",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/32.json": {
+    "mtime": 1792223059.8253574,
+    "seen": 1792239945.0304296,
+    "ast_hash": "4e88c5c45637ae8db293a26fa3bcd7d4",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/33.json": {
+    "mtime": 1792224873.2767165,
+    "seen": 1792239945.0304296,
+    "ast_hash": "a343bb6b5403def50fb6ffa808ad3e04",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/data/repository/Akuntansi.kt": {
+    "mtime": 1792221182.298082,
+    "seen": 1792239945.0304296,
+    "ast_hash": "8693d2fe2cd221d822a18163d502b79e",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/export/LaporanKeuanganExcel.kt": {
+    "mtime": 1792236563.3619025,
+    "seen": 1792239945.031423,
+    "ast_hash": "6c351b27ba5e89a92a2a57a8ac0e1886",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/ui/components/GaleriDesain.kt": {
+    "mtime": 1792222572.1032386,
+    "seen": 1792239945.031423,
+    "ast_hash": "ff34b3c8b372ce01000833e1244cb83e",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/LengkapiFakturDialog.kt": {
+    "mtime": 1792239517.7235656,
+    "seen": 1792239945.031423,
+    "ast_hash": "059eb528156608f12980f386137c8fa6",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/PelunasanDialog.kt": {
+    "mtime": 1792239335.524359,
+    "seen": 1792239945.031423,
+    "ast_hash": "683a4c9bff5ad0c1b6719dfe4bab5ddc",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/ui/screens/orders/ProspekScreen.kt": {
+    "mtime": 1792224768.1000342,
+    "seen": 1792239945.031423,
+    "ast_hash": "be71cfe904f1704f1cfa57390774df6c",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/ui/screens/settings/PrivacyPolicyScreen.kt": {
+    "mtime": 1791730521.8754816,
+    "seen": 1792239945.031423,
+    "ast_hash": "06703084f6cf9c1b264578555e3f8120",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/ui/screens/settings/TermsOfUseScreen.kt": {
+    "mtime": 1791730529.4084637,
+    "seen": 1792239945.031423,
+    "ast_hash": "d110d70ccd50555571592c15ce1421bf",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/ui/screens/settings/VendorDetailDialog.kt": {
+    "mtime": 1792076843.9968266,
+    "seen": 1792239945.031423,
+    "ast_hash": "e86181b05124f7f8d531958da439f006",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/ui/screens/stock/SesiOpnameDialog.kt": {
+    "mtime": 1792222293.0079844,
+    "seen": 1792239945.031423,
+    "ast_hash": "ff103b21ff554b774c97d6b2882c5501",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/utils/BackupData.kt": {
+    "mtime": 1792225040.4889996,
+    "seen": 1792239945.031423,
+    "ast_hash": "cc3369f6e08cb3709be552417a3ba2ae",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/utils/ImporMasterList.kt": {
+    "mtime": 1792225060.4731772,
+    "seen": 1792239945.031423,
+    "ast_hash": "489c6dbadd9c4fb78f2a181581f736af",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/utils/MitraRekeningStore.kt": {
+    "mtime": 1791712225.845711,
+    "seen": 1792239945.031423,
+    "ast_hash": "a0385ce135231ffe0d6ab58dca8cecd2",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/utils/PenawaranHarga.kt": {
+    "mtime": 1792139425.0711646,
+    "seen": 1792239945.031423,
+    "ast_hash": "f1d9a7aef3a227ae9aae7dac58ea4c35",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/utils/PencatatJurnal.kt": {
+    "mtime": 1792219751.50805,
+    "seen": 1792239945.031423,
+    "ast_hash": "df71ad524b721261db731f3a0abe1934",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/gudangku/admin/MigrationTest.kt": {
+    "mtime": 1792224861.9168324,
+    "seen": 1792239945.031423,
+    "ast_hash": "8dfb5d49acaee60f2d0f3f1cbeb9255d",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/gudangku/admin/OcrReceiptParserTest.kt": {
+    "mtime": 1792132607.8513627,
+    "seen": 1792239945.031423,
+    "ast_hash": "31ffb146290aea59754a2aa3eb39fbde",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/gudangku/admin/PenawaranHargaTest.kt": {
+    "mtime": 1792139452.1578796,
+    "seen": 1792239945.031423,
+    "ast_hash": "3ac45a8a36aade28ea6b88afeda6e33e",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/gudangku/admin/RepositoryIntegrationTest.kt": {
+    "mtime": 1792236751.887578,
+    "seen": 1792239945.031423,
+    "ast_hash": "7c313ebe335f4b56d606ec4256b9345c",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/gudangku/admin/SablonColorOptionTest.kt": {
+    "mtime": 1792074839.7876768,
+    "seen": 1792239945.031423,
+    "ast_hash": "f226a157aeddfabe53cd84d09a49008c",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/gudangku/admin/SyncStokTest.kt": {
+    "mtime": 1792156025.8746161,
+    "seen": 1792239945.031423,
+    "ast_hash": "25b4d3eb13a2737f0e99ccc4769642e7",
+    "semantic_hash": ""
+  },
+  "firebase.json": {
+    "mtime": 1792225954.2499168,
+    "seen": 1792239945.031423,
+    "ast_hash": "9cfd44d4aeb4b24cd709af3e42a6fc12",
+    "semantic_hash": ""
+  },
+  ".agents/rules/indopack-handoff.md": {
+    "mtime": 1792215580.0139678,
+    "seen": 1792239945.031423,
+    "ast_hash": "a743b535b551558ccb4e4a4bdc6cb452",
+    "semantic_hash": ""
+  },
+  ".agents/skills/brandkit/SKILL.md": {
+    "mtime": 1791645102.1077592,
+    "seen": 1792239945.031423,
+    "ast_hash": "7491f8fb77b0ebf517b758d096ac4ab4",
+    "semantic_hash": ""
+  },
+  ".agents/skills/design-taste-frontend-v1/SKILL.md": {
+    "mtime": 1791645102.129205,
+    "seen": 1792239945.031423,
+    "ast_hash": "05b271f9985412ac9c081a0511bb6cbe",
+    "semantic_hash": ""
+  },
+  ".agents/skills/design-taste-frontend/SKILL.md": {
+    "mtime": 1791645102.1334043,
+    "seen": 1792239945.031423,
+    "ast_hash": "648c8bf98f84fbe7f14bf2da035c57fe",
+    "semantic_hash": ""
+  },
+  ".agents/skills/full-output-enforcement/SKILL.md": {
+    "mtime": 1791645102.1208286,
+    "seen": 1792239945.031423,
+    "ast_hash": "2072dc2c1357dc9cd6384d1f441e05c3",
+    "semantic_hash": ""
+  },
+  ".agents/skills/gpt-taste/SKILL.md": {
+    "mtime": 1791645102.109753,
+    "seen": 1792239945.031423,
+    "ast_hash": "e2a7560cbfce7a853dd8f65eca12c103",
+    "semantic_hash": ""
+  },
+  ".agents/skills/high-end-visual-design/SKILL.md": {
+    "mtime": 1791645102.1242442,
+    "seen": 1792239945.031423,
+    "ast_hash": "64f7c1069a5a3d18797950d8fac7b63a",
+    "semantic_hash": ""
+  },
+  ".agents/skills/image-to-code/SKILL.md": {
+    "mtime": 1791645102.1132414,
+    "seen": 1792239945.031423,
+    "ast_hash": "b18a810930da9c6b558b15c85bc74007",
+    "semantic_hash": ""
+  },
+  ".agents/skills/imagegen-frontend-mobile/SKILL.md": {
+    "mtime": 1791645102.115234,
+    "seen": 1792239945.031423,
+    "ast_hash": "6253c18387ca5d561a945ffe14e70d54",
+    "semantic_hash": ""
+  },
+  ".agents/skills/imagegen-frontend-web/SKILL.md": {
+    "mtime": 1791645102.1176772,
+    "seen": 1792239945.031423,
+    "ast_hash": "728f55ab7e44330e78aac4ca8331d83a",
+    "semantic_hash": ""
+  },
+  ".agents/skills/industrial-brutalist-ui/SKILL.md": {
+    "mtime": 1791645102.1087558,
+    "seen": 1792239945.031423,
+    "ast_hash": "da7f92d7e3b8b526ecbd71009fe973ca",
+    "semantic_hash": ""
+  },
+  ".agents/skills/minimalist-ui/SKILL.md": {
+    "mtime": 1791645102.1197674,
+    "seen": 1792239945.031423,
+    "ast_hash": "32f8681f79a681d00a4b72ddce4415b1",
+    "semantic_hash": ""
+  },
+  ".agents/skills/ponytail/SKILL.md": {
+    "mtime": 1790501041.3190906,
+    "seen": 1792239945.031423,
+    "ast_hash": "eee51aa031964a03439884e451432540",
+    "semantic_hash": ""
+  },
+  ".agents/skills/redesign-existing-projects/SKILL.md": {
+    "mtime": 1791645102.122882,
+    "seen": 1792239945.031423,
+    "ast_hash": "c8d729e3e807df37dcd5e6262c9b8843",
+    "semantic_hash": ""
+  },
+  ".agents/skills/stitch-design-taste/DESIGN.md": {
+    "mtime": 1791645102.125373,
+    "seen": 1792239945.031423,
+    "ast_hash": "7f8c91aeecc8983b687965c2fc23438c",
+    "semantic_hash": ""
+  },
+  ".agents/skills/stitch-design-taste/SKILL.md": {
+    "mtime": 1791645102.1263695,
+    "seen": 1792239945.031423,
+    "ast_hash": "fcbb4f37d67a66a53013b484dcfc9f25",
+    "semantic_hash": ""
+  },
+  ".agents/skills/web-design-guidelines/SKILL.md": {
+    "mtime": 1791645174.428406,
+    "seen": 1792239945.031423,
+    "ast_hash": "98087aedd18375666dbb093c859b2949",
+    "semantic_hash": ""
+  },
+  "docs/HANDOFF.md": {
+    "mtime": 1792227027.8594499,
+    "seen": 1792239945.031423,
+    "ast_hash": "da9c7229d4fb84589d8a8eeafabc9ec9",
+    "semantic_hash": ""
+  },
+  "docs/PRD_WA_AI.md": {
+    "mtime": 1792227934.311592,
+    "seen": 1792239945.0324187,
+    "ast_hash": "41a824f714dc9c4a683f712bc863b9c2",
+    "semantic_hash": ""
+  },
+  "docs/SKENARIO_UJI.md": {
+    "mtime": 1792226031.920876,
+    "seen": 1792239945.0324187,
+    "ast_hash": "7eef9b2acca59d54b3e45d8fe5f9beb3",
+    "semantic_hash": ""
+  },
+  "docs/SKENARIO_UJI_WA.md": {
+    "mtime": 1792227925.6436164,
+    "seen": 1792239945.0324187,
+    "ast_hash": "bd8bbf8db63b6df1bdeb0b5f122b07b7",
+    "semantic_hash": ""
+  },
+  "graphify-out/converted/test_buku_kas_verified_73ecb35a.md": {
+    "mtime": 1792239887.2380936,
+    "seen": 1792239945.0324187,
+    "ast_hash": "2e3bb261ee023c9683317571652e2450",
+    "semantic_hash": ""
+  },
+  "graphify-out/converted/test_export_verified_1cf0add9.md": {
+    "mtime": 1792239887.2719505,
+    "seen": 1792239945.0324187,
+    "ast_hash": "c39100f350f081e62fe670d7d0f97331",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/.github/FUNDING.yml": {
+    "mtime": 1791645185.1077898,
+    "seen": 1792239945.0324187,
+    "ast_hash": "cb25e2720b7b15a5996a414c8f0cba2d",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/.github/ISSUE_TEMPLATE/design-md-request.yml": {
+    "mtime": 1791645185.1100729,
+    "seen": 1792239945.0324187,
+    "ast_hash": "43229decb62038a05102098a6e948892",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/CONTRIBUTING.md": {
+    "mtime": 1791645185.1122286,
+    "seen": 1792239945.0324187,
+    "ast_hash": "5299b51392a380fa38760293ad8ea8e6",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/README.md": {
+    "mtime": 1791645185.1132362,
+    "seen": 1792239945.0324187,
+    "ast_hash": "938ffd8ad57fa4711dc576b51592f797",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/airbnb/DESIGN.md": {
+    "mtime": 1791645185.1152585,
+    "seen": 1792239945.0324187,
+    "ast_hash": "57743e0ae73b656625546d5b1461a37f",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/airbnb/README.md": {
+    "mtime": 1791645185.1163206,
+    "seen": 1792239945.0324187,
+    "ast_hash": "446cfd78a0ae0f82f2cdf67243486639",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/airtable/DESIGN.md": {
+    "mtime": 1791645185.1184654,
+    "seen": 1792239945.0324187,
+    "ast_hash": "b623a1757802f49c8e6a6ca46ff0bc13",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/airtable/README.md": {
+    "mtime": 1791645185.1195571,
+    "seen": 1792239945.0324187,
+    "ast_hash": "e763ba4a15364abef72fa97d35afa8c6",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/apple/DESIGN.md": {
+    "mtime": 1791645185.1217213,
+    "seen": 1792239945.0324187,
+    "ast_hash": "80fefd6464d842c79f5c5433bd870d95",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/apple/README.md": {
+    "mtime": 1791645185.1217213,
+    "seen": 1792239945.0324187,
+    "ast_hash": "e01fea6af6d188bf889e0715799774c5",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/binance/DESIGN.md": {
+    "mtime": 1791645185.1238105,
+    "seen": 1792239945.0324187,
+    "ast_hash": "053340eaf6ae5c8536e9c33f880ccb2c",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/binance/README.md": {
+    "mtime": 1791645185.1238105,
+    "seen": 1792239945.0324187,
+    "ast_hash": "b6effe9cd16750cd8fc6764a743d6cd7",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/bmw-m/DESIGN.md": {
+    "mtime": 1791645185.1264892,
+    "seen": 1792239945.0324187,
+    "ast_hash": "d1bad396fcd7c5a7e48cdb5ef476d0dd",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/bmw-m/README.md": {
+    "mtime": 1791645185.1275084,
+    "seen": 1792239945.0324187,
+    "ast_hash": "781669747cb9b1eef58830288d653be3",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/bmw/DESIGN.md": {
+    "mtime": 1791645185.12954,
+    "seen": 1792239945.0324187,
+    "ast_hash": "13ff1e1cca3998621e766e93f78cc374",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/bmw/README.md": {
+    "mtime": 1791645185.1305654,
+    "seen": 1792239945.0324187,
+    "ast_hash": "af78082a435516ef2fca4969b93a3162",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/bugatti/DESIGN.md": {
+    "mtime": 1791645185.13159,
+    "seen": 1792239945.0324187,
+    "ast_hash": "240c3146453bd617bc5b12011ea65c42",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/bugatti/README.md": {
+    "mtime": 1791645185.133044,
+    "seen": 1792239945.0324187,
+    "ast_hash": "7ef9de54e8e35403f950dd81d3ee3462",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/cal/DESIGN.md": {
+    "mtime": 1791645185.1354692,
+    "seen": 1792239945.0324187,
+    "ast_hash": "61a9f41fd2829ad635000aaf91e2bcef",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/cal/README.md": {
+    "mtime": 1791645185.136583,
+    "seen": 1792239945.0324187,
+    "ast_hash": "2d5a6aa4e738ecc5eaddbe6119c3331e",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/claude/DESIGN.md": {
+    "mtime": 1791645185.1375978,
+    "seen": 1792239945.0324187,
+    "ast_hash": "9cdc7a3d90c4769827d5111c0950b216",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/claude/README.md": {
+    "mtime": 1791645185.1388285,
+    "seen": 1792239945.0324187,
+    "ast_hash": "63f2167016d1a23ae73aa86f9b0fdaf1",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/clay/DESIGN.md": {
+    "mtime": 1791645185.1405585,
+    "seen": 1792239945.0324187,
+    "ast_hash": "6398448d920020fe58d273e7b752b60c",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/clay/README.md": {
+    "mtime": 1791645185.1415918,
+    "seen": 1792239945.0324187,
+    "ast_hash": "5e52e30bf94765a561cd4bc9fcd28e15",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/clickhouse/DESIGN.md": {
+    "mtime": 1791645185.1427014,
+    "seen": 1792239945.0324187,
+    "ast_hash": "c090683f726aab25c9ae68713df510c9",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/clickhouse/README.md": {
+    "mtime": 1791645185.1437118,
+    "seen": 1792239945.0324187,
+    "ast_hash": "6db258ae94ae9a24b980eb4c323426c5",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/cohere/DESIGN.md": {
+    "mtime": 1791645185.1457705,
+    "seen": 1792239945.0324187,
+    "ast_hash": "b4e1bd94eafeee4b99c228e1cf6d3799",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/cohere/README.md": {
+    "mtime": 1791645185.1457705,
+    "seen": 1792239945.0324187,
+    "ast_hash": "893f076261886c9b54dbf8e2787e12ff",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/coinbase/DESIGN.md": {
+    "mtime": 1791645185.1477826,
+    "seen": 1792239945.0324187,
+    "ast_hash": "95b7ec9f43ef6b3d010fdfd31fa20894",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/coinbase/README.md": {
+    "mtime": 1791645185.148789,
+    "seen": 1792239945.0324187,
+    "ast_hash": "07480d1c455abed987d1835ab00aacd1",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/composio/DESIGN.md": {
+    "mtime": 1791645185.1508684,
+    "seen": 1792239945.0324187,
+    "ast_hash": "ba9efa5b40e0e01973e1dd1579c9c569",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/composio/README.md": {
+    "mtime": 1791645185.1519003,
+    "seen": 1792239945.0324187,
+    "ast_hash": "1cc425c9a2f8836eb0b3ed8a09623872",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/cursor/DESIGN.md": {
+    "mtime": 1791645185.1540298,
+    "seen": 1792239945.0324187,
+    "ast_hash": "664a8a724509772802053f7bcbe13324",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/cursor/README.md": {
+    "mtime": 1791645185.1560233,
+    "seen": 1792239945.0324187,
+    "ast_hash": "6e2f11be8c20de0c28e783e10599e8ae",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/dell-1996/DESIGN.md": {
+    "mtime": 1791645185.157467,
+    "seen": 1792239945.0324187,
+    "ast_hash": "b94fbdf46959173be3b3d92fb4beea87",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/dell-1996/README.md": {
+    "mtime": 1791645185.1584778,
+    "seen": 1792239945.0324187,
+    "ast_hash": "aa345561e83f0b1a74d1969091bd0627",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/elevenlabs/DESIGN.md": {
+    "mtime": 1791645185.159487,
+    "seen": 1792239945.0324187,
+    "ast_hash": "c560f36cc8a9f63572db1309333e446c",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/elevenlabs/README.md": {
+    "mtime": 1791645185.1604943,
+    "seen": 1792239945.0324187,
+    "ast_hash": "5e712007eb380e08477fe7aaedb6e889",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/expo/DESIGN.md": {
+    "mtime": 1791645185.1615026,
+    "seen": 1792239945.0324187,
+    "ast_hash": "db899f4ef8e6e80f6b8ddcb8d56a8357",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/expo/README.md": {
+    "mtime": 1791645185.1625173,
+    "seen": 1792239945.0324187,
+    "ast_hash": "cb495733c54fbdf0e10beeaae1163fc3",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/ferrari/DESIGN.md": {
+    "mtime": 1791645185.1635876,
+    "seen": 1792239945.0324187,
+    "ast_hash": "bdc79278db097b4592d3861cd6920dd3",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/ferrari/README.md": {
+    "mtime": 1791645185.1645992,
+    "seen": 1792239945.0324187,
+    "ast_hash": "ff418bc7fe086bcd043f562c68b17de7",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/figma/DESIGN.md": {
+    "mtime": 1791645185.1666741,
+    "seen": 1792239945.0324187,
+    "ast_hash": "bb1037cbb1745814f4debaa6f0b9e30a",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/figma/README.md": {
+    "mtime": 1791645185.1677432,
+    "seen": 1792239945.0324187,
+    "ast_hash": "97e4de6c849e440816463a4c08114dd1",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/framer/DESIGN.md": {
+    "mtime": 1791645185.1707318,
+    "seen": 1792239945.0324187,
+    "ast_hash": "7d7fc8b49de2a6b428398b6b7db4ceb0",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/framer/README.md": {
+    "mtime": 1791645185.1717298,
+    "seen": 1792239945.0324187,
+    "ast_hash": "eb5c7ed81c85337a8c2c0947a1aa6a19",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/hashicorp/DESIGN.md": {
+    "mtime": 1791645185.1737218,
+    "seen": 1792239945.0324187,
+    "ast_hash": "d8466c3df31e17da9012315a91f03198",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/hashicorp/README.md": {
+    "mtime": 1791645185.1747186,
+    "seen": 1792239945.0324187,
+    "ast_hash": "ca09e5baf180d9ab8580824780574c9e",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/hp/DESIGN.md": {
+    "mtime": 1791645185.175727,
+    "seen": 1792239945.0324187,
+    "ast_hash": "ff636b7ec18f893514911e860d2d5d87",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/hp/README.md": {
+    "mtime": 1791645185.1767204,
+    "seen": 1792239945.0324187,
+    "ast_hash": "3530aa7b2f346ac0492428c19047a62a",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/ibm/DESIGN.md": {
+    "mtime": 1791645185.1787052,
+    "seen": 1792239945.0324187,
+    "ast_hash": "062adcf30b691ac97927330233414001",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/ibm/README.md": {
+    "mtime": 1791645185.1787052,
+    "seen": 1792239945.0324187,
+    "ast_hash": "72cce1d7a66ce00d48710b1a1af2fd65",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/intercom/DESIGN.md": {
+    "mtime": 1791645185.1806989,
+    "seen": 1792239945.0324187,
+    "ast_hash": "43ce610b45405cc64e96a6071a0aef45",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/intercom/README.md": {
+    "mtime": 1791645185.181695,
+    "seen": 1792239945.0324187,
+    "ast_hash": "a40b283e6be6cd448d5d13db9713b4f9",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/kraken/DESIGN.md": {
+    "mtime": 1791645185.1836898,
+    "seen": 1792239945.0324187,
+    "ast_hash": "2b58b77eec725cb02afdf1eb17133785",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/kraken/README.md": {
+    "mtime": 1791645185.1848283,
+    "seen": 1792239945.0324187,
+    "ast_hash": "91257bfd14c23ddf3f6db2e6a4da8c89",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/lamborghini/DESIGN.md": {
+    "mtime": 1791645185.1870983,
+    "seen": 1792239945.0324187,
+    "ast_hash": "fb67c14d18975e5a7eac42000c9cd44c",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/lamborghini/README.md": {
+    "mtime": 1791645185.1883583,
+    "seen": 1792239945.0324187,
+    "ast_hash": "590b00b46513288599c02607cd03591d",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/linear.app/DESIGN.md": {
+    "mtime": 1791645185.1895876,
+    "seen": 1792239945.0324187,
+    "ast_hash": "dd1682e2f3a319b54272ca66b9383b6d",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/linear.app/README.md": {
+    "mtime": 1791645185.1906085,
+    "seen": 1792239945.0324187,
+    "ast_hash": "a50843b68972bc014b7e0b91ac731732",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/lovable/DESIGN.md": {
+    "mtime": 1791645185.1916294,
+    "seen": 1792239945.0324187,
+    "ast_hash": "0b6355af45aff9dada442340c4659684",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/lovable/README.md": {
+    "mtime": 1791645185.1926513,
+    "seen": 1792239945.0324187,
+    "ast_hash": "78caab84763b375bd62b454851c82b23",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/mastercard/DESIGN.md": {
+    "mtime": 1791645185.1946647,
+    "seen": 1792239945.0324187,
+    "ast_hash": "4c20cf9ddf0ccb9f004d16ab4595f14a",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/mastercard/README.md": {
+    "mtime": 1791645185.1946647,
+    "seen": 1792239945.0324187,
+    "ast_hash": "70f3fce49ac332b7e399857904d87ce9",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/meta/DESIGN.md": {
+    "mtime": 1791645185.196665,
+    "seen": 1792239945.0324187,
+    "ast_hash": "14b088f370774506c2c5b53369c2664a",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/meta/README.md": {
+    "mtime": 1791645185.1976614,
+    "seen": 1792239945.0324187,
+    "ast_hash": "949728aad1d61ca5a0a6dfd22a92ee30",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/minimax/DESIGN.md": {
+    "mtime": 1791645185.1996548,
+    "seen": 1792239945.0324187,
+    "ast_hash": "297a9ee61419d9b81c0e99e7f863672c",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/minimax/README.md": {
+    "mtime": 1791645185.2006526,
+    "seen": 1792239945.0324187,
+    "ast_hash": "62b842ca55d4718dd500dc833679f752",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/mintlify/DESIGN.md": {
+    "mtime": 1791645185.2054377,
+    "seen": 1792239945.0324187,
+    "ast_hash": "4216b58896ae3461339adbd6e489da12",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/mintlify/README.md": {
+    "mtime": 1791645185.2065845,
+    "seen": 1792239945.0324187,
+    "ast_hash": "9ce113fcb9225e21d54d3a7edb8eaab9",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/miro/DESIGN.md": {
+    "mtime": 1791645185.2086005,
+    "seen": 1792239945.0324187,
+    "ast_hash": "189876e4a701d3ed9ee73f517ca36533",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/miro/README.md": {
+    "mtime": 1791645185.2086005,
+    "seen": 1792239945.0324187,
+    "ast_hash": "f36fb592ada6aeb8b3721e9b272e5dec",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/mistral.ai/DESIGN.md": {
+    "mtime": 1791645185.211129,
+    "seen": 1792239945.0324187,
+    "ast_hash": "d67a380fdbcd8f01aa148ad47bcda37b",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/mistral.ai/README.md": {
+    "mtime": 1791645185.212144,
+    "seen": 1792239945.0324187,
+    "ast_hash": "19ccf577d5177c899288b6be072d8685",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/mongodb/DESIGN.md": {
+    "mtime": 1791645185.2152977,
+    "seen": 1792239945.0324187,
+    "ast_hash": "7b1b9c7963c2e1b8ede0faefa3d31ee8",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/mongodb/README.md": {
+    "mtime": 1791645185.2152977,
+    "seen": 1792239945.0324187,
+    "ast_hash": "b6bbafc09489f5fc1539c98e8e67af6a",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/nike/DESIGN.md": {
+    "mtime": 1791645185.2188416,
+    "seen": 1792239945.0324187,
+    "ast_hash": "ddafeeba39e54928eea369e92b9d563a",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/nike/README.md": {
+    "mtime": 1791645185.2188416,
+    "seen": 1792239945.0324187,
+    "ast_hash": "495cbe9899d878ccdba8724ccc4e7ae4",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/nintendo-2001/DESIGN.md": {
+    "mtime": 1791645185.2224624,
+    "seen": 1792239945.0324187,
+    "ast_hash": "433f3b1f3a011274352f1e107001a160",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/nintendo-2001/README.md": {
+    "mtime": 1791645185.2234795,
+    "seen": 1792239945.0324187,
+    "ast_hash": "d2ba1db0c0896caeb96330d4fed57311",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/notion/DESIGN.md": {
+    "mtime": 1791645185.2260034,
+    "seen": 1792239945.0324187,
+    "ast_hash": "9fad35845721a15ed45c181692e7a889",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/notion/README.md": {
+    "mtime": 1791645185.2270226,
+    "seen": 1792239945.0324187,
+    "ast_hash": "3895ecfd1c0834cbd3247b0ee074c199",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/nvidia/DESIGN.md": {
+    "mtime": 1791645185.2290652,
+    "seen": 1792239945.0324187,
+    "ast_hash": "13aa2ce69278a7dee59b3f9b82df67ab",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/nvidia/README.md": {
+    "mtime": 1791645185.2300925,
+    "seen": 1792239945.0324187,
+    "ast_hash": "68967249031dfcbbc234d4ac47e170da",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/ollama/DESIGN.md": {
+    "mtime": 1791645185.233596,
+    "seen": 1792239945.0324187,
+    "ast_hash": "b8ae843fde6b4252482fa3d545a8dba5",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/ollama/README.md": {
+    "mtime": 1791645185.23494,
+    "seen": 1792239945.0324187,
+    "ast_hash": "e5ff056b527aa44f00a1a4dbc4f69964",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/opencode.ai/DESIGN.md": {
+    "mtime": 1791645185.237513,
+    "seen": 1792239945.0324187,
+    "ast_hash": "ed5837cac4cb2b3eb5d36f652e60df90",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/opencode.ai/README.md": {
+    "mtime": 1791645185.2396622,
+    "seen": 1792239945.0324187,
+    "ast_hash": "d9e6daafc4594bfec8e5104d9ee5ed83",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/pinterest/DESIGN.md": {
+    "mtime": 1791645185.2417207,
+    "seen": 1792239945.0324187,
+    "ast_hash": "c7ce0d26125a518e117676bbcfbcb2e5",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/pinterest/README.md": {
+    "mtime": 1791645185.2427635,
+    "seen": 1792239945.0324187,
+    "ast_hash": "4f0c582eece5f088005609d5eb48a8a1",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/playstation/DESIGN.md": {
+    "mtime": 1791645185.2462566,
+    "seen": 1792239945.0324187,
+    "ast_hash": "75911cca998ba809c6b14fd5be88d9e0",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/playstation/README.md": {
+    "mtime": 1791645185.2472703,
+    "seen": 1792239945.0324187,
+    "ast_hash": "f4bc48c6b507b3ee92152eb6fa7615bc",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/posthog/DESIGN.md": {
+    "mtime": 1791645185.2503273,
+    "seen": 1792239945.0324187,
+    "ast_hash": "1bcc528def99842457f386ad2ddd4d53",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/posthog/README.md": {
+    "mtime": 1791645185.2513232,
+    "seen": 1792239945.0324187,
+    "ast_hash": "5fe1533c4cd743c7b24451ebc8f9598b",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/raycast/DESIGN.md": {
+    "mtime": 1791645185.2540805,
+    "seen": 1792239945.0324187,
+    "ast_hash": "e537dc5cd0750a3b1e35ff94539c4760",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/raycast/README.md": {
+    "mtime": 1791645185.255238,
+    "seen": 1792239945.0324187,
+    "ast_hash": "a002152cb79e9cbe179eff4fc0b8a438",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/renault/DESIGN.md": {
+    "mtime": 1791645185.2575958,
+    "seen": 1792239945.0324187,
+    "ast_hash": "bcfecaf556dc3f8b172cc6882cb13bca",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/renault/README.md": {
+    "mtime": 1791645185.2586112,
+    "seen": 1792239945.0324187,
+    "ast_hash": "b738b55af71b69a5536769cf322ed3a8",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/replicate/DESIGN.md": {
+    "mtime": 1791645185.2617018,
+    "seen": 1792239945.0324187,
+    "ast_hash": "972c51a9392e2bf706996be0df737ae1",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/replicate/README.md": {
+    "mtime": 1791645185.2617018,
+    "seen": 1792239945.0324187,
+    "ast_hash": "b26f291c7787e4f6fd8f3b3f67237e33",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/resend/DESIGN.md": {
+    "mtime": 1791645185.263695,
+    "seen": 1792239945.0324187,
+    "ast_hash": "a727f8fea638885e77ae993705356511",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/resend/README.md": {
+    "mtime": 1791645185.2646916,
+    "seen": 1792239945.0324187,
+    "ast_hash": "1271cc0d4631deeb468365df327cd457",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/revolut/DESIGN.md": {
+    "mtime": 1791645185.267007,
+    "seen": 1792239945.0324187,
+    "ast_hash": "75e73f0283b2b5c9afea2867e270b7ac",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/revolut/README.md": {
+    "mtime": 1791645185.2679858,
+    "seen": 1792239945.0324187,
+    "ast_hash": "539358e79e42501f8b0f1f7983ff0bbf",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/runwayml/DESIGN.md": {
+    "mtime": 1791645185.2704062,
+    "seen": 1792239945.0324187,
+    "ast_hash": "bcd38afdfaf3646006f4d0bf54258216",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/runwayml/README.md": {
+    "mtime": 1791645185.271403,
+    "seen": 1792239945.0324187,
+    "ast_hash": "a4450750fd82111d7d66f62cedfa8923",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/sanity/DESIGN.md": {
+    "mtime": 1791645185.2734833,
+    "seen": 1792239945.0324187,
+    "ast_hash": "3e78ad7ac4e0980053350f33c4017ca4",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/sanity/README.md": {
+    "mtime": 1791645185.2744803,
+    "seen": 1792239945.0324187,
+    "ast_hash": "f85eecacea49847f42a4dd767c481a77",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/sentry/DESIGN.md": {
+    "mtime": 1791645185.2770154,
+    "seen": 1792239945.0324187,
+    "ast_hash": "d282f2632e047d7614f6de5306142328",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/sentry/README.md": {
+    "mtime": 1791645185.2770154,
+    "seen": 1792239945.0324187,
+    "ast_hash": "e6051e22c0d2ae3ff0815b9bf76f16ef",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/shopify/DESIGN.md": {
+    "mtime": 1791645185.2800941,
+    "seen": 1792239945.0324187,
+    "ast_hash": "8e6e08118bf6d416c816c54e32d942e3",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/shopify/README.md": {
+    "mtime": 1791645185.2800941,
+    "seen": 1792239945.0324187,
+    "ast_hash": "8d146837156e29d4102b4bea8c5cb1af",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/slack/DESIGN.md": {
+    "mtime": 1791645185.2827642,
+    "seen": 1792239945.0324187,
+    "ast_hash": "27daa5eded4ac2c057dd87618723da54",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/spacex/DESIGN.md": {
+    "mtime": 1791645185.2857566,
+    "seen": 1792239945.0324187,
+    "ast_hash": "e784d676e085c8e3fb6a16ede1f2176f",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/spacex/README.md": {
+    "mtime": 1791645185.286753,
+    "seen": 1792239945.0324187,
+    "ast_hash": "872cc6752ce75df56a978eac13c65545",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/spotify/DESIGN.md": {
+    "mtime": 1791645185.2887454,
+    "seen": 1792239945.0324187,
+    "ast_hash": "6d5e5992bd1e2e339148377b1c06bd73",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/spotify/README.md": {
+    "mtime": 1791645185.2897613,
+    "seen": 1792239945.0324187,
+    "ast_hash": "8f86e8cd3faeb80def5b52689d6734c5",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/starbucks/DESIGN.md": {
+    "mtime": 1791645185.2922442,
+    "seen": 1792239945.0324187,
+    "ast_hash": "8475dc0ec4ca26b4453577701ab0411c",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/starbucks/README.md": {
+    "mtime": 1791645185.2933016,
+    "seen": 1792239945.0324187,
+    "ast_hash": "322c33f6898b00f643dce28566cf9530",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/stripe/DESIGN.md": {
+    "mtime": 1791645185.294319,
+    "seen": 1792239945.0324187,
+    "ast_hash": "4495ff5a52f0a2e65a961c177c82bef7",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/stripe/README.md": {
+    "mtime": 1791645185.2953372,
+    "seen": 1792239945.0324187,
+    "ast_hash": "cb5f05f104795a1fc255658ef142595e",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/supabase/DESIGN.md": {
+    "mtime": 1791645185.2975533,
+    "seen": 1792239945.0324187,
+    "ast_hash": "78bd877f968ceb4758d82f06714ea45a",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/supabase/README.md": {
+    "mtime": 1791645185.2985494,
+    "seen": 1792239945.0324187,
+    "ast_hash": "5d2ca39b609f821e33493e14528ed936",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/superhuman/DESIGN.md": {
+    "mtime": 1791645185.3006136,
+    "seen": 1792239945.0324187,
+    "ast_hash": "0a740a113ec13996de4708a16dfd8832",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/superhuman/README.md": {
+    "mtime": 1791645185.3016107,
+    "seen": 1792239945.0324187,
+    "ast_hash": "ade573a177bf29518fea4bd2e42b55f9",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/tesla/DESIGN.md": {
+    "mtime": 1791645185.303604,
+    "seen": 1792239945.0324187,
+    "ast_hash": "802daa7f110a6acbc18294c4017056a3",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/tesla/README.md": {
+    "mtime": 1791645185.3046007,
+    "seen": 1792239945.0324187,
+    "ast_hash": "a0c7d9d94feab35d6090f76bc270c85b",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/theverge/DESIGN.md": {
+    "mtime": 1791645185.306728,
+    "seen": 1792239945.0324187,
+    "ast_hash": "680f41c3b21219066aaafded3687b61a",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/theverge/README.md": {
+    "mtime": 1791645185.3077245,
+    "seen": 1792239945.0324187,
+    "ast_hash": "d36e53747640759730c56dba598092c3",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/together.ai/DESIGN.md": {
+    "mtime": 1791645185.3101368,
+    "seen": 1792239945.0324187,
+    "ast_hash": "fdadae039718382c5e78b5521a8499f9",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/together.ai/README.md": {
+    "mtime": 1791645185.3101368,
+    "seen": 1792239945.0324187,
+    "ast_hash": "7569456427d1b9f053472ef00b8e75e1",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/uber/DESIGN.md": {
+    "mtime": 1791645185.3122883,
+    "seen": 1792239945.0324187,
+    "ast_hash": "b1a7cce8101e5f25787944536ebd0224",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/uber/README.md": {
+    "mtime": 1791645185.3135998,
+    "seen": 1792239945.0324187,
+    "ast_hash": "4ec0407f9521e543909fb23629d4389a",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/vercel/DESIGN.md": {
+    "mtime": 1791645185.3156874,
+    "seen": 1792239945.0324187,
+    "ast_hash": "10fc43f2087c9e14fe051687d6b425f0",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/vercel/README.md": {
+    "mtime": 1791645185.3176992,
+    "seen": 1792239945.0324187,
+    "ast_hash": "60b38c38c543403402d3c63422c05fba",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/vodafone/DESIGN.md": {
+    "mtime": 1791645185.320376,
+    "seen": 1792239945.0324187,
+    "ast_hash": "8885f24de62b51d8a8026e3e0cb040b6",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/vodafone/README.md": {
+    "mtime": 1791645185.321478,
+    "seen": 1792239945.0324187,
+    "ast_hash": "6e4079538ce7608629e30230acd6dfb7",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/voltagent/DESIGN.md": {
+    "mtime": 1791645185.3237095,
+    "seen": 1792239945.0324187,
+    "ast_hash": "cf6a918f07977c14b94c4ef0ed4bf397",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/voltagent/README.md": {
+    "mtime": 1791645185.3247235,
+    "seen": 1792239945.0324187,
+    "ast_hash": "4a43e223500ff1a89604270affde27f0",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/warp/DESIGN.md": {
+    "mtime": 1791645185.3267753,
+    "seen": 1792239945.0324187,
+    "ast_hash": "0f482ebdf98343d1c0f0e619021c859a",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/warp/README.md": {
+    "mtime": 1791645185.3277922,
+    "seen": 1792239945.0324187,
+    "ast_hash": "605b3b55548eb8525cef5bd2a188246d",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/webflow/DESIGN.md": {
+    "mtime": 1791645185.3301468,
+    "seen": 1792239945.0324187,
+    "ast_hash": "2ab606a64441e956a66e9b2a97fa5496",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/webflow/README.md": {
+    "mtime": 1791645185.3311603,
+    "seen": 1792239945.0324187,
+    "ast_hash": "1730fa73df5ed64c20105ce5e0b6eba7",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/wired/DESIGN.md": {
+    "mtime": 1791645185.3331716,
+    "seen": 1792239945.0324187,
+    "ast_hash": "7988ca6b04b21fa53e53ea6e87e21aa0",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/wired/README.md": {
+    "mtime": 1791645185.33417,
+    "seen": 1792239945.0324187,
+    "ast_hash": "1fbe7ccf0919a2246f2e010ccbac7633",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/wise/DESIGN.md": {
+    "mtime": 1791645185.3365872,
+    "seen": 1792239945.0324187,
+    "ast_hash": "5e32d8770a28c189a4e84a87c30a2f51",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/wise/README.md": {
+    "mtime": 1791645185.3376045,
+    "seen": 1792239945.0324187,
+    "ast_hash": "210cea956622af8d7a3d4257ad1462b0",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/x.ai/DESIGN.md": {
+    "mtime": 1791645185.3398151,
+    "seen": 1792239945.0324187,
+    "ast_hash": "c4f846c2f05e96601e5f21930a423062",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/x.ai/README.md": {
+    "mtime": 1791645185.340825,
+    "seen": 1792239945.0324187,
+    "ast_hash": "e6efb688de11c07e0ecb70d6e4c191c4",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/zapier/DESIGN.md": {
+    "mtime": 1791645185.3422241,
+    "seen": 1792239945.0324187,
+    "ast_hash": "94207e59be0354d358766c8b90669fac",
+    "semantic_hash": ""
+  },
+  "references/awesome-design-md/design-md/zapier/README.md": {
+    "mtime": 1791645185.3432534,
+    "seen": 1792239945.0324187,
+    "ast_hash": "be7b254cadb3c5db242a48bdf68b93b8",
+    "semantic_hash": ""
+  },
+  "ui-audit/audit-fixture.html": {
+    "mtime": 1791654335.448677,
+    "seen": 1792239945.0324187,
+    "ast_hash": "6b6b9ae9ab65fa983cce4ebcc80767ba",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/drawable/logo_cupprint.png": {
+    "mtime": 1791014130.7197967,
+    "seen": 1792239945.0324187,
+    "ast_hash": "178db01c1b992e538e1fa1a516c62e46",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/drawable/logo_ipl.png": {
+    "mtime": 1780840338.6352878,
+    "seen": 1792239945.0324187,
+    "ast_hash": "3dcf5f5092bf2ee1cec561b302e02427",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/drawable/logo_ipl_banner.png": {
+    "mtime": 1780840338.6352878,
+    "seen": 1792239945.0324187,
+    "ast_hash": "3dcf5f5092bf2ee1cec561b302e02427",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/drawable/logo_ipl_header.png": {
+    "mtime": 1791110783.0699017,
+    "seen": 1792239945.0324187,
+    "ast_hash": "d562350a361a89355fcaf33d81bbabe0",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/drawable/logo_ipl_icon.png": {
+    "mtime": 1791014130.9765172,
+    "seen": 1792239945.0324187,
+    "ast_hash": "14620930ef1586247dd346c964395108",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-hdpi/ic_launcher.png": {
+    "mtime": 1791014130.797633,
+    "seen": 1792239945.0324187,
+    "ast_hash": "0a17ab9d490c4a853b121ffffb56115d",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png": {
+    "mtime": 1791014130.8248236,
+    "seen": 1792239945.0324187,
+    "ast_hash": "3845b780742d0dc0424eddd9910ef4d0",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-hdpi/ic_launcher_round.png": {
+    "mtime": 1791014130.8030243,
+    "seen": 1792239945.0324187,
+    "ast_hash": "0a17ab9d490c4a853b121ffffb56115d",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-mdpi/ic_launcher.png": {
+    "mtime": 1791014130.7685618,
+    "seen": 1792239945.0324187,
+    "ast_hash": "46fa4da4921167312b82808712150b64",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png": {
+    "mtime": 1791014130.782395,
+    "seen": 1792239945.0324187,
+    "ast_hash": "a091c264970204c1b85b21c0afcad18a",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-mdpi/ic_launcher_round.png": {
+    "mtime": 1791014130.7716534,
+    "seen": 1792239945.0324187,
+    "ast_hash": "46fa4da4921167312b82808712150b64",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-xhdpi/ic_launcher.png": {
+    "mtime": 1791014130.842496,
+    "seen": 1792239945.0324187,
+    "ast_hash": "00cc8687431c02467fe1e2fb0eb2f542",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png": {
+    "mtime": 1791014130.8667817,
+    "seen": 1792239945.0324187,
+    "ast_hash": "5b74b28f1a9a73261696939e5bc01173",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-xhdpi/ic_launcher_round.png": {
+    "mtime": 1791014130.8483794,
+    "seen": 1792239945.0324187,
+    "ast_hash": "00cc8687431c02467fe1e2fb0eb2f542",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-xxhdpi/ic_launcher.png": {
+    "mtime": 1791014130.8904395,
+    "seen": 1792239945.0324187,
+    "ast_hash": "8cce4f8052498c0d73c15c613221f478",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png": {
+    "mtime": 1791014130.9337587,
+    "seen": 1792239945.0324187,
+    "ast_hash": "6e13e8bd5dfde205352db1f0c9c1e96c",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png": {
+    "mtime": 1791014130.903842,
+    "seen": 1792239945.0324187,
+    "ast_hash": "8cce4f8052498c0d73c15c613221f478",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": {
+    "mtime": 1791014130.9765172,
+    "seen": 1792239945.0324187,
+    "ast_hash": "14620930ef1586247dd346c964395108",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png": {
+    "mtime": 1791014131.0581212,
+    "seen": 1792239945.0324187,
+    "ast_hash": "fd8e285c8b113f0e431397a0974032fe",
+    "semantic_hash": ""
+  },
+  "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png": {
+    "mtime": 1791014131.0061157,
+    "seen": 1792239945.0324187,
+    "ast_hash": "14620930ef1586247dd346c964395108",
+    "semantic_hash": ""
+  },
+  "circle_logo_test.png": {
+    "mtime": 1791014100.2335918,
+    "seen": 1792239945.0324187,
+    "ast_hash": "a9459768267a0666656f6f416453e153",
+    "semantic_hash": ""
   }
 }
