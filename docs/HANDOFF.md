@@ -1,0 +1,71 @@
+# GudangKu Admin: handoff for the next agent
+
+Read this whole file before changing code. Update the "Status" and "Next" sections at the end of every session.
+
+## Who and what
+
+- Owner of Indopack Lestari (cup + sablon/screen-printing distributor, B2B). Speaks casual Indonesian ("gw/lu"). Reply in Indonesian, short and plain, no jargon without explanation. "lanjut" = continue with the next agreed item.
+- App: GudangKu Admin, Android, Kotlin + Jetpack Compose + Room + Firestore realtime sync. An ERP that uses Odoo as a reference, adapted to Indopack's real cases.
+- Owner's real data for reference (read-only): `~/Downloads/(2025-  2026) Pencatatan Bulanan IPL (4).xlsx` (monthly cash book), `(MAY 2025- MAY 2026) Master List Customer IPL.xlsx` (orders + HPP columns).
+
+## How to work here
+
+- Before deciding anything about business behaviour, check the rules below. If a case is not covered, ask the owner, then add the answer here.
+- For each feature: analyse the scenarios first (including edge cases and the accounting effect), propose briefly, implement, write tests, build, run tests, then commit.
+- Build + tests (PowerShell, repo root): `.\gradlew.bat assembleDebug testDebugUnitTest`. When you add a Room DB version, run `assembleDebug` first so the schema JSON exists for MigrationTest.
+- Every DB change needs a Room migration (`AppDatabase.kt`, currently version 28, MIGRATION_17_18 ... 27_28), a MigrationTest case, and Firestore sync fields in `sync/FirestoreSyncManager.kt` (upload map + listener + pull).
+- Commit style: `feat: ...` / `fix: ...`, plain English subject, short body.
+- Never deploy or publish anything yourself (Firestore rules, Play Store). The owner deploys.
+- Keep the UI template: cream #F7F5F0 background, white cards with border #E5E7EB, radius 14, ApexRed #B61722, green #059669, amber #FEF3C7, monospace red document numbers. Keep the old menu labels (Invoices, Cashflow, Restock, Hutang Piutang).
+- Automation with editable defaults: auto-fill everything you can, but let the admin change it.
+
+## Key code
+
+- `app/src/main/java/com/gudangku/admin/data/repository/IndopackRepository.kt`: almost all business logic (invoices, payments, stock FIFO, production, debts, reports).
+- `data/local/entities/Entities.kt`, `data/local/dao/Daos.kt`, `data/local/AppDatabase.kt`: Room.
+- `sync/FirestoreSyncManager.kt`: sync. Last-write-wins, except stock, which syncs as deltas (`FieldValue.increment`, `stokTersinkron`, `gabungStok`).
+- `auth/FirebaseAuthManager.kt`: `isOwner()` with OWNER_EMAILS. Keep it in sync with `isOwner()` in `firestore.rules`.
+- Tests: `app/src/test/java/com/gudangku/admin/RepositoryIntegrationTest.kt` (Robolectric + in-memory Room), `MigrationTest`, plus small unit tests.
+- ID conventions for hutang/piutang rows: `HTG-SABLON-<taskId>` (sablon service debt), `HTG-FEE-<invoiceId>` (marketing fee), `HTG-RETUR-*`, `HTG-LEBIH-<paymentId>`, `HTG-REFUND-<invoiceId>` (customer credits), `PTG-FEE-<returId>` (fee to claw back).
+
+## Business rules (owner decisions)
+
+- Accounts: staff = andrisyah484@gmail.com, julianokrizzayoga@gmail.com, rafkazrul@gmail.com. Owner (approves) = andrisyah484 + julianokrizzayoga.
+- Every order is sablon: every invoice line becomes a production task.
+- Order flow (Odoo-like): Draft/penawaran -> Konfirmasi -> invoice "Menunggu DP" (stock reserved) -> production waits for DP (proof required) -> DP to cashflow -> production starts. Per-customer "boleh produksi tanpa DP" is Owner-only.
+- Margin = (jual - modal) / jual. Below 10% needs Owner approval. Tiers: <10 perlu approval, 10-15 tipis, 15-25 normal, >25 bagus.
+- MOQ per product (lids 0). Below MOQ needs Owner approval.
+- Lid: picked manually, own qty and price inside the cup card (Body + Tutup = price per pcs).
+- Payments: max 3 (DP, Pembayaran 2, Pelunasan); the third must settle. "Kredit Retur" payments do not count. Transfer proof is mandatory; cash is exempt. Overpayment becomes customer credit.
+- Price change after confirmation: cancel and recreate. Cancel after sablon: printed cups become SCRAP at their original FIFO cost; unprinted cups go back to stock at their original FIFO cost.
+- Returns: resellable goes back to stock; not resellable becomes SCRAP. The customer chooses refund or credit on the next order.
+- Marketing fee on full payment, from the selling price: <2.5jt 6%, 2.5-5jt 5%, 5-10jt 4%, 10-25jt 3%, >25jt 2%. Muslim = marketing (gets the fee); Andre = investor (capital, not fee).
+- Sablon partner: one person (Iqbal), about Rp35/pcs flat. A finished production task automatically creates a debt to Iqbal ((qty + reject) x tariff). The admin pays when they want. Kasbon Iqbal = piutang; his meals/fuel = operating cost.
+- Ongkir pabrik: Indopack pays the expedition. It is a separate cash-out but is added to the unit cost (landed cost spread over PO items). Ongkir kirim to the customer is linked to the invoice.
+- Supplier bills arrive days after goods: debt "Menunggu Faktur". PO is sent via WA.
+- Equity ("Setoran Modal", "Pengembalian Modal / Dividen") stays out of profit.
+- Document numbers: online = from the server counter `system/nomor_<prefix>` (one sequence for all phones); offline = local sequence + user initial (e.g. `0015-J`). Never rename a number (the invoice number is used as a text reference in cash, stock and delivery-cost records).
+- Deliberately NOT built: tiered pricing (manual price + customer special price instead), PPN (not PKP), design approval, sablon cost by colour count, Bluetooth printer, bank reconciliation screen.
+- Accounting stays cash/record based (not double-entry journals) until the owner becomes PKP, hires an accountant or applies for a bank loan. All source data is kept, so journals can be generated later.
+
+## Status (2026-10-17)
+
+- All agreed batches 1-3 are done, plus the 10 accounting gaps from the Odoo scenario review. 120 tests green. Last commits: 69f8cc3 (document numbering), 2a4b679 (Firestore rules owner checks), be3a761 (laba per pesanan + Neraca sheet), 5718e24 (accounting fixes), e48a867 (stock delta sync).
+- Owner must still: deploy `firestore.rules`; update the app on every phone (stock delta sync needs all phones on the new version); set Iqbal's tariff to 35; record opening bank balances as "Setoran Modal".
+- Flutter example UI (dummy data, separate from this app): `../contoh-flutter-invoice/`. Flutter SDK is not installed on this PC.
+
+## Known gaps
+
+- `stock_batches` and `stock_movements` are not synced between phones, so FIFO cost (and Laba Pesanan / Persediaan in the Neraca) can differ per phone. Stock quantity itself is synced.
+- The Neraca "Laba Ditahan" is a plug (aset - utang - modal), so missing records stay hidden.
+- Two phones on the same account, both offline, can still get the same document number.
+- Firestore rules allow a brand-new invoice to be created already "Disetujui" (the server does not check margin).
+- Customer credit (kredit retur) is matched by customer name.
+
+## Next (in order, confirm with the owner first)
+
+1. Cross-check: cumulative P&L profit vs Neraca Laba Ditahan; show the difference. Proposed, waiting for the owner's yes.
+2. Sync `stock_batches` + `stock_movements` (fixes the FIFO-per-phone gap).
+3. Batch 4: Beranda "Perlu Tindakan", reorder suggestions (min/max), stock-count sessions.
+4. Batch 5: cup dimensions + print-area check, sablon QC checklist, customer design library.
+5. Batch 6: in-app Master List report + monthly P&L like the owner's Excel, CRM prospect pipeline, import the old Excel master list, auto backup, versionCode, Crashlytics.
