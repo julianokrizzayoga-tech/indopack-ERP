@@ -51,7 +51,7 @@ Read this whole file before changing code. Update the "Status" and "Next" sectio
 
 ## Status (2026-10-17)
 
-- All agreed batches 1-3 are done, plus the 10 accounting gaps from the Odoo scenario review. 120 tests green. Last commits: 69f8cc3 (document numbering), 2a4b679 (Firestore rules owner checks), be3a761 (laba per pesanan + Neraca sheet), 5718e24 (accounting fixes), e48a867 (stock delta sync).
+- ALL agreed batches 1-6 are done, plus the 10 accounting gaps and the Odoo-style journal system. 142 tests green. Last commits: 69f8cc3 (document numbering), 2a4b679 (Firestore rules owner checks), be3a761 (laba per pesanan + Neraca sheet), 5718e24 (accounting fixes), e48a867 (stock delta sync).
 - Owner must still: deploy `firestore.rules`; update the app on every phone (stock delta sync needs all phones on the new version); set Iqbal's tariff to 35; record opening bank balances as "Setoran Modal".
 - Flutter example UI (dummy data, separate from this app): `../contoh-flutter-invoice/`. Flutter SDK is not installed on this PC.
 
