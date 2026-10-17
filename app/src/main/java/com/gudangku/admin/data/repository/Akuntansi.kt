@@ -58,7 +58,8 @@ object Akun {
     )
 }
 
-data class BarisJurnal(val akun: String, val debit: Double, val kredit: Double)
+/** [pesanan] = id invoice untuk analitik per pesanan (seperti analytic account Odoo). */
+data class BarisJurnal(val akun: String, val debit: Double, val kredit: Double, val pesanan: String? = null)
 
 /** Jurnal yang seharusnya ada untuk satu catatan sumber ([kunci] unik per sumber). */
 data class RencanaJurnal(
@@ -72,11 +73,11 @@ data class RencanaJurnal(
 private fun bulat(v: Double): Double = (v * 100).roundToLong() / 100.0
 
 /** Jurnal dua baris: [akunDebit] bertambah [nilai]. Nilai negatif membalik sisi; nilai nol = tidak ada jurnal. */
-fun jurnalDua(kunci: String, tanggal: String, referensi: String, keterangan: String, akunDebit: String, akunKredit: String, nilai: Double): RencanaJurnal? {
+fun jurnalDua(kunci: String, tanggal: String, referensi: String, keterangan: String, akunDebit: String, akunKredit: String, nilai: Double, pesanan: String? = null): RencanaJurnal? {
     val n = bulat(nilai)
     if (abs(n) < 0.01) return null
     val (d, k) = if (n > 0) akunDebit to akunKredit else akunKredit to akunDebit
-    return RencanaJurnal(kunci, normalTanggal(tanggal), referensi, keterangan, listOf(BarisJurnal(d, abs(n), 0.0), BarisJurnal(k, 0.0, abs(n))))
+    return RencanaJurnal(kunci, normalTanggal(tanggal), referensi, keterangan, listOf(BarisJurnal(d, abs(n), 0.0, pesanan), BarisJurnal(k, 0.0, abs(n), pesanan)))
 }
 
 /** "2026-10-05", "2026-10-05 14:30" dan "05/10/2026" -> "2026-10-05". */
@@ -98,8 +99,8 @@ fun jurnalInvoice(inv: InvoiceEntity, items: List<InvoiceItemEntity>, biayaTutup
     // [biayaTutupBundling]: tutup yang menempel di baris cup (qtyTutup), nilainya dari mutasi stok tutup invoice ini
     val hpp = biayaTutupBundling + items.sumOf { it.qty * (it.hppFifoPerPcs.takeIf { h -> h > 0.0 } ?: it.modalCup.takeIf { m -> m > 0.0 } ?: hargaBeli(it.kodeBarang)) }
     return listOfNotNull(
-        jurnalDua("INV-${inv.id}", inv.tanggal, inv.nomorInvoice, "Penjualan ${inv.nomorInvoice}", Akun.PIUTANG_USAHA, Akun.PENJUALAN, inv.totalAkhir),
-        jurnalDua("HPP-${inv.id}", inv.tanggal, inv.nomorInvoice, "HPP ${inv.nomorInvoice}", Akun.HPP, Akun.PERSEDIAAN, hpp)
+        jurnalDua("INV-${inv.id}", inv.tanggal, inv.nomorInvoice, "Penjualan ${inv.nomorInvoice}", Akun.PIUTANG_USAHA, Akun.PENJUALAN, inv.totalAkhir, inv.id),
+        jurnalDua("HPP-${inv.id}", inv.tanggal, inv.nomorInvoice, "HPP ${inv.nomorInvoice}", Akun.HPP, Akun.PERSEDIAAN, hpp, inv.id)
     )
 }
 
@@ -111,7 +112,7 @@ fun akunHutangPiutang(hp: HutangPiutangEntity): String = when {
 }
 
 /** Terbentuknya utang/piutang (bukan pembayarannya; pembayaran lewat kas). */
-fun jurnalHutangPiutang(hp: HutangPiutangEntity): RencanaJurnal? {
+fun jurnalHutangPiutang(hp: HutangPiutangEntity, pesanan: String? = null): RencanaJurnal? {
     val (debit, kredit) = when {
         hp.id.startsWith("HTG-SABLON-") -> Akun.JASA_SABLON to Akun.UTANG_USAHA
         hp.id.startsWith("HTG-FEE-") -> Akun.FEE_MARKETING to Akun.UTANG_USAHA
@@ -123,11 +124,11 @@ fun jurnalHutangPiutang(hp: HutangPiutangEntity): RencanaJurnal? {
         hp.tipe == "HUTANG" -> Akun.BIAYA_OPERASIONAL to Akun.UTANG_USAHA
         else -> Akun.PIUTANG_LAIN to Akun.PENDAPATAN_LAIN
     }
-    return jurnalDua("HP-${hp.id}", hp.tanggal, hp.id, "${hp.pihak}: ${hp.keterangan}".take(160), debit, kredit, hp.nominal)
+    return jurnalDua("HP-${hp.id}", hp.tanggal, hp.id, "${hp.pihak}: ${hp.keterangan}".take(160), debit, kredit, hp.nominal, pesanan)
 }
 
 /** Uang masuk/keluar. Transfer antar rekening tidak dijurnal (satu akun Kas & Bank). */
-fun jurnalKas(tx: CashflowTransactionEntity, hp: HutangPiutangEntity?): RencanaJurnal? {
+fun jurnalKas(tx: CashflowTransactionEntity, hp: HutangPiutangEntity?, pesanan: String? = null): RencanaJurnal? {
     if (tx.statusApproval in STATUS_BELUM_SAH || tx.kategori == KATEGORI_TRANSFER_INTERNAL) return null
     val masuk = tx.tipe == "MASUK"
     val lawan = when {
@@ -146,15 +147,15 @@ fun jurnalKas(tx: CashflowTransactionEntity, hp: HutangPiutangEntity?): RencanaJ
     }
     val ket = "${tx.kategori}: ${tx.keterangan}".take(160)
     val ref = tx.referensiTransaksi ?: tx.id
-    return if (masuk) jurnalDua("KAS-${tx.id}", tx.tanggal, ref, ket, Akun.KAS, lawan, tx.nominal)
-    else jurnalDua("KAS-${tx.id}", tx.tanggal, ref, ket, lawan, Akun.KAS, tx.nominal)
+    return if (masuk) jurnalDua("KAS-${tx.id}", tx.tanggal, ref, ket, Akun.KAS, lawan, tx.nominal, pesanan)
+    else jurnalDua("KAS-${tx.id}", tx.tanggal, ref, ket, lawan, Akun.KAS, tx.nominal, pesanan)
 }
 
 /** Mutasi stok yang mengubah nilai persediaan. Penjualan & batal invoice dijurnal lewat invoice (HPP). */
-fun jurnalMutasiStok(m: StockMovementEntity): RencanaJurnal? {
+fun jurnalMutasiStok(m: StockMovementEntity, pesanan: String? = null): RencanaJurnal? {
     val kunci = "STK-${m.id}"
     val ket = "${m.tipe} ${m.kodeBarang} ${m.qty} pcs: ${m.referensi}".take(160)
-    fun j(debit: String, kredit: String, v: Double = m.qty * m.hargaSatuan) = jurnalDua(kunci, m.tanggal, m.referensi.take(60), ket, debit, kredit, v)
+    fun j(debit: String, kredit: String, v: Double = m.qty * m.hargaSatuan) = jurnalDua(kunci, m.tanggal, m.referensi.take(60), ket, debit, kredit, v, pesanan)
     return when (m.tipe) {
         "STOK_AWAL" -> j(Akun.PERSEDIAAN, Akun.EKUITAS_SALDO_AWAL)
         "MASUK" -> if (m.referensi.startsWith("Import Excel")) j(Akun.PERSEDIAAN, Akun.EKUITAS_SALDO_AWAL) else j(Akun.PERSEDIAAN, Akun.PEMBELIAN_BELUM_DITAGIH)
@@ -179,7 +180,7 @@ fun jurnalMutasiStok(m: StockMovementEntity): RencanaJurnal? {
 }
 
 fun sidikJari(r: RencanaJurnal): String =
-    r.tanggal + "|" + r.baris.map { "${it.akun}:${bulat(it.debit)}:${bulat(it.kredit)}" }.sorted().joinToString(",")
+    r.tanggal + "|" + r.baris.map { "${it.akun}:${bulat(it.debit)}:${bulat(it.kredit)}:${it.pesanan.orEmpty()}" }.sorted().joinToString(",")
 
 /** Satu jurnal yang akan disimpan beserta barisnya. */
 data class JurnalBaru(val jurnal: JurnalEntity, val baris: List<JurnalBarisEntity>)
@@ -210,7 +211,7 @@ fun rencanaPosting(
             val id = "BLK-${aktif.id}"
             hasil += JurnalBaru(
                 JurnalEntity(id, kunci, aktif.versi, hariIni, aktif.referensi, "Pembalik: ${aktif.keterangan}".take(160), aktif.id, ""),
-                barisAda[aktif.id].orEmpty().mapIndexed { i, b -> JurnalBarisEntity("$id-$i", id, b.akun, b.kredit, b.debit) }
+                barisAda[aktif.id].orEmpty().mapIndexed { i, b -> JurnalBarisEntity("$id-$i", id, b.akun, b.kredit, b.debit, b.pesanan) }
             )
         }
         if (t != null) {
@@ -218,9 +219,70 @@ fun rencanaPosting(
             val id = "JRN-$kunci-v$versi".replace("/", "_")
             hasil += JurnalBaru(
                 JurnalEntity(id, kunci, versi, if (riwayat.isEmpty()) t.tanggal else hariIni, t.referensi, t.keterangan, null, sidikJari(t)),
-                t.baris.mapIndexed { i, b -> JurnalBarisEntity("$id-$i", id, b.akun, b.debit, b.kredit) }
+                t.baris.mapIndexed { i, b -> JurnalBarisEntity("$id-$i", id, b.akun, b.debit, b.kredit, b.pesanan) }
             )
         }
     }
     return hasil
+}
+
+/** Biaya nyata per pcs untuk satu baris Master List (cup + tutup pasangannya). null = belum ada biaya nyata, pakai estimasi BOM. */
+data class BiayaPerPcs(
+    val cup: Double? = null,
+    val tutup: Double? = null,
+    val sablon: Double? = null,
+    val marketing: Double? = null,
+    val ongkir: Double? = null
+)
+
+/** Pasangan baris cup -> baris tutup (tutup dipilih di kartu cup). Satu tutup hanya untuk satu cup. */
+fun pasanganTutup(items: List<InvoiceItemEntity>): Map<String, InvoiceItemEntity> {
+    val hasil = linkedMapOf<String, InvoiceItemEntity>()
+    for (lid in items.filter { it.itemType == "TUTUP" }) {
+        val cup = items.firstOrNull { it.itemType != "TUTUP" && it.pairedKodeBarang == lid.kodeBarang && it.id !in hasil } ?: continue
+        hasil[cup.id] = lid
+    }
+    return hasil
+}
+
+/** Satu baris = cup + tutupnya, seperti Master List Excel: harga jual & omset tutup digabung ke baris cup. */
+fun gabungTutupKeCup(items: List<InvoiceItemEntity>): List<InvoiceItemEntity> {
+    val pasangan = pasanganTutup(items)
+    val tutupTerpasang = pasangan.values.map { it.id }.toSet()
+    return items.filter { it.id !in tutupTerpasang }.map { c ->
+        val lid = pasangan[c.id] ?: return@map c
+        c.copy(hargaSatuan = c.hargaSatuan + (if (c.qty > 0) lid.subtotal / c.qty else 0.0), subtotal = c.subtotal + lid.subtotal)
+    }
+}
+
+private fun modalBaris(it: InvoiceItemEntity): Double? = it.hppFifoPerPcs.takeIf { h -> h > 0.0 }
+
+/**
+ * Biaya nyata per baris cup dari jurnal pesanan (analitik): modal FIFO cup & tutup dari baris invoice,
+ * sablon / fee / ongkir dari jurnal bertanda pesanan, dibagi ke baris cup menurut qty.
+ * [biayaPesanan] = akun -> total debit-kredit jurnal bertanda pesanan ini.
+ */
+fun biayaPerBaris(items: List<InvoiceItemEntity>, biayaPesanan: Map<String, Double>, biayaTutupBundling: Double = 0.0): Map<String, BiayaPerPcs> {
+    val pasangan = pasanganTutup(items)
+    val tutupTerpasang = pasangan.values.map { it.id }.toSet()
+    val cups = items.filter { it.id !in tutupTerpasang && it.itemType != "TUTUP" }
+    val totalQty = cups.sumOf { it.qty }.toDouble()
+    val totalTutupBundling = cups.sumOf { it.qtyTutup }.toDouble()
+    // Biaya per pesanan dibagi rata per pcs cup
+    fun perPcs(akun: String): Double? = biayaPesanan[akun]?.takeIf { kotlin.math.abs(it) >= 0.01 && totalQty > 0 }?.let { it / totalQty }
+    return cups.associate { c ->
+        val lid = pasangan[c.id]
+        val tutup = when {
+            lid != null -> modalBaris(lid)?.let { it * lid.qty / c.qty.coerceAtLeast(1) }
+            c.qtyTutup > 0 && biayaTutupBundling > 0 -> biayaTutupBundling * (c.qtyTutup / totalTutupBundling) / c.qty.coerceAtLeast(1)
+            else -> null
+        }
+        c.id to BiayaPerPcs(
+            cup = modalBaris(c),
+            tutup = tutup,
+            sablon = perPcs(Akun.JASA_SABLON),
+            marketing = perPcs(Akun.FEE_MARKETING),
+            ongkir = perPcs(Akun.ONGKIR_KIRIM)
+        )
+    }
 }

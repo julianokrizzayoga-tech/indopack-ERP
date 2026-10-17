@@ -232,7 +232,10 @@ class ReportsViewModel(application: Application) : AndroidViewModel(application)
                 // Modul 1 Template: Masterlist Order & Analisis HPP BOM
                 val products = repository.getAllProductsFlow().first().associateBy { it.kodeBarang }
                 val boms = repository.getAllBoms().associateBy { it.kodeBarang }
+                // Satu baris = cup + tutupnya (seperti Master List Excel); modal dari biaya nyata, estimasi BOM kalau belum ada
                 val invoicesWithDetails = repository.getAllInvoicesWithDetailsInRange(startDate, endDate)
+                    .map { it.copy(items = com.gudangku.admin.data.repository.gabungTutupKeCup(it.items)) }
+                val biayaNyata = repository.biayaNyataPerBaris(invoicesWithDetails.map { it.invoice.id })
 
                 val rows = mutableListOf<MasterlistHppBomRow>()
                 invoicesWithDetails.forEach { invDet ->
@@ -247,11 +250,11 @@ class ReportsViewModel(application: Application) : AndroidViewModel(application)
                         val uomDus = prod?.uomDusToPcs?.takeIf { it > 0 } ?: 1000
                         val jmlDus = (itm.qty / uomDus).coerceAtLeast(1)
 
-                        val mCup = if (itm.modalCup > 0) itm.modalCup else (bom?.modalCup ?: (prod?.hargaBeli ?: 0.0))
-                        val mTutup = if (itm.modalTutup > 0) itm.modalTutup else (bom?.modalTutup ?: 0.0)
-                        val mSablon = if (itm.modalSablon > 0) itm.modalSablon else (bom?.modalSablon ?: 0.0)
-                        val mMarketing = if (itm.feeMarketing > 0) itm.feeMarketing else (bom?.feeMarketing ?: 0.0)
-                        val mOngkir = if (itm.ongkirKirim > 0) itm.ongkirKirim else (bom?.ongkirEst ?: 0.0)
+                        val mCup = biayaNyata[itm.id]?.cup ?: (if (itm.modalCup > 0) itm.modalCup else (bom?.modalCup ?: (prod?.hargaBeli ?: 0.0)))
+                        val mTutup = biayaNyata[itm.id]?.tutup ?: (if (itm.modalTutup > 0) itm.modalTutup else (bom?.modalTutup ?: 0.0))
+                        val mSablon = biayaNyata[itm.id]?.sablon ?: (if (itm.modalSablon > 0) itm.modalSablon else (bom?.modalSablon ?: 0.0))
+                        val mMarketing = biayaNyata[itm.id]?.marketing ?: (if (itm.feeMarketing > 0) itm.feeMarketing else (bom?.feeMarketing ?: 0.0))
+                        val mOngkir = biayaNyata[itm.id]?.ongkir ?: (if (itm.ongkirKirim > 0) itm.ongkirKirim else (bom?.ongkirEst ?: 0.0))
                         val mDiskon = if (itm.diskonItem > 0) itm.diskonItem else (bom?.diskon ?: 0.0)
 
                         val isItemTutup = itm.itemType == "TUTUP" || itm.namaBarang.contains("Tutup", ignoreCase = true) || itm.namaBarang.contains("Lid", ignoreCase = true)
@@ -316,7 +319,8 @@ class ReportsViewModel(application: Application) : AndroidViewModel(application)
                     invoicesWithDetails = invoicesWithDetails,
                     productMap = products,
                     bomMap = boms,
-                    periode = periodLabel
+                    periode = periodLabel,
+                    biayaNyata = biayaNyata
                 )
             }
             5 -> {

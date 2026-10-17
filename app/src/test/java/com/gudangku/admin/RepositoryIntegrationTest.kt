@@ -10,6 +10,7 @@ import com.gudangku.admin.data.repository.urutanTerbesar
 import com.gudangku.admin.data.repository.Akun
 import com.gudangku.admin.data.repository.jurnalDua
 import com.gudangku.admin.data.repository.rencanaPosting
+import com.gudangku.admin.data.repository.gabungTutupKeCup
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -476,6 +477,24 @@ class RepositoryIntegrationTest {
         // cup 1.000 x Rp 100 + tutup 1.000 x Rp 50
         assertEquals(150_000.0, saldoJurnal()[Akun.HPP] ?: 0.0, 0.01)
         assertEquals(150_000.0, repo.labaPesanan("I1")!!.hppBarang, 0.01)
+    }
+
+    @Test
+    fun masterListRowsUseRealCostsFromOrderJournals() = runBlocking {
+        val cup = item("I1", 1000).copy(pairedKodeBarang = "LID-BENING")
+        val lid = item("I1", 1000, kode = "LID-BENING").copy(itemType = "TUTUP", hargaSatuan = 150.0, subtotal = 150_000.0)
+        repo.createInvoiceAtomic(invoice("I1", total = 1_150_000.0), listOf(cup, lid))
+        repo.catatOngkirPesanan("I1", 50_000.0, "Kas Tunai")
+        repo.postingJurnal("2026-10-06")
+
+        val baris = gabungTutupKeCup(db.invoiceItemDao().getItemsForInvoice("I1"))
+        assertEquals(1, baris.size) // tutup digabung ke baris cup
+        assertEquals(1150.0, baris.single().hargaSatuan, 0.01)
+        val b = repo.biayaNyataPerBaris(listOf("I1"))[cup.id]!!
+        assertEquals(100.0, b.cup!!, 0.01)
+        assertEquals(50.0, b.tutup!!, 0.01)
+        assertEquals(50.0, b.ongkir!!, 0.01) // 50.000 / 1.000 pcs dari jurnal bertanda pesanan
+        assertEquals(null, b.sablon) // belum ada jasa sablon -> laporan pakai estimasi
     }
 
     @Test

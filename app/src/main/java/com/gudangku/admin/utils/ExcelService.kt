@@ -1328,7 +1328,8 @@ object ExcelService {
         invoicesWithDetails: List<InvoiceWithDetails>,
         productMap: Map<String, ProductEntity>,
         bomMap: Map<String, ProductBomEntity>,
-        periode: String
+        periode: String,
+        biayaNyata: Map<String, com.gudangku.admin.data.repository.BiayaPerPcs> = emptyMap()
     ): File {
         val workbook = XSSFWorkbook()
 
@@ -1504,11 +1505,11 @@ object ExcelService {
                 val prodTutup = itm.pairedKodeBarang?.let { productMap[it] }
                     ?: invDet.items.find { (it.itemType == "TUTUP" || it.namaBarang.contains("Tutup", ignoreCase = true) || it.namaBarang.contains("Lid", ignoreCase = true)) && it.id != itm.id }?.let { productMap[it.kodeBarang] }
 
-                val mCup = if (itm.modalCup > 0) itm.modalCup else (bom?.modalCup ?: (prod?.hargaBeli ?: 0.0))
-                val mTutup = if (itm.modalTutup > 0) itm.modalTutup else (bom?.modalTutup ?: (prodTutup?.hargaBeli ?: 0.0))
-                val mSablon = if (itm.modalSablon > 0) itm.modalSablon else (bom?.modalSablon ?: 0.0)
-                val mMarketing = if (itm.feeMarketing > 0) itm.feeMarketing else (bom?.feeMarketing ?: 0.0)
-                val mOngkir = if (itm.ongkirKirim > 0) itm.ongkirKirim else (bom?.ongkirEst ?: 0.0)
+                val mCup = biayaNyata[itm.id]?.cup ?: (if (itm.modalCup > 0) itm.modalCup else (bom?.modalCup ?: (prod?.hargaBeli ?: 0.0)))
+                val mTutup = biayaNyata[itm.id]?.tutup ?: (if (itm.modalTutup > 0) itm.modalTutup else (bom?.modalTutup ?: (prodTutup?.hargaBeli ?: 0.0)))
+                val mSablon = biayaNyata[itm.id]?.sablon ?: (if (itm.modalSablon > 0) itm.modalSablon else (bom?.modalSablon ?: 0.0))
+                val mMarketing = biayaNyata[itm.id]?.marketing ?: (if (itm.feeMarketing > 0) itm.feeMarketing else (bom?.feeMarketing ?: 0.0))
+                val mOngkir = biayaNyata[itm.id]?.ongkir ?: (if (itm.ongkirKirim > 0) itm.ongkirKirim else (bom?.ongkirEst ?: 0.0))
                 val mDiskon = if (itm.diskonItem > 0) itm.diskonItem else (bom?.diskon ?: 0.0)
                 val hppPcs = if (itm.totalModalPerPcs > 0) itm.totalModalPerPcs else maxOf(0.0, mCup + mTutup + mSablon + mMarketing + mOngkir - mDiskon)
 
@@ -1611,11 +1612,11 @@ object ExcelService {
                     val prodTutup = itm.pairedKodeBarang?.let { productMap[it] }
                         ?: invDet.items.find { (it.itemType == "TUTUP" || it.namaBarang.contains("Tutup", ignoreCase = true) || it.namaBarang.contains("Lid", ignoreCase = true)) && it.id != itm.id }?.let { productMap[it.kodeBarang] }
 
-                    val mCup = if (itm.modalCup > 0) itm.modalCup else (bom?.modalCup ?: (prod?.hargaBeli ?: 0.0))
-                    val mTutup = if (itm.modalTutup > 0) itm.modalTutup else (bom?.modalTutup ?: (prodTutup?.hargaBeli ?: 0.0))
-                    val mSablon = if (itm.modalSablon > 0) itm.modalSablon else (bom?.modalSablon ?: 0.0)
-                    val mMarketing = if (itm.feeMarketing > 0) itm.feeMarketing else (bom?.feeMarketing ?: 0.0)
-                    val mOngkir = if (itm.ongkirKirim > 0) itm.ongkirKirim else (bom?.ongkirEst ?: 0.0)
+                    val mCup = biayaNyata[itm.id]?.cup ?: (if (itm.modalCup > 0) itm.modalCup else (bom?.modalCup ?: (prod?.hargaBeli ?: 0.0)))
+                    val mTutup = biayaNyata[itm.id]?.tutup ?: (if (itm.modalTutup > 0) itm.modalTutup else (bom?.modalTutup ?: (prodTutup?.hargaBeli ?: 0.0)))
+                    val mSablon = biayaNyata[itm.id]?.sablon ?: (if (itm.modalSablon > 0) itm.modalSablon else (bom?.modalSablon ?: 0.0))
+                    val mMarketing = biayaNyata[itm.id]?.marketing ?: (if (itm.feeMarketing > 0) itm.feeMarketing else (bom?.feeMarketing ?: 0.0))
+                    val mOngkir = biayaNyata[itm.id]?.ongkir ?: (if (itm.ongkirKirim > 0) itm.ongkirKirim else (bom?.ongkirEst ?: 0.0))
                     val mDiskon = if (itm.diskonItem > 0) itm.diskonItem else (bom?.diskon ?: 0.0)
                     val hppPcs = if (itm.totalModalPerPcs > 0) itm.totalModalPerPcs else maxOf(0.0, mCup + mTutup + mSablon + mMarketing + mOngkir - mDiskon)
 
@@ -1809,11 +1810,11 @@ object ExcelService {
                     if (w != null) "Sablon ($w)" else (itm.printSablon ?: "Sablon 1 Warna")
                 }
 
-                val mCup = if (itm.modalCup > 0) itm.modalCup else (bom?.modalCup ?: (prod?.hargaBeli ?: 0.0))
-                val mTutup = if (itm.modalTutup > 0) itm.modalTutup else (bom?.modalTutup ?: (prodTutup?.hargaBeli ?: 0.0))
-                val mSablon = if (itm.modalSablon > 0) itm.modalSablon else (bom?.modalSablon ?: 0.0)
-                val mMarketing = if (itm.feeMarketing > 0) itm.feeMarketing else (bom?.feeMarketing ?: 0.0)
-                val mOngkir = if (itm.ongkirKirim > 0) itm.ongkirKirim else (bom?.ongkirEst ?: 0.0)
+                val mCup = biayaNyata[itm.id]?.cup ?: (if (itm.modalCup > 0) itm.modalCup else (bom?.modalCup ?: (prod?.hargaBeli ?: 0.0)))
+                val mTutup = biayaNyata[itm.id]?.tutup ?: (if (itm.modalTutup > 0) itm.modalTutup else (bom?.modalTutup ?: (prodTutup?.hargaBeli ?: 0.0)))
+                val mSablon = biayaNyata[itm.id]?.sablon ?: (if (itm.modalSablon > 0) itm.modalSablon else (bom?.modalSablon ?: 0.0))
+                val mMarketing = biayaNyata[itm.id]?.marketing ?: (if (itm.feeMarketing > 0) itm.feeMarketing else (bom?.feeMarketing ?: 0.0))
+                val mOngkir = biayaNyata[itm.id]?.ongkir ?: (if (itm.ongkirKirim > 0) itm.ongkirKirim else (bom?.ongkirEst ?: 0.0))
                 val mDiskon = if (itm.diskonItem > 0) itm.diskonItem else (bom?.diskon ?: 0.0)
 
                 val hppPcs = if (itm.totalModalPerPcs > 0) itm.totalModalPerPcs else maxOf(0.0, mCup + mTutup + mSablon + mMarketing + mOngkir - mDiskon)
@@ -1932,11 +1933,11 @@ object ExcelService {
                 val prodTutup = itm.pairedKodeBarang?.let { productMap[it] }
                     ?: invDet.items.find { (it.itemType == "TUTUP" || it.namaBarang.contains("Tutup", ignoreCase = true) || it.namaBarang.contains("Lid", ignoreCase = true)) && it.id != itm.id }?.let { productMap[it.kodeBarang] }
 
-                val mCup = if (itm.modalCup > 0) itm.modalCup else (bom?.modalCup ?: (prod?.hargaBeli ?: 0.0))
-                val mTutup = if (itm.modalTutup > 0) itm.modalTutup else (bom?.modalTutup ?: (prodTutup?.hargaBeli ?: 0.0))
-                val mSablon = if (itm.modalSablon > 0) itm.modalSablon else (bom?.modalSablon ?: 0.0)
-                val mMarketing = if (itm.feeMarketing > 0) itm.feeMarketing else (bom?.feeMarketing ?: 0.0)
-                val mOngkir = if (itm.ongkirKirim > 0) itm.ongkirKirim else (bom?.ongkirEst ?: 0.0)
+                val mCup = biayaNyata[itm.id]?.cup ?: (if (itm.modalCup > 0) itm.modalCup else (bom?.modalCup ?: (prod?.hargaBeli ?: 0.0)))
+                val mTutup = biayaNyata[itm.id]?.tutup ?: (if (itm.modalTutup > 0) itm.modalTutup else (bom?.modalTutup ?: (prodTutup?.hargaBeli ?: 0.0)))
+                val mSablon = biayaNyata[itm.id]?.sablon ?: (if (itm.modalSablon > 0) itm.modalSablon else (bom?.modalSablon ?: 0.0))
+                val mMarketing = biayaNyata[itm.id]?.marketing ?: (if (itm.feeMarketing > 0) itm.feeMarketing else (bom?.feeMarketing ?: 0.0))
+                val mOngkir = biayaNyata[itm.id]?.ongkir ?: (if (itm.ongkirKirim > 0) itm.ongkirKirim else (bom?.ongkirEst ?: 0.0))
                 val mDiskon = if (itm.diskonItem > 0) itm.diskonItem else (bom?.diskon ?: 0.0)
                 val hppPcs = if (itm.totalModalPerPcs > 0) itm.totalModalPerPcs else maxOf(0.0, mCup + mTutup + mSablon + mMarketing + mOngkir - mDiskon)
 

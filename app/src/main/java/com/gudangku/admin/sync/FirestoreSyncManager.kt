@@ -525,7 +525,8 @@ object FirestoreSyncManager {
                                     jurnalId = id,
                                     akun = m["akun"] as? String ?: "",
                                     debit = (m["debit"] as? Number)?.toDouble() ?: 0.0,
-                                    kredit = (m["kredit"] as? Number)?.toDouble() ?: 0.0
+                                    kredit = (m["kredit"] as? Number)?.toDouble() ?: 0.0,
+                                    pesanan = m["pesanan"] as? String
                                 )
                             }
                             database.jurnalDao().insertBaris(baris)
@@ -968,7 +969,7 @@ object FirestoreSyncManager {
                     "dibalikDari" to jurnal.dibalikDari,
                     "sidikJari" to jurnal.sidikJari,
                     "createdAt" to jurnal.createdAt,
-                    "baris" to baris.map { mapOf("akun" to it.akun, "debit" to it.debit, "kredit" to it.kredit) }
+                    "baris" to baris.map { mapOf("akun" to it.akun, "debit" to it.debit, "kredit" to it.kredit, "pesanan" to it.pesanan) }
                 )
             ).await()
         } catch (e: Exception) {

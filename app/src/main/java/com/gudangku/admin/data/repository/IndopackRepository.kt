@@ -2106,14 +2106,56 @@ class IndopackRepository(private val db: AppDatabase) {
         val itemsPerInvoice = invoiceItemDao.getAllItems().groupBy { it.invoiceId }
         val hpPerId = hutangPiutangDao.getAllHutangPiutangFlow().first().associateBy { it.id }
         val mutasi = stockMovementDao.getAllMovements()
-        val tutupBundling = mutasi.filter { it.invoiceId != null && it.referensi.contains(REF_TUTUP_BUNDLING) }
-            .groupBy { it.invoiceId!! }.mapValues { e -> e.value.sumOf { it.qty * it.hargaSatuan } }
-        return invoiceDao.getAllInvoices().flatMap { inv ->
+        val tutupBundling = biayaTutupBundling(mutasi)
+        val invoices = invoiceDao.getAllInvoices()
+
+        // Analitik per pesanan (analytic account Odoo): setiap jurnal biaya ditandai id invoice-nya
+        val invoicePerNomor = invoices.associate { it.nomorInvoice to it.id }
+        val tasks = productionTaskDao.getAllTasksFlow().first()
+        // shortcut: satu task dianggap milik satu invoice (yang pertama); task gabungan beberapa invoice belum dibagi
+        val invoicePerTask = tasks.associate { t -> t.id to productionTaskDao.getInvoicesForTask(t.id).firstOrNull() }
+        val invoicePerNomorTask = tasks.associate { t -> t.nomorTask to invoicePerTask[t.id] }
+        val invoicePerRetur = returBarangDao.getAllReturFlow().first().associate { it.id to it.invoiceIdAsal }
+        val invoicePerPayment = paymentDao.getAllPayments().associate { it.id to it.invoiceId }
+        fun pesananHp(hp: HutangPiutangEntity): String? = when {
+            hp.id.startsWith("HTG-SABLON-") -> invoicePerTask[hp.id.removePrefix("HTG-SABLON-")]
+            hp.id.startsWith("HTG-FEE-") -> hp.id.removePrefix("HTG-FEE-")
+            hp.id.startsWith("HTG-REFUND-") -> hp.id.removePrefix("HTG-REFUND-")
+            hp.id.startsWith("HTG-RETUR-") -> invoicePerRetur[hp.id.removePrefix("HTG-RETUR-")]
+            hp.id.startsWith("PTG-FEE-") -> invoicePerRetur[hp.id.removePrefix("PTG-FEE-")]
+            hp.id.startsWith("HTG-LEBIH-") -> invoicePerPayment[hp.id.removePrefix("HTG-LEBIH-")]
+            else -> null
+        }
+        fun pesananMutasi(m: StockMovementEntity): String? = m.invoiceId
+            ?: m.referensi.takeIf { it.startsWith("Reject Produksi ") }?.let { invoicePerNomorTask[it.removePrefix("Reject Produksi ")] }
+
+        return invoices.flatMap { inv ->
             jurnalInvoice(inv, itemsPerInvoice[inv.id].orEmpty(), tutupBundling[inv.id] ?: 0.0) { hargaBeli[it] ?: 0.0 }
         } +
-            cashflowTransactionDao.getAllTransactionsFlow().first().mapNotNull { tx -> jurnalKas(tx, tx.hutangPiutangId?.let { hpPerId[it] }) } +
-            hpPerId.values.mapNotNull { jurnalHutangPiutang(it) } +
-            mutasi.mapNotNull { jurnalMutasiStok(it) }
+            cashflowTransactionDao.getAllTransactionsFlow().first().mapNotNull { tx ->
+                val hp = tx.hutangPiutangId?.let { hpPerId[it] }
+                jurnalKas(tx, hp, tx.invoiceId ?: tx.referensiTransaksi?.let { invoicePerNomor[it] } ?: hp?.let { pesananHp(it) })
+            } +
+            hpPerId.values.mapNotNull { jurnalHutangPiutang(it, pesananHp(it)) } +
+            mutasi.mapNotNull { jurnalMutasiStok(it, pesananMutasi(it)) }
+    }
+
+    private fun biayaTutupBundling(mutasi: List<StockMovementEntity>): Map<String, Double> =
+        mutasi.filter { it.invoiceId != null && it.referensi.contains(REF_TUTUP_BUNDLING) }
+            .groupBy { it.invoiceId!! }.mapValues { e -> e.value.sumOf { it.qty * it.hargaSatuan } }
+
+    /**
+     * Biaya nyata per baris cup untuk Master List (cara Odoo: modal FIFO + jurnal analitik per pesanan).
+     * Kunci = id baris cup. Komponen yang belum terjadi bernilai null (laporan memakai estimasi BOM).
+     */
+    suspend fun biayaNyataPerBaris(invoiceIds: Collection<String>): Map<String, BiayaPerPcs> = withContext(Dispatchers.IO) {
+        val jurnalPesanan = jurnalDao.getAllBaris().filter { it.pesanan in invoiceIds }
+            .groupBy { it.pesanan!! }
+            .mapValues { e -> e.value.groupBy { it.akun }.mapValues { a -> a.value.sumOf { it.debit - it.kredit } } }
+        val tutupBundling = biayaTutupBundling(stockMovementDao.getAllMovements())
+        invoiceIds.flatMap { id ->
+            biayaPerBaris(invoiceItemDao.getItemsForInvoice(id), jurnalPesanan[id].orEmpty(), tutupBundling[id] ?: 0.0).entries
+        }.associate { it.key to it.value }
     }
 
     /**

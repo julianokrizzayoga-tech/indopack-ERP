@@ -631,5 +631,6 @@ data class JurnalBarisEntity(
     val jurnalId: String,
     val akun: String,
     val debit: Double,
-    val kredit: Double
+    val kredit: Double,
+    val pesanan: String? = null // id invoice (analitik per pesanan)
 )

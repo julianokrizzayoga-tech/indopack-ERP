@@ -94,6 +94,12 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate29To30AddsOrderTagToJournalLines() {
+        helper.createDatabase("mig30.db", 29).close()
+        helper.runMigrationsAndValidate("mig30.db", 30, true, AppDatabase.MIGRATION_29_30)
+    }
+
+    @Test
     fun migrate28To29AddsJournalTables() {
         helper.createDatabase("mig29.db", 28).close()
         helper.runMigrationsAndValidate("mig29.db", 29, true, AppDatabase.MIGRATION_28_29)
