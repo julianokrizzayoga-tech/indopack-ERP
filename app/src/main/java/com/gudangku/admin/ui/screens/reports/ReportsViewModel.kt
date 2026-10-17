@@ -23,6 +23,12 @@ class ReportsViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun tanggalTutupBuku(): String? = repository.tanggalTutupBuku()
 
+    /** Laba rugi, neraca & cek konsistensi dari jurnal untuk bulan berjalan. */
+    suspend fun laporanBulanIni(): com.gudangku.admin.data.repository.LaporanJurnal? {
+        val hariIni = java.time.LocalDate.now()
+        return repository.laporanJurnal(hariIni.withDayOfMonth(1).toString(), hariIni.toString())
+    }
+
     suspend fun tutupBuku(sampai: String) {
         require(com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) { "Hanya Owner yang boleh tutup buku" }
         repository.tutupBuku(sampai)

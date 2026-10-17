@@ -135,6 +135,53 @@ fun ExportReportsScreen(
                             }
                         }
                     }
+                    var laporan by remember { mutableStateOf<com.gudangku.admin.data.repository.LaporanJurnal?>(null) }
+                    LaunchedEffect(terkunci) { laporan = viewModel.laporanBulanIni() }
+                    laporan?.let { lj ->
+                        val l = lj.laporan
+                        val rp = { v: Double -> com.gudangku.admin.utils.Formatters.formatRupiah(v) }
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = cardBg),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("LAPORAN KEUANGAN BULAN INI (DARI JURNAL)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textSecondary)
+                                listOf(
+                                    "Pendapatan" to l.pendapatan,
+                                    "Beban (HPP, sablon, ongkir, fee, biaya)" to -l.beban,
+                                    "Total aset" to l.aset,
+                                    "Kewajiban" to l.kewajiban,
+                                    "Modal + laba ditahan" to l.ekuitas + l.labaDitahan
+                                ).forEach { (label, nilai) ->
+                                    Row {
+                                        Text(label, fontSize = 12.sp, color = textSecondary, modifier = Modifier.weight(1f))
+                                        Text(rp(nilai), fontSize = 12.sp, color = textPrimary)
+                                    }
+                                }
+                                HorizontalDivider(color = borderCol)
+                                Row {
+                                    Text("Laba bersih", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = textPrimary, modifier = Modifier.weight(1f))
+                                    Text(rp(l.labaPeriode), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (l.labaPeriode < 0) ApexRed else Color(0xFF059669))
+                                }
+                                HorizontalDivider(color = borderCol)
+                                Text("CEK KONSISTENSI", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textSecondary)
+                                lj.cek.forEach { c ->
+                                    Row {
+                                        Text(c.nama, fontSize = 12.sp, color = textSecondary, modifier = Modifier.weight(1f))
+                                        Text(
+                                            if (c.cocok) "Cocok" else "Periksa (${rp(c.selisih)})",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (c.cocok) Color(0xFF059669) else ApexRed
+                                        )
+                                    }
+                                }
+                                Text("Rincian lengkap (neraca saldo, jurnal umum, buku besar) ada di ekspor Buku Kas.", fontSize = 11.sp, color = textSecondary)
+                            }
+                        }
+                    }
                     if (konfirmasi) {
                         AlertDialog(
                             onDismissRequest = { konfirmasi = false },
