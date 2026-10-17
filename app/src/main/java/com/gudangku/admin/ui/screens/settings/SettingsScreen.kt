@@ -465,6 +465,31 @@ fun SettingsScreen(
                 onClick = { showColorDialog = true }
             )
 
+            // Backup database: otomatis tiap minggu, atau manual lalu dibagikan ke Drive / WA
+            run {
+                val backupScope = rememberCoroutineScope()
+                var backupTerakhir by remember { mutableStateOf(com.gudangku.admin.utils.BackupData.terakhir(context)?.name) }
+                SettingsNavigationCard(
+                    icon = Icons.Default.Backup,
+                    title = "Backup Data",
+                    subtitle = backupTerakhir?.let { "Terakhir: $it (otomatis tiap minggu)" } ?: "Otomatis tiap minggu; ketuk untuk backup & simpan ke Drive",
+                    trailingText = "Backup",
+                    cardBg = cardBg,
+                    borderCol = borderCol,
+                    onClick = {
+                        backupScope.launch {
+                            try {
+                                val file = com.gudangku.admin.utils.BackupData.buat(context)
+                                backupTerakhir = file.name
+                                context.startActivity(com.gudangku.admin.utils.BackupData.intentBagikan(context, file))
+                            } catch (e: Exception) {
+                                android.widget.Toast.makeText(context, "Backup gagal: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                )
+            }
+
             SettingsNavigationCard(
                 icon = Icons.Default.LocalShipping,
                 title = "Pengaturan Supplier",

@@ -18,6 +18,7 @@ class GudangKuApp : Application() {
         super.onCreate()
         instance = this
         com.gudangku.admin.utils.IndopackAlertWorker.setupPeriodicWork(this)
+        com.gudangku.admin.utils.BackupData.jadwalkan(this)
         
         // Preload modul Barcode Scanner Play Services agar siap dipakai seketika
         try {
