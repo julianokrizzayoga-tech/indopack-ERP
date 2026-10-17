@@ -565,6 +565,14 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun finishingTaskStoresQcResult() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        val taskId = db.productionTaskDao().getTasksForInvoice("I1").single()
+        repo.updateProductionTaskStatus(taskId, "Selesai", hasilQc = "QC lulus (4/4)")
+        assertTrue(db.productionTaskDao().getTaskById(taskId)!!.catatan!!.endsWith("QC lulus (4/4)"))
+    }
+
+    @Test
     fun countSessionAdjustsOnlyChangedProducts() = runBlocking {
         assertEquals(1, repo.terapkanSesiOpname(mapOf("CUP" to 4900, "LID-BENING" to 5000), "Sesi opname"))
         assertEquals(4900, stock("CUP"))

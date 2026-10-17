@@ -1068,9 +1068,9 @@ fun ProductionScheduleScreen(
         CompleteTaskPhotoDialog(
             task = taskToCompleteWithPhoto!!,
             onDismiss = { taskToCompleteWithPhoto = null },
-            onConfirm = { photoUrl, qtyReject ->
+            onConfirm = { photoUrl, qtyReject, hasilQc ->
                 val currentTask = taskToCompleteWithPhoto!!
-                viewModel.updateTaskStatus(currentTask.id, "Selesai", null, photoUrl, qtyReject)
+                viewModel.updateTaskStatus(currentTask.id, "Selesai", null, photoUrl, qtyReject, hasilQc)
                 com.gudangku.admin.utils.IndopackAlertWorker.notifyTaskCompleted(context, currentTask.namaBarang, currentTask.qtyTarget)
                 Toast.makeText(context, "Task selesai & bukti terverifikasi!", Toast.LENGTH_SHORT).show()
                 taskToCompleteWithPhoto = null
@@ -2012,8 +2012,13 @@ fun ProductionTaskCard(
 fun CompleteTaskPhotoDialog(
     task: ProductionTaskEntity,
     onDismiss: () -> Unit,
-    onConfirm: (photoPath: String?, qtyReject: Int) -> Unit
+    onConfirm: (photoPath: String?, qtyReject: Int, hasilQc: String) -> Unit
 ) {
+    // Quality check sablon (Odoo Quality): semua poin harus dicentang sebelum task bisa diselesaikan
+    val poinQc = listOf("Warna sesuai pesanan", "Posisi & ukuran logo sesuai desain", "Cetakan tidak luntur / belang", "Jumlah sesuai target")
+    val qcCentang = remember { mutableStateListOf<String>() }
+    val qcLulus = qcCentang.size == poinQc.size
+    val hasilQc = "QC lulus (${poinQc.size}/${poinQc.size})"
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
@@ -2252,6 +2257,23 @@ fun CompleteTaskPhotoDialog(
                     }
                 }
 
+                Text("Cek kualitas (wajib)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                poinQc.forEach { poin ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 40.dp)
+                            .clickable { if (poin in qcCentang) qcCentang.remove(poin) else qcCentang.add(poin) }
+                    ) {
+                        Checkbox(checked = poin in qcCentang, onCheckedChange = { if (it) qcCentang.add(poin) else qcCentang.remove(poin) })
+                        Text(poin, fontSize = 12.sp)
+                    }
+                }
+                if (!qcLulus) {
+                    Text("Cup yang gagal QC dicatat di kolom reject, lalu cetak ulang sampai semua poin lulus.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
                 // Cup salah cetak: cup polos tambahan terpakai untuk cetak ulang -> stok dipotong & dicatat kerugian
                 OutlinedTextField(
                     value = rejectStr,
@@ -2293,13 +2315,13 @@ fun CompleteTaskPhotoDialog(
                                         "proof_${task.id.takeLast(6)}"
                                     )
                                     isUploading = false
-                                    onConfirm(uploadedPath, qtyReject)
+                                    onConfirm(uploadedPath, qtyReject, hasilQc)
                                 }
                             } else {
-                                onConfirm(null, qtyReject)
+                                onConfirm(null, qtyReject, hasilQc)
                             }
                         },
-                        enabled = !isUploading,
+                        enabled = !isUploading && qcLulus,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier

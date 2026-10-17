@@ -2528,12 +2528,15 @@ class IndopackRepository(private val db: AppDatabase) {
         status: String,
         alasanKendala: String? = null,
         buktiFotoSelesai: String? = null,
-        qtyReject: Int = 0
+        qtyReject: Int = 0,
+        hasilQc: String? = null
     ) = withContext(Dispatchers.IO) {
         val task = productionTaskDao.getTaskById(taskId) ?: return@withContext
-        val catatReject = qtyReject > 0 && status.equals("Selesai", ignoreCase = true) && !task.status.equals("Selesai", ignoreCase = true)
+        val baruSelesai = status.equals("Selesai", ignoreCase = true) && !task.status.equals("Selesai", ignoreCase = true)
+        val catatReject = qtyReject > 0 && baruSelesai
+        val tambahan = if (baruSelesai) listOfNotNull(if (catatReject) "Reject $qtyReject pcs" else null, hasilQc) else emptyList()
         val updated = task.copy(
-            catatan = if (catatReject) listOfNotNull(task.catatan, "Reject $qtyReject pcs").joinToString(" • ") else task.catatan,
+            catatan = if (tambahan.isEmpty()) task.catatan else (listOfNotNull(task.catatan) + tambahan).joinToString(" • "),
             status = status,
             alasanKendala = if (status.equals("Terkendala", ignoreCase = true)) (alasanKendala ?: task.alasanKendala) else null,
             mulaiTimestamp = if (status.equals("Proses", ignoreCase = true)) (task.mulaiTimestamp ?: System.currentTimeMillis()) else task.mulaiTimestamp,
