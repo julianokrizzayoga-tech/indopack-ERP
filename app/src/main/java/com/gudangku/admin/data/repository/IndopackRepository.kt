@@ -150,6 +150,9 @@ fun dihitungDiLaba(kategori: String) = kategori != KATEGORI_TRANSFER_INTERNAL &&
 /** Kategori kas keluar untuk ongkir kirim per pesanan (ditautkan lewat nomor invoice). */
 const val KATEGORI_ONGKIR_KIRIM = "Ongkir Pengiriman"
 
+/** Penanda mutasi stok tutup yang menempel di baris cup (bundling); nilainya masuk HPP pesanan. */
+const val REF_TUTUP_BUNDLING = "(Bundling Tutup)"
+
 /** Utang ke customer yang bisa dipotong ke pesanan berikutnya: kredit retur, kelebihan bayar, DP pesanan yang ditolak. */
 val PREFIX_KREDIT_CUSTOMER = listOf("HTG-RETUR-", "HTG-LEBIH-", "HTG-REFUND-")
 
@@ -1269,7 +1272,7 @@ class IndopackRepository(private val db: AppDatabase) {
                     kodeBarang = lidProduct.kodeBarang,
                     tipe = "KELUAR",
                     qty = it.qtyTutup,
-                    referensi = "Invoice ${invoice.nomorInvoice} (Bundling Tutup)",
+                    referensi = "Invoice ${invoice.nomorInvoice} $REF_TUTUP_BUNDLING",
                     saldoSetelah = newLidStock,
                     catatan = if (newLidStock < 0) "MINUS! Pemotongan Bundling Tutup $lidColor (${it.qtyTutup} pcs) untuk ${it.namaBarang}" else "Penjualan Bundling Tutup (${it.qtyTutup} pcs)",
                     invoiceId = invoice.id,
@@ -2074,6 +2077,7 @@ class IndopackRepository(private val db: AppDatabase) {
                     ?: productDao.getProductByKode(it.kodeBarang)?.hargaBeli ?: 0.0
                 hpp += it.qty * perPcs
             }
+            hpp += stockMovementDao.getMovementsByInvoice(invoiceId).filter { it.referensi.contains(REF_TUTUP_BUNDLING) }.sumOf { it.qty * it.hargaSatuan }
         }
         val taskIds = productionTaskDao.getTasksForInvoice(invoiceId)
         var sablon = 0.0
@@ -2101,10 +2105,15 @@ class IndopackRepository(private val db: AppDatabase) {
         val hargaBeli = productDao.getAllProducts().associate { it.kodeBarang to it.hargaBeli }
         val itemsPerInvoice = invoiceItemDao.getAllItems().groupBy { it.invoiceId }
         val hpPerId = hutangPiutangDao.getAllHutangPiutangFlow().first().associateBy { it.id }
-        return invoiceDao.getAllInvoices().flatMap { inv -> jurnalInvoice(inv, itemsPerInvoice[inv.id].orEmpty()) { hargaBeli[it] ?: 0.0 } } +
+        val mutasi = stockMovementDao.getAllMovements()
+        val tutupBundling = mutasi.filter { it.invoiceId != null && it.referensi.contains(REF_TUTUP_BUNDLING) }
+            .groupBy { it.invoiceId!! }.mapValues { e -> e.value.sumOf { it.qty * it.hargaSatuan } }
+        return invoiceDao.getAllInvoices().flatMap { inv ->
+            jurnalInvoice(inv, itemsPerInvoice[inv.id].orEmpty(), tutupBundling[inv.id] ?: 0.0) { hargaBeli[it] ?: 0.0 }
+        } +
             cashflowTransactionDao.getAllTransactionsFlow().first().mapNotNull { tx -> jurnalKas(tx, tx.hutangPiutangId?.let { hpPerId[it] }) } +
             hpPerId.values.mapNotNull { jurnalHutangPiutang(it) } +
-            stockMovementDao.getAllMovements().mapNotNull { jurnalMutasiStok(it) }
+            mutasi.mapNotNull { jurnalMutasiStok(it) }
     }
 
     /**

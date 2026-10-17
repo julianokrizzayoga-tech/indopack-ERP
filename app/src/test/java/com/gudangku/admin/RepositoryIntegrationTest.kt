@@ -470,6 +470,15 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun bundledLidCostIsPartOfCostOfGoods() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000, warnaTutup = "BENING", qtyTutup = 1000)))
+        repo.postingJurnal("2026-10-06")
+        // cup 1.000 x Rp 100 + tutup 1.000 x Rp 50
+        assertEquals(150_000.0, saldoJurnal()[Akun.HPP] ?: 0.0, 0.01)
+        assertEquals(150_000.0, repo.labaPesanan("I1")!!.hppBarang, 0.01)
+    }
+
+    @Test
     fun cancelledOrderIsReversedNotDeleted() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.postingJurnal("2026-10-06")

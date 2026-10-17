@@ -93,10 +93,10 @@ fun normalTanggal(s: String): String {
 private val STATUS_BELUM_SAH = setOf("Menunggu Persetujuan", "Ditolak", "PENDING", "REJECTED", "Draft")
 
 /** Invoice sah: piutang & penjualan, lalu HPP barang (modal FIFO; sablon, fee & ongkir punya jurnal sendiri). */
-fun jurnalInvoice(inv: InvoiceEntity, items: List<InvoiceItemEntity>, hargaBeli: (String) -> Double): List<RencanaJurnal> {
+fun jurnalInvoice(inv: InvoiceEntity, items: List<InvoiceItemEntity>, biayaTutupBundling: Double = 0.0, hargaBeli: (String) -> Double): List<RencanaJurnal> {
     if (inv.statusApproval != "Disetujui" || inv.statusPesanan.equals("Batal", ignoreCase = true)) return emptyList()
-    // shortcut: tutup bundling lama (qtyTutup di baris cup) tidak dihitung HPP-nya; tutup sekarang baris sendiri
-    val hpp = items.sumOf { it.qty * (it.hppFifoPerPcs.takeIf { h -> h > 0.0 } ?: it.modalCup.takeIf { m -> m > 0.0 } ?: hargaBeli(it.kodeBarang)) }
+    // [biayaTutupBundling]: tutup yang menempel di baris cup (qtyTutup), nilainya dari mutasi stok tutup invoice ini
+    val hpp = biayaTutupBundling + items.sumOf { it.qty * (it.hppFifoPerPcs.takeIf { h -> h > 0.0 } ?: it.modalCup.takeIf { m -> m > 0.0 } ?: hargaBeli(it.kodeBarang)) }
     return listOfNotNull(
         jurnalDua("INV-${inv.id}", inv.tanggal, inv.nomorInvoice, "Penjualan ${inv.nomorInvoice}", Akun.PIUTANG_USAHA, Akun.PENJUALAN, inv.totalAkhir),
         jurnalDua("HPP-${inv.id}", inv.tanggal, inv.nomorInvoice, "HPP ${inv.nomorInvoice}", Akun.HPP, Akun.PERSEDIAAN, hpp)
