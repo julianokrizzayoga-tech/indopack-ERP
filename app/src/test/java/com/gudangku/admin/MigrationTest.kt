@@ -94,6 +94,12 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate30To31AddsMaxStock() {
+        helper.createDatabase("mig31.db", 30).close()
+        helper.runMigrationsAndValidate("mig31.db", 31, true, AppDatabase.MIGRATION_30_31)
+    }
+
+    @Test
     fun migrate29To30AddsOrderTagToJournalLines() {
         helper.createDatabase("mig30.db", 29).close()
         helper.runMigrationsAndValidate("mig30.db", 30, true, AppDatabase.MIGRATION_29_30)

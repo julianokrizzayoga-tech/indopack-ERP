@@ -537,6 +537,18 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
         return repository.getPOItems(poId)
     }
 
+    suspend fun saranRestock(): List<com.gudangku.admin.data.repository.SaranRestock> = repository.saranRestock()
+
+    fun buatPoDariSaran(saran: List<com.gudangku.admin.data.repository.SaranRestock>, onSelesai: (String) -> Unit, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                onSelesai(repository.buatPoDariSaran(saran.first().supplier ?: "Supplier", saran))
+            } catch (e: Exception) {
+                onError(e.message ?: "Gagal membuat PO")
+            }
+        }
+    }
+
     suspend fun generateNextPONumber(): String {
         return repository.generateNextPONumber()
     }

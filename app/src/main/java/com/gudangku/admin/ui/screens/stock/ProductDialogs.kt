@@ -347,6 +347,8 @@ fun ProductFormDialog(
     var stockStr by remember { mutableStateOf(if (isDuplicate) "0" else (productToEdit?.stockQty?.toString() ?: "")) }
     // kosong = default menurut kategori (cup 1000, tutup tanpa MOQ)
     var moqStr by remember { mutableStateOf(productToEdit?.moq?.toString() ?: "") }
+    var stokMinStr by remember { mutableStateOf(productToEdit?.reorderPoint?.toString() ?: "") }
+    var stokMaksStr by remember { mutableStateOf(productToEdit?.stokMaks?.takeIf { it > 0 }?.toString() ?: "") }
     var kategoriName by remember {
         mutableStateOf(
             productToEdit?.kategori?.let {
@@ -640,6 +642,30 @@ fun ProductFormDialog(
                     colors = stitchTextFieldColors(textPrimary, subCardBg)
                 )
 
+                // ── Aturan restock min/max (Odoo): stok + PO berjalan <= minimal -> saran order sampai maksimal ──
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = stokMinStr,
+                        onValueChange = { stokMinStr = it.filter { c -> c.isDigit() }.take(7) },
+                        label = formFieldLabel("Stok minimal", textPrimary),
+                        supportingText = { Text("Kosong = 1000", fontSize = 11.sp) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = stitchTextFieldStyle(textPrimary),
+                        colors = stitchTextFieldColors(textPrimary, subCardBg)
+                    )
+                    OutlinedTextField(
+                        value = stokMaksStr,
+                        onValueChange = { stokMaksStr = it.filter { c -> c.isDigit() }.take(7) },
+                        label = formFieldLabel("Stok maksimal", textPrimary),
+                        supportingText = { Text("Kosong = 2x minimal", fontSize = 11.sp) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = stitchTextFieldStyle(textPrimary),
+                        colors = stitchTextFieldColors(textPrimary, subCardBg)
+                    )
+                }
+
                 // ── Info Estimasi Harga Beli ──
                 if (productToEdit != null && (productToEdit.isHargaBeliEstimasi || productToEdit.hargaBeli <= 0 || productToEdit.hargaBeli == productToEdit.hargaJual)) {
                     Surface(
@@ -715,6 +741,8 @@ fun ProductFormDialog(
                                 stockQty = stockVal,
                                 kategori = kategoriFinal,
                                 moq = moqStr.toIntOrNull() ?: if (kategoriFinal == "TUTUP") 0 else 1000,
+                                reorderPoint = stokMinStr.toIntOrNull() ?: 1000,
+                                stokMaks = stokMaksStr.toIntOrNull() ?: 0,
                                 isArchived = if (isDuplicate) false else (productToEdit?.isArchived ?: false),
                                 updatedAt = System.currentTimeMillis()
                             )

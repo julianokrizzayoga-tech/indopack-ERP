@@ -446,6 +446,49 @@ fun RestockScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp)
         ) {
+            // Saran restock (aturan min/max Odoo): stok + PO berjalan di bawah minimal
+            item {
+                var saran by remember { mutableStateOf<List<com.gudangku.admin.data.repository.SaranRestock>>(emptyList()) }
+                var muatUlang by remember { mutableStateOf(0) }
+                LaunchedEffect(muatUlang) { saran = viewModel.saranRestock() }
+                if (saran.isNotEmpty()) {
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = stitchCardBg),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, stitchBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("SARAN RESTOCK", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = stitchTextSecondary)
+                            saran.groupBy { it.supplier }.forEach { (supplier, daftar) ->
+                                Text(supplier ?: "Belum ada riwayat supplier", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = stitchTextPrimary)
+                                daftar.forEach { s ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(s.namaBarang, fontSize = 12.sp, color = stitchTextPrimary)
+                                            Text(
+                                                "Stok ${Formatters.formatNumber(s.stok)} + dipesan ${Formatters.formatNumber(s.masukPo)} · min ${Formatters.formatNumber(s.min)} / maks ${Formatters.formatNumber(s.maks)}",
+                                                fontSize = 11.sp,
+                                                color = stitchTextSecondary
+                                            )
+                                        }
+                                        Text("${Formatters.formatNumber(s.qtySaran)} pcs", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = stitchTextPrimary)
+                                    }
+                                }
+                                if (supplier != null) {
+                                    OutlinedButton(onClick = {
+                                        viewModel.buatPoDariSaran(daftar, onSelesai = { nomor ->
+                                            Toast.makeText(context, "PO $nomor dibuat untuk $supplier", Toast.LENGTH_SHORT).show()
+                                            muatUlang++
+                                        }, onError = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() })
+                                    }) { Text("Buat PO ke $supplier") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Banner Purchase Order (PO) Integration
             item {
                 Card(

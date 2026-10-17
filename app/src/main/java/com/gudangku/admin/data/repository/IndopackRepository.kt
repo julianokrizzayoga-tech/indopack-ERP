@@ -110,6 +110,31 @@ data class LaporanJurnal(
 /** Satu baris "Perlu Tindakan" di Beranda. [rute] = tujuan navigasi saat diketuk. */
 data class Tindakan(val judul: String, val keterangan: String, val jumlah: Int, val rute: String)
 
+/** Saran order ke supplier (aturan min/max Odoo). [kodeBeli] = SKU supplier termurah untuk barang sejenis. */
+data class SaranRestock(
+    val kodeBarang: String,
+    val namaBarang: String,
+    val stok: Int,
+    val masukPo: Int,
+    val min: Int,
+    val maks: Int,
+    val qtySaran: Int,
+    val supplier: String?,
+    val kodeBeli: String,
+    val hargaBeli: Double
+)
+
+/**
+ * Qty saran restock: kalau perkiraan stok (stok + PO yang belum datang) <= minimal, order sampai maksimal,
+ * dibulatkan ke atas per dus. Maksimal 0 = 2x minimal.
+ */
+fun qtyRestock(perkiraan: Int, min: Int, maks: Int, isiDus: Int): Int {
+    if (min <= 0 || perkiraan > min) return 0
+    val target = if (maks > min) maks else min * 2
+    val dus = isiDus.coerceAtLeast(1)
+    return ((target - perkiraan + dus - 1) / dus) * dus
+}
+
 data class JatuhTempoRingkas(
     val hutangJumlah: Int,
     val hutangTotal: Double,
@@ -2233,6 +2258,54 @@ class IndopackRepository(private val db: AppDatabase) {
     }
 
     /** Untuk notifikasi harian: utang yang jatuh tempo <= 2 hari lagi (atau sudah lewat) & piutang yang sudah lewat jatuh tempo. */
+    /** Barang yang perlu diorder. [denganSupplier] = cari supplier & harga termurah (lebih berat). */
+    suspend fun saranRestock(denganSupplier: Boolean = true): List<SaranRestock> = withContext(Dispatchers.IO) {
+        val poBerjalan = purchaseOrderDao.getAllPurchaseOrders().filter { it.status == "Dipesan" || it.status == "Dikirim Supplier" }
+        val masukPo = poBerjalan.flatMap { purchaseOrderDao.getPOItems(it.id) }.groupBy { it.kodeBarang }.mapValues { e -> e.value.sumOf { it.qty } }
+        productDao.getAllProducts().filter { !it.isArchived }.mapNotNull { p ->
+            val masuk = masukPo[p.kodeBarang] ?: 0
+            val qty = qtyRestock(p.stockQty + masuk, p.reorderPoint, p.stokMaks, p.uomDusToPcs)
+            if (qty <= 0) return@mapNotNull null
+            val termurah = if (denganSupplier) bandingHargaSupplier(p.kodeBarang).minByOrNull { it.hargaSampaiGudang } else null
+            SaranRestock(
+                kodeBarang = p.kodeBarang,
+                namaBarang = p.namaBarang,
+                stok = p.stockQty,
+                masukPo = masuk,
+                min = p.reorderPoint,
+                maks = if (p.stokMaks > p.reorderPoint) p.stokMaks else p.reorderPoint * 2,
+                qtySaran = qty,
+                supplier = termurah?.supplier,
+                kodeBeli = termurah?.kodeBarang ?: p.kodeBarang,
+                hargaBeli = termurah?.hargaBeli ?: p.hargaBeli
+            )
+        }
+    }
+
+    /** Buat PO (status Dipesan) dari saran restock untuk satu supplier, seperti RFQ otomatis Odoo. Mengembalikan nomor PO. */
+    suspend fun buatPoDariSaran(supplier: String, saran: List<SaranRestock>): String = withContext(Dispatchers.IO) {
+        require(saran.isNotEmpty()) { "Tidak ada barang untuk diorder" }
+        val poId = "PO-${System.currentTimeMillis()}"
+        val nomor = ambilNomorPOResmi()
+        val items = saran.mapIndexed { i, s ->
+            val nama = productDao.getProductByKode(s.kodeBeli)?.namaBarang ?: s.namaBarang
+            PurchaseOrderItemEntity(id = "POI-$poId-$i", poId = poId, kodeBarang = s.kodeBeli, namaBarang = nama, qty = s.qtySaran, hargaSatuan = s.hargaBeli, subtotal = s.qtySaran * s.hargaBeli)
+        }
+        createPurchaseOrder(
+            PurchaseOrderEntity(
+                id = poId,
+                nomorPO = nomor,
+                supplierId = supplier,
+                tanggalPesan = Formatters.getCurrentDateStr(),
+                totalHarga = items.sumOf { it.subtotal },
+                catatan = "Dari saran restock (stok di bawah minimal)",
+                status = "Dipesan"
+            ),
+            items
+        )
+        nomor
+    }
+
     /** Daftar pekerjaan yang menunggu admin/Owner hari ini (hanya yang jumlahnya > 0). */
     suspend fun perluTindakan(hariIni: String = Formatters.getCurrentDateStr()): List<Tindakan> = withContext(Dispatchers.IO) {
         val hasil = mutableListOf<Tindakan>()
@@ -2263,6 +2336,7 @@ class IndopackRepository(private val db: AppDatabase) {
         tambah(produksiTelat, "Produksi deadline hari ini / lewat", "Task sablon yang belum selesai", "production")
 
         tambah(aktif.count { it.statusPesanan == "Siap Kirim" }, "Pesanan siap kirim", "Buat surat jalan & atur pengiriman", "surat_jalan")
+        tambah(saranRestock(denganSupplier = false).size, "Barang perlu restock", "Stok + PO berjalan di bawah stok minimal", "stock/restock")
         hasil
     }
 

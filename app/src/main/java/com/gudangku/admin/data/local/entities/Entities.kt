@@ -30,6 +30,7 @@ data class ProductEntity(
     val isHargaBeliEstimasi: Boolean = false,
     val uomDusToPcs: Int = 1000,
     val moq: Int = 1000, // minimum order per pesanan; 0 = tanpa MOQ (mis. tutup). Di bawah MOQ perlu ACC Owner
+    val stokMaks: Int = 0, // stok maksimal untuk saran restock (aturan min/max Odoo); 0 = 2x stok minimal (reorderPoint)
     // Stok yang sudah sama dengan cloud: stok dikirim sebagai selisih (stockQty - stokTersinkron) supaya 2 HP tidak saling menimpa
     val stokTersinkron: Int = 0,
     val isArchived: Boolean = false, // arsip ala Odoo: barang berhistori tidak dihapus, hanya disembunyikan

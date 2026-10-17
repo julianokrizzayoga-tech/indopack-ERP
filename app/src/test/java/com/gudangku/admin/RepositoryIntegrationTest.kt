@@ -552,6 +552,19 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun restockSuggestionCountsOpenPurchaseOrders() = runBlocking {
+        assertEquals(0, com.gudangku.admin.data.repository.qtyRestock(1500, 1000, 3000, 1000))
+        assertEquals(3000, com.gudangku.admin.data.repository.qtyRestock(800, 1000, 3000, 1000)) // 2.200 -> 3 dus
+        assertEquals(1500, com.gudangku.admin.data.repository.qtyRestock(500, 1000, 0, 500)) // maks = 2x min
+
+        db.productDao().insertProduct(db.productDao().getProductByKode("CUP")!!.copy(stockQty = 500, reorderPoint = 1000, stokMaks = 3000))
+        val saran = repo.saranRestock().single { it.kodeBarang == "CUP" }
+        assertEquals(3000, saran.qtySaran)
+        repo.buatPoDariSaran("CV Plastik", listOf(saran))
+        assertTrue(repo.saranRestock().none { it.kodeBarang == "CUP" }) // PO berjalan dihitung
+    }
+
+    @Test
     fun cancelledOrderIsReversedNotDeleted() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.postingJurnal("2026-10-06")
