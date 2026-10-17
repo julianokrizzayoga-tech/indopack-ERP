@@ -717,6 +717,10 @@ interface StockBatchDao {
 
 @Dao
 interface JurnalDao {
+    /** HP yang punya riwayat mutasi stok = HP yang menjalankan ERP (mutasi stok tidak tersinkron). */
+    @Query("SELECT EXISTS(SELECT 1 FROM stock_movements)")
+    suspend fun adaMutasiStok(): Boolean
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertJurnal(jurnal: JurnalEntity)
 
