@@ -478,6 +478,16 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun terapkanSesiOpname(hitungan: Map<String, Int>, onSuccess: (Int) -> Unit, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                onSuccess(repository.terapkanSesiOpname(hitungan, "Sesi opname ${com.gudangku.admin.utils.Formatters.getCurrentDateStr()}"))
+            } catch (e: Exception) {
+                onError(e.message ?: "Gagal menerapkan opname")
+            }
+        }
+    }
+
     fun performStockOpname(
         kodeBarang: String,
         stokFisik: Int,

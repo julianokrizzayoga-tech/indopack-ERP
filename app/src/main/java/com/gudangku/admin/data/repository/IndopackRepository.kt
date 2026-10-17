@@ -746,6 +746,18 @@ class IndopackRepository(private val db: AppDatabase) {
         syncProductByKodeSafely(kodeBarang)
     }
 
+    /** Sesi opname (inventory adjustment Odoo): hitungan banyak barang diterapkan sekaligus; yang sama dengan sistem dilewati. */
+    suspend fun terapkanSesiOpname(hitungan: Map<String, Int>, catatan: String): Int = withContext(Dispatchers.IO) {
+        var berubah = 0
+        for ((kode, fisik) in hitungan) {
+            val p = productDao.getProductByKode(kode) ?: continue
+            if (p.stockQty == fisik) continue
+            performStockOpname(kode, fisik, catatan)
+            berubah++
+        }
+        berubah
+    }
+
     suspend fun recordReturBarang(
         kodeBarang: String,
         qty: Int,

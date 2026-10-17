@@ -565,6 +565,13 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun countSessionAdjustsOnlyChangedProducts() = runBlocking {
+        assertEquals(1, repo.terapkanSesiOpname(mapOf("CUP" to 4900, "LID-BENING" to 5000), "Sesi opname"))
+        assertEquals(4900, stock("CUP"))
+        assertEquals(5000, stock("LID-BENING"))
+    }
+
+    @Test
     fun cancelledOrderIsReversedNotDeleted() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.postingJurnal("2026-10-06")

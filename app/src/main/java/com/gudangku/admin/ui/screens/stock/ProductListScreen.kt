@@ -76,6 +76,7 @@ fun ProductListScreen(
     var showExportMenu by remember { mutableStateOf(false) }
     var showPeriodDialog by remember { mutableStateOf(false) }
     var showOpnameDialog by remember { mutableStateOf(false) }
+    var showSesiOpname by remember { mutableStateOf(false) }
     var showReturDialog by remember { mutableStateOf(false) }
     var showExportStockDialog by remember { mutableStateOf(false) }
     var selectedProductForPriceUpdate by remember { mutableStateOf<ProductEntity?>(null) }
@@ -340,6 +341,20 @@ fun ProductListScreen(
                                         onClick = {
                                             showExportMenu = false
                                             showOpnameDialog = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("Sesi Opname (banyak barang)", color = textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                Text("Hitung banyak barang, terapkan sekaligus", color = textTertiary, fontSize = 10.sp)
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = null, tint = ApexRed) },
+                                        colors = MenuDefaults.itemColors(textColor = textPrimary),
+                                        onClick = {
+                                            showExportMenu = false
+                                            showSesiOpname = true
                                         }
                                     )
                                     HorizontalDivider(color = borderCol, thickness = 0.6.dp)
@@ -1144,6 +1159,21 @@ fun ProductListScreen(
                     } catch (e: Exception) {
                         android.widget.Toast.makeText(context, "Gagal export: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
                     }
+                }
+            )
+        }
+
+        if (showSesiOpname) {
+            SesiOpnameDialog(
+                products = products,
+                onDismiss = { showSesiOpname = false },
+                onTerapkan = { hitungan, selesai ->
+                    viewModel.terapkanSesiOpname(hitungan, onSuccess = { n ->
+                        selesai()
+                        android.widget.Toast.makeText(context, "Opname diterapkan: $n barang disesuaikan", android.widget.Toast.LENGTH_SHORT).show()
+                    }, onError = { err ->
+                        android.widget.Toast.makeText(context, "Gagal opname: $err", android.widget.Toast.LENGTH_LONG).show()
+                    })
                 }
             )
         }
