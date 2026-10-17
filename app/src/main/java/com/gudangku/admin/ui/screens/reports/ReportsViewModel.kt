@@ -20,6 +20,13 @@ import java.util.*
 
 class ReportsViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as GudangKuApp).repository
+
+    suspend fun tanggalTutupBuku(): String? = repository.tanggalTutupBuku()
+
+    suspend fun tutupBuku(sampai: String) {
+        require(com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) { "Hanya Owner yang boleh tutup buku" }
+        repository.tutupBuku(sampai)
+    }
     private val db = (application as GudangKuApp).database
 
     private val _isExporting = MutableStateFlow(false)

@@ -104,6 +104,62 @@ fun ExportReportsScreen(
                 .padding(padding),
             contentPadding = PaddingValues(bottom = 96.dp)
         ) {
+            // 0. TUTUP BUKU (Owner): kunci periode yang sudah selesai, seperti lock date Odoo
+            if (com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) {
+                item {
+                    var terkunci by remember { mutableStateOf<String?>(null) }
+                    var konfirmasi by remember { mutableStateOf(false) }
+                    val akhirBulanLalu = remember { java.time.LocalDate.now().withDayOfMonth(1).minusDays(1).toString() }
+                    LaunchedEffect(Unit) { terkunci = viewModel.tanggalTutupBuku() }
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = cardBg),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("TUTUP BUKU", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textSecondary)
+                            Text(
+                                terkunci?.let { "Terkunci sampai $it" } ?: "Belum ada periode yang ditutup",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = textPrimary
+                            )
+                            Text(
+                                "Laporan bulan yang sudah ditutup tidak berubah lagi. Transaksi bertanggal di periode itu tetap bisa dicatat, tapi jurnalnya masuk ke tanggal sesudah tutup buku.",
+                                fontSize = 11.sp,
+                                color = textSecondary
+                            )
+                            if (terkunci == null || terkunci!! < akhirBulanLalu) {
+                                OutlinedButton(onClick = { konfirmasi = true }) { Text("Tutup buku sampai $akhirBulanLalu") }
+                            }
+                        }
+                    }
+                    if (konfirmasi) {
+                        AlertDialog(
+                            onDismissRequest = { konfirmasi = false },
+                            title = { Text("Tutup buku?") },
+                            text = { Text("Periode sampai $akhirBulanLalu dikunci permanen dan tidak bisa dibuka lagi. Pastikan semua transaksi bulan itu sudah dicatat.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    konfirmasi = false
+                                    coroutineScope.launch {
+                                        try {
+                                            viewModel.tutupBuku(akhirBulanLalu)
+                                            terkunci = akhirBulanLalu
+                                            Toast.makeText(context, "Buku ditutup sampai $akhirBulanLalu", Toast.LENGTH_SHORT).show()
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, e.message ?: "Gagal tutup buku", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }) { Text("Tutup Buku") }
+                            },
+                            dismissButton = { TextButton(onClick = { konfirmasi = false }) { Text("Batal") } }
+                        )
+                    }
+                }
+            }
+
             // 1. TOP BANNER
             item {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {

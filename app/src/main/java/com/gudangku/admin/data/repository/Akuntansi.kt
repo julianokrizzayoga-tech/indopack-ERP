@@ -189,14 +189,18 @@ data class JurnalBaru(val jurnal: JurnalEntity, val baris: List<JurnalBarisEntit
  * Bandingkan rencana dengan jurnal yang sudah tersimpan. Sumber baru -> jurnal baru bertanggal sumber.
  * Sumber berubah -> jurnal lama dibalik + versi baru, keduanya bertanggal [hariIni] (koreksi dicatat saat diketahui).
  * Sumber hilang -> jurnal lama dibalik, kecuali [janganBalikKalauHilang] (sumbernya tidak tersinkron antar HP).
+ * [kunciSampai] = tanggal tutup buku: jurnal yang jatuh di periode tertutup dipindah ke hari sesudahnya (lock date Odoo).
  */
 fun rencanaPosting(
     rencana: List<RencanaJurnal>,
     ada: List<JurnalEntity>,
     barisAda: Map<String, List<JurnalBarisEntity>>,
     hariIni: String,
-    janganBalikKalauHilang: (String) -> Boolean = { false }
+    janganBalikKalauHilang: (String) -> Boolean = { false },
+    kunciSampai: String? = null
 ): List<JurnalBaru> {
+    fun bukaSetelahKunci(tgl: String) =
+        if (kunciSampai != null && tgl <= kunciSampai) java.time.LocalDate.parse(kunciSampai).plusDays(1).toString() else tgl
     val target = rencana.associateBy { it.kunci }
     val perKunci = ada.groupBy { it.kunci }
     val dibalik = ada.mapNotNull { it.dibalikDari }.toSet()
@@ -210,15 +214,18 @@ fun rencanaPosting(
         if (aktif != null) {
             val id = "BLK-${aktif.id}"
             hasil += JurnalBaru(
-                JurnalEntity(id, kunci, aktif.versi, hariIni, aktif.referensi, "Pembalik: ${aktif.keterangan}".take(160), aktif.id, ""),
+                JurnalEntity(id, kunci, aktif.versi, bukaSetelahKunci(hariIni), aktif.referensi, "Pembalik: ${aktif.keterangan}".take(160), aktif.id, ""),
                 barisAda[aktif.id].orEmpty().mapIndexed { i, b -> JurnalBarisEntity("$id-$i", id, b.akun, b.kredit, b.debit, b.pesanan) }
             )
         }
         if (t != null) {
             val versi = (riwayat.maxOfOrNull { it.versi } ?: 0) + 1
             val id = "JRN-$kunci-v$versi".replace("/", "_")
+            val tanggalAsli = if (riwayat.isEmpty()) t.tanggal else hariIni
+            val tanggal = bukaSetelahKunci(tanggalAsli)
+            val ket = if (tanggal != tanggalAsli) "${t.keterangan} (tgl asli $tanggalAsli, periode sudah tutup buku)".take(160) else t.keterangan
             hasil += JurnalBaru(
-                JurnalEntity(id, kunci, versi, if (riwayat.isEmpty()) t.tanggal else hariIni, t.referensi, t.keterangan, null, sidikJari(t)),
+                JurnalEntity(id, kunci, versi, tanggal, t.referensi, ket, null, sidikJari(t)),
                 t.baris.mapIndexed { i, b -> JurnalBarisEntity("$id-$i", id, b.akun, b.debit, b.kredit, b.pesanan) }
             )
         }
@@ -286,6 +293,9 @@ fun biayaPerBaris(items: List<InvoiceItemEntity>, biayaPesanan: Map<String, Doub
         )
     }
 }
+
+/** Penanda tutup buku disimpan sebagai jurnal tanpa baris (permanen & tersinkron seperti jurnal lain). */
+const val KUNCI_TUTUP_BUKU = "TUTUP-BUKU"
 
 data class SaldoAkun(val akun: String, val debit: Double, val kredit: Double) {
     val nama: String get() = Akun.NAMA[akun] ?: akun

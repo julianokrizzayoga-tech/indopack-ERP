@@ -512,6 +512,22 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun closedPeriodKeepsItsReports() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        repo.tutupBuku("2026-10-31", hariIni = "2026-11-05")
+        val oktober = repo.laporanJurnal("2026-10-01", "2026-10-31")!!.laporan.labaPeriode
+        // Kas bertanggal Oktober dicatat setelah tutup buku -> jurnalnya masuk 1 November
+        repo.recordManualCashflow(CashflowTransactionEntity(id = "M9", tanggal = "2026-10-20", nominal = 50_000.0, kategori = "Listrik", tipe = "KELUAR", keterangan = "PLN", metodePembayaran = "Tunai"))
+        repo.postingJurnal("2026-11-05")
+        assertEquals(oktober, repo.laporanJurnal("2026-10-01", "2026-10-31")!!.laporan.labaPeriode, 0.01)
+        assertEquals("2026-11-01", db.jurnalDao().getAllJurnal().single { it.kunci == "KAS-M9" }.tanggal)
+        try {
+            repo.tutupBuku("2026-10-15", hariIni = "2026-11-05")
+            fail("Tidak boleh mundur ke periode yang sudah ditutup")
+        } catch (e: IllegalArgumentException) { }
+    }
+
+    @Test
     fun cancelledOrderIsReversedNotDeleted() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.postingJurnal("2026-10-06")

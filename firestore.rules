@@ -49,7 +49,9 @@ service cloud.firestore {
 
     // Jurnal akuntansi: hanya boleh ditambah. Koreksi lewat jurnal balik, bukan diubah/dihapus.
     match /jurnal/{id} {
-      allow read, create: if isStaff();
+      allow read: if isStaff();
+      // Penanda tutup buku (TUTUP-yyyy-MM-dd) hanya boleh dibuat Owner
+      allow create: if isStaff() && (!id.matches('TUTUP-.*') || isOwner());
       allow update, delete: if false;
     }
 

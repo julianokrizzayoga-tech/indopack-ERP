@@ -2127,8 +2127,13 @@ class IndopackRepository(private val db: AppDatabase) {
         postingMutex.withLock {
             val rencana = rencanaJurnalSemua()
             val kunciRencana = rencana.map { it.kunci }.toSet()
+            val (tandaTutup, ada) = jurnalDao.getAllJurnal().partition { it.kunci == KUNCI_TUTUP_BUKU }
             // Mutasi stok tidak tersinkron antar HP & tidak pernah dihapus: jangan dibalik kalau tidak ada di HP ini
-            val baru = rencanaPosting(rencana, jurnalDao.getAllJurnal(), jurnalDao.getAllBaris().groupBy { it.jurnalId }, hariIni) { it.startsWith("STK-") }
+            val baru = rencanaPosting(
+                rencana, ada, jurnalDao.getAllBaris().groupBy { it.jurnalId }, hariIni,
+                janganBalikKalauHilang = { it.startsWith("STK-") },
+                kunciSampai = tandaTutup.maxOfOrNull { it.tanggal }
+            )
             val balikKarenaHilang = baru.count { it.jurnal.dibalikDari != null && it.jurnal.kunci !in kunciRencana }
             // Data di HP ini kemungkinan belum lengkap (baru install / belum selesai tarik data): jangan membalik massal
             check(balikKarenaHilang <= 25) { "Posting jurnal dibatalkan: $balikKarenaHilang sumber hilang sekaligus, cek sinkron data dulu" }
@@ -2146,9 +2151,28 @@ class IndopackRepository(private val db: AppDatabase) {
         }
     }
 
+    suspend fun tanggalTutupBuku(): String? = withContext(Dispatchers.IO) {
+        jurnalDao.getAllJurnal().filter { it.kunci == KUNCI_TUTUP_BUKU }.maxOfOrNull { it.tanggal }
+    }
+
+    /**
+     * Tutup buku sampai [sampai] (lock date Odoo). Semua transaksi dijurnal dulu, lalu periode dikunci permanen:
+     * transaksi baru bertanggal di periode itu dijurnal ke hari sesudah tutup buku, laporan bulan tertutup tidak berubah lagi.
+     */
+    suspend fun tutupBuku(sampai: String, hariIni: String = Formatters.getCurrentDateStr()) = withContext(Dispatchers.IO) {
+        require(sampai < hariIni) { "Tutup buku hanya untuk tanggal yang sudah lewat" }
+        val lama = tanggalTutupBuku()
+        require(lama == null || sampai > lama) { "Buku sudah ditutup sampai $lama" }
+        postingJurnal(hariIni)
+        val tanda = JurnalEntity("TUTUP-$sampai", KUNCI_TUTUP_BUKU, 1, sampai, "Tutup Buku", "Periode sampai $sampai dikunci", null, "")
+        postingMutex.withLock { jurnalDao.insertJurnal(tanda) }
+        try { com.gudangku.admin.sync.FirestoreSyncManager.syncJurnal(tanda, emptyList()) } catch (_: Exception) {}
+        logActivity("JURNAL", "Tutup Buku", "Periode sampai $sampai dikunci", tanda.id)
+    }
+
     /** Laporan keuangan dari jurnal untuk periode [dari]..[sampai] (yyyy-MM-dd). null kalau belum ada jurnal. */
     suspend fun laporanJurnal(dari: String, sampai: String): LaporanJurnal? = withContext(Dispatchers.IO) {
-        val jurnal = jurnalDao.getAllJurnal()
+        val jurnal = jurnalDao.getAllJurnal().filter { it.kunci != KUNCI_TUTUP_BUKU }
         if (jurnal.isEmpty()) return@withContext null
         val baris = jurnalDao.getAllBaris()
         val perJurnal = baris.groupBy { it.jurnalId }
