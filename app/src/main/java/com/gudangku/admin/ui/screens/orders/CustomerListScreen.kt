@@ -229,6 +229,9 @@ fun CustomerListScreen(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { navController.navigate(com.gudangku.admin.ui.navigation.Screen.Prospek.route) }) {
+                                Text("Prospek", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ApexRed)
+                            }
                             IconButton(onClick = { exportCustomerRankingExcel() }) {
                                 Icon(Icons.Default.Download, contentDescription = "Ekspor Excel", tint = StitchTertiaryDark)
                             }

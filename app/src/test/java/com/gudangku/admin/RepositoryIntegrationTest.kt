@@ -600,6 +600,17 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun prospectBecomesCustomerAndShowsFollowUp() = runBlocking {
+        val p = ProspekEntity(id = "P1", nama = "Kopi Senja", wa = "0812", lokasi = "Bekasi", followUp = "2026-10-01")
+        repo.simpanProspek(p)
+        assertEquals(1, repo.perluTindakan("2026-10-02").single { it.judul == "Follow-up prospek" }.jumlah)
+        val custId = repo.jadikanCustomer(db.prospekDao().getAll().single())
+        assertEquals("Kopi Senja", db.customerDao().getCustomerById(custId)!!.namaCustomer)
+        assertEquals("Deal", db.prospekDao().getAll().single().tahap)
+        assertTrue(repo.perluTindakan("2026-10-02").none { it.judul == "Follow-up prospek" })
+    }
+
+    @Test
     fun countSessionAdjustsOnlyChangedProducts() = runBlocking {
         assertEquals(1, repo.terapkanSesiOpname(mapOf("CUP" to 4900, "LID-BENING" to 5000), "Sesi opname"))
         assertEquals(4900, stock("CUP"))

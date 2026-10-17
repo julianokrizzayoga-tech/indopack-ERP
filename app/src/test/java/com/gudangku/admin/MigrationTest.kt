@@ -94,6 +94,12 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate32To33AddsProspects() {
+        helper.createDatabase("mig33.db", 32).close()
+        helper.runMigrationsAndValidate("mig33.db", 33, true, AppDatabase.MIGRATION_32_33)
+    }
+
+    @Test
     fun migrate31To32AddsPrintArea() {
         helper.createDatabase("mig32.db", 31).close()
         helper.runMigrationsAndValidate("mig32.db", 32, true, AppDatabase.MIGRATION_31_32)

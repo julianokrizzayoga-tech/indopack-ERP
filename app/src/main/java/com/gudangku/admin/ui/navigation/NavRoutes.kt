@@ -30,6 +30,7 @@ sealed class Screen(val route: String) {
         fun createRoute(customerId: String) = "customers/$customerId"
     }
     object CustomerList : Screen("customers")
+    object Prospek : Screen("prospek")
     object SuratJalan : Screen("surat_jalan")
     object ScanSuratJalan : Screen("stock/scan_surat_jalan")
     object CreateSuratJalan : Screen("surat_jalan/create/{invoiceId}") {

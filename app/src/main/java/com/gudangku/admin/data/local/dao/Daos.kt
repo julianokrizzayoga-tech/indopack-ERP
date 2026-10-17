@@ -730,3 +730,18 @@ interface JurnalDao {
     @Query("SELECT * FROM jurnal_baris")
     suspend fun getAllBaris(): List<JurnalBarisEntity>
 }
+
+@Dao
+interface ProspekDao {
+    @Query("SELECT * FROM prospek ORDER BY CASE WHEN followUp IS NULL THEN 1 ELSE 0 END, followUp ASC, updatedAt DESC")
+    fun getAllFlow(): Flow<List<ProspekEntity>>
+
+    @Query("SELECT * FROM prospek")
+    suspend fun getAll(): List<ProspekEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(prospek: ProspekEntity)
+
+    @Query("DELETE FROM prospek WHERE id = :id")
+    suspend fun deleteById(id: String)
+}

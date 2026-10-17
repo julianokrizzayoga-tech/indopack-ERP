@@ -150,6 +150,9 @@ fun cekAreaCetak(ukuranLogo: String?, areaCetak: String?): String? {
     return "Logo ${f(ll)}x${f(lt)} cm lebih besar dari area cetak cup ${f(al)}x${f(at)} cm"
 }
 
+/** Tahap pipeline prospek (CRM Odoo versi sederhana). */
+val TAHAP_PROSPEK = listOf("Baru", "Dihubungi", "Penawaran", "Deal", "Batal")
+
 data class JatuhTempoRingkas(
     val hutangJumlah: Int,
     val hutangTotal: Double,
@@ -252,6 +255,7 @@ class IndopackRepository(private val db: AppDatabase) {
     private val productBomDao = db.productBomDao()
     private val stockBatchDao = db.stockBatchDao()
     private val jurnalDao = db.jurnalDao()
+    private val prospekDao = db.prospekDao()
     private val postingMutex = kotlinx.coroutines.sync.Mutex()
 
     // ----------------------------------------------------
@@ -835,6 +839,29 @@ class IndopackRepository(private val db: AppDatabase) {
         } catch (e: Exception) {
             android.util.Log.e("IndopackRepository", "Gagal sync customer: ${e.message}")
         }
+    }
+
+    // ---------- CRM: prospek ----------
+    fun getProspekFlow(): Flow<List<ProspekEntity>> = prospekDao.getAllFlow()
+
+    suspend fun simpanProspek(p: ProspekEntity) = withContext(Dispatchers.IO) {
+        val baru = p.copy(updatedAt = System.currentTimeMillis())
+        prospekDao.insert(baru)
+        try { com.gudangku.admin.sync.FirestoreSyncManager.syncProspek(baru) } catch (_: Exception) {}
+    }
+
+    suspend fun hapusProspek(p: ProspekEntity) = withContext(Dispatchers.IO) {
+        prospekDao.deleteById(p.id)
+        try { com.gudangku.admin.sync.FirestoreSyncManager.deleteProspekFromCloud(p.id) } catch (_: Exception) {}
+    }
+
+    /** Prospek deal -> dibuatkan customer (nama, WA, lokasi terbawa). Mengembalikan id customer. */
+    suspend fun jadikanCustomer(p: ProspekEntity): String = withContext(Dispatchers.IO) {
+        p.customerId?.let { return@withContext it }
+        val customer = CustomerEntity(id = "CUST-${System.currentTimeMillis()}", namaCustomer = p.nama, phone = p.wa, lokasi = p.lokasi)
+        saveCustomer(customer)
+        simpanProspek(p.copy(tahap = "Deal", customerId = customer.id))
+        customer.id
     }
 
     // Harga Khusus Customer
@@ -2373,6 +2400,8 @@ class IndopackRepository(private val db: AppDatabase) {
 
         tambah(aktif.count { it.statusPesanan == "Siap Kirim" }, "Pesanan siap kirim", "Buat surat jalan & atur pengiriman", "surat_jalan")
         tambah(saranRestock(denganSupplier = false).size, "Barang perlu restock", "Stok + PO berjalan di bawah stok minimal", "stock/restock")
+        val followUp = prospekDao.getAll().count { p -> p.tahap !in setOf("Deal", "Batal") && p.followUp != null && p.followUp <= hariIni }
+        tambah(followUp, "Follow-up prospek", "Calon customer yang dijadwalkan dihubungi hari ini / terlewat", "prospek")
         hasil
     }
 

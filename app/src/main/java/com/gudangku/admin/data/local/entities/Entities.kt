@@ -637,3 +637,23 @@ data class JurnalBarisEntity(
     val kredit: Double,
     val pesanan: String? = null // id invoice (analitik per pesanan)
 )
+
+// =========================================================================
+// 12. CRM: PROSPEK (CALON CUSTOMER)
+// =========================================================================
+
+@Entity(tableName = "prospek")
+data class ProspekEntity(
+    @PrimaryKey
+    val id: String,
+    val nama: String,
+    val wa: String? = null,
+    val lokasi: String? = null,
+    val sumber: String = "WA", // WA, Instagram, Referensi, Datang langsung
+    val tahap: String = "Baru", // Baru, Dihubungi, Penawaran, Deal, Batal
+    val catatan: String? = null,
+    val followUp: String? = null, // yyyy-MM-dd
+    val customerId: String? = null, // terisi setelah jadi customer
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)

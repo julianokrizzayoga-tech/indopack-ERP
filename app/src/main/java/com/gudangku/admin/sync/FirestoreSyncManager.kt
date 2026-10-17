@@ -540,6 +540,43 @@ object FirestoreSyncManager {
             }
             listeners.add(regJurnal)
 
+            // 11c. Listen Prospek (CRM)
+            val regProspek = firestore.collection("prospek").addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        isApplyingRemoteChanges = true
+                        for (doc in snapshot.documentChanges) {
+                            if (doc.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) {
+                                database.prospekDao().deleteById(doc.document.id)
+                                continue
+                            }
+                            val d = doc.document.data
+                            database.prospekDao().insert(
+                                ProspekEntity(
+                                    id = doc.document.id,
+                                    nama = d["nama"] as? String ?: "",
+                                    wa = d["wa"] as? String,
+                                    lokasi = d["lokasi"] as? String,
+                                    sumber = d["sumber"] as? String ?: "WA",
+                                    tahap = d["tahap"] as? String ?: "Baru",
+                                    catatan = d["catatan"] as? String,
+                                    followUp = d["followUp"] as? String,
+                                    customerId = d["customerId"] as? String,
+                                    createdAt = (d["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis(),
+                                    updatedAt = (d["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                                )
+                            )
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error sync prospek: ${e.message}")
+                    } finally {
+                        isApplyingRemoteChanges = false
+                    }
+                }
+            }
+            listeners.add(regProspek)
+
             // 11b. Listen Purchase Orders (dulu hanya lokal per HP)
             val regPo = firestore.collection("purchase_orders").addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) return@addSnapshotListener
@@ -981,6 +1018,25 @@ object FirestoreSyncManager {
         } catch (e: Exception) {
             Log.e(TAG, "Gagal sync jurnal ${jurnal.id}: ${e.message}")
         }
+    }
+
+    suspend fun syncProspek(p: ProspekEntity) {
+        if (isApplyingRemoteChanges) return
+        try {
+            firestore.collection("prospek").document(p.id).set(
+                mapOf(
+                    "nama" to p.nama, "wa" to p.wa, "lokasi" to p.lokasi, "sumber" to p.sumber, "tahap" to p.tahap,
+                    "catatan" to p.catatan, "followUp" to p.followUp, "customerId" to p.customerId,
+                    "createdAt" to p.createdAt, "updatedAt" to p.updatedAt
+                )
+            ).await()
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal sync prospek: ${e.message}")
+        }
+    }
+
+    suspend fun deleteProspekFromCloud(id: String) {
+        try { firestore.collection("prospek").document(id).delete().await() } catch (e: Exception) { Log.e(TAG, "Gagal hapus prospek: ${e.message}") }
     }
 
     suspend fun syncReturBarang(retur: ReturBarangEntity) {
@@ -1616,6 +1672,7 @@ object FirestoreSyncManager {
             writableDb.execSQL("DELETE FROM purchase_order_items")
             writableDb.execSQL("DELETE FROM purchase_orders")
             writableDb.execSQL("DELETE FROM retur_barang")
+            writableDb.execSQL("DELETE FROM prospek")
             writableDb.execSQL("DELETE FROM bank_mutations")
             writableDb.execSQL("DELETE FROM price_history")
             writableDb.execSQL("DELETE FROM expenses")
@@ -1653,7 +1710,7 @@ object FirestoreSyncManager {
                 "products", "customers", "suppliers", "invoices",
                 "invoice_items", "payments", "surat_jalan",
                 "cashflow_transactions", "debts", "production_tasks",
-                "retur_barang"
+                "retur_barang", "prospek"
             )
 
             for (colName in collections) {
