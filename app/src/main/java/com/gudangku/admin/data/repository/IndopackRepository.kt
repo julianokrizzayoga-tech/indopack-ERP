@@ -841,6 +841,18 @@ class IndopackRepository(private val db: AppDatabase) {
         }
     }
 
+    /** Tambah customer dari Master List lama; nama yang sudah ada (tanpa beda huruf besar/kecil) dilewati. */
+    suspend fun imporCustomerLama(daftar: List<com.gudangku.admin.utils.ImporMasterList.CustomerLama>): Int = withContext(Dispatchers.IO) {
+        val ada = customerDao.getAllCustomers().map { it.namaCustomer.trim().lowercase() }.toMutableSet()
+        var baru = 0
+        for ((i, c) in daftar.withIndex()) {
+            if (!ada.add(c.nama.trim().lowercase())) continue
+            saveCustomer(CustomerEntity(id = "CUST-${System.currentTimeMillis()}-$i", namaCustomer = c.nama.trim(), lokasi = c.lokasi))
+            baru++
+        }
+        baru
+    }
+
     // ---------- CRM: prospek ----------
     fun getProspekFlow(): Flow<List<ProspekEntity>> = prospekDao.getAllFlow()
 

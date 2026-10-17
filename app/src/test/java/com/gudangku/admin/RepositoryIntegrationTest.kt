@@ -611,6 +611,24 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun oldMasterListImportsOnlyNewCustomers() = runBlocking {
+        val out = java.io.ByteArrayOutputStream()
+        org.apache.poi.xssf.usermodel.XSSFWorkbook().use { wb ->
+            val sh = wb.createSheet("Master List of Customer")
+            sh.createRow(0).createCell(0).setCellValue("Judul laporan")
+            sh.createRow(1).apply { createCell(0).setCellValue("Nomor Order"); createCell(1).setCellValue("Customer"); createCell(2).setCellValue("Lokasi") }
+            sh.createRow(2).apply { createCell(0).setCellValue("IN/1"); createCell(1).setCellValue("Empat Coffee"); createCell(2).setCellValue("Cilegon") }
+            sh.createRow(3).apply { createCell(0).setCellValue("IN/2"); createCell(1).setCellValue("empat coffee"); createCell(2).setCellValue("Cilegon") }
+            sh.createRow(4).apply { createCell(0).setCellValue("IN/3"); createCell(1).setCellValue("Toko A"); createCell(2).setCellValue("") }
+            wb.write(out)
+        }
+        val daftar = com.gudangku.admin.utils.ImporMasterList.bacaCustomer(java.io.ByteArrayInputStream(out.toByteArray()))
+        assertEquals(listOf("Empat Coffee", "Toko A"), daftar.map { it.nama })
+        assertEquals(1, repo.imporCustomerLama(daftar)) // Toko A sudah ada (C1)
+        assertEquals("Cilegon", db.customerDao().getAllCustomers().single { it.namaCustomer == "Empat Coffee" }.lokasi)
+    }
+
+    @Test
     fun countSessionAdjustsOnlyChangedProducts() = runBlocking {
         assertEquals(1, repo.terapkanSesiOpname(mapOf("CUP" to 4900, "LID-BENING" to 5000), "Sesi opname"))
         assertEquals(4900, stock("CUP"))

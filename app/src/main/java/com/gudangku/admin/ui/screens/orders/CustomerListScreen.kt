@@ -59,6 +59,21 @@ fun CustomerListScreen(
     val context = LocalContext.current
     val repository = (context.applicationContext as GudangKuApp).repository
     val scope = rememberCoroutineScope()
+    // Impor customer dari Excel Master List lama
+    val pilihExcel = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                val daftar = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)!!.use { com.gudangku.admin.utils.ImporMasterList.bacaCustomer(it) }
+                }
+                val baru = repository.imporCustomerLama(daftar)
+                Toast.makeText(context, "${daftar.size} customer terbaca, $baru customer baru ditambahkan", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Gagal impor: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     val isDark = MaterialTheme.colorScheme.background.red < 0.5f
     val bgPage = MaterialTheme.colorScheme.background
@@ -229,6 +244,9 @@ fun CustomerListScreen(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { pilihExcel.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel")) }) {
+                                Text("Impor", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ApexRed)
+                            }
                             TextButton(onClick = { navController.navigate(com.gudangku.admin.ui.navigation.Screen.Prospek.route) }) {
                                 Text("Prospek", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ApexRed)
                             }
