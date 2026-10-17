@@ -39,9 +39,11 @@ import kotlinx.coroutines.launch
         BankMutationEntity::class,
         PriceHistoryEntity::class,
         ProductBomEntity::class,
-        StockBatchEntity::class
+        StockBatchEntity::class,
+        JurnalEntity::class,
+        JurnalBarisEntity::class
     ],
-    version = 28,
+    version = 29,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -69,6 +71,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun priceHistoryDao(): PriceHistoryDao
     abstract fun productBomDao(): ProductBomDao
     abstract fun stockBatchDao(): StockBatchDao
+    abstract fun jurnalDao(): JurnalDao
 
 
     companion object {
@@ -562,6 +565,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_28_29 = object : Migration(28, 29) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `jurnal` (`id` TEXT NOT NULL, `kunci` TEXT NOT NULL, `versi` INTEGER NOT NULL, `tanggal` TEXT NOT NULL, `referensi` TEXT NOT NULL, `keterangan` TEXT NOT NULL, `dibalikDari` TEXT, `sidikJari` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_jurnal_kunci` ON `jurnal` (`kunci`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `jurnal_baris` (`id` TEXT NOT NULL, `jurnalId` TEXT NOT NULL, `akun` TEXT NOT NULL, `debit` REAL NOT NULL, `kredit` REAL NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_jurnal_baris_jurnalId` ON `jurnal_baris` (`jurnalId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_jurnal_baris_akun` ON `jurnal_baris` (`akun`)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -569,7 +582,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "indopack_gudang.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29)
                     .addCallback(DatabaseCallback(context))
                     .build()
                 INSTANCE = instance

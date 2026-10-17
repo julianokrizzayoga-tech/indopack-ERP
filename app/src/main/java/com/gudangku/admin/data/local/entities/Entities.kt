@@ -604,3 +604,32 @@ data class BankMutationEntity(
     val isMatched: Boolean = false,
     val matchedTransactionId: String? = null
 )
+
+// =========================================================================
+// 11. JURNAL AKUNTANSI (DOUBLE-ENTRY, PERMANEN)
+// =========================================================================
+
+/** Jurnal tidak pernah diubah/dihapus. Koreksi = jurnal balik ([dibalikDari]) + versi baru untuk [kunci] yang sama. */
+@Entity(tableName = "jurnal", indices = [Index(value = ["kunci"])])
+data class JurnalEntity(
+    @PrimaryKey
+    val id: String,
+    val kunci: String, // sumber jurnal, mis. INV-<invoiceId>, KAS-<cashflowId>, HP-<id>, STK-<movementId>
+    val versi: Int,
+    val tanggal: String, // yyyy-MM-dd
+    val referensi: String,
+    val keterangan: String,
+    val dibalikDari: String? = null,
+    val sidikJari: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "jurnal_baris", indices = [Index(value = ["jurnalId"]), Index(value = ["akun"])])
+data class JurnalBarisEntity(
+    @PrimaryKey
+    val id: String,
+    val jurnalId: String,
+    val akun: String,
+    val debit: Double,
+    val kredit: Double
+)

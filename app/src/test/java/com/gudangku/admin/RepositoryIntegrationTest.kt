@@ -7,6 +7,9 @@ import com.gudangku.admin.data.local.AppDatabase
 import com.gudangku.admin.data.local.entities.*
 import com.gudangku.admin.data.repository.IndopackRepository
 import com.gudangku.admin.data.repository.urutanTerbesar
+import com.gudangku.admin.data.repository.Akun
+import com.gudangku.admin.data.repository.jurnalDua
+import com.gudangku.admin.data.repository.rencanaPosting
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -447,6 +450,52 @@ class RepositoryIntegrationTest {
         assertEquals(600_000.0, n.piutang, 0.01)
         assertEquals(5_000_000.0, n.modalDisetor, 0.01)
         assertEquals(n.totalAset, n.utang + n.modalDisetor + n.labaDitahan, 0.01)
+    }
+
+    private suspend fun saldoJurnal(): Map<String, Double> =
+        db.jurnalDao().getAllBaris().groupBy { it.akun }.mapValues { e -> e.value.sumOf { it.debit - it.kredit } }
+
+    @Test
+    fun journalsBalanceAndFollowTheOrder() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        repo.recordPayment("I1", 400_000.0, "05/10/2026", "Kas Tunai", null)
+        assertTrue(repo.postingJurnal("2026-10-06") > 0)
+        val s = saldoJurnal()
+        assertEquals(0.0, s.values.sum(), 0.01) // debit = kredit
+        assertEquals(400_000.0, s[Akun.KAS] ?: 0.0, 0.01)
+        assertEquals(600_000.0, s[Akun.PIUTANG_USAHA] ?: 0.0, 0.01)
+        assertEquals(-1_000_000.0, s[Akun.PENJUALAN] ?: 0.0, 0.01)
+        assertEquals(100_000.0, s[Akun.HPP] ?: 0.0, 0.01) // 1.000 x Rp 100
+        assertEquals(0, repo.postingJurnal("2026-10-06")) // tidak dobel
+    }
+
+    @Test
+    fun cancelledOrderIsReversedNotDeleted() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        repo.postingJurnal("2026-10-06")
+        val sebelum = db.jurnalDao().getAllJurnal().size
+        repo.cancelInvoice("I1")
+        repo.postingJurnal("2026-10-07")
+        val jurnal = db.jurnalDao().getAllJurnal()
+        assertTrue(jurnal.size > sebelum) // jurnal lama tetap ada, ditambah jurnal balik
+        assertTrue(jurnal.any { it.dibalikDari != null && it.tanggal == "2026-10-07" })
+        val s = saldoJurnal()
+        assertEquals(0.0, s[Akun.PIUTANG_USAHA] ?: 0.0, 0.01)
+        assertEquals(0.0, s[Akun.PENJUALAN] ?: 0.0, 0.01)
+        assertEquals(0.0, s[Akun.HPP] ?: 0.0, 0.01)
+    }
+
+    @Test
+    fun changedSourcePostsReversalAndNewVersion() {
+        val v1 = jurnalDua("KAS-1", "05/10/2026", "R", "k", Akun.KAS, Akun.PENDAPATAN_LAIN, 100.0)!!
+        val pertama = rencanaPosting(listOf(v1), emptyList(), emptyMap(), "2026-10-06")
+        assertEquals("2026-10-05", pertama.single().jurnal.tanggal)
+        val v2 = v1.copy(baris = jurnalDua("KAS-1", "05/10/2026", "R", "k", Akun.KAS, Akun.PENDAPATAN_LAIN, 150.0)!!.baris)
+        val kedua = rencanaPosting(listOf(v2), pertama.map { it.jurnal }, pertama.associate { it.jurnal.id to it.baris }, "2026-10-08")
+        assertEquals(2, kedua.size)
+        assertEquals(pertama.single().jurnal.id, kedua[0].jurnal.dibalikDari)
+        assertTrue(kedua.all { it.jurnal.tanggal == "2026-10-08" })
+        assertEquals(2, kedua[1].jurnal.versi)
     }
 
     @Test

@@ -47,6 +47,12 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Jurnal akuntansi: hanya boleh ditambah. Koreksi lewat jurnal balik, bukan diubah/dihapus.
+    match /jurnal/{id} {
+      allow read, create: if isStaff();
+      allow update, delete: if false;
+    }
+
     match /invoices/{id} {
       allow read, create: if isStaff();
       allow update: if isStaff() && approvalSah();
@@ -73,7 +79,7 @@ service cloud.firestore {
     // jadi tanpa pengecualian ini blok umum akan membuka semuanya lagi.
     match /{collection}/{document=**} {
       allow read, write: if isStaff()
-        && !(collection in ['activity_logs', 'invoices', 'cashflow_transactions', 'customers']);
+        && !(collection in ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers']);
     }
   }
 }

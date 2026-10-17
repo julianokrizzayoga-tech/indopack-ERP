@@ -45,6 +45,8 @@ class GudangKuApp : Application() {
                 com.gudangku.admin.sync.FirestoreSyncManager.purgeKnownDummyDataIfPresent(database)
                 // Tarik seluruh data terbaru dari Cloud agar perangkat langsung sinkron
                 com.gudangku.admin.sync.FirestoreSyncManager.pullAllDataFromCloud(database)
+                // Posting jurnal baru dimulai setelah data cloud ditarik, supaya tidak dianggap sumber hilang
+                com.gudangku.admin.utils.PencatatJurnal.mulai(this@GudangKuApp, database, repository, appScope)
             }
         } catch (e: Exception) {
             android.util.Log.e("GudangKuApp", "Gagal inisialisasi Firestore sync: ${e.message}")

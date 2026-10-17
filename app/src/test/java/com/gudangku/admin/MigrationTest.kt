@@ -94,6 +94,12 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate28To29AddsJournalTables() {
+        helper.createDatabase("mig29.db", 28).close()
+        helper.runMigrationsAndValidate("mig29.db", 29, true, AppDatabase.MIGRATION_28_29)
+    }
+
+    @Test
     fun migrate26To27AddsMarketingColumns() {
         helper.createDatabase("mig27.db", 26).close()
         helper.runMigrationsAndValidate("mig27.db", 27, true, AppDatabase.MIGRATION_26_27)

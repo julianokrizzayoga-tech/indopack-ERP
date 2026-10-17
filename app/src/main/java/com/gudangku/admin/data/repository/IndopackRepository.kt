@@ -197,6 +197,8 @@ class IndopackRepository(private val db: AppDatabase) {
     private val priceHistoryDao = db.priceHistoryDao()
     private val productBomDao = db.productBomDao()
     private val stockBatchDao = db.stockBatchDao()
+    private val jurnalDao = db.jurnalDao()
+    private val postingMutex = kotlinx.coroutines.sync.Mutex()
 
     // ----------------------------------------------------
     // 1. MASTER DATA BARANG & STOK
@@ -2092,6 +2094,45 @@ class IndopackRepository(private val db: AppDatabase) {
             feeMarketing = hutangPiutangDao.getHutangPiutangById(idFeeMarketing(invoiceId))?.nominal ?: 0.0,
             kerugian = kerugian
         )
+    }
+
+    /** Semua jurnal yang seharusnya ada menurut data sumber saat ini. */
+    private suspend fun rencanaJurnalSemua(): List<RencanaJurnal> {
+        val hargaBeli = productDao.getAllProducts().associate { it.kodeBarang to it.hargaBeli }
+        val itemsPerInvoice = invoiceItemDao.getAllItems().groupBy { it.invoiceId }
+        val hpPerId = hutangPiutangDao.getAllHutangPiutangFlow().first().associateBy { it.id }
+        return invoiceDao.getAllInvoices().flatMap { inv -> jurnalInvoice(inv, itemsPerInvoice[inv.id].orEmpty()) { hargaBeli[it] ?: 0.0 } } +
+            cashflowTransactionDao.getAllTransactionsFlow().first().mapNotNull { tx -> jurnalKas(tx, tx.hutangPiutangId?.let { hpPerId[it] }) } +
+            hpPerId.values.mapNotNull { jurnalHutangPiutang(it) } +
+            stockMovementDao.getAllMovements().mapNotNull { jurnalMutasiStok(it) }
+    }
+
+    /**
+     * Bentuk jurnal dari semua catatan sumber dan simpan yang baru (ala posting Odoo). Aman dipanggil berulang:
+     * yang tidak berubah dilewati, yang berubah dibalik + versi baru. Jalankan hanya di HP yang menjalankan ERP.
+     * Mengembalikan jumlah jurnal baru.
+     */
+    suspend fun postingJurnal(hariIni: String = Formatters.getCurrentDateStr()): Int = withContext(Dispatchers.IO) {
+        postingMutex.withLock {
+            val rencana = rencanaJurnalSemua()
+            val kunciRencana = rencana.map { it.kunci }.toSet()
+            // Mutasi stok tidak tersinkron antar HP & tidak pernah dihapus: jangan dibalik kalau tidak ada di HP ini
+            val baru = rencanaPosting(rencana, jurnalDao.getAllJurnal(), jurnalDao.getAllBaris().groupBy { it.jurnalId }, hariIni) { it.startsWith("STK-") }
+            val balikKarenaHilang = baru.count { it.jurnal.dibalikDari != null && it.jurnal.kunci !in kunciRencana }
+            // Data di HP ini kemungkinan belum lengkap (baru install / belum selesai tarik data): jangan membalik massal
+            check(balikKarenaHilang <= 25) { "Posting jurnal dibatalkan: $balikKarenaHilang sumber hilang sekaligus, cek sinkron data dulu" }
+            if (baru.isEmpty()) return@withLock 0
+            db.withTransaction {
+                for (j in baru) {
+                    jurnalDao.insertJurnal(j.jurnal)
+                    jurnalDao.insertBaris(j.baris)
+                }
+            }
+            for (j in baru) {
+                try { com.gudangku.admin.sync.FirestoreSyncManager.syncJurnal(j.jurnal, j.baris) } catch (_: Exception) {}
+            }
+            baru.size
+        }
     }
 
     /** Neraca sederhana per hari ini (kas, piutang, persediaan FIFO vs utang & modal). */

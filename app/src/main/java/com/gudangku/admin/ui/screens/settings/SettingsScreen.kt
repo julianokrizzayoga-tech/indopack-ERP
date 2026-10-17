@@ -465,6 +465,34 @@ fun SettingsScreen(
                 onClick = { showColorDialog = true }
             )
 
+            if (com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) {
+                var pencatatJurnal by remember { mutableStateOf(com.gudangku.admin.utils.PencatatJurnal.aktif(context)) }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(StitchRadius.card),
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
+                ) {
+                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("HP pencatat jurnal", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(
+                                "Nyalakan hanya di HP yang menjalankan ERP. HP ini membuat jurnal akuntansi dari setiap transaksi.",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            )
+                        }
+                        Switch(
+                            checked = pencatatJurnal,
+                            onCheckedChange = {
+                                pencatatJurnal = it
+                                com.gudangku.admin.utils.PencatatJurnal.setAktif(context, it)
+                            }
+                        )
+                    }
+                }
+            }
+
             SettingsNavigationCard(
                 icon = Icons.Default.LocalShipping,
                 title = "Pengaturan Supplier",

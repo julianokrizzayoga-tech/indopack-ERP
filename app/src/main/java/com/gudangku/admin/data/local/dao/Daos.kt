@@ -714,3 +714,18 @@ interface StockBatchDao {
     @Query("DELETE FROM stock_batches WHERE id = :id")
     suspend fun deleteBatch(id: String)
 }
+
+@Dao
+interface JurnalDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertJurnal(jurnal: JurnalEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertBaris(baris: List<JurnalBarisEntity>)
+
+    @Query("SELECT * FROM jurnal ORDER BY tanggal ASC, createdAt ASC")
+    suspend fun getAllJurnal(): List<JurnalEntity>
+
+    @Query("SELECT * FROM jurnal_baris")
+    suspend fun getAllBaris(): List<JurnalBarisEntity>
+}

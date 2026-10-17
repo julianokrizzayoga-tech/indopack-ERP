@@ -496,6 +496,47 @@ object FirestoreSyncManager {
             }
             listeners.add(regRetur)
 
+            // 11a. Listen Jurnal (hanya bertambah; dokumen tidak pernah diubah/dihapus)
+            val regJurnal = firestore.collection("jurnal").addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        for (doc in snapshot.documentChanges) {
+                            if (doc.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) continue
+                            val data = doc.document.data
+                            val id = doc.document.id
+                            database.jurnalDao().insertJurnal(
+                                JurnalEntity(
+                                    id = id,
+                                    kunci = data["kunci"] as? String ?: "",
+                                    versi = (data["versi"] as? Number)?.toInt() ?: 1,
+                                    tanggal = data["tanggal"] as? String ?: "",
+                                    referensi = data["referensi"] as? String ?: "",
+                                    keterangan = data["keterangan"] as? String ?: "",
+                                    dibalikDari = data["dibalikDari"] as? String,
+                                    sidikJari = data["sidikJari"] as? String ?: "",
+                                    createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                                )
+                            )
+                            val baris = (data["baris"] as? List<*>).orEmpty().mapIndexedNotNull { i, b ->
+                                val m = b as? Map<*, *> ?: return@mapIndexedNotNull null
+                                JurnalBarisEntity(
+                                    id = "$id-$i",
+                                    jurnalId = id,
+                                    akun = m["akun"] as? String ?: "",
+                                    debit = (m["debit"] as? Number)?.toDouble() ?: 0.0,
+                                    kredit = (m["kredit"] as? Number)?.toDouble() ?: 0.0
+                                )
+                            }
+                            database.jurnalDao().insertBaris(baris)
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error sync jurnal: ${e.message}")
+                    }
+                }
+            }
+            listeners.add(regJurnal)
+
             // 11b. Listen Purchase Orders (dulu hanya lokal per HP)
             val regPo = firestore.collection("purchase_orders").addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) return@addSnapshotListener
@@ -911,6 +952,27 @@ object FirestoreSyncManager {
             firestore.collection("production_tasks").document(id).delete().await()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to delete production task from cloud: ${e.message}")
+        }
+    }
+
+    /** Jurnal hanya dibuat, tidak pernah ditimpa (rules Firestore menolak update/delete). */
+    suspend fun syncJurnal(jurnal: JurnalEntity, baris: List<JurnalBarisEntity>) {
+        try {
+            firestore.collection("jurnal").document(jurnal.id).set(
+                mapOf(
+                    "kunci" to jurnal.kunci,
+                    "versi" to jurnal.versi,
+                    "tanggal" to jurnal.tanggal,
+                    "referensi" to jurnal.referensi,
+                    "keterangan" to jurnal.keterangan,
+                    "dibalikDari" to jurnal.dibalikDari,
+                    "sidikJari" to jurnal.sidikJari,
+                    "createdAt" to jurnal.createdAt,
+                    "baris" to baris.map { mapOf("akun" to it.akun, "debit" to it.debit, "kredit" to it.kredit) }
+                )
+            ).await()
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal sync jurnal ${jurnal.id}: ${e.message}")
         }
     }
 
