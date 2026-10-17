@@ -779,6 +779,9 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
 
     suspend fun labaPesanan(invoiceId: String) = repository.labaPesanan(invoiceId)
 
+    suspend fun desainLamaCustomer(customerId: String) =
+        com.gudangku.admin.ui.components.galeriDesain(repository.getCustomerInvoices(customerId))
+
     fun pakaiKreditRetur(invoiceId: String, onDone: (Double) -> Unit) {
         viewModelScope.launch {
             try {

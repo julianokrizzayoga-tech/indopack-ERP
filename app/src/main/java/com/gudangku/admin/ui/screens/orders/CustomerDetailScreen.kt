@@ -424,6 +424,17 @@ fun CustomerDetailScreen(
                     }
                 }
 
+                // 1b. GALERI DESAIN: semua desain sablon yang pernah dipakai customer ini
+                val desain = com.gudangku.admin.ui.components.galeriDesain(invoices)
+                if (desain.isNotEmpty()) {
+                    item {
+                        Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("GALERI DESAIN", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textSecondary)
+                            com.gudangku.admin.ui.components.GaleriDesain(desain)
+                        }
+                    }
+                }
+
                 // 2. SECTION HEADER & TAB "RIWAYAT PESANAN"
                 item {
                     Column(modifier = Modifier.padding(horizontal = 16.dp)) {

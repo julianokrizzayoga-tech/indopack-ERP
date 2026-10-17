@@ -573,6 +573,14 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun designGalleryKeepsNewestCopyOfEachFile() {
+        val a = invoice("A").copy(desainPath = "logo.png", createdAt = 1)
+        val b = invoice("B").copy(desainPath = "logo.png", createdAt = 2)
+        val c = invoice("C").copy(desainPath = null, createdAt = 3)
+        assertEquals(listOf("B"), com.gudangku.admin.ui.components.galeriDesain(listOf(a, b, c)).map { it.id })
+    }
+
+    @Test
     fun countSessionAdjustsOnlyChangedProducts() = runBlocking {
         assertEquals(1, repo.terapkanSesiOpname(mapOf("CUP" to 4900, "LID-BENING" to 5000), "Sesi opname"))
         assertEquals(4900, stock("CUP"))

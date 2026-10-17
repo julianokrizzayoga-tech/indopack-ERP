@@ -2500,8 +2500,16 @@ fun CreateInvoiceScreen(
                             color = textSecondary
                         )
 
+                        // Galeri desain customer: pesan ulang cukup pilih desain lama
+                        val desainLama by produceState(initialValue = emptyList<com.gudangku.admin.data.local.entities.InvoiceEntity>(), selectedCustomer?.id) {
+                            value = selectedCustomer?.id?.let { viewModel.desainLamaCustomer(it) } ?: emptyList()
+                        }
+                        if (desainLama.isNotEmpty()) {
+                            Text("Desain lama customer ini (ketuk untuk pakai)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = textSecondary)
+                            com.gudangku.admin.ui.components.GaleriDesain(desainLama, dipilih = desainPath) { viewModel.setDesainPath(it) }
+                        }
+
                         if (!desainPath.isNullOrBlank()) {
-                            val file = java.io.File(desainPath!!)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2512,7 +2520,7 @@ fun CreateInvoiceScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 AsyncImage(
-                                    model = file,
+                                    model = com.gudangku.admin.ui.components.modelGambar(desainPath!!),
                                     contentDescription = "Desain Sablon",
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxSize()
