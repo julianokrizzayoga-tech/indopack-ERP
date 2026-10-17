@@ -4,6 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
 }
 
 android {
@@ -14,8 +15,9 @@ android {
         applicationId = "com.gudangku.admin"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "2.0.0-offline"
+        // Naikkan versionCode setiap rilis ke HP (wajib naik supaya HP mau update)
+        versionCode = 3
+        versionName = "3.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -126,6 +128,7 @@ dependencies {
     implementation("com.google.firebase:firebase-auth-ktx")
     implementation("com.google.firebase:firebase-firestore-ktx")
     implementation("com.google.firebase:firebase-storage-ktx")
+    implementation("com.google.firebase:firebase-crashlytics-ktx")
 
     // OkHttp (Cloudinary Direct Unsigned Upload)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

@@ -59,7 +59,8 @@ Read this whole file before changing code. Update the "Status" and "Next" sectio
 
 Do once:
 - Deploy rules: `firebase deploy --only firestore:rules`.
-- Update the app on EVERY phone (stock delta sync, journals).
+- Update the app on EVERY phone (stock delta sync, journals). App is now versionCode 3 / 3.0.0; bump versionCode for every release.
+- Firebase console > Crashlytics: enable it for the app (crash reports start after the first launch of v3.0.0).
 - Settings > Kontak Supplier > Iqbal: tarif sablon Rp 35/pcs.
 - Record opening bank balances as "Setoran Modal".
 - Every cup product: fill Area cetak maks (cm, e.g. 8x6).
@@ -95,4 +96,4 @@ Test on the phone:
 2. Sync `stock_batches` + `stock_movements` only if a second device starts doing transactions.
 3. Batch 4: Beranda "Perlu Tindakan" DONE (`IndopackRepository.perluTindakan`, card on Dashboard replaces the approvals banner). Reorder suggestions DONE (products.reorderPoint = min, stokMaks = max (0 = 2x min), `saranRestock`/`buatPoDariSaran`, card on Restock screen, Perlu Tindakan entry). Stock-count sessions DONE (`SesiOpnameDialog`, Stok menu > "Sesi Opname (banyak barang)", draft kept in SharedPreferences until applied, `terapkanSesiOpname`). Batch 4 complete.
 4. Batch 5: sablon QC checklist DONE (4 mandatory checks in the Selesai dialog, result appended to task catatan). Customer design library DONE (`ui/components/GaleriDesain.kt`: gallery on Customer page, pick an old design in Buat Invoice). Print-area check DONE (products.areaCetak + invoice_items.ukuranLogo as "LxT" cm, `cekAreaCetak` warning on the invoice item card, logo size in the production task notes). Batch 5 complete.
-5. Batch 6: in-app Master List report + monthly P&L like the owner's Excel, CRM prospect pipeline, import the old Excel master list, auto backup, versionCode, Crashlytics.
+5. Batch 6 (versionCode 3 / 3.0.0 + Crashlytics DONE): in-app Master List report + monthly P&L like the owner's Excel, CRM prospect pipeline, import the old Excel master list, auto backup, versionCode, Crashlytics.
