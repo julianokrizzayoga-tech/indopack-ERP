@@ -636,6 +636,27 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun bukuKasExportHasAccountantStatements() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        repo.recordPayment("I1", 400_000.0, "05/10/2026", "Kas Tunai", null)
+        repo.postingJurnal("2026-10-06")
+        val lj = repo.laporanJurnal("2026-10-01", "2026-10-31")!!
+        val out = java.io.ByteArrayOutputStream()
+        // Neraca sederhana ikut dikirim: tidak boleh bentrok nama sheet dengan neraca dari jurnal
+        com.gudangku.admin.export.ExcelReportExporter.exportBukuKas(emptyMap(), out, repo.neraca(), lj, "Indopack Lestari")
+        java.io.File("build/contoh_laporan_keuangan.xlsx").writeBytes(out.toByteArray()) // contoh untuk dilihat manual
+        org.apache.poi.xssf.usermodel.XSSFWorkbook(java.io.ByteArrayInputStream(out.toByteArray())).use { wb ->
+            for (s in listOf("Laba Rugi", "Neraca", "Neraca Saldo", "Jurnal Umum", "Buku Besar", "Cek Konsistensi")) assertTrue(s, wb.getSheet(s) != null)
+            val lr = wb.getSheet("Laba Rugi")
+            val laba = lr.last { row -> row.getCell(1)?.stringCellValue == "LABA (RUGI) BERSIH" }.getCell(2).numericCellValue
+            assertEquals(900_000.0, laba, 0.01)
+            assertEquals("INDOPACK LESTARI", lr.getRow(0).getCell(0).stringCellValue)
+            val neraca = wb.getSheet("Neraca")
+            assertTrue(neraca.any { row -> row.getCell(1)?.stringCellValue?.startsWith("Neraca seimbang") == true })
+        }
+    }
+
+    @Test
     fun cancelledOrderIsReversedNotDeleted() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.postingJurnal("2026-10-06")

@@ -244,7 +244,8 @@ class ReportsViewModel(application: Application) : AndroidViewModel(application)
                 val file = createExportFile(context, "Buku_Kas_Arus_Kas", periodLabel)
                 val neraca = repository.neraca()
                 val laporanJurnal = repository.laporanJurnal(startDate, endDate)
-                FileOutputStream(file).use { out -> ExcelReportExporter.exportBukuKas(rowsByBulan, out, neraca, laporanJurnal) }
+                val namaPerusahaan = repository.getCompanyProfile()?.namaPerusahaan ?: "INDOPACK LESTARI"
+                FileOutputStream(file).use { out -> ExcelReportExporter.exportBukuKas(rowsByBulan, out, neraca, laporanJurnal, namaPerusahaan) }
                 file
             }
             4 -> {
