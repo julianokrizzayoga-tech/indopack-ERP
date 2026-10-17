@@ -46,7 +46,8 @@ Read this whole file before changing code. Update the "Status" and "Next" sectio
 - Equity ("Setoran Modal", "Pengembalian Modal / Dividen") stays out of profit.
 - Document numbers: online = from the server counter `system/nomor_<prefix>` (one sequence for all phones); offline = local sequence + user initial (e.g. `0015-J`). Never rename a number (the invoice number is used as a text reference in cash, stock and delivery-cost records).
 - Deliberately NOT built: tiered pricing (manual price + customer special price instead), PPN (not PKP), design approval, sablon cost by colour count, Bluetooth printer, bank reconciliation screen.
-- Accounting stays cash/record based (not double-entry journals) until the owner becomes PKP, hires an accountant or applies for a bank loan. All source data is kept, so journals can be generated later.
+- Usage (2026-10-17): ONE main device does the transactions (admin). Other phones mostly view cashflow and audit; the Owner's phone also approves. Phones are normally online.
+- Accounting direction (2026-10-17, proposed, waiting for the owner's go): Odoo-style double-entry journals, stored permanently when a transaction happens (deterministic id per source event, e.g. `JRN-PAY-<paymentId>`, so retries never duplicate), Firestore collection create-only (no update/delete, like activity_logs), corrections by reversal entries, monthly period lock by Owner, one-time opening journals for old data, reports (jurnal umum, buku besar, neraca saldo, laba rugi, neraca) read from journals. Calculation stays on the phone (no Cloud Functions). No tax, bank reconciliation or manual journals yet.
 
 ## Status (2026-10-17)
 
@@ -56,6 +57,8 @@ Read this whole file before changing code. Update the "Status" and "Next" sectio
 
 ## Known gaps
 
+- FOUND 2026-10-17, not fixed yet: `approveInvoice` (run on the Owner's phone) deducts stock and consumes FIFO batches on THAT phone. Batches are not synced, so the Owner's phone computes the HPP from its own (likely empty/stale) batches, and the admin phone's batches are never consumed. Fix before journals: either sync `stock_batches`, or make approval only change the status and let the main device do the FIFO deduction.
+
 - `stock_batches` and `stock_movements` are not synced between phones, so FIFO cost (and Laba Pesanan / Persediaan in the Neraca) can differ per phone. Stock quantity itself is synced.
 - The Neraca "Laba Ditahan" is a plug (aset - utang - modal), so missing records stay hidden.
 - Two phones on the same account, both offline, can still get the same document number.
@@ -64,8 +67,8 @@ Read this whole file before changing code. Update the "Status" and "Next" sectio
 
 ## Next (in order, confirm with the owner first)
 
-1. Cross-check: cumulative P&L profit vs Neraca Laba Ditahan; show the difference. Proposed, waiting for the owner's yes.
-2. Sync `stock_batches` + `stock_movements` (fixes the FIFO-per-phone gap).
+1. Journals (see "Accounting direction"): chart of accounts + posting rules in every flow, create-only rules + period lock, opening journals, reports from journals, then fixed assets + depreciation. Because one device does all transactions and journals sync to the viewer phones, syncing `stock_batches` is not needed for viewers. But first fix the approval gap in "Known gaps" (Owner approval consumes FIFO on the Owner's phone).
+2. Sync `stock_batches` + `stock_movements` only if a second device starts doing transactions.
 3. Batch 4: Beranda "Perlu Tindakan", reorder suggestions (min/max), stock-count sessions.
 4. Batch 5: cup dimensions + print-area check, sablon QC checklist, customer design library.
 5. Batch 6: in-app Master List report + monthly P&L like the owner's Excel, CRM prospect pipeline, import the old Excel master list, auto backup, versionCode, Crashlytics.
