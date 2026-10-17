@@ -135,6 +135,21 @@ fun qtyRestock(perkiraan: Int, min: Int, maks: Int, isiDus: Int): Int {
     return ((target - perkiraan + dus - 1) / dus) * dus
 }
 
+/** "6x4", "6 x 4", "6,5×4" -> (6.0, 4.0) dalam cm; format lain = null. */
+fun parseUkuranCm(s: String?): Pair<Double, Double>? {
+    val m = Regex("""^\s*(\d+(?:[.,]\d+)?)\s*[xX×*]\s*(\d+(?:[.,]\d+)?)\s*$""").find(s ?: return null) ?: return null
+    return m.groupValues[1].replace(',', '.').toDouble() to m.groupValues[2].replace(',', '.').toDouble()
+}
+
+/** Peringatan kalau logo lebih besar dari area cetak cup; null = muat / data belum lengkap. */
+fun cekAreaCetak(ukuranLogo: String?, areaCetak: String?): String? {
+    val (ll, lt) = parseUkuranCm(ukuranLogo) ?: return null
+    val (al, at) = parseUkuranCm(areaCetak) ?: return null
+    if (ll <= al && lt <= at) return null
+    fun f(v: Double) = if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+    return "Logo ${f(ll)}x${f(lt)} cm lebih besar dari area cetak cup ${f(al)}x${f(at)} cm"
+}
+
 data class JatuhTempoRingkas(
     val hutangJumlah: Int,
     val hutangTotal: Double,
@@ -1236,6 +1251,7 @@ class IndopackRepository(private val db: AppDatabase) {
                     append("Pesanan Inv ${invoice.nomorInvoice} • ${it.qty} ${it.unit}")
                     if (!it.warnaSablon.isNullOrBlank()) append(" • Sablon: ${it.warnaSablon}")
                     if (!it.printSablon.isNullOrBlank()) append(" • ${it.printSablon}")
+                    if (!it.ukuranLogo.isNullOrBlank()) append(" • Logo ${it.ukuranLogo} cm")
                     if (isDefisit) append(" • (Defisit Stok: $defisitQty PCS)")
                 }
 

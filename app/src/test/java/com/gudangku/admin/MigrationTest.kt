@@ -94,6 +94,12 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate31To32AddsPrintArea() {
+        helper.createDatabase("mig32.db", 31).close()
+        helper.runMigrationsAndValidate("mig32.db", 32, true, AppDatabase.MIGRATION_31_32)
+    }
+
+    @Test
     fun migrate30To31AddsMaxStock() {
         helper.createDatabase("mig31.db", 30).close()
         helper.runMigrationsAndValidate("mig31.db", 31, true, AppDatabase.MIGRATION_30_31)

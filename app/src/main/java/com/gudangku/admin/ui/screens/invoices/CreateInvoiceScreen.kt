@@ -2213,6 +2213,21 @@ fun CreateInvoiceScreen(
                                 }
                             }
 
+                            // Ukuran logo vs area cetak cup
+                            if (item.itemType != "TUTUP" && !item.printSablon.equals("Polos", ignoreCase = true)) {
+                                OutlinedTextField(
+                                    value = item.ukuranLogo,
+                                    onValueChange = { viewModel.updateItemUkuranLogo(index, it) },
+                                    label = { Text("Ukuran logo (cm, lebar x tinggi)", fontSize = 11.sp) },
+                                    placeholder = { Text(prod?.areaCetak?.let { "Maks $it" } ?: "Contoh 6x4") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                com.gudangku.admin.data.repository.cekAreaCetak(item.ukuranLogo, prod?.areaCetak)?.let { peringatan ->
+                                    Text(peringatan, fontSize = 11.sp, color = ApexRed, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+
                             HorizontalDivider(color = borderCol, thickness = 0.5.dp)
 
                             // invoice lama (order ulang) masih memakai "warna tutup"; tampilkan agar bisa dilepas

@@ -348,6 +348,7 @@ fun ProductFormDialog(
     // kosong = default menurut kategori (cup 1000, tutup tanpa MOQ)
     var moqStr by remember { mutableStateOf(productToEdit?.moq?.toString() ?: "") }
     var stokMinStr by remember { mutableStateOf(productToEdit?.reorderPoint?.toString() ?: "") }
+    var areaCetakStr by remember { mutableStateOf(productToEdit?.areaCetak ?: "") }
     var stokMaksStr by remember { mutableStateOf(productToEdit?.stokMaks?.takeIf { it > 0 }?.toString() ?: "") }
     var kategoriName by remember {
         mutableStateOf(
@@ -666,6 +667,19 @@ fun ProductFormDialog(
                     )
                 }
 
+                // ── Area cetak sablon maksimal di badan cup ──
+                OutlinedTextField(
+                    value = areaCetakStr,
+                    onValueChange = { areaCetakStr = it.take(15) },
+                    label = formFieldLabel("Area cetak maks (cm, lebar x tinggi)", textPrimary),
+                    supportingText = { Text("Contoh 8x6. Dipakai untuk cek ukuran logo di invoice.", fontSize = 11.sp) },
+                    isError = areaCetakStr.isNotBlank() && com.gudangku.admin.data.repository.parseUkuranCm(areaCetakStr) == null,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    textStyle = stitchTextFieldStyle(textPrimary),
+                    colors = stitchTextFieldColors(textPrimary, subCardBg)
+                )
+
                 // ── Info Estimasi Harga Beli ──
                 if (productToEdit != null && (productToEdit.isHargaBeliEstimasi || productToEdit.hargaBeli <= 0 || productToEdit.hargaBeli == productToEdit.hargaJual)) {
                     Surface(
@@ -743,6 +757,7 @@ fun ProductFormDialog(
                                 moq = moqStr.toIntOrNull() ?: if (kategoriFinal == "TUTUP") 0 else 1000,
                                 reorderPoint = stokMinStr.toIntOrNull() ?: 1000,
                                 stokMaks = stokMaksStr.toIntOrNull() ?: 0,
+                                areaCetak = areaCetakStr.trim().takeIf { com.gudangku.admin.data.repository.parseUkuranCm(it) != null },
                                 isArchived = if (isDuplicate) false else (productToEdit?.isArchived ?: false),
                                 updatedAt = System.currentTimeMillis()
                             )

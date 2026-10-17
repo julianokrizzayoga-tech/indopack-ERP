@@ -581,6 +581,15 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun logoBiggerThanPrintAreaIsFlagged() {
+        assertEquals(6.5 to 4.0, com.gudangku.admin.data.repository.parseUkuranCm("6,5 x 4"))
+        assertEquals(null, com.gudangku.admin.data.repository.parseUkuranCm("besar"))
+        assertEquals(null, com.gudangku.admin.data.repository.cekAreaCetak("6x4", "8x6"))
+        assertTrue(com.gudangku.admin.data.repository.cekAreaCetak("9x4", "8x6")!!.contains("lebih besar"))
+        assertEquals(null, com.gudangku.admin.data.repository.cekAreaCetak("9x4", null)) // area cup belum diisi
+    }
+
+    @Test
     fun countSessionAdjustsOnlyChangedProducts() = runBlocking {
         assertEquals(1, repo.terapkanSesiOpname(mapOf("CUP" to 4900, "LID-BENING" to 5000), "Sesi opname"))
         assertEquals(4900, stock("CUP"))

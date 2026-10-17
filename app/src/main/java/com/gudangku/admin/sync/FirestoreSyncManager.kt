@@ -92,6 +92,7 @@ object FirestoreSyncManager {
                                 unit = data["unit"] as? String ?: "PCS",
                                 reorderPoint = (data["reorderPoint"] as? Number)?.toInt() ?: 1000,
                                 stokMaks = (data["stokMaks"] as? Number)?.toInt() ?: 0,
+                                areaCetak = data["areaCetak"] as? String,
                                 hargaBeli = (data["hargaBeli"] as? Number)?.toDouble() ?: 0.0,
                                 hargaJual = (data["hargaJual"] as? Number)?.toDouble() ?: 0.0,
                                 isHargaBeliEstimasi = data["isHargaBeliEstimasi"] as? Boolean ?: false,
@@ -617,6 +618,7 @@ object FirestoreSyncManager {
                 "unit" to product.unit,
                 "reorderPoint" to product.reorderPoint,
                 "stokMaks" to product.stokMaks,
+                "areaCetak" to product.areaCetak,
                 "hargaBeli" to product.hargaBeli,
                 "hargaJual" to product.hargaJual,
                 "isHargaBeliEstimasi" to product.isHargaBeliEstimasi,
@@ -649,7 +651,8 @@ object FirestoreSyncManager {
             ongkirKirim = num("ongkirKirim", local?.ongkirKirim ?: ongkirKirim),
             diskonItem = num("diskonItem", local?.diskonItem ?: diskonItem),
             totalModalPerPcs = num("totalModalPerPcs", local?.totalModalPerPcs ?: totalModalPerPcs),
-            hppFifoPerPcs = num("hppFifoPerPcs", local?.hppFifoPerPcs ?: hppFifoPerPcs)
+            hppFifoPerPcs = num("hppFifoPerPcs", local?.hppFifoPerPcs ?: hppFifoPerPcs),
+            ukuranLogo = data["ukuranLogo"] as? String ?: local?.ukuranLogo ?: ukuranLogo
         )
     }
 
@@ -726,7 +729,8 @@ object FirestoreSyncManager {
                 "ongkirKirim" to item.ongkirKirim,
                 "diskonItem" to item.diskonItem,
                 "totalModalPerPcs" to item.totalModalPerPcs,
-                "hppFifoPerPcs" to item.hppFifoPerPcs
+                "hppFifoPerPcs" to item.hppFifoPerPcs,
+                "ukuranLogo" to item.ukuranLogo
             )
             firestore.collection("invoice_items").document(item.id)
                 .set(map, SetOptions.merge()).await()
@@ -1201,6 +1205,7 @@ object FirestoreSyncManager {
                         unit = data["unit"] as? String ?: "PCS",
                         reorderPoint = (data["reorderPoint"] as? Number)?.toInt() ?: 1000,
                         stokMaks = (data["stokMaks"] as? Number)?.toInt() ?: 0,
+                        areaCetak = data["areaCetak"] as? String,
                         hargaBeli = (data["hargaBeli"] as? Number)?.toDouble() ?: 0.0,
                         hargaJual = (data["hargaJual"] as? Number)?.toDouble() ?: 0.0,
                         isHargaBeliEstimasi = data["isHargaBeliEstimasi"] as? Boolean ?: false,

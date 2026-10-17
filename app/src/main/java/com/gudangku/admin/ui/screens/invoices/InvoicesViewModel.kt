@@ -25,7 +25,8 @@ data class DraftInvoiceItem(
     var autoDeductTutup: Boolean = true,
     val itemType: String = "BODY",
     var pairedKode: String? = null,
-    val selectedUom: String = "PCS"
+    val selectedUom: String = "PCS",
+    val ukuranLogo: String = ""
 ) {
     val subtotal: Double get() = qty * hargaSatuan
 }
@@ -305,7 +306,8 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
                             qtyTutup = it.qtyTutup,
                             autoDeductTutup = it.qtyTutup > 0,
                             itemType = it.itemType,
-                            pairedKode = it.pairedKodeBarang
+                            pairedKode = it.pairedKodeBarang,
+                            ukuranLogo = it.ukuranLogo ?: ""
                         )
                     }
                     _draftItems.value = mappedItems
@@ -477,6 +479,14 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun updateItemUkuranLogo(index: Int, ukuran: String) {
+        val list = _draftItems.value.toMutableList()
+        if (index in list.indices) {
+            list[index] = list[index].copy(ukuranLogo = ukuran.take(15))
+            _draftItems.value = list
+        }
+    }
+
     fun updateItemWarnaSablon2(index: Int, warna2: String) {
         val list = _draftItems.value.toMutableList()
         if (index in list.indices) {
@@ -635,7 +645,8 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
                             if (it.qtyTutup > 0) it.qtyTutup else it.qty
                         } else 0,
                         pairedKodeBarang = it.pairedKode,
-                        itemType = it.itemType
+                        itemType = it.itemType,
+                        ukuranLogo = it.ukuranLogo.trim().ifBlank { null }
                     )
                 }
 

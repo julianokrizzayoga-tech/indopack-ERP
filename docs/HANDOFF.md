@@ -13,7 +13,7 @@ Read this whole file before changing code. Update the "Status" and "Next" sectio
 - Before deciding anything about business behaviour, check the rules below. If a case is not covered, ask the owner, then add the answer here.
 - For each feature: analyse the scenarios first (including edge cases and the accounting effect), propose briefly, implement, write tests, build, run tests, then commit.
 - Build + tests (PowerShell, repo root): `.\gradlew.bat assembleDebug testDebugUnitTest`. When you add a Room DB version, run `assembleDebug` first so the schema JSON exists for MigrationTest.
-- Every DB change needs a Room migration (`AppDatabase.kt`, currently version 31, MIGRATION_17_18 ... 30_31), a MigrationTest case, and Firestore sync fields in `sync/FirestoreSyncManager.kt` (upload map + listener + pull).
+- Every DB change needs a Room migration (`AppDatabase.kt`, currently version 32, MIGRATION_17_18 ... 31_32), a MigrationTest case, and Firestore sync fields in `sync/FirestoreSyncManager.kt` (upload map + listener + pull).
 - Commit style: `feat: ...` / `fix: ...`, plain English subject, short body.
 - Never deploy or publish anything yourself (Firestore rules, Play Store). The owner deploys.
 - Keep the UI template: cream #F7F5F0 background, white cards with border #E5E7EB, radius 14, ApexRed #B61722, green #059669, amber #FEF3C7, monospace red document numbers. Keep the old menu labels (Invoices, Cashflow, Restock, Hutang Piutang).
@@ -62,6 +62,7 @@ Do once:
 - Update the app on EVERY phone (stock delta sync, journals).
 - Settings > Kontak Supplier > Iqbal: tarif sablon Rp 35/pcs.
 - Record opening bank balances as "Setoran Modal".
+- Every cup product: fill Area cetak maks (cm, e.g. 8x6).
 - Every product: fill Stok minimal / Stok maksimal (default min 1000 makes many suggestions, especially lids).
 - Confirm asset rules: screen sablon 12 months, other equipment 48, assets only from Rp 500rb (screen at Rp 157-191rb is expensed now).
 - Approve invoices only from the main ERP phone (FIFO lives there).
@@ -70,6 +71,7 @@ Test on the phone:
 - Laporan: Tutup Buku card, Laporan Keuangan card + Cek Konsistensi, export Buku Kas (sheets Laba Rugi, Neraca, Neraca Saldo, Jurnal Umum, Buku Besar, Cek Konsistensi), export Master List (one row per cup + lid, real costs).
 - Beranda: Perlu Tindakan card, each row opens the right menu.
 - Restock: Saran Restock card + Buat PO.
+- Buat Invoice: sablon item -> Ukuran logo field; bigger than the cup's area shows a red warning; task notes show "Logo 6x4 cm".
 - Buat Invoice: pick a customer who ordered before -> thumbnails of old designs, tap to reuse. Customer page shows Galeri Desain.
 - Produksi: finish a task -> Selesai is disabled until all 4 QC checks are ticked; notes show "QC lulus (4/4)".
 - Stok menu: Sesi Opname (banyak barang): count several products, close and reopen (draft kept), Terapkan.
@@ -92,5 +94,5 @@ Test on the phone:
 1. Journals (see "Accounting direction"). DONE: engine in `data/repository/Akuntansi.kt` (chart of accounts `Akun`, rules `jurnalInvoice/jurnalKas/jurnalHutangPiutang/jurnalMutasiStok`, diff `rencanaPosting`), `IndopackRepository.postingJurnal()`, Room v29 tables `jurnal` + `jurnal_baris`, Firestore collection `jurnal` (create-only rule), automatic posting without a switch (`utils/PencatatJurnal.kt`): only an Owner phone that has local stock movements posts (= the main device), 3 s after any change to source tables. Old data is journaled on the first run. Journal lines carry `pesanan` (invoice id, Odoo analytic). Master List export (Laporan) = one row per cup + its lid (`gabungTutupKeCup`), costs from `biayaNyataPerBaris` (FIFO line cost + journals tagged to the order), BOM estimate only where a real cost does not exist yet. Reports from journals DONE: Laporan > Buku Kas export adds sheets Laba Rugi, Neraca, Neraca Saldo, Jurnal Umum, Buku Besar, Cek Konsistensi (`IndopackRepository.laporanJurnal`). Period lock DONE: Laporan screen card "Tutup Buku" (Owner) writes marker journal `TUTUP-<date>` (kunci `TUTUP-BUKU`); journals dated in a closed period are posted the day after the lock; lock cannot move back. Depreciation DONE (defaults, owner did not specify; change in `Akuntansi.kt`): cash KELUAR with kategori containing "Aset" and nominal >= BATAS_ASET Rp500rb -> 1400 Aset Tetap, straight-line monthly `SUSUT-<txId>-<yyyy-MM>` (screen = 12 months, others 48) Dr 6400 / Cr 1410; below Rp500rb -> expense 6300. In-app view DONE: Laporan screen (Owner) shows this month's laba rugi, neraca totals and Cek Konsistensi from journals. TODO: confirm asset lifetimes/threshold with owner; then Batch 4-6. Because one device does all transactions and journals sync to the viewer phones, syncing `stock_batches` is not needed for viewers.
 2. Sync `stock_batches` + `stock_movements` only if a second device starts doing transactions.
 3. Batch 4: Beranda "Perlu Tindakan" DONE (`IndopackRepository.perluTindakan`, card on Dashboard replaces the approvals banner). Reorder suggestions DONE (products.reorderPoint = min, stokMaks = max (0 = 2x min), `saranRestock`/`buatPoDariSaran`, card on Restock screen, Perlu Tindakan entry). Stock-count sessions DONE (`SesiOpnameDialog`, Stok menu > "Sesi Opname (banyak barang)", draft kept in SharedPreferences until applied, `terapkanSesiOpname`). Batch 4 complete.
-4. Batch 5: sablon QC checklist DONE (4 mandatory checks in the Selesai dialog, result appended to task catatan). Customer design library DONE (`ui/components/GaleriDesain.kt`: gallery on Customer page, pick an old design in Buat Invoice). Remaining: cup dimensions + print-area check.
+4. Batch 5: sablon QC checklist DONE (4 mandatory checks in the Selesai dialog, result appended to task catatan). Customer design library DONE (`ui/components/GaleriDesain.kt`: gallery on Customer page, pick an old design in Buat Invoice). Print-area check DONE (products.areaCetak + invoice_items.ukuranLogo as "LxT" cm, `cekAreaCetak` warning on the invoice item card, logo size in the production task notes). Batch 5 complete.
 5. Batch 6: in-app Master List report + monthly P&L like the owner's Excel, CRM prospect pipeline, import the old Excel master list, auto backup, versionCode, Crashlytics.

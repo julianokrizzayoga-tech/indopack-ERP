@@ -31,6 +31,7 @@ data class ProductEntity(
     val uomDusToPcs: Int = 1000,
     val moq: Int = 1000, // minimum order per pesanan; 0 = tanpa MOQ (mis. tutup). Di bawah MOQ perlu ACC Owner
     val stokMaks: Int = 0, // stok maksimal untuk saran restock (aturan min/max Odoo); 0 = 2x stok minimal (reorderPoint)
+    val areaCetak: String? = null, // area sablon maksimal di cup, "lebar x tinggi" cm, mis. "8x6"
     // Stok yang sudah sama dengan cloud: stok dikirim sebagai selisih (stockQty - stokTersinkron) supaya 2 HP tidak saling menimpa
     val stokTersinkron: Int = 0,
     val isArchived: Boolean = false, // arsip ala Odoo: barang berhistori tidak dihapus, hanya disembunyikan
@@ -270,7 +271,8 @@ data class InvoiceItemEntity(
     val ongkirKirim: Double = 0.0,
     val diskonItem: Double = 0.0,
     val totalModalPerPcs: Double = 0.0,
-    val hppFifoPerPcs: Double = 0.0 // harga beli aktual dari batch FIFO saat stok dipotong
+    val hppFifoPerPcs: Double = 0.0, // harga beli aktual dari batch FIFO saat stok dipotong
+    val ukuranLogo: String? = null // ukuran logo sablon "lebar x tinggi" cm, dicek terhadap area cetak cup
 )
 
 /** Modal aktual per pcs: estimasi modal cup diganti harga beli FIFO yang benar-benar terpakai. */
