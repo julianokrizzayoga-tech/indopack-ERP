@@ -58,7 +58,7 @@ Read this whole file before changing code. Update the "Status" and "Next" sectio
 ## Owner to-do & test list (owner asked to get one summary at the end, test everything at once)
 
 Do once:
-- Deploy rules: `firebase deploy --only firestore:rules`.
+- Deploy rules: run `npx firebase-tools login` once on this PC (browser), then `npx firebase-tools deploy --only firestore:rules` (firebase.json + .firebaserc point to project indopack-lestari).
 - Update the app on EVERY phone (stock delta sync, journals). App is now versionCode 3 / 3.0.0; bump versionCode for every release.
 - Firebase console > Crashlytics: enable it for the app (crash reports start after the first launch of v3.0.0).
 - Settings > Kontak Supplier > Iqbal: tarif sablon Rp 35/pcs.
@@ -68,7 +68,7 @@ Do once:
 - Confirm asset rules: screen sablon 12 months, other equipment 48, assets only from Rp 500rb (screen at Rp 157-191rb is expensed now).
 - Approve invoices only from the main ERP phone (FIFO lives there).
 
-Test on the phone:
+Test on the phone (full step-by-step scenarios: docs/SKENARIO_UJI.md):
 - Laporan: Tutup Buku card, Laporan Keuangan card (‹ › to change month, laba per pesanan list) + Cek Konsistensi, export Buku Kas (sheets Laba Rugi, Neraca, Neraca Saldo, Jurnal Umum, Buku Besar, Cek Konsistensi), export Master List (one row per cup + lid, real costs).
 - Customers > Impor: pick the old Master List xlsx -> new customers added, existing names skipped.
 - Customers > Prospek: add a prospect, change stage, Chat WA, Jadikan Customer; past follow-up shows in Perlu Tindakan.
