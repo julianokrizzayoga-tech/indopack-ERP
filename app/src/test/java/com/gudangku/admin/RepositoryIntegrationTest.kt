@@ -543,6 +543,15 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun homeListsOrdersWaitingForDp() = runBlocking {
+        db.customerDao().insertCustomer(CustomerEntity(id = "C2", namaCustomer = "Toko B"))
+        repo.createInvoiceAtomic(invoice("I2").copy(customerId = "C2"), listOf(item("I2", 1000)))
+        assertEquals(1, repo.perluTindakan("2026-10-02").single { it.judul == "Pesanan menunggu DP" }.jumlah)
+        repo.recordPayment("I2", 500_000.0, "02/10/2026", "Kas Tunai", null)
+        assertTrue(repo.perluTindakan("2026-10-02").none { it.judul == "Pesanan menunggu DP" })
+    }
+
+    @Test
     fun cancelledOrderIsReversedNotDeleted() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.postingJurnal("2026-10-06")

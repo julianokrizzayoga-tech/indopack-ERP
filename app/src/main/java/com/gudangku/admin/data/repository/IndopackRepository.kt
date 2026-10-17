@@ -107,6 +107,9 @@ data class LaporanJurnal(
     val cek: List<CekKonsistensi>
 )
 
+/** Satu baris "Perlu Tindakan" di Beranda. [rute] = tujuan navigasi saat diketuk. */
+data class Tindakan(val judul: String, val keterangan: String, val jumlah: Int, val rute: String)
+
 data class JatuhTempoRingkas(
     val hutangJumlah: Int,
     val hutangTotal: Double,
@@ -2230,6 +2233,39 @@ class IndopackRepository(private val db: AppDatabase) {
     }
 
     /** Untuk notifikasi harian: utang yang jatuh tempo <= 2 hari lagi (atau sudah lewat) & piutang yang sudah lewat jatuh tempo. */
+    /** Daftar pekerjaan yang menunggu admin/Owner hari ini (hanya yang jumlahnya > 0). */
+    suspend fun perluTindakan(hariIni: String = Formatters.getCurrentDateStr()): List<Tindakan> = withContext(Dispatchers.IO) {
+        val hasil = mutableListOf<Tindakan>()
+        fun tambah(jumlah: Int, judul: String, keterangan: String, rute: String) {
+            if (jumlah > 0) hasil += Tindakan(judul, keterangan, jumlah, rute)
+        }
+        val approval = getPendingApprovalInvoicesFlow().first().size + getPendingApprovalTransactionsFlow().first().size
+        tambah(approval, "Menunggu persetujuan Owner", "Invoice margin/MOQ & transaksi kas yang perlu di-ACC", "approvals")
+
+        val aktif = invoiceDao.getAllInvoices().filter { it.statusApproval == "Disetujui" && !it.statusPesanan.equals("Batal", ignoreCase = true) }
+        val menungguDp = aktif.count { inv ->
+            inv.statusPesanan !in setOf("Lunas", "Siap Kirim", "Dikirim", "Selesai") &&
+                productionTaskDao.getTasksForInvoice(inv.id).isEmpty() &&
+                paymentDao.getPaymentsForInvoice(inv.id).isEmpty() &&
+                customerDao.getCustomerById(inv.customerId)?.bolehTanpaDp != true
+        }
+        tambah(menungguDp, "Pesanan menunggu DP", "Produksi belum jalan sampai DP dicatat", "invoices")
+
+        val jt = ringkasanJatuhTempo(hariIni)
+        tambah(jt.piutangJumlah, "Piutang lewat jatuh tempo", "Total ${Formatters.formatRupiah(jt.piutangTotal)} — kirim pengingat WA", "invoices")
+        tambah(jt.hutangJumlah, "Utang jatuh tempo ≤ 2 hari", "Total ${Formatters.formatRupiah(jt.hutangTotal)}", "hutang_piutang")
+
+        val fakturBelumDatang = hutangPiutangDao.getActiveHutang().count { it.statusFaktur == "MENUNGGU" }
+        tambah(fakturBelumDatang, "Faktur supplier belum datang", "Barang sudah diterima, lengkapi nomor & tanggal faktur", "hutang_piutang")
+
+        val produksiTelat = productionTaskDao.getAllTasksFlow().first()
+            .count { !it.status.equals("Selesai", ignoreCase = true) && normalTanggal(it.deadlineTanggal) <= hariIni }
+        tambah(produksiTelat, "Produksi deadline hari ini / lewat", "Task sablon yang belum selesai", "production")
+
+        tambah(aktif.count { it.statusPesanan == "Siap Kirim" }, "Pesanan siap kirim", "Buat surat jalan & atur pengiriman", "surat_jalan")
+        hasil
+    }
+
     suspend fun ringkasanJatuhTempo(
         hariIni: String = Formatters.getCurrentDateStr(),
         nowMillis: Long = System.currentTimeMillis()

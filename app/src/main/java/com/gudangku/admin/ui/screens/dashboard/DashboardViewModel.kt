@@ -22,6 +22,9 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _tindakan = MutableStateFlow<List<com.gudangku.admin.data.repository.Tindakan>>(emptyList())
+    val tindakan: StateFlow<List<com.gudangku.admin.data.repository.Tindakan>> = _tindakan.asStateFlow()
+
     private val _pendingApprovalsCount = MutableStateFlow(0)
     val pendingApprovalsCount: StateFlow<Int> = _pendingApprovalsCount.asStateFlow()
 
@@ -54,7 +57,25 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 txs.size + invs.size
             }.collect { count ->
                 _pendingApprovalsCount.value = count
+                muatTindakan()
             }
+        }
+    }
+
+    private suspend fun muatTindakan() {
+        try {
+            val daftar = repository.perluTindakan().toMutableList()
+            // Owner: jurnal yang tidak cocok dengan data operasional = ada data bolong
+            if (com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) {
+                val hariIni = java.time.LocalDate.now()
+                val cekGagal = repository.laporanJurnal(hariIni.withDayOfMonth(1).toString(), hariIni.toString())?.cek?.count { !it.cocok } ?: 0
+                if (cekGagal > 0) {
+                    daftar += com.gudangku.admin.data.repository.Tindakan("Data akuntansi perlu dicek", "Ada selisih jurnal vs data (lihat Laporan)", cekGagal, "reports")
+                }
+            }
+            _tindakan.value = daftar
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
@@ -62,6 +83,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             _isLoading.value = true
             try {
+                muatTindakan()
                 _metrics.value = repository.getDashboardMetrics()
             } catch (e: Exception) {
                 e.printStackTrace()

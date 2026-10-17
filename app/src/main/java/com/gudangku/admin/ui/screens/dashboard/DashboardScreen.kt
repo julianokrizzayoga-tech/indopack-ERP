@@ -45,7 +45,7 @@ fun DashboardScreen(
     val metrics by viewModel.metrics.collectAsState()
     val recentLogs by viewModel.recentLogs.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    val pendingApprovalsCount by viewModel.pendingApprovalsCount.collectAsState()
+    val tindakan by viewModel.tindakan.collectAsState()
     val runningTasks by viewModel.runningProductionTasks.collectAsState()
 
     var selectedTrendPeriod by remember { mutableStateOf("Mingguan") }
@@ -161,51 +161,59 @@ fun DashboardScreen(
             ) {
                 item { Spacer(modifier = Modifier.height(2.dp)) }
 
-                if (pendingApprovalsCount > 0) {
+                // ==================== PERLU TINDAKAN ====================
+                if (tindakan.isNotEmpty()) {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = AccentAmber.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White,
                             border = androidx.compose.foundation.BorderStroke(1.dp, AccentAmber),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { navController.navigate(Screen.PendingApprovals.route) }
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(AccentAmber.copy(alpha = 0.2f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.PendingActions,
-                                        contentDescription = null,
-                                        tint = AccentAmber,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Persetujuan Tertunda ($pendingApprovalsCount)",
-                                        style = StitchType.bodyMd.copy(fontWeight = FontWeight.Bold, color = TextPrimaryLight)
-                                    )
-                                    Text(
-                                        text = "Ada transaksi kas/invoice yang menunggu verifikasi",
-                                        style = StitchType.bodySm.copy(fontSize = 11.sp, color = TextSecondaryLight)
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                    contentDescription = null,
-                                    tint = AccentAmber,
-                                    modifier = Modifier.size(14.dp)
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                Text(
+                                    text = "PERLU TINDAKAN",
+                                    style = StitchType.bodySm.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextSecondaryLight)
                                 )
+                                tindakan.forEach { t ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clickable { navController.navigate(t.rute) },
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(AccentAmber.copy(alpha = 0.18f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = t.jumlah.toString(),
+                                                style = StitchType.bodySm.copy(fontWeight = FontWeight.Bold, color = TextPrimaryLight)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = t.judul,
+                                                style = StitchType.bodyMd.copy(fontWeight = FontWeight.Bold, color = TextPrimaryLight)
+                                            )
+                                            Text(
+                                                text = t.keterangan,
+                                                style = StitchType.bodySm.copy(fontSize = 11.sp, color = TextSecondaryLight)
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                                            contentDescription = null,
+                                            tint = AccentAmber,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
