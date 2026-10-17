@@ -55,7 +55,26 @@ Read this whole file before changing code. Update the "Status" and "Next" sectio
 - Owner must still: deploy `firestore.rules`; update the app on every phone (stock delta sync needs all phones on the new version); set Iqbal's tariff to 35; record opening bank balances as "Setoran Modal".
 - Flutter example UI (dummy data, separate from this app): `../contoh-flutter-invoice/`. Flutter SDK is not installed on this PC.
 
+## Owner to-do & test list (owner asked to get one summary at the end, test everything at once)
+
+Do once:
+- Deploy rules: `firebase deploy --only firestore:rules`.
+- Update the app on EVERY phone (stock delta sync, journals).
+- Settings > Kontak Supplier > Iqbal: tarif sablon Rp 35/pcs.
+- Record opening bank balances as "Setoran Modal".
+- Every product: fill Stok minimal / Stok maksimal (default min 1000 makes many suggestions, especially lids).
+- Confirm asset rules: screen sablon 12 months, other equipment 48, assets only from Rp 500rb (screen at Rp 157-191rb is expensed now).
+- Approve invoices only from the main ERP phone (FIFO lives there).
+
+Test on the phone:
+- Laporan: Tutup Buku card, Laporan Keuangan card + Cek Konsistensi, export Buku Kas (sheets Laba Rugi, Neraca, Neraca Saldo, Jurnal Umum, Buku Besar, Cek Konsistensi), export Master List (one row per cup + lid, real costs).
+- Beranda: Perlu Tindakan card, each row opens the right menu.
+- Restock: Saran Restock card + Buat PO.
+- Order Detail (Owner): Laba Pesanan card incl. bundled lid cost.
+- Two phones: journals appear on the viewer phone; numbering online vs offline (`-J` suffix).
+
 ## Known gaps
+
 
 - `approveInvoice` deducts stock and consumes FIFO batches on the phone that approves. Batches are not synced. Fine while approvals are done on the main device (owner = admin, decided 2026-10-17). If someone approves from another phone, that invoice's HPP is computed from that phone's batches and the main device's batches are not consumed. Fix only if that starts happening: sync `stock_batches`, or let approval change only the status.
 
