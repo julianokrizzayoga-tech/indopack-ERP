@@ -286,3 +286,41 @@ fun biayaPerBaris(items: List<InvoiceItemEntity>, biayaPesanan: Map<String, Doub
         )
     }
 }
+
+data class SaldoAkun(val akun: String, val debit: Double, val kredit: Double) {
+    val nama: String get() = Akun.NAMA[akun] ?: akun
+    val saldo: Double get() = debit - kredit
+}
+
+/** Total debit/kredit per akun dari jurnal bertanggal sampai [sampai] (dan sejak [dari] kalau diisi). */
+fun saldoPerAkun(jurnal: List<JurnalEntity>, baris: List<JurnalBarisEntity>, sampai: String, dari: String? = null): List<SaldoAkun> {
+    val dipakai = jurnal.filter { it.tanggal <= sampai && (dari == null || it.tanggal >= dari) }.map { it.id }.toSet()
+    return baris.filter { it.jurnalId in dipakai }.groupBy { it.akun }
+        .map { (akun, b) -> SaldoAkun(akun, bulat(b.sumOf { it.debit }), bulat(b.sumOf { it.kredit })) }
+        .sortedBy { it.akun }
+}
+
+private fun golongan(akun: String): Char = akun.firstOrNull() ?: '9'
+
+/** Laba rugi periode [dari]..[sampai] dan neraca per [sampai], semuanya dari jurnal. */
+data class LaporanKeuangan(
+    val dari: String,
+    val sampai: String,
+    val neracaSaldo: List<SaldoAkun>,
+    val labaRugi: List<SaldoAkun>
+) {
+    val pendapatan: Double get() = labaRugi.filter { golongan(it.akun) == '4' }.sumOf { -it.saldo }
+    val beban: Double get() = labaRugi.filter { golongan(it.akun) in '5'..'9' }.sumOf { it.saldo }
+    val labaPeriode: Double get() = pendapatan - beban
+    val aset: Double get() = neracaSaldo.filter { golongan(it.akun) == '1' }.sumOf { it.saldo }
+    val kewajiban: Double get() = neracaSaldo.filter { golongan(it.akun) == '2' }.sumOf { -it.saldo }
+    val ekuitas: Double get() = neracaSaldo.filter { golongan(it.akun) == '3' }.sumOf { -it.saldo }
+    /** Laba sejak awal sampai [sampai] (belum ditutup ke modal). */
+    val labaDitahan: Double get() = neracaSaldo.filter { golongan(it.akun) in '4'..'9' }.sumOf { -it.saldo }
+}
+
+/** Pencocokan jurnal dengan data operasional (pengganti "neraca tidak seimbang" sebagai alarm data bolong). */
+data class CekKonsistensi(val nama: String, val menurutJurnal: Double, val menurutData: Double, val catatan: String) {
+    val selisih: Double get() = menurutJurnal - menurutData
+    val cocok: Boolean get() = abs(selisih) < 1.0
+}

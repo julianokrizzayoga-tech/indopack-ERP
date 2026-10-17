@@ -498,6 +498,20 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun financialReportsComeFromJournals() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        repo.recordPayment("I1", 400_000.0, "05/10/2026", "Kas Tunai", null)
+        repo.postingJurnal("2026-10-06")
+        val lj = repo.laporanJurnal("2026-10-01", "2026-10-31")!!
+        val l = lj.laporan
+        assertEquals(900_000.0, l.labaPeriode, 0.01) // 1 jt - HPP 100 rb
+        assertEquals(l.aset, l.kewajiban + l.ekuitas + l.labaDitahan, 0.01)
+        assertTrue(lj.cek[0].cocok) // debit = kredit
+        assertTrue(lj.cek[1].cocok) // kas jurnal = cashflow
+        assertEquals(null, repo.laporanJurnal("2026-11-01", "2026-11-30")!!.jurnal.firstOrNull())
+    }
+
+    @Test
     fun cancelledOrderIsReversedNotDeleted() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.postingJurnal("2026-10-06")

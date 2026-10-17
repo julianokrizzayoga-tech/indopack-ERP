@@ -271,8 +271,102 @@ object ExcelReportExporter {
     }
 
     // ============ MODUL 5: Buku Kas & Arus Kas (1 sheet per bulan) ============
-    fun exportBukuKas(rowsByBulan: Map<String, List<BukuKasRow>>, out: OutputStream, neraca: com.gudangku.admin.data.repository.Neraca? = null) {
+    /** Sheet laporan keuangan dari jurnal (format standar akuntan): laba rugi, neraca, neraca saldo, jurnal umum, buku besar, cek. */
+    private fun tulisLaporanJurnal(wb: XSSFWorkbook, lj: com.gudangku.admin.data.repository.LaporanJurnal) {
+        val textS = ExcelStyleHelper.textStyle(wb)
+        val rupiahS = ExcelStyleHelper.rupiahStyle(wb)
+        fun tulis(sheet: org.apache.poi.ss.usermodel.Sheet, r: Int, vararg nilai: Any?) {
+            val row = sheet.createRow(r)
+            nilai.forEachIndexed { i, v ->
+                row.createCell(i).apply {
+                    when (v) {
+                        is Double -> { setCellValue(v); setCellStyle(rupiahS) }
+                        null -> setCellStyle(textS)
+                        else -> { setCellValue(v.toString()); setCellStyle(textS) }
+                    }
+                }
+            }
+        }
+        val lap = lj.laporan
+        val namaAkun = com.gudangku.admin.data.repository.Akun.NAMA
+
+        wb.createSheet("Laba Rugi").let { sh ->
+            ExcelStyleHelper.writeHeader(sh, listOf("Akun", "Nama Akun", "Nilai"), wb)
+            var r = 2
+            tulis(sh, r++, "Periode", "${lap.dari} s/d ${lap.sampai}", null)
+            lap.labaRugi.filter { it.akun.startsWith("4") }.forEach { tulis(sh, r++, it.akun, it.nama, -it.saldo) }
+            tulis(sh, r++, "", "TOTAL PENDAPATAN", lap.pendapatan)
+            lap.labaRugi.filter { it.akun.first() in '5'..'9' }.forEach { tulis(sh, r++, it.akun, it.nama, it.saldo) }
+            tulis(sh, r++, "", "TOTAL BEBAN", lap.beban)
+            tulis(sh, r, "", "LABA BERSIH", lap.labaPeriode)
+            ExcelStyleHelper.autosizeColumns(sh, 3)
+        }
+
+        wb.createSheet("Neraca").let { sh ->
+            ExcelStyleHelper.writeHeader(sh, listOf("Akun", "Nama Akun", "Nilai"), wb)
+            var r = 2
+            tulis(sh, r++, "Per tanggal", lap.sampai, null)
+            lap.neracaSaldo.filter { it.akun.startsWith("1") }.forEach { tulis(sh, r++, it.akun, it.nama, it.saldo) }
+            tulis(sh, r++, "", "TOTAL ASET", lap.aset)
+            lap.neracaSaldo.filter { it.akun.startsWith("2") }.forEach { tulis(sh, r++, it.akun, it.nama, -it.saldo) }
+            tulis(sh, r++, "", "TOTAL KEWAJIBAN", lap.kewajiban)
+            lap.neracaSaldo.filter { it.akun.startsWith("3") }.forEach { tulis(sh, r++, it.akun, it.nama, -it.saldo) }
+            tulis(sh, r++, "", "Laba ditahan & laba berjalan", lap.labaDitahan)
+            tulis(sh, r++, "", "TOTAL EKUITAS", lap.ekuitas + lap.labaDitahan)
+            tulis(sh, r, "", "TOTAL KEWAJIBAN + EKUITAS", lap.kewajiban + lap.ekuitas + lap.labaDitahan)
+            ExcelStyleHelper.autosizeColumns(sh, 3)
+        }
+
+        wb.createSheet("Neraca Saldo").let { sh ->
+            ExcelStyleHelper.writeHeader(sh, listOf("Akun", "Nama Akun", "Debit", "Kredit", "Saldo"), wb)
+            var r = 2
+            lap.neracaSaldo.forEach { tulis(sh, r++, it.akun, it.nama, it.debit, it.kredit, it.saldo) }
+            tulis(sh, r, "", "TOTAL", lap.neracaSaldo.sumOf { it.debit }, lap.neracaSaldo.sumOf { it.kredit }, lap.neracaSaldo.sumOf { it.saldo })
+            ExcelStyleHelper.autosizeColumns(sh, 5)
+        }
+
+        wb.createSheet("Jurnal Umum").let { sh ->
+            ExcelStyleHelper.writeHeader(sh, listOf("Tanggal", "No Jurnal", "Referensi", "Keterangan", "Akun", "Nama Akun", "Debit", "Kredit"), wb)
+            var r = 2
+            for (j in lj.jurnal) {
+                for (b in j.baris) {
+                    tulis(sh, r++, j.jurnal.tanggal, j.jurnal.id, j.jurnal.referensi, j.jurnal.keterangan, b.akun, namaAkun[b.akun] ?: b.akun, b.debit, b.kredit)
+                }
+            }
+            ExcelStyleHelper.autosizeColumns(sh, 8)
+        }
+
+        wb.createSheet("Buku Besar").let { sh ->
+            ExcelStyleHelper.writeHeader(sh, listOf("Akun", "Tanggal", "No Jurnal", "Keterangan", "Debit", "Kredit", "Saldo"), wb)
+            var r = 2
+            val perAkun = lj.jurnal.flatMap { j -> j.baris.map { j.jurnal to it } }.groupBy { it.second.akun }
+            for (akun in (perAkun.keys + lj.saldoAwal.keys).toSortedSet()) {
+                var saldo = lj.saldoAwal[akun] ?: 0.0
+                tulis(sh, r++, "$akun ${namaAkun[akun] ?: ""}", lap.dari, "", "Saldo awal", null, null, saldo)
+                for ((j, b) in perAkun[akun].orEmpty().sortedBy { it.first.tanggal }) {
+                    saldo += b.debit - b.kredit
+                    tulis(sh, r++, akun, j.tanggal, j.id, j.keterangan, b.debit, b.kredit, saldo)
+                }
+            }
+            ExcelStyleHelper.autosizeColumns(sh, 7)
+        }
+
+        wb.createSheet("Cek Konsistensi").let { sh ->
+            ExcelStyleHelper.writeHeader(sh, listOf("Pemeriksaan", "Menurut Jurnal", "Menurut Data", "Selisih", "Status", "Catatan"), wb)
+            var r = 2
+            lj.cek.forEach { tulis(sh, r++, it.nama, it.menurutJurnal, it.menurutData, it.selisih, if (it.cocok) "Cocok" else "PERIKSA", it.catatan) }
+            ExcelStyleHelper.autosizeColumns(sh, 6)
+        }
+    }
+
+    fun exportBukuKas(
+        rowsByBulan: Map<String, List<BukuKasRow>>,
+        out: OutputStream,
+        neraca: com.gudangku.admin.data.repository.Neraca? = null,
+        laporanJurnal: com.gudangku.admin.data.repository.LaporanJurnal? = null
+    ) {
         XSSFWorkbook().use { wb ->
+            laporanJurnal?.let { tulisLaporanJurnal(wb, it) }
             // Neraca sederhana per hari ini: Aset = Utang + Ekuitas
             neraca?.let { n ->
                 val sheet = wb.createSheet("Neraca")

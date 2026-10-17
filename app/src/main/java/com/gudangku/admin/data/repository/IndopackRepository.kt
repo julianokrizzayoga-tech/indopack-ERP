@@ -99,6 +99,14 @@ internal fun urutanTerbesar(nomor: List<String>, prefix: String): Int =
         .mapNotNull { it.removePrefix(prefix).takeWhile(Char::isDigit).toIntOrNull() }
         .maxOrNull() ?: 0
 
+/** Isi laporan keuangan dari jurnal untuk satu periode. */
+data class LaporanJurnal(
+    val laporan: LaporanKeuangan,
+    val saldoAwal: Map<String, Double>,
+    val jurnal: List<JurnalBaru>,
+    val cek: List<CekKonsistensi>
+)
+
 data class JatuhTempoRingkas(
     val hutangJumlah: Int,
     val hutangTotal: Double,
@@ -1282,54 +1290,6 @@ class IndopackRepository(private val db: AppDatabase) {
         }
     }
 
-    private suspend fun handleMakeToOrderDeficit(
-        invoiceId: String,
-        kodeBarang: String,
-        namaBarang: String,
-        defisitQty: Int,
-        deadlineTanggal: String,
-        deadlineJam: String,
-        desainPath: String? = null
-    ) {
-        val existingTask = productionTaskDao.findActiveTaskByProduct(kodeBarang)
-        if (existingTask != null) {
-            // DEDUP: Gabungkan ke task yang sudah aktif
-            val updatedQty = existingTask.qtyTarget + defisitQty
-            val updatedTask = existingTask.copy(
-                qtyTarget = updatedQty,
-                urgency = "Urgent", // Elevasi ke Urgent karena ada pesanan masuk
-                catatan = (existingTask.catatan ?: "") + " + Defisit $defisitQty PCS dari Invoice $invoiceId",
-                desainPath = existingTask.desainPath ?: desainPath
-            )
-            productionTaskDao.updateTask(updatedTask)
-            productionTaskDao.insertTaskInvoiceRef(
-                ProductionTaskInvoiceCrossRef(taskId = existingTask.id, invoiceId = invoiceId, qtyDefisit = defisitQty)
-            )
-        } else {
-            // Buat Task Baru
-            val taskId = "TASK-${System.currentTimeMillis()}-${(100..999).random()}"
-            val taskNumber = "PRD-${SimpleDateFormat("yyMMdd-HHmm", Locale.getDefault()).format(Date())}"
-            val newTask = ProductionTaskEntity(
-                id = taskId,
-                nomorTask = taskNumber,
-                kodeBarang = kodeBarang,
-                namaBarang = namaBarang,
-                qtyTarget = defisitQty,
-                deadlineTanggal = deadlineTanggal,
-                deadlineJam = deadlineJam,
-                urgency = "Urgent",
-                isAutoMTO = true,
-                status = "Menunggu",
-                catatan = "Auto-generated MTO dari invoice defisit",
-                desainPath = desainPath
-            )
-            productionTaskDao.insertTask(newTask)
-            productionTaskDao.insertTaskInvoiceRef(
-                ProductionTaskInvoiceCrossRef(taskId = taskId, invoiceId = invoiceId, qtyDefisit = defisitQty)
-            )
-        }
-    }
-
     suspend fun getInvoiceWithDetails(invoiceId: String): InvoiceWithDetails? = withContext(Dispatchers.IO) {
         val invoice = invoiceDao.getInvoiceById(invoiceId)
             ?: invoiceDao.getInvoiceByNomor(invoiceId)
@@ -2112,7 +2072,7 @@ class IndopackRepository(private val db: AppDatabase) {
         // Analitik per pesanan (analytic account Odoo): setiap jurnal biaya ditandai id invoice-nya
         val invoicePerNomor = invoices.associate { it.nomorInvoice to it.id }
         val tasks = productionTaskDao.getAllTasksFlow().first()
-        // shortcut: satu task dianggap milik satu invoice (yang pertama); task gabungan beberapa invoice belum dibagi
+        // Satu task produksi = satu baris dari satu invoice
         val invoicePerTask = tasks.associate { t -> t.id to productionTaskDao.getInvoicesForTask(t.id).firstOrNull() }
         val invoicePerNomorTask = tasks.associate { t -> t.nomorTask to invoicePerTask[t.id] }
         val invoicePerRetur = returBarangDao.getAllReturFlow().first().associate { it.id to it.invoiceIdAsal }
@@ -2184,6 +2144,40 @@ class IndopackRepository(private val db: AppDatabase) {
             }
             baru.size
         }
+    }
+
+    /** Laporan keuangan dari jurnal untuk periode [dari]..[sampai] (yyyy-MM-dd). null kalau belum ada jurnal. */
+    suspend fun laporanJurnal(dari: String, sampai: String): LaporanJurnal? = withContext(Dispatchers.IO) {
+        val jurnal = jurnalDao.getAllJurnal()
+        if (jurnal.isEmpty()) return@withContext null
+        val baris = jurnalDao.getAllBaris()
+        val perJurnal = baris.groupBy { it.jurnalId }
+        val semua = saldoPerAkun(jurnal, baris, "9999-12-31").associateBy { it.akun }
+        fun saldo(akun: String) = semua[akun]?.saldo ?: 0.0
+
+        val kasData = cashflowTransactionDao.getAllTransactionsFlow().first()
+            .filter { jurnalKas(it, null) != null }
+            .sumOf { if (it.tipe == "MASUK") it.nominal else -it.nominal }
+        var utangData = 0.0
+        for (hp in hutangPiutangDao.getAllHutangPiutangFlow().first()) {
+            if (hp.tipe == "HUTANG" && PREFIX_KREDIT_CUSTOMER.none { hp.id.startsWith(it) }) {
+                utangData += hp.nominal - cashflowTransactionDao.getPaidForHutangPiutang(hp.id)
+            }
+        }
+        val persediaanFifo = stockBatchDao.getAllBatchesFlow().first().sumOf { it.qtyTersisa * it.hargaBeliPabrik }
+        val cek = listOf(
+            CekKonsistensi("Jurnal seimbang (debit = kredit)", semua.values.sumOf { it.debit }, semua.values.sumOf { it.kredit }, "Harus sama persis"),
+            CekKonsistensi("Kas & Bank vs Cashflow", saldo(Akun.KAS), kasData, "Transaksi kas yang sah, tanpa pindah dana antar rekening"),
+            CekKonsistensi("Utang Usaha vs sisa utang", -saldo(Akun.UTANG_USAHA), utangData, "Utang supplier, jasa sablon, fee & utang manual"),
+            CekKonsistensi("Persediaan vs nilai FIFO", saldo(Akun.PERSEDIAAN), persediaanFifo, "Akurat di HP yang menjalankan ERP; selisih = beda harga catat vs harga batch"),
+            CekKonsistensi("Kliring pembelian", -saldo(Akun.PEMBELIAN_BELUM_DITAGIH), 0.0, "Barang masuk yang belum ditagih/dibayar supplier, atau beda harga")
+        )
+        LaporanJurnal(
+            laporan = LaporanKeuangan(dari, sampai, saldoPerAkun(jurnal, baris, sampai), saldoPerAkun(jurnal, baris, sampai, dari)),
+            saldoAwal = saldoPerAkun(jurnal.filter { it.tanggal < dari }, baris, "9999-12-31").associate { it.akun to it.saldo },
+            jurnal = jurnal.filter { it.tanggal in dari..sampai }.map { JurnalBaru(it, perJurnal[it.id].orEmpty()) },
+            cek = cek
+        )
     }
 
     /** Neraca sederhana per hari ini (kas, piutang, persediaan FIFO vs utang & modal). */

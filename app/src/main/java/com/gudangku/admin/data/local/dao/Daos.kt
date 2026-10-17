@@ -450,9 +450,6 @@ interface ProductionTaskDao {
     @Query("SELECT * FROM production_tasks WHERE id = :id LIMIT 1")
     suspend fun getTaskById(id: String): ProductionTaskEntity?
 
-    @Query("SELECT * FROM production_tasks WHERE kodeBarang = :kodeBarang AND status != 'Selesai' LIMIT 1")
-    suspend fun findActiveTaskByProduct(kodeBarang: String): ProductionTaskEntity?
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTask(task: ProductionTaskEntity)
 
