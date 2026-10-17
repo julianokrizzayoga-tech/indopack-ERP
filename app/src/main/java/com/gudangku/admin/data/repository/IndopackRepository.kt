@@ -2061,7 +2061,7 @@ class IndopackRepository(private val db: AppDatabase) {
     }
 
     /** Semua jurnal yang seharusnya ada menurut data sumber saat ini. */
-    private suspend fun rencanaJurnalSemua(): List<RencanaJurnal> {
+    private suspend fun rencanaJurnalSemua(hariIni: String): List<RencanaJurnal> {
         val hargaBeli = productDao.getAllProducts().associate { it.kodeBarang to it.hargaBeli }
         val itemsPerInvoice = invoiceItemDao.getAllItems().groupBy { it.invoiceId }
         val hpPerId = hutangPiutangDao.getAllHutangPiutangFlow().first().associateBy { it.id }
@@ -2089,10 +2089,12 @@ class IndopackRepository(private val db: AppDatabase) {
         fun pesananMutasi(m: StockMovementEntity): String? = m.invoiceId
             ?: m.referensi.takeIf { it.startsWith("Reject Produksi ") }?.let { invoicePerNomorTask[it.removePrefix("Reject Produksi ")] }
 
+        val kas = cashflowTransactionDao.getAllTransactionsFlow().first()
         return invoices.flatMap { inv ->
             jurnalInvoice(inv, itemsPerInvoice[inv.id].orEmpty(), tutupBundling[inv.id] ?: 0.0) { hargaBeli[it] ?: 0.0 }
         } +
-            cashflowTransactionDao.getAllTransactionsFlow().first().mapNotNull { tx ->
+            kas.flatMap { jurnalPenyusutan(it, hariIni) } +
+            kas.mapNotNull { tx ->
                 val hp = tx.hutangPiutangId?.let { hpPerId[it] }
                 jurnalKas(tx, hp, tx.invoiceId ?: tx.referensiTransaksi?.let { invoicePerNomor[it] } ?: hp?.let { pesananHp(it) })
             } +
@@ -2125,7 +2127,7 @@ class IndopackRepository(private val db: AppDatabase) {
      */
     suspend fun postingJurnal(hariIni: String = Formatters.getCurrentDateStr()): Int = withContext(Dispatchers.IO) {
         postingMutex.withLock {
-            val rencana = rencanaJurnalSemua()
+            val rencana = rencanaJurnalSemua(hariIni)
             val kunciRencana = rencana.map { it.kunci }.toSet()
             val (tandaTutup, ada) = jurnalDao.getAllJurnal().partition { it.kunci == KUNCI_TUTUP_BUKU }
             // Mutasi stok tidak tersinkron antar HP & tidak pernah dihapus: jangan dibalik kalau tidak ada di HP ini

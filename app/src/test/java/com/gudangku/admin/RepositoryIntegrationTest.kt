@@ -528,6 +528,21 @@ class RepositoryIntegrationTest {
     }
 
     @Test
+    fun assetsAreDepreciatedMonthly() = runBlocking {
+        fun aset(id: String, nominal: Double, ket: String) = CashflowTransactionEntity(id = id, tanggal = "2026-01-10", nominal = nominal, kategori = "Biaya Aset", tipe = "KELUAR", keterangan = ket, metodePembayaran = "Tunai")
+        repo.recordManualCashflow(aset("A1", 1_200_000.0, "Mesin press"))
+        repo.recordManualCashflow(aset("A2", 600_000.0, "Screen sablon 2 pcs"))
+        repo.recordManualCashflow(aset("A3", 157_000.0, "Kalkir"))
+        repo.postingJurnal("2026-03-15")
+        val s = saldoJurnal()
+        assertEquals(1_800_000.0, s[Akun.ASET_TETAP] ?: 0.0, 0.01) // kalkir di bawah batas -> biaya
+        assertEquals(157_000.0, s[Akun.BIAYA_OPERASIONAL] ?: 0.0, 0.01)
+        // Jan + Feb: mesin 1,2 jt / 48 = 25 rb, screen 600 rb / 12 = 50 rb
+        assertEquals(150_000.0, s[Akun.PENYUSUTAN] ?: 0.0, 0.01)
+        assertEquals(-150_000.0, s[Akun.AKUMULASI_PENYUSUTAN] ?: 0.0, 0.01)
+    }
+
+    @Test
     fun cancelledOrderIsReversedNotDeleted() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
         repo.postingJurnal("2026-10-06")

@@ -20,6 +20,7 @@ object Akun {
     const val PIUTANG_LAIN = "1210"
     const val PERSEDIAAN = "1300"
     const val ASET_TETAP = "1400"
+    const val AKUMULASI_PENYUSUTAN = "1410"
     const val UTANG_USAHA = "2100"
     const val PEMBELIAN_BELUM_DITAGIH = "2150"
     const val KREDIT_CUSTOMER = "2200"
@@ -34,6 +35,7 @@ object Akun {
     const val ONGKIR_KIRIM = "6100"
     const val FEE_MARKETING = "6200"
     const val BIAYA_OPERASIONAL = "6300"
+    const val PENYUSUTAN = "6400"
 
     val NAMA = linkedMapOf(
         KAS to "Kas & Bank",
@@ -41,6 +43,7 @@ object Akun {
         PIUTANG_LAIN to "Piutang Lain-lain",
         PERSEDIAAN to "Persediaan",
         ASET_TETAP to "Aset Tetap",
+        AKUMULASI_PENYUSUTAN to "Akumulasi Penyusutan",
         UTANG_USAHA to "Utang Usaha",
         PEMBELIAN_BELUM_DITAGIH to "Pembelian Belum Ditagih (kliring)",
         KREDIT_CUSTOMER to "Kredit / Titipan Customer",
@@ -54,7 +57,8 @@ object Akun {
         KERUGIAN_PERSEDIAAN to "Kerugian Persediaan (scrap/reject/opname)",
         ONGKIR_KIRIM to "Ongkir Pengiriman",
         FEE_MARKETING to "Fee Marketing",
-        BIAYA_OPERASIONAL to "Biaya Operasional"
+        BIAYA_OPERASIONAL to "Biaya Operasional",
+        PENYUSUTAN to "Beban Penyusutan"
     )
 }
 
@@ -140,7 +144,8 @@ fun jurnalKas(tx: CashflowTransactionEntity, hp: HutangPiutangEntity?, pesanan: 
         tx.kategori == "Ongkir Pembelian" -> Akun.PERSEDIAAN // ongkir pabrik ikut modal per pcs
         tx.kategori == KATEGORI_ONGKIR_KIRIM -> Akun.ONGKIR_KIRIM
         tx.kategori == "Pembelian Stok / Kulakan" -> Akun.PEMBELIAN_BELUM_DITAGIH
-        tx.kategori.contains("Aset", ignoreCase = true) -> Akun.ASET_TETAP
+        // Barang aset murah langsung jadi biaya (tidak disusutkan)
+        tx.kategori.contains("Aset", ignoreCase = true) -> if (tx.nominal >= BATAS_ASET) Akun.ASET_TETAP else Akun.BIAYA_OPERASIONAL
         tx.kategori.startsWith("Penjualan") || tx.kategori == "Refund Penjualan" -> Akun.PENJUALAN
         masuk -> Akun.PENDAPATAN_LAIN
         else -> Akun.BIAYA_OPERASIONAL
@@ -333,4 +338,31 @@ data class LaporanKeuangan(
 data class CekKonsistensi(val nama: String, val menurutJurnal: Double, val menurutData: Double, val catatan: String) {
     val selisih: Double get() = menurutJurnal - menurutData
     val cocok: Boolean get() = abs(selisih) < 1.0
+}
+
+/** Pembelian aset di bawah batas ini langsung dicatat sebagai biaya. */
+const val BATAS_ASET = 500_000.0
+
+/** Umur pakai (bulan): screen sablon cepat aus, alat lain 4 tahun. */
+fun umurAsetBulan(keterangan: String): Int = if (keterangan.contains("screen", ignoreCase = true)) 12 else 48
+
+/**
+ * Penyusutan garis lurus (bawaan Odoo) untuk aset yang dibeli lewat kas kategori "...Aset...": satu jurnal per bulan
+ * sejak bulan pembelian, dicatat di akhir bulan yang sudah lewat [hariIni]. Bulan terakhir menampung sisa pembulatan.
+ */
+fun jurnalPenyusutan(tx: CashflowTransactionEntity, hariIni: String): List<RencanaJurnal> {
+    if (tx.tipe != "KELUAR" || !tx.kategori.contains("Aset", ignoreCase = true) || tx.nominal < BATAS_ASET) return emptyList()
+    if (jurnalKas(tx, null) == null) return emptyList() // belum sah
+    val umur = umurAsetBulan(tx.keterangan)
+    val perBulan = bulat(tx.nominal / umur)
+    val mulai = java.time.YearMonth.parse(normalTanggal(tx.tanggal).take(7))
+    val hasil = mutableListOf<RencanaJurnal>()
+    for (i in 0 until umur) {
+        val akhir = mulai.plusMonths(i.toLong()).atEndOfMonth().toString()
+        if (akhir > hariIni) break
+        val nilai = if (i == umur - 1) tx.nominal - perBulan * (umur - 1) else perBulan
+        jurnalDua("SUSUT-${tx.id}-${akhir.take(7)}", akhir, tx.id, "Penyusutan ${tx.keterangan} (${i + 1}/$umur)".take(160),
+            Akun.PENYUSUTAN, Akun.AKUMULASI_PENYUSUTAN, nilai)?.let { hasil += it }
+    }
+    return hasil
 }
