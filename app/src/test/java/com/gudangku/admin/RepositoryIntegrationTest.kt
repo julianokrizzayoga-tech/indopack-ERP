@@ -1185,4 +1185,24 @@ class RepositoryIntegrationTest {
         assertEquals(100_000.0, repo.kreditReturCustomer("C1"), 0.01)
         assertEquals(0.0, repo.kreditReturCustomer("C2"), 0.01)
     }
+
+    @Test
+    fun agedReceivablesGroupByDaysOverdue() = runBlocking {
+        val hari = 24L * 60 * 60 * 1000
+        val sekarang = java.time.LocalDate.parse("2026-12-31").atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        // I1 jatuh tempo 45 hari lalu, I2 10 hari lalu, I3 belum jatuh tempo, I4 belum dikirim (bukan piutang)
+        for ((id, mundur) in listOf("I1" to 45, "I2" to 10, "I3" to -5, "I4" to 90)) {
+            repo.createInvoiceAtomic(invoice(id).copy(dueDate = sekarang - mundur * hari), listOf(item(id, 1000)))
+            if (id != "I4") kirim(id, tanggal = "2026-10-01")
+        }
+        repo.recordInvoicePaymentWithProof("I2", 400_000.0, "2026-12-01", "Kas Tunai", null)
+
+        val c = repo.umurPiutang("2026-12-31").single()
+        assertEquals(45, c.hariTerlamaTelat)
+        assertEquals(1_000_000.0, c.telat31sd60, 0.01)
+        assertEquals(600_000.0, c.telat1sd30, 0.01)
+        assertEquals(1_000_000.0, c.belumJatuhTempo, 0.01)
+        assertEquals(0.0, c.telatLebih60, 0.01)
+        assertEquals(3, c.tagihan.size)
+    }
 }

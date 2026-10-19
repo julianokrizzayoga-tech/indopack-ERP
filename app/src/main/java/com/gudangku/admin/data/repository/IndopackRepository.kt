@@ -110,6 +110,24 @@ data class LaporanJurnal(
 /** Satu baris "Perlu Tindakan" di Beranda. [rute] = tujuan navigasi saat diketuk. */
 data class Tindakan(val judul: String, val keterangan: String, val jumlah: Int, val rute: String)
 
+/**
+ * Umur piutang per customer (aged receivable Odoo): sisa tagihan pesanan yang sudah dikirim, dikelompokkan menurut
+ * lama lewat jatuh tempo. [tagihan] = (nomor invoice, tanggal, sisa), siap untuk pesan WA rekap.
+ */
+data class PiutangCustomer(
+    val customerId: String,
+    val nama: String,
+    val phone: String?,
+    val belumJatuhTempo: Double,
+    val telat1sd30: Double,
+    val telat31sd60: Double,
+    val telatLebih60: Double,
+    val hariTerlamaTelat: Int,
+    val tagihan: List<Triple<String, String, Double>>
+) {
+    val total get() = belumJatuhTempo + telat1sd30 + telat31sd60 + telatLebih60
+}
+
 /** Saran order ke supplier (aturan min/max Odoo). [kodeBeli] = SKU supplier termurah untuk barang sejenis. */
 data class SaranRestock(
     val kodeBarang: String,
@@ -2479,7 +2497,7 @@ class IndopackRepository(private val db: AppDatabase) {
         tambah(menungguDp, "Pesanan menunggu DP", "Produksi belum jalan sampai DP dicatat", "invoices")
 
         val jt = ringkasanJatuhTempo(hariIni)
-        tambah(jt.piutangJumlah, "Piutang lewat jatuh tempo", "Total ${Formatters.formatRupiah(jt.piutangTotal)} — kirim pengingat WA", "invoices")
+        tambah(jt.piutangJumlah, "Piutang lewat jatuh tempo", "Total ${Formatters.formatRupiah(jt.piutangTotal)} — lihat umur piutang & tagih via WA", "umur_piutang")
         tambah(jt.hutangJumlah, "Utang jatuh tempo ≤ 2 hari", "Total ${Formatters.formatRupiah(jt.hutangTotal)}", "hutang_piutang")
 
         val fakturBelumDatang = hutangPiutangDao.getActiveHutang().count { it.statusFaktur == "MENUNGGU" }
@@ -2505,6 +2523,44 @@ class IndopackRepository(private val db: AppDatabase) {
         val followUp = prospekDao.getAll().count { p -> p.tahap !in setOf("Deal", "Batal") && p.followUp != null && p.followUp <= hariIni }
         tambah(followUp, "Follow-up prospek", "Calon customer yang dijadwalkan dihubungi hari ini / terlewat", "prospek")
         hasil
+    }
+
+    /**
+     * Umur piutang: hanya pesanan yang sudah dikirim (Odoo: piutang lahir saat barang keluar). Jatuh tempo = dueDate
+     * pesanan, atau tanggal kirim untuk pesanan tunai/COD. Urut dari yang paling lama telat.
+     */
+    suspend fun umurPiutang(hariIni: String = Formatters.getCurrentDateStr()): List<PiutangCustomer> = withContext(Dispatchers.IO) {
+        val hari = java.time.LocalDate.parse(normalTanggal(hariIni))
+        val dibayar = paymentDao.getAllPayments().groupBy { it.invoiceId }.mapValues { e -> e.value.sumOf { it.jumlah } }
+        invoiceDao.getAllInvoices()
+            .filter { it.statusApproval == "Disetujui" && it.tanggalKirim != null && !it.statusPesanan.equals("Batal", ignoreCase = true) }
+            .mapNotNull { inv -> (inv.totalAkhir - (dibayar[inv.id] ?: 0.0)).takeIf { it > 0.5 }?.let { inv to it } }
+            .groupBy { it.first.customerId }
+            .map { (customerId, daftar) ->
+                var belum = 0.0; var t30 = 0.0; var t60 = 0.0; var lebih = 0.0; var terlama = 0
+                for ((inv, sisa) in daftar) {
+                    val jatuhTempo = inv.dueDate?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
+                        ?: java.time.LocalDate.parse(normalTanggal(inv.tanggalKirim!!))
+                    val telat = java.time.temporal.ChronoUnit.DAYS.between(jatuhTempo, hari).toInt()
+                    terlama = maxOf(terlama, telat)
+                    when {
+                        telat <= 0 -> belum += sisa
+                        telat <= 30 -> t30 += sisa
+                        telat <= 60 -> t60 += sisa
+                        else -> lebih += sisa
+                    }
+                }
+                val c = customerDao.getCustomerById(customerId)
+                PiutangCustomer(
+                    customerId = customerId,
+                    nama = c?.namaBisnis?.takeIf { it.isNotBlank() } ?: c?.namaCustomer ?: customerId,
+                    phone = c?.phone,
+                    belumJatuhTempo = belum, telat1sd30 = t30, telat31sd60 = t60, telatLebih60 = lebih,
+                    hariTerlamaTelat = terlama,
+                    tagihan = daftar.map { (inv, sisa) -> Triple(inv.nomorInvoice, inv.tanggal, sisa) }
+                )
+            }
+            .sortedWith(compareByDescending<PiutangCustomer> { it.hariTerlamaTelat }.thenByDescending { it.total })
     }
 
     suspend fun ringkasanJatuhTempo(

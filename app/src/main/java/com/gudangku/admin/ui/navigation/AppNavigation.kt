@@ -107,7 +107,7 @@ fun AppNavigation(
         }
     }
 
-    val isDark = MaterialTheme.colorScheme.background == BgDark
+    val isDark = MaterialTheme.colorScheme.background.red < 0.5f
 
     // Tombol Back pada tab utama otomatis kembali ke defaultHome (Produksi untuk Operator, Beranda untuk Admin)
     androidx.activity.compose.BackHandler(enabled = isTopLevelScreen && currentRoute != defaultHome) {
@@ -128,8 +128,8 @@ fun AppNavigation(
             if (isTopLevelScreen && !isImeVisible) {
                 Surface(
                     color = if (isDark) CardDark else Color.White,
-                    shadowElevation = 8.dp,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isDark) BorderDark else Color(0xFFF1F1F1))
+                    shadowElevation = 0.dp,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isDark) BorderDark else BorderLight)
                 ) {
                     NavigationBar(
                         containerColor = if (isDark) CardDark else Color.White,
@@ -137,8 +137,8 @@ fun AppNavigation(
                     ) {
                         activeNavItems.forEach { item ->
                             val selected = currentRoute == item.route
-                            val activeColor = ApexRed
-                            val inactiveColor = if (isDark) TextTertiary else TextSecondaryLight
+                            val activeColor = if (isDark) ApexRedLight else ApexRed
+                            val inactiveColor = if (isDark) TextSecondary else TextSecondaryLight
 
                             NavigationBarItem(
                                 selected = selected,
@@ -169,8 +169,8 @@ fun AppNavigation(
                                 label = {
                                     Text(
                                         text = item.title,
-                                        fontSize = 10.sp,
-                                        fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
                                         color = if (selected) activeColor else inactiveColor
                                     )
                                 },
@@ -179,7 +179,7 @@ fun AppNavigation(
                                     selectedTextColor = activeColor,
                                     unselectedIconColor = inactiveColor,
                                     unselectedTextColor = inactiveColor,
-                                    indicatorColor = Color.Transparent
+                                    indicatorColor = if (isDark) ApexRed.copy(alpha = 0.2f) else ApexRedContainer
                                 )
                             )
                         }
@@ -298,6 +298,9 @@ fun AppNavigation(
                 com.gudangku.admin.ui.screens.orders.CustomerDetailScreen(customerId = customerId, navController = navController)
             }
 
+            composable(Screen.UmurPiutang.route) {
+                com.gudangku.admin.ui.screens.cashflow.UmurPiutangScreen(navController = navController)
+            }
             composable(Screen.Prospek.route) {
                 com.gudangku.admin.ui.screens.orders.ProspekScreen(navController = navController)
             }

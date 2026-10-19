@@ -104,6 +104,12 @@ fun ExportReportsScreen(
                 .padding(padding),
             contentPadding = PaddingValues(bottom = 96.dp)
         ) {
+            item {
+                OutlinedButton(
+                    onClick = { navController.navigate(com.gudangku.admin.ui.navigation.Screen.UmurPiutang.route) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                ) { Text("Umur Piutang: siapa telat bayar & tagih via WA →") }
+            }
             // 0. TUTUP BUKU (Owner): kunci periode yang sudah selesai, seperti lock date Odoo
             if (com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) {
                 item {
