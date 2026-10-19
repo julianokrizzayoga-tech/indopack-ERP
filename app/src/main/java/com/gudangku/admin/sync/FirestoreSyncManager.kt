@@ -699,7 +699,10 @@ object FirestoreSyncManager {
         remainingAmount = (data["remainingAmount"] as? Number)?.toDouble() ?: local?.remainingAmount ?: remainingAmount,
         deliveryReceivedDate = if (data.containsKey("deliveryReceivedDate")) (data["deliveryReceivedDate"] as? Number)?.toLong() else local?.deliveryReceivedDate,
         dueDate = if (data.containsKey("dueDate")) (data["dueDate"] as? Number)?.toLong() else local?.dueDate,
-        isCreditLocked = data["isCreditLocked"] as? Boolean ?: local?.isCreditLocked ?: isCreditLocked
+        isCreditLocked = data["isCreditLocked"] as? Boolean ?: local?.isCreditLocked ?: isCreditLocked,
+        // Dokumen lama tanpa field ini: pesanan yang sudah disetujui stoknya sudah keluar saat ACC
+        tanggalKirim = if (data.containsKey("tanggalKirim")) data["tanggalKirim"] as? String
+            else local?.tanggalKirim ?: tanggal.takeIf { statusApproval == "Disetujui" }
     )
 
     suspend fun syncInvoice(invoice: InvoiceEntity) {
@@ -730,6 +733,7 @@ object FirestoreSyncManager {
                 "isCreditLocked" to invoice.isCreditLocked,
                 "alamatKirim" to invoice.alamatKirim,
                 "marketing" to invoice.marketing,
+                "tanggalKirim" to invoice.tanggalKirim,
                 "createdAt" to invoice.createdAt
             )
             firestore.collection("invoices").document(invoice.id)

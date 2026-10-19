@@ -183,6 +183,9 @@ interface InvoiceDao {
     @Query("UPDATE invoices SET statusPesanan = :status WHERE id = :id")
     suspend fun updateOrderStatus(id: String, status: String)
 
+    @Query("UPDATE invoices SET tanggalKirim = :tanggal WHERE id = :id")
+    suspend fun setTanggalKirim(id: String, tanggal: String)
+
     @Query("UPDATE invoices SET deadlineTanggal = :deadlineTanggal WHERE id = :id")
     suspend fun updateDeadline(id: String, deadlineTanggal: String?)
 

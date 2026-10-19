@@ -94,6 +94,24 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate33To34MarksApprovedOrdersAsShipped() {
+        helper.createDatabase("mig34.db", 33).apply {
+            execSQL("INSERT INTO customers (id, namaCustomer, alamat, bolehTanpaDp, createdAt) VALUES ('C1', 'Toko', '', 0, 0)")
+            for ((id, approval) in listOf("I1" to "Disetujui", "I2" to "Menunggu Persetujuan")) execSQL(
+                """INSERT INTO invoices (id, nomorInvoice, tanggal, customerId, subtotal, diskonPersen, diskonNominal, downPayment,
+                   totalAkhir, statusPesanan, statusApproval, paymentTerms, remainingAmount, isCreditLocked, createdAt)
+                   VALUES ('$id', 'INV/$id', '2026-10-01', 'C1', 100, 0, 0, 0, 100, 'Diproses', '$approval', 'CASH', 100, 0, 0)"""
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("mig34.db", 34, true, AppDatabase.MIGRATION_33_34)
+        db.query("SELECT id, tanggalKirim FROM invoices ORDER BY id").use {
+            it.moveToFirst(); assertEquals("2026-10-01", it.getString(1)) // sudah dipotong saat ACC
+            it.moveToNext(); assertEquals(null, it.getString(1))         // belum disetujui: stok belum keluar
+        }
+    }
+
+    @Test
     fun migrate32To33AddsProspects() {
         helper.createDatabase("mig33.db", 32).close()
         helper.runMigrationsAndValidate("mig33.db", 33, true, AppDatabase.MIGRATION_32_33)

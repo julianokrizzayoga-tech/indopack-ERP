@@ -1140,10 +1140,9 @@ class IndopackRepository(private val db: AppDatabase) {
             invoiceItemDao.insertItems(enrichedItems)
 
             if (approvalStatus == "Disetujui") {
-                // 1. Kurangi stok (Boleh Minus) & Konsumsi Batch FIFO & Catat Stock Movement KELUAR
-                deductStockForInvoice(invoice, items)
+                // Stok tidak dipotong di sini: pesanan hanya memesan stok, keluar saat surat jalan berangkat (keluarkanStokTerkirim)
 
-                // 2. Jika DP sudah diterima, catat Payment & Cashflow
+                // Jika DP sudah diterima, catat Payment & Cashflow
                 if (invoice.downPayment > 0 && catatKeCashflow) {
                     val paymentMethodStr = if (rekeningSumber.contains("Tunai", ignoreCase = true)) "Kas Tunai" else "Transfer Bank $rekeningSumber"
                     val payment = PaymentEntity(
@@ -1266,9 +1265,13 @@ class IndopackRepository(private val db: AppDatabase) {
         val bolehTanpaDp = customerDao.getCustomerById(invoice.customerId)?.bolehTanpaDp == true
         if (!sudahBayar && !bolehTanpaDp) return
         val items = invoiceItemDao.getItemsForInvoice(invoiceId)
-        // Stok pesanan ini sudah dipotong saat disetujui: stok sebelum pesanan = stok sekarang + qty pesanan ini
+        // Stok untuk pesanan ini = stok fisik - pesanan lain yang belum dikirim (+ qty sendiri kalau sudah terlanjur keluar)
+        val dipesanLain = stokDipesan(kecuali = invoiceId)
+        val sudahKeluar = invoice.tanggalKirim != null
         val availableStock = items.groupBy { it.kodeBarang }
-            .mapValues { (kode, list) -> (productDao.getProductByKode(kode)?.stockQty ?: 0) + list.sumOf { it.qty } }
+            .mapValues { (kode, list) ->
+                (productDao.getProductByKode(kode)?.stockQty ?: 0) - (dipesanLain[kode] ?: 0) + (if (sudahKeluar) list.sumOf { it.qty } else 0)
+            }
             .toMutableMap()
             for (it in items) {
                 val available = availableStock[it.kodeBarang] ?: 0
@@ -1383,6 +1386,48 @@ class IndopackRepository(private val db: AppDatabase) {
                 )
             )
         }
+    }
+
+    /** Odoo: qty yang dipesan pesanan disetujui tapi belum dikirim (termasuk tutup bundling). Stok tersedia = stok - dipesan. */
+    suspend fun stokDipesan(kecuali: String? = null): Map<String, Int> {
+        val hasil = mutableMapOf<String, Int>()
+        for (inv in invoiceDao.getAllInvoices()) {
+            if (inv.id == kecuali || inv.statusApproval != "Disetujui" || inv.tanggalKirim != null ||
+                inv.statusPesanan.equals("Batal", ignoreCase = true)) continue
+            for (it in invoiceItemDao.getItemsForInvoice(inv.id)) {
+                hasil.merge(it.kodeBarang, it.qty, Int::plus)
+                val lidColor = it.warnaTutup?.trim() ?: "-"
+                if (lidColor.isBlank() || lidColor == "-" || it.qtyTutup <= 0) continue
+                val prod = productDao.getProductByKode(it.kodeBarang) ?: continue
+                resolveMatchingLid(prod, lidColor)?.let { lid -> hasil.merge(lid.kodeBarang, it.qtyTutup, Int::plus) }
+            }
+        }
+        return hasil
+    }
+
+    /** Surat jalan dianggap berangkat setelah kurir diisi (termasuk "Diambil sendiri") atau barang sudah diterima. */
+    private fun sudahBerangkat(sj: SuratJalanEntity) =
+        (!sj.namaKurir.isNullOrBlank() && sj.catatan != "Kurir Belum Diisi") || !sj.namaPenerima.isNullOrBlank()
+
+    /**
+     * Mesin (HP Owner yang memegang batch FIFO, lewat PencatatJurnal): pesanan yang surat jalannya sudah berangkat
+     * dipotong stoknya (FIFO) dan diberi tanggal kirim. Surat jalan dari HP mana pun ikut diproses. Aman dipanggil berulang.
+     */
+    suspend fun keluarkanStokTerkirim(hariIni: String = Formatters.getCurrentDateStr()): Int = withContext(Dispatchers.IO) {
+        val siap = invoiceDao.getAllInvoices().filter {
+            it.statusApproval == "Disetujui" && it.tanggalKirim == null && !it.statusPesanan.equals("Batal", ignoreCase = true) &&
+                suratJalanDao.getSuratJalanByInvoiceId(it.id)?.let(::sudahBerangkat) == true
+        }
+        for (inv in siap) {
+            db.withTransaction {
+                val segar = invoiceDao.getInvoiceById(inv.id) ?: return@withTransaction
+                if (segar.tanggalKirim != null) return@withTransaction
+                deductStockForInvoice(segar, invoiceItemDao.getItemsForInvoice(segar.id))
+                invoiceDao.setTanggalKirim(segar.id, hariIni)
+            }
+            syncInvoiceAndItems(inv.id, emptyList()) // tanggal kirim, modal FIFO & stok ke HP lain
+        }
+        siap.size
     }
 
     suspend fun getInvoiceWithDetails(invoiceId: String): InvoiceWithDetails? = withContext(Dispatchers.IO) {
@@ -1664,12 +1709,36 @@ class IndopackRepository(private val db: AppDatabase) {
             var keluar = stockMovementDao.getMovementsByInvoice(invoiceId)
                 .filter { it.tipe == "KELUAR" }
                 .map { it.kodeBarang to it.qty }
-            if (keluar.isEmpty() && inv.statusApproval == "Disetujui") {
+            if (keluar.isEmpty() && inv.statusApproval == "Disetujui" && inv.tanggalKirim != null) {
                 // Data lama yang riwayat mutasinya sudah terhapus: pakai item invoice (tanpa info tutup)
                 keluar = invoiceItemDao.getItemsForInvoice(invoiceId).map { it.kodeBarang to it.qty }
             }
             val nowStr = Formatters.getCurrentDateTimeStr()
             val itemsInv = invoiceItemDao.getItemsForInvoice(invoiceId)
+            if (inv.statusApproval == "Disetujui" && inv.tanggalKirim == null) {
+                // Belum dikirim: stok masih utuh (hanya dipesan). Cup yang sudah disablon tetap tidak bisa dijual -> keluar sebagai scrap
+                for ((kode, scrap) in qtyDisablon) {
+                    if (scrap <= 0) continue
+                    val prod = productDao.getProductByKode(kode) ?: continue
+                    val sisa = prod.stockQty - scrap
+                    productDao.updateStock(kode, sisa)
+                    val modal = consumeStockFifo(kode, scrap).takeIf { it > 0.0 } ?: prod.hargaBeli
+                    stockMovementDao.insertMovement(
+                        StockMovementEntity(
+                            tanggal = nowStr,
+                            kodeBarang = kode,
+                            tipe = "SCRAP",
+                            qty = scrap,
+                            referensi = "Batal Invoice ${inv.nomorInvoice}",
+                            saldoSetelah = sisa,
+                            catatan = "Sudah disablon sebelum dikirim, tidak bisa dijual lagi (kerugian ${Formatters.formatRupiah(scrap * modal)})",
+                            invoiceId = invoiceId,
+                            hargaSatuan = modal
+                        )
+                    )
+                    restoredKodes += kode
+                }
+            }
             val sisaScrap = qtyDisablon.toMutableMap()
             for ((kode, qty) in keluar) {
                 val prod = productDao.getProductByKode(kode) ?: continue
@@ -1869,10 +1938,7 @@ class IndopackRepository(private val db: AppDatabase) {
 
             invoiceDao.updateApprovalStatus(invoiceId, "Disetujui", null)
 
-            val items = invoiceItemDao.getItemsForInvoice(invoiceId)
-
-            // 1. Kurangi stok (termasuk tutup & FIFO) saat invoice disetujui — sama persis dengan invoice tanpa approval
-            deductStockForInvoice(invoice, items)
+            // 1. ACC hanya mengubah status (stok jadi "dipesan"), jadi aman dari HP mana pun. Stok & FIFO keluar saat dikirim.
             mulaiProduksiJikaSiap(invoiceId)
             catatFeeMarketing(invoiceId)
 
@@ -1906,7 +1972,7 @@ class IndopackRepository(private val db: AppDatabase) {
             logActivity(
                 tipe = "APPROVAL",
                 judul = "Invoice Disetujui",
-                deskripsi = "Invoice ${invoice.nomorInvoice} telah disetujui owner. Stok dikurangi dan cashflow dicatat.",
+                deskripsi = "Invoice ${invoice.nomorInvoice} telah disetujui owner. Stok dipesan dan cashflow dicatat.",
                 refId = invoiceId
             )
         }
@@ -2337,9 +2403,11 @@ class IndopackRepository(private val db: AppDatabase) {
     suspend fun saranRestock(denganSupplier: Boolean = true): List<SaranRestock> = withContext(Dispatchers.IO) {
         val poBerjalan = purchaseOrderDao.getAllPurchaseOrders().filter { it.status == "Dipesan" || it.status == "Dikirim Supplier" }
         val masukPo = poBerjalan.flatMap { purchaseOrderDao.getPOItems(it.id) }.groupBy { it.kodeBarang }.mapValues { e -> e.value.sumOf { it.qty } }
+        val dipesan = stokDipesan()
         productDao.getAllProducts().filter { !it.isArchived }.mapNotNull { p ->
             val masuk = masukPo[p.kodeBarang] ?: 0
-            val qty = qtyRestock(p.stockQty + masuk, p.reorderPoint, p.stokMaks, p.uomDusToPcs)
+            // Odoo: stok perkiraan = fisik - dipesan pesanan + PO berjalan
+            val qty = qtyRestock(p.stockQty - (dipesan[p.kodeBarang] ?: 0) + masuk, p.reorderPoint, p.stokMaks, p.uomDusToPcs)
             if (qty <= 0) return@mapNotNull null
             val termurah = if (denganSupplier) bandingHargaSupplier(p.kodeBarang).minByOrNull { it.hargaSampaiGudang } else null
             SaranRestock(
@@ -2411,6 +2479,11 @@ class IndopackRepository(private val db: AppDatabase) {
         tambah(produksiTelat, "Produksi deadline hari ini / lewat", "Task sablon yang belum selesai", "production")
 
         tambah(aktif.count { it.statusPesanan == "Siap Kirim" }, "Pesanan siap kirim", "Buat surat jalan & atur pengiriman", "surat_jalan")
+        val batasKirim = addDays(hariIni, -7)
+        tambah(
+            aktif.count { it.tanggalKirim == null && normalTanggal(it.tanggal) <= batasKirim },
+            "Pesanan belum dikirim > 7 hari", "Stok masih dipesan; isi kurir di surat jalan supaya stok keluar", "surat_jalan"
+        )
         tambah(saranRestock(denganSupplier = false).size, "Barang perlu restock", "Stok + PO berjalan di bawah stok minimal", "stock/restock")
         val followUp = prospekDao.getAll().count { p -> p.tahap !in setOf("Deal", "Batal") && p.followUp != null && p.followUp <= hariIni }
         tambah(followUp, "Follow-up prospek", "Calon customer yang dijadwalkan dihubungi hari ini / terlewat", "prospek")
@@ -3593,6 +3666,11 @@ class IndopackRepository(private val db: AppDatabase) {
      */
     private suspend fun applyCustomerRetur(retur: ReturBarangEntity, kurangiTagihanInvoice: Boolean) {
         val prod = productDao.getProductByKode(retur.kodeBarang) ?: return
+        retur.invoiceIdAsal?.let { invoiceDao.getInvoiceById(it) }?.let { asal ->
+            check(asal.tanggalKirim != null || asal.statusApproval != "Disetujui") {
+                "Pesanan ${asal.nomorInvoice} belum dikirim, jadi belum bisa diretur. Ubah jumlah pesanan atau batalkan pesanannya."
+            }
+        }
         if (!retur.bisaDijual) {
             // Cup rusak / sudah berlogo customer: tidak kembali ke stok jual, dicatat Scrap senilai modal FIFO penjualannya
             val modal = retur.invoiceIdAsal?.let { id -> invoiceItemDao.getItemsForInvoice(id).firstOrNull { it.kodeBarang == retur.kodeBarang } }

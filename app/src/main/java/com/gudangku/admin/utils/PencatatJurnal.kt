@@ -24,7 +24,7 @@ object PencatatJurnal {
     /** Posting ulang setiap ada perubahan di tabel sumber (dikumpulkan beberapa detik supaya tidak berulang-ulang). */
     fun mulai(db: AppDatabase, repository: IndopackRepository, scope: CoroutineScope) {
         db.invalidationTracker.addObserver(object : InvalidationTracker.Observer(
-            arrayOf("invoices", "invoice_items", "cashflow_transactions", "hutang_piutang", "stock_movements")
+            arrayOf("invoices", "invoice_items", "cashflow_transactions", "hutang_piutang", "stock_movements", "surat_jalan")
         ) {
             override fun onInvalidated(tables: Set<String>) {
                 sinyal.trySend(Unit)
@@ -35,7 +35,10 @@ object PencatatJurnal {
             for (s in sinyal) {
                 delay(3_000)
                 try {
-                    if (bolehPosting(db)) repository.postingJurnal()
+                    if (bolehPosting(db)) {
+                        repository.keluarkanStokTerkirim() // stok & FIFO pesanan yang surat jalannya sudah berangkat
+                        repository.postingJurnal()
+                    }
                 } catch (e: Exception) {
                     Log.e("PencatatJurnal", "Posting jurnal gagal: ${e.message}")
                 }

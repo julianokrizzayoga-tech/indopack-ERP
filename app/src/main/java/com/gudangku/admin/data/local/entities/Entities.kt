@@ -227,6 +227,8 @@ data class InvoiceEntity(
     val isCreditLocked: Boolean = false,
     val alamatKirim: String? = null, // null = alamat utama customer
     val marketing: String? = null, // nama marketing penerima fee pesanan ini
+    // Odoo: stok baru keluar saat dikirim. null = belum keluar (stok masih dipesan), terisi = tanggal stok keluar & jurnal penjualan
+    val tanggalKirim: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
 

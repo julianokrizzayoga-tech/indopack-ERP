@@ -61,6 +61,14 @@ class RepositoryIntegrationTest {
 
     private suspend fun stock(kode: String) = db.productDao().getProductByKode(kode)!!.stockQty
 
+    /** Odoo: stok keluar & penjualan diakui saat surat jalan berangkat (kurir diisi), diproses mesin. */
+    private suspend fun kirim(id: String, tanggal: String = "2026-10-01") {
+        val sj = db.suratJalanDao().getSuratJalanByInvoiceId(id)
+            ?: SuratJalanEntity(id = "SJ-$id", nomorSuratJalan = "SJ/$id", invoiceId = id, tanggal = tanggal).also { repo.createSuratJalan(it) }
+        repo.updateSuratJalanKurir(sj.id, "Kurir Test")
+        repo.keluarkanStokTerkirim(tanggal)
+    }
+
     @Test
     fun updatingProductKeepsItsStockHistory() = runBlocking {
         repo.recordManualStockMovement("CUP", 1000, "MASUK", "PO-1")
@@ -87,6 +95,7 @@ class RepositoryIntegrationTest {
     fun sufficientStockIsNotFlaggedAsDeficit() = runBlocking {
         // Stok 5000, pesan 3000 -> cukup, tidak boleh Urgent/MTO
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 3000)))
+        kirim("I1")
         val task = db.productionTaskDao().getActiveTasks().single()
         assertFalse(task.isAutoMTO)
         assertEquals(2000, stock("CUP"))
@@ -98,6 +107,7 @@ class RepositoryIntegrationTest {
         val body = item("I1", 1000).copy(pairedKodeBarang = "LID-BENING")
         val lid = item("I1", 1000, kode = "LID-BENING").copy(no = 2, itemType = "TUTUP")
         repo.createInvoiceAtomic(invoice("I1"), listOf(body, lid))
+        kirim("I1")
 
         assertEquals("CUP", db.productionTaskDao().getActiveTasks().single().kodeBarang)
         assertEquals(4000, stock("CUP"))
@@ -117,6 +127,7 @@ class RepositoryIntegrationTest {
         assertEquals(5000, stock("CUP")) // stok belum dipotong sebelum ACC
 
         repo.approveInvoice("I1")
+        kirim("I1")
         val saved = db.invoiceItemDao().getItemsForInvoice("I1").single()
         assertEquals(3000, stock("CUP"))
         assertEquals(100.0, saved.totalModalPerPcs, 0.001) // estimasi saat jual
@@ -155,6 +166,7 @@ class RepositoryIntegrationTest {
     @Test
     fun cancelAfterSablonScrapsPrintedCupsAndCountsTheLoss() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000))) // modal Rp 100 (harga beli)
+        kirim("I1")
         assertEquals(4000, stock("CUP"))
 
         repo.cancelInvoice("I1", qtyDisablon = mapOf("CUP" to 300))
@@ -170,6 +182,7 @@ class RepositoryIntegrationTest {
     @Test
     fun rejectOnCompletingTaskCutsStockOnceAndCountsTheLoss() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        kirim("I1")
         val task = db.productionTaskDao().getActiveTasks().single()
 
         repo.updateProductionTaskStatus(task.id, "Selesai", qtyReject = 50)
@@ -234,7 +247,8 @@ class RepositoryIntegrationTest {
     fun productionWaitsForDpUnlessOwnerAllowsTheCustomer() = runBlocking {
         db.customerDao().insertCustomer(CustomerEntity(id = "C3", namaCustomer = "Toko Baru"))
         repo.createInvoiceAtomic(invoice("I1").copy(customerId = "C3"), listOf(item("I1", 1000)))
-        assertEquals(4000, stock("CUP")) // stok dipesan saat konfirmasi
+        assertEquals(5000, stock("CUP")) // Odoo: konfirmasi hanya memesan stok
+        assertEquals(1000, repo.stokDipesan()["CUP"])
         assertTrue(db.productionTaskDao().getActiveTasks().isEmpty()) // produksi menunggu DP
 
         repo.recordPayment("I1", 500_000.0, "05/10/2026", "Kas Tunai", "DP")
@@ -362,6 +376,7 @@ class RepositoryIntegrationTest {
     fun stockChangeIsMarkedSentAsADeltaOnce() = runBlocking {
         db.productDao().insertProduct(db.productDao().getProductByKode("CUP")!!.copy(stokTersinkron = 5000))
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        kirim("I1")
         val cup = db.productDao().getProductByKode("CUP")!!
         assertEquals(4000, cup.stockQty)
         assertEquals(4000, cup.stokTersinkron) // selisih -1.000 sudah dikirim, tidak akan dikirim ulang
@@ -398,6 +413,7 @@ class RepositoryIntegrationTest {
     @Test
     fun printedReturnIsScrapNotStock() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        kirim("I1")
         repo.saveReturBarang(ReturBarangEntity(id = "R9", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Cetakan miring", invoiceIdAsal = "I1", status = "Selesai", bisaDijual = false))
         assertEquals(4000, stock("CUP")) // tidak kembali ke stok jual
         assertEquals(100, db.stockMovementDao().getMovementsByInvoice("I1").single { it.tipe == "SCRAP" }.qty)
@@ -407,6 +423,7 @@ class RepositoryIntegrationTest {
     fun cancelledStockReturnsAtItsOriginalFifoCost() = runBlocking {
         db.stockBatchDao().insertBatch(StockBatchEntity(id = "B1", kodeBarang = "CUP", noPoPabrik = "PO-1", tanggalMasuk = 1, qtyMasuk = 5000, qtyTersisa = 5000, hargaBeliPabrik = 90.0))
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000))) // keluar @ Rp 90 FIFO, harga beli master Rp 100
+        kirim("I1")
         repo.cancelInvoice("I1")
         val kembali = db.stockBatchDao().getAvailableBatchesFifo("CUP").single { it.noPoPabrik == "BATAL INV/TEST/I1" }
         assertEquals(90.0, kembali.hargaBeliPabrik, 0.001)
@@ -416,6 +433,7 @@ class RepositoryIntegrationTest {
     fun returnReducesUnpaidMarketingFee() = runBlocking {
         val inv = invoice("I1", total = 4_000_000.0).copy(marketing = "Muslim")
         repo.createInvoiceAtomic(inv, listOf(item("I1", 4000)))
+        kirim("I1")
         repo.recordPayment("I1", 4_000_000.0, "05/10/2026", "Kas Tunai", null) // lunas -> fee 5% = 200.000
         repo.saveReturBarang(ReturBarangEntity(id = "R2", kodeBarang = "CUP", qty = 1000, tanggal = "2026-10-06", alasan = "Rusak", invoiceIdAsal = "I1", status = "Selesai", bisaDijual = false))
         // retur 1.000 x Rp 1.000 = Rp 1 jt -> fee berkurang 5% x 1 jt = 50.000
@@ -459,6 +477,7 @@ class RepositoryIntegrationTest {
     @Test
     fun journalsBalanceAndFollowTheOrder() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        kirim("I1")
         repo.recordPayment("I1", 400_000.0, "05/10/2026", "Kas Tunai", null)
         assertTrue(repo.postingJurnal("2026-10-06") > 0)
         val s = saldoJurnal()
@@ -473,6 +492,7 @@ class RepositoryIntegrationTest {
     @Test
     fun bundledLidCostIsPartOfCostOfGoods() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000, warnaTutup = "BENING", qtyTutup = 1000)))
+        kirim("I1")
         repo.postingJurnal("2026-10-06")
         // cup 1.000 x Rp 100 + tutup 1.000 x Rp 50
         assertEquals(150_000.0, saldoJurnal()[Akun.HPP] ?: 0.0, 0.01)
@@ -484,6 +504,7 @@ class RepositoryIntegrationTest {
         val cup = item("I1", 1000).copy(pairedKodeBarang = "LID-BENING")
         val lid = item("I1", 1000, kode = "LID-BENING").copy(itemType = "TUTUP", hargaSatuan = 150.0, subtotal = 150_000.0)
         repo.createInvoiceAtomic(invoice("I1", total = 1_150_000.0), listOf(cup, lid))
+        kirim("I1")
         repo.catatOngkirPesanan("I1", 50_000.0, "Kas Tunai")
         repo.postingJurnal("2026-10-06")
 
@@ -500,6 +521,7 @@ class RepositoryIntegrationTest {
     @Test
     fun financialReportsComeFromJournals() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        kirim("I1")
         repo.recordPayment("I1", 400_000.0, "05/10/2026", "Kas Tunai", null)
         repo.postingJurnal("2026-10-06")
         val lj = repo.laporanJurnal("2026-10-01", "2026-10-31")!!
@@ -514,6 +536,7 @@ class RepositoryIntegrationTest {
     @Test
     fun closedPeriodKeepsItsReports() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        kirim("I1")
         repo.tutupBuku("2026-10-31", hariIni = "2026-11-05")
         val oktober = repo.laporanJurnal("2026-10-01", "2026-10-31")!!.laporan.labaPeriode
         // Kas bertanggal Oktober dicatat setelah tutup buku -> jurnalnya masuk 1 November
@@ -638,6 +661,7 @@ class RepositoryIntegrationTest {
     @Test
     fun bukuKasExportHasAccountantStatements() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        kirim("I1")
         repo.recordPayment("I1", 400_000.0, "05/10/2026", "Kas Tunai", null)
         repo.postingJurnal("2026-10-06")
         val lj = repo.laporanJurnal("2026-10-01", "2026-10-31")!!
@@ -659,6 +683,7 @@ class RepositoryIntegrationTest {
     @Test
     fun cancelledOrderIsReversedNotDeleted() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        kirim("I1")
         repo.postingJurnal("2026-10-06")
         val sebelum = db.jurnalDao().getAllJurnal().size
         repo.cancelInvoice("I1")
@@ -697,6 +722,7 @@ class RepositoryIntegrationTest {
     @Test
     fun cancelTwiceRestoresStockOnceIncludingLid() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000, warnaTutup = "BENING", qtyTutup = 1000)))
+        kirim("I1")
         assertEquals(4000, stock("CUP"))
         assertEquals(4000, stock("LID-BENING"))
 
@@ -721,6 +747,7 @@ class RepositoryIntegrationTest {
     @Test
     fun cancelIsBlockedWhileInvoiceHasNetPayment() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1", dp = 200_000.0), listOf(item("I1", 1000)), buktiDpPath = "bukti.jpg", catatKeCashflow = true)
+        kirim("I1")
         try {
             repo.cancelInvoice("I1")
             fail("Cancel harus ditolak selama ada pembayaran")
@@ -743,6 +770,7 @@ class RepositoryIntegrationTest {
         repo.recordManualStockMovement("CUP", 1000, "MASUK", "PO-1", hargaSatuan = 120.0)
         repo.createInvoiceAtomic(invoice("I1", diskon = 20.0), listOf(item("I1", 1000, warnaTutup = "BENING", qtyTutup = 1000)))
         repo.approveInvoice("I1")
+        kirim("I1")
         assertEquals(5000, stock("CUP"))
         assertEquals(4000, stock("LID-BENING"))
         assertEquals(0, db.stockBatchDao().getAvailableBatchesFifo("CUP").sumOf { it.qtyTersisa })
@@ -782,6 +810,7 @@ class RepositoryIntegrationTest {
     @Test
     fun finishingMtoTaskAddsDeficitToStock() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 7000)))
+        kirim("I1")
         assertEquals(-2000, stock("CUP"))
         val task = db.productionTaskDao().getActiveTasks().single()
 
@@ -805,7 +834,8 @@ class RepositoryIntegrationTest {
         assertEquals("Draft", db.invoiceDao().getInvoiceById("D1")!!.statusApproval)
 
         repo.confirmDraftInvoice("D1", dpDiterima = false)
-        assertEquals(4000, stock("CUP"))
+        assertEquals(5000, stock("CUP")) // stok baru keluar saat dikirim
+        assertEquals(1000, repo.stokDipesan()["CUP"])
         assertNotNull(db.suratJalanDao().getSuratJalanByInvoiceId("D1"))
         assertEquals("Disetujui", db.invoiceDao().getInvoiceById("D1")!!.statusApproval)
 
@@ -813,7 +843,8 @@ class RepositoryIntegrationTest {
             repo.confirmDraftInvoice("D1", dpDiterima = false)
             fail("Konfirmasi kedua harus ditolak")
         } catch (e: IllegalStateException) { }
-        assertEquals(4000, stock("CUP"))
+        assertEquals(5000, stock("CUP")) // stok baru keluar saat dikirim
+        assertEquals(1000, repo.stokDipesan()["CUP"])
     }
 
     @Test
@@ -959,6 +990,7 @@ class RepositoryIntegrationTest {
     @Test
     fun productWithHistoryIsArchivedNotDeleted() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000, kode = "LID-BENING")))
+        kirim("I1")
         // stok masih ada -> harus dinolkan dulu
         try {
             repo.deleteProduct(db.productDao().getProductByKode("LID-BENING")!!)
@@ -987,6 +1019,7 @@ class RepositoryIntegrationTest {
     fun customerReturnOnPaidOrderBecomesCustomerCredit() = runBlocking {
         // Pesanan 1000 pcs x Rp1000 diskon 10% = Rp900.000, lunas
         repo.createInvoiceAtomic(invoice("I1", total = 900_000.0, diskon = 10.0), listOf(item("I1", 1000)))
+        kirim("I1")
         repo.recordInvoicePaymentWithProof("I1", 900_000.0, "2026-10-02", "Transfer Bank BCA", "bukti.jpg")
 
         repo.saveReturBarang(ReturBarangEntity(id = "R1", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Penyok", invoiceIdAsal = "I1", status = "Selesai", bisaDijual = true))
@@ -1003,6 +1036,7 @@ class RepositoryIntegrationTest {
     @Test
     fun returnFinishedLaterHasSameEffectAndIsFinal() = runBlocking {
         repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        kirim("I1")
         repo.saveReturBarang(ReturBarangEntity(id = "R1", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Salah warna", invoiceIdAsal = "I1", status = "Diproses", bisaDijual = true))
         assertEquals(4000, stock("CUP"))
 
@@ -1061,5 +1095,45 @@ class RepositoryIntegrationTest {
             repo.completeSupplierInvoice(h.id, "X", "2026-10-19")
             fail("Faktur yang sudah lengkap tidak boleh diisi ulang")
         } catch (e: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun stockLeavesOnlyWhenTheDeliveryDepartsLikeOdoo() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000, warnaTutup = "BENING", qtyTutup = 1000)))
+        assertEquals(5000, stock("CUP"))
+        assertEquals(mapOf("CUP" to 1000, "LID-BENING" to 1000), repo.stokDipesan())
+        repo.postingJurnal("2026-10-01")
+        assertEquals(0.0, saldoJurnal()[Akun.PENJUALAN] ?: 0.0, 0.01) // belum dikirim: belum ada penjualan
+
+        assertEquals(0, repo.keluarkanStokTerkirim("2026-10-02")) // kurir belum diisi: belum berangkat
+        kirim("I1", tanggal = "2026-10-02")
+        assertEquals(4000, stock("CUP"))
+        assertEquals(4000, stock("LID-BENING"))
+        assertTrue(repo.stokDipesan().isEmpty())
+        assertEquals("2026-10-02", db.invoiceDao().getInvoiceById("I1")!!.tanggalKirim)
+        assertEquals(0, repo.keluarkanStokTerkirim("2026-10-03")) // tidak dipotong dua kali
+        repo.postingJurnal("2026-10-03")
+        assertEquals(-1_000_000.0, saldoJurnal()[Akun.PENJUALAN] ?: 0.0, 0.01)
+        assertTrue(db.jurnalDao().getAllJurnal().filter { it.kunci.startsWith("INV-") }.all { it.tanggal == "2026-10-02" })
+    }
+
+    @Test
+    fun cancelBeforeShippingOnlyScrapsPrintedCups() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        repo.cancelInvoice("I1", qtyDisablon = mapOf("CUP" to 300))
+        assertEquals(4700, stock("CUP")) // 700 sisanya tidak pernah keluar
+        assertEquals(300, db.stockMovementDao().getMovementsByInvoice("I1").single { it.tipe == "SCRAP" }.qty)
+        assertTrue(repo.stokDipesan().isEmpty())
+    }
+
+    @Test
+    fun returnBeforeShippingIsRefused() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                repo.saveReturBarang(ReturBarangEntity(id = "R1", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Salah", invoiceIdAsal = "I1", status = "Selesai"))
+            }
+        }
+        assertEquals(5000, stock("CUP"))
     }
 }
