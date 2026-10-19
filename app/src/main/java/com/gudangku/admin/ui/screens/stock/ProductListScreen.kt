@@ -159,7 +159,8 @@ fun ProductListScreen(
             // Apex Red Stitch Header
             Surface(
                 color = cardBg,
-                shadowElevation = 2.dp,
+                shadowElevation = 0.dp,
+                border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -181,12 +182,12 @@ fun ProductListScreen(
                                         launchSingleTop = true
                                     }
                                 },
-                                modifier = Modifier.size(44.dp)
+                                modifier = Modifier.size(40.dp)
                             ) {
                                 Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke Beranda", tint = textPrimary)
                             }
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Column {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = "Katalog & Stok",
                                     fontSize = 15.sp,
@@ -205,7 +206,7 @@ fun ProductListScreen(
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             // Export Excel Button (dropdown: Data Stok / Barang Keluar)
                             Box {
@@ -214,13 +215,13 @@ fun ProductListScreen(
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.filledTonalButtonColors(
                                         containerColor = StitchTertiaryContainer,
-                                        contentColor = StitchTertiary
+                                        contentColor = StitchTertiaryDark
                                     ),
-                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
-                                    modifier = Modifier.height(34.dp)
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(36.dp)
                                 ) {
                                     Icon(Icons.Default.TableView, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Spacer(modifier = Modifier.width(5.dp))
                                     Text("Excel", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
 
@@ -448,7 +449,7 @@ fun ProductListScreen(
                                 }
                             }
 
-                            // Quick Restock Button (Excel / Manual)
+                            // Quick Restock Button (Identical 36.dp height & 12.dp horizontal padding)
                             FilledTonalButton(
                                 onClick = { navController.navigate(Screen.Restock.route) },
                                 shape = RoundedCornerShape(10.dp),
@@ -456,11 +457,11 @@ fun ProductListScreen(
                                     containerColor = ApexRedContainer,
                                     contentColor = ApexRedDark
                                 ),
-                                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
-                                modifier = Modifier.height(34.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier.height(36.dp)
                             ) {
                                 Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(15.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text("Restock", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -494,23 +495,28 @@ fun ProductListScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Segmented Control: "Katalog SKU" vs "Retur Barang"
+            // Segmented Control: "Katalog SKU" vs "Retur Barang" (Simetris dengan border 1.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(subCardBg)
-                    .padding(3.dp),
+                    .border(1.dp, borderCol, RoundedCornerShape(12.dp))
+                    .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .height(36.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (activeStockTab == 0) cardBg else Color.Transparent)
-                        .clickable { activeStockTab = 0 }
-                        .padding(vertical = 8.dp),
+                        .then(
+                            if (activeStockTab == 0) Modifier.border(1.dp, borderCol, RoundedCornerShape(8.dp))
+                            else Modifier
+                        )
+                        .clickable { activeStockTab = 0 },
                     contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -523,14 +529,14 @@ fun ProductListScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (activeStockTab == 0) ApexRedContainer else cardBg
+                            color = if (activeStockTab == 0) ApexRedContainer else borderCol.copy(alpha = 0.5f)
                         ) {
                             Text(
                                 text = "${products.size}",
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (activeStockTab == 0) ApexRedDark else textTertiary,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                color = if (activeStockTab == 0) ApexRedDark else textSecondary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -539,10 +545,14 @@ fun ProductListScreen(
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .height(36.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (activeStockTab == 1) cardBg else Color.Transparent)
-                        .clickable { activeStockTab = 1 }
-                        .padding(vertical = 8.dp),
+                        .then(
+                            if (activeStockTab == 1) Modifier.border(1.dp, borderCol, RoundedCornerShape(8.dp))
+                            else Modifier
+                        )
+                        .clickable { activeStockTab = 1 },
                     contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -555,14 +565,14 @@ fun ProductListScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (activeStockTab == 1) ApexRedContainer else cardBg
+                            color = if (activeStockTab == 1) ApexRedContainer else borderCol.copy(alpha = 0.5f)
                         ) {
                             Text(
                                 text = "${returList.size}",
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (activeStockTab == 1) ApexRedDark else textTertiary,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                color = if (activeStockTab == 1) ApexRedDark else textSecondary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -626,19 +636,28 @@ fun ProductListScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // 2. METRIC PULSE (3-COLUMN INVENTORY OVERVIEW GRID)
+                    // 2. METRIC PULSE (3-COLUMN INVENTORY OVERVIEW GRID - SIMETRIS TINGGI SAMA)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         // Card 1: TOTAL FISIK
                         Card(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = cardBg),
                             border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -647,15 +666,16 @@ fun ProductListScreen(
                                     Text("TOTAL FISIK", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = textTertiary)
                                     Icon(Icons.Default.Inventory, contentDescription = null, tint = ApexRed, modifier = Modifier.size(14.dp))
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = if (totalFisik > 1000) "${totalFisik / 1000}k" else "$totalFisik",
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary
-                                )
-                                Text("Pcs Tersedia", fontSize = 10.sp, color = textSecondary)
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                                    Text(
+                                        text = if (totalFisik > 1000) "${totalFisik / 1000}k" else "$totalFisik",
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = textPrimary,
+                                        maxLines = 1
+                                    )
+                                    Text("Pcs Tersedia", fontSize = 10.sp, color = textSecondary, maxLines = 1)
+                                }
                                 LinearProgressIndicator(
                                     progress = { 0.82f },
                                     modifier = Modifier
@@ -670,7 +690,9 @@ fun ProductListScreen(
 
                         // Card 2: MENIPIS (WARNING)
                         Card(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(
                                 containerColor = if (menipisCount > 0) ApexRedContainer.copy(alpha = 0.35f) else cardBg
@@ -680,7 +702,12 @@ fun ProductListScreen(
                                 if (menipisCount > 0) ApexRed.copy(alpha = pulseAlpha) else borderCol
                             )
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -689,15 +716,16 @@ fun ProductListScreen(
                                     Text("MENIPIS", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = ApexRedDark)
                                     Icon(Icons.Default.PriorityHigh, contentDescription = null, tint = ApexRed, modifier = Modifier.size(14.dp))
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "$menipisCount SKU",
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = ApexRed
-                                )
-                                Text("Perlu Restock", fontSize = 10.sp, color = textSecondary)
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                                    Text(
+                                        text = "$menipisCount SKU",
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ApexRed,
+                                        maxLines = 1
+                                    )
+                                    Text("Perlu Restock", fontSize = 10.sp, color = textSecondary, maxLines = 1)
+                                }
                                 LinearProgressIndicator(
                                     progress = { (menipisCount.toFloat() / (products.size.coerceAtLeast(1))).coerceIn(0f, 1f) },
                                     modifier = Modifier
@@ -710,14 +738,21 @@ fun ProductListScreen(
                             }
                         }
 
-                        // Card 3: MUTASI HARI INI
+                        // Card 3: KOMPOSISI
                         Card(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = cardBg),
                             border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -726,15 +761,16 @@ fun ProductListScreen(
                                     Text("KOMPOSISI", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = textTertiary)
                                     Icon(Icons.Default.SyncAlt, contentDescription = null, tint = StitchTertiary, modifier = Modifier.size(14.dp))
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "$bodyCount : $tutupCount",
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = StitchTertiary
-                                )
-                                Text("Cup vs Tutup", fontSize = 10.sp, color = textSecondary)
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                                    Text(
+                                        text = "$bodyCount : $tutupCount",
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = StitchTertiary,
+                                        maxLines = 1
+                                    )
+                                    Text("Cup vs Tutup", fontSize = 10.sp, color = textSecondary, maxLines = 1)
+                                }
                                 Row(modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))) {
                                     val totalPair = (bodyCount + tutupCount).coerceAtLeast(1).toFloat()
                                     val bodyWeight = (bodyCount / totalPair).coerceAtLeast(0.01f)
@@ -805,7 +841,7 @@ fun ProductListScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Filter Kategori Dropdown Fleksibel (dari master_lookups tipe KATEGORI)
+                    // Filter Kategori Dropdown Fleksibel (Simetris 40.dp Height)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -823,14 +859,17 @@ fun ProductListScreen(
                         Box(modifier = Modifier.weight(1f)) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = subCardBg,
+                                color = cardBg,
                                 border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .height(40.dp)
                                     .clickable { expandedCatDropdown = true }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 12.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -929,15 +968,17 @@ fun ProductListScreen(
                             }
                         }
 
-                        // Tombol Cepat Tambah Kategori Baru
-                        IconButton(
+                        // Tombol Cepat Tambah Kategori Baru (Identical 40.dp height & border)
+                        Surface(
                             onClick = { showAddCategoryDialog = true },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(ApexRedContainer.copy(alpha = 0.5f))
+                            shape = RoundedCornerShape(10.dp),
+                            color = ApexRedContainer,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, ApexRed.copy(alpha = 0.25f)),
+                            modifier = Modifier.size(40.dp)
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = "Tambah Kategori", tint = ApexRedDark, modifier = Modifier.size(18.dp))
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Add, contentDescription = "Tambah Kategori", tint = ApexRedDark, modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
 
@@ -2005,7 +2046,7 @@ fun StitchProductCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 5.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
             .clickable { onClick() },
         shape = RoundedCornerShape(StitchRadius.card),
         colors = CardDefaults.cardColors(containerColor = cardBg),
@@ -2040,7 +2081,7 @@ fun StitchProductCard(
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .background(if (isCritical) ApexRed else if (product.kategori.equals("BODY", ignoreCase = true)) ApexRed.copy(alpha = 0.85f) else StitchTertiary)
-                            .padding(vertical = 1.dp),
+                            .padding(vertical = 2.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -2070,7 +2111,7 @@ fun StitchProductCard(
                             color = ApexRed
                         )
 
-                        // Status Badge Pill (Simetris 8dp x 3dp)
+                        // Status Badge Pill (Simetris 8dp x 4dp)
                         Surface(
                             shape = RoundedCornerShape(StitchRadius.chipLg),
                             color = statusBadgeBg,
@@ -2098,11 +2139,11 @@ fun StitchProductCard(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     // Spec Attributes Row
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         StitchMiniChip(product.merk, subCardBg, textSecondary)
@@ -2148,12 +2189,12 @@ fun StitchProductCard(
                     if (product.isHargaBeliEstimasi || product.hargaBeli <= 0.0 || (product.hargaJual > 0 && product.hargaBeli == product.hargaJual)) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = ApexRedContainer.copy(alpha = 0.5f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -2168,19 +2209,23 @@ fun StitchProductCard(
                 }
             }
 
-            // Bottom Location & Actions strip (Fixed compact height, simetris, tidak melar)
+            HorizontalDivider(color = borderCol.copy(alpha = 0.7f), thickness = 0.8.dp)
+
+            // Bottom Location & Actions strip (Simetris 40.dp height, tombol seragam 28.dp, bebas dempet)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(38.dp)
-                    .background(if (isCritical) ApexRedContainer.copy(alpha = 0.35f) else subCardBg.copy(alpha = 0.6f))
+                    .height(40.dp)
+                    .background(if (isCritical) ApexRedContainer.copy(alpha = 0.25f) else subCardBg)
                     .padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 ) {
                     Icon(
                         Icons.Default.Place,
@@ -2190,8 +2235,9 @@ fun StitchProductCard(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Lokasi: Gudang Blok A",
+                        text = "Blok A",
                         fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
                         color = textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -2205,14 +2251,14 @@ fun StitchProductCard(
                     // Tombol Salin / Duplikat SKU Produk
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = subCardBg,
+                        color = cardBg,
                         border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
                         modifier = Modifier
-                            .height(26.dp)
+                            .height(28.dp)
                             .clickable { onDuplicateProduct() }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 7.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = "Salin SKU", tint = textSecondary, modifier = Modifier.size(11.dp))
@@ -2232,15 +2278,16 @@ fun StitchProductCard(
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = ApexRedContainer,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ApexRed.copy(alpha = 0.2f)),
                         modifier = Modifier
-                            .height(26.dp)
+                            .height(28.dp)
                             .clickable { onUpdatePrice() }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 7.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.PriceChange, contentDescription = null, tint = ApexRedDark, modifier = Modifier.size(11.dp))
+                            Icon(Icons.Default.PriceChange, contentDescription = null, tint = ApexRedDark, modifier = Modifier.size(12.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Ubah Harga",
@@ -2253,19 +2300,17 @@ fun StitchProductCard(
                         }
                     }
 
-                    // Tombol Hapus Produk
+                    // Tombol Hapus Produk (Square 28.dp x 28.dp)
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = Color(0xFFFFDAD6),
+                        color = ApexRedContainer,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ApexRed.copy(alpha = 0.2f)),
                         modifier = Modifier
-                            .height(26.dp)
+                            .size(28.dp)
                             .clickable { onDeleteProduct() }
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 7.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Hapus Produk", tint = ApexRed, modifier = Modifier.size(13.dp))
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Hapus Produk", tint = ApexRedDark, modifier = Modifier.size(14.dp))
                         }
                     }
 
@@ -2273,7 +2318,7 @@ fun StitchProductCard(
                     Icon(
                         Icons.Default.ChevronRight,
                         contentDescription = "Detail",
-                        tint = ApexRed,
+                        tint = textSecondary,
                         modifier = Modifier.size(16.dp)
                     )
                 }

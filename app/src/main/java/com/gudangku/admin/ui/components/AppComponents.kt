@@ -31,58 +31,65 @@ fun IndopackTopBar(
 ) {
     val isDark = MaterialTheme.colorScheme.background.red < 0.5f
     val containerBg = if (isDark) CardDark else Color.White
+    val borderCol = if (isDark) BorderDark else BorderLight
     val textPrimary = MaterialTheme.colorScheme.onBackground
     val textSecondary = if (isDark) TextSecondary else TextSecondaryLight
 
-    TopAppBar(
-        title = {
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = textPrimary
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (subtitle != null) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        TopAppBar(
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = textSecondary,
-                            fontSize = 12.sp
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = textPrimary,
+                            letterSpacing = (-0.2).sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = textSecondary,
+                                fontSize = 11.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                    }
+                }
+            },
+            navigationIcon = {
+                if (onBackClick != null) {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Kembali",
+                            tint = textPrimary
+                        )
+                    }
+                } else {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = com.gudangku.admin.R.drawable.logo_cupprint),
+                        contentDescription = "Logo",
+                        modifier = Modifier
+                            .padding(start = 16.dp, end = 8.dp)
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
                     )
                 }
-            }
-        },
-        navigationIcon = {
-            if (onBackClick != null) {
-                IconButton(onClick = onBackClick) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Kembali",
-                        tint = textPrimary
-                    )
-                }
-            } else {
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(id = com.gudangku.admin.R.drawable.logo_cupprint),
-                    contentDescription = "Logo",
-                    modifier = Modifier
-                        .padding(start = 12.dp, end = 4.dp)
-                        .size(36.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                )
-            }
-        },
-        actions = actions,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = containerBg,
-            titleContentColor = textPrimary
+            },
+            actions = actions,
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = containerBg,
+                titleContentColor = textPrimary
+            )
         )
-    )
+        HorizontalDivider(thickness = 1.dp, color = borderCol)
+    }
 }
 
 @Composable
@@ -102,12 +109,14 @@ fun StatCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = StitchShapes.card,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = CardDefaults.cardColors(containerColor = cardBg),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(borderCol))
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(StitchTokens.Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -118,8 +127,8 @@ fun StatCard(
                     text = title.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = textSecondary,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 1.sp
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
                     )
                 )
                 if (icon != null) {
@@ -127,7 +136,7 @@ fun StatCard(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(accentColor.copy(alpha = 0.15f)),
+                            .background(accentColor.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -139,16 +148,13 @@ fun StatCard(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.Bold,
+                style = StitchType.numericLg.copy(
                     color = textPrimary
                 )
             )
             if (subtitle != null) {
-                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall.copy(
@@ -167,12 +173,12 @@ fun StatusBadge(
     modifier: Modifier = Modifier
 ) {
     val (bgColor, textColor) = when (status.uppercase()) {
-        "LUNAS", "SELESAI", "MASUK" -> Pair(BadgeSuccessBg, BadgeSuccessText)
-        "DP", "DIKIRIM", "PENDING" -> Pair(BadgeInfoBg, BadgeInfoText)
-        "BELUM BAYAR", "DIPROSES" -> Pair(BadgePendingBg, BadgePendingText)
-        "KELUAR", "BATAL" -> Pair(BadgeRedBg, BadgeRedText)
-        "DRAFT" -> Pair(Color(0x2664748B), Color(0xFF64748B))
-        else -> Pair(Color(0x2664748B), Color(0xFF94A3B8))
+        "LUNAS", "SELESAI", "MASUK", "AMAN", "AKTIF" -> Pair(StitchTertiaryContainer, StitchTertiaryDark)
+        "DP", "DIKIRIM", "SIAP KIRIM" -> Pair(AccentInfoContainer, AccentInfoDark)
+        "BELUM BAYAR", "DIPROSES", "PENDING", "TEMPO" -> Pair(AccentAmberContainer, AccentAmberDark)
+        "KELUAR", "BATAL", "DIBATALKAN", "KRITIS" -> Pair(ApexRedContainer, ApexRedDark)
+        "DRAFT" -> Pair(SurfaceContainer, TextSecondaryLight)
+        else -> Pair(SurfaceContainer, TextSecondaryLight)
     }
 
     Box(
@@ -187,7 +193,8 @@ fun StatusBadge(
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = FontWeight.Bold,
                 color = textColor,
-                fontSize = 11.sp
+                fontSize = 10.sp,
+                letterSpacing = 0.4.sp
             )
         )
     }
@@ -201,8 +208,7 @@ fun CategoryTabBar(
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.red < 0.5f
-    val barBg = if (isDark) CardDarkElevated else SurfaceContainerLow
-    val cardBg = if (isDark) CardDark else Color.White
+    val barBg = if (isDark) CardDarkElevated else SurfaceContainer
     val textSecondary = if (isDark) TextSecondary else TextSecondaryLight
 
     Row(
@@ -210,7 +216,8 @@ fun CategoryTabBar(
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(barBg)
-            .padding(4.dp)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         categories.forEachIndexed { index, title ->
             val isSelected = index == selectedIndex
@@ -226,7 +233,8 @@ fun CategoryTabBar(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        fontSize = 13.sp,
                         color = if (isSelected) Color.White else textSecondary
                     )
                 )
@@ -253,8 +261,9 @@ fun ActionButton(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp),
-        shape = RoundedCornerShape(10.dp),
+            .height(48.dp),
+        shape = StitchShapes.button,
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = backgroundColor,
             contentColor = contentColor,
@@ -275,7 +284,7 @@ fun ActionButton(
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp
+                fontSize = 14.sp
             )
         )
     }

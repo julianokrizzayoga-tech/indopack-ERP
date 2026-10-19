@@ -203,7 +203,8 @@ fun CashflowScreen(
 
     Scaffold(
         topBar = {
-            Surface(color = cardBg, shadowElevation = 1.dp) {
+            Surface(color = cardBg, shadowElevation = 0.dp) {
+                Column {
                 if (!showFullJournal) {
                     // Header Bar IndoPack Lestari (Stitch Style)
                     Row(
@@ -226,63 +227,67 @@ fun CashflowScreen(
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(ApexRed.copy(alpha = 0.1f)),
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(ApexRed),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Default.AccountBalanceWallet,
                                     contentDescription = null,
-                                    tint = ApexRed,
+                                    tint = Color.White,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "IndoPack Lestari",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
-                                        color = textPrimary
-                                    )
-                                }
-                                Text("Cashflow Hub & Keuangan Pabrik", fontSize = 11.sp, color = textSecondary)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Cashflow & Kas",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = textPrimary
+                                )
+                                Text("IndoPack Lestari", fontSize = 11.sp, color = textSecondary)
                             }
                         }
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            IconButton(
+                            Surface(
                                 onClick = { navController.navigate(com.gudangku.admin.ui.navigation.Screen.ActivityLog.route) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = subCardBg,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
                                 modifier = Modifier.size(36.dp)
                             ) {
-                                Icon(
-                                    Icons.Default.Notifications,
-                                    contentDescription = "Notifikasi Operasional",
-                                    tint = textSecondary,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.Notifications,
+                                        contentDescription = "Notifikasi Operasional",
+                                        tint = textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(ApexRed)
-                                    .clickable { navController.navigate(com.gudangku.admin.ui.navigation.Screen.Settings.route) },
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                onClick = { navController.navigate(com.gudangku.admin.ui.navigation.Screen.Settings.route) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = ApexRedContainer,
+                                modifier = Modifier.size(36.dp)
                             ) {
-                                Icon(
-                                    Icons.Default.Person,
-                                    contentDescription = "Pengaturan",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.Person,
+                                        contentDescription = "Pengaturan",
+                                        tint = ApexRedDark,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }
+                    HorizontalDivider(color = borderCol, thickness = 1.dp)
                 } else {
                     // Header saat mode Buku Kas & Jurnal Lengkap
                     Column {
@@ -352,7 +357,9 @@ fun CashflowScreen(
                                 }
                             }
                         }
+                        HorizontalDivider(color = borderCol, thickness = 1.dp)
                     }
+                }
                 }
             }
         },

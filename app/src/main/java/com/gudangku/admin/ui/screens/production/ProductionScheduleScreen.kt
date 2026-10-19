@@ -98,7 +98,7 @@ fun ProductionScheduleScreen(
 
     Scaffold(
         topBar = {
-            Surface(color = cardBg, shadowElevation = 1.dp) {
+            Surface(color = cardBg, shadowElevation = 0.dp) {
                 Column {
                     Row(
                         modifier = Modifier
@@ -107,22 +107,40 @@ fun ProductionScheduleScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = "Jadwal Produksi",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                color = textPrimary
-                            )
-                            Text(
-                                text = "Antrean Pengerjaan & Make-to-Order IndoPack",
-                                fontSize = 11.sp,
-                                color = textSecondary
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(ApexRed),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PrecisionManufacturing,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Jadwal Produksi",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = textPrimary
+                                )
+                                Text(
+                                    text = "Antrean Pengerjaan & Make-to-Order IndoPack",
+                                    fontSize = 11.sp,
+                                    color = textSecondary
+                                )
+                            }
                         }
-
                     }
-
+                    HorizontalDivider(color = borderCol, thickness = 1.dp)
                 }
             }
         },
@@ -193,7 +211,7 @@ fun ProductionScheduleScreen(
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = ApexRedDark,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
                             }
@@ -212,7 +230,7 @@ fun ProductionScheduleScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(
                                                     text = rTask.nomorTask,
@@ -245,10 +263,10 @@ fun ProductionScheduleScreen(
 
                                         Button(
                                             onClick = { taskToCompleteWithPhoto = rTask },
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                                            colors = ButtonDefaults.buttonColors(containerColor = StitchTertiary),
                                             shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                            modifier = Modifier.height(32.dp)
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(34.dp)
                                         ) {
                                             Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(13.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
@@ -262,7 +280,7 @@ fun ProductionScheduleScreen(
                 }
             }
 
-            // 1.5 Kapasitas Harian Produksi (Batas Slot Harian)
+            // 1.5 Kapasitas Harian Produksi (Batas Slot Harian - Simetris & Anti-Dempet)
             item {
                 val todayStr = Formatters.getCurrentDateStr()
                 val todayActiveCount = viewModel.getActiveTaskCountForDate(todayStr)
@@ -277,17 +295,22 @@ fun ProductionScheduleScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, if (isNearFull) ApexRed.copy(alpha = 0.6f) else borderCol),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(8.dp))
                                         .background(if (isNearFull) ApexRedContainer else StitchTertiaryContainer),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -298,44 +321,60 @@ fun ProductionScheduleScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    Text("Kapasitas Produksi Harian", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                                    Text(
+                                        text = "Kapasitas Produksi Harian",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     Text(
                                         text = if (isFull) "Kuota hari ini penuh" else "$sisaSlot slot tersisa hari ini",
                                         fontSize = 10.sp,
-                                        color = if (isFull) ApexRedDark else textSecondary
+                                        color = if (isFull) ApexRedDark else textSecondary,
+                                        maxLines = 1
                                     )
                                 }
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = if (isNearFull) ApexRedContainer else StitchTertiaryContainer
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isNearFull) ApexRedContainer else StitchTertiaryContainer,
+                                    modifier = Modifier.height(28.dp)
                                 ) {
-                                    Text(
-                                        text = if (isFull) "PENUH ($todayActiveCount/$maxCapacity)" else "$todayActiveCount / $maxCapacity Slot",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isNearFull) ApexRedDark else StitchTertiaryDark,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (isFull) "PENUH ($todayActiveCount/$maxCapacity)" else "$todayActiveCount / $maxCapacity Slot",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isNearFull) ApexRedDark else StitchTertiaryDark,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
 
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = subCardBg,
                                     border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
-                                    modifier = Modifier.clickable { showKapasitasDialog = true }
+                                    modifier = Modifier
+                                        .height(28.dp)
+                                        .clickable { showKapasitasDialog = true }
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Default.Tune, contentDescription = null, tint = ApexRed, modifier = Modifier.size(11.dp))
-                                        Spacer(modifier = Modifier.width(3.dp))
-                                        Text("Atur", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = ApexRed)
+                                        Icon(Icons.Default.Tune, contentDescription = null, tint = ApexRed, modifier = Modifier.size(12.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Atur", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = ApexRed, maxLines = 1)
                                     }
                                 }
                             }
@@ -1492,7 +1531,7 @@ fun ProductionTaskCard(
         modifier = Modifier.fillMaxWidth().clickable { onCardClick() }
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            // Badges row
+            // Badges row (Tinggi Seragam 28.dp Kiri & Kanan)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1503,18 +1542,21 @@ fun ProductionTaskCard(
                     Box {
                         Surface(
                             color = urgencyColor.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier.clickable { urgencyMenuExpanded = true }
+                            shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, urgencyColor.copy(alpha = 0.25f)),
+                            modifier = Modifier
+                                .height(28.dp)
+                                .clickable { urgencyMenuExpanded = true }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(modifier = Modifier.size(6.dp).background(urgencyColor, CircleShape))
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(task.urgency.uppercase(), color = urgencyColor, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                 Spacer(modifier = Modifier.width(2.dp))
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = urgencyColor, modifier = Modifier.size(12.dp))
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = urgencyColor, modifier = Modifier.size(14.dp))
                             }
                         }
 
@@ -1535,16 +1577,18 @@ fun ProductionTaskCard(
                     }
                 }
 
-                // Status Dropdown Picker (Lega, Mandiri di Kanan Atas, Bebas Dempet)
+                // Status Dropdown Picker (Tinggi Seragam 28.dp di Kanan Atas, Bebas Dempet)
                 Box {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = statusBg,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isTerkendala) Color(0xFFF59E0B) else Color.Transparent),
-                        modifier = Modifier.clickable { expandedMenu = true }
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isTerkendala) Color(0xFFF59E0B) else statusColor.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .height(28.dp)
+                            .clickable { expandedMenu = true }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (isTerkendala) {

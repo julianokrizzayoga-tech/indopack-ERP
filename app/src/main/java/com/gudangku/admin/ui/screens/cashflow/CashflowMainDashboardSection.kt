@@ -138,58 +138,73 @@ fun CashflowMainDashboardSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Filter Periode / Kalender (Fleksibel & Rapi)
+                // Filter Periode / Kalender (Tinggi Seragam 38.dp & Proporsional)
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = cardBg,
                     border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
                     modifier = Modifier
                         .weight(1f)
+                        .height(38.dp)
                         .clickable { showRangePicker = true }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.CalendarToday, contentDescription = null, tint = ApexRed, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        val monthYear = if (periodName == "Kustom") {
-                            com.gudangku.admin.ui.components.formatIsoRange(periodStart, periodEnd)
-                        } else {
-                            periodName
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.CalendarToday, contentDescription = null, tint = ApexRed, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            val monthYear = if (periodName == "Kustom") {
+                                com.gudangku.admin.ui.components.formatIsoRange(periodStart, periodEnd)
+                            } else {
+                                periodName
+                            }
+                            Text(
+                                text = monthYear,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textPrimary,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
                         }
-                        Text(
-                            text = monthYear,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = textPrimary,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        Icon(
+                            Icons.Default.ArrowDropDown,
+                            contentDescription = null,
+                            tint = textSecondary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
-
-                // Tombol Ekspor Excel (Membuka Dialog Pilihan Periode Bulan/Tahun)
+                // Tombol Ekspor Excel (Tinggi Seragam 38.dp & Simetris)
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = cardBg,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
-                    modifier = Modifier.clickable {
-                        showExportPeriodDialog = true
-                    }
+                    shape = RoundedCornerShape(10.dp),
+                    color = StitchTertiaryContainer,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, StitchTertiary.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .height(38.dp)
+                        .clickable {
+                            showExportPeriodDialog = true
+                        }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.FileDownload, contentDescription = "Ekspor Excel", tint = textSecondary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.FileDownload, contentDescription = "Ekspor Excel", tint = StitchTertiaryDark, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Ekspor", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                        Text("Ekspor Excel", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = StitchTertiaryDark)
                     }
                 }
             }
@@ -199,7 +214,7 @@ fun CashflowMainDashboardSection(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = cardBg),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -219,7 +234,7 @@ fun CashflowMainDashboardSection(
                             color = if (isSurplus) StitchTertiaryContainer else ApexRedContainer
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -244,7 +259,7 @@ fun CashflowMainDashboardSection(
                     // Big Balance Display
                     Text(
                         text = Formatters.formatRupiah(runningTotal),
-                        fontSize = 28.sp,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.Bold,
                         color = textPrimary,
                         letterSpacing = (-0.5).sp
@@ -263,21 +278,34 @@ fun CashflowMainDashboardSection(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // 2-Column Mini Ledger Tiles (Kas Masuk vs Kas Keluar)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // 2-Column Mini Ledger Tiles (Kas Masuk vs Kas Keluar - Tinggi Sama & Border 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         // Kas Masuk
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = subCardBg,
-                            modifier = Modifier.weight(1f)
+                            border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Kas Masuk", fontSize = 11.sp, color = textSecondary)
+                                    Text("Kas Masuk", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = textSecondary)
                                     Box(
                                         modifier = Modifier.size(24.dp).background(StitchTertiaryContainer, CircleShape),
                                         contentAlignment = Alignment.Center
@@ -285,19 +313,22 @@ fun CashflowMainDashboardSection(
                                         Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = StitchTertiaryDark, modifier = Modifier.size(13.dp))
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = Formatters.formatRupiah(totalKasMasuk),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary
-                                )
-                                Text(
-                                    text = "$inflowCount transaksi terverifikasi",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = StitchTertiaryDark
-                                )
+                                Column(modifier = Modifier.padding(top = 6.dp)) {
+                                    Text(
+                                        text = Formatters.formatRupiah(totalKasMasuk),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = StitchTertiary,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = "$inflowCount transaksi masuk",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = textSecondary,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
 
@@ -305,15 +336,23 @@ fun CashflowMainDashboardSection(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = subCardBg,
-                            modifier = Modifier.weight(1f)
+                            border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Kas Keluar", fontSize = 11.sp, color = textSecondary)
+                                    Text("Kas Keluar", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = textSecondary)
                                     Box(
                                         modifier = Modifier.size(24.dp).background(ApexRedContainer, CircleShape),
                                         contentAlignment = Alignment.Center
@@ -321,19 +360,22 @@ fun CashflowMainDashboardSection(
                                         Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = ApexRedDark, modifier = Modifier.size(13.dp))
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = Formatters.formatRupiah(totalKasKeluar),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary
-                                )
-                                Text(
-                                    text = "$outflowCount tagihan diselesaikan",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = ApexRedDark
-                                )
+                                Column(modifier = Modifier.padding(top = 6.dp)) {
+                                    Text(
+                                        text = Formatters.formatRupiah(totalKasKeluar),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ApexRed,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = "$outflowCount beban keluar",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = textSecondary,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -507,11 +549,11 @@ fun CashflowMainDashboardSection(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = cardBg),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -521,28 +563,46 @@ fun CashflowMainDashboardSection(
                             Text("Monitoring Piutang & Hutang", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = textPrimary)
                             Text("Posisi likuiditas & komitmen vendor", fontSize = 11.sp, color = textSecondary)
                         }
-                        Surface(shape = RoundedCornerShape(6.dp), color = subCardBg) {
-                            Text("${allHutangPiutang.size} Rekening", fontSize = 10.sp, color = textSecondary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = subCardBg,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
+                        ) {
+                            Text("${allHutangPiutang.size} Rekening", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = textSecondary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                         }
                     }
 
-                    // Side by Side Metric Cards
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Side by Side Metric Cards (Simetris Tinggi Sama & Border 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         // Piutang Masuk (AR)
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = subCardBg,
-                            modifier = Modifier.weight(1f)
+                            border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.HourglassBottom, contentDescription = null, tint = StitchTertiaryDark, modifier = Modifier.size(13.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Piutang Masuk (AR)", fontSize = 10.sp, color = textSecondary)
+                                    Icon(Icons.Default.HourglassBottom, contentDescription = null, tint = StitchTertiaryDark, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Piutang Masuk (AR)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = textSecondary)
                                 }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(Formatters.formatRupiah(totalAR), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = textPrimary)
-                                Text("${Formatters.formatRupiah(overdueARTotal)} overdue", fontSize = 9.sp, color = ApexRed)
+                                Column(modifier = Modifier.padding(top = 6.dp)) {
+                                    Text(Formatters.formatRupiah(totalAR), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = StitchTertiary, maxLines = 1)
+                                    Text("${Formatters.formatRupiah(overdueARTotal)} overdue", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = ApexRed, maxLines = 1)
+                                }
                             }
                         }
 
@@ -550,17 +610,26 @@ fun CashflowMainDashboardSection(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = subCardBg,
-                            modifier = Modifier.weight(1f)
+                            border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.ScheduleSend, contentDescription = null, tint = ApexRed, modifier = Modifier.size(13.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Hutang Vendor (AP)", fontSize = 10.sp, color = textSecondary)
+                                    Icon(Icons.Default.ScheduleSend, contentDescription = null, tint = AccentAmber, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Hutang Vendor (AP)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = textSecondary)
                                 }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(Formatters.formatRupiah(totalAP), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = textPrimary)
-                                Text("Tempo terdekat: 7 hari", fontSize = 9.sp, color = textSecondary)
+                                Column(modifier = Modifier.padding(top = 6.dp)) {
+                                    Text(Formatters.formatRupiah(totalAP), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AccentAmber, maxLines = 1)
+                                    Text("Tempo terdekat: 7 hari", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = textSecondary, maxLines = 1)
+                                }
                             }
                         }
                     }
