@@ -171,6 +171,16 @@ fun CreateInvoiceScreen(
     val coroutineScope =
         rememberCoroutineScope()
 
+    // Odoo: stok yang sudah dipesan pesanan lain (belum dikirim) tidak boleh dijual lagi -> tampilkan stok tersedia
+    val stokDipesan by produceState(initialValue = emptyMap<String, Int>()) {
+        value = (context.applicationContext as com.gudangku.admin.GudangKuApp).repository.stokDipesan()
+    }
+    fun labelStok(kode: String, fisik: Int): String {
+        val dipesan = stokDipesan[kode] ?: 0
+        return if (dipesan > 0) "Tersedia ${Formatters.formatNumber(fisik - dipesan)} (dipesan ${Formatters.formatNumber(dipesan)})"
+        else "Stok ${Formatters.formatNumber(fisik)}"
+    }
+
 
     /* =====================================================
        THEME
@@ -2262,7 +2272,7 @@ fun CreateInvoiceScreen(
                                 InvoiceItemPartBox(
                                     label = if (isLidItem) "TUTUP" else "BODY",
                                     title = if (isLidItem) item.namaBarang else "Cup body",
-                                    subtitle = "Stok ${Formatters.formatNumber(prod?.stockQty ?: 0)}",
+                                    subtitle = labelStok(item.kodeBarang, prod?.stockQty ?: 0),
                                     qty = item.qty,
                                     step = if (isDusMode) uomRatio else 500,
                                     harga = item.hargaSatuan,
@@ -2279,7 +2289,7 @@ fun CreateInvoiceScreen(
                                             label = "TUTUP",
                                             title = lid.value.namaBarang,
                                             subtitle = (listOfNotNull(lidProd?.material, lidProd?.warna).filter { it.isNotBlank() && it != "-" } +
-                                                "stok ${Formatters.formatNumber(lidProd?.stockQty ?: 0)}").joinToString(" · "),
+                                                labelStok(lid.value.kodeBarang, lidProd?.stockQty ?: 0).lowercase()).joinToString(" · "),
                                             qty = lid.value.qty,
                                             step = 500,
                                             harga = lid.value.hargaSatuan,
@@ -3727,10 +3737,11 @@ fun CreateInvoiceScreen(
                         contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
                         items(filteredCatalog, key = { it.kodeBarang }) { prod ->
+                            val tersedia = prod.stockQty - (stokDipesan[prod.kodeBarang] ?: 0)
                             val (stokBg, stokFg, stokLabel) = when {
-                                prod.stockQty <= 0 -> Triple(ApexRedContainer, ApexRed, "Stok 0")
-                                prod.stockQty <= prod.reorderPoint -> Triple(Color(0xFFFEF3C7), Color(0xFF92400E), "Stok ${Formatters.formatNumber(prod.stockQty)} · menipis")
-                                else -> Triple(StitchTertiaryContainer, StitchTertiaryDark, "Stok ${Formatters.formatNumber(prod.stockQty)}")
+                                tersedia <= 0 -> Triple(ApexRedContainer, ApexRed, if (prod.stockQty > 0) labelStok(prod.kodeBarang, prod.stockQty) else "Stok 0")
+                                tersedia <= prod.reorderPoint -> Triple(Color(0xFFFEF3C7), Color(0xFF92400E), "${labelStok(prod.kodeBarang, prod.stockQty)} · menipis")
+                                else -> Triple(StitchTertiaryContainer, StitchTertiaryDark, labelStok(prod.kodeBarang, prod.stockQty))
                             }
                             Card(
                                 modifier = Modifier
