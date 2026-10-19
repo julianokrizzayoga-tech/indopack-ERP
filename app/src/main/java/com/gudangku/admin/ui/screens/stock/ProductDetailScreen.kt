@@ -45,7 +45,6 @@ fun ProductDetailScreen(
     val currentProduct by viewModel.currentProduct.collectAsState()
     val movements by viewModel.stockMovements.collectAsState()
     val priceHistory by viewModel.getPriceHistory(kodeBarang).collectAsState(initial = emptyList())
-    val bomState by viewModel.getProductBomFlow(kodeBarang).collectAsState(initial = null)
 
     // Lookup data for edit dialog dropdowns
     val materialOptions by viewModel.materialLookups.collectAsState()
@@ -59,7 +58,6 @@ fun ProductDetailScreen(
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showQuickPriceDialog by remember { mutableStateOf(false) }
-    var showBomDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(kodeBarang) {
         viewModel.loadProductDetail(kodeBarang)
@@ -229,16 +227,8 @@ fun ProductDetailScreen(
                     }
                 }
 
-                // Bill of Materials (BOM) & HPP Modular Card
+                // Modal barang (Odoo: cost produk). HPP penjualan (sablon, marketing, ongkir, diskon) diatur per customer.
                 item {
-                    val bom = bomState
-                    val hJual = product.hargaJual.takeIf { it > 0 } ?: product.harga
-                    val effectiveHpp = bom?.totalHpp ?: product.hargaBeli
-                    val marginPcs = hJual - effectiveHpp
-                    val marginDus = marginPcs * product.uomDusToPcs
-                    val marginPct = if (hJual > 0) (marginPcs / hJual) * 100 else 0.0
-                    val isMarginKritis = hJual > 0 && marginPct < 15.0
-
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -246,152 +236,28 @@ fun ProductDetailScreen(
                         border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(borderCol))
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Default.Layers,
-                                        contentDescription = null,
-                                        tint = ApexRed,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "RINCIAN HPP & BIAYA PRODUKSI (BOM)",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            color = textSecondary,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.5.sp
-                                        )
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            // Rincian 5 Pilar Biaya Standar + Pilar Tambahan Kustom
-                            SpecRow("1. Modal Cup / Polos", "${Formatters.formatRupiah(bom?.modalCup ?: product.hargaBeli)} / ${product.unit}", textSecondary, textPrimary, borderCol)
-                            SpecRow("2. Modal Tutup", "${Formatters.formatRupiah(bom?.modalTutup ?: 0.0)} / ${product.unit}", textSecondary, textPrimary, borderCol)
-                            SpecRow("3. Modal Sablon / Tinta", "${Formatters.formatRupiah(bom?.modalSablon ?: 0.0)} / ${product.unit}", textSecondary, textPrimary, borderCol)
-                            SpecRow("4. Fee Marketing", "${Formatters.formatRupiah(bom?.feeMarketing ?: 0.0)} / ${product.unit}", textSecondary, textPrimary, borderCol)
-                            SpecRow("5. Estimasi Ongkir Pabrik", "${Formatters.formatRupiah(bom?.ongkirEst ?: 0.0)} / ${product.unit}", textSecondary, textPrimary, borderCol)
-
-                            val parsedBomData = remember(bom?.catatan) {
-                                com.gudangku.admin.utils.BomPillarHelper.parseCustomPillars(bom?.catatan)
-                            }
-                            parsedBomData.second.forEachIndexed { idx, pillar ->
-                                SpecRow("${6 + idx}. ${pillar.name}", "${Formatters.formatRupiah(pillar.amount)} / ${product.unit}", textSecondary, textPrimary, borderCol)
-                            }
-
-                            if ((bom?.diskon ?: 0.0) > 0.0) {
-                                SpecRow("Diskon / Potongan", "-${Formatters.formatRupiah(bom!!.diskon)} / ${product.unit}", textSecondary, AccentEmerald, borderCol)
-                            }
-
+                            Text(
+                                text = "MODAL BARANG (STOK)",
+                                style = MaterialTheme.typography.labelSmall.copy(color = textSecondary, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                            )
                             Spacer(modifier = Modifier.height(10.dp))
-                            HorizontalDivider(color = borderCol, thickness = 0.8.dp)
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // Total HPP & Margin
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column {
-                                    Text("Total HPP / Pcs", style = MaterialTheme.typography.bodySmall.copy(color = textSecondary))
-                                    Text(
-                                        text = "${Formatters.formatRupiah(effectiveHpp)} / ${product.unit}",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = textPrimary, fontFamily = JetBrainsMono)
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text("HPP / Dus (${Formatters.formatNumber(product.uomDusToPcs)} pcs)", style = MaterialTheme.typography.bodySmall.copy(color = textSecondary))
-                                    Text(
-                                        text = Formatters.formatRupiah(effectiveHpp * product.uomDusToPcs),
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = textPrimary, fontFamily = JetBrainsMono)
-                                    )
-                                }
-                            }
-
+                            SpecRow("Harga beli / pcs", "${Formatters.formatRupiah(product.hargaBeli)} / ${product.unit}", textSecondary, textPrimary, borderCol)
+                            SpecRow("Harga beli / dus (${Formatters.formatNumber(product.uomDusToPcs)} pcs)", Formatters.formatRupiah(product.hargaBeli * product.uomDusToPcs), textSecondary, textPrimary, borderCol)
                             Spacer(modifier = Modifier.height(8.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text("Laba Kotor (Gross Margin)", style = MaterialTheme.typography.bodySmall.copy(color = textSecondary))
-                                    Text(
-                                        text = "${Formatters.formatRupiah(marginPcs)}/pcs (${Formatters.formatRupiah(marginDus)}/dus)",
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontFamily = JetBrainsMono,
-                                            color = if (marginPcs >= 0) AccentEmerald else ApexRed
-                                        )
-                                    )
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = if (isMarginKritis) BadgeRedBg else if (marginPct >= 20.0) BadgeSuccessBg else BadgeAmberBg
-                                ) {
-                                    Text(
-                                        text = "${String.format(java.util.Locale.US, "%.1f", marginPct)}% Margin",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = JetBrainsMono,
-                                        color = if (isMarginKritis) BadgeRedText else if (marginPct >= 20.0) BadgeSuccessText else BadgeAmberText,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-
-                            if (isMarginKritis) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = ApexRedContainer.copy(alpha = 0.6f),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Warning,
-                                            contentDescription = null,
-                                            tint = ApexRed,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "⚠️ Margin Kritis (< 15%)! Hati-hati ongkir kirim atau fee marketing bisa mengakibatkan tekor.",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = ApexRedDark
-                                        )
-                                    }
-                                }
-                            }
-
+                            Text(
+                                text = "Hanya harga beli + ongkir pabrik. Sablon, fee marketing, ongkir kirim, diskon, dan harga jual diatur per customer di HPP per Customer.",
+                                fontSize = 11.sp,
+                                color = textSecondary
+                            )
                             Spacer(modifier = Modifier.height(12.dp))
-
                             OutlinedButton(
-                                onClick = { showBomDialog = true },
+                                onClick = { navController.navigate(com.gudangku.admin.ui.navigation.Screen.HppCustomer.createRoute(null)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = ApexRed),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, ApexRed.copy(alpha = 0.5f))
                             ) {
-                                Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (bom != null) "Edit Rincian HPP / Komposisi Biaya" else "Atur Rincian HPP / Komposisi Biaya",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Text("Buka HPP per Customer", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -709,23 +575,6 @@ fun ProductDetailScreen(
             )
         }
 
-        if (showBomDialog && currentProduct != null) {
-            BomEditorDialog(
-                product = currentProduct!!,
-                currentBom = bomState,
-                viewModel = viewModel,
-                cardBg = cardBg,
-                subCardBg = subCardBg,
-                borderCol = borderCol,
-                textPrimary = textPrimary,
-                textSecondary = textSecondary,
-                onDismiss = { showBomDialog = false },
-                onSuccess = {
-                    showBomDialog = false
-                    viewModel.loadProductDetail(kodeBarang)
-                }
-            )
-        }
     }
 }
 

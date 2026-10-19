@@ -298,6 +298,18 @@ fun AppNavigation(
                 com.gudangku.admin.ui.screens.orders.CustomerDetailScreen(customerId = customerId, navController = navController)
             }
 
+            composable(Screen.AnalisisCustomer.route) {
+                com.gudangku.admin.ui.screens.reports.AnalisisCustomerScreen(navController = navController)
+            }
+            composable(
+                route = Screen.HppCustomer.route,
+                arguments = listOf(navArgument("customerId") { type = NavType.StringType; nullable = true; defaultValue = null })
+            ) { backStackEntry ->
+                com.gudangku.admin.ui.screens.masterlist.HppCustomerScreen(
+                    navController = navController,
+                    customerAwal = backStackEntry.arguments?.getString("customerId")?.takeIf { it.isNotBlank() && it != "{customerId}" }
+                )
+            }
             composable(Screen.RekonsiliasiBank.route) {
                 com.gudangku.admin.ui.screens.cashflow.RekonsiliasiBankScreen(navController = navController)
             }

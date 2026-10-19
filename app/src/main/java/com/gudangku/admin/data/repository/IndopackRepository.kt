@@ -1458,6 +1458,15 @@ class IndopackRepository(private val db: AppDatabase) {
             }
     }
 
+    /** Batas kredit customer (Owner). 0 = tanpa batas. Pesanan yang melewatinya butuh ACC Owner. */
+    suspend fun setBatasKredit(customerId: String, batas: Double) = withContext(Dispatchers.IO) {
+        val cust = customerDao.getCustomerById(customerId) ?: return@withContext
+        val updated = cust.copy(batasKredit = batas.coerceAtLeast(0.0))
+        customerDao.insertCustomer(updated)
+        try { com.gudangku.admin.sync.FirestoreSyncManager.syncCustomer(updated) } catch (_: Exception) {}
+        logActivity("CUSTOMER", "Batas Kredit Diatur", "${cust.namaCustomer}: ${Formatters.formatRupiah(updated.batasKredit)}", customerId)
+    }
+
     /** Izin Owner per customer: produksi tanpa menunggu DP. Pesanan customer ini yang sedang menunggu ikut masuk antrean. */
     suspend fun setBolehTanpaDp(customerId: String, boleh: Boolean) = withContext(Dispatchers.IO) {
         val cust = customerDao.getCustomerById(customerId) ?: return@withContext
