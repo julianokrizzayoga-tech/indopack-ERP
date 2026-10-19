@@ -3799,11 +3799,26 @@ class IndopackRepository(private val db: AppDatabase) {
         )
     }
 
-    /** Kredit retur customer yang masih tersisa (utang HTG-RETUR-* ke customer itu). */
+    /**
+     * Kredit customer yang masih tersisa (retur, kelebihan bayar, DP pesanan ditolak). Dicocokkan lewat pesanan asalnya
+     * (id kredit menyimpan asal itu), jadi dua customer bernama sama tidak tertukar. Nama hanya dipakai kalau asalnya
+     * tidak diketahui (retur lama tanpa pesanan asal).
+     */
     private suspend fun kreditReturTerbuka(customerId: String): List<Pair<HutangPiutangEntity, Double>> {
         val nama = customerDao.getCustomerById(customerId)?.namaCustomer ?: return emptyList()
+        val invoicePerPayment = paymentDao.getAllPayments().associate { it.id to it.invoiceId }
+        suspend fun pesananAsal(hp: HutangPiutangEntity): String? = when {
+            hp.id.startsWith("HTG-REFUND-") -> hp.id.removePrefix("HTG-REFUND-")
+            hp.id.startsWith("HTG-RETUR-") -> returBarangDao.getReturById(hp.id.removePrefix("HTG-RETUR-"))?.invoiceIdAsal
+            hp.id.startsWith("HTG-LEBIH-") -> invoicePerPayment[hp.id.removePrefix("HTG-LEBIH-")]
+            else -> null
+        }
         return hutangPiutangDao.getActiveHutang()
-            .filter { hp -> PREFIX_KREDIT_CUSTOMER.any { hp.id.startsWith(it) } && hp.pihak.equals(nama, ignoreCase = true) }
+            .filter { hp -> PREFIX_KREDIT_CUSTOMER.any { hp.id.startsWith(it) } }
+            .filter { hp ->
+                val asal = pesananAsal(hp)?.let { invoiceDao.getInvoiceById(it) }
+                if (asal != null) asal.customerId == customerId else hp.pihak.equals(nama, ignoreCase = true)
+            }
             .map { it to (it.nominal - cashflowTransactionDao.getPaidForHutangPiutang(it.id)) }
             .filter { it.second > 0.5 }
     }

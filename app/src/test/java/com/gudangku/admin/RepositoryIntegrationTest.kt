@@ -1172,4 +1172,17 @@ class RepositoryIntegrationTest {
         assertEquals(0.0, s[Akun.PEMBELIAN_BELUM_DITAGIH] ?: 0.0, 0.01)
         assertEquals(-120_000.0, s[Akun.EKUITAS_SALDO_AWAL] ?: 0.0, 0.01)     // stok awal tetap ke ekuitas
     }
+
+    @Test
+    fun customerCreditFollowsTheCustomerNotTheName() = runBlocking {
+        // Dua toko bernama sama: kredit retur toko C1 tidak boleh dipakai toko C2
+        db.customerDao().insertCustomer(CustomerEntity(id = "C2", namaCustomer = "Toko A", bolehTanpaDp = true))
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        kirim("I1")
+        repo.recordInvoicePaymentWithProof("I1", 1_000_000.0, "2026-10-02", "Transfer Bank BCA", "bukti.jpg")
+        repo.saveReturBarang(ReturBarangEntity(id = "R1", kodeBarang = "CUP", qty = 100, tanggal = "2026-10-03", alasan = "Penyok", invoiceIdAsal = "I1", status = "Selesai", bisaDijual = true))
+
+        assertEquals(100_000.0, repo.kreditReturCustomer("C1"), 0.01)
+        assertEquals(0.0, repo.kreditReturCustomer("C2"), 0.01)
+    }
 }
