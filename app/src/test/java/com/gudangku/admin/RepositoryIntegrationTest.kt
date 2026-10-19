@@ -1154,4 +1154,22 @@ class RepositoryIntegrationTest {
         assertTrue(db.invoiceDao().getInvoiceById("I3")!!.accOwner)
         assertEquals(1, repo.perluTindakan("2026-10-01").single { it.judul == "Disetujui tanpa ACC Owner" }.jumlah)
     }
+
+    @Test
+    fun excelImportCanBeAPurchaseFromASupplier() = runBlocking {
+        val baris = listOf(ProductEntity(kodeBarang = "CUP", namaBarang = "Cup 16oz", stockQty = 1000, hargaBeli = 120.0))
+        repo.processExcelRestockRows("restock.xlsx", baris, emptyList(), supplier = "Pabrik A")
+        repo.processExcelRestockRows("awal.xlsx", baris, emptyList())
+        assertEquals(7000, stock("CUP"))
+        val utang = db.hutangPiutangDao().getActiveHutang().single()
+        assertEquals("Pabrik A", utang.pihak)
+        assertEquals(120_000.0, utang.nominal, 0.01)
+        assertEquals("MENUNGGU", utang.statusFaktur)
+
+        repo.postingJurnal("2026-10-05")
+        val s = saldoJurnal()
+        assertEquals(-120_000.0, s[Akun.UTANG_USAHA] ?: 0.0, 0.01)            // pembelian jadi utang supplier
+        assertEquals(0.0, s[Akun.PEMBELIAN_BELUM_DITAGIH] ?: 0.0, 0.01)
+        assertEquals(-120_000.0, s[Akun.EKUITAS_SALDO_AWAL] ?: 0.0, 0.01)     // stok awal tetap ke ekuitas
+    }
 }

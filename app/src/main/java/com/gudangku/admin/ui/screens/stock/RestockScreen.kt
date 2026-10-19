@@ -172,6 +172,7 @@ fun RestockScreen(
     var penerimaName by remember { mutableStateOf("Admin Gudang") }
     var isQcPass by remember { mutableStateOf(true) }
     var supplierName by remember { mutableStateOf("") }
+    var excelDipilih by remember { mutableStateOf<Pair<Uri, String>?>(null) }
 
     val allMovements by viewModel.allMovements.collectAsState()
     val allSuppliers by viewModel.allSuppliers.collectAsState()
@@ -222,9 +223,45 @@ fun RestockScreen(
                     name = cursor.getString(nameIndex)
                 }
             }
-            viewModel.importExcel(uri, name)
-            Toast.makeText(context, "Mengimpor restock dari $name...", Toast.LENGTH_SHORT).show()
+            excelDipilih = uri to name
         }
+    }
+
+    // Excel restock: tanya dulu, ini pembelian dari supplier (jadi utang supplier) atau stok awal
+    excelDipilih?.let { (uri, name) ->
+        AlertDialog(
+            onDismissRequest = { excelDipilih = null },
+            title = { Text("Catat $name sebagai?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pembelian: masuk ke utang supplier (faktur menyusul). Stok awal: hanya untuk saldo pembukaan, tanpa utang.")
+                    OutlinedTextField(
+                        value = supplierName,
+                        onValueChange = { supplierName = it },
+                        label = { Text("Nama supplier") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = supplierName.isNotBlank(),
+                    onClick = {
+                        viewModel.importExcel(uri, name, supplierName.trim())
+                        Toast.makeText(context, "Mengimpor pembelian dari $name...", Toast.LENGTH_SHORT).show()
+                        excelDipilih = null
+                    }
+                ) { Text("Pembelian") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    viewModel.importExcel(uri, name)
+                    Toast.makeText(context, "Mengimpor stok awal dari $name...", Toast.LENGTH_SHORT).show()
+                    excelDipilih = null
+                }) { Text("Stok awal") }
+            }
+        )
     }
 
     // Photo picker

@@ -3573,8 +3573,15 @@ class IndopackRepository(private val db: AppDatabase) {
         )
     }
 
-    suspend fun processExcelRestockRows(fileName: String, rows: List<ProductEntity>, errorRows: List<String>): RestockResult = withContext(Dispatchers.IO) {
-        db.withTransaction {
+    /**
+     * [supplier] diisi = pembelian dari supplier itu (jurnal Persediaan/Pembelian belum ditagih + utang supplier menunggu faktur,
+     * sama seperti Barang Masuk). Kosong = stok awal (jurnal ke Ekuitas Saldo Awal).
+     */
+    suspend fun processExcelRestockRows(fileName: String, rows: List<ProductEntity>, errorRows: List<String>, supplier: String? = null): RestockResult = withContext(Dispatchers.IO) {
+        val pembelian = supplier?.trim()?.takeIf { it.isNotEmpty() }
+        val referensi = if (pembelian != null) "Pembelian Excel ($pembelian): $fileName" else "Import Excel: $fileName"
+        var totalBeli = 0.0
+        val hasil = db.withTransaction {
             var updatedCount = 0
             var createdCount = 0
             val finalErrors = errorRows.toMutableList()
@@ -3591,13 +3598,14 @@ class IndopackRepository(private val db: AppDatabase) {
                             kodeBarang = item.kodeBarang,
                             tipe = "MASUK",
                             qty = item.stockQty,
-                            referensi = "Import Excel: $fileName",
+                            referensi = referensi,
                             saldoSetelah = newStock,
                             catatan = "Restock otomatis via import excel",
                             hargaSatuan = cost
                         )
                         stockMovementDao.insertMovement(movement)
                         recordIncomingStockBatch(item.kodeBarang, item.stockQty, cost, "Import $fileName")
+                        totalBeli += item.stockQty * cost
                         updatedCount++
                     } else {
                         productDao.insertProduct(item)
@@ -3606,13 +3614,14 @@ class IndopackRepository(private val db: AppDatabase) {
                             kodeBarang = item.kodeBarang,
                             tipe = "MASUK",
                             qty = item.stockQty,
-                            referensi = "Import Excel: $fileName",
+                            referensi = referensi,
                             saldoSetelah = item.stockQty,
                             catatan = "Barang baru otomatis dibuat via import excel",
                             hargaSatuan = item.hargaBeli
                         )
                         stockMovementDao.insertMovement(movement)
                         recordIncomingStockBatch(item.kodeBarang, item.stockQty, item.hargaBeli, "Import $fileName")
+                        totalBeli += item.stockQty * item.hargaBeli
                         createdCount++
                     }
                 } catch (e: Exception) {
@@ -3622,6 +3631,10 @@ class IndopackRepository(private val db: AppDatabase) {
 
             RestockResult(rows.size, updatedCount, createdCount, finalErrors)
         }
+        if (pembelian != null && totalBeli > 0.0) {
+            recordSupplierDebtOnReceipt(pembelian, totalBeli, Formatters.getCurrentDateStr(), fileName)
+        }
+        hasil
     }
 
     // ----------------------------------------------------

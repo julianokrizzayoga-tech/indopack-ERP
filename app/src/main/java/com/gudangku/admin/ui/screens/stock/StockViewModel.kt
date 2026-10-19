@@ -453,7 +453,8 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun importExcel(uri: Uri, fileName: String) {
+    /** [supplier] diisi = dicatat sebagai pembelian dari supplier itu; kosong = stok awal. */
+    fun importExcel(uri: Uri, fileName: String, supplier: String? = null) {
         viewModelScope.launch {
             _isImporting.value = true
             _restockResult.value = null
@@ -464,7 +465,8 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
                     val result = repository.processExcelRestockRows(
                         fileName = fileName,
                         rows = parsed.validProducts,
-                        errorRows = parsed.errors
+                        errorRows = parsed.errors,
+                        supplier = supplier
                     )
                     _restockResult.value = result
                 } else {
