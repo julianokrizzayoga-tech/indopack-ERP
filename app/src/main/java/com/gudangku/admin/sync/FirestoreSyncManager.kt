@@ -320,6 +320,7 @@ object FirestoreSyncManager {
                                 lokasi = data["lokasi"] as? String,
                                 alamatLain = data["alamatLain"] as? String,
                                 bolehTanpaDp = data["bolehTanpaDp"] as? Boolean ?: false,
+                                batasKredit = (data["batasKredit"] as? Number)?.toDouble() ?: 0.0,
                                 createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                             )
                             database.customerDao().insertCustomer(entity)
@@ -576,6 +577,44 @@ object FirestoreSyncManager {
                 }
             }
             listeners.add(regProspek)
+
+            // 11d. Listen HPP per customer
+            val regHpp = firestore.collection("hpp_customer").addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        isApplyingRemoteChanges = true
+                        for (doc in snapshot.documentChanges) {
+                            if (doc.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) {
+                                database.hppCustomerDao().deleteById(doc.document.id)
+                                continue
+                            }
+                            val d = doc.document.data
+                            fun num(k: String) = (d[k] as? Number)?.toDouble() ?: 0.0
+                            database.hppCustomerDao().upsert(
+                                HppCustomerEntity(
+                                    id = doc.document.id,
+                                    customerId = d["customerId"] as? String ?: continue,
+                                    kodeBarang = d["kodeBarang"] as? String ?: continue,
+                                    kodeTutup = d["kodeTutup"] as? String,
+                                    modalSablon = num("modalSablon"),
+                                    feeMarketing = num("feeMarketing"),
+                                    ongkirKirim = num("ongkirKirim"),
+                                    diskon = num("diskon"),
+                                    hargaJual = num("hargaJual"),
+                                    catatan = d["catatan"] as? String,
+                                    updatedAt = (d["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                                )
+                            )
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error sync HPP customer: ${e.message}")
+                    } finally {
+                        isApplyingRemoteChanges = false
+                    }
+                }
+            }
+            listeners.add(regHpp)
 
             // 11b. Listen Purchase Orders (dulu hanya lokal per HP)
             val regPo = firestore.collection("purchase_orders").addSnapshotListener { snapshot, error ->
@@ -865,6 +904,7 @@ object FirestoreSyncManager {
                 "lokasi" to customer.lokasi,
                 "alamatLain" to customer.alamatLain,
                 "bolehTanpaDp" to customer.bolehTanpaDp,
+                "batasKredit" to customer.batasKredit,
                 "createdAt" to customer.createdAt
             )
             firestore.collection("customers").document(customer.id)
@@ -1039,6 +1079,25 @@ object FirestoreSyncManager {
         } catch (e: Exception) {
             Log.e(TAG, "Gagal sync prospek: ${e.message}")
         }
+    }
+
+    suspend fun syncHppCustomer(h: HppCustomerEntity) {
+        if (isApplyingRemoteChanges) return
+        try {
+            firestore.collection("hpp_customer").document(h.id).set(
+                mapOf(
+                    "customerId" to h.customerId, "kodeBarang" to h.kodeBarang, "kodeTutup" to h.kodeTutup,
+                    "modalSablon" to h.modalSablon, "feeMarketing" to h.feeMarketing, "ongkirKirim" to h.ongkirKirim,
+                    "diskon" to h.diskon, "hargaJual" to h.hargaJual, "catatan" to h.catatan, "updatedAt" to h.updatedAt
+                )
+            ).await()
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal sync HPP customer: ${e.message}")
+        }
+    }
+
+    suspend fun deleteHppCustomerFromCloud(id: String) {
+        try { firestore.collection("hpp_customer").document(id).delete().await() } catch (e: Exception) { Log.e(TAG, "Gagal hapus HPP customer: ${e.message}") }
     }
 
     suspend fun deleteProspekFromCloud(id: String) {
@@ -1302,6 +1361,7 @@ object FirestoreSyncManager {
                         lokasi = data["lokasi"] as? String,
                         alamatLain = data["alamatLain"] as? String,
                                 bolehTanpaDp = data["bolehTanpaDp"] as? Boolean ?: false,
+                                batasKredit = (data["batasKredit"] as? Number)?.toDouble() ?: 0.0,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
                     database.customerDao().insertCustomer(entity)
@@ -1679,6 +1739,7 @@ object FirestoreSyncManager {
             writableDb.execSQL("DELETE FROM purchase_orders")
             writableDb.execSQL("DELETE FROM retur_barang")
             writableDb.execSQL("DELETE FROM prospek")
+            writableDb.execSQL("DELETE FROM hpp_customer")
             writableDb.execSQL("DELETE FROM bank_mutations")
             writableDb.execSQL("DELETE FROM price_history")
             writableDb.execSQL("DELETE FROM expenses")
@@ -1716,7 +1777,7 @@ object FirestoreSyncManager {
                 "products", "customers", "suppliers", "invoices",
                 "invoice_items", "payments", "surat_jalan",
                 "cashflow_transactions", "debts", "production_tasks",
-                "retur_barang", "prospek"
+                "retur_barang", "prospek", "hpp_customer"
             )
 
             for (colName in collections) {

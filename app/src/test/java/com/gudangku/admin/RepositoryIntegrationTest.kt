@@ -1220,4 +1220,82 @@ class RepositoryIntegrationTest {
         assertEquals("T1", m[1_250_000.0]!!.matchedTransactionId)  // tanggal beda format tetap cocok
         assertFalse(m[15_000.0]!!.isMatched)                        // kas tunai tidak lewat rekening
     }
+
+    @Test
+    fun hppComesFromCustomerThenStandardAndCupCostAlwaysFromStock() = runBlocking {
+        // Stok: cup Rp100, tutup Rp50. Resep standar (lama) dengan modal cup ketik Rp400 -> diabaikan, pakai stok
+        db.productBomDao().insertOrUpdateBom(ProductBomEntity(kodeBarang = "CUP", modalCup = 400.0, modalSablon = 35.0, feeMarketing = 20.0, totalHpp = 455.0))
+        val standar = repo.rincianHpp("C1", "CUP")
+        assertEquals("Standar", standar.sumber)
+        assertEquals(155.0, standar.total, 0.01) // 100 + 35 + 20
+
+        repo.simpanHppCustomer(HppCustomerEntity(id = "", customerId = "C1", kodeBarang = "CUP", kodeTutup = "LID-BENING", modalSablon = 70.0, ongkirKirim = 10.0, diskon = 5.0, hargaJual = 400.0,
+            catatan = com.gudangku.admin.utils.BomPillarHelper.encodeCustomPillars("", listOf(com.gudangku.admin.utils.BomPillarHelper.CustomPillar("Dus master", 15.0)))))
+        val khusus = repo.rincianHpp("C1", "CUP")
+        assertEquals("Customer", khusus.sumber)
+        assertEquals(240.0, khusus.total, 0.01) // 100 cup + 50 tutup + 70 sablon + 10 ongkir + 15 dus - 5 diskon
+        assertEquals(40.0, khusus.marginPersen!!, 0.01)
+        assertEquals(400.0, repo.getCustomerPriceForProduct("C1", "CUP")!!, 0.01) // harga jual khusus jadi harga default
+        assertEquals("Stok", repo.rincianHpp("C9", "LID-BENING").sumber)
+        assertEquals(1, repo.salinHppCustomer("C1", "C2"))
+        assertEquals("Customer", repo.rincianHpp("C2", "CUP").sumber)
+    }
+
+    @Test
+    fun recipeNoLongerOverwritesStockCostAndOldDataIsRepaired() = runBlocking {
+        repo.simpanHppStandar("CUP", 0.0, 35.0, 20.0, 10.0, 0.0, null)
+        assertEquals(100.0, db.productDao().getProductByKode("CUP")!!.hargaBeli, 0.01) // stok tetap harga cup asli
+
+        // Data lama: harga beli tertimpa total HPP 455 dari resep dengan modal cup 400
+        db.productBomDao().insertOrUpdateBom(ProductBomEntity(kodeBarang = "CUP", modalCup = 400.0, modalSablon = 35.0, feeMarketing = 20.0, totalHpp = 455.0))
+        db.productDao().updatePrices("CUP", hargaBeli = 455.0, hargaJual = 0.0)
+        assertEquals(1, repo.perbaikiModalTercampur())
+        assertEquals(400.0, db.productDao().getProductByKode("CUP")!!.hargaBeli, 0.01)
+        assertEquals(0, repo.perbaikiModalTercampur()) // tidak diulang
+    }
+
+    @Test
+    fun orderSnapshotsTheCustomersOwnHpp() = runBlocking {
+        repo.simpanHppCustomer(HppCustomerEntity(id = "", customerId = "C1", kodeBarang = "CUP", modalSablon = 70.0, hargaJual = 1000.0))
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        val it1 = db.invoiceItemDao().getItemsForInvoice("I1").single()
+        assertEquals(70.0, it1.modalSablon, 0.01)
+        assertEquals(170.0, it1.totalModalPerPcs, 0.01)
+    }
+
+    @Test
+    fun creditLimitSendsOrderToOwnerApproval() = runBlocking {
+        db.customerDao().insertCustomer(db.customerDao().getCustomerById("C1")!!.copy(batasKredit = 1_500_000.0))
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000))) // piutang 1 jt, masih di bawah batas
+        assertEquals("Disetujui", db.invoiceDao().getInvoiceById("I1")!!.statusApproval)
+        repo.createInvoiceAtomic(invoice("I2"), listOf(item("I2", 1000))) // total piutang 2 jt > 1,5 jt
+        assertEquals("Menunggu Persetujuan", db.invoiceDao().getInvoiceById("I2")!!.statusApproval)
+        // Batas kredit tidak membuat pesanan lama ditandai "Disetujui tanpa ACC Owner"
+        assertTrue(repo.perluTindakan("2026-10-01").none { it.judul == "Disetujui tanpa ACC Owner" })
+    }
+
+    @Test
+    fun salesAnalysisPerCustomer() = runBlocking {
+        db.customerDao().insertCustomer(CustomerEntity(id = "C2", namaCustomer = "Toko B", bolehTanpaDp = true))
+        repo.createInvoiceAtomic(invoice("I1").copy(tanggal = "2026-10-01"), listOf(item("I1", 1000)))
+        kirim("I1", tanggal = "2026-10-01")
+        repo.recordInvoicePaymentWithProof("I1", 1_000_000.0, "2026-10-11", "Kas Tunai", null)
+        repo.createInvoiceAtomic(invoice("I2").copy(tanggal = "2026-10-05", customerId = "C2", totalAkhir = 500_000.0, subtotal = 500_000.0), listOf(item("I2", 1000).copy(hargaSatuan = 500.0, subtotal = 500_000.0)))
+        val a = repo.analisisCustomer("2026-10-01", "2026-10-31")
+        assertEquals(listOf("C1", "C2"), a.map { it.customerId }) // laba terbesar dulu
+        val c1 = a.first()
+        assertEquals(1_000_000.0, c1.omzet, 0.01)
+        assertEquals(10.0, c1.rataHariBayar!!, 0.01) // dikirim 1 Okt, lunas 11 Okt
+        assertEquals(0.0, c1.piutang, 0.01)
+        assertEquals(500_000.0, a[1].piutang, 0.01)
+    }
+
+    @Test
+    fun monthlyStockCountReminderClearsAfterASession() = runBlocking {
+        val bulanIni = com.gudangku.admin.utils.Formatters.getCurrentDateStr().take(7) // log sesi memakai tanggal hari ini
+        assertTrue(repo.perluTindakan("$bulanIni-10").none { it.judul == "Stok opname bulan ini" }) // belum tanggal 25
+        assertTrue(repo.perluTindakan("$bulanIni-28").any { it.judul == "Stok opname bulan ini" })
+        repo.terapkanSesiOpname(mapOf("CUP" to 5000), "Opname") // semua cocok, tetap tercatat
+        assertTrue(repo.perluTindakan("$bulanIni-28").none { it.judul == "Stok opname bulan ini" })
+    }
 }

@@ -166,6 +166,8 @@ data class CustomerEntity(
     val lokasi: String? = null,
     val alamatLain: String? = null, // alamat kirim tambahan, satu per baris
     val bolehTanpaDp: Boolean = false, // izin Owner: pesanan langsung diproduksi walau DP belum masuk
+    // Odoo credit limit: 0 = tanpa batas. Pesanan yang membuat piutang melewati batas butuh ACC Owner (diisi Owner saja)
+    @androidx.room.ColumnInfo(defaultValue = "0") val batasKredit: Double = 0.0,
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -659,5 +661,29 @@ data class ProspekEntity(
     val followUp: String? = null, // yyyy-MM-dd
     val customerId: String? = null, // terisi setelah jadi customer
     val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+// =========================================================================
+// 13. HPP PER CUSTOMER (Odoo: pricelist + costing per customer)
+// =========================================================================
+
+/**
+ * Resep HPP & harga jual khusus satu customer untuk satu barang. Modal barang (cup & tutup) TIDAK disimpan di sini:
+ * selalu diambil dari harga beli di stok, seperti cost produk di Odoo. Yang di sini hanya biaya per customer.
+ */
+@Entity(tableName = "hpp_customer", indices = [Index("customerId")])
+data class HppCustomerEntity(
+    @PrimaryKey
+    val id: String, // "<customerId>|<kodeBarang>"
+    val customerId: String,
+    val kodeBarang: String,
+    val kodeTutup: String? = null,
+    val modalSablon: Double = 0.0,
+    val feeMarketing: Double = 0.0,
+    val ongkirKirim: Double = 0.0,
+    val diskon: Double = 0.0,
+    val hargaJual: Double = 0.0,
+    val catatan: String? = null, // catatan + biaya tambahan kustom (format BomPillarHelper, sama dengan resep standar)
     val updatedAt: Long = System.currentTimeMillis()
 )

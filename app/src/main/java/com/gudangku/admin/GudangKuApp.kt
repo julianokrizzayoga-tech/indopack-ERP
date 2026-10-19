@@ -46,6 +46,8 @@ class GudangKuApp : Application() {
                 com.gudangku.admin.sync.FirestoreSyncManager.purgeKnownDummyDataIfPresent(database)
                 // Tarik seluruh data terbaru dari Cloud agar perangkat langsung sinkron
                 com.gudangku.admin.sync.FirestoreSyncManager.pullAllDataFromCloud(database)
+                // Harga beli stok yang dulu tertimpa total Resep HPP dikembalikan ke modal cup (sekali, HP Owner)
+                if (com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) runCatching { repository.perbaikiModalTercampur() }
                 // Posting jurnal baru dimulai setelah data cloud ditarik, supaya tidak dianggap sumber hilang
                 com.gudangku.admin.utils.PencatatJurnal.mulai(database, repository, appScope)
             }

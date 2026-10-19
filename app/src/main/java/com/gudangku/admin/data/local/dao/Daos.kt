@@ -572,7 +572,11 @@ interface ActivityLogDao {
     suspend fun insertLog(log: ActivityLogEntity)
 
     @Query("SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT :limit")
-    suspend fun getRecentLogs(limit: Int = 20): List<ActivityLogEntity>}
+    suspend fun getRecentLogs(limit: Int = 20): List<ActivityLogEntity>
+
+    /** Jumlah log bertipe [tipe] yang tanggalnya diawali [awalan] (misal "2026-10"). */
+    @Query("SELECT COUNT(*) FROM activity_logs WHERE tipe = :tipe AND tanggal LIKE :awalan || '%'")
+    suspend fun hitungLog(tipe: String, awalan: String): Int}
 
 // =========================================================================
 // 8. RETUR BARANG DAO
@@ -748,5 +752,26 @@ interface ProspekDao {
     suspend fun insert(prospek: ProspekEntity)
 
     @Query("DELETE FROM prospek WHERE id = :id")
+    suspend fun deleteById(id: String)
+}
+
+@Dao
+interface HppCustomerDao {
+    @Query("SELECT * FROM hpp_customer WHERE customerId = :customerId ORDER BY kodeBarang")
+    fun getByCustomerFlow(customerId: String): Flow<List<HppCustomerEntity>>
+
+    @Query("SELECT * FROM hpp_customer WHERE customerId = :customerId")
+    suspend fun getByCustomer(customerId: String): List<HppCustomerEntity>
+
+    @Query("SELECT * FROM hpp_customer WHERE customerId = :customerId AND kodeBarang = :kodeBarang LIMIT 1")
+    suspend fun get(customerId: String, kodeBarang: String): HppCustomerEntity?
+
+    @Query("SELECT customerId FROM hpp_customer GROUP BY customerId")
+    fun customerIdsFlow(): Flow<List<String>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(hpp: HppCustomerEntity)
+
+    @Query("DELETE FROM hpp_customer WHERE id = :id")
     suspend fun deleteById(id: String)
 }

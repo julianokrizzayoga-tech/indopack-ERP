@@ -198,10 +198,16 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
             }
         }
         viewModelScope.launch {
-            _draftItems.collect { items ->
+            // HPP bisa beda per customer: ganti customer -> hitung ulang estimasi modal
+            var estimasiUntuk: String? = null
+            combine(_draftItems, _selectedCustomer) { items, c -> items to c?.id }.collect { (items, customerId) ->
+                if (customerId != estimasiUntuk) {
+                    estimasiUntuk = customerId
+                    _modalEstimates.value = emptyMap()
+                }
                 val missing = items.map { it.kodeBarang }.distinct().filterNot { it in _modalEstimates.value }
                 if (missing.isNotEmpty()) {
-                    _modalEstimates.value = _modalEstimates.value + missing.associateWith { repository.estimateModal(it) }
+                    _modalEstimates.value = _modalEstimates.value + missing.associateWith { repository.estimateModal(it, customerId) }
                 }
             }
         }

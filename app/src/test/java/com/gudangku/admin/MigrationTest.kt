@@ -94,6 +94,16 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate34To35AddsCustomerHppAndCreditLimit() {
+        helper.createDatabase("mig35.db", 34).apply {
+            execSQL("INSERT INTO customers (id, namaCustomer, alamat, bolehTanpaDp, createdAt) VALUES ('C1', 'Toko', '', 0, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("mig35.db", 35, true, AppDatabase.MIGRATION_34_35)
+        db.query("SELECT batasKredit FROM customers WHERE id = 'C1'").use { it.moveToFirst(); assertEquals(0.0, it.getDouble(0), 0.0) }
+    }
+
+    @Test
     fun migrate33To34MarksApprovedOrdersAsShipped() {
         helper.createDatabase("mig34.db", 33).apply {
             execSQL("INSERT INTO customers (id, namaCustomer, alamat, bolehTanpaDp, createdAt) VALUES ('C1', 'Toko', '', 0, 0)")

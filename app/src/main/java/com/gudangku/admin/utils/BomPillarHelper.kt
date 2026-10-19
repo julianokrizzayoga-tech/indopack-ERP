@@ -32,7 +32,8 @@ object BomPillarHelper {
         if (catatan.isNullOrBlank()) return Pair("", emptyList())
         val startIdx = catatan.indexOf(TAG_PREFIX)
         if (startIdx == -1) return Pair(catatan.trim(), emptyList())
-        val endIdx = catatan.indexOf(TAG_SUFFIX, startIdx)
+        // Isinya array JSON yang juga ditutup "]", jadi penutup tag adalah "]" setelah "]" milik array
+        val endIdx = catatan.indexOf("]$TAG_SUFFIX", startIdx).let { if (it == -1) -1 else it + 1 }
         if (endIdx == -1) return Pair(catatan.trim(), emptyList())
 
         val rawJson = catatan.substring(startIdx + TAG_PREFIX.length, endIdx)
