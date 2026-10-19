@@ -117,6 +117,8 @@ fun SettingsScreen(
     var isImporting by remember { mutableStateOf(false) }
     var pendingRestoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
+    var daftarCloud by remember { mutableStateOf<List<com.gudangku.admin.utils.BackupCloud.Cadangan>?>(null) }
+    var cloudSibuk by remember { mutableStateOf(false) }
     var lastBackupTime by remember(refreshKey) {
         mutableStateOf(com.gudangku.admin.utils.BackupHelper.getLastBackupTimestamp(context))
     }
@@ -1000,6 +1002,43 @@ fun SettingsScreen(
                             }
                         }
                     }
+
+                    // Backup cloud (Cloudinary, terenkripsi): aman walau HP hilang. Otomatis harian dari HP Owner.
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                cloudSibuk = true
+                                scope.launch {
+                                    val pesan = runCatching { "Backup ke cloud berhasil: ${com.gudangku.admin.utils.BackupCloud.unggah(context)}" }
+                                        .getOrElse { it.message ?: "Gagal backup ke cloud" }
+                                    cloudSibuk = false
+                                    android.widget.Toast.makeText(context, pesan, android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            enabled = !cloudSibuk && !isImporting,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(StitchRadius.button)
+                        ) { Text(if (cloudSibuk) "Memproses..." else "Backup ke Cloud", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        OutlinedButton(
+                            onClick = {
+                                cloudSibuk = true
+                                scope.launch {
+                                    runCatching { com.gudangku.admin.utils.BackupCloud.daftar() }
+                                        .onSuccess { daftarCloud = it }
+                                        .onFailure { android.widget.Toast.makeText(context, "Gagal membuka daftar backup: ${it.message}", android.widget.Toast.LENGTH_LONG).show() }
+                                    cloudSibuk = false
+                                }
+                            },
+                            enabled = !cloudSibuk && !isImporting,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(StitchRadius.button)
+                        ) { Text("Pulihkan dari Cloud", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    Text(
+                        "Backup otomatis setiap hari dari HP Owner ke cloud, terenkripsi. Data tetap aman walau HP hilang.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                    )
                 }
             }
 
@@ -1623,6 +1662,32 @@ fun SettingsScreen(
     // =============================================================
     // RESTORE CONFIRMATION DIALOG (PERINGATAN KERAS)
     // =============================================================
+    // Pilih backup cloud -> unduh & buka kunci -> lanjut ke dialog konfirmasi pulihkan yang sama
+    daftarCloud?.let { daftar ->
+        AlertDialog(
+            onDismissRequest = { daftarCloud = null },
+            title = { Text("Pilih backup cloud") },
+            text = {
+                if (daftar.isEmpty()) Text("Belum ada backup di cloud. Tekan \"Backup ke Cloud\" dulu.")
+                else Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    daftar.forEach { c ->
+                        TextButton(onClick = {
+                            daftarCloud = null
+                            cloudSibuk = true
+                            scope.launch {
+                                runCatching { com.gudangku.admin.utils.BackupCloud.unduh(context, c) }
+                                    .onSuccess { f -> pendingRestoreUri = android.net.Uri.fromFile(f); showRestoreConfirmDialog = true }
+                                    .onFailure { android.widget.Toast.makeText(context, "Gagal mengunduh backup: ${it.message}", android.widget.Toast.LENGTH_LONG).show() }
+                                cloudSibuk = false
+                            }
+                        }) { Text("${c.tanggal} · ${c.ukuran / 1024} KB") }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { daftarCloud = null }) { Text("Tutup") } }
+        )
+    }
+
     if (showRestoreConfirmDialog && pendingRestoreUri != null) {
         AlertDialog(
             onDismissRequest = {
