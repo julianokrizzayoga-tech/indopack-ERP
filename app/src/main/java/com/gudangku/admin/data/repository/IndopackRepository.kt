@@ -228,6 +228,10 @@ const val REF_TUTUP_BUNDLING = "(Bundling Tutup)"
 /** Utang ke customer yang bisa dipotong ke pesanan berikutnya: kredit retur, kelebihan bayar, DP pesanan yang ditolak. */
 val PREFIX_KREDIT_CUSTOMER = listOf("HTG-RETUR-", "HTG-LEBIH-", "HTG-REFUND-")
 
+/** Arah uang mutasi hasil impor rekening koran, disimpan di awal keterangan. */
+const val PREFIX_MUTASI_MASUK = "[MASUK] "
+const val PREFIX_MUTASI_KELUAR = "[KELUAR] "
+
 /**
  * Kerugian persediaan ala akun Stock Loss Odoo: scrap & reject = rugi; selisih opname kurang = rugi, lebih = untung.
  * Selisih opname dibaca dari referensi "Stok Opname Gudang (Selisih: n)".
@@ -3979,17 +3983,46 @@ class IndopackRepository(private val db: AppDatabase) {
         bankMutationDao.deleteMutationById(id)
     }
 
+    /**
+     * Impor rekening koran (Odoo: bank statement import). Baris yang sudah pernah diimpor (tanggal + nominal + keterangan
+     * sama) dilewati, lalu semua mutasi dicocokkan ulang dengan transaksi kas. Mengembalikan jumlah baris baru.
+     */
+    suspend fun imporMutasiBank(baris: List<com.gudangku.admin.utils.ImporMutasiBank.Baris>): Int = withContext(Dispatchers.IO) {
+        val sudahAda = bankMutationDao.getAllMutations().map { Triple(normalTanggal(it.tanggal), Math.round(it.nominal), it.keterangan) }.toSet()
+        val waktu = System.currentTimeMillis()
+        val baru = baris.mapIndexed { i, b ->
+            BankMutationEntity(
+                id = "BM-$waktu-$i",
+                tanggal = b.tanggal,
+                nominal = b.nominal,
+                keterangan = (if (b.masuk) PREFIX_MUTASI_MASUK else PREFIX_MUTASI_KELUAR) + b.keterangan
+            )
+        }.filter { Triple(it.tanggal, Math.round(it.nominal), it.keterangan) !in sudahAda }
+            .distinctBy { Triple(it.tanggal, Math.round(it.nominal), it.keterangan) }
+        bankMutationDao.insertMutations(baru)
+        runPersistentBankReconciliation()
+        baru.size
+    }
+
     suspend fun runPersistentBankReconciliation() = withContext(Dispatchers.IO) {
         db.withTransaction {
             val mutations = bankMutationDao.getAllMutations()
             val transactions = cashflowTransactionDao.getAllTransactions().toMutableList()
 
             for (mut in mutations) {
+                // Arah uang dari impor rekening koran ([MASUK]/[KELUAR]); kas tunai tidak lewat rekening
+                val arah = when {
+                    mut.keterangan.startsWith(PREFIX_MUTASI_MASUK) -> "MASUK"
+                    mut.keterangan.startsWith(PREFIX_MUTASI_KELUAR) -> "KELUAR"
+                    else -> null
+                }
                 val match = transactions.find { tx ->
                     Math.abs(tx.nominal - mut.nominal) < 0.01 &&
-                            (tx.tanggal == mut.tanggal ||
-                             tx.referensiTransaksi?.contains(mut.keterangan, ignoreCase = true) == true ||
-                             mut.keterangan.contains(tx.keterangan, ignoreCase = true))
+                            (arah == null || tx.tipe == arah) &&
+                            !tx.metodePembayaran.contains("Tunai", ignoreCase = true) &&
+                            (normalTanggal(tx.tanggal) == normalTanggal(mut.tanggal) ||
+                             tx.referensiTransaksi?.let { it.isNotBlank() && mut.keterangan.contains(it, ignoreCase = true) } == true ||
+                             (tx.keterangan.isNotBlank() && mut.keterangan.contains(tx.keterangan, ignoreCase = true)))
                 }
                 if (match != null) {
                     transactions.remove(match)

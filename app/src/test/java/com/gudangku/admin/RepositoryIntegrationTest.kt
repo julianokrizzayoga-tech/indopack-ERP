@@ -1205,4 +1205,19 @@ class RepositoryIntegrationTest {
         assertEquals(0.0, c.telatLebih60, 0.01)
         assertEquals(3, c.tagihan.size)
     }
+
+    @Test
+    fun importedBankStatementMatchesTransfersOnceAndSkipsCash() = runBlocking {
+        db.cashflowTransactionDao().insertTransaction(CashflowTransactionEntity(id = "T1", tanggal = "01/10/2026", nominal = 1_250_000.0, kategori = "Penjualan", tipe = "MASUK", metodePembayaran = "Transfer Bank", keterangan = "Pelunasan Kopi Senja", statusApproval = "Disetujui"))
+        db.cashflowTransactionDao().insertTransaction(CashflowTransactionEntity(id = "T2", tanggal = "2026-10-02", nominal = 15_000.0, kategori = "Operasional", tipe = "KELUAR", metodePembayaran = "Kas Tunai", keterangan = "Parkir", statusApproval = "Disetujui"))
+        val baris = listOf(
+            com.gudangku.admin.utils.ImporMutasiBank.Baris("2026-10-01", 1_250_000.0, true, "TRSF KOPI SENJA"),
+            com.gudangku.admin.utils.ImporMutasiBank.Baris("2026-10-02", 15_000.0, false, "BIAYA ADM")
+        )
+        assertEquals(2, repo.imporMutasiBank(baris))
+        assertEquals(0, repo.imporMutasiBank(baris)) // impor ulang file yang sama tidak dobel
+        val m = db.bankMutationDao().getAllMutations().associateBy { it.nominal }
+        assertEquals("T1", m[1_250_000.0]!!.matchedTransactionId)  // tanggal beda format tetap cocok
+        assertFalse(m[15_000.0]!!.isMatched)                        // kas tunai tidak lewat rekening
+    }
 }

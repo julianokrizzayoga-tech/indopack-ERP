@@ -298,6 +298,9 @@ fun AppNavigation(
                 com.gudangku.admin.ui.screens.orders.CustomerDetailScreen(customerId = customerId, navController = navController)
             }
 
+            composable(Screen.RekonsiliasiBank.route) {
+                com.gudangku.admin.ui.screens.cashflow.RekonsiliasiBankScreen(navController = navController)
+            }
             composable(Screen.UmurPiutang.route) {
                 com.gudangku.admin.ui.screens.cashflow.UmurPiutangScreen(navController = navController)
             }
