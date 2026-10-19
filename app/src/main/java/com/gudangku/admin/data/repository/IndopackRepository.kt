@@ -952,8 +952,14 @@ class IndopackRepository(private val db: AppDatabase) {
     }
 
     // shortcut: kode = huruf depan email; dua HP dengan akun yang sama & sama-sama offline masih bisa bentrok
+    // Nomor offline: inisial user + kode HP (2 karakter acak per instalasi), supaya dua HP dengan akun yang sama
+    // tidak menghasilkan nomor kembar. Nomornya langsung sah dicetak, tidak perlu diganti saat online.
     private fun kodeUserOffline(): String = try {
-        com.gudangku.admin.auth.FirebaseAuthManager.getCurrentUser()?.email?.firstOrNull()?.uppercaseChar()?.let { "-$it" } ?: ""
+        val inisial = com.gudangku.admin.auth.FirebaseAuthManager.getCurrentUser()?.email?.firstOrNull()?.uppercaseChar() ?: 'X'
+        val prefs = com.gudangku.admin.GudangKuApp.instance.getSharedPreferences("perangkat", android.content.Context.MODE_PRIVATE)
+        val kodeHp = prefs.getString("kode_hp", null) ?: (1..2).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }
+            .joinToString("").also { prefs.edit().putString("kode_hp", it).apply() }
+        "-$inisial$kodeHp"
     } catch (_: Exception) {
         ""
     }
