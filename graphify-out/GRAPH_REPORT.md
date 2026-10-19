@@ -1,46 +1,45 @@
-# Graph Report - gudang-admin-native-kotlin  (2026-10-17)
+# Graph Report - gudang-admin-native-kotlin  (2026-10-20)
 
 ## Corpus Check
-- 334 files · ~755,374 words
+- 342 files · ~768,804 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 20 file(s) not represented in the graph (top: .xml 8, (none) 4, .bat 3)
 
 ## Summary
-- 5762 nodes · 10239 edges · 317 communities (177 shown, 140 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 141 edges (avg confidence: 0.86)
+- 5853 nodes · 10522 edges · 316 communities (181 shown, 135 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 146 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4ebe4283`
+- Built from commit: `b61ae1fb`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Formatters
-- .exportReport
-- SettingsScreen
+- .textStyle
+- BackupHelper.kt
 - FirebaseAuthManager
-- Entities.kt
+- Dao
 - Query
 - OcrReceiptHelper.kt
 - ProductListScreen
 - InvoicesViewModel
 - Screen
 - IndopackRepository
-- AppDatabase
+- MasterLookupEntity
 - CashflowTransactionEntity
 - AppNavigation.kt
-- DashboardMetricsCalculationTest
+- ReportsViewModel.kt
 - InvoiceSettingsScreen.kt
 - RepositoryIntegrationTest
-- .logActivity
 - StockViewModel
 - ProductionTaskEntity
 - MainActivity.kt
 - .formatInputRibuan
 - CashflowViewModel
 - HutangPiutangEntity
-- launch
+- Formatters
 - .formatNumber
 - AddCashTransactionSheet
 - StitchOption
@@ -54,22 +53,22 @@
 - ProductBomEntity
 - StockBatchEntity
 - Components
-- HpInvoiceGeneratorDialog
+- SettingsOptions
 - CreateInvoiceScreen
 - Design System Inspired by Mastercard
-- BankMutationEntity
+- SuratJalanEntity
 - StockMovementEntity
-- ReturBarangEntity
+- ProductEntity
 - CustomerEntity
 - binance/DESIGN.md
 - mongodb/DESIGN.md
 - SuratJalanPdfDataTest.kt
 - OrderDetailScreen
-- Theme.kt
-- ThemeManager.kt
+- RekonsiliasiBankScreen
+- .exportReport
 - PdfService
 - package.json
-- PaymentEntity
+- Flow
 - Insert
 - SupplierEntity
 - modifier
@@ -78,30 +77,33 @@
 - nvidia/DESIGN.md
 - IndopackAlertWorker
 - BusinessLogicAndValidationTest
-- InvoiceItemEntity
+- CreateSuratJalanScreen.kt
+- ExcelService
 - QrGenerator.kt
 - bmw/DESIGN.md
 - cursor/DESIGN.md
 - expo/DESIGN.md
 - figma/DESIGN.md
-- CompanyProfileEntity
+- ProductDialogs.kt
 - SettingsScreen.kt
 - framer/DESIGN.md
 - FifoAndBomTest
-- CashflowGranularity
+- CustomerListScreen
 - hashicorp/DESIGN.md
 - Design System Inspired by Lamborghini
+- .perluTindakan
 - mintlify/DESIGN.md
 - mistral.ai/DESIGN.md
-- CashflowPeriodicRecapSection
-- .getPeriodicBuckets
+- CreateSuratJalanScreen
+- SuratJalanViewModel.kt
 - MakeToOrderDeficitTest
 - notion/DESIGN.md
 - CashflowFinancialTest
 - SuratJalanWorkflowTest
+- 2. Aturan Operasional Tiap Fase
 - playstation/DESIGN.md
 - posthog/DESIGN.md
-- CustomerDetailScreen
+- CustomerSpecialPriceEntity
 - raycast/DESIGN.md
 - Design System Inspired by Tesla
 - Design System Inspired by The Verge
@@ -166,12 +168,12 @@
 - Design System Inspired by Kraken
 - LaporanKeuanganExcel.kt
 - Design Audit
-- Akuntansi.kt
+- InvoiceItemEntity
 - Analysis & Synthesis Instructions
 - Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)
 - SKILL: Industrial Brutalism & Tactical Telemetry UI
 - PrivacyPolicyScreen.kt
-- PenawaranHargaTest.kt
+- UmurPiutangScreen
 - tasteskill: Anti-Slop Frontend Skill
 - Appendix B - Canonical Sources (read these before reinventing)
 - Design System: Taste Standard
@@ -182,9 +184,9 @@
 - 2. THE COMBINATORIAL VARIATION ENGINE
 - PRD v2: Asisten WhatsApp + AI untuk GudangKu Admin
 - 4. DESIGN ENGINEERING DIRECTIVES (Bias Correction)
-- .startRealtimeSync
+- AppDatabase
 - InvoiceSettingsScreen
-- .processExtractedText
+- StitchDesignTokens.kt
 - Skenario Pengujian GudangKu Admin v3.0.0
 - .isOwner
 - Jenis
@@ -195,16 +197,15 @@
 - 22. STYLE VARIATION ENGINE
 - Protocol: Premium Utilitarian Minimalism UI Architect
 - DashboardViewModel
-- PencatatJurnal.kt
+- InitialBalanceEntity
 - 11. COMPONENT EXECUTION GUIDELINES
 - 18. EXTRA CREATIVITY & IMPLEMENTATION EDGE
 - ExpenseEntity
-- JurnalEntity
-- Next (in order, confirm with the owner first)
+- DraftInvoiceItem
 - 9. AI TELLS (Forbidden Patterns)
 - 12. THE COMBINATORIAL VARIATION ENGINE
 - 8. ANTI-AI-SLOP RULES
-- PaymentTermsAndCreditLockTest
+- Diskusi dengan Claude Code
 - Skenario Pengujian Bot WhatsApp + AI (PRD v2)
 - APPENDICES - Real Source-Backed Reference Material
 - 11. REDESIGN PROTOCOL
@@ -214,20 +215,17 @@
 - 33. CATEGORY-SPECIFIC BIAS
 - 13. COLOR & MATERIAL RULES
 - 4. HERO MINIMALISM RULES
-- gabungStok
+- cekAreaCetak
+- Shape.kt
 - 29. ANTI-AI-SLOP RULES
 - 5. IMAGE COUNT & PAGE SLICING
-- OrderDetailScreen.kt
-- assertequals
 - 12. THE BLOCK LIBRARY (Contract - Implementations Land Here Iteratively)
 - 5. CONTEXT-AWARE PROACTIVITY
 - 8. DARK MODE PROTOCOL
 - 21. MOBILE ANTI-AI-TELLS RULE
 - Ponytail — Lazy Senior Dev Mode
 - Web Interface Guidelines
-- ProspekScreen
-- VendorDetailDialog
-- OcrReceiptParserTest.kt
+- SettingsScreen
 - 7. DIAL DEFINITIONS (Technical Reference)
 - 33. DEFAULT SECTION PACKS
 - 14. HERO MINIMALISM RULES
@@ -236,9 +234,7 @@
 - 37. EXAMPLE INTERPRETATIONS
 - 15. DEFAULT SITE PACKS
 - 20. EXAMPLE INTERPRETATIONS
-- .getAllHutangPiutangFlow
 - ExportPeriodMode
-- .breakdownPackaging
 - imagegen-frontend-web/SKILL.md
 - test_buku_kas_verified_73ecb35a.md
 - indopack-handoff.md
@@ -318,113 +314,101 @@
 - zapier/README.md
 
 ## God Nodes (most connected - your core abstractions)
-1. `IndopackRepository` - 213 edges
-2. `ProductEntity` - 92 edges
-3. `RepositoryIntegrationTest` - 92 edges
+1. `IndopackRepository` - 219 edges
+2. `RepositoryIntegrationTest` - 101 edges
+3. `ProductEntity` - 93 edges
 4. `AppDatabase` - 81 edges
 5. `InvoicesViewModel` - 67 edges
-6. `StockViewModel` - 64 edges
-7. `Formatters` - 63 edges
-8. `InvoiceEntity` - 60 edges
+6. `Formatters` - 65 edges
+7. `StockViewModel` - 64 edges
+8. `InvoiceEntity` - 61 edges
 9. `CashflowViewModel` - 52 edges
-10. `CashflowTransactionEntity` - 50 edges
+10. `CashflowTransactionEntity` - 51 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `6. Data tambahan di Firestore` --references--> `FirestoreSyncManager`  [INFERRED]
   docs/PRD_WA_AI.md → app/src/main/java/com/gudangku/admin/sync/FirestoreSyncManager.kt
-- `Next (in order, confirm with the owner first)` --references--> `rencanaPosting()`  [INFERRED]
-  docs/HANDOFF.md → app/src/main/java/com/gudangku/admin/data/repository/Akuntansi.kt
-- `Next (in order, confirm with the owner first)` --references--> `cekAreaCetak()`  [INFERRED]
-  docs/HANDOFF.md → app/src/main/java/com/gudangku/admin/data/repository/IndopackRepository.kt
 - `Key code` --references--> `gabungStok()`  [INFERRED]
   docs/HANDOFF.md → app/src/main/java/com/gudangku/admin/sync/FirestoreSyncManager.kt
 - `Applied to This Project` --references--> `stitchTextFieldColors()`  [INFERRED]
   .agents/skills/ponytail/SKILL.md → app/src/main/java/com/gudangku/admin/ui/screens/invoices/CreateInvoiceScreen.kt
+- `Status (2026-10-20)` --references--> `BackupCloud`  [INFERRED]
+  docs/HANDOFF.md → app/src/main/java/com/gudangku/admin/utils/BackupData.kt
+- `4. Alat yang boleh dipakai AI` --references--> `PenawaranHarga`  [INFERRED]
+  docs/PRD_WA_AI.md → app/src/main/java/com/gudangku/admin/utils/PenawaranHarga.kt
 
 ## Import Cycles
 - None detected.
 
-## Communities (317 total, 140 thin omitted)
+## Communities (316 total, 135 thin omitted)
 
 ### Community 0 - "Formatters"
-Cohesion: 0.19
-Nodes (3): CashCategoryItem, Formatters, StorageHelper
-
-### Community 1 - ".exportReport"
-Cohesion: 0.07
-Nodes (15): ExcelReportExporter, BukuKasRow, KartuStokRow, KinerjaOperatorRow, MasterKatalogBarangRow, MasterlistHppBomRow, RekapMutasiStokRow, RestockBarangMasukRow (+7 more)
-
-### Community 2 - "SettingsScreen"
-Cohesion: 0.07
-Nodes (19): ColorOption, PrintOption, SettingsOptions, AddColorDialog(), AddPrintDialog(), BoldOptionCard(), ColorOptionsDialog(), isValidHex() (+11 more)
+Cohesion: 0.14
+Nodes (5): CashCategoryItem, deadlineDateFormat(), formatMillisToDeadline(), parseDeadlineToMillis(), StorageHelper
 
 ### Community 3 - "FirebaseAuthManager"
 Cohesion: 0.13
 Nodes (6): FirebaseAuthManager, UserRole, AKUNTAN, OPERATOR, SUPER_ADMIN, LoginScreen()
 
-### Community 4 - "Entities.kt"
-Cohesion: 0.07
-Nodes (12): ActivityLogDao, CashflowCategoryDao, CustomerSpecialPriceDao, InitialBalanceDao, ProspekDao, ActivityLogEntity, CashflowCategoryEntity, CustomerSpecialPriceEntity (+4 more)
+### Community 4 - "Dao"
+Cohesion: 0.12
+Nodes (4): CashflowCategoryDao, ProspekDao, CashflowCategoryEntity, ProspekEntity
 
 ### Community 5 - "Query"
-Cohesion: 0.06
-Nodes (9): InvoiceDao, ProductDao, ProductionTaskDao, InvoiceEntity, ProductEntity, ReturBarangDialog(), ParsedExcelRestock, ParsedImportMasterBarang (+1 more)
+Cohesion: 0.07
+Nodes (5): InvoiceDao, ProductDao, ProductionTaskDao, InvoiceEntity, ProductionTaskInvoiceCrossRef
+
+### Community 6 - "OcrReceiptHelper.kt"
+Cohesion: 0.08
+Nodes (7): OcrReceiptHelper, OcrReceiptResult, OcrSuratJalanHelper, OcrSuratJalanLine, OcrSuratJalanResult, OcrReceiptParserTest, OcrSuratJalanParsingTest
 
 ### Community 7 - "ProductListScreen"
-Cohesion: 0.11
-Nodes (10): AppDatePickerDialog(), ExportBasisHargaDialog(), PeriodFilterDialog(), PeriodPreset, ProductListScreen(), StitchMiniChip(), StitchProductCard(), StockOpnameDialog() (+2 more)
+Cohesion: 0.09
+Nodes (11): AppDatePickerDialog(), ExportBasisHargaDialog(), PeriodFilterDialog(), PeriodPreset, ProductListScreen(), StitchMiniChip(), StitchProductCard(), StockOpnameDialog() (+3 more)
 
 ### Community 9 - "Screen"
 Cohesion: 0.06
-Nodes (27): ActivityLog, Cashflow, CreateInvoice, CreateSuratJalan, CustomerDetail, CustomerList, Dashboard, HutangPiutang (+19 more)
-
-### Community 11 - "AppDatabase"
-Cohesion: 0.12
-Nodes (4): AppDatabase, DatabaseCallback, MasterLookupDao, MasterLookupEntity
-
-### Community 12 - "CashflowTransactionEntity"
-Cohesion: 0.17
-Nodes (3): CashflowTransactionDao, HutangPiutangPaid, CashflowTransactionEntity
+Nodes (29): ActivityLog, Cashflow, CreateInvoice, CreateSuratJalan, CustomerDetail, CustomerList, Dashboard, HutangPiutang (+21 more)
 
 ### Community 13 - "AppNavigation.kt"
-Cohesion: 0.07
-Nodes (8): AppNavigation(), BottomNavItem, DashboardScreen(), InvoicesScreen(), StitchInvoiceCard(), CustomerListScreen(), CustomerRankingItem, ScanSuratJalanScreen()
-
-### Community 14 - "DashboardMetricsCalculationTest"
-Cohesion: 0.36
-Nodes (7): DashboardMetricsCalculationTest, MockCashflow, MockHutangPiutang, MockInvoice, MockInvoiceItem, MockPayment, MockProduct
-
-### Community 16 - "RepositoryIntegrationTest"
-Cohesion: 0.07
-Nodes (3): cekAreaCetak(), parseUkuranCm(), RepositoryIntegrationTest
+Cohesion: 0.09
+Nodes (6): AppNavigation(), BottomNavItem, DashboardScreen(), InvoicesScreen(), StitchInvoiceCard(), ScanSuratJalanScreen()
 
 ### Community 18 - "StockViewModel"
 Cohesion: 0.06
 Nodes (6): RestockResult, DetailedRestockItem, RestockBatchEntry, StockViewModel, PriceUpdateItemPreview, PriceUpdateParseResult
 
+### Community 20 - "MainActivity.kt"
+Cohesion: 0.10
+Nodes (4): MainActivity, GudangKuAdminTheme(), Spacing, StitchTokens
+
 ### Community 21 - ".formatInputRibuan"
-Cohesion: 0.08
-Nodes (17): AddHutangPiutangDialog(), BankTransferCategory, BankTransferDialog(), HutangPiutangSection(), HutangPiutangScreen(), LengkapiFakturDialog(), MenungguFakturBanner(), BomInputField() (+9 more)
+Cohesion: 0.12
+Nodes (14): HutangPiutangScreen(), LengkapiFakturDialog(), MenungguFakturBanner(), BomInputField(), formatRupiah(), MasterListBomScreen(), ExcelPriceUpdatePreviewDialog(), QuickPriceUpdateDialog() (+6 more)
+
+### Community 22 - "CashflowViewModel"
+Cohesion: 0.07
+Nodes (10): CashflowGranularity, CUSTOM, DAILY_14, DAILY_30, DAILY_7, MONTHLY, WEEKLY, CashflowPeriodBucket (+2 more)
+
+### Community 24 - "Formatters"
+Cohesion: 0.12
+Nodes (6): GudangKuApp, bacaDraf(), SesiOpnameDialog(), simpanDraf(), Formatters, PackagingBreakdown
 
 ### Community 25 - ".formatNumber"
 Cohesion: 0.13
 Nodes (8): DigitalTimePickerSlider(), resolveImageModel(), CreateManualTaskDialog(), CompletedTaskTodayCard(), CompleteTaskPhotoDialog(), ProductionScheduleScreen(), ProductionTaskCard(), TaskDetailDialog()
 
 ### Community 27 - "AddCashTransactionSheet"
-Cohesion: 0.07
-Nodes (15): AddCashTransactionSheet(), PaymentMethodFormDialog(), PaymentMethodSettingsDialog(), CreateSuratJalanScreen(), JamPickerField(), JamScrollPickerSheet(), parseJam(), WheelColumn() (+7 more)
+Cohesion: 0.10
+Nodes (13): PaymentMethodFormDialog(), PaymentMethodSettingsDialog(), AppThemeMode, DARK, LIGHT, SYSTEM, ThemeManager, MitraRekening (+5 more)
 
 ### Community 28 - "StitchOption"
 Cohesion: 0.35
 Nodes (3): StitchDesignTokens, StitchOption, SablonColorOptionTest
 
 ### Community 29 - "SuratJalanEntity"
-Cohesion: 0.12
-Nodes (8): SuratJalanDialogComposeUiTest, SuratJalanDao, SuratJalanEntity, InvoiceWithDetails, IsiKurirDialog(), KonfirmasiTerimaBarangDialog(), StitchSuratJalanCard(), SuratJalanScreen()
-
-### Community 30 - "dp"
-Cohesion: 0.07
-Nodes (12): alamatTujuan(), StitchReportItem, bacaDraf(), SesiOpnameDialog(), simpanDraf(), SjLight, StitchShapes, StitchElevation (+4 more)
+Cohesion: 0.18
+Nodes (6): SuratJalanDialogComposeUiTest, InvoiceWithDetails, IsiKurirDialog(), KonfirmasiTerimaBarangDialog(), StitchSuratJalanCard(), SuratJalanScreen()
 
 ### Community 31 - "4. Component Stylings"
 Cohesion: 0.04
@@ -435,8 +419,8 @@ Cohesion: 0.05
 Nodes (43): 1. Logo Cover, 1. Monogram + Meaning, 2 × 3 REFERENCE-STYLE LAYOUT, 2. Logo Construction, 2. Product Action, 3. Digital Application, 3. Metaphor Fusion, 4. Brand Essence (+35 more)
 
 ### Community 34 - "CashflowScreen"
-Cohesion: 0.09
-Nodes (12): DateRangePickerDialog(), formatIsoRange(), formatIsoShort(), isoToUtcMillis(), utcMillisToIso(), ExcelExportPeriodDialog(), PeriodOptionCard(), CashflowMainDashboardSection() (+4 more)
+Cohesion: 0.06
+Nodes (19): DateRangePickerDialog(), formatIsoRange(), formatIsoShort(), isoToUtcMillis(), utcMillisToIso(), ExcelExportPeriodDialog(), PeriodOptionCard(), FullScreenImageViewer() (+11 more)
 
 ### Community 35 - "FullScreenImageViewer.kt"
 Cohesion: 0.06
@@ -446,17 +430,21 @@ Nodes (3): PaymentTermsChipsComposeUiTest, galeriDesain(), modelGambar()
 Cohesion: 0.05
 Nodes (43): **`agent-console-card`**, **`announcement-bar`**, **`blog-filter-chip`**, Brand & Accent, Breakpoints, **`button-pill-outline`**, **`button-primary`**, **`button-secondary`** (+35 more)
 
-### Community 39 - "HpInvoiceGeneratorDialog"
-Cohesion: 0.21
-Nodes (4): FullScreenImageViewer(), EditableHpItem, HpInvoiceGeneratorDialog(), HpProofPhotoCard()
+### Community 39 - "SettingsOptions"
+Cohesion: 0.35
+Nodes (3): ColorOption, PrintOption, SettingsOptions
 
 ### Community 40 - "CreateInvoiceScreen"
-Cohesion: 0.16
-Nodes (15): CreateInvoiceScreen(), InvoiceItemChip(), InvoiceItemPartBox(), InvoiceMarginBadge(), parseHexColor(), ReorderHistoryDialog(), stitchLabel(), StitchNewCustomerDialog() (+7 more)
+Cohesion: 0.25
+Nodes (11): CreateInvoiceScreen(), InvoiceItemChip(), InvoiceItemPartBox(), InvoiceMarginBadge(), parseHexColor(), ReorderHistoryDialog(), stitchLabel(), StitchNewCustomerDialog() (+3 more)
 
 ### Community 41 - "Design System Inspired by Mastercard"
 Cohesion: 0.05
 Nodes (43): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+35 more)
+
+### Community 42 - "SuratJalanEntity"
+Cohesion: 0.09
+Nodes (4): BankMutationDao, SuratJalanDao, BankMutationEntity, SuratJalanEntity
 
 ### Community 46 - "binance/DESIGN.md"
 Cohesion: 0.05
@@ -467,40 +455,52 @@ Cohesion: 0.05
 Nodes (41): Badges & Status, Border Radius Scale, Brand & Accent, Breakpoints, Buttons, Cards & Containers, Category Accent (Course Tags), Code (+33 more)
 
 ### Community 48 - "SuratJalanPdfDataTest.kt"
-Cohesion: 0.33
+Cohesion: 0.27
 Nodes (3): SuratJalanItem, SuratJalanItemTutup, SuratJalanPdfDataTest
 
 ### Community 49 - "OrderDetailScreen"
+Cohesion: 0.16
+Nodes (11): BankTransferDialog(), BuktiTransferPicker(), OcrNominalHint(), PelunasanDialog(), rememberRekeningAwal(), rememberRekeningList(), simpanRekeningTerakhir(), uploadBuktiTransfer() (+3 more)
+
+### Community 50 - "RekonsiliasiBankScreen"
+Cohesion: 0.19
+Nodes (4): RekonsiliasiBankScreen(), Baris, ImporMutasiBank, ImporMutasiBankTest
+
+### Community 51 - ".exportReport"
 Cohesion: 0.24
-Nodes (11): BuktiTransferPicker(), isRekeningTunai(), OcrNominalHint(), PelunasanDialog(), rememberRekeningAwal(), rememberRekeningList(), simpanRekeningTerakhir(), uploadBuktiTransfer() (+3 more)
-
-### Community 50 - "Theme.kt"
-Cohesion: 0.20
-Nodes (3): GudangKuAdminTheme(), Spacing, StitchTokens
-
-### Community 51 - "ThemeManager.kt"
-Cohesion: 0.31
-Nodes (5): AppThemeMode, DARK, LIGHT, SYSTEM, ThemeManager
+Nodes (9): BukuKasRow, KartuStokRow, KinerjaOperatorRow, MasterKatalogBarangRow, MasterlistHppBomRow, RekapMutasiStokRow, RestockBarangMasukRow, StockOpnameRow (+1 more)
 
 ### Community 53 - "package.json"
 Cohesion: 0.17
 Nodes (8): @playwright/test, devDependencies, @playwright/test, name, private, scripts, test:audit, version
 
+### Community 54 - "Flow"
+Cohesion: 0.14
+Nodes (5): HutangPiutangPaid, PaymentDao, ReturBarangDao, PaymentEntity, ReturBarangEntity
+
 ### Community 55 - "Insert"
-Cohesion: 0.17
-Nodes (3): JurnalDao, PriceHistoryDao, PriceHistoryEntity
+Cohesion: 0.11
+Nodes (5): ActivityLogDao, JurnalDao, PriceHistoryDao, ActivityLogEntity, PriceHistoryEntity
 
 ### Community 57 - "modifier"
-Cohesion: 0.21
+Cohesion: 0.24
 Nodes (8): Applied to This Project, ActionButton(), CategoryTabBar(), IndopackTopBar(), StatCard(), StatusBadge(), ActivityLogItemCard(), ActivityLogScreen()
 
 ### Community 59 - "ProductDetailScreen"
-Cohesion: 0.19
-Nodes (9): BomItemModel, BomEditorDialog(), ExcelPriceUpdatePreviewDialog(), QuickPriceUpdateDialog(), MovementItemRow(), ProductDetailScreen(), SpecRow(), BomPillarHelper (+1 more)
+Cohesion: 0.24
+Nodes (7): BomItemModel, BomEditorDialog(), MovementItemRow(), ProductDetailScreen(), SpecRow(), BomPillarHelper, CustomPillar
 
 ### Community 60 - "nvidia/DESIGN.md"
 Cohesion: 0.05
 Nodes (41): Border Radius Scale, Brand & Accent, Breakpoints, Buttons, Cards, Collapsing Strategy, Colors, Components (+33 more)
+
+### Community 63 - "CreateSuratJalanScreen.kt"
+Cohesion: 0.13
+Nodes (3): alamatTujuan(), SjLight, StitchTypography
+
+### Community 64 - "ExcelService"
+Cohesion: 0.15
+Nodes (4): ExcelService, ParsedExcelRestock, ParsedImportMasterBarang, RekapMutasiRow
 
 ### Community 66 - "bmw/DESIGN.md"
 Cohesion: 0.05
@@ -518,17 +518,21 @@ Nodes (40): Atmospheric Backdrop, Border Radius Scale, Brand & Accent, Breakpoin
 Cohesion: 0.05
 Nodes (40): Border Radius Scale, Brand & Accent, Breakpoints, Buttons, Cards & Containers, Collapsing Strategy, Color-Block Sections (signature), Colors (+32 more)
 
+### Community 70 - "ProductDialogs.kt"
+Cohesion: 0.26
+Nodes (4): AddNewLookupDialog(), formFieldLabel(), LookupDropdownField(), ProductFormDialog()
+
 ### Community 72 - "SettingsScreen.kt"
-Cohesion: 0.07
+Cohesion: 0.10
 Nodes (5): OnboardingPreferences, OnboardingScreen(), OnboardingSlideOne(), OnboardingSlideThree(), OnboardingSlideTwo()
 
 ### Community 73 - "framer/DESIGN.md"
 Cohesion: 0.05
 Nodes (40): Border Radius Scale, Brand & Accent, Brand Gradient (signature), Breakpoints, Buttons, Cards & Containers, Collapsing Strategy, Colors (+32 more)
 
-### Community 75 - "CashflowGranularity"
-Cohesion: 0.25
-Nodes (7): CashflowGranularity, CUSTOM, DAILY_14, DAILY_30, DAILY_7, MONTHLY, WEEKLY
+### Community 75 - "CustomerListScreen"
+Cohesion: 0.19
+Nodes (4): CustomerListScreen(), CustomerRankingItem, CustomerLama, ImporMasterList
 
 ### Community 76 - "hashicorp/DESIGN.md"
 Cohesion: 0.05
@@ -546,13 +550,17 @@ Nodes (40): Badges & Status, Border Radius Scale, Brand & Accent, Breakpoints, B
 Cohesion: 0.05
 Nodes (40): Badges & Status, Border Radius Scale, Brand & Accent, Breakpoints, Buttons, Cards & Containers, Code, Collapsing Strategy (+32 more)
 
-### Community 81 - "CashflowPeriodicRecapSection"
-Cohesion: 0.43
-Nodes (3): CashflowDualBarChart(), CashflowPeriodicRecapSection(), ExpenseCategoryStat
+### Community 81 - "CreateSuratJalanScreen"
+Cohesion: 0.29
+Nodes (5): CreateSuratJalanScreen(), JamPickerField(), JamScrollPickerSheet(), parseJam(), WheelColumn()
 
 ### Community 84 - "notion/DESIGN.md"
 Cohesion: 0.05
 Nodes (40): Badges & Status, Border Radius Scale, Brand Color Spectrum (echoes live product database properties), Brand & Primary, Breakpoints, Buttons, Card Tints (Pastel Feature Card Backgrounds), Cards & Containers (+32 more)
+
+### Community 87 - "2. Aturan Operasional Tiap Fase"
+Cohesion: 0.22
+Nodes (8): 1. Fase Eksekusi & Pembagian Peran, 2. Aturan Operasional Tiap Fase, Fase 1: Eksplorasi (Graphify + Wayfinder), Fase 2: Mental Model (Karpathy + Ponytail + Caveman), Fase 3: Rencana & TDD (Superpowers + Addy Osmani), Fase 4: Desain UI/UX (UI/UX Pro Max + Taste-Skill + Antislop), Fase 5: Verifikasi Sebelum Selesai (Superpowers Verification), Master Skills Synergy Framework
 
 ### Community 88 - "playstation/DESIGN.md"
 Cohesion: 0.05
@@ -561,10 +569,6 @@ Nodes (40): Border Radius Scale, Brand & Accent, Brand Gradient, Breakpoints, Bu
 ### Community 89 - "posthog/DESIGN.md"
 Cohesion: 0.05
 Nodes (40): Border Radius Scale, Brand & Accent, Breakpoints, Buttons, Callout Banners, Cards & Containers, Code, Collapsing Strategy (+32 more)
-
-### Community 90 - "CustomerDetailScreen"
-Cohesion: 0.31
-Nodes (3): CustomerDetailScreen(), PengingatTagihan, Rekening
 
 ### Community 97 - "raycast/DESIGN.md"
 Cohesion: 0.05
@@ -799,8 +803,12 @@ Cohesion: 0.06
 Nodes (30): 10. FINAL PRE-FLIGHT CHECK, 1. ACTIVE BASELINE CONFIGURATION, 2. DEFAULT ARCHITECTURE & CONVENTIONS, 3. DESIGN ENGINEERING DIRECTIVES (Bias Correction), 4. CREATIVE PROACTIVITY (Anti-Slop Implementation), 5. PERFORMANCE GUARDRAILS, 6. TECHNICAL REFERENCE (Dial Definitions), 7. AI TELLS (Forbidden Patterns) (+22 more)
 
 ### Community 155 - "IndopackRepository.kt"
-Cohesion: 0.10
-Nodes (12): DashboardMetrics, dihitungDiLaba(), HargaBarangVendor, HargaSupplierBarang, hargaTerakhirPerBarang(), JatuhTempoRingkas, kerugianPersediaan(), LabaPesanan (+4 more)
+Cohesion: 0.09
+Nodes (12): DashboardMetrics, dihitungDiLaba(), HargaBarangVendor, HargaSupplierBarang, hargaTerakhirPerBarang(), kerugianPersediaan(), LabaPesanan, Neraca (+4 more)
+
+### Community 156 - "MigrationTest"
+Cohesion: 0.06
+Nodes (12): gabungStok(), AutoIncrementModelTest, DashboardMetricsCalculationTest, MockCashflow, MockHutangPiutang, MockInvoice, MockInvoiceItem, MockPayment (+4 more)
 
 ### Community 157 - "Collection"
 Cohesion: 0.08
@@ -811,16 +819,16 @@ Cohesion: 0.08
 Nodes (23): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts, 8. Responsive Behavior (+15 more)
 
 ### Community 159 - "LaporanKeuanganExcel.kt"
-Cohesion: 0.17
-Nodes (3): Gaya, LaporanKeuanganExcel, Penulis
+Cohesion: 0.11
+Nodes (5): Gaya, LaporanKeuanganExcel, Penulis, ContohRow, TemplateExportBaru
 
 ### Community 160 - "Design Audit"
 Cohesion: 0.10
 Nodes (19): Code Quality, Color and Surfaces, Component Patterns, Content, Design Audit, Fix Priority, How This Works, Iconography (+11 more)
 
-### Community 161 - "Akuntansi.kt"
-Cohesion: 0.25
-Nodes (16): akunHutangPiutang(), BarisJurnal, bulat(), jurnalDua(), jurnalHutangPiutang(), jurnalInvoice(), jurnalKas(), jurnalMutasiStok() (+8 more)
+### Community 161 - "InvoiceItemEntity"
+Cohesion: 0.08
+Nodes (31): InvoiceItemDao, InvoiceItemEntity, JurnalBarisEntity, JurnalEntity, Akun, akunHutangPiutang(), BarisJurnal, biayaPerBaris() (+23 more)
 
 ### Community 163 - "Analysis & Synthesis Instructions"
 Cohesion: 0.11
@@ -838,9 +846,9 @@ Nodes (16): 1. Skill Meta, 2.1 Swiss Industrial Print, 2.2 Tactical Telemetry & 
 Cohesion: 0.20
 Nodes (4): PolicyCard(), PolicySectionTitle(), PrivacyPolicyScreen(), TermsOfUseScreen()
 
-### Community 167 - "PenawaranHargaTest.kt"
-Cohesion: 0.18
-Nodes (3): PenawaranHarga, PenawaranHargaTest, 4. Alat yang boleh dipakai AI
+### Community 167 - "UmurPiutangScreen"
+Cohesion: 0.08
+Nodes (13): Kelompok(), Ringkas(), singkat(), UmurPiutangScreen(), CustomerDetailScreen(), ProspekDialog(), ProspekScreen(), VendorDetailDialog() (+5 more)
 
 ### Community 168 - "tasteskill: Anti-Slop Frontend Skill"
 Cohesion: 0.13
@@ -855,8 +863,12 @@ Cohesion: 0.13
 Nodes (14): 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Hero Section, 6. Layout Principles, 7. Responsive Rules, 8. Motion & Interaction (Code-Phase Intent) (+6 more)
 
 ### Community 171 - "PurchaseOrderEntity"
-Cohesion: 0.20
-Nodes (3): PurchaseOrderDao, PurchaseOrderEntity, PurchaseOrderItemEntity
+Cohesion: 0.15
+Nodes (4): PurchaseOrderDao, PurchaseOrderEntity, PurchaseOrderItemEntity, semuaAlamat()
+
+### Community 172 - "BackupData.kt"
+Cohesion: 0.09
+Nodes (5): BackupCloud, BackupData, Cadangan, Pekerja, BackupCloudTest
 
 ### Community 173 - "StorageProvider"
 Cohesion: 0.18
@@ -871,36 +883,40 @@ Cohesion: 0.14
 Nodes (14): 2. THE COMBINATORIAL VARIATION ENGINE, Background Character, Background Mode (per-section), Composition Anchor (per-section), CTA Variation, Hero Architecture, Hero Scale (per-page), Motion-Implied Language (+6 more)
 
 ### Community 176 - "PRD v2: Asisten WhatsApp + AI untuk GudangKu Admin"
-Cohesion: 0.15
-Nodes (12): 10. Tahapan & kriteria selesai, 11. Di luar cakupan, 12. Risiko, 1. Tujuan, 2. Arsitektur, 3. Pengguna & hak akses, 5. Alur percakapan, 6. Data tambahan di Firestore (+4 more)
+Cohesion: 0.06
+Nodes (15): DatabaseCallback, PencatatJurnal, Observer, 10. Tahapan & kriteria selesai, 11. Di luar cakupan, 12. Risiko, 1. Tujuan, 2. Arsitektur (+7 more)
 
 ### Community 177 - "4. DESIGN ENGINEERING DIRECTIVES (Bias Correction)"
 Cohesion: 0.17
 Nodes (12): 4.10 Quotes & Testimonials, 4.11 Page Theme Lock (Light / Dark Mode Consistency), 4.1 Typography, 4.2 Color Calibration, 4.3 Layout Diversification, 4.4 Materiality, Shadows, Cards, 4.5 Interactive UI States, 4.6 Data & Form Patterns (+4 more)
 
+### Community 178 - "AppDatabase"
+Cohesion: 0.08
+Nodes (5): AppDatabase, CompanyProfileDao, CompanyProfileEntity, FirestoreSyncManager, SyncSummary
+
 ### Community 179 - "InvoiceSettingsScreen"
 Cohesion: 0.33
 Nodes (3): InvoiceSettingsScreen(), InvoiceTemplate, InvoiceTemplateSettings
 
-### Community 180 - ".processExtractedText"
+### Community 180 - "StitchDesignTokens.kt"
 Cohesion: 0.29
-Nodes (4): OcrSuratJalanHelper, OcrSuratJalanLine, OcrSuratJalanResult, OcrSuratJalanParsingTest
+Nodes (4): StitchElevation, StitchMotion, StitchRadius, StitchType
 
 ### Community 181 - "Skenario Pengujian GudangKu Admin v3.0.0"
 Cohesion: 0.17
 Nodes (11): 10. Beranda, CRM, impor, backup, 1. Pembelian: saran restock → PO → barang masuk → faktur → bayar, 2. Pesanan normal: DP → produksi → QC → kirim → lunas, 3. Approval Owner (margin & MOQ), 4. Kelebihan bayar & kredit customer, 5. Batal & retur, 6. Stok: sesi opname, 7. Biaya, modal, aset (+3 more)
 
 ### Community 182 - ".isOwner"
-Cohesion: 0.18
-Nodes (8): Business rules (owner decisions), GudangKu Admin: handoff for the next agent, How to work here, Key code, Known gaps, Owner to-do & test list (owner asked to get one summary at the end, test everything at once), Status (2026-10-17), Who and what
+Cohesion: 0.17
+Nodes (9): Business rules (owner decisions), GudangKu Admin: handoff for the next agent, How to work here, Key code, Known gaps, Next (confirm with the owner first), Owner to-do & test list, Status (2026-10-20) (+1 more)
 
 ### Community 183 - "Jenis"
 Cohesion: 0.18
 Nodes (11): Jenis, BARIS, CEK_GAGAL, CEK_OK, KECIL, KELOMPOK, KEPALA, SUBTOTAL (+3 more)
 
 ### Community 184 - ".generatePdf"
-Cohesion: 0.31
-Nodes (3): HpInvoiceData, HpInvoiceItem, HpInvoicePdfGenerator
+Cohesion: 0.18
+Nodes (6): EditableHpItem, HpInvoiceGeneratorDialog(), HpProofPhotoCard(), HpInvoiceData, HpInvoiceItem, HpInvoicePdfGenerator
 
 ### Community 186 - "10. REFERENCE VOCABULARY (Pattern Names the Agent Should Know)"
 Cohesion: 0.20
@@ -926,14 +942,6 @@ Nodes (9): 11. COMPONENT EXECUTION GUIDELINES, 3D Cascading Card Deck, Diagonal 
 Cohesion: 0.22
 Nodes (9): 18. EXTRA CREATIVITY & IMPLEMENTATION EDGE, Composition variety check, Conversion focus, Cross-section contrast, CTA specificity, Cultural / tonal alignment, Data-viz restraint, Image variety inside one comp (+1 more)
 
-### Community 195 - "JurnalEntity"
-Cohesion: 0.39
-Nodes (4): JurnalBarisEntity, JurnalEntity, JurnalBaru, rencanaPosting()
-
-### Community 196 - "Next (in order, confirm with the owner first)"
-Cohesion: 0.28
-Nodes (7): Akun, biayaPerBaris(), BiayaPerPcs, gabungTutupKeCup(), modalBaris(), pasanganTutup(), Next (in order, confirm with the owner first)
-
 ### Community 197 - "9. AI TELLS (Forbidden Patterns)"
 Cohesion: 0.25
 Nodes (8): 9.A Visual & CSS, 9. AI TELLS (Forbidden Patterns), 9.B Typography, 9.C Layout & Spacing, 9.D Content & Data ("Jane Doe" Effect), 9.E External Resources & Components, 9.F Production-Test Tells (banned outright), 9.G EM-DASH BAN (the single most-violated Tell)
@@ -945,6 +953,10 @@ Nodes (8): 12. THE COMBINATORIAL VARIATION ENGINE, Background Character, Hero Ar
 ### Community 199 - "8. ANTI-AI-SLOP RULES"
 Cohesion: 0.25
 Nodes (8): 8. ANTI-AI-SLOP RULES, Carousel / marquee slop (layout), Content slop, Data / KPI slop, Density slop, Layout slop, Typography slop, Visual slop
+
+### Community 201 - "Diskusi dengan Claude Code"
+Cohesion: 0.33
+Nodes (5): Cara memanggil, Diskusi dengan Claude Code, Kapan dipakai, Pembagian kerja, Setelah dapat jawaban
 
 ### Community 202 - "Skenario Pengujian Bot WhatsApp + AI (PRD v2)"
 Cohesion: 0.25
@@ -990,10 +1002,6 @@ Nodes (6): 29. ANTI-AI-SLOP RULES, Content slop, Density slop, Layout slop, Typo
 Cohesion: 0.33
 Nodes (6): 5. IMAGE COUNT & PAGE SLICING, Continuity Rule, Counting rule, Format, Section size variety, THIS IS THE PRIMARY OUTPUT RULE
 
-### Community 216 - "OrderDetailScreen.kt"
-Cohesion: 0.53
-Nodes (3): deadlineDateFormat(), formatMillisToDeadline(), parseDeadlineToMillis()
-
 ### Community 218 - "12. THE BLOCK LIBRARY (Contract - Implementations Land Here Iteratively)"
 Cohesion: 0.40
 Nodes (5): 12.A File Location, 12.B Required Frontmatter, 12.C Required Body Sections, 12.D Block-Library Discipline, 12. THE BLOCK LIBRARY (Contract - Implementations Land Here Iteratively)
@@ -1017,6 +1025,10 @@ Nodes (4): Bug Fixes, Ponytail — Lazy Senior Dev Mode, Rules, The Ladder
 ### Community 223 - "Web Interface Guidelines"
 Cohesion: 0.40
 Nodes (4): Guidelines Source, How It Works, Usage, Web Interface Guidelines
+
+### Community 225 - "SettingsScreen"
+Cohesion: 0.20
+Nodes (13): AddColorDialog(), AddPrintDialog(), BoldOptionCard(), ColorOptionsDialog(), isValidHex(), parseHexColor(), PrintOptionsDialog(), SettingsNavigationCard() (+5 more)
 
 ### Community 227 - "7. DIAL DEFINITIONS (Technical Reference)"
 Cohesion: 0.50
@@ -1055,24 +1067,24 @@ Cohesion: 0.50
 Nodes (4): ExportPeriodMode, BULAN_INI, PILIH_BULAN_TAHUN, SEMUA_DATA_TAHUN
 
 ## Knowledge Gaps
-- **33 isolated node(s):** `SUPER_ADMIN`, `OPERATOR`, `AKUNTAN`, `TEKS`, `TEKS_TEBAL` (+28 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3206 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **140 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **34 isolated node(s):** `SUPER_ADMIN`, `OPERATOR`, `AKUNTAN`, `TEKS`, `TEKS_TEBAL` (+29 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3227 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **135 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AppDatabase` connect `AppDatabase` to `FirebaseAuthManager`, `Entities.kt`, `Query`, `IndopackRepository`, `CashflowTransactionEntity`, `RepositoryIntegrationTest`, `ProductionTaskEntity`, `HutangPiutangEntity`, `launch`, `IndopackRepository.kt`, `MigrationTest`, `SuratJalanEntity`, `CustomerListScreen.kt`, `ProductBomEntity`, `StockBatchEntity`, `BankMutationEntity`, `PurchaseOrderEntity`, `ReturBarangEntity`, `CustomerEntity`, `StockMovementEntity`, `.startRealtimeSync`, `PaymentEntity`, `Insert`, `SupplierEntity`, `InvoiceItemEntity`, `PencatatJurnal.kt`, `ExpenseEntity`, `JurnalEntity`, `CompanyProfileEntity`?**
+- **Why does `AppDatabase` connect `AppDatabase` to `FirebaseAuthManager`, `Dao`, `Query`, `IndopackRepository`, `MasterLookupEntity`, `CashflowTransactionEntity`, `RepositoryIntegrationTest`, `ProductionTaskEntity`, `HutangPiutangEntity`, `Formatters`, `IndopackRepository.kt`, `MigrationTest`, `InvoiceItemEntity`, `CustomerListScreen.kt`, `ProductBomEntity`, `StockBatchEntity`, `SuratJalanEntity`, `PurchaseOrderEntity`, `StockMovementEntity`, `CustomerEntity`, `ProductEntity`, `PRD v2: Asisten WhatsApp + AI untuk GudangKu Admin`, `Flow`, `Insert`, `SupplierEntity`, `InitialBalanceEntity`, `ExpenseEntity`, `CustomerSpecialPriceEntity`?**
   _High betweenness centrality (0.028) - this node is a cross-community bridge._
-- **Are the 4 inferred relationships involving `ProductEntity` (e.g. with `.newProductOpeningStockGetsFifoBatchAndOwnType()` and `.newProductWithUsedCodeIsRejected()`) actually correct?**
-  _`ProductEntity` has 4 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 5 inferred relationships involving `ProductEntity` (e.g. with `.excelImportCanBeAPurchaseFromASupplier()` and `.newProductOpeningStockGetsFifoBatchAndOwnType()`) actually correct?**
+  _`ProductEntity` has 5 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `SUPER_ADMIN`, `OPERATOR`, `AKUNTAN` to the rest of the system?**
-  _33 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `.exportReport` be split into smaller, more focused modules?**
-  _Cohesion score 0.07282913165266107 - nodes in this community are weakly interconnected._
-- **Why does `IndopackRepository` connect `IndopackRepository` to `Formatters`, `Entities.kt`, `Query`, `AppDatabase`, `RepositoryIntegrationTest`, `.logActivity`, `ProductionTaskEntity`, `HutangPiutangEntity`, `launch`, `.getProductByKode`, `IndopackRepository.kt`, `SuratJalanEntity`, `dp`, `Akuntansi.kt`, `ProductBomEntity`, `StockBatchEntity`, `BankMutationEntity`, `PurchaseOrderEntity`, `ReturBarangEntity`, `CustomerEntity`, `StockMovementEntity`, `PaymentEntity`, `Insert`, `SupplierEntity`, `InvoiceItemEntity`, `PencatatJurnal.kt`, `ExpenseEntity`, `JurnalEntity`, `Next (in order, confirm with the owner first)`, `CompanyProfileEntity`, `.confirmInvoiceInTransaction`, `.formatRupiah`, `.getCustomerById`, `VendorDetailDialog`, `.getAllHutangPiutangFlow`?**
-  _High betweenness centrality (0.020) - this node is a cross-community bridge._
-- **Should `SettingsScreen` be split into smaller, more focused modules?**
-  _Cohesion score 0.06846635367762129 - nodes in this community are weakly interconnected._
-- **Why does `ProductEntity` connect `Query` to `Formatters`, `.exportReport`, `Entities.kt`, `OcrReceiptHelper.kt`, `ProductListScreen`, `InvoicesViewModel`, `IndopackRepository`, `AppDatabase`, `RepositoryIntegrationTest`, `.logActivity`, `StockViewModel`, `.formatInputRibuan`, `.formatNumber`, `.getProductByKode`, `IndopackRepository.kt`, `dp`, `ProductBomEntity`, `StockBatchEntity`, `CreateInvoiceScreen`, `StockMovementEntity`, `ReturBarangEntity`, `.startRealtimeSync`, `.processExtractedText`, `Insert`, `ProductDetailScreen`, `QrGenerator.kt`, `.formatRupiah`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+  _34 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Formatters` be split into smaller, more focused modules?**
+  _Cohesion score 0.13650075414781296 - nodes in this community are weakly interconnected._
+- **Why does `ProductEntity` connect `ProductEntity` to `Formatters`, `Query`, `OcrReceiptHelper.kt`, `ProductListScreen`, `IndopackRepository`, `RepositoryIntegrationTest`, `StockViewModel`, `.formatInputRibuan`, `CashflowViewModel`, `Formatters`, `.formatNumber`, `.getProductByKode`, `IndopackRepository.kt`, `dp`, `InvoiceItemEntity`, `ProductBomEntity`, `StockBatchEntity`, `SuratJalanEntity`, `PurchaseOrderEntity`, `StockMovementEntity`, `CustomerEntity`, `AppDatabase`, `Flow`, `Insert`, `ProductDetailScreen`, `ExcelService`, `QrGenerator.kt`, `DraftInvoiceItem`, `ProductDialogs.kt`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+- **Should `BackupHelper.kt` be split into smaller, more focused modules?**
+  _Cohesion score 0.1455026455026455 - nodes in this community are weakly interconnected._
+- **Why does `IndopackRepository` connect `IndopackRepository` to `FirebaseAuthManager`, `Dao`, `Query`, `MasterLookupEntity`, `CashflowTransactionEntity`, `RepositoryIntegrationTest`, `.logActivity`, `ProductionTaskEntity`, `CashflowViewModel`, `Formatters`, `.getProductByKode`, `IndopackRepository.kt`, `SuratJalanEntity`, `dp`, `InvoiceItemEntity`, `ProductBomEntity`, `StockBatchEntity`, `UmurPiutangScreen`, `SuratJalanEntity`, `PurchaseOrderEntity`, `ProductEntity`, `CustomerEntity`, `StockMovementEntity`, `PRD v2: Asisten WhatsApp + AI untuk GudangKu Admin`, `AppDatabase`, `Flow`, `Insert`, `SupplierEntity`, `InitialBalanceEntity`, `ExpenseEntity`, `.confirmInvoiceInTransaction`, `.perluTindakan`, `.markPOReceived`, `CustomerSpecialPriceEntity`, `SettingsScreen`?**
+  _High betweenness centrality (0.015) - this node is a cross-community bridge._

@@ -7,5 +7,5 @@
 ## Sheet: Juni 2026
 | Tanggal | Kategori | Item/Keterangan | Akun Kas | Debit | Kredit | Saldo Berjalan |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-10-17 19:20:56.888000 | Pemasukan | Pelunasan Cup 12oz | BCA Utama | 1500000.0 | 0.0 | 1500000.0 |
+| 2026-10-20 01:15:45.593000 | Pemasukan | Pelunasan Cup 12oz | BCA Utama | 1500000.0 | 0.0 | 1500000.0 |
 |  | TOTAL |  |  | 1500000.0 | 0.0 |  |

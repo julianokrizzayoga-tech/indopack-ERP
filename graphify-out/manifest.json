@@ -1,8 +1,8 @@
 {
   "app/build.gradle.kts": {
-    "mtime": 1792223628.7754107,
-    "seen": 1792239945.0304296,
-    "ast_hash": "22e51094ec1c7549e1618a277404c036",
+    "mtime": 1792433704.427414,
+    "seen": 1792433909.0067298,
+    "ast_hash": "a95f98628a9f570d43f2137c6886ee38",
     "semantic_hash": ""
   },
   "app/schemas/com.gudangku.admin.data.local.AppDatabase/10.json": {
@@ -84,27 +84,27 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/data/local/AppDatabase.kt": {
-    "mtime": 1792224861.9121146,
-    "seen": 1792239945.0304296,
-    "ast_hash": "5b1efa2cf0dfde4f9c5f1d8e4c5422da",
+    "mtime": 1792432054.360213,
+    "seen": 1792433909.0067298,
+    "ast_hash": "41b03740db5f554bd235309582e97bb4",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/data/local/dao/Daos.kt": {
-    "mtime": 1792224861.9111001,
-    "seen": 1792239945.0304296,
-    "ast_hash": "29a7eda25402b06e1313cbe8ac4318c1",
+    "mtime": 1792432051.4675949,
+    "seen": 1792433909.0067298,
+    "ast_hash": "856af90f1762b7ee7a1928f7822dfa90",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/data/local/entities/Entities.kt": {
-    "mtime": 1792224861.9111001,
-    "seen": 1792239945.0304296,
-    "ast_hash": "272315160002d754e80bbe91caff1ad6",
+    "mtime": 1792432052.9212515,
+    "seen": 1792433909.0067298,
+    "ast_hash": "5bd02f9bbb35c91fe48ccab2bb4f660c",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/data/repository/IndopackRepository.kt": {
-    "mtime": 1792239384.638813,
-    "seen": 1792239945.031423,
-    "ast_hash": "fbb55daefbb14929235604247c604156",
+    "mtime": 1792433435.7649186,
+    "seen": 1792433909.0067298,
+    "ast_hash": "f957166fa90c738c67505e06caf97df9",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/export/ExcelReportExporter.kt": {
@@ -138,16 +138,16 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/sync/FirestoreSyncManager.kt": {
-    "mtime": 1792224988.4681897,
-    "seen": 1792239945.031423,
-    "ast_hash": "8c10e8e11636bace2afe6723e93568a4",
+    "mtime": 1792432057.299647,
+    "seen": 1792433909.0067298,
+    "ast_hash": "dccf5f132f4238c2a794be868726cb82",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/components/AppComponents.kt": {
-    "mtime": 1789282157.9531138,
-    "seen": 1791658229.9536238,
-    "ast_hash": "193191a62238d31ad84b430200dccb80",
-    "semantic_hash": "193191a62238d31ad84b430200dccb80"
+    "mtime": 1792429649.8839703,
+    "seen": 1792433909.0067298,
+    "ast_hash": "d243f3f56b7bc7438094a052695fa6f4",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/components/DateRangePickerDialog.kt": {
     "mtime": 1791051472.304908,
@@ -174,15 +174,15 @@
     "semantic_hash": "d916271f042fdee7ce320f8ceab9f16d"
   },
   "app/src/main/java/com/gudangku/admin/ui/navigation/AppNavigation.kt": {
-    "mtime": 1792224861.9155133,
-    "seen": 1792239945.031423,
-    "ast_hash": "966e057326f4ec4f8d93b80ade32851c",
+    "mtime": 1792433565.8619094,
+    "seen": 1792433909.0067298,
+    "ast_hash": "7e857c628f1931fbb7bc3d33e97bc299",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/navigation/NavRoutes.kt": {
-    "mtime": 1792224861.9142046,
-    "seen": 1792239945.031423,
-    "ast_hash": "8c80e7326175206f2f04ea012d01597b",
+    "mtime": 1792433564.292005,
+    "seen": 1792433909.0067298,
+    "ast_hash": "f8c8f5305eab1199e1110cd4fe86b2c8",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/activity/ActivityLogScreen.kt": {
@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/CashflowMainDashboardSection.kt": {
-    "mtime": 1792073348.6485798,
-    "seen": 1792239945.031423,
-    "ast_hash": "cc7d44a69d8db76d003cca962d94979e",
+    "mtime": 1792431061.8944542,
+    "seen": 1792433909.0067298,
+    "ast_hash": "c26402d2748311434969e25bdd5edf5f",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/CashflowPeriodicRecapSection.kt": {
@@ -234,9 +234,9 @@
     "semantic_hash": "e383234d214d8519bb8d768fc82d91f7"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/CashflowScreen.kt": {
-    "mtime": 1792139438.6608334,
-    "seen": 1792239945.031423,
-    "ast_hash": "5c58a90caeb093aa2d10e1c057aebd0d",
+    "mtime": 1792430822.9656408,
+    "seen": 1792433909.0067298,
+    "ast_hash": "4f14fd0179d95eb73aab2053d6899d17",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/CashflowViewModel.kt": {
@@ -258,9 +258,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/dashboard/DashboardScreen.kt": {
-    "mtime": 1792221614.511001,
-    "seen": 1792239945.031423,
-    "ast_hash": "4781fcf0cde49b14ad85d9d68b25241f",
+    "mtime": 1792429976.999295,
+    "seen": 1792433909.0067298,
+    "ast_hash": "00d1c16ae44ffe2e0e3ad75555afda24",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/dashboard/DashboardViewModel.kt": {
@@ -270,15 +270,15 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/invoices/CreateInvoiceScreen.kt": {
-    "mtime": 1792239557.0481274,
-    "seen": 1792239945.031423,
-    "ast_hash": "69bb6dacf9c7a04ffb067253cc36eb64",
+    "mtime": 1792433663.9747987,
+    "seen": 1792433909.0067298,
+    "ast_hash": "33663c14406199346178944dc61eb293",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/invoices/InvoicesScreen.kt": {
-    "mtime": 1792239504.589601,
-    "seen": 1792239945.031423,
-    "ast_hash": "031677b28360813112a3f4f462ec99b7",
+    "mtime": 1792430759.6321557,
+    "seen": 1792433909.0067298,
+    "ast_hash": "46cb3aac820a68ae9201a3af50d5f7a3",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/invoices/InvoicesViewModel.kt": {
@@ -324,9 +324,9 @@
     "semantic_hash": "04e021f4148aa3f3f8f81c00c22bed80"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/production/ProductionScheduleScreen.kt": {
-    "mtime": 1792222430.713838,
-    "seen": 1792239945.031423,
-    "ast_hash": "34e56f595edbd059cd0a4412b37aad1c",
+    "mtime": 1792430997.7645433,
+    "seen": 1792433909.0067298,
+    "ast_hash": "132cc281fa1c7c6bede1d287b998828c",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/production/ProductionViewModel.kt": {
@@ -342,9 +342,9 @@
     "semantic_hash": "c7829b7a9f6bc1d0ebcbda98ee40e971"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/reports/ExportReportsScreen.kt": {
-    "mtime": 1792224598.8280518,
-    "seen": 1792239945.031423,
-    "ast_hash": "2b4327681932546154dab6bc317ab62d",
+    "mtime": 1792433567.4892998,
+    "seen": 1792433909.0067298,
+    "ast_hash": "fa31a0a6137a40c9568d977403b0617b",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/reports/ReportsViewModel.kt": {
@@ -372,9 +372,9 @@
     "semantic_hash": "621ba0bf56603c43e32f8712bca8ddbc"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/settings/SettingsScreen.kt": {
-    "mtime": 1792225040.4880025,
-    "seen": 1792239945.031423,
-    "ast_hash": "7cbf957c8f866f998748b374ee373f8b",
+    "mtime": 1792433204.2582362,
+    "seen": 1792433909.0067298,
+    "ast_hash": "209d0c3ca32c53c5bafe588debb34b73",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/settings/SupplierManagementDialog.kt": {
@@ -402,15 +402,15 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/ProductListScreen.kt": {
-    "mtime": 1792222310.2043357,
-    "seen": 1792239945.031423,
-    "ast_hash": "35f0ccfd02e7277cc2ec55affc449bd2",
+    "mtime": 1792430658.239898,
+    "seen": 1792433909.0067298,
+    "ast_hash": "ffa9ac0ee7bffcd6e15d742336da7bf3",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/RestockScreen.kt": {
-    "mtime": 1792239335.5330896,
-    "seen": 1792239945.031423,
-    "ast_hash": "1874abb6505674655301e6d65d217d12",
+    "mtime": 1792432375.2474084,
+    "seen": 1792433909.0067298,
+    "ast_hash": "6e73ac06af4fa0c9e76b5278e5dd4a1e",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/ReturBarangDialog.kt": {
@@ -438,9 +438,9 @@
     "semantic_hash": "363695cfd942aac987079a527155ede8"
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/stock/StockViewModel.kt": {
-    "mtime": 1792222310.2033288,
-    "seen": 1792239945.031423,
-    "ast_hash": "c41f2e183cc382084e57fb45c8c6851b",
+    "mtime": 1792432373.763702,
+    "seen": 1792433909.0067298,
+    "ast_hash": "e63ee4ab44624eebaa46fcb13bd5a025",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/screens/suratjalan/CreateSuratJalanScreen.kt": {
@@ -462,10 +462,10 @@
     "semantic_hash": "7044609f19a3a80efb4f3a42e93dae57"
   },
   "app/src/main/java/com/gudangku/admin/ui/theme/Color.kt": {
-    "mtime": 1791178863.256448,
-    "seen": 1791658229.955075,
-    "ast_hash": "1b20ba941491eecbb1f79acf70938ab4",
-    "semantic_hash": "1b20ba941491eecbb1f79acf70938ab4"
+    "mtime": 1792429564.277711,
+    "seen": 1792433909.0067298,
+    "ast_hash": "d7abcd59fe77839a780fe5d235c03811",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/theme/Shape.kt": {
     "mtime": 1790512791.8214111,
@@ -480,10 +480,10 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/theme/Theme.kt": {
-    "mtime": 1790863002.7851374,
-    "seen": 1791658229.955075,
-    "ast_hash": "aa069b4ba78fdb4df8f223312d62a3bf",
-    "semantic_hash": "aa069b4ba78fdb4df8f223312d62a3bf"
+    "mtime": 1792429607.9163098,
+    "seen": 1792433909.0067298,
+    "ast_hash": "c4f1df894b7ccc8c235b884874ad394f",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/ui/theme/ThemeManager.kt": {
     "mtime": 1789276858.0548303,
@@ -840,9 +840,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/data/repository/Akuntansi.kt": {
-    "mtime": 1792221182.298082,
-    "seen": 1792239945.0304296,
-    "ast_hash": "8693d2fe2cd221d822a18163d502b79e",
+    "mtime": 1792430718.1237423,
+    "seen": 1792433909.0067298,
+    "ast_hash": "b70aba643ee08c61a364de37f8169530",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/export/LaporanKeuanganExcel.kt": {
@@ -900,9 +900,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/BackupData.kt": {
-    "mtime": 1792225040.4889996,
-    "seen": 1792239945.031423,
-    "ast_hash": "cc3369f6e08cb3709be552417a3ba2ae",
+    "mtime": 1792433166.0287974,
+    "seen": 1792433909.0067298,
+    "ast_hash": "c1b7c7ddae1e730ba7828f181bbb1730",
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/ImporMasterList.kt": {
@@ -924,15 +924,15 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/gudangku/admin/utils/PencatatJurnal.kt": {
-    "mtime": 1792219751.50805,
-    "seen": 1792239945.031423,
-    "ast_hash": "df71ad524b721261db731f3a0abe1934",
+    "mtime": 1792430719.663253,
+    "seen": 1792433909.0067298,
+    "ast_hash": "c9b0ebb876215fc4c816978b7423f693",
     "semantic_hash": ""
   },
   "app/src/test/java/com/gudangku/admin/MigrationTest.kt": {
-    "mtime": 1792224861.9168324,
-    "seen": 1792239945.031423,
-    "ast_hash": "8dfb5d49acaee60f2d0f3f1cbeb9255d",
+    "mtime": 1792432097.206067,
+    "seen": 1792433909.0067298,
+    "ast_hash": "2f1c74da5e1f4a80ec94101e5ab57807",
     "semantic_hash": ""
   },
   "app/src/test/java/com/gudangku/admin/OcrReceiptParserTest.kt": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "app/src/test/java/com/gudangku/admin/RepositoryIntegrationTest.kt": {
-    "mtime": 1792236751.887578,
-    "seen": 1792239945.031423,
-    "ast_hash": "7c313ebe335f4b56d606ec4256b9345c",
+    "mtime": 1792433425.8946095,
+    "seen": 1792433909.0067298,
+    "ast_hash": "749f9d6d3f8775f568d1c151f6242a1b",
     "semantic_hash": ""
   },
   "app/src/test/java/com/gudangku/admin/SablonColorOptionTest.kt": {
@@ -1074,9 +1074,9 @@
     "semantic_hash": ""
   },
   "docs/HANDOFF.md": {
-    "mtime": 1792227027.8594499,
-    "seen": 1792239945.031423,
-    "ast_hash": "da9c7229d4fb84589d8a8eeafabc9ec9",
+    "mtime": 1792433879.8994825,
+    "seen": 1792433909.0067298,
+    "ast_hash": "fdbf8dffa52d83c39db1bf9a1a3cf800",
     "semantic_hash": ""
   },
   "docs/PRD_WA_AI.md": {
@@ -1098,14 +1098,14 @@
     "semantic_hash": ""
   },
   "graphify-out/converted/test_buku_kas_verified_73ecb35a.md": {
-    "mtime": 1792239887.2380936,
-    "seen": 1792239945.0324187,
-    "ast_hash": "2e3bb261ee023c9683317571652e2450",
+    "mtime": 1792433890.5293028,
+    "seen": 1792433909.0067298,
+    "ast_hash": "cd54f82765d52f02ee9424b5fb93faf5",
     "semantic_hash": ""
   },
   "graphify-out/converted/test_export_verified_1cf0add9.md": {
-    "mtime": 1792239887.2719505,
-    "seen": 1792239945.0324187,
+    "mtime": 1792433890.5429928,
+    "seen": 1792433909.0067298,
     "ast_hash": "c39100f350f081e62fe670d7d0f97331",
     "semantic_hash": ""
   },
@@ -2145,6 +2145,54 @@
     "mtime": 1791014100.2335918,
     "seen": 1792239945.0324187,
     "ast_hash": "a9459768267a0666656f6f416453e153",
+    "semantic_hash": ""
+  },
+  "app/schemas/com.gudangku.admin.data.local.AppDatabase/34.json": {
+    "mtime": 1792432110.3347795,
+    "seen": 1792433909.0067298,
+    "ast_hash": "c9e1c5c5c4007eb297ace590aa4970d7",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/RekonsiliasiBankScreen.kt": {
+    "mtime": 1792433562.710808,
+    "seen": 1792433909.0067298,
+    "ast_hash": "93854e0bf23097dba3d28f57d57e720c",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/ui/screens/cashflow/UmurPiutangScreen.kt": {
+    "mtime": 1792432902.0300522,
+    "seen": 1792433909.0067298,
+    "ast_hash": "5938dbc15c7cfabc246b6e0aaff4d2b5",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/gudangku/admin/utils/ImporMutasiBank.kt": {
+    "mtime": 1792433371.0408146,
+    "seen": 1792433909.0067298,
+    "ast_hash": "e876ad41d91e2d771bda9c09e8771508",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/gudangku/admin/BackupCloudTest.kt": {
+    "mtime": 1792433235.403022,
+    "seen": 1792433909.0067298,
+    "ast_hash": "11ade168df4411581c1df872cb1b7427",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/gudangku/admin/ImporMutasiBankTest.kt": {
+    "mtime": 1792433425.8321757,
+    "seen": 1792433909.0067298,
+    "ast_hash": "6d57d676b2a071dc4b451e56eb239f94",
+    "semantic_hash": ""
+  },
+  ".agents/rules/diskusi-dengan-claude.md": {
+    "mtime": 1792429095.599434,
+    "seen": 1792433909.0067298,
+    "ast_hash": "e79af088841fe1c38117337c2358aa32",
+    "semantic_hash": ""
+  },
+  ".agents/rules/master-skills-synergy.md": {
+    "mtime": 1792242531.5473404,
+    "seen": 1792433909.0067298,
+    "ast_hash": "04d8c1a0e90c98c9ad24ede5797a54b4",
     "semantic_hash": ""
   }
 }
