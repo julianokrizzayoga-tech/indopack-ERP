@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 34,
-    "identityHash": "7f284f8923bb273857b2136ceac3bc47",
+    "identityHash": "2d12e5577da4b19258e249ae228c63b7",
     "entities": [
       {
         "tableName": "products",
@@ -410,7 +410,7 @@
       },
       {
         "tableName": "invoices",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `nomorInvoice` TEXT NOT NULL, `tanggal` TEXT NOT NULL, `customerId` TEXT NOT NULL, `subtotal` REAL NOT NULL, `diskonPersen` REAL NOT NULL, `diskonNominal` REAL NOT NULL, `downPayment` REAL NOT NULL, `totalAkhir` REAL NOT NULL, `statusPesanan` TEXT NOT NULL, `catatan` TEXT, `deadlineTanggal` TEXT, `jamDibutuhkan` TEXT, `invoicePdfPath` TEXT, `statusApproval` TEXT NOT NULL, `alasanPenolakan` TEXT, `desainPath` TEXT, `paymentTerms` TEXT NOT NULL, `remainingAmount` REAL NOT NULL, `deliveryReceivedDate` INTEGER, `dueDate` INTEGER, `isCreditLocked` INTEGER NOT NULL, `alamatKirim` TEXT, `marketing` TEXT, `tanggalKirim` TEXT, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`customerId`) REFERENCES `customers`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `nomorInvoice` TEXT NOT NULL, `tanggal` TEXT NOT NULL, `customerId` TEXT NOT NULL, `subtotal` REAL NOT NULL, `diskonPersen` REAL NOT NULL, `diskonNominal` REAL NOT NULL, `downPayment` REAL NOT NULL, `totalAkhir` REAL NOT NULL, `statusPesanan` TEXT NOT NULL, `catatan` TEXT, `deadlineTanggal` TEXT, `jamDibutuhkan` TEXT, `invoicePdfPath` TEXT, `statusApproval` TEXT NOT NULL, `alasanPenolakan` TEXT, `desainPath` TEXT, `paymentTerms` TEXT NOT NULL, `remainingAmount` REAL NOT NULL, `deliveryReceivedDate` INTEGER, `dueDate` INTEGER, `isCreditLocked` INTEGER NOT NULL, `alamatKirim` TEXT, `marketing` TEXT, `tanggalKirim` TEXT, `accOwner` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`customerId`) REFERENCES `customers`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -561,6 +561,12 @@
             "columnName": "tanggalKirim",
             "affinity": "TEXT",
             "notNull": false
+          },
+          {
+            "fieldPath": "accOwner",
+            "columnName": "accOwner",
+            "affinity": "INTEGER",
+            "notNull": true
           },
           {
             "fieldPath": "createdAt",
@@ -2706,7 +2712,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7f284f8923bb273857b2136ceac3bc47')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2d12e5577da4b19258e249ae228c63b7')"
     ]
   }
 }

@@ -229,6 +229,8 @@ data class InvoiceEntity(
     val marketing: String? = null, // nama marketing penerima fee pesanan ini
     // Odoo: stok baru keluar saat dikirim. null = belum keluar (stok masih dipesan), terisi = tanggal stok keluar & jurnal penjualan
     val tanggalKirim: String? = null,
+    // true = disetujui lewat ACC Owner (hanya Owner yang boleh mengisi, dijaga rules Firestore)
+    val accOwner: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 )
 

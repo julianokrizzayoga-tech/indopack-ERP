@@ -186,6 +186,9 @@ interface InvoiceDao {
     @Query("UPDATE invoices SET tanggalKirim = :tanggal WHERE id = :id")
     suspend fun setTanggalKirim(id: String, tanggal: String)
 
+    @Query("UPDATE invoices SET accOwner = 1 WHERE id = :id")
+    suspend fun setAccOwner(id: String)
+
     @Query("UPDATE invoices SET deadlineTanggal = :deadlineTanggal WHERE id = :id")
     suspend fun updateDeadline(id: String, deadlineTanggal: String?)
 
@@ -569,8 +572,7 @@ interface ActivityLogDao {
     suspend fun insertLog(log: ActivityLogEntity)
 
     @Query("SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT :limit")
-    suspend fun getRecentLogs(limit: Int = 20): List<ActivityLogEntity>
-}
+    suspend fun getRecentLogs(limit: Int = 20): List<ActivityLogEntity>}
 
 // =========================================================================
 // 8. RETUR BARANG DAO

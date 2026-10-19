@@ -105,9 +105,9 @@ class MigrationTest {
             close()
         }
         val db = helper.runMigrationsAndValidate("mig34.db", 34, true, AppDatabase.MIGRATION_33_34)
-        db.query("SELECT id, tanggalKirim FROM invoices ORDER BY id").use {
-            it.moveToFirst(); assertEquals("2026-10-01", it.getString(1)) // sudah dipotong saat ACC
-            it.moveToNext(); assertEquals(null, it.getString(1))         // belum disetujui: stok belum keluar
+        db.query("SELECT id, tanggalKirim, accOwner FROM invoices ORDER BY id").use {
+            it.moveToFirst(); assertEquals("2026-10-01", it.getString(1)); assertEquals(1, it.getInt(2)) // sudah dipotong & sah
+            it.moveToNext(); assertEquals(null, it.getString(1)); assertEquals(0, it.getInt(2))         // belum disetujui
         }
     }
 

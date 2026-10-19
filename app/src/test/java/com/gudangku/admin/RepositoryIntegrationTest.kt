@@ -1136,4 +1136,22 @@ class RepositoryIntegrationTest {
         }
         assertEquals(5000, stock("CUP"))
     }
+
+    @Test
+    fun approvedWithoutOwnerApprovalIsFlagged() = runBlocking {
+        // Margin aman: disetujui otomatis, tidak perlu tanda ACC
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        // Margin 4,8% tapi tersimpan "Disetujui" tanpa ACC (misal dari aplikasi lama / dimanipulasi)
+        val murah = item("I2", 2000).copy(hargaSatuan = 105.0, subtotal = 2000 * 105.0, totalModalPerPcs = 100.0)
+        db.invoiceDao().insertInvoice(invoice("I2", total = murah.subtotal).copy(statusApproval = "Disetujui"))
+        db.invoiceItemDao().insertItems(listOf(murah))
+        assertEquals(1, repo.perluTindakan("2026-10-01").single { it.judul == "Disetujui tanpa ACC Owner" }.jumlah)
+
+        // Pesanan margin rendah yang lewat ACC Owner tidak ditandai
+        val murah3 = item("I3", 2000).copy(hargaSatuan = 105.0, subtotal = 2000 * 105.0)
+        repo.createInvoiceAtomic(invoice("I3", total = murah3.subtotal), listOf(murah3))
+        repo.approveInvoice("I3")
+        assertTrue(db.invoiceDao().getInvoiceById("I3")!!.accOwner)
+        assertEquals(1, repo.perluTindakan("2026-10-01").single { it.judul == "Disetujui tanpa ACC Owner" }.jumlah)
+    }
 }

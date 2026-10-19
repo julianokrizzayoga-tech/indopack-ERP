@@ -33,8 +33,8 @@ service cloud.firestore {
     }
 
     // Selain Owner tidak boleh mengubah status "Menunggu Persetujuan" menjadi Disetujui/Ditolak.
-    // Batasan: dokumen baru yang langsung "Disetujui" tetap boleh (alur normal saat margin & MOQ aman),
-    // karena server tidak menghitung margin.
+    // Dokumen baru yang langsung "Disetujui" tetap boleh (alur normal saat margin & MOQ aman) karena server tidak
+    // menghitung margin; yang melewati aturan ketahuan lewat tanda accOwner (lihat accOwnerSah).
     function approvalSah() {
       return isOwner()
         || !(menunggu(resource.data.get('statusApproval', ''))
@@ -55,9 +55,17 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Tanda ACC Owner hanya boleh diisi Owner. Aplikasi memeriksa ulang invoice "Disetujui" yang menurut aturan
+    // margin/MOQ/diskon butuh ACC tapi tidak bertanda ini (server sendiri tidak bisa menghitung margin).
+    function accOwnerSah() {
+      return isOwner()
+        || request.resource.data.get('accOwner', false) == (resource == null ? false : resource.data.get('accOwner', false));
+    }
+
     match /invoices/{id} {
-      allow read, create: if isStaff();
-      allow update: if isStaff() && approvalSah();
+      allow read: if isStaff();
+      allow create: if isStaff() && accOwnerSah();
+      allow update: if isStaff() && approvalSah() && accOwnerSah();
       // Invoice yang masih menunggu persetujuan hanya boleh dihapus Owner (supaya tidak dihapus lalu dibuat ulang sebagai Disetujui)
       allow delete: if isOwner() || (isStaff() && !menunggu(resource.data.get('statusApproval', '')));
     }

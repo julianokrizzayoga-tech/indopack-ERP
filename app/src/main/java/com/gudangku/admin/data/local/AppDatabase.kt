@@ -608,6 +608,9 @@ abstract class AppDatabase : RoomDatabase() {
                 // Pesanan lama yang sudah disetujui stoknya sudah dipotong saat ACC: anggap sudah keluar di tanggal invoice,
                 // supaya jurnal lama (termasuk periode yang sudah ditutup) tidak berubah
                 db.execSQL("UPDATE `invoices` SET `tanggalKirim` = `tanggal` WHERE `statusApproval` = 'Disetujui'")
+                // Pesanan lama yang sudah disetujui dianggap sah, supaya tidak muncul sebagai "Disetujui tanpa ACC Owner"
+                db.execSQL("ALTER TABLE `invoices` ADD COLUMN `accOwner` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `invoices` SET `accOwner` = 1 WHERE `statusApproval` = 'Disetujui'")
             }
         }
 

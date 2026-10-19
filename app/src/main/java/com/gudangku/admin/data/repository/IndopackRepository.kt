@@ -1079,6 +1079,16 @@ class IndopackRepository(private val db: AppDatabase) {
         }
     }
 
+    /** Aturan ACC Owner: diskon di atas ambang, margin di bawah minimum, atau di bawah MOQ. Dipakai saat konfirmasi & pemeriksaan ulang. */
+    private suspend fun perluAccOwner(invoice: InvoiceEntity, items: List<InvoiceItemEntity>): Boolean {
+        val thresholdDiskon = companyProfileDao.getCompanyProfile()?.thresholdApprovalDiskonPersen ?: 15.0
+        val pendapatan = items.sumOf { it.subtotal } * (1 - invoice.diskonPersen / 100.0)
+        val margin = Formatters.marginPersen(pendapatan, items.sumOf { it.totalModalPerPcs * it.qty })
+        val marginRendah = margin != null && margin < Formatters.MARGIN_MIN_PERSEN
+        val dibawahMoq = items.any { item -> productDao.getProductByKode(item.kodeBarang)?.let { it.moq > 0 && item.qty < it.moq } == true }
+        return invoice.diskonPersen >= thresholdDiskon || marginRendah || dibawahMoq
+    }
+
     /** Dipanggil di dalam transaksi. catatKeCashflow = DP benar-benar sudah diterima. */
     private suspend fun confirmInvoiceInTransaction(
         invoice: InvoiceEntity,
@@ -1118,13 +1128,7 @@ class IndopackRepository(private val db: AppDatabase) {
                 }
             }
 
-            val profile = companyProfileDao.getCompanyProfile()
-            val thresholdDiskon = profile?.thresholdApprovalDiskonPersen ?: 15.0
-            val pendapatan = items.sumOf { it.subtotal } * (1 - invoice.diskonPersen / 100.0)
-            val margin = Formatters.marginPersen(pendapatan, enrichedItems.sumOf { it.totalModalPerPcs * it.qty })
-            val marginRendah = margin != null && margin < Formatters.MARGIN_MIN_PERSEN
-            val dibawahMoq = items.any { item -> productDao.getProductByKode(item.kodeBarang)?.let { it.moq > 0 && item.qty < it.moq } == true }
-            val approvalStatus = if (invoice.diskonPersen >= thresholdDiskon || marginRendah || dibawahMoq) "Menunggu Persetujuan" else "Disetujui"
+            val approvalStatus = if (perluAccOwner(invoice, enrichedItems)) "Menunggu Persetujuan" else "Disetujui"
             if (catatKeCashflow && invoice.downPayment > 0) requireBuktiTransfer(rekeningSumber, buktiDpPath)
             // DP yang belum dikonfirmasi diterima tidak dihitung sebagai pembayaran
             val dpDiterima = if (catatKeCashflow) invoice.downPayment else 0.0
@@ -1937,6 +1941,7 @@ class IndopackRepository(private val db: AppDatabase) {
             if (invoice.statusApproval == "Disetujui") return@withTransaction
 
             invoiceDao.updateApprovalStatus(invoiceId, "Disetujui", null)
+            invoiceDao.setAccOwner(invoiceId)
 
             // 1. ACC hanya mengubah status (stok jadi "dipesan"), jadi aman dari HP mana pun. Stok & FIFO keluar saat dikirim.
             mulaiProduksiJikaSiap(invoiceId)
@@ -2479,6 +2484,12 @@ class IndopackRepository(private val db: AppDatabase) {
         tambah(produksiTelat, "Produksi deadline hari ini / lewat", "Task sablon yang belum selesai", "production")
 
         tambah(aktif.count { it.statusPesanan == "Siap Kirim" }, "Pesanan siap kirim", "Buat surat jalan & atur pengiriman", "surat_jalan")
+        // Server tidak bisa menghitung margin (modal ada di dokumen item), jadi diperiksa ulang di sini: invoice yang menurut
+        // aturan butuh ACC tapi tidak punya tanda ACC Owner (tanda itu hanya bisa diisi Owner, dijaga rules Firestore)
+        tambah(
+            aktif.count { !it.accOwner && perluAccOwner(it, invoiceItemDao.getItemsForInvoice(it.id)) },
+            "Disetujui tanpa ACC Owner", "Margin, MOQ, atau diskon butuh ACC tapi tidak ada persetujuan Owner", "invoices"
+        )
         val batasKirim = addDays(hariIni, -7)
         tambah(
             aktif.count { it.tanggalKirim == null && normalTanggal(it.tanggal) <= batasKirim },

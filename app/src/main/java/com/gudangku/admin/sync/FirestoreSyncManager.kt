@@ -702,7 +702,8 @@ object FirestoreSyncManager {
         isCreditLocked = data["isCreditLocked"] as? Boolean ?: local?.isCreditLocked ?: isCreditLocked,
         // Dokumen lama tanpa field ini: pesanan yang sudah disetujui stoknya sudah keluar saat ACC
         tanggalKirim = if (data.containsKey("tanggalKirim")) data["tanggalKirim"] as? String
-            else local?.tanggalKirim ?: tanggal.takeIf { statusApproval == "Disetujui" }
+            else local?.tanggalKirim ?: tanggal.takeIf { statusApproval == "Disetujui" },
+        accOwner = data["accOwner"] as? Boolean ?: local?.accOwner ?: (statusApproval == "Disetujui")
     )
 
     suspend fun syncInvoice(invoice: InvoiceEntity) {
@@ -734,6 +735,7 @@ object FirestoreSyncManager {
                 "alamatKirim" to invoice.alamatKirim,
                 "marketing" to invoice.marketing,
                 "tanggalKirim" to invoice.tanggalKirim,
+                "accOwner" to invoice.accOwner,
                 "createdAt" to invoice.createdAt
             )
             firestore.collection("invoices").document(invoice.id)
