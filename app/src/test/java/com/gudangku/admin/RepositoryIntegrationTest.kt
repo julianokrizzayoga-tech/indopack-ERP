@@ -1329,4 +1329,28 @@ class RepositoryIntegrationTest {
         assertEquals(250_000.0, lambat.single().nilai, 0.01)               // 5.000 x 50
         assertEquals(null, lambat.single().hariDiam)
     }
+
+    @Test
+    fun finishedProductionConsumesRecipeMaterialsLikeOdooBom() = runBlocking {
+        // Cat dalam gram: Rp 80/gram, 0,25 gram per cup
+        db.productDao().insertProduct(ProductEntity(kodeBarang = "CAT", namaBarang = "Cat sablon", kategori = "Bahan Produksi", unit = "GRAM", stockQty = 0, hargaBeli = 80.0))
+        repo.recordManualStockMovement("CAT", 1000, "MASUK", "PO-CAT", hargaSatuan = 80.0)
+        val resep = com.gudangku.admin.utils.BomPillarHelper.encodeBahan("", listOf(com.gudangku.admin.utils.BomPillarHelper.BahanResep("CAT", 0.25)))
+        repo.simpanHppCustomer(HppCustomerEntity(id = "", customerId = "C1", kodeBarang = "CUP", modalSablon = 35.0, catatan = resep))
+        assertEquals(20.0, repo.rincianHpp("C1", "CUP").bahan, 0.01)          // 0,25 x 80
+        assertEquals(155.0, repo.rincianHpp("C1", "CUP").total, 0.01)         // cup 100 + sablon 35 + cat 20
+
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        val task = db.productionTaskDao().getActiveTasks().single()
+        repo.updateProductionTaskStatus(task.id, "Selesai")
+        assertEquals(750, stock("CAT"))                                         // 1000 pcs x 0,25 g
+        repo.postingJurnal("2026-10-31")
+        assertEquals(20_000.0, saldoJurnal()[Akun.HPP] ?: 0.0, 0.01)            // cat masuk HPP (pesanan belum dikirim)
+        assertEquals(20_000.0, repo.labaPesanan("I1")!!.hppBarang - 1000 * 100.0, 0.01)
+
+        repo.updateProductionTaskStatus(task.id, "Proses")                      // dibuka lagi -> cat kembali
+        assertEquals(1000, stock("CAT"))
+        repo.updateProductionTaskStatus(task.id, "Selesai")                     // selesai lagi -> dipotong sekali
+        assertEquals(750, stock("CAT"))
+    }
 }

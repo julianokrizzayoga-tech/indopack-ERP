@@ -123,9 +123,10 @@ data class RincianHpp(
     val ongkirKirim: Double,
     val diskon: Double,
     val biayaLain: Double,
-    val hargaJual: Double?
+    val hargaJual: Double?,
+    val bahan: Double = 0.0 // bahan produksi per pcs (cat, lis) dari resep x harga beli bahan di stok
 ) {
-    val total: Double get() = modalCup + modalTutup + modalSablon + feeMarketing + ongkirKirim + biayaLain - diskon
+    val total: Double get() = modalCup + modalTutup + modalSablon + feeMarketing + ongkirKirim + biayaLain + bahan - diskon
     val marginPersen: Double? get() = hargaJual?.takeIf { it > 0.0 }?.let { (it - total) / it * 100.0 }
 }
 
@@ -651,12 +652,14 @@ class IndopackRepository(private val db: AppDatabase) {
     suspend fun rincianHpp(customerId: String?, kodeBarang: String): RincianHpp {
         val cup = productDao.getProductByKode(kodeBarang)?.hargaBeli ?: 0.0
         fun biayaKustom(catatan: String?) = com.gudangku.admin.utils.BomPillarHelper.parseCustomPillars(catatan).second.sumOf { it.amount }
+        suspend fun biayaBahan(catatan: String?) = com.gudangku.admin.utils.BomPillarHelper.parseBahan(catatan)
+            .sumOf { b -> b.perPcs * (productDao.getProductByKode(b.kode)?.hargaBeli ?: 0.0) }
         customerId?.let { hppCustomerDao.get(it, kodeBarang) }?.let { h ->
             val tutup = h.kodeTutup?.let { productDao.getProductByKode(it)?.hargaBeli } ?: 0.0
-            return RincianHpp("Customer", cup, tutup, h.modalSablon, h.feeMarketing, h.ongkirKirim, h.diskon, biayaKustom(h.catatan), h.hargaJual.takeIf { it > 0.0 })
+            return RincianHpp("Customer", cup, tutup, h.modalSablon, h.feeMarketing, h.ongkirKirim, h.diskon, biayaKustom(h.catatan), h.hargaJual.takeIf { it > 0.0 }, biayaBahan(h.catatan))
         }
         productBomDao.getBomByProduct(kodeBarang)?.let { b ->
-            return RincianHpp("Standar", cup, b.modalTutup, b.modalSablon, b.feeMarketing, b.ongkirEst, b.diskon, biayaKustom(b.catatan), null)
+            return RincianHpp("Standar", cup, b.modalTutup, b.modalSablon, b.feeMarketing, b.ongkirEst, b.diskon, biayaKustom(b.catatan), null, biayaBahan(b.catatan))
         }
         return RincianHpp("Stok", cup, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null)
     }
@@ -2422,9 +2425,15 @@ class IndopackRepository(private val db: AppDatabase) {
             stockMovementDao.getMovementsByInvoice(invoiceId).filter { it.tipe == "SCRAP" } +
                 stockMovementDao.getAllMovements().filter { m -> m.tipe == "REJECT" && nomorTask.any { m.referensi.endsWith(it) } }
         )
+        // Bahan produksi (cat, lis) yang terpakai untuk task pesanan ini, dikurangi yang dikembalikan
+        val semuaMutasi = stockMovementDao.getAllMovements()
+        val bahan = nomorTask.sumOf { n ->
+            semuaMutasi.filter { it.tipe == "KELUAR" && it.referensi == "Pemakaian produksi $n" }.sumOf { it.qty * it.hargaSatuan } -
+                semuaMutasi.filter { it.tipe == "RETUR_MASUK" && it.referensi == "Batal Pemakaian produksi $n" }.sumOf { it.qty * it.hargaSatuan }
+        }
         LabaPesanan(
             pendapatan = if (batal) 0.0 else inv.totalAkhir,
-            hppBarang = hpp,
+            hppBarang = hpp + bahan,
             jasaSablon = sablon,
             ongkirKirim = cashflowTransactionDao.sumKeluarByKategoriRef(KATEGORI_ONGKIR_KIRIM, inv.nomorInvoice),
             feeMarketing = hutangPiutangDao.getHutangPiutangById(idFeeMarketing(invoiceId))?.nominal ?: 0.0,
@@ -2460,6 +2469,7 @@ class IndopackRepository(private val db: AppDatabase) {
         }
         fun pesananMutasi(m: StockMovementEntity): String? = m.invoiceId
             ?: m.referensi.takeIf { it.startsWith("Reject Produksi ") }?.let { invoicePerNomorTask[it.removePrefix("Reject Produksi ")] }
+            ?: m.referensi.removePrefix("Batal ").takeIf { it.startsWith("Pemakaian produksi ") }?.let { invoicePerNomorTask[it.removePrefix("Pemakaian produksi ")] }
 
         val kas = cashflowTransactionDao.getAllTransactionsFlow().first()
         return invoices.flatMap { inv ->
@@ -2990,8 +3000,10 @@ class IndopackRepository(private val db: AppDatabase) {
             if (catatReject) recordProductionReject(task, qtyReject)
             if (wasDone != nowDone) {
                 if (nowDone) catatJasaSablon(task, if (catatReject) qtyReject else 0) else hapusJasaSablon(task)
+                if (nowDone) konsumsiBahanProduksi(task, if (catatReject) qtyReject else 0) else kembalikanBahanProduksi(task)
             }
         }
+        if (wasDone != nowDone) bahanResepUntuk(task).forEach { syncProductByKodeSafely(it.kode) }
         if ((task.isAutoMTO && wasDone != nowDone) || catatReject) syncProductByKodeSafely(task.kodeBarang)
         if (wasDone != nowDone) {
             try {
@@ -3037,6 +3049,61 @@ class IndopackRepository(private val db: AppDatabase) {
                 tanggal = Formatters.getCurrentDateStr()
             )
         )
+    }
+
+    /** Komponen bahan (BoM) untuk task ini: resep customer pesanannya, kalau tidak ada resep standar barang. */
+    private suspend fun bahanResepUntuk(task: ProductionTaskEntity): List<com.gudangku.admin.utils.BomPillarHelper.BahanResep> {
+        val customerId = productionTaskDao.getInvoicesForTask(task.id).firstOrNull()?.let { invoiceDao.getInvoiceById(it)?.customerId }
+        val catatan = customerId?.let { hppCustomerDao.get(it, task.kodeBarang)?.catatan }
+            ?: productBomDao.getBomByProduct(task.kodeBarang)?.catatan
+        return com.gudangku.admin.utils.BomPillarHelper.parseBahan(catatan)
+    }
+
+    private fun refPemakaian(task: ProductionTaskEntity) = "Pemakaian produksi ${task.nomorTask}"
+
+    /**
+     * Odoo: produksi selesai -> komponen BoM terpakai. Stok bahan (cat, lis) dipotong FIFO sebanyak per pcs x (qty + reject),
+     * dibulatkan ke satuan stok; dijurnal ke HPP dan ditandai ke pesanannya. Selisih nyata dikoreksi lewat opname.
+     */
+    private suspend fun konsumsiBahanProduksi(task: ProductionTaskEntity, qtyReject: Int) {
+        val pcs = task.qtyTarget + qtyReject
+        for (b in bahanResepUntuk(task)) {
+            val prod = productDao.getProductByKode(b.kode) ?: continue
+            val qty = Math.round(b.perPcs * pcs).toInt().coerceAtLeast(1)
+            val sisa = prod.stockQty - qty
+            productDao.updateStock(b.kode, sisa)
+            val modal = consumeStockFifo(b.kode, qty).takeIf { it > 0.0 } ?: prod.hargaBeli
+            stockMovementDao.insertMovement(
+                StockMovementEntity(
+                    tanggal = Formatters.getCurrentDateTimeStr(), kodeBarang = b.kode, tipe = "KELUAR", qty = qty,
+                    referensi = refPemakaian(task), saldoSetelah = sisa,
+                    catatan = "${Formatters.formatNumber(pcs)} pcs x ${b.perPcs} ${prod.unit}/pcs (${task.namaBarang})",
+                    kategoriKeluarManual = KELUAR_PEMAKAIAN_PRODUKSI, hargaSatuan = modal
+                )
+            )
+        }
+    }
+
+    /** Task dibuka lagi: bahan yang tadi dipotong kembali ke stok dengan modal yang sama (jurnal HPP terbalik). */
+    private suspend fun kembalikanBahanProduksi(task: ProductionTaskEntity) {
+        val dipakai = stockMovementDao.getAllMovements().filter { it.tipe == "KELUAR" && it.referensi == refPemakaian(task) }
+        val sudahKembali = stockMovementDao.getAllMovements().filter { it.tipe == "RETUR_MASUK" && it.referensi == "Batal ${refPemakaian(task)}" }
+            .groupBy { it.kodeBarang }.mapValues { e -> e.value.sumOf { it.qty } }
+        for ((kode, daftar) in dipakai.groupBy { it.kodeBarang }) {
+            val qty = daftar.sumOf { it.qty } - (sudahKembali[kode] ?: 0)
+            if (qty <= 0) continue
+            val prod = productDao.getProductByKode(kode) ?: continue
+            val modal = daftar.sumOf { it.qty * it.hargaSatuan } / daftar.sumOf { it.qty }
+            productDao.updateStock(kode, prod.stockQty + qty)
+            recordIncomingStockBatch(kode, qty, modal, "BATAL ${task.nomorTask}")
+            stockMovementDao.insertMovement(
+                StockMovementEntity(
+                    tanggal = Formatters.getCurrentDateTimeStr(), kodeBarang = kode, tipe = "RETUR_MASUK", qty = qty,
+                    referensi = "Batal ${refPemakaian(task)}", saldoSetelah = prod.stockQty + qty,
+                    catatan = "Task produksi dibuka lagi", hargaSatuan = modal
+                )
+            )
+        }
     }
 
     private fun idJasaSablon(taskId: String) = "HTG-SABLON-$taskId"

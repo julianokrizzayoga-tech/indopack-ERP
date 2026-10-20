@@ -149,6 +149,7 @@ fun HppCustomerScreen(navController: NavController, customerAwal: String? = null
             kode = kode,
             produk = produkPerKode[kode],
             tutupList = produk.filter { it.kategori.equals("TUTUP", ignoreCase = true) && !it.isArchived },
+            bahanList = produk.filter { it.isBahan() && !it.isArchived },
             awalCustomer = resepCustomer.firstOrNull { it.kodeBarang == kode },
             awalStandar = resepStandar.firstOrNull { it.kodeBarang == kode },
             standar = pilihan == STANDAR,
@@ -198,6 +199,7 @@ private fun EditorHpp(
     kode: String,
     produk: ProductEntity?,
     tutupList: List<ProductEntity>,
+    bahanList: List<ProductEntity>,
     awalCustomer: HppCustomerEntity?,
     awalStandar: com.gudangku.admin.data.local.entities.ProductBomEntity?,
     standar: Boolean,
@@ -219,11 +221,20 @@ private fun EditorHpp(
     var catatan by remember { mutableStateOf(catatanAwal.first) }
     val tambahan = remember { mutableStateListOf<Pair<String, String>>().apply { addAll(catatanAwal.second.map { it.name to teks(it.amount) }) } }
     var pilihTutup by remember { mutableStateOf(false) }
+    // Bahan produksi per pcs (Odoo BoM): kode bahan -> jumlah per pcs dalam satuan stok bahan
+    val bahan = remember {
+        mutableStateListOf<Pair<String, String>>().apply {
+            addAll(BomPillarHelper.parseBahan(awalCustomer?.catatan ?: awalStandar?.catatan).map { it.kode to it.perPcs.toString().removeSuffix(".0").replace('.', ',') })
+        }
+    }
+    var pilihBahan by remember { mutableStateOf(false) }
+    fun angkaDesimal(t: String) = t.replace(',', '.').toDoubleOrNull() ?: 0.0
+    val nBahan = bahan.sumOf { (k, q) -> angkaDesimal(q) * (bahanList.firstOrNull { it.kodeBarang == k }?.hargaBeli ?: 0.0) }
 
     val cup = produk?.hargaBeli ?: 0.0
     val nTambahan = tambahan.sumOf { Formatters.parseInputRibuan(it.second) }
     val total = cup + (tutup?.hargaBeli ?: 0.0) + Formatters.parseInputRibuan(sablon) + Formatters.parseInputRibuan(fee) +
-        Formatters.parseInputRibuan(ongkir) + nTambahan - Formatters.parseInputRibuan(diskon)
+        Formatters.parseInputRibuan(ongkir) + nTambahan + nBahan - Formatters.parseInputRibuan(diskon)
     val jual = Formatters.parseInputRibuan(hargaJual)
     val margin = if (jual > 0.0) (jual - total) / jual * 100 else null
 
@@ -252,6 +263,24 @@ private fun EditorHpp(
                 Uang("Fee marketing (Rp/pcs)", fee) { fee = it }
                 Uang("Ongkir kirim ke customer (Rp/pcs)", ongkir) { ongkir = it }
                 Uang("Diskon / potongan (Rp/pcs)", diskon) { diskon = it }
+                Text("Bahan produksi per pcs (cat, lis)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Dipotong otomatis dari stok saat produksi selesai. Isi dalam satuan stok bahan, misal 0,25 gram.", fontSize = 11.sp, color = Abu)
+                bahan.forEachIndexed { i, (kodeB, qtyB) ->
+                    val p = bahanList.firstOrNull { it.kodeBarang == kodeB }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.weight(1.3f)) {
+                            Text(p?.namaBarang ?: kodeB, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${Formatters.formatRupiah(angkaDesimal(qtyB) * (p?.hargaBeli ?: 0.0))}/pcs", fontSize = 11.sp, color = Abu)
+                        }
+                        OutlinedTextField(value = qtyB, onValueChange = { bahan[i] = kodeB to it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                            label = { Text("${p?.unit ?: ""}/pcs") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                        IconButton(onClick = { bahan.removeAt(i) }) { Icon(Icons.Default.Close, contentDescription = "Hapus bahan ${p?.namaBarang ?: kodeB}") }
+                    }
+                }
+                TextButton(onClick = { pilihBahan = true }, enabled = bahanList.isNotEmpty()) {
+                    Text(if (bahanList.isEmpty()) "Belum ada barang kategori Bahan Produksi di stok" else "+ Bahan produksi", color = ApexRed)
+                }
                 Text("Biaya tambahan", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 tambahan.forEachIndexed { i, (nama, nilai) ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -277,12 +306,20 @@ private fun EditorHpp(
             Button(onClick = {
                 val pilar = tambahan.filter { it.first.isNotBlank() }.map { BomPillarHelper.CustomPillar(it.first.trim(), Formatters.parseInputRibuan(it.second)) }
                 onSimpan(tutup, Formatters.parseInputRibuan(sablon), Formatters.parseInputRibuan(fee), Formatters.parseInputRibuan(ongkir),
-                    Formatters.parseInputRibuan(diskon), BomPillarHelper.encodeCustomPillars(catatan, pilar).ifBlank { null }, jual)
+                    Formatters.parseInputRibuan(diskon),
+                    BomPillarHelper.encodeBahan(BomPillarHelper.encodeCustomPillars(catatan, pilar),
+                        bahan.map { (k, q) -> BomPillarHelper.BahanResep(k, angkaDesimal(q)) }).ifBlank { null }, jual)
             }, colors = ButtonDefaults.buttonColors(containerColor = ApexRed)) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onTutup) { Text("Batal") } }
     )
 
+    if (pilihBahan) DialogPilih(
+        judul = "Pilih bahan produksi",
+        pilihan = bahanList.filter { b -> bahan.none { it.first == b.kodeBarang } }.map { it.kodeBarang to "${it.namaBarang} · ${Formatters.formatRupiah(it.hargaBeli)}/${it.unit}" },
+        onPilih = { k -> bahan.add(k to ""); pilihBahan = false },
+        onTutup = { pilihBahan = false }
+    )
     if (pilihTutup) DialogPilih(
         judul = "Pilih tutup",
         pilihan = listOf("" to "Tanpa tutup") + tutupList.map { it.kodeBarang to "${it.namaBarang} · ${Formatters.formatRupiah(it.hargaBeli)}" },
