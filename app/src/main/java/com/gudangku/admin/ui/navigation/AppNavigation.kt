@@ -298,6 +298,12 @@ fun AppNavigation(
                 com.gudangku.admin.ui.screens.orders.CustomerDetailScreen(customerId = customerId, navController = navController)
             }
 
+            composable(Screen.CocokPembelian.route) {
+                com.gudangku.admin.ui.screens.stock.CocokPembelianScreen(navController = navController)
+            }
+            composable(Screen.StokLambat.route) {
+                com.gudangku.admin.ui.screens.stock.StokLambatScreen(navController = navController)
+            }
             composable(Screen.AnalisisCustomer.route) {
                 com.gudangku.admin.ui.screens.reports.AnalisisCustomerScreen(navController = navController)
             }

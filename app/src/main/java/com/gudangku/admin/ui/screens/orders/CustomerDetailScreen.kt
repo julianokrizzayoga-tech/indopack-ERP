@@ -343,33 +343,6 @@ fun CustomerDetailScreen(
                                     )
                                 }
 
-                                // Batas kredit (Odoo credit limit): pesanan yang membuat piutang melewati batas butuh ACC Owner
-                                Spacer(modifier = Modifier.height(6.dp))
-                                var batasTeks by remember(customer?.batasKredit) {
-                                    mutableStateOf(customer?.batasKredit?.takeIf { it > 0 }?.toLong()?.let { Formatters.formatInputRibuan(it.toString()) } ?: "")
-                                }
-                                val bolehUbahBatas = com.gudangku.admin.auth.FirebaseAuthManager.isOwner()
-                                OutlinedTextField(
-                                    value = batasTeks,
-                                    onValueChange = { batasTeks = Formatters.formatInputRibuan(it.filter(Char::isDigit)) },
-                                    enabled = bolehUbahBatas,
-                                    label = { Text("Batas kredit (kosong = tanpa batas)", fontSize = 11.sp) },
-                                    prefix = { Text("Rp ") },
-                                    singleLine = true,
-                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                                    trailingIcon = {
-                                        if (bolehUbahBatas) TextButton(onClick = {
-                                            val c = customer ?: return@TextButton
-                                            izinScope.launch {
-                                                repository.setBatasKredit(c.id, Formatters.parseInputRibuan(batasTeks))
-                                                customer = repository.getCustomerById(c.id)
-                                            }
-                                        }) { Text("Simpan") }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Text("Melewati batas atau ada tagihan telat > 60 hari: pesanan baru menunggu ACC Owner.", fontSize = 10.sp, color = textSecondary)
-
                                 Spacer(modifier = Modifier.height(6.dp))
                                 OutlinedButton(
                                     onClick = { customer?.let { navController.navigate(com.gudangku.admin.ui.navigation.Screen.HppCustomer.createRoute(it.id)) } },

@@ -16,8 +16,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Naikkan versionCode setiap rilis ke HP (wajib naik supaya HP mau update)
-        versionCode = 5
-        versionName = "3.2.0"
+        versionCode = 6
+        versionName = "3.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

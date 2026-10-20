@@ -166,7 +166,7 @@ data class CustomerEntity(
     val lokasi: String? = null,
     val alamatLain: String? = null, // alamat kirim tambahan, satu per baris
     val bolehTanpaDp: Boolean = false, // izin Owner: pesanan langsung diproduksi walau DP belum masuk
-    // Odoo credit limit: 0 = tanpa batas. Pesanan yang membuat piutang melewati batas butuh ACC Owner (diisi Owner saja)
+    // Tidak dipakai lagi (fitur batas kredit dihapus atas permintaan owner); kolom dibiarkan supaya DB v35 yang terpasang tetap valid
     @androidx.room.ColumnInfo(defaultValue = "0") val batasKredit: Double = 0.0,
     val createdAt: Long = System.currentTimeMillis()
 )

@@ -21,6 +21,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.gudangku.admin.data.local.entities.PriceHistoryEntity
 import com.gudangku.admin.data.local.entities.ProductBomEntity
+import com.gudangku.admin.data.repository.isBahan
+import kotlinx.coroutines.launch
 import com.gudangku.admin.data.local.entities.StockMovementEntity
 import com.gudangku.admin.ui.components.IndopackTopBar
 import com.gudangku.admin.ui.components.StatusBadge
@@ -53,6 +55,7 @@ fun ProductDetailScreen(
     val merkOptions by viewModel.merkLookups.collectAsState()
     val ukuranOptions by viewModel.ukuranLookups.collectAsState()
     val modelOptions by viewModel.modelLookups.collectAsState()
+    var pemakaianDialog by remember { mutableStateOf(false) }
     val kategoriOptions by viewModel.kategoriLookups.collectAsState()
 
     var showEditDialog by remember { mutableStateOf(false) }
@@ -258,6 +261,15 @@ fun ProductDetailScreen(
                                 border = androidx.compose.foundation.BorderStroke(1.dp, ApexRed.copy(alpha = 0.5f))
                             ) {
                                 Text("Buka HPP per Customer", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            if (product.isBahan()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text("Bahan produksi: pemakaiannya masuk HPP. Bisa dicatat di sini, atau otomatis dari selisih stok opname.", fontSize = 11.sp, color = textSecondary)
+                                Button(
+                                    onClick = { pemakaianDialog = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
+                                ) { Text("Catat pemakaian produksi", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                             }
                         }
                     }
@@ -572,6 +584,35 @@ fun ProductDetailScreen(
                     showQuickPriceDialog = false
                     viewModel.loadProductDetail(kodeBarang)
                 }
+            )
+        }
+
+        if (pemakaianDialog && currentProduct != null) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val scope = rememberCoroutineScope()
+            var qtyTeks by remember { mutableStateOf("") }
+            var catatan by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { pemakaianDialog = false },
+                title = { Text("Pemakaian ${currentProduct!!.namaBarang}") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = qtyTeks, onValueChange = { qtyTeks = it.filter(Char::isDigit) }, label = { Text("Jumlah terpakai (${currentProduct!!.unit})") },
+                            singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                        OutlinedTextField(value = catatan, onValueChange = { catatan = it }, label = { Text("Untuk pesanan / catatan") })
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        val qty = qtyTeks.toIntOrNull() ?: 0
+                        scope.launch {
+                            runCatching { (ctx.applicationContext as com.gudangku.admin.GudangKuApp).repository.catatPemakaianBahan(kodeBarang, qty, catatan) }
+                                .onSuccess { pemakaianDialog = false; viewModel.loadProductDetail(kodeBarang) }
+                                .onFailure { android.widget.Toast.makeText(ctx, it.message ?: "Gagal mencatat pemakaian", android.widget.Toast.LENGTH_LONG).show() }
+                        }
+                    }, colors = ButtonDefaults.buttonColors(containerColor = ApexRed)) { Text("Simpan") }
+                },
+                dismissButton = { TextButton(onClick = { pemakaianDialog = false }) { Text("Batal") } }
             )
         }
 

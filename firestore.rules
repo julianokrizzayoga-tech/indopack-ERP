@@ -78,12 +78,9 @@ service cloud.firestore {
 
     match /customers/{id} {
       allow read: if isStaff();
-      // Izin tanpa DP dan batas kredit hanya boleh diatur Owner
-      allow create: if isOwner() || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == false
-        && request.resource.data.get('batasKredit', 0) == 0);
+      allow create: if isOwner() || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == false);
       allow update: if isOwner()
-        || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == resource.data.get('bolehTanpaDp', false)
-            && request.resource.data.get('batasKredit', 0) == resource.data.get('batasKredit', 0));
+        || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == resource.data.get('bolehTanpaDp', false));
       allow delete: if isStaff();
     }
 

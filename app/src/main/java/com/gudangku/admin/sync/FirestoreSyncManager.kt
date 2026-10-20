@@ -320,7 +320,6 @@ object FirestoreSyncManager {
                                 lokasi = data["lokasi"] as? String,
                                 alamatLain = data["alamatLain"] as? String,
                                 bolehTanpaDp = data["bolehTanpaDp"] as? Boolean ?: false,
-                                batasKredit = (data["batasKredit"] as? Number)?.toDouble() ?: 0.0,
                                 createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                             )
                             database.customerDao().insertCustomer(entity)
@@ -616,6 +615,38 @@ object FirestoreSyncManager {
             }
             listeners.add(regHpp)
 
+            // 11e. Listen resep HPP standar (product_bom; dulu hanya di satu HP)
+            val regHppStandar = firestore.collection("hpp_standar").addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        isApplyingRemoteChanges = true
+                        for (doc in snapshot.documentChanges) {
+                            if (doc.type == com.google.firebase.firestore.DocumentChange.Type.REMOVED) {
+                                database.productBomDao().deleteBomByKode(doc.document.id)
+                                continue
+                            }
+                            val d = doc.document.data
+                            fun num(k: String) = (d[k] as? Number)?.toDouble() ?: 0.0
+                            database.productBomDao().insertOrUpdateBom(
+                                ProductBomEntity(
+                                    kodeBarang = doc.document.id,
+                                    modalCup = num("modalCup"), modalTutup = num("modalTutup"), modalSablon = num("modalSablon"),
+                                    feeMarketing = num("feeMarketing"), ongkirEst = num("ongkirEst"), diskon = num("diskon"),
+                                    totalHpp = num("totalHpp"), catatan = d["catatan"] as? String,
+                                    updatedAt = (d["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                                )
+                            )
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Error sync HPP standar: ${e.message}")
+                    } finally {
+                        isApplyingRemoteChanges = false
+                    }
+                }
+            }
+            listeners.add(regHppStandar)
+
             // 11b. Listen Purchase Orders (dulu hanya lokal per HP)
             val regPo = firestore.collection("purchase_orders").addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) return@addSnapshotListener
@@ -904,7 +935,6 @@ object FirestoreSyncManager {
                 "lokasi" to customer.lokasi,
                 "alamatLain" to customer.alamatLain,
                 "bolehTanpaDp" to customer.bolehTanpaDp,
-                "batasKredit" to customer.batasKredit,
                 "createdAt" to customer.createdAt
             )
             firestore.collection("customers").document(customer.id)
@@ -1094,6 +1124,24 @@ object FirestoreSyncManager {
         } catch (e: Exception) {
             Log.e(TAG, "Gagal sync HPP customer: ${e.message}")
         }
+    }
+
+    suspend fun syncHppStandar(b: ProductBomEntity) {
+        if (isApplyingRemoteChanges) return
+        try {
+            firestore.collection("hpp_standar").document(b.kodeBarang).set(
+                mapOf(
+                    "modalCup" to b.modalCup, "modalTutup" to b.modalTutup, "modalSablon" to b.modalSablon, "feeMarketing" to b.feeMarketing,
+                    "ongkirEst" to b.ongkirEst, "diskon" to b.diskon, "totalHpp" to b.totalHpp, "catatan" to b.catatan, "updatedAt" to b.updatedAt
+                )
+            ).await()
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal sync HPP standar: ${e.message}")
+        }
+    }
+
+    suspend fun deleteHppStandarFromCloud(kodeBarang: String) {
+        try { firestore.collection("hpp_standar").document(kodeBarang).delete().await() } catch (e: Exception) { Log.e(TAG, "Gagal hapus HPP standar: ${e.message}") }
     }
 
     suspend fun deleteHppCustomerFromCloud(id: String) {
@@ -1361,7 +1409,6 @@ object FirestoreSyncManager {
                         lokasi = data["lokasi"] as? String,
                         alamatLain = data["alamatLain"] as? String,
                                 bolehTanpaDp = data["bolehTanpaDp"] as? Boolean ?: false,
-                                batasKredit = (data["batasKredit"] as? Number)?.toDouble() ?: 0.0,
                         createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                     )
                     database.customerDao().insertCustomer(entity)
@@ -1777,7 +1824,7 @@ object FirestoreSyncManager {
                 "products", "customers", "suppliers", "invoices",
                 "invoice_items", "payments", "surat_jalan",
                 "cashflow_transactions", "debts", "production_tasks",
-                "retur_barang", "prospek", "hpp_customer"
+                "retur_barang", "prospek", "hpp_customer", "hpp_standar"
             )
 
             for (colName in collections) {

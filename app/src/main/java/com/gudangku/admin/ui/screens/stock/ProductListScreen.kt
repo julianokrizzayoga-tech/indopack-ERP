@@ -917,7 +917,7 @@ fun ProductListScreen(
                                 )
                                 HorizontalDivider(color = borderCol)
 
-                                val allCats = (listOf("Body Wadah", "Tutup Lid") + kategoriOptions).distinct()
+                                val allCats = (listOf("Body Wadah", "Tutup Lid", com.gudangku.admin.data.repository.KATEGORI_BAHAN) + kategoriOptions).distinct()
                                 allCats.forEach { catName ->
                                     val isSel = selectedCategory == catName ||
                                             (selectedCategory == "BODY" && catName == "Body Wadah") ||

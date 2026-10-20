@@ -28,6 +28,7 @@ import com.gudangku.admin.GudangKuApp
 import com.gudangku.admin.data.local.entities.HppCustomerEntity
 import com.gudangku.admin.data.local.entities.ProductEntity
 import com.gudangku.admin.data.repository.RincianHpp
+import com.gudangku.admin.data.repository.isBahan
 import com.gudangku.admin.ui.theme.ApexRed
 import com.gudangku.admin.utils.BomPillarHelper
 import com.gudangku.admin.utils.Formatters
@@ -138,7 +139,7 @@ fun HppCustomerScreen(navController: NavController, customerAwal: String? = null
     )
     if (pilihBarang) DialogPilih(
         judul = "Pilih barang",
-        pilihan = produk.filter { !it.isArchived && !it.kategori.equals("TUTUP", ignoreCase = true) && it.kodeBarang !in kodeDiDaftar }
+        pilihan = produk.filter { !it.isArchived && !it.kategori.equals("TUTUP", ignoreCase = true) && !it.isBahan() && it.kodeBarang !in kodeDiDaftar }
             .map { it.kodeBarang to "${it.namaBarang} (${it.kodeBarang})" },
         onPilih = { pilihBarang = false; edit = it },
         onTutup = { pilihBarang = false }

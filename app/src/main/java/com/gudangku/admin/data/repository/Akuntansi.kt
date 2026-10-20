@@ -173,6 +173,8 @@ fun jurnalMutasiStok(m: StockMovementEntity, pesanan: String? = null): RencanaJu
         "KELUAR" -> when {
             m.invoiceId != null -> null
             m.kategoriKeluarManual == "RETUR_KE_SUPPLIER" -> j(Akun.PEMBELIAN_BELUM_DITAGIH, Akun.PERSEDIAAN)
+            // Bahan produksi (cat, lis) yang terpakai = biaya produksi -> HPP, bukan kerugian persediaan
+            m.kategoriKeluarManual == "PEMAKAIAN_PRODUKSI" -> j(Akun.HPP, Akun.PERSEDIAAN)
             else -> j(Akun.KERUGIAN_PERSEDIAAN, Akun.PERSEDIAAN)
         }
         "RETUR_MASUK" -> j(Akun.PERSEDIAAN, Akun.HPP)

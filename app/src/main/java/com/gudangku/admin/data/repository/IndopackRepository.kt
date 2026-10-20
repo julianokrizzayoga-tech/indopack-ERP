@@ -260,6 +260,20 @@ const val REF_TUTUP_BUNDLING = "(Bundling Tutup)"
 /** Utang ke customer yang bisa dipotong ke pesanan berikutnya: kredit retur, kelebihan bayar, DP pesanan yang ditolak. */
 val PREFIX_KREDIT_CUSTOMER = listOf("HTG-RETUR-", "HTG-LEBIH-", "HTG-REFUND-")
 
+/**
+ * Bahan produksi (cat sablon, lis, dll.): barang stok yang dibeli lewat PO/Barang Masuk seperti cup, tapi tidak dijual.
+ * Odoo: consumable. Pemakaiannya dicatat sebagai KELUAR "PEMAKAIAN_PRODUKSI" dan dijurnal ke HPP, bukan kerugian.
+ */
+const val KATEGORI_BAHAN = "Bahan Produksi"
+const val KELUAR_PEMAKAIAN_PRODUKSI = "PEMAKAIAN_PRODUKSI"
+fun ProductEntity.isBahan(): Boolean = kategori.contains("bahan", ignoreCase = true)
+
+/** Ketidakcocokan PO vs barang diterima vs faktur supplier (Odoo: 3-way matching). */
+data class SelisihPembelian(val poId: String, val nomorPO: String, val supplier: String, val masalah: List<String>)
+
+/** Barang yang lama tidak keluar dari gudang. [hariDiam] null = belum pernah keluar sejak tercatat. */
+data class StokLambat(val kodeBarang: String, val namaBarang: String, val stok: Int, val nilai: Double, val hariDiam: Int?)
+
 /** Arah uang mutasi hasil impor rekening koran, disimpan di awal keterangan. */
 const val PREFIX_MUTASI_MASUK = "[MASUK] "
 const val PREFIX_MUTASI_KELUAR = "[KELUAR] "
@@ -709,6 +723,7 @@ class IndopackRepository(private val db: AppDatabase) {
         db.withTransaction {
             // Odoo: resep HPP tidak mengubah harga beli stok (modal persediaan hanya harga beli + ongkir pabrik)
             productBomDao.insertOrUpdateBom(bom)
+            try { com.gudangku.admin.sync.FirestoreSyncManager.syncHppStandar(bom) } catch (_: Exception) {}
             logActivity(
                 tipe = "PRODUCT",
                 judul = "Update Resep BOM / HPP",
@@ -720,6 +735,12 @@ class IndopackRepository(private val db: AppDatabase) {
 
     suspend fun deleteProductBom(kodeBarang: String) = withContext(Dispatchers.IO) {
         productBomDao.deleteBomByKode(kodeBarang)
+        try { com.gudangku.admin.sync.FirestoreSyncManager.deleteHppStandarFromCloud(kodeBarang) } catch (_: Exception) {}
+    }
+
+    /** Resep standar lama yang hanya ada di HP ini diunggah supaya HP lain ikut punya (aman diulang). */
+    suspend fun unggahResepStandar() = withContext(Dispatchers.IO) {
+        productBomDao.getAllBoms().forEach { com.gudangku.admin.sync.FirestoreSyncManager.syncHppStandar(it) }
     }
 
     // ----------------------------------------------------
@@ -854,14 +875,17 @@ class IndopackRepository(private val db: AppDatabase) {
                 prod.hargaBeli
             }
 
+            // Bahan produksi yang berkurang saat opname = terpakai untuk produksi (masuk HPP), bukan barang hilang
+            val pemakaian = prod.isBahan() && selisih < 0
             val movement = StockMovementEntity(
                 tanggal = Formatters.getCurrentDateTimeStr(),
                 kodeBarang = kodeBarang,
-                tipe = "OPNAME",
+                tipe = if (pemakaian) "KELUAR" else "OPNAME",
                 qty = Math.abs(selisih),
-                referensi = "Stok Opname Gudang (Selisih: $selisih)",
+                referensi = if (pemakaian) "Pemakaian produksi (opname)" else "Stok Opname Gudang (Selisih: $selisih)",
                 saldoSetelah = stokFisik,
                 catatan = catatan ?: "Penyesuaian stok sistem ke fisik",
+                kategoriKeluarManual = if (pemakaian) KELUAR_PEMAKAIAN_PRODUKSI else null,
                 hargaSatuan = nilaiPerPcs
             )
             stockMovementDao.insertMovement(movement)
@@ -877,6 +901,77 @@ class IndopackRepository(private val db: AppDatabase) {
     }
 
     /** Sesi opname (inventory adjustment Odoo): hitungan banyak barang diterapkan sekaligus; yang sama dengan sistem dilewati. */
+    /** Catat pemakaian bahan produksi (cat, lis, dll.) dengan modal FIFO; dijurnal ke HPP. */
+    suspend fun catatPemakaianBahan(kodeBarang: String, qty: Int, catatan: String?) = withContext(Dispatchers.IO) {
+        require(qty > 0) { "Jumlah pemakaian harus lebih dari 0" }
+        db.withTransaction {
+            val prod = productDao.getProductByKode(kodeBarang) ?: throw IllegalArgumentException("Barang tidak ditemukan")
+            require(prod.isBahan()) { "${prod.namaBarang} bukan bahan produksi" }
+            val sisa = prod.stockQty - qty
+            productDao.updateStock(kodeBarang, sisa)
+            val modal = consumeStockFifo(kodeBarang, qty).takeIf { it > 0.0 } ?: prod.hargaBeli
+            stockMovementDao.insertMovement(
+                StockMovementEntity(
+                    tanggal = Formatters.getCurrentDateTimeStr(),
+                    kodeBarang = kodeBarang,
+                    tipe = "KELUAR",
+                    qty = qty,
+                    referensi = "Pemakaian produksi",
+                    saldoSetelah = sisa,
+                    catatan = catatan?.ifBlank { null },
+                    kategoriKeluarManual = KELUAR_PEMAKAIAN_PRODUKSI,
+                    hargaSatuan = modal
+                )
+            )
+        }
+        syncProductByKodeSafely(kodeBarang)
+    }
+
+    /**
+     * Odoo 3-way matching untuk PO yang sudah diterima (90 hari terakhir): jumlah & harga yang diterima dibanding PO,
+     * dan total faktur supplier dibanding nilai barang yang diterima (harga PO). Penerimaan dikenali dari "Ref: <nomor PO>".
+     */
+    suspend fun cocokPembelian(): List<SelisihPembelian> = withContext(Dispatchers.IO) {
+        val batas = System.currentTimeMillis() - 90L * 24 * 60 * 60 * 1000
+        val masuk = stockMovementDao.getAllMovements().filter { it.tipe == "MASUK" }
+        val utangPerPo = hutangPiutangDao.getAllHutangPiutangFlow().first().filter { it.poId != null }.groupBy { it.poId }
+        purchaseOrderDao.getAllPurchaseOrders().filter { it.status == "Diterima" && it.createdAt >= batas }.mapNotNull { po ->
+            val items = purchaseOrderDao.getPOItems(po.id)
+            val terima = masuk.filter { it.catatan?.contains("Ref: ${po.nomorPO}") == true }
+            val qtyTerima = items.sumOf { i -> terima.filter { it.kodeBarang == i.kodeBarang }.sumOf { it.qty } }
+            val ongkirPerPcs = if (qtyTerima > 0) po.ongkir / qtyTerima else 0.0
+            val masalah = mutableListOf<String>()
+            for (i in items) {
+                val t = terima.filter { it.kodeBarang == i.kodeBarang }
+                val q = t.sumOf { it.qty }
+                if (q != i.qty) masalah += "${i.namaBarang}: dipesan ${Formatters.formatNumber(i.qty)}, diterima ${Formatters.formatNumber(q)}"
+                if (q > 0 && i.hargaSatuan > 0.0) {
+                    val hargaTerima = t.sumOf { it.qty * it.hargaSatuan } / q - ongkirPerPcs
+                    if (Math.abs(hargaTerima - i.hargaSatuan) > maxOf(0.5, i.hargaSatuan * 0.01))
+                        masalah += "${i.namaBarang}: harga PO ${Formatters.formatRupiah(i.hargaSatuan)}, dicatat ${Formatters.formatRupiah(hargaTerima)}"
+                }
+            }
+            val nilaiTerima = items.sumOf { i -> terima.filter { it.kodeBarang == i.kodeBarang }.sumOf { it.qty } * i.hargaSatuan }
+            utangPerPo[po.id].orEmpty().filter { it.statusFaktur == "TERBIT" }.sumOf { it.nominal }.takeIf { it > 0.0 }?.let { faktur ->
+                if (Math.abs(faktur - nilaiTerima) > maxOf(1000.0, nilaiTerima * 0.01))
+                    masalah += "Faktur ${Formatters.formatRupiah(faktur)}, nilai barang diterima ${Formatters.formatRupiah(nilaiTerima)} (selisih ${Formatters.formatRupiah(faktur - nilaiTerima)})"
+            }
+            masalah.takeIf { it.isNotEmpty() }?.let { SelisihPembelian(po.id, po.nomorPO, po.supplierId, it) }
+        }
+    }
+
+    /** Barang ber-stok yang tidak keluar (terjual/terpakai) selama [hari] hari: modal yang mengendap. Urut dari nilai terbesar. */
+    suspend fun stokLambatLaku(hari: Int, hariIni: String = Formatters.getCurrentDateStr()): List<StokLambat> = withContext(Dispatchers.IO) {
+        val acuan = java.time.LocalDate.parse(normalTanggal(hariIni))
+        val terakhirKeluar = stockMovementDao.getAllMovements().filter { it.tipe == "KELUAR" }
+            .groupBy { it.kodeBarang }.mapValues { e -> e.value.maxOf { normalTanggal(it.tanggal).take(10) } }
+        productDao.getAllProducts().filter { !it.isArchived && it.stockQty > 0 }.mapNotNull { p ->
+            val diam = terakhirKeluar[p.kodeBarang]?.let { runCatching { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(it), acuan).toInt() }.getOrNull() }
+            if (diam != null && diam < hari) return@mapNotNull null
+            StokLambat(p.kodeBarang, p.namaBarang, p.stockQty, p.stockQty * p.hargaBeli, diam)
+        }.sortedByDescending { it.nilai }
+    }
+
     suspend fun terapkanSesiOpname(hitungan: Map<String, Int>, catatan: String): Int = withContext(Dispatchers.IO) {
         var berubah = 0
         for ((kode, fisik) in hitungan) {
@@ -1199,35 +1294,14 @@ class IndopackRepository(private val db: AppDatabase) {
         }
     }
 
-    /**
-     * Aturan ACC Owner: diskon di atas ambang, margin di bawah minimum, di bawah MOQ, atau melewati batas kredit customer
-     * (Odoo credit limit: piutang pesanan lain + pesanan ini > batas, atau ada tagihan telat > 60 hari).
-     * Dipakai saat konfirmasi & pemeriksaan ulang.
-     */
-    private suspend fun perluAccOwner(invoice: InvoiceEntity, items: List<InvoiceItemEntity>): Boolean =
-        perluAccHarga(invoice, items) || melewatiBatasKredit(invoice)
-
-    /** Bagian harga dari aturan ACC (tidak berubah setelah pesanan dibuat), dipakai juga untuk pemeriksaan ulang. */
-    private suspend fun perluAccHarga(invoice: InvoiceEntity, items: List<InvoiceItemEntity>): Boolean {
+    /** Aturan ACC Owner: diskon di atas ambang, margin di bawah minimum, atau di bawah MOQ. Dipakai saat konfirmasi & pemeriksaan ulang. */
+    private suspend fun perluAccOwner(invoice: InvoiceEntity, items: List<InvoiceItemEntity>): Boolean {
         val thresholdDiskon = companyProfileDao.getCompanyProfile()?.thresholdApprovalDiskonPersen ?: 15.0
         val pendapatan = items.sumOf { it.subtotal } * (1 - invoice.diskonPersen / 100.0)
         val margin = Formatters.marginPersen(pendapatan, items.sumOf { it.totalModalPerPcs * it.qty })
         val marginRendah = margin != null && margin < Formatters.MARGIN_MIN_PERSEN
         val dibawahMoq = items.any { item -> productDao.getProductByKode(item.kodeBarang)?.let { it.moq > 0 && item.qty < it.moq } == true }
         return invoice.diskonPersen >= thresholdDiskon || marginRendah || dibawahMoq
-    }
-
-    private suspend fun melewatiBatasKredit(invoice: InvoiceEntity): Boolean {
-        val batas = customerDao.getCustomerById(invoice.customerId)?.batasKredit ?: 0.0
-        if (batas <= 0.0) return false
-        val lain = invoiceDao.getInvoicesByCustomerId(invoice.customerId).filter {
-            it.id != invoice.id && it.statusApproval == "Disetujui" && !it.statusPesanan.equals("Batal", ignoreCase = true)
-        }
-        val piutangLain = lain.sumOf { (it.totalAkhir - paymentDao.getPaymentsForInvoice(it.id).sumOf { p -> p.jumlah }).coerceAtLeast(0.0) }
-        val batasTelat = System.currentTimeMillis() - 60L * 24 * 60 * 60 * 1000
-        val telatLama = lain.any { it.tanggalKirim != null && (it.dueDate ?: Long.MAX_VALUE) < batasTelat &&
-            it.totalAkhir - paymentDao.getPaymentsForInvoice(it.id).sumOf { p -> p.jumlah } > 0.5 }
-        return piutangLain + invoice.totalAkhir > batas || telatLama
     }
 
     /** Dipanggil di dalam transaksi. catatKeCashflow = DP benar-benar sudah diterima. */
@@ -1456,15 +1530,6 @@ class IndopackRepository(private val db: AppDatabase) {
                     )
                 )
             }
-    }
-
-    /** Batas kredit customer (Owner). 0 = tanpa batas. Pesanan yang melewatinya butuh ACC Owner. */
-    suspend fun setBatasKredit(customerId: String, batas: Double) = withContext(Dispatchers.IO) {
-        val cust = customerDao.getCustomerById(customerId) ?: return@withContext
-        val updated = cust.copy(batasKredit = batas.coerceAtLeast(0.0))
-        customerDao.insertCustomer(updated)
-        try { com.gudangku.admin.sync.FirestoreSyncManager.syncCustomer(updated) } catch (_: Exception) {}
-        logActivity("CUSTOMER", "Batas Kredit Diatur", "${cust.namaCustomer}: ${Formatters.formatRupiah(updated.batasKredit)}", customerId)
     }
 
     /** Izin Owner per customer: produksi tanpa menunggu DP. Pesanan customer ini yang sedang menunggu ikut masuk antrean. */
@@ -2652,6 +2717,7 @@ class IndopackRepository(private val db: AppDatabase) {
 
         val fakturBelumDatang = hutangPiutangDao.getActiveHutang().count { it.statusFaktur == "MENUNGGU" }
         tambah(fakturBelumDatang, "Faktur supplier belum datang", "Barang sudah diterima, lengkapi nomor & tanggal faktur", "hutang_piutang")
+        tambah(cocokPembelian().size, "Pembelian tidak cocok", "Jumlah, harga, atau faktur supplier beda dengan PO", "cocok_pembelian")
 
         val produksiTelat = productionTaskDao.getAllTasksFlow().first()
             .count { !it.status.equals("Selesai", ignoreCase = true) && normalTanggal(it.deadlineTanggal) <= hariIni }
@@ -2661,7 +2727,7 @@ class IndopackRepository(private val db: AppDatabase) {
         // Server tidak bisa menghitung margin (modal ada di dokumen item), jadi diperiksa ulang di sini: invoice yang menurut
         // aturan butuh ACC tapi tidak punya tanda ACC Owner (tanda itu hanya bisa diisi Owner, dijaga rules Firestore)
         tambah(
-            aktif.count { !it.accOwner && perluAccHarga(it, invoiceItemDao.getItemsForInvoice(it.id)) },
+            aktif.count { !it.accOwner && perluAccOwner(it, invoiceItemDao.getItemsForInvoice(it.id)) },
             "Disetujui tanpa ACC Owner", "Margin, MOQ, atau diskon butuh ACC tapi tidak ada persetujuan Owner", "invoices"
         )
         // Opname rutin: mulai tanggal 25, ingatkan kalau bulan ini belum ada stok opname (sebelum tutup buku)

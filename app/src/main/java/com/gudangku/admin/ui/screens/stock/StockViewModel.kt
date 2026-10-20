@@ -794,8 +794,8 @@ class StockViewModel(application: Application) : AndroidViewModel(application) {
                 else -> it.kategori.trim()
             }
         }
-        (fromLookups + fromProds).filter { it.isNotBlank() }.distinct().sorted()
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), listOf("Body Wadah", "Tutup Lid"))
+        (fromLookups + fromProds + com.gudangku.admin.data.repository.KATEGORI_BAHAN).filter { it.isNotBlank() }.distinct().sorted()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), listOf("Body Wadah", "Tutup Lid", com.gudangku.admin.data.repository.KATEGORI_BAHAN))
 
     fun saveLookup(kategori: String, nama: String, onDone: () -> Unit) {
         viewModelScope.launch {

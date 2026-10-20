@@ -471,7 +471,7 @@ fun ProductFormDialog(
                         kategoriIndex = if (selected.contains("Tutup", ignoreCase = true) || selected.contains("Lid", ignoreCase = true) || selected.contains("CAP", ignoreCase = true)) 1 else 0
                     },
                     label = "Kategori Produk",
-                    lookupOptions = if (kategoriOptions.isNotEmpty()) kategoriOptions else listOf("Body Wadah", "Tutup Lid"),
+                    lookupOptions = if (kategoriOptions.isNotEmpty()) kategoriOptions else listOf("Body Wadah", "Tutup Lid", com.gudangku.admin.data.repository.KATEGORI_BAHAN),
                     lookupCategory = "KATEGORI",
                     onSaveLookup = onSaveLookup,
                     textPrimary = textPrimary,

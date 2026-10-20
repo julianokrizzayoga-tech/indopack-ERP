@@ -47,7 +47,15 @@ class GudangKuApp : Application() {
                 // Tarik seluruh data terbaru dari Cloud agar perangkat langsung sinkron
                 com.gudangku.admin.sync.FirestoreSyncManager.pullAllDataFromCloud(database)
                 // Harga beli stok yang dulu tertimpa total Resep HPP dikembalikan ke modal cup (sekali, HP Owner)
-                if (com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) runCatching { repository.perbaikiModalTercampur() }
+                if (com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) runCatching {
+                    repository.perbaikiModalTercampur()
+                    // Sekali per instalasi: resep standar lama di HP ini naik ke cloud (setelahnya ikut sinkron biasa)
+                    val prefs = getSharedPreferences("migrasi", MODE_PRIVATE)
+                    if (!prefs.getBoolean("resep_standar_diunggah", false)) {
+                        repository.unggahResepStandar()
+                        prefs.edit().putBoolean("resep_standar_diunggah", true).apply()
+                    }
+                }
                 // Posting jurnal baru dimulai setelah data cloud ditarik, supaya tidak dianggap sumber hilang
                 com.gudangku.admin.utils.PencatatJurnal.mulai(database, repository, appScope)
             }

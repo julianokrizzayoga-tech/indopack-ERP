@@ -121,6 +121,14 @@ fun ExportReportsScreen(
                     onClick = { navController.navigate(com.gudangku.admin.ui.navigation.Screen.HppCustomer.createRoute(null)) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 ) { Text("HPP per Customer →") }
+                OutlinedButton(
+                    onClick = { navController.navigate(com.gudangku.admin.ui.navigation.Screen.CocokPembelian.route) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                ) { Text("Cocokkan Pembelian: PO, barang masuk, faktur →") }
+                OutlinedButton(
+                    onClick = { navController.navigate(com.gudangku.admin.ui.navigation.Screen.StokLambat.route) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                ) { Text("Stok Lambat Laku: modal yang mengendap →") }
             }
             // 0. TUTUP BUKU (Owner): kunci periode yang sudah selesai, seperti lock date Odoo
             if (com.gudangku.admin.auth.FirebaseAuthManager.isOwner()) {

@@ -34,6 +34,8 @@ sealed class Screen(val route: String) {
     object UmurPiutang : Screen("umur_piutang")
     object RekonsiliasiBank : Screen("rekonsiliasi_bank")
     object AnalisisCustomer : Screen("analisis_customer")
+    object CocokPembelian : Screen("cocok_pembelian")
+    object StokLambat : Screen("stok_lambat")
     object HppCustomer : Screen("hpp_customer?customerId={customerId}") {
         fun createRoute(customerId: String?) = "hpp_customer" + (customerId?.let { "?customerId=$it" } ?: "")
     }

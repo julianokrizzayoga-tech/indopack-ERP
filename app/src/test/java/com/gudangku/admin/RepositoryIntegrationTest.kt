@@ -1264,17 +1264,6 @@ class RepositoryIntegrationTest {
     }
 
     @Test
-    fun creditLimitSendsOrderToOwnerApproval() = runBlocking {
-        db.customerDao().insertCustomer(db.customerDao().getCustomerById("C1")!!.copy(batasKredit = 1_500_000.0))
-        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000))) // piutang 1 jt, masih di bawah batas
-        assertEquals("Disetujui", db.invoiceDao().getInvoiceById("I1")!!.statusApproval)
-        repo.createInvoiceAtomic(invoice("I2"), listOf(item("I2", 1000))) // total piutang 2 jt > 1,5 jt
-        assertEquals("Menunggu Persetujuan", db.invoiceDao().getInvoiceById("I2")!!.statusApproval)
-        // Batas kredit tidak membuat pesanan lama ditandai "Disetujui tanpa ACC Owner"
-        assertTrue(repo.perluTindakan("2026-10-01").none { it.judul == "Disetujui tanpa ACC Owner" })
-    }
-
-    @Test
     fun salesAnalysisPerCustomer() = runBlocking {
         db.customerDao().insertCustomer(CustomerEntity(id = "C2", namaCustomer = "Toko B", bolehTanpaDp = true))
         repo.createInvoiceAtomic(invoice("I1").copy(tanggal = "2026-10-01"), listOf(item("I1", 1000)))
@@ -1297,5 +1286,47 @@ class RepositoryIntegrationTest {
         assertTrue(repo.perluTindakan("$bulanIni-28").any { it.judul == "Stok opname bulan ini" })
         repo.terapkanSesiOpname(mapOf("CUP" to 5000), "Opname") // semua cocok, tetap tercatat
         assertTrue(repo.perluTindakan("$bulanIni-28").none { it.judul == "Stok opname bulan ini" })
+    }
+
+    @Test
+    fun productionMaterialUsageGoesToCostOfGoods() = runBlocking {
+        db.productDao().insertProduct(ProductEntity(kodeBarang = "CAT-MERAH", namaBarang = "Cat sablon merah", kategori = "Bahan Produksi", unit = "KG", stockQty = 0, hargaBeli = 80_000.0))
+        repo.recordManualStockMovement("CAT-MERAH", 10, "MASUK", "PO-CAT", hargaSatuan = 80_000.0) // beli 10 kg -> persediaan
+        repo.catatPemakaianBahan("CAT-MERAH", 2, "Pesanan Kopi Senja")
+        repo.performStockOpname("CAT-MERAH", 7) // hitung fisik: 1 kg lagi terpakai
+        assertEquals(7, stock("CAT-MERAH"))
+        repo.postingJurnal("2026-10-31")
+        val s = saldoJurnal()
+        assertEquals(240_000.0, s[Akun.HPP] ?: 0.0, 0.01)                 // 3 kg x 80.000 jadi biaya produksi
+        assertEquals(0.0, s[Akun.KERUGIAN_PERSEDIAAN] ?: 0.0, 0.01)       // bukan barang hilang
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { repo.catatPemakaianBahan("CUP", 1, null) } } // cup bukan bahan
+        Unit
+    }
+
+    @Test
+    fun purchaseMatchingFlagsShortDeliveryAndInvoiceDifference() = runBlocking {
+        val po = PurchaseOrderEntity(id = "PO-1", nomorPO = "PO/0001", supplierId = "Pabrik A", tanggalPesan = "2026-10-01", status = "Diterima")
+        db.purchaseOrderDao().insertPO(po)
+        db.purchaseOrderDao().insertPOItems(listOf(PurchaseOrderItemEntity(id = "POI-1", poId = "PO-1", kodeBarang = "CUP", namaBarang = "Cup 16oz", qty = 1000, hargaSatuan = 100.0, subtotal = 100_000.0)))
+        // Barang Masuk yang menarik PO: hanya 900 pcs datang
+        repo.recordManualStockMovement("CUP", 900, "MASUK", "Restock Manual", catatan = "Restock Masuk | Supplier: Pabrik A | Ref: PO/0001", hargaSatuan = 100.0)
+        val utang = repo.recordSupplierDebtOnReceipt("Pabrik A", 90_000.0, "2026-10-02", "PO/0001", "PO-1")
+        repo.completeSupplierInvoice(utang.id, "F-77", "2026-10-03", biayaTambahan = 10_000.0) // faktur ditagih 100.000
+        val s = repo.cocokPembelian().single()
+        assertEquals("PO/0001", s.nomorPO)
+        assertTrue(s.masalah.any { it.contains("dipesan 1.000") && it.contains("diterima 900") })
+        assertTrue(s.masalah.any { it.startsWith("Faktur") })
+        assertEquals(1, repo.perluTindakan("2026-10-05").single { it.judul == "Pembelian tidak cocok" }.jumlah)
+    }
+
+    @Test
+    fun slowMovingStockListsIdleGoods() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        kirim("I1", tanggal = "2026-10-01") // cup keluar hari ini (tanggal mutasi = hari ini)
+        val hariIni = com.gudangku.admin.utils.Formatters.getCurrentDateStr()
+        val lambat = repo.stokLambatLaku(60, hariIni)
+        assertEquals(listOf("LID-BENING"), lambat.map { it.kodeBarang }) // tutup tidak pernah keluar
+        assertEquals(250_000.0, lambat.single().nilai, 0.01)               // 5.000 x 50
+        assertEquals(null, lambat.single().hariDiam)
     }
 }
