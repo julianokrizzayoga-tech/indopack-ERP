@@ -76,7 +76,12 @@ fun ProductionScheduleScreen(
     val hideCompleted by viewModel.hideCompleted.collectAsState()
     val companyProfile by viewModel.companyProfile.collectAsState()
     val products by viewModel.products.collectAsState()
-    val maxCapacity = companyProfile?.kapasitasProduksiPerHari?.let { if (it > 100) 5 else it } ?: 5
+    val jadwal by viewModel.jadwal.collectAsState()
+    val alasanTelat by viewModel.alasanTelat.collectAsState()
+    val alasanReject by viewModel.alasanReject.collectAsState()
+    var tanggalDiatur by remember { mutableStateOf<java.time.LocalDate?>(null) }
+    var dampakUrgent by remember { mutableStateOf<Pair<ProductionTaskEntity, List<ProductionTaskEntity>>?>(null) }
+    var kecepatanNyata by remember { mutableStateOf<List<com.gudangku.admin.data.repository.IndopackRepository.KecepatanNyata>>(emptyList()) }
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var selectedTaskForDetail by remember { mutableStateOf<ProductionTaskEntity?>(null) }
@@ -84,11 +89,6 @@ fun ProductionScheduleScreen(
     var taskToCompleteWithPhoto by remember { mutableStateOf<ProductionTaskEntity?>(null) }
     var previewFullPhotoUrl by remember { mutableStateOf<String?>(null) }
 
-    // Warning confirmation dialog states (Exceeding Daily Capacity)
-    var showCapacityWarningDialog by remember { mutableStateOf(false) }
-    var warningDate by remember { mutableStateOf("") }
-    var warningActiveCount by remember { mutableIntStateOf(0) }
-    var pendingWarningAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showKapasitasDialog by remember { mutableStateOf(false) }
     var taskToDelete by remember { mutableStateOf<ProductionTaskEntity?>(null) }
 
@@ -280,117 +280,15 @@ fun ProductionScheduleScreen(
                 }
             }
 
-            // 1.5 Kapasitas Harian Produksi (Batas Slot Harian - Simetris & Anti-Dempet)
+            // 1.5 Kapasitas produksi dalam jam (Odoo work center + kalender kerja)
             item {
-                val todayStr = Formatters.getCurrentDateStr()
-                val todayActiveCount = viewModel.getActiveTaskCountForDate(todayStr)
-                val capacityRatio = (todayActiveCount.toFloat() / maxCapacity.toFloat()).coerceIn(0f, 1f)
-                val isNearFull: Boolean = todayActiveCount >= (maxCapacity - 1).coerceAtLeast(1)
-                val isFull: Boolean = todayActiveCount >= maxCapacity
-                val sisaSlot = (maxCapacity - todayActiveCount).coerceAtLeast(0)
-
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = cardBg),
-                    shape = RoundedCornerShape(12.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isNearFull) ApexRed.copy(alpha = 0.6f) else borderCol),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isNearFull) ApexRedContainer else StitchTertiaryContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.PrecisionManufacturing,
-                                        contentDescription = null,
-                                        tint = if (isNearFull) ApexRedDark else StitchTertiaryDark,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    Text(
-                                        text = "Kapasitas Produksi Harian",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = if (isFull) "Kuota hari ini penuh" else "$sisaSlot slot tersisa hari ini",
-                                        fontSize = 10.sp,
-                                        color = if (isFull) ApexRedDark else textSecondary,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isNearFull) ApexRedContainer else StitchTertiaryContainer,
-                                    modifier = Modifier.height(28.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 8.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = if (isFull) "PENUH ($todayActiveCount/$maxCapacity)" else "$todayActiveCount / $maxCapacity Slot",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isNearFull) ApexRedDark else StitchTertiaryDark,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = subCardBg,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
-                                    modifier = Modifier
-                                        .height(28.dp)
-                                        .clickable { showKapasitasDialog = true }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(Icons.Default.Tune, contentDescription = null, tint = ApexRed, modifier = Modifier.size(12.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Atur", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = ApexRed, maxLines = 1)
-                                    }
-                                }
-                            }
-                        }
-
-                        LinearProgressIndicator(
-                            progress = { capacityRatio },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(CircleShape),
-                            color = if (isNearFull) ApexRed else StitchTertiary,
-                            trackColor = subCardBg
-                        )
-                    }
-                }
+                KartuKapasitasJam(
+                    jadwal = jadwal, cardBg = cardBg, subCardBg = subCardBg, borderCol = borderCol,
+                    textPrimary = textPrimary, textSecondary = textSecondary,
+                    onTanggal = { tanggalDiatur = it },
+                    onAtur = { showKapasitasDialog = true },
+                    onLaporan = { navController.navigate(Screen.LaporanProduksi.route) }
+                )
             }
 
             // 2. Search Bar
@@ -498,8 +396,8 @@ fun ProductionScheduleScreen(
             } else {
                 val groupedTasks = taskList.groupBy { viewModel.normalizeDate(it.deadlineTanggal).ifBlank { "Tanpa Deadline" } }
                 groupedTasks.forEach { (tanggal, tasksInDate) ->
-                    val activeInDate = viewModel.getActiveTaskCountForDate(tanggal)
-                    val isFull = activeInDate >= maxCapacity
+                    val jamGrup = tasksInDate.sumOf { jadwal?.untuk(it.id)?.jam ?: 0.0 }
+                    val isFull = tasksInDate.any { jadwal?.untuk(it.id)?.rencana?.telat == true }
 
                     item(key = "header_$tanggal") {
                         Surface(
@@ -543,7 +441,7 @@ fun ProductionScheduleScreen(
                                         color = if (isFull) ApexRedContainer else Color(0xFFDCFCE7)
                                     ) {
                                         Text(
-                                            text = "$activeInDate / $maxCapacity slot",
+                                            text = "${jamTeks(jamGrup)} jam",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isFull) ApexRedDark else Color(0xFF065F46),
@@ -563,7 +461,7 @@ fun ProductionScheduleScreen(
                                                 Icon(Icons.Default.Warning, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
                                                 Spacer(modifier = Modifier.width(3.dp))
                                                 Text(
-                                                    text = "PENUH",
+                                                    text = "TELAT",
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = Color.White
@@ -585,6 +483,8 @@ fun ProductionScheduleScreen(
                     itemsIndexed(sortedTasksInDate, key = { _, it -> it.id }) { idx, task ->
                         ProductionTaskCard(
                             task = task,
+                            rencana = jadwal?.untuk(task.id),
+                            alasanKendalaList = alasanTelat,
                             cardBg = cardBg,
                             subCardBg = subCardBg,
                             borderCol = borderCol,
@@ -612,21 +512,16 @@ fun ProductionScheduleScreen(
                                 }
                             },
                             onStatusChange = { newSt, alasan -> viewModel.updateTaskStatus(task.id, newSt, alasan) },
-                            onUrgencyChange = { newUrg -> viewModel.updateTaskUrgency(task.id, newUrg) },
-                            onReschedule = { newDate, newTime ->
-                                val countInTarget = viewModel.getActiveTaskCountForDate(newDate)
-                                if (newDate != task.deadlineTanggal && countInTarget >= maxCapacity) {
-                                    warningDate = newDate
-                                    warningActiveCount = countInTarget
-                                    pendingWarningAction = {
-                                        viewModel.updateTaskDeadline(task.id, newDate, newTime)
-                                        Toast.makeText(context, "Jadwal task berhasil diubah ke $newDate", Toast.LENGTH_SHORT).show()
+                            onUrgencyChange = { newUrg ->
+                                if (newUrg == "Urgent" && task.urgency != "Urgent") {
+                                    viewModel.cekDampakUrgent(task.id) { list ->
+                                        if (list.isEmpty()) viewModel.updateTaskUrgency(task.id, newUrg) else dampakUrgent = task to list
                                     }
-                                    showCapacityWarningDialog = true
-                                } else {
-                                    viewModel.updateTaskDeadline(task.id, newDate, newTime)
-                                    Toast.makeText(context, "Jadwal task berhasil diubah ke $newDate", Toast.LENGTH_SHORT).show()
-                                }
+                                } else viewModel.updateTaskUrgency(task.id, newUrg)
+                            },
+                            onReschedule = { newDate, newTime ->
+                                viewModel.updateTaskDeadline(task.id, newDate, newTime)
+                                Toast.makeText(context, "Deadline task diubah ke $newDate", Toast.LENGTH_SHORT).show()
                             },
                             onNavigateInvoice = { invId ->
                                 try {
@@ -850,12 +745,7 @@ fun ProductionScheduleScreen(
                         viewModel.setSearchQuery("")
                         viewModel.setStatusFilter("Semua")
                         viewModel.setUrgencyFilter(null)
-                        val activeInDate = viewModel.getActiveTaskCountForDate(tgl)
-                        if (activeInDate > maxCapacity) {
-                            Toast.makeText(context, "Task berhasil disimpan! (Perhatian: melebihi kapasitas $maxCapacity slot)", Toast.LENGTH_LONG).show()
-                        } else {
-                            Toast.makeText(context, "Task Produksi Berhasil Ditambahkan!", Toast.LENGTH_SHORT).show()
-                        }
+                        Toast.makeText(context, "Task Produksi Berhasil Ditambahkan!", Toast.LENGTH_SHORT).show()
                         com.gudangku.admin.utils.IndopackAlertWorker.triggerImmediateCheck(context)
                     },
                     onError = { err ->
@@ -867,8 +757,20 @@ fun ProductionScheduleScreen(
     }
 
     if (selectedTaskForDetail != null) {
+        val detail = selectedTaskForDetail!!
+        var sisaSablon by remember(detail.id) { mutableIntStateOf(0) }
+        LaunchedEffect(detail.id) { sisaSablon = viewModel.sisaSablonUntuk(detail) }
         TaskDetailDialog(
-            task = selectedTaskForDetail!!,
+            task = allTasks.firstOrNull { it.id == detail.id } ?: detail,
+            alasanKendalaList = alasanTelat,
+            sisaSablon = sisaSablon,
+            onToggleLogo = { viewModel.aturLogoBaru(detail.id, it) },
+            onPakaiSisa = { qty ->
+                viewModel.pakaiSisaSablon(detail.id, qty) { err ->
+                    Toast.makeText(context, err ?: "Sisa sablon dipakai, target task dikurangi $qty pcs", Toast.LENGTH_LONG).show()
+                    if (err == null) sisaSablon = 0
+                }
+            },
             onDismiss = { selectedTaskForDetail = null },
             onStatusChange = { newSt, catatan ->
                 viewModel.updateTaskStatus(selectedTaskForDetail!!.id, newSt, catatan)
@@ -1106,10 +1008,12 @@ fun ProductionScheduleScreen(
     if (taskToCompleteWithPhoto != null) {
         CompleteTaskPhotoDialog(
             task = taskToCompleteWithPhoto!!,
+            alasanTelatList = alasanTelat,
+            alasanRejectList = alasanReject,
             onDismiss = { taskToCompleteWithPhoto = null },
-            onConfirm = { photoUrl, qtyReject, hasilQc ->
+            onConfirm = { photoUrl, qtyReject, hasilQc, alasanRej, qtyLebih, alasanTlt ->
                 val currentTask = taskToCompleteWithPhoto!!
-                viewModel.updateTaskStatus(currentTask.id, "Selesai", null, photoUrl, qtyReject, hasilQc)
+                viewModel.updateTaskStatus(currentTask.id, "Selesai", null, photoUrl, qtyReject, hasilQc, alasanTlt, alasanRej, qtyLebih)
                 com.gudangku.admin.utils.IndopackAlertWorker.notifyTaskCompleted(context, currentTask.namaBarang, currentTask.qtyTarget)
                 Toast.makeText(context, "Task selesai & bukti terverifikasi!", Toast.LENGTH_SHORT).show()
                 taskToCompleteWithPhoto = null
@@ -1187,47 +1091,6 @@ fun ProductionScheduleScreen(
                 }
             }
         }
-    }
-
-    if (showCapacityWarningDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showCapacityWarningDialog = false
-                pendingWarningAction = null
-            },
-            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = ApexRed, modifier = Modifier.size(28.dp)) },
-            title = { Text("Peringatan Kapasitas Harian", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-            text = {
-                Text(
-                    text = "Tanggal $warningDate sudah $warningActiveCount/$maxCapacity slot terisi. Tambah task ke tanggal ini akan melebihi kapasitas harian. Lanjutkan?",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showCapacityWarningDialog = false
-                        pendingWarningAction?.invoke()
-                        pendingWarningAction = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
-                ) {
-                    Text("Tetap Lanjutkan", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = {
-                        showCapacityWarningDialog = false
-                        pendingWarningAction = null
-                        showCreateDialog = true
-                    }
-                ) {
-                    Text("Pilih Tanggal Lain")
-                }
-            }
-        )
     }
 
     if (taskToDelete != null) {
@@ -1368,107 +1231,51 @@ fun ProductionScheduleScreen(
     }
 
     if (showKapasitasDialog) {
-        var kapasitasCount by remember { mutableIntStateOf(maxCapacity) }
-        AlertDialog(
-            onDismissRequest = { showKapasitasDialog = false },
-            icon = { Icon(Icons.Default.PrecisionManufacturing, contentDescription = null, tint = ApexRed, modifier = Modifier.size(28.dp)) },
-            title = {
-                Text("Atur Kapasitas Harian", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        LaunchedEffect(Unit) { kecepatanNyata = viewModel.kecepatanNyata() }
+        AturanProduksiDialog(
+            profil = companyProfile,
+            kecepatanNyata = kecepatanNyata,
+            onSimpan = { jamKerja, screenBaru, screenAda, cup, bowl, telat, reject ->
+                viewModel.simpanAturanProduksi(jamKerja, screenBaru, screenAda, cup, bowl, telat, reject)
+                showKapasitasDialog = false
+                Toast.makeText(context, "Aturan produksi disimpan", Toast.LENGTH_SHORT).show()
             },
+            onDismiss = { showKapasitasDialog = false }
+        )
+    }
+
+    tanggalDiatur?.let { tgl ->
+        val aturan = jadwal?.aturan ?: com.gudangku.admin.utils.JadwalProduksi.Aturan()
+        AturJamTanggalDialog(
+            tanggal = tgl,
+            jamSekarang = com.gudangku.admin.utils.JadwalProduksi.kapasitas(tgl, aturan),
+            jamBawaan = com.gudangku.admin.utils.JadwalProduksi.kapasitas(tgl, aturan.copy(jamKhusus = emptyMap())),
+            onSimpan = { jam ->
+                viewModel.aturJamTanggal(tgl, jam)
+                tanggalDiatur = null
+            },
+            onDismiss = { tanggalDiatur = null }
+        )
+    }
+
+    dampakUrgent?.let { (task, list) ->
+        AlertDialog(
+            onDismissRequest = { dampakUrgent = null },
+            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = ApexRed) },
+            title = { Text("Jadikan Urgent?", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text(
-                        text = "Tentukan batas kuota slot pengerjaan sablon & make-to-order per hari untuk memantau kapasitas antrean.",
-                        fontSize = 12.sp,
-                        color = textSecondary,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-
-                    // Stepper (- / +)
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = subCardBg,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            IconButton(
-                                onClick = { if (kapasitasCount > 1) kapasitasCount-- },
-                                enabled = kapasitasCount > 1
-                            ) {
-                                Icon(Icons.Default.Remove, contentDescription = "Kurang", tint = if (kapasitasCount > 1) textPrimary else textSecondary.copy(alpha = 0.3f))
-                            }
-
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(horizontal = 20.dp)
-                            ) {
-                                Text(
-                                    text = "$kapasitasCount",
-                                    fontSize = 28.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = ApexRed
-                                )
-                                Text("Slot / Hari", fontSize = 11.sp, color = textSecondary)
-                            }
-
-                            IconButton(
-                                onClick = { if (kapasitasCount < 100) kapasitasCount++ }
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "Tambah", tint = textPrimary)
-                            }
-                        }
-                    }
-
-                    // Preset Chips
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
-                    ) {
-                        listOf(5, 8, 10, 15, 20).forEach { preset ->
-                            val isSel = kapasitasCount == preset
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSel) ApexRed else cardBg,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, if (isSel) ApexRed else borderCol),
-                                modifier = Modifier.clickable { kapasitasCount = preset }
-                            ) {
-                                Text(
-                                    text = "$preset Slot",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSel) Color.White else textPrimary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${task.nomorTask} akan dikerjakan duluan. Order berikut jadi lewat deadline:", fontSize = 13.sp)
+                    list.forEach { Text("• ${it.nomorTask} ${it.namaBarang} (deadline ${it.deadlineTanggal})", fontSize = 12.sp, color = ApexRed) }
+                    Text("Kabari customernya, atau atur lembur di kalender kapasitas.", fontSize = 11.sp, color = textSecondary)
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.updateDailyCapacity(kapasitasCount) {
-                            showKapasitasDialog = false
-                            Toast.makeText(context, "Kapasitas harian diubah menjadi $kapasitasCount slot", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
-                ) {
-                    Text("Simpan", fontWeight = FontWeight.Bold)
+                Button(onClick = { viewModel.updateTaskUrgency(task.id, "Urgent"); dampakUrgent = null }, colors = ButtonDefaults.buttonColors(containerColor = ApexRed)) {
+                    Text("Tetap Urgent")
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showKapasitasDialog = false }) {
-                    Text("Batal")
-                }
-            }
+            dismissButton = { TextButton(onClick = { dampakUrgent = null }) { Text("Batal") } }
         )
     }
 }
@@ -1476,6 +1283,8 @@ fun ProductionScheduleScreen(
 @Composable
 fun ProductionTaskCard(
     task: ProductionTaskEntity,
+    rencana: com.gudangku.admin.data.repository.IndopackRepository.JadwalTask? = null,
+    alasanKendalaList: List<String> = emptyList(),
     cardBg: Color,
     subCardBg: Color,
     borderCol: Color,
@@ -1777,6 +1586,20 @@ fun ProductionTaskCard(
                 }
             }
 
+            // Perkiraan dari jadwal jam (screening + printing)
+            if (rencana != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                val selesai = rencana.rencana.selesai
+                Text(
+                    text = "± ${jamTeks(rencana.jam)} jam (${if (task.logoBaru) "logo baru" else "screen ada"}) • " +
+                        (if (selesai == null) "belum muat dalam setahun" else "perkiraan selesai ${tanggalTeks(selesai)}") +
+                        if (rencana.rencana.telat) " • LEWAT DEADLINE" else "",
+                    fontSize = 11.sp,
+                    fontWeight = if (rencana.rencana.telat) FontWeight.Bold else FontWeight.Normal,
+                    color = if (rencana.rencana.telat) ApexRed else textSecondary
+                )
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
 
             // Footer Deadline & Operator
@@ -1943,19 +1766,7 @@ fun ProductionTaskCard(
             title = { Text("Tandai Task Terkendala", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Masukkan alasan atau penyebab kendala produksi (misal: Mati listrik, Tinta merah habis, Plat sablon pecah):",
-                        fontSize = 12.sp,
-                        color = textSecondary
-                    )
-                    OutlinedTextField(
-                        value = alasanInput,
-                        onValueChange = { alasanInput = it },
-                        placeholder = { Text("Alasan kendala...") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = false,
-                        maxLines = 3
-                    )
+                    PilihAlasan("Penyebab kendala", alasanKendalaList, alasanInput) { alasanInput = it }
                 }
             },
             confirmButton = {
@@ -2055,9 +1866,17 @@ fun ProductionTaskCard(
 @Composable
 fun CompleteTaskPhotoDialog(
     task: ProductionTaskEntity,
+    alasanTelatList: List<String> = emptyList(),
+    alasanRejectList: List<String> = emptyList(),
     onDismiss: () -> Unit,
-    onConfirm: (photoPath: String?, qtyReject: Int, hasilQc: String) -> Unit
+    onConfirm: (photoPath: String?, qtyReject: Int, hasilQc: String, alasanReject: String?, qtyLebih: Int, alasanTelat: String?) -> Unit
 ) {
+    // Selesai sesudah deadline: alasan wajib dipilih (Odoo productivity loss)
+    val telat = com.gudangku.admin.data.repository.tanggalLokal(task.deadlineTanggal)?.let { java.time.LocalDate.now() > it } == true
+    var alasanTelat by remember { mutableStateOf("") }
+    var alasanReject by remember { mutableStateOf("") }
+    var lebihStr by remember { mutableStateOf("") }
+    val qtyLebih = lebihStr.toIntOrNull() ?: 0
     // Quality check sablon (Odoo Quality): semua poin harus dicentang sebelum task bisa diselesaikan
     val poinQc = listOf("Warna sesuai pesanan", "Posisi & ukuran logo sesuai desain", "Cetakan tidak luntur / belang", "Jumlah sesuai target")
     val qcCentang = remember { mutableStateListOf<String>() }
@@ -2092,7 +1911,9 @@ fun CompleteTaskPhotoDialog(
             shadowElevation = 8.dp
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Header Row
@@ -2328,6 +2149,22 @@ fun CompleteTaskPhotoDialog(
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (qtyReject > 0) PilihAlasan("Alasan reject", alasanRejectList, alasanReject) { alasanReject = it }
+
+                OutlinedTextField(
+                    value = lebihStr,
+                    onValueChange = { v -> lebihStr = v.filter { it.isDigit() }.take(7) },
+                    label = { Text("Cup lebih yang ikut tersablon (pcs)", fontSize = 12.sp) },
+                    supportingText = { Text("Disimpan untuk order berikutnya customer ini. Stok cup polos dipotong sebanyak ini.", fontSize = 10.sp) },
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (telat) {
+                    Text("Task ini selesai lewat deadline (${task.deadlineTanggal}).", fontSize = 12.sp, color = ApexRed, fontWeight = FontWeight.SemiBold)
+                    PilihAlasan("Kenapa telat? (wajib)", alasanTelatList, alasanTelat) { alasanTelat = it }
+                }
 
                 Spacer(modifier = Modifier.height(2.dp))
 
@@ -2359,13 +2196,13 @@ fun CompleteTaskPhotoDialog(
                                         "proof_${task.id.takeLast(6)}"
                                     )
                                     isUploading = false
-                                    onConfirm(uploadedPath, qtyReject, hasilQc)
+                                    onConfirm(uploadedPath, qtyReject, hasilQc, alasanReject.ifBlank { null }, qtyLebih, alasanTelat.ifBlank { null })
                                 }
                             } else {
-                                onConfirm(null, qtyReject, hasilQc)
+                                onConfirm(null, qtyReject, hasilQc, alasanReject.ifBlank { null }, qtyLebih, alasanTelat.ifBlank { null })
                             }
                         },
-                        enabled = !isUploading && qcLulus,
+                        enabled = !isUploading && qcLulus && (!telat || alasanTelat.isNotBlank()),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier

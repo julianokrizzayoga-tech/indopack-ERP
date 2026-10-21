@@ -107,7 +107,6 @@ fun SettingsScreen(
     var showSupplierDialog by remember { mutableStateOf(false) }
     var showPaymentMethodDialog by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
-    var showEditKapasitasDialog by remember { mutableStateOf(false) }
     var showEditApprovalDialog by remember { mutableStateOf(false) }
     var showEditCompanyDialog by remember { mutableStateOf(false) }
     var showPurgeDummyDialog by remember { mutableStateOf(false) }
@@ -681,7 +680,7 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { showEditKapasitasDialog = true }
+                            .clickable { navController?.navigate(com.gudangku.admin.ui.navigation.Screen.Production.route) }
                             .padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -696,7 +695,7 @@ fun SettingsScreen(
                                 )
                             )
                             Text(
-                                text = "Batas antrean order sablon/hari untuk peringatan kapasitas penuh",
+                                text = "Jam kerja, screening & kecepatan sablon. Diatur di Jadwal Produksi > Atur",
                                 style = StitchType.bodySm.copy(fontSize = 11.sp, color = textSecondaryCol)
                             )
                         }
@@ -705,9 +704,8 @@ fun SettingsScreen(
                                 shape = RoundedCornerShape(6.dp),
                                 color = ApexRedContainer
                             ) {
-                                val cap = companyProfile?.kapasitasProduksiPerHari?.let { if (it > 100) 5 else it } ?: 5
                                 Text(
-                                    text = "$cap Slot / Hari",
+                                    text = "${com.gudangku.admin.ui.screens.production.jamTeks(companyProfile?.jamKerjaPerHari ?: 10.0)} Jam / Hari",
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     style = StitchType.labelSm.copy(
                                         fontSize = 11.sp,
@@ -1267,128 +1265,6 @@ fun SettingsScreen(
     // =============================================================
     // EDIT KAPASITAS PRODUKSI DIALOG
     // =============================================================
-
-    if (showEditKapasitasDialog) {
-        var kapasitasCount by remember {
-            val curVal = companyProfile?.kapasitasProduksiPerHari?.let { if (it > 100) 5 else it } ?: 5
-            mutableIntStateOf(curVal)
-        }
-        AlertDialog(
-            onDismissRequest = { showEditKapasitasDialog = false },
-            shape = RoundedCornerShape(StitchRadius.card),
-            icon = {
-                Icon(Icons.Default.PrecisionManufacturing, contentDescription = null, tint = ApexRed, modifier = Modifier.size(28.dp))
-            },
-            title = {
-                Text(
-                    text = "Edit Kapasitas Produksi",
-                    style = StitchType.headlineSm.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text(
-                        text = "Tentukan batas maksimal kuota antrean produksi per hari. Sistem akan menampilkan status kuota penuh jika pesanan mencapai batas.",
-                        style = StitchType.bodySm.copy(fontSize = 12.sp, color = textSecondaryCol),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-
-                    // Stepper (- / +)
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = subCardBg,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            IconButton(
-                                onClick = { if (kapasitasCount > 1) kapasitasCount-- },
-                                enabled = kapasitasCount > 1
-                            ) {
-                                Icon(
-                                    Icons.Default.Remove,
-                                    contentDescription = "Kurang",
-                                    tint = if (kapasitasCount > 1) MaterialTheme.colorScheme.onBackground else textSecondaryCol.copy(alpha = 0.3f)
-                                )
-                            }
-
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(horizontal = 20.dp)
-                            ) {
-                                Text(
-                                    text = "$kapasitasCount",
-                                    fontSize = 28.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = ApexRed
-                                )
-                                Text("Slot / Hari", fontSize = 11.sp, color = textSecondaryCol)
-                            }
-
-                            IconButton(
-                                onClick = { if (kapasitasCount < 100) kapasitasCount++ }
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "Tambah", tint = MaterialTheme.colorScheme.onBackground)
-                            }
-                        }
-                    }
-
-                    // Preset Chips
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
-                    ) {
-                        listOf(5, 8, 10, 15, 20).forEach { preset ->
-                            val isSel = kapasitasCount == preset
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSel) ApexRed else cardBg,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, if (isSel) ApexRed else borderCol),
-                                modifier = Modifier.clickable { kapasitasCount = preset }
-                            ) {
-                                Text(
-                                    text = "$preset Slot",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSel) Color.White else textSecondaryCol,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val newCap = kapasitasCount
-                        scope.launch {
-                            val current = companyProfile ?: repo.getCompanyProfile() ?: com.gudangku.admin.data.local.entities.CompanyProfileEntity()
-                            repo.saveCompanyProfile(current.copy(kapasitasProduksiPerHari = newCap, updatedAt = System.currentTimeMillis()))
-                            showEditKapasitasDialog = false
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = ApexRed)
-                ) {
-                    Text("Simpan", fontWeight = FontWeight.Bold, color = Color.White)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditKapasitasDialog = false }) {
-                    Text("Batal")
-                }
-            }
-        )
-    }
 
     // =============================================================
     // EDIT THRESHOLD APPROVAL DIALOG

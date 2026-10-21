@@ -5,7 +5,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gudangku.admin.GudangKuApp
 import com.gudangku.admin.data.local.entities.ProductionTaskEntity
+import com.gudangku.admin.data.repository.ALASAN_REJECT_BAWAAN
+import com.gudangku.admin.data.repository.ALASAN_TELAT_BAWAAN
+import com.gudangku.admin.data.repository.IndopackRepository
+import com.gudangku.admin.data.repository.daftarAlasan
 import com.gudangku.admin.utils.Formatters
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -22,6 +27,16 @@ class ProductionViewModel(application: Application) : AndroidViewModel(applicati
 
     val products = repository.getAllProductsFlow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Jadwal dalam jam (screening + printing) disusun maju dari hari ini, ala Odoo work center. */
+    val jadwal: StateFlow<IndopackRepository.HasilJadwal?> = combine(allTasks, companyProfile) { t, p -> repository.susunJadwal(t, p) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val alasanTelat = companyProfile.map { daftarAlasan(it?.alasanTelat, ALASAN_TELAT_BAWAAN) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ALASAN_TELAT_BAWAAN)
+    val alasanReject = companyProfile.map { daftarAlasan(it?.alasanReject, ALASAN_REJECT_BAWAAN) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ALASAN_REJECT_BAWAAN)
 
     val runningTasks: StateFlow<List<ProductionTaskEntity>> = allTasks.map { list ->
         list.filter { it.status.equals("Proses", ignoreCase = true) }
@@ -204,13 +219,6 @@ class ProductionViewModel(application: Application) : AndroidViewModel(applicati
         else -> 0
     }
 
-    fun getActiveTaskCountForDate(tanggal: String): Int {
-        val targetNorm = normalizeDate(tanggal)
-        return allTasks.value.count {
-            normalizeDate(it.deadlineTanggal) == targetNorm && !it.status.equals("Selesai", ignoreCase = true)
-        }
-    }
-
     fun startTask(taskId: String, operatorName: String) {
         viewModelScope.launch {
             repository.startProductionTask(taskId, operatorName)
@@ -223,10 +231,13 @@ class ProductionViewModel(application: Application) : AndroidViewModel(applicati
         alasanKendala: String? = null,
         buktiFotoSelesai: String? = null,
         qtyReject: Int = 0,
-        hasilQc: String? = null
+        hasilQc: String? = null,
+        alasanTelat: String? = null,
+        alasanReject: String? = null,
+        qtyLebih: Int = 0
     ) {
         viewModelScope.launch {
-            repository.updateProductionTaskStatus(taskId, newStatus, alasanKendala, buktiFotoSelesai, qtyReject, hasilQc)
+            repository.updateProductionTaskStatus(taskId, newStatus, alasanKendala, buktiFotoSelesai, qtyReject, hasilQc, alasanTelat, alasanReject, qtyLebih)
         }
     }
 
@@ -304,11 +315,34 @@ class ProductionViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun updateDailyCapacity(newCapacity: Int, onComplete: () -> Unit = {}) {
+    fun aturJamTanggal(tanggal: java.time.LocalDate, jam: Double?) {
+        viewModelScope.launch { repository.aturJamKerjaTanggal(tanggal, jam) }
+    }
+
+    fun simpanAturanProduksi(jamKerja: Double, screenBaru: Double, screenAda: Double, cup: Int, bowl: Int, telat: List<String>, reject: List<String>) {
+        viewModelScope.launch { repository.simpanAturanProduksi(jamKerja, screenBaru, screenAda, cup, bowl, telat, reject) }
+    }
+
+    suspend fun kecepatanNyata() = repository.kecepatanNyata()
+
+    /** Sebelum dijadikan Urgent: order mana yang jadi lewat deadline karena antreannya tergeser. */
+    fun cekDampakUrgent(taskId: String, onHasil: (List<ProductionTaskEntity>) -> Unit) {
+        viewModelScope.launch { onHasil(repository.dampakUrgent(taskId)) }
+    }
+
+    fun aturLogoBaru(taskId: String, logoBaru: Boolean) {
+        viewModelScope.launch { repository.aturLogoBaru(taskId, logoBaru) }
+    }
+
+    /** Sisa sablon customer pesanan task ini untuk barang yang sama (0 kalau tidak ada / bukan dari pesanan). */
+    suspend fun sisaSablonUntuk(task: ProductionTaskEntity): Int {
+        val customer = repository.customerUntukTask(task.id) ?: return 0
+        return repository.sisaSablonCustomer(customer.id).firstOrNull { it.kodeBarang == task.kodeBarang }?.qty ?: 0
+    }
+
+    fun pakaiSisaSablon(taskId: String, qty: Int, onSelesai: (String?) -> Unit) {
         viewModelScope.launch {
-            val current = repository.getCompanyProfile() ?: com.gudangku.admin.data.local.entities.CompanyProfileEntity()
-            repository.saveCompanyProfile(current.copy(kapasitasProduksiPerHari = newCapacity, updatedAt = System.currentTimeMillis()))
-            onComplete()
+            onSelesai(runCatching { repository.pakaiSisaSablon(taskId, qty) }.exceptionOrNull()?.message)
         }
     }
 }

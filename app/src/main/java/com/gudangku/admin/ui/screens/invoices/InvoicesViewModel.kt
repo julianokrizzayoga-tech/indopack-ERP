@@ -34,6 +34,7 @@ data class DraftInvoiceItem(
 private const val DP_DEFAULT_PERSEN = 50.0
 private const val DEADLINE_DEFAULT_HARI = 4
 
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 class InvoicesViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as GudangKuApp).repository
 
@@ -71,6 +72,10 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
     // Tenggat waktu pengiriman (format dd/MM/yyyy), diisi lewat DatePickerDialog di UI
     private val _deadlineTanggal = MutableStateFlow("")
     val deadlineTanggal: StateFlow<String> = _deadlineTanggal.asStateFlow()
+
+    /** Odoo "tanggal perkiraan": kalau pesanan ini masuk antrean produksi sekarang, kapan selesai & apa muat sebelum deadline. */
+    private val _cekJadwal = MutableStateFlow<com.gudangku.admin.data.repository.IndopackRepository.CekJadwal?>(null)
+    val cekJadwal: StateFlow<com.gudangku.admin.data.repository.IndopackRepository.CekJadwal?> = _cekJadwal.asStateFlow()
 
     // Syarat Pembayaran (CASH, DP_COD, TEMPO_7, TEMPO_14, TEMPO_30)
     private val _paymentTerms = MutableStateFlow("CASH")
@@ -196,6 +201,15 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
                     _downPayment.value = if (terms == "DP_COD") kotlin.math.round(total * DP_DEFAULT_PERSEN / 100.0) else 0.0
                 }
             }
+        }
+        viewModelScope.launch {
+            combine(_draftItems, _selectedCustomer, _deadlineTanggal) { items, c, d -> Triple(items, c?.id, d) }
+                .debounce(400)
+                .collectLatest { (items, customerId, deadline) ->
+                    // tutup tidak disablon, jadi tidak masuk antrean produksi
+                    val barang = items.filter { !it.itemType.equals("TUTUP", ignoreCase = true) && it.qty > 0 }.map { it.namaBarang to it.qty }
+                    _cekJadwal.value = if (barang.isEmpty()) null else repository.cekJadwalPesanan(barang, customerId, deadline.ifBlank { null })
+                }
         }
         viewModelScope.launch {
             // HPP bisa beda per customer: ganti customer -> hitung ulang estimasi modal

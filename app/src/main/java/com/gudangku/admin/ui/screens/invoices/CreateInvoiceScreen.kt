@@ -279,6 +279,7 @@ fun CreateInvoiceScreen(
 
     val deadlineTanggal by
     viewModel.deadlineTanggal.collectAsState()
+    val cekJadwal by viewModel.cekJadwal.collectAsState()
 
     val subtotal by
     viewModel.subtotal.collectAsState()
@@ -1675,15 +1676,22 @@ fun CreateInvoiceScreen(
                                     Modifier.height(6.dp)
                             )
 
+                            val cek = cekJadwal
                             Text(
-
-                                text =
-                                    "Pastikan barang siap kirim sebelum tanggal ini agar sesuai permintaan customer.",
-
-                                fontSize = 10.sp,
-
-                                color =
-                                    textSecondary
+                                text = when {
+                                    cek == null -> "Pastikan barang siap kirim sebelum tanggal ini agar sesuai permintaan customer."
+                                    cek.selesai == null -> "Produksi tidak muat dalam setahun ke depan. Cek kapasitas di Jadwal Produksi."
+                                    cek.telat -> "Tidak muat sebelum deadline: kurang ${com.gudangku.admin.ui.screens.production.jamTeks(cek.jamKurang)} jam. " +
+                                        "Paling cepat selesai ${com.gudangku.admin.ui.screens.production.tanggalTeks(cek.selesai)}. Atur lembur atau tawarkan tanggal lain."
+                                    else -> "Bisa. Produksi ± ${com.gudangku.admin.ui.screens.production.jamTeks(cek.jamPesanan)} jam, selesai paling cepat ${com.gudangku.admin.ui.screens.production.tanggalTeks(cek.selesai)}."
+                                } + if (cek != null && cek.terdampak.isNotEmpty()) " ${cek.terdampak.size} order lain jadi lewat deadline." else "",
+                                fontSize = 11.sp,
+                                fontWeight = if (cek != null) FontWeight.SemiBold else FontWeight.Normal,
+                                color = when {
+                                    cek == null -> textSecondary
+                                    cek.telat || cek.terdampak.isNotEmpty() -> ApexRed
+                                    else -> Color(0xFF059669)
+                                }
                             )
                         }
                     }

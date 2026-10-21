@@ -52,7 +52,11 @@ fun TaskDetailDialog(
     onDelete: () -> Unit,
     onNavigateToInvoice: ((invoiceNo: String) -> Unit)? = null,
     onRequestCompleteWithPhoto: ((ProductionTaskEntity) -> Unit)? = null,
-    onPreviewPhoto: ((String) -> Unit)? = null
+    onPreviewPhoto: ((String) -> Unit)? = null,
+    alasanKendalaList: List<String> = emptyList(),
+    sisaSablon: Int = 0,
+    onToggleLogo: ((Boolean) -> Unit)? = null,
+    onPakaiSisa: ((Int) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background.red < 0.5f
@@ -363,6 +367,31 @@ fun TaskDetailDialog(
                                         Surface(shape = RoundedCornerShape(6.dp), color = subCardBg) {
                                             Text("Faktur Aktif", fontSize = 9.sp, color = textSecondary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                         }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2b. Screening (jam persiapan) & sisa sablon customer
+                    if (onToggleLogo != null && task.status.equals("Menunggu", ignoreCase = true)) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = cardBg),
+                            shape = RoundedCornerShape(16.dp),
+                            border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(borderCol)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Screening", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = textPrimary)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = task.logoBaru, onClick = { onToggleLogo(true) }, label = { Text("Logo baru", fontSize = 12.sp) })
+                                    FilterChip(selected = !task.logoBaru, onClick = { onToggleLogo(false) }, label = { Text("Screen sudah ada", fontSize = 12.sp) })
+                                }
+                                if (sisaSablon > 0 && onPakaiSisa != null) {
+                                    val pakai = minOf(sisaSablon, task.qtyTarget)
+                                    Text("Customer ini punya sisa sablon ${Formatters.formatNumber(sisaSablon)} pcs barang ini. Pastikan desainnya sama.", fontSize = 12.sp, color = textSecondary)
+                                    OutlinedButton(onClick = { onPakaiSisa(pakai) }, shape = RoundedCornerShape(10.dp)) {
+                                        Text("Pakai ${Formatters.formatNumber(pakai)} pcs sisa sablon", fontSize = 12.sp, color = ApexRed)
                                     }
                                 }
                             }
@@ -792,18 +821,7 @@ fun TaskDetailDialog(
                     if (selectedStatus.equals("Terkendala", ignoreCase = true)) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("Alasan Kendala Lapangan:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
-                            OutlinedTextField(
-                                value = alasanKendalaInput,
-                                onValueChange = { alasanKendalaInput = it },
-                                placeholder = { Text("Misal: Tinta merah habis, dinamo mesin 1 overheat...", fontSize = 11.sp) },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                maxLines = 3,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Color(0xFFD97706),
-                                    unfocusedBorderColor = Color(0xFFF59E0B)
-                                )
-                            )
+                            PilihAlasan("Penyebab", alasanKendalaList, alasanKendalaInput) { alasanKendalaInput = it }
                         }
                     }
 

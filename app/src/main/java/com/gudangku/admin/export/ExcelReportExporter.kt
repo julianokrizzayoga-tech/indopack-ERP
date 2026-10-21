@@ -466,9 +466,9 @@ object ExcelReportExporter {
         XSSFWorkbook().use { wb ->
             val sheet = wb.createSheet("Kinerja Operator")
             val columns = listOf(
-                "No. SPK", "Tanggal", "Nama Operator", "No. Mesin", "Item & Ukuran",
-                "Warna Tinta", "Target Cetak (Pcs)", "Selesai (Pcs)", "Jam Mulai",
-                "Jam Selesai", "Durasi", "Status Task",
+                "No. SPK", "Deadline", "Nama Operator", "Item & Ukuran", "Target Cetak (Pcs)", "Selesai (Pcs)",
+                "Reject (Pcs)", "Est. Screening (Jam)", "Est. Printing (Jam)", "Total Jam", "Jam Mulai",
+                "Jam Selesai", "Durasi", "Status Task", "Alasan Telat",
             )
             ExcelStyleHelper.writeHeader(sheet, columns, wb)
 
@@ -483,15 +483,18 @@ object ExcelReportExporter {
                 row.createCell(0).apply { setCellValue(r.noSpk); setCellStyle(textS) }
                 row.createCell(1).apply { setCellValue(r.tanggal); setCellStyle(dateS) }
                 row.createCell(2).apply { setCellValue(r.namaOperator); setCellStyle(textS) }
-                row.createCell(3).apply { setCellValue(r.noMesin); setCellStyle(textS) }
-                row.createCell(4).apply { setCellValue(r.itemUkuran); setCellStyle(textS) }
-                row.createCell(5).apply { setCellValue(r.warnaTinta); setCellStyle(textS) }
-                row.createCell(6).apply { setCellValue(r.targetCetakPcs.toDouble()); setCellStyle(qtyS) }
-                row.createCell(7).apply { setCellValue(r.selesaiPcs.toDouble()); setCellStyle(qtyS) }
-                row.createCell(8).apply { setCellValue(r.jamMulai); setCellStyle(centerS) }
-                row.createCell(9).apply { setCellValue(r.jamSelesai); setCellStyle(centerS) }
-                row.createCell(10).apply { setCellValue(r.durasi); setCellStyle(centerS) }
-                row.createCell(11).apply { setCellValue(r.statusTask); setCellStyle(centerS) }
+                row.createCell(3).apply { setCellValue(r.itemUkuran); setCellStyle(textS) }
+                row.createCell(4).apply { setCellValue(r.targetCetakPcs.toDouble()); setCellStyle(qtyS) }
+                row.createCell(5).apply { setCellValue(r.selesaiPcs.toDouble()); setCellStyle(qtyS) }
+                row.createCell(6).apply { setCellValue(r.rejectPcs.toDouble()); setCellStyle(qtyS) }
+                row.createCell(7).apply { setCellValue(r.estScreeningJam); setCellStyle(qtyS) }
+                row.createCell(8).apply { setCellValue(r.estPrintingJam); setCellStyle(qtyS) }
+                row.createCell(9).apply { setCellValue(r.estScreeningJam + r.estPrintingJam); setCellStyle(qtyS) }
+                row.createCell(10).apply { setCellValue(r.jamMulai); setCellStyle(centerS) }
+                row.createCell(11).apply { setCellValue(r.jamSelesai); setCellStyle(centerS) }
+                row.createCell(12).apply { setCellValue(r.durasi); setCellStyle(centerS) }
+                row.createCell(13).apply { setCellValue(r.statusTask); setCellStyle(centerS) }
+                row.createCell(14).apply { setCellValue(r.alasanTelat); setCellStyle(textS) }
             }
 
             if (rows.isNotEmpty()) {
@@ -499,7 +502,7 @@ object ExcelReportExporter {
                     sheet, wb, totalRowIndex = rows.size + 2,
                     firstDataRow = 2, lastDataRow = rows.size + 1,
                     labelColumn = 0,
-                    qtyColumns = setOf(6, 7)
+                    qtyColumns = setOf(4, 5, 6, 7, 8, 9)
                 )
             }
 

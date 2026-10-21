@@ -154,15 +154,17 @@ data class StockOpnameRow(
 
 data class KinerjaOperatorRow(
     val noSpk: String,
-    val tanggal: java.util.Date,
+    val tanggal: java.util.Date, // deadline
     val namaOperator: String,
-    val noMesin: String,
     val itemUkuran: String,
-    val warnaTinta: String,
     val targetCetakPcs: Int,
     val selesaiPcs: Int,
+    val rejectPcs: Int,
+    val estScreeningJam: Double,
+    val estPrintingJam: Double,
     val jamMulai: String,
     val jamSelesai: String,
     val durasi: String,
-    val statusTask: String, // Selesai Tepat Waktu / Pending
+    val statusTask: String, // Tepat waktu / Telat / status antrean
+    val alasanTelat: String,
 )

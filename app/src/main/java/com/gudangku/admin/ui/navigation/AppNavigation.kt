@@ -304,6 +304,9 @@ fun AppNavigation(
             composable(Screen.StokLambat.route) {
                 com.gudangku.admin.ui.screens.stock.StokLambatScreen(navController = navController)
             }
+            composable(Screen.LaporanProduksi.route) {
+                com.gudangku.admin.ui.screens.production.LaporanProduksiScreen(navController = navController)
+            }
             composable(Screen.AnalisisCustomer.route) {
                 com.gudangku.admin.ui.screens.reports.AnalisisCustomerScreen(navController = navController)
             }

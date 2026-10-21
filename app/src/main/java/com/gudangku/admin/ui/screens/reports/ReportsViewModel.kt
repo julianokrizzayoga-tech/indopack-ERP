@@ -425,22 +425,14 @@ class ReportsViewModel(application: Application) : AndroidViewModel(application)
                 }
 
                 val targetTasks = if (filteredTasks.isNotEmpty()) filteredTasks else tasks
+                val aturan = repository.aturanJadwal(db.companyProfileDao().getCompanyProfile())
                 val rows = targetTasks.map { task ->
-                    val mulaiStr = if (task.mulaiTimestamp != null && task.mulaiTimestamp > 0) {
-                        com.gudangku.admin.utils.Formatters.formatTime(task.mulaiTimestamp)
-                    } else if (task.status == "Selesai" || task.status == "Proses") {
-                        "08:00"
-                    } else {
-                        "-"
-                    }
-
-                    val selesaiStr = if (task.selesaiTimestamp != null && task.selesaiTimestamp > 0) {
-                        com.gudangku.admin.utils.Formatters.formatTime(task.selesaiTimestamp)
-                    } else if (task.status == "Selesai") {
-                        task.deadlineJam
-                    } else {
-                        "-"
-                    }
+                    val mulaiStr = task.mulaiTimestamp?.takeIf { it > 0 }?.let { com.gudangku.admin.utils.Formatters.formatTime(it) } ?: "-"
+                    val selesaiStr = task.selesaiTimestamp?.takeIf { it > 0 }?.let { com.gudangku.admin.utils.Formatters.formatTime(it) } ?: "-"
+                    val screening = if (task.logoBaru) aturan.jamScreenBaru else aturan.jamScreenAda
+                    val deadline = com.gudangku.admin.data.repository.tanggalLokal(task.deadlineTanggal)
+                    val selesaiTgl = task.selesaiTimestamp?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
+                    val telat = task.status == "Selesai" && deadline != null && selesaiTgl != null && selesaiTgl > deadline
 
                     val durasiStr = if (task.mulaiTimestamp != null && task.selesaiTimestamp != null) {
                         com.gudangku.admin.utils.Formatters.formatDuration(task.mulaiTimestamp, task.selesaiTimestamp)
@@ -453,16 +445,22 @@ class ReportsViewModel(application: Application) : AndroidViewModel(application)
                     KinerjaOperatorRow(
                         noSpk = task.nomorTask,
                         tanggal = parseDateOrFallback(task.deadlineTanggal),
-                        namaOperator = task.operator ?: "Operator Sablon",
-                        noMesin = "Mesin ${((task.orderIndex % 3) + 1)}",
+                        namaOperator = task.operator ?: "-",
                         itemUkuran = task.namaBarang,
-                        warnaTinta = "Standar Produksi",
                         targetCetakPcs = task.qtyTarget,
                         selesaiPcs = if (task.status == "Selesai") task.qtyTarget else 0,
+                        rejectPcs = task.qtyReject,
+                        estScreeningJam = screening,
+                        estPrintingJam = task.qtyTarget.toDouble() / com.gudangku.admin.utils.JadwalProduksi.kecepatan(task.namaBarang, aturan),
                         jamMulai = mulaiStr,
                         jamSelesai = selesaiStr,
                         durasi = durasiStr,
-                        statusTask = if (task.status == "Selesai") "Selesai Tepat Waktu" else task.status
+                        statusTask = when {
+                            task.status != "Selesai" -> task.status
+                            telat -> "Telat"
+                            else -> "Tepat waktu"
+                        },
+                        alasanTelat = task.alasanTelat.orEmpty()
                     )
                 }
 
