@@ -1353,4 +1353,25 @@ class RepositoryIntegrationTest {
         repo.updateProductionTaskStatus(task.id, "Selesai")                     // selesai lagi -> dipotong sekali
         assertEquals(750, stock("CAT"))
     }
+
+    @Test
+    fun suggestedPriceFromTargetMarginAndWarningWhenCostRises() = runBlocking {
+        // HPP = cup 100 + sablon 35 = 135; target bawaan 20% -> 135 / 0,8 = 168,75 -> dibulatkan ke atas per Rp5 = 170
+        repo.simpanHppCustomer(HppCustomerEntity(id = "", customerId = "C1", kodeBarang = "CUP", modalSablon = 35.0, hargaJual = 170.0))
+        val r = repo.rincianHpp("C1", "CUP")
+        assertEquals(170.0, r.hargaSaran, 0.01)
+        assertFalse(r.dibawahTarget)
+        assertTrue(repo.perluTindakan("2026-10-01").none { it.judul == "Harga customer di bawah target margin" })
+
+        // Harga beli cup naik ke 120 -> margin harga lama turun di bawah 20%
+        db.productDao().updatePrices("CUP", hargaBeli = 120.0, hargaJual = 0.0)
+        val naik = repo.rincianHpp("C1", "CUP")
+        assertTrue(naik.dibawahTarget)
+        assertEquals(195.0, naik.hargaSaran, 0.01) // 155 / 0,8 = 193,75 -> 195
+        assertEquals(1, repo.perluTindakan("2026-10-01").single { it.judul == "Harga customer di bawah target margin" }.jumlah)
+
+        // Target khusus customer 10%
+        repo.simpanHppCustomer(db.hppCustomerDao().get("C1", "CUP")!!.copy(targetMargin = 10.0))
+        assertEquals(175.0, repo.rincianHpp("C1", "CUP").hargaSaran, 0.01) // 155 / 0,9 = 172,2 -> 175
+    }
 }

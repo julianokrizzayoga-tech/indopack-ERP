@@ -684,6 +684,8 @@ data class HppCustomerEntity(
     val ongkirKirim: Double = 0.0,
     val diskon: Double = 0.0,
     val hargaJual: Double = 0.0,
+    // Target margin % untuk harga saran (Odoo pricelist: harga = HPP / (1 - margin)); 0 = pakai target bawaan
+    @androidx.room.ColumnInfo(defaultValue = "0") val targetMargin: Double = 0.0,
     val catatan: String? = null, // catatan + biaya tambahan kustom (format BomPillarHelper, sama dengan resep standar)
     val updatedAt: Long = System.currentTimeMillis()
 )

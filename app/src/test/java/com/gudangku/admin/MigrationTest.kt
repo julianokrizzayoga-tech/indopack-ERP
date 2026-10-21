@@ -94,6 +94,12 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate35To36AddsTargetMargin() {
+        helper.createDatabase("mig36.db", 35).close()
+        helper.runMigrationsAndValidate("mig36.db", 36, true, AppDatabase.MIGRATION_35_36)
+    }
+
+    @Test
     fun migrate34To35AddsCustomerHppAndCreditLimit() {
         helper.createDatabase("mig35.db", 34).apply {
             execSQL("INSERT INTO customers (id, namaCustomer, alamat, bolehTanpaDp, createdAt) VALUES ('C1', 'Toko', '', 0, 0)")

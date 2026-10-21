@@ -114,6 +114,10 @@ fun HppCustomerScreen(navController: NavController, customerAwal: String? = null
                                 Text("margin ${"%.1f".format(m)}%", fontSize = 12.sp, fontWeight = FontWeight.Bold,
                                     color = when { m < 10 -> ApexRed; m < 15 -> Color(0xFF92400E); else -> Color(0xFF059669) })
                             }
+                            if (r != null && pilihan != STANDAR) Text(
+                                (if (r.dibawahTarget) "di bawah target · " else "") + "saran ${Formatters.formatRupiah(r.hargaSaran)}",
+                                fontSize = 11.sp, color = if (r.dibawahTarget) ApexRed else Abu
+                            )
                         }
                     }
                 }
@@ -153,11 +157,11 @@ fun HppCustomerScreen(navController: NavController, customerAwal: String? = null
             awalCustomer = resepCustomer.firstOrNull { it.kodeBarang == kode },
             awalStandar = resepStandar.firstOrNull { it.kodeBarang == kode },
             standar = pilihan == STANDAR,
-            onSimpan = { tutup, sablon, fee, ongkir, diskon, catatan, hargaJual ->
+            onSimpan = { tutup, sablon, fee, ongkir, diskon, catatan, hargaJual, targetMargin ->
                 scope.launch {
                     if (pilihan == STANDAR) repository.simpanHppStandar(kode, tutup?.hargaBeli ?: 0.0, sablon, fee, ongkir, diskon, catatan)
                     else repository.simpanHppCustomer(HppCustomerEntity(id = "", customerId = pilihan, kodeBarang = kode, kodeTutup = tutup?.kodeBarang,
-                        modalSablon = sablon, feeMarketing = fee, ongkirKirim = ongkir, diskon = diskon, hargaJual = hargaJual, catatan = catatan))
+                        modalSablon = sablon, feeMarketing = fee, ongkirKirim = ongkir, diskon = diskon, hargaJual = hargaJual, targetMargin = targetMargin, catatan = catatan))
                     rincian = rincian + (kode to repository.rincianHpp(pilihan.ifEmpty { null }, kode))
                     edit = null
                 }
@@ -203,7 +207,7 @@ private fun EditorHpp(
     awalCustomer: HppCustomerEntity?,
     awalStandar: com.gudangku.admin.data.local.entities.ProductBomEntity?,
     standar: Boolean,
-    onSimpan: (tutup: ProductEntity?, sablon: Double, fee: Double, ongkir: Double, diskon: Double, catatan: String?, hargaJual: Double) -> Unit,
+    onSimpan: (tutup: ProductEntity?, sablon: Double, fee: Double, ongkir: Double, diskon: Double, catatan: String?, hargaJual: Double, targetMargin: Double) -> Unit,
     onHapus: () -> Unit,
     onTutup: () -> Unit
 ) {
@@ -218,6 +222,9 @@ private fun EditorHpp(
     var ongkir by remember { mutableStateOf(teks(awalCustomer?.ongkirKirim ?: awalStandar?.ongkirEst)) }
     var diskon by remember { mutableStateOf(teks(awalCustomer?.diskon ?: awalStandar?.diskon)) }
     var hargaJual by remember { mutableStateOf(teks(awalCustomer?.hargaJual ?: produk?.hargaJual)) }
+    var target by remember {
+        mutableStateOf((awalCustomer?.targetMargin?.takeIf { it > 0.0 } ?: com.gudangku.admin.data.repository.TARGET_MARGIN_BAWAAN).toString().removeSuffix(".0").replace('.', ','))
+    }
     var catatan by remember { mutableStateOf(catatanAwal.first) }
     val tambahan = remember { mutableStateListOf<Pair<String, String>>().apply { addAll(catatanAwal.second.map { it.name to teks(it.amount) }) } }
     var pilihTutup by remember { mutableStateOf(false) }
@@ -237,6 +244,9 @@ private fun EditorHpp(
         Formatters.parseInputRibuan(ongkir) + nTambahan + nBahan - Formatters.parseInputRibuan(diskon)
     val jual = Formatters.parseInputRibuan(hargaJual)
     val margin = if (jual > 0.0) (jual - total) / jual * 100 else null
+    val targetPersen = (target.replace(',', '.').toDoubleOrNull() ?: 0.0).coerceIn(0.0, 90.0)
+    // Odoo pricelist: harga = HPP / (1 - target margin), dibulatkan ke atas per Rp 5
+    val hargaSaran = if (targetPersen > 0.0) Math.ceil(total / (1 - targetPersen / 100.0) / 5.0) * 5.0 else 0.0
 
     @Composable
     fun Uang(label: String, nilai: String, ubah: (String) -> Unit) = OutlinedTextField(
@@ -291,7 +301,18 @@ private fun EditorHpp(
                     }
                 }
                 TextButton(onClick = { tambahan.add("" to "") }) { Text("+ Biaya tambahan (dus, sedotan, packing…)", color = ApexRed) }
-                if (!standar) Uang("Harga jual ke customer ini (Rp/pcs)", hargaJual) { hargaJual = it }
+                if (!standar) {
+                    OutlinedTextField(
+                        value = target, onValueChange = { target = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                        label = { Text("Target margin (%)") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Harga saran ${Formatters.formatRupiah(hargaSaran)}/pcs", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { hargaJual = Formatters.formatInputRibuan(hargaSaran.toLong().toString()) }) { Text("Pakai harga saran", color = ApexRed) }
+                    }
+                    Uang("Harga jual ke customer ini (Rp/pcs)", hargaJual) { hargaJual = it }
+                }
                 OutlinedTextField(value = catatan, onValueChange = { catatan = it }, label = { Text("Catatan / spesifikasi") }, modifier = Modifier.fillMaxWidth())
                 Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF111827)) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -308,7 +329,8 @@ private fun EditorHpp(
                 onSimpan(tutup, Formatters.parseInputRibuan(sablon), Formatters.parseInputRibuan(fee), Formatters.parseInputRibuan(ongkir),
                     Formatters.parseInputRibuan(diskon),
                     BomPillarHelper.encodeBahan(BomPillarHelper.encodeCustomPillars(catatan, pilar),
-                        bahan.map { (k, q) -> BomPillarHelper.BahanResep(k, angkaDesimal(q)) }).ifBlank { null }, jual)
+                        bahan.map { (k, q) -> BomPillarHelper.BahanResep(k, angkaDesimal(q)) }).ifBlank { null }, jual,
+                    if (targetPersen == com.gudangku.admin.data.repository.TARGET_MARGIN_BAWAAN) 0.0 else targetPersen)
             }, colors = ButtonDefaults.buttonColors(containerColor = ApexRed)) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onTutup) { Text("Batal") } }

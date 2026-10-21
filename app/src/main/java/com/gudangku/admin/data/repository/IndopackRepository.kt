@@ -124,11 +124,18 @@ data class RincianHpp(
     val diskon: Double,
     val biayaLain: Double,
     val hargaJual: Double?,
-    val bahan: Double = 0.0 // bahan produksi per pcs (cat, lis) dari resep x harga beli bahan di stok
+    val bahan: Double = 0.0, // bahan produksi per pcs (cat, lis) dari resep x harga beli bahan di stok
+    val targetMargin: Double = TARGET_MARGIN_BAWAAN
 ) {
     val total: Double get() = modalCup + modalTutup + modalSablon + feeMarketing + ongkirKirim + biayaLain + bahan - diskon
     val marginPersen: Double? get() = hargaJual?.takeIf { it > 0.0 }?.let { (it - total) / it * 100.0 }
+    /** Odoo pricelist: harga yang memberi [targetMargin] dari HPP sekarang, dibulatkan ke atas per Rp 5. */
+    val hargaSaran: Double get() = Math.ceil(total / (1 - targetMargin / 100.0) / 5.0) * 5.0
+    val dibawahTarget: Boolean get() = marginPersen?.let { it < targetMargin - 0.05 } == true
 }
+
+/** Target margin bawaan untuk harga saran (tengah rentang margin "normal" 15-25%); bisa diganti per resep customer. */
+const val TARGET_MARGIN_BAWAAN = 20.0
 
 /** Analisis penjualan satu customer dalam satu periode (Odoo: sales analysis per customer). */
 data class AnalisisCustomer(
@@ -656,7 +663,8 @@ class IndopackRepository(private val db: AppDatabase) {
             .sumOf { b -> b.perPcs * (productDao.getProductByKode(b.kode)?.hargaBeli ?: 0.0) }
         customerId?.let { hppCustomerDao.get(it, kodeBarang) }?.let { h ->
             val tutup = h.kodeTutup?.let { productDao.getProductByKode(it)?.hargaBeli } ?: 0.0
-            return RincianHpp("Customer", cup, tutup, h.modalSablon, h.feeMarketing, h.ongkirKirim, h.diskon, biayaKustom(h.catatan), h.hargaJual.takeIf { it > 0.0 }, biayaBahan(h.catatan))
+            return RincianHpp("Customer", cup, tutup, h.modalSablon, h.feeMarketing, h.ongkirKirim, h.diskon, biayaKustom(h.catatan), h.hargaJual.takeIf { it > 0.0 },
+                biayaBahan(h.catatan), h.targetMargin.takeIf { it > 0.0 } ?: TARGET_MARGIN_BAWAAN)
         }
         productBomDao.getBomByProduct(kodeBarang)?.let { b ->
             return RincianHpp("Standar", cup, b.modalTutup, b.modalSablon, b.feeMarketing, b.ongkirEst, b.diskon, biayaKustom(b.catatan), null, biayaBahan(b.catatan))
@@ -2727,6 +2735,10 @@ class IndopackRepository(private val db: AppDatabase) {
 
         val fakturBelumDatang = hutangPiutangDao.getActiveHutang().count { it.statusFaktur == "MENUNGGU" }
         tambah(fakturBelumDatang, "Faktur supplier belum datang", "Barang sudah diterima, lengkapi nomor & tanggal faktur", "hutang_piutang")
+        tambah(
+            hppCustomerDao.getAll().count { h -> h.hargaJual > 0.0 && rincianHpp(h.customerId, h.kodeBarang).dibawahTarget },
+            "Harga customer di bawah target margin", "HPP naik; cek harga saran di HPP per Customer", "hpp_customer"
+        )
         tambah(cocokPembelian().size, "Pembelian tidak cocok", "Jumlah, harga, atau faktur supplier beda dengan PO", "cocok_pembelian")
 
         val produksiTelat = productionTaskDao.getAllTasksFlow().first()

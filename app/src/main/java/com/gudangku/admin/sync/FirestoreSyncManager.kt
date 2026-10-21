@@ -601,6 +601,7 @@ object FirestoreSyncManager {
                                     ongkirKirim = num("ongkirKirim"),
                                     diskon = num("diskon"),
                                     hargaJual = num("hargaJual"),
+                                    targetMargin = num("targetMargin"),
                                     catatan = d["catatan"] as? String,
                                     updatedAt = (d["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                                 )
@@ -1118,7 +1119,7 @@ object FirestoreSyncManager {
                 mapOf(
                     "customerId" to h.customerId, "kodeBarang" to h.kodeBarang, "kodeTutup" to h.kodeTutup,
                     "modalSablon" to h.modalSablon, "feeMarketing" to h.feeMarketing, "ongkirKirim" to h.ongkirKirim,
-                    "diskon" to h.diskon, "hargaJual" to h.hargaJual, "catatan" to h.catatan, "updatedAt" to h.updatedAt
+                    "diskon" to h.diskon, "hargaJual" to h.hargaJual, "targetMargin" to h.targetMargin, "catatan" to h.catatan, "updatedAt" to h.updatedAt
                 )
             ).await()
         } catch (e: Exception) {
