@@ -444,7 +444,13 @@ data class ProductionTaskEntity(
     val buktiFotoSelesai: String? = null,
     val desainPath: String? = null,
     val mulaiTimestamp: Long? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val logoBaru: Boolean = true, // screening: logo baru (bawaan 2 jam) atau screen sudah ada (1 jam)
+    val alasanTelat: String? = null,
+    val qtyReject: Int = 0,
+    val alasanReject: String? = null,
+    val qtyLebih: Int = 0, // cup tersablon lebih dari pesanan, disimpan untuk order customer yang sama berikutnya
+    val qtyPakaiSisa: Int = 0 // pcs pesanan ini yang diambil dari sisa sablon customer (tidak disablon ulang)
 )
 
 @Entity(
@@ -547,9 +553,17 @@ data class CompanyProfileEntity(
     val thresholdPiutangHari: Int = 7,
     val thresholdApprovalNominal: Double = 1000000.0, // Batas pengeluaran kas (Rp 1.000.000)
     val thresholdApprovalDiskonPersen: Double = 15.0,  // Batas diskon invoice (15%)
-    val kapasitasProduksiPerHari: Int = 5,
+    val kapasitasProduksiPerHari: Int = 5, // tidak dipakai lagi sejak kapasitas dihitung dalam jam (v3.6.0)
     val logoPath: String? = null,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val jamKerjaPerHari: Double = 10.0, // Senin-Jumat
+    val jamKerjaKhusus: String = "", // lembur / libur per tanggal, format JadwalProduksi.tulisJamKhusus
+    val jamScreenBaru: Double = 2.0,
+    val jamScreenAda: Double = 1.0,
+    val pcsPerJamCup: Int = 1000,
+    val pcsPerJamBowl: Int = 500,
+    val alasanTelat: String = "", // satu alasan per baris; kosong = daftar bawaan
+    val alasanReject: String = ""
 ) {
     val thresholdApprovalPengeluaran: Double get() = thresholdApprovalNominal
 }

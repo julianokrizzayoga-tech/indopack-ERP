@@ -1374,4 +1374,86 @@ class RepositoryIntegrationTest {
         repo.simpanHppCustomer(db.hppCustomerDao().get("C1", "CUP")!!.copy(targetMargin = 10.0))
         assertEquals(175.0, repo.rincianHpp("C1", "CUP").hargaSaran, 0.01) // 155 / 0,9 = 172,2 -> 175
     }
+
+    @Test
+    fun productionScheduleCountsHoursAndChecksNewOrder() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 3000)))
+        val t1 = db.productionTaskDao().getActiveTasks().single()
+        assertTrue(t1.logoBaru) // customer belum pernah produksi -> screening logo baru 2 jam
+        val rabu = java.time.LocalDate.parse("2026-10-21")
+        assertEquals(5.0, repo.susunJadwal(listOf(t1), db.companyProfileDao().getCompanyProfile(), rabu).untuk(t1.id)!!.jam, 1e-9)
+
+        // Order baru 8.000 pcs deadline Rabu: 2 + 8 = 10 jam, Rabu tinggal 5 jam -> selesai Kamis, kurang 5 jam
+        val cek = repo.cekJadwalPesanan(listOf("Cup 16oz" to 8000), "C1", "2026-10-21", dari = rabu)
+        assertEquals(10.0, cek.jamPesanan, 1e-9)
+        assertEquals(java.time.LocalDate.parse("2026-10-22"), cek.selesai)
+        assertTrue(cek.telat)
+        assertEquals(5.0, cek.jamKurang, 1e-9)
+
+        repo.aturJamKerjaTanggal(rabu, 15.0) // lembur
+        assertFalse(repo.cekJadwalPesanan(listOf("Cup 16oz" to 8000), "C1", "2026-10-21", dari = rabu).telat)
+
+        repo.updateProductionTaskStatus(t1.id, "Selesai")
+        assertFalse(repo.logoBaruBawaan("C1")) // screen customer sudah ada
+    }
+
+    @Test
+    fun makingATaskUrgentShowsWhichOrdersBecomeLate() = runBlocking {
+        fun t(id: String, qty: Int, deadline: String) =
+            ProductionTaskEntity(id = id, nomorTask = id, kodeBarang = "CUP", namaBarang = "Cup 16oz", qtyTarget = qty, deadlineTanggal = deadline, logoBaru = false)
+        db.productionTaskDao().insertTask(t("T1", 7000, "2026-10-21")) // 8 jam
+        db.productionTaskDao().insertTask(t("T2", 15000, "2026-10-23")) // 16 jam
+        assertEquals(listOf("T1"), repo.dampakUrgent("T2", java.time.LocalDate.parse("2026-10-21")).map { it.id })
+    }
+
+    @Test
+    fun extraPrintedCupsAreKeptForTheSameCustomer() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000)))
+        val t1 = db.productionTaskDao().getActiveTasks().single()
+        repo.updateProductionTaskStatus(t1.id, "Selesai", qtyReject = 10, alasanReject = "Cup cacat dari pabrik", qtyLebih = 200)
+        assertEquals(4790, stock("CUP"))
+        assertEquals(200, repo.sisaSablonCustomer("C1").single().qty)
+
+        repo.createInvoiceAtomic(invoice("I2"), listOf(item("I2", 1000)))
+        val t2 = db.productionTaskDao().getActiveTasks().single()
+        repo.pakaiSisaSablon(t2.id, 150)
+        assertEquals(850, db.productionTaskDao().getTaskById(t2.id)!!.qtyTarget)
+        assertEquals(4940, stock("CUP")) // 150 cup sablon dihitung stok lagi untuk dikirim
+        assertEquals(50, repo.sisaSablonCustomer("C1").single().qty)
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { repo.pakaiSisaSablon(t2.id, 100) } }
+
+        repo.updateProductionTaskStatus(t1.id, "Proses") // dibuka lagi: hanya sisa 50 yang kembali ke stok polos
+        assertEquals(4990, stock("CUP"))
+        assertTrue(repo.sisaSablonCustomer("C1").isEmpty())
+        Unit
+    }
+
+    @Test
+    fun productionReportListsLateReasonsAndRejects() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000))) // deadline 1 Okt, sudah lewat
+        val t = db.productionTaskDao().getActiveTasks().single()
+        repo.updateProductionTaskStatus(t.id, "Selesai", qtyReject = 5, alasanReject = "Salah cetak", alasanTelat = "Tinta habis")
+        val hariIni = java.time.LocalDate.now()
+        val lap = repo.laporanProduksi(hariIni, hariIni)
+        assertTrue(lap.baris.single().telat)
+        assertEquals(mapOf("Tinta habis" to 1), lap.alasanTelat)
+        assertEquals(mapOf("Salah cetak" to 5), lap.reject)
+    }
+
+    @Test
+    fun realSpeedComesFromRecentFinishedTasks() = runBlocking {
+        val mulai = java.time.LocalDate.now().atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        repeat(3) { i ->
+            db.productionTaskDao().insertTask(
+                ProductionTaskEntity(
+                    id = "K$i", nomorTask = "K$i", kodeBarang = "CUP", namaBarang = "Cup 16oz", qtyTarget = 1000, deadlineTanggal = "2026-10-21",
+                    status = "Selesai", logoBaru = false, mulaiTimestamp = mulai, selesaiTimestamp = mulai + 8_100_000 // 2,25 jam - 1 jam screening
+                )
+            )
+        }
+        val k = repo.kecepatanNyata().single()
+        assertFalse(k.bowl)
+        assertEquals(800, k.pcsPerJam)
+        assertEquals(3, k.sampel)
+    }
 }

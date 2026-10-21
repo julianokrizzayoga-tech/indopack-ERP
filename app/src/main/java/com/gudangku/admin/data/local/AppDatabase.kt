@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
         ProspekEntity::class,
         HppCustomerEntity::class
     ],
-    version = 36,
+    version = 37,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -630,6 +630,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3.6.0: kapasitas produksi dalam jam (screening + printing), lembur per tanggal, alasan telat/reject, sisa sablon. */
+        val MIGRATION_36_37 = object : Migration(36, 37) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `production_tasks` ADD COLUMN `logoBaru` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `production_tasks` ADD COLUMN `alasanTelat` TEXT")
+                db.execSQL("ALTER TABLE `production_tasks` ADD COLUMN `qtyReject` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `production_tasks` ADD COLUMN `alasanReject` TEXT")
+                db.execSQL("ALTER TABLE `production_tasks` ADD COLUMN `qtyLebih` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `production_tasks` ADD COLUMN `qtyPakaiSisa` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `company_profile` ADD COLUMN `jamKerjaPerHari` REAL NOT NULL DEFAULT 10")
+                db.execSQL("ALTER TABLE `company_profile` ADD COLUMN `jamKerjaKhusus` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `company_profile` ADD COLUMN `jamScreenBaru` REAL NOT NULL DEFAULT 2")
+                db.execSQL("ALTER TABLE `company_profile` ADD COLUMN `jamScreenAda` REAL NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `company_profile` ADD COLUMN `pcsPerJamCup` INTEGER NOT NULL DEFAULT 1000")
+                db.execSQL("ALTER TABLE `company_profile` ADD COLUMN `pcsPerJamBowl` INTEGER NOT NULL DEFAULT 500")
+                db.execSQL("ALTER TABLE `company_profile` ADD COLUMN `alasanTelat` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `company_profile` ADD COLUMN `alasanReject` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -637,7 +657,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "indopack_gudang.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37)
                     .addCallback(DatabaseCallback(context))
                     .build()
                 INSTANCE = instance

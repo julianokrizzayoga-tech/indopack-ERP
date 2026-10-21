@@ -94,6 +94,18 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate36To37AddsProductionHoursColumns() {
+        helper.createDatabase("mig37.db", 36).apply {
+            execSQL("INSERT INTO production_tasks (id, nomorTask, kodeBarang, namaBarang, qtyTarget, deadlineTanggal, deadlineJam, urgency, isAutoMTO, status, orderIndex, createdAt) VALUES ('T1', 'PRD-1', 'CUP', 'Cup', 1000, '2026-10-21', '17:00', 'Sedang', 0, 'Menunggu', 0, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("mig37.db", 37, true, AppDatabase.MIGRATION_36_37)
+        db.query("SELECT logoBaru, qtyLebih FROM production_tasks WHERE id = 'T1'").use {
+            it.moveToFirst(); assertEquals(1, it.getInt(0)); assertEquals(0, it.getInt(1))
+        }
+    }
+
+    @Test
     fun migrate35To36AddsTargetMargin() {
         helper.createDatabase("mig36.db", 35).close()
         helper.runMigrationsAndValidate("mig36.db", 36, true, AppDatabase.MIGRATION_35_36)

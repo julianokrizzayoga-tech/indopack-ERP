@@ -430,27 +430,7 @@ object FirestoreSyncManager {
                                 val t = database.productionTaskDao().getTaskById(doc.document.id)
                                 if (t != null) database.productionTaskDao().deleteTask(t)
                             } else {
-                                val entity = ProductionTaskEntity(
-                                    id = doc.document.id,
-                                    nomorTask = data["nomorTask"] as? String ?: "",
-                                    kodeBarang = data["kodeBarang"] as? String ?: "",
-                                    namaBarang = data["namaBarang"] as? String ?: "",
-                                    qtyTarget = (data["qtyTarget"] as? Number)?.toInt() ?: 0,
-                                    deadlineTanggal = data["deadlineTanggal"] as? String ?: "",
-                                    deadlineJam = data["deadlineJam"] as? String ?: "17:00",
-                                    urgency = data["urgency"] as? String ?: "Sedang",
-                                    isAutoMTO = data["isAutoMTO"] as? Boolean ?: false,
-                                    status = data["status"] as? String ?: "Menunggu",
-                                    catatan = data["catatan"] as? String,
-                                    operator = data["operator"] as? String,
-                                    selesaiTimestamp = (data["selesaiTimestamp"] as? Number)?.toLong(),
-                                    alasanKendala = data["alasanKendala"] as? String,
-                                    orderIndex = (data["orderIndex"] as? Number)?.toInt() ?: 0,
-                                    buktiFotoSelesai = data["buktiFotoSelesai"] as? String,
-                                    desainPath = data["desainPath"] as? String,
-                                    mulaiTimestamp = (data["mulaiTimestamp"] as? Number)?.toLong(),
-                                    createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
-                                )
+                                val entity = taskDariData(doc.document.id, data)
                                 database.productionTaskDao().insertTask(entity)
                             }
                         }
@@ -1037,6 +1017,34 @@ object FirestoreSyncManager {
         }
     }
 
+    private fun taskDariData(id: String, data: Map<String, Any?>) = ProductionTaskEntity(
+        id = id,
+        nomorTask = data["nomorTask"] as? String ?: "",
+        kodeBarang = data["kodeBarang"] as? String ?: "",
+        namaBarang = data["namaBarang"] as? String ?: "",
+        qtyTarget = (data["qtyTarget"] as? Number)?.toInt() ?: 0,
+        deadlineTanggal = data["deadlineTanggal"] as? String ?: "",
+        deadlineJam = data["deadlineJam"] as? String ?: "17:00",
+        urgency = data["urgency"] as? String ?: "Sedang",
+        isAutoMTO = data["isAutoMTO"] as? Boolean ?: false,
+        status = data["status"] as? String ?: "Menunggu",
+        catatan = data["catatan"] as? String,
+        operator = data["operator"] as? String,
+        selesaiTimestamp = (data["selesaiTimestamp"] as? Number)?.toLong(),
+        alasanKendala = data["alasanKendala"] as? String,
+        orderIndex = (data["orderIndex"] as? Number)?.toInt() ?: 0,
+        buktiFotoSelesai = data["buktiFotoSelesai"] as? String,
+        desainPath = data["desainPath"] as? String,
+        mulaiTimestamp = (data["mulaiTimestamp"] as? Number)?.toLong(),
+        createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis(),
+        logoBaru = data["logoBaru"] as? Boolean ?: true,
+        alasanTelat = data["alasanTelat"] as? String,
+        qtyReject = (data["qtyReject"] as? Number)?.toInt() ?: 0,
+        alasanReject = data["alasanReject"] as? String,
+        qtyLebih = (data["qtyLebih"] as? Number)?.toInt() ?: 0,
+        qtyPakaiSisa = (data["qtyPakaiSisa"] as? Number)?.toInt() ?: 0
+    )
+
     suspend fun syncProductionTask(task: ProductionTaskEntity) {
         if (isApplyingRemoteChanges) return
         try {
@@ -1059,7 +1067,13 @@ object FirestoreSyncManager {
                 "buktiFotoSelesai" to task.buktiFotoSelesai,
                 "desainPath" to task.desainPath,
                 "mulaiTimestamp" to task.mulaiTimestamp,
-                "createdAt" to task.createdAt
+                "createdAt" to task.createdAt,
+                "logoBaru" to task.logoBaru,
+                "alasanTelat" to task.alasanTelat,
+                "qtyReject" to task.qtyReject,
+                "alasanReject" to task.alasanReject,
+                "qtyLebih" to task.qtyLebih,
+                "qtyPakaiSisa" to task.qtyPakaiSisa
             )
             firestore.collection("production_tasks").document(task.id)
                 .set(map, SetOptions.merge()).await()
@@ -1284,6 +1298,14 @@ object FirestoreSyncManager {
                 "thresholdApprovalDiskonPersen" to profile.thresholdApprovalDiskonPersen,
                 "kapasitasProduksiPerHari" to profile.kapasitasProduksiPerHari,
                 "logoPath" to profile.logoPath,
+                "jamKerjaPerHari" to profile.jamKerjaPerHari,
+                "jamKerjaKhusus" to profile.jamKerjaKhusus,
+                "jamScreenBaru" to profile.jamScreenBaru,
+                "jamScreenAda" to profile.jamScreenAda,
+                "pcsPerJamCup" to profile.pcsPerJamCup,
+                "pcsPerJamBowl" to profile.pcsPerJamBowl,
+                "alasanTelat" to profile.alasanTelat,
+                "alasanReject" to profile.alasanReject,
                 "updatedAt" to profile.updatedAt
             )
             firestore.collection("company_profile").document("main")
@@ -1347,7 +1369,15 @@ object FirestoreSyncManager {
                         thresholdApprovalDiskonPersen = (data["thresholdApprovalDiskonPersen"] as? Number)?.toDouble() ?: 15.0,
                         kapasitasProduksiPerHari = (data["kapasitasProduksiPerHari"] as? Number)?.toInt() ?: 5,
                         logoPath = data["logoPath"] as? String,
-                        updatedAt = (data["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                        updatedAt = (data["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis(),
+                        jamKerjaPerHari = (data["jamKerjaPerHari"] as? Number)?.toDouble() ?: 10.0,
+                        jamKerjaKhusus = data["jamKerjaKhusus"] as? String ?: "",
+                        jamScreenBaru = (data["jamScreenBaru"] as? Number)?.toDouble() ?: 2.0,
+                        jamScreenAda = (data["jamScreenAda"] as? Number)?.toDouble() ?: 1.0,
+                        pcsPerJamCup = (data["pcsPerJamCup"] as? Number)?.toInt() ?: 1000,
+                        pcsPerJamBowl = (data["pcsPerJamBowl"] as? Number)?.toInt() ?: 500,
+                        alasanTelat = data["alasanTelat"] as? String ?: "",
+                        alasanReject = data["alasanReject"] as? String ?: ""
                     )
                     database.companyProfileDao().saveCompanyProfile(entity)
                 }
@@ -1631,27 +1661,7 @@ object FirestoreSyncManager {
                 val snap = firestore.collection("production_tasks").get().await()
                 for (doc in snap.documents) {
                     val data = doc.data ?: continue
-                    val entity = ProductionTaskEntity(
-                        id = doc.id,
-                        nomorTask = data["nomorTask"] as? String ?: "",
-                        kodeBarang = data["kodeBarang"] as? String ?: "",
-                        namaBarang = data["namaBarang"] as? String ?: "",
-                        qtyTarget = (data["qtyTarget"] as? Number)?.toInt() ?: 0,
-                        deadlineTanggal = data["deadlineTanggal"] as? String ?: "",
-                        deadlineJam = data["deadlineJam"] as? String ?: "17:00",
-                        urgency = data["urgency"] as? String ?: "Sedang",
-                        isAutoMTO = data["isAutoMTO"] as? Boolean ?: false,
-                        status = data["status"] as? String ?: "Menunggu",
-                        catatan = data["catatan"] as? String,
-                        operator = data["operator"] as? String,
-                        selesaiTimestamp = (data["selesaiTimestamp"] as? Number)?.toLong(),
-                        alasanKendala = data["alasanKendala"] as? String,
-                        orderIndex = (data["orderIndex"] as? Number)?.toInt() ?: 0,
-                        buktiFotoSelesai = data["buktiFotoSelesai"] as? String,
-                        desainPath = data["desainPath"] as? String,
-                        mulaiTimestamp = (data["mulaiTimestamp"] as? Number)?.toLong(),
-                        createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
-                    )
+                    val entity = taskDariData(doc.id, data)
                     database.productionTaskDao().insertTask(entity)
                     prodCount++
                 }

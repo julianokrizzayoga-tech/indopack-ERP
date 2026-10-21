@@ -481,6 +481,12 @@ interface ProductionTaskDao {
     @Query("SELECT * FROM production_task_invoices WHERE taskId = :taskId")
     suspend fun getTaskInvoiceRefs(taskId: String): List<ProductionTaskInvoiceCrossRef>
 
+    @Query("SELECT * FROM production_tasks")
+    suspend fun getAllTasks(): List<ProductionTaskEntity>
+
+    @Query("SELECT * FROM production_task_invoices")
+    suspend fun getAllTaskInvoiceRefs(): List<ProductionTaskInvoiceCrossRef>
+
     @Query("DELETE FROM production_task_invoices WHERE taskId = :taskId AND invoiceId = :invoiceId")
     suspend fun deleteTaskInvoiceRef(taskId: String, invoiceId: String)
 }

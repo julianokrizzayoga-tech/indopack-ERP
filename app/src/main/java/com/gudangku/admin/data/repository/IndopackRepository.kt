@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import com.gudangku.admin.data.local.AppDatabase
 import com.gudangku.admin.data.local.entities.*
 import com.gudangku.admin.utils.Formatters
+import com.gudangku.admin.utils.JadwalProduksi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -275,6 +276,38 @@ val PREFIX_KREDIT_CUSTOMER = listOf("HTG-RETUR-", "HTG-LEBIH-", "HTG-REFUND-")
 const val KATEGORI_BAHAN = "Bahan Produksi"
 const val KELUAR_PEMAKAIAN_PRODUKSI = "PEMAKAIAN_PRODUKSI"
 fun ProductEntity.isBahan(): Boolean = kategori.contains("bahan", ignoreCase = true)
+
+/** Cup tersablon lebih: keluar dari stok polos, disimpan untuk order customer yang sama; SABLON_PAKAI = kembali dipakai. */
+const val TIPE_SABLON_LEBIH = "SABLON_LEBIH"
+const val TIPE_SABLON_PAKAI = "SABLON_PAKAI"
+
+/** Daftar alasan bawaan (Odoo: productivity loss / scrap reason); owner bisa mengubahnya di pengaturan produksi. */
+val ALASAN_TELAT_BAWAAN = listOf(
+    "Cup/bahan belum datang", "Desain belum ACC customer", "Screen rusak / buat ulang", "Tinta habis",
+    "Mesin rusak", "Operator kurang", "Mati listrik", "Antrean penuh"
+)
+val ALASAN_REJECT_BAWAAN = listOf("Cup cacat dari pabrik", "Salah cetak", "Luntur / tidak rata", "Pecah / penyok")
+
+/** Isian pengaturan (satu alasan per baris); kosong = daftar bawaan. */
+fun daftarAlasan(teks: String?, bawaan: List<String>): List<String> =
+    teks.orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() }.ifEmpty { bawaan }
+
+fun bobotUrgensi(urgency: String): Int = when (urgency.lowercase()) {
+    "urgent" -> 4
+    "tinggi" -> 3
+    "rendah" -> 1
+    else -> 2
+}
+
+/** Tanggal task "yyyy-MM-dd" atau "dd/MM/yyyy"; null kalau kosong/rusak. */
+fun tanggalLokal(s: String): java.time.LocalDate? {
+    val t = s.trim()
+    if (t.isEmpty()) return null
+    return runCatching {
+        if (t.contains('/')) t.split('/').let { java.time.LocalDate.of(it[2].trim().toInt(), it[1].trim().toInt(), it[0].trim().toInt()) }
+        else java.time.LocalDate.parse(t.take(10))
+    }.getOrNull()
+}
 
 /** Ketidakcocokan PO vs barang diterima vs faktur supplier (Odoo: 3-way matching). */
 data class SelisihPembelian(val poId: String, val nomorPO: String, val supplier: String, val masalah: List<String>)
@@ -1488,6 +1521,7 @@ class IndopackRepository(private val db: AppDatabase) {
         val items = invoiceItemDao.getItemsForInvoice(invoiceId)
         // Stok untuk pesanan ini = stok fisik - pesanan lain yang belum dikirim (+ qty sendiri kalau sudah terlanjur keluar)
         val dipesanLain = stokDipesan(kecuali = invoiceId)
+        val logoBaru = logoBaruBawaan(invoice.customerId)
         val sudahKeluar = invoice.tanggalKirim != null
         val availableStock = items.groupBy { it.kodeBarang }
             .mapValues { (kode, list) ->
@@ -1530,7 +1564,8 @@ class IndopackRepository(private val db: AppDatabase) {
                     isAutoMTO = isDefisit,
                     status = "Menunggu",
                     catatan = spekNotes,
-                    desainPath = invoice.desainPath
+                    desainPath = invoice.desainPath,
+                    logoBaru = logoBaru
                 )
                 productionTaskDao.insertTask(newTask)
                 productionTaskDao.insertTaskInvoiceRef(
@@ -2987,36 +3022,57 @@ class IndopackRepository(private val db: AppDatabase) {
         alasanKendala: String? = null,
         buktiFotoSelesai: String? = null,
         qtyReject: Int = 0,
-        hasilQc: String? = null
+        hasilQc: String? = null,
+        alasanTelat: String? = null,
+        alasanReject: String? = null,
+        qtyLebih: Int = 0
     ) = withContext(Dispatchers.IO) {
         val task = productionTaskDao.getTaskById(taskId) ?: return@withContext
         val baruSelesai = status.equals("Selesai", ignoreCase = true) && !task.status.equals("Selesai", ignoreCase = true)
         val catatReject = qtyReject > 0 && baruSelesai
-        val tambahan = if (baruSelesai) listOfNotNull(if (catatReject) "Reject $qtyReject pcs" else null, hasilQc) else emptyList()
+        val lebih = if (baruSelesai) qtyLebih.coerceAtLeast(0) else 0
+        val tambahan = if (baruSelesai) listOfNotNull(
+            if (catatReject) "Reject $qtyReject pcs" + (alasanReject?.let { " ($it)" } ?: "") else null,
+            if (lebih > 0) "Lebih $lebih pcs disimpan" else null,
+            hasilQc
+        ) else emptyList()
+        val wasDone = task.status.equals("Selesai", ignoreCase = true)
+        val nowDone = status.equals("Selesai", ignoreCase = true)
+        // dibuka lagi: hanya cup lebih yang belum dipakai pesanan lain yang kembali ke stok polos
+        val lebihKembali = if (wasDone && !nowDone && task.qtyLebih > 0) {
+            customerUntukTask(task.id)?.let { c -> sisaSablonCustomer(c.id).firstOrNull { it.kodeBarang == task.kodeBarang }?.qty ?: 0 }
+                ?.coerceAtMost(task.qtyLebih) ?: task.qtyLebih
+        } else 0
         val updated = task.copy(
             catatan = if (tambahan.isEmpty()) task.catatan else (listOfNotNull(task.catatan) + tambahan).joinToString(" • "),
             status = status,
             alasanKendala = if (status.equals("Terkendala", ignoreCase = true)) (alasanKendala ?: task.alasanKendala) else null,
             mulaiTimestamp = if (status.equals("Proses", ignoreCase = true)) (task.mulaiTimestamp ?: System.currentTimeMillis()) else task.mulaiTimestamp,
             selesaiTimestamp = if (status == "Selesai") System.currentTimeMillis() else null,
-            buktiFotoSelesai = if (status == "Selesai") (buktiFotoSelesai ?: task.buktiFotoSelesai) else task.buktiFotoSelesai
+            buktiFotoSelesai = if (status == "Selesai") (buktiFotoSelesai ?: task.buktiFotoSelesai) else task.buktiFotoSelesai,
+            alasanTelat = if (nowDone) (alasanTelat ?: task.alasanTelat) else null,
+            qtyReject = task.qtyReject + if (catatReject) qtyReject else 0,
+            alasanReject = if (catatReject) alasanReject else task.alasanReject,
+            qtyLebih = if (wasDone && !nowDone) 0 else task.qtyLebih + lebih
         )
-        val wasDone = task.status.equals("Selesai", ignoreCase = true)
-        val nowDone = status.equals("Selesai", ignoreCase = true)
         db.withTransaction {
             productionTaskDao.updateTask(updated)
             // Hanya task Make-to-Order yang menghasilkan barang jadi; task sablon biasa tidak mengubah stok
             if (task.isAutoMTO && wasDone != nowDone) {
                 applyMtoProductionStock(task, produced = nowDone)
             }
-            if (catatReject) recordProductionReject(task, qtyReject)
+            if (catatReject) recordProductionReject(task, qtyReject, alasanReject)
+            if (lebih > 0) catatSablonLebih(task, lebih)
             if (wasDone != nowDone) {
-                if (nowDone) catatJasaSablon(task, if (catatReject) qtyReject else 0) else hapusJasaSablon(task)
-                if (nowDone) konsumsiBahanProduksi(task, if (catatReject) qtyReject else 0) else kembalikanBahanProduksi(task)
+                // cup lebih ikut dicetak: masuk upah sablon & pemakaian bahan
+                val ikutCetak = (if (catatReject) qtyReject else 0) + lebih
+                if (nowDone) catatJasaSablon(task, ikutCetak) else hapusJasaSablon(task)
+                if (nowDone) konsumsiBahanProduksi(task, ikutCetak) else kembalikanBahanProduksi(task)
+                if (lebihKembali > 0) batalkanSablonLebih(task, lebihKembali)
             }
         }
         if (wasDone != nowDone) bahanResepUntuk(task).forEach { syncProductByKodeSafely(it.kode) }
-        if ((task.isAutoMTO && wasDone != nowDone) || catatReject) syncProductByKodeSafely(task.kodeBarang)
+        if ((task.isAutoMTO && wasDone != nowDone) || catatReject || lebih > 0 || (wasDone && task.qtyLebih > 0)) syncProductByKodeSafely(task.kodeBarang)
         if (wasDone != nowDone) {
             try {
                 val hp = hutangPiutangDao.getHutangPiutangById(idJasaSablon(task.id))
@@ -3174,7 +3230,7 @@ class IndopackRepository(private val db: AppDatabase) {
     }
 
     /** Cup salah cetak (reject): cup polos pengganti keluar dari stok (FIFO) dan nilainya jadi kerugian, ala Odoo Scrap. */
-    private suspend fun recordProductionReject(task: ProductionTaskEntity, qty: Int) {
+    private suspend fun recordProductionReject(task: ProductionTaskEntity, qty: Int, alasan: String? = null) {
         val prod = productDao.getProductByKode(task.kodeBarang) ?: return
         val newStock = prod.stockQty - qty
         productDao.updateStock(task.kodeBarang, newStock)
@@ -3187,7 +3243,7 @@ class IndopackRepository(private val db: AppDatabase) {
                 qty = qty,
                 referensi = "Reject Produksi ${task.nomorTask}",
                 saldoSetelah = newStock,
-                catatan = "Salah cetak, tidak bisa dijual (kerugian ${Formatters.formatRupiah(qty * modal)})",
+                catatan = "${alasan ?: "Salah cetak"}, tidak bisa dijual (kerugian ${Formatters.formatRupiah(qty * modal)})",
                 hargaSatuan = modal
             )
         )
@@ -3332,6 +3388,278 @@ class IndopackRepository(private val db: AppDatabase) {
             judul = "Hapus Antrean Produksi",
             deskripsi = "Task ${task.nomorTask} dihapus dari antrean produksi",
             refId = taskId
+        )
+    }
+
+    // ---- Kapasitas produksi dalam jam (v3.6.0, ala Odoo work center + kalender kerja) ----
+
+    fun aturanJadwal(p: CompanyProfileEntity?): JadwalProduksi.Aturan {
+        val profil = p ?: CompanyProfileEntity()
+        return JadwalProduksi.Aturan(
+            jamKerjaPerHari = profil.jamKerjaPerHari,
+            jamKhusus = JadwalProduksi.bacaJamKhusus(profil.jamKerjaKhusus),
+            jamScreenBaru = profil.jamScreenBaru,
+            jamScreenAda = profil.jamScreenAda,
+            pcsPerJamCup = profil.pcsPerJamCup,
+            pcsPerJamBowl = profil.pcsPerJamBowl
+        )
+    }
+
+    // shortcut: task yang sedang Proses dihitung penuh, belum dikurangi jam yang sudah dikerjakan
+    fun jamTask(task: ProductionTaskEntity, a: JadwalProduksi.Aturan): Double =
+        JadwalProduksi.jamTask(task.qtyTarget, task.logoBaru, JadwalProduksi.kecepatan(task.namaBarang, a), a)
+
+    /** Urutan antrean ala Odoo: yang sedang dikerjakan dulu, lalu urgensi, deadline terdekat, urutan manual. */
+    fun urutkanAntrean(tasks: List<ProductionTaskEntity>): List<ProductionTaskEntity> =
+        tasks.filter { !it.status.equals("Selesai", ignoreCase = true) }
+            .sortedWith(
+                compareByDescending<ProductionTaskEntity> { it.status.equals("Proses", ignoreCase = true) }
+                    .thenByDescending { bobotUrgensi(it.urgency) }
+                    .thenBy { tanggalLokal(it.deadlineTanggal) ?: java.time.LocalDate.MAX }
+                    .thenBy { it.orderIndex }
+                    .thenBy { it.createdAt }
+            )
+
+    data class JadwalTask(val task: ProductionTaskEntity, val jam: Double, val rencana: JadwalProduksi.Rencana)
+    data class HasilJadwal(val tugas: List<JadwalTask>, val beban: Map<java.time.LocalDate, Double>, val aturan: JadwalProduksi.Aturan) {
+        fun untuk(taskId: String) = tugas.firstOrNull { it.task.id == taskId }
+        fun kapasitas(tgl: java.time.LocalDate) = JadwalProduksi.kapasitas(tgl, aturan)
+    }
+
+    /** Jadwal maju mulai [dari] untuk semua task yang belum selesai. Murni (tanpa DB), dipakai juga oleh layar. */
+    fun susunJadwal(tasks: List<ProductionTaskEntity>, profil: CompanyProfileEntity?, dari: java.time.LocalDate = java.time.LocalDate.now()): HasilJadwal {
+        val a = aturanJadwal(profil)
+        val antrean = urutkanAntrean(tasks)
+        val jam = antrean.associate { it.id to jamTask(it, a) }
+        val h = JadwalProduksi.susun(antrean.map { JadwalProduksi.Item(it.id, jam.getValue(it.id), tanggalLokal(it.deadlineTanggal)) }, dari, a)
+        return HasilJadwal(antrean.map { JadwalTask(it, jam.getValue(it.id), h.untuk(it.id)!!) }, h.beban, a)
+    }
+
+    data class CekJadwal(
+        val selesai: java.time.LocalDate?, // null = tidak muat setahun ke depan
+        val telat: Boolean,
+        val jamKurang: Double, // jam pesanan ini yang jatuh sesudah deadline
+        val jamPesanan: Double,
+        val terdampak: List<ProductionTaskEntity> // order lain yang jadi telat karena pesanan ini
+    )
+
+    /**
+     * Odoo "tanggal perkiraan" di penawaran: kalau pesanan ini masuk antrean, kapan produksinya selesai,
+     * berapa jam yang lewat deadline, dan order mana yang jadi telat. [barang] = nama barang ke qty (tanpa tutup).
+     */
+    suspend fun cekJadwalPesanan(
+        barang: List<Pair<String, Int>>,
+        customerId: String?,
+        deadline: String?,
+        urgency: String = "Sedang",
+        dari: java.time.LocalDate = java.time.LocalDate.now()
+    ): CekJadwal = withContext(Dispatchers.IO) {
+        val profil = companyProfileDao.getCompanyProfile()
+        val ada = productionTaskDao.getAllTasks()
+        val logoBaru = logoBaruBawaan(customerId)
+        val baru = barang.filter { it.second > 0 }.mapIndexed { i, (nama, qty) ->
+            ProductionTaskEntity(
+                id = "CEK-$i", nomorTask = "", kodeBarang = "", namaBarang = nama, qtyTarget = qty,
+                deadlineTanggal = deadline.orEmpty(), urgency = urgency, logoBaru = logoBaru, createdAt = Long.MAX_VALUE
+            )
+        }
+        val sebelum = susunJadwal(ada, profil, dari)
+        val sesudah = susunJadwal(ada + baru, profil, dari)
+        val milikBaru = sesudah.tugas.filter { it.task.id.startsWith("CEK-") }
+        val batas = tanggalLokal(deadline.orEmpty())
+        CekJadwal(
+            selesai = if (milikBaru.any { it.rencana.selesai == null }) null else milikBaru.mapNotNull { it.rencana.selesai }.maxOrNull(),
+            telat = milikBaru.any { it.rencana.telat },
+            jamKurang = if (batas == null) 0.0 else milikBaru.sumOf { t -> t.rencana.perHari.filterKeys { it > batas }.values.sum() + if (t.rencana.selesai == null) t.jam - t.rencana.perHari.values.sum() else 0.0 },
+            jamPesanan = milikBaru.sumOf { it.jam },
+            terdampak = jadiTelat(sebelum, sesudah)
+        )
+    }
+
+    /** Order yang jadi telat kalau task ini dijadikan Urgent (untuk konfirmasi sebelum menggeser antrean). */
+    suspend fun dampakUrgent(taskId: String, dari: java.time.LocalDate = java.time.LocalDate.now()): List<ProductionTaskEntity> = withContext(Dispatchers.IO) {
+        val profil = companyProfileDao.getCompanyProfile()
+        val ada = productionTaskDao.getAllTasks()
+        val diubah = ada.map { if (it.id == taskId) it.copy(urgency = "Urgent") else it }
+        jadiTelat(susunJadwal(ada, profil, dari), susunJadwal(diubah, profil, dari)).filter { it.id != taskId }
+    }
+
+    private fun jadiTelat(sebelum: HasilJadwal, sesudah: HasilJadwal): List<ProductionTaskEntity> =
+        sesudah.tugas.filter { t -> !t.task.id.startsWith("CEK-") && t.rencana.telat && sebelum.untuk(t.task.id)?.rencana?.telat == false }.map { it.task }
+
+    /** Screening bawaan: customer yang sudah pernah selesai produksi dianggap screen-nya ada (1 jam). Admin bisa ganti per task. */
+    suspend fun logoBaruBawaan(customerId: String?): Boolean = withContext(Dispatchers.IO) {
+        if (customerId.isNullOrBlank()) return@withContext true
+        tasksCustomer(customerId).none { it.status.equals("Selesai", ignoreCase = true) }
+    }
+
+    private suspend fun tasksCustomer(customerId: String): List<ProductionTaskEntity> {
+        val invIds = invoiceDao.getInvoicesByCustomerId(customerId).map { it.id }.toSet()
+        val taskIds = productionTaskDao.getAllTaskInvoiceRefs().filter { it.invoiceId in invIds }.map { it.taskId }.toSet()
+        return productionTaskDao.getAllTasks().filter { it.id in taskIds }
+    }
+
+    suspend fun aturLogoBaru(taskId: String, logoBaru: Boolean) = withContext(Dispatchers.IO) {
+        val task = productionTaskDao.getTaskById(taskId) ?: return@withContext
+        val updated = task.copy(logoBaru = logoBaru)
+        productionTaskDao.updateTask(updated)
+        com.gudangku.admin.sync.FirestoreSyncManager.syncProductionTask(updated)
+    }
+
+    /** Lembur / buka Sabtu-Minggu / libur untuk satu tanggal. [jam] null = kembali ke jam kerja bawaan. */
+    suspend fun aturJamKerjaTanggal(tanggal: java.time.LocalDate, jam: Double?) = withContext(Dispatchers.IO) {
+        val p = companyProfileDao.getCompanyProfile() ?: CompanyProfileEntity()
+        val khusus = JadwalProduksi.bacaJamKhusus(p.jamKerjaKhusus).toMutableMap()
+        if (jam == null) khusus.remove(tanggal) else khusus[tanggal] = jam.coerceIn(0.0, 24.0)
+        // tanggal lewat lebih dari 60 hari dibuang supaya isian tidak terus membesar
+        val batas = java.time.LocalDate.now().minusDays(60)
+        saveCompanyProfile(p.copy(jamKerjaKhusus = JadwalProduksi.tulisJamKhusus(khusus.filterKeys { it >= batas }), updatedAt = System.currentTimeMillis()))
+        logActivity("PRODUCTION", "Jam Kerja ${tanggal}", if (jam == null) "Kembali ke jam kerja bawaan" else "Diatur ${Formatters.formatNumber(jam)} jam", null)
+    }
+
+    data class KecepatanNyata(val bowl: Boolean, val pcsPerJam: Int, val sampel: Int)
+
+    /**
+     * Odoo "Computed duration": kecepatan printing nyata dari 10 task selesai terakhir per jenis (cup / bowl).
+     * Hanya task yang mulai & selesai di hari yang sama; jam printing = durasi - screening. Minimal 3 sampel.
+     */
+    suspend fun kecepatanNyata(): List<KecepatanNyata> = withContext(Dispatchers.IO) {
+        val a = aturanJadwal(companyProfileDao.getCompanyProfile())
+        val zona = java.time.ZoneId.systemDefault()
+        fun tgl(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zona).toLocalDate()
+        val sampel = productionTaskDao.getAllTasks().filter {
+            it.status.equals("Selesai", ignoreCase = true) && it.mulaiTimestamp != null && it.selesaiTimestamp != null &&
+                tgl(it.mulaiTimestamp) == tgl(it.selesaiTimestamp)
+        }.mapNotNull { t ->
+            val jamCetak = (t.selesaiTimestamp!! - t.mulaiTimestamp!!) / 3_600_000.0 - (if (t.logoBaru) a.jamScreenBaru else a.jamScreenAda)
+            if (jamCetak < 0.1) null else Triple(t, t.qtyTarget + t.qtyReject + t.qtyLebih, jamCetak)
+        }.sortedByDescending { it.first.selesaiTimestamp }
+        listOf(false, true).mapNotNull { bowl ->
+            val pilih = sampel.filter { JadwalProduksi.isBowl(it.first.namaBarang) == bowl }.take(10)
+            if (pilih.size < 3) null else KecepatanNyata(bowl, (pilih.sumOf { it.second } / pilih.sumOf { it.third }).toInt(), pilih.size)
+        }
+    }
+
+    suspend fun simpanAturanProduksi(
+        jamKerjaPerHari: Double, jamScreenBaru: Double, jamScreenAda: Double, pcsPerJamCup: Int, pcsPerJamBowl: Int,
+        alasanTelat: List<String>, alasanReject: List<String>
+    ) = withContext(Dispatchers.IO) {
+        require(jamKerjaPerHari in 0.0..24.0 && pcsPerJamCup > 0 && pcsPerJamBowl > 0) { "Isian jam kerja / kecepatan tidak valid" }
+        val p = companyProfileDao.getCompanyProfile() ?: CompanyProfileEntity()
+        fun teks(daftar: List<String>, bawaan: List<String>) = daftar.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            .takeIf { it != bawaan }?.joinToString("\n").orEmpty()
+        saveCompanyProfile(
+            p.copy(
+                jamKerjaPerHari = jamKerjaPerHari, jamScreenBaru = jamScreenBaru, jamScreenAda = jamScreenAda,
+                pcsPerJamCup = pcsPerJamCup, pcsPerJamBowl = pcsPerJamBowl,
+                alasanTelat = teks(alasanTelat, ALASAN_TELAT_BAWAAN), alasanReject = teks(alasanReject, ALASAN_REJECT_BAWAAN),
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    // ---- Sisa sablon berlebih (Odoo: kelebihan produksi masuk stok barang jadi) ----
+
+    private fun refSablonLebih(task: ProductionTaskEntity) = "Sablon lebih ${task.nomorTask}"
+
+    /** Cup polos yang ikut tersablon lebih keluar dari stok polos. Nilainya tetap persediaan (tidak dijurnal) karena disimpan. */
+    private suspend fun catatSablonLebih(task: ProductionTaskEntity, qty: Int) {
+        val prod = productDao.getProductByKode(task.kodeBarang) ?: return
+        val sisa = prod.stockQty - qty
+        productDao.updateStock(task.kodeBarang, sisa)
+        val modal = consumeStockFifo(task.kodeBarang, qty).takeIf { it > 0.0 } ?: prod.hargaBeli
+        stockMovementDao.insertMovement(
+            StockMovementEntity(
+                tanggal = Formatters.getCurrentDateTimeStr(), kodeBarang = task.kodeBarang, tipe = TIPE_SABLON_LEBIH, qty = qty,
+                referensi = refSablonLebih(task), saldoSetelah = sisa,
+                catatan = "Tersablon lebih, disimpan untuk order customer yang sama", hargaSatuan = modal
+            )
+        )
+    }
+
+    /** Task dibuka lagi: [qty] cup lebih yang belum terpakai kembali ke stok polos dengan modal yang sama. */
+    private suspend fun batalkanSablonLebih(task: ProductionTaskEntity, qty: Int) {
+        val keluar = stockMovementDao.getAllMovements().filter { it.tipe == TIPE_SABLON_LEBIH && it.referensi == refSablonLebih(task) }
+        val modal = if (keluar.isEmpty()) productDao.getProductByKode(task.kodeBarang)?.hargaBeli ?: 0.0 else keluar.sumOf { it.qty * it.hargaSatuan } / keluar.sumOf { it.qty }
+        kembalikanCupSablon(task.kodeBarang, qty, modal, "Batal ${refSablonLebih(task)}", "Task produksi dibuka lagi")
+    }
+
+    private suspend fun kembalikanCupSablon(kode: String, qty: Int, modal: Double, referensi: String, catatan: String) {
+        val prod = productDao.getProductByKode(kode) ?: return
+        productDao.updateStock(kode, prod.stockQty + qty)
+        recordIncomingStockBatch(kode, qty, modal, referensi.uppercase())
+        stockMovementDao.insertMovement(
+            StockMovementEntity(
+                tanggal = Formatters.getCurrentDateTimeStr(), kodeBarang = kode, tipe = TIPE_SABLON_PAKAI, qty = qty,
+                referensi = referensi, saldoSetelah = prod.stockQty + qty, catatan = catatan, hargaSatuan = modal
+            )
+        )
+    }
+
+    data class SisaSablon(val kodeBarang: String, val namaBarang: String, val qty: Int)
+
+    /** Sisa cup bersablon milik customer: lebih dari task selesai dikurangi yang sudah dipakai pesanan berikutnya. */
+    suspend fun sisaSablonCustomer(customerId: String): List<SisaSablon> = withContext(Dispatchers.IO) {
+        tasksCustomer(customerId).groupBy { it.kodeBarang }.mapNotNull { (kode, list) ->
+            val qty = list.filter { it.status.equals("Selesai", ignoreCase = true) }.sumOf { it.qtyLebih } - list.sumOf { it.qtyPakaiSisa }
+            if (qty > 0) SisaSablon(kode, list.first().namaBarang, qty) else null
+        }
+    }
+
+    suspend fun customerUntukTask(taskId: String): CustomerEntity? = withContext(Dispatchers.IO) {
+        productionTaskDao.getInvoicesForTask(taskId).firstNotNullOfOrNull { invoiceDao.getInvoiceById(it)?.customerId }
+            ?.let { customerDao.getCustomerById(it) }
+    }
+
+    /** Pesanan memakai sisa sablon: pcs itu tidak disablon ulang (target task berkurang), cupnya kembali dihitung stok untuk dikirim. */
+    suspend fun pakaiSisaSablon(taskId: String, qty: Int) = withContext(Dispatchers.IO) {
+        val task = productionTaskDao.getTaskById(taskId) ?: throw IllegalArgumentException("Task tidak ditemukan")
+        require(task.status.equals("Menunggu", ignoreCase = true)) { "Sisa sablon hanya bisa dipakai sebelum task mulai" }
+        val customer = customerUntukTask(taskId) ?: throw IllegalStateException("Task ini tidak terhubung ke pesanan customer")
+        val tersedia = sisaSablonCustomer(customer.id).firstOrNull { it.kodeBarang == task.kodeBarang }?.qty ?: 0
+        require(qty in 1..minOf(tersedia, task.qtyTarget)) { "Sisa sablon tersedia ${Formatters.formatNumber(tersedia)} pcs" }
+        val lebih = stockMovementDao.getAllMovements().filter { it.tipe == TIPE_SABLON_LEBIH && it.kodeBarang == task.kodeBarang }
+        val modal = if (lebih.isEmpty()) productDao.getProductByKode(task.kodeBarang)?.hargaBeli ?: 0.0 else lebih.sumOf { it.qty * it.hargaSatuan } / lebih.sumOf { it.qty }
+        val updated = task.copy(
+            qtyTarget = task.qtyTarget - qty,
+            qtyPakaiSisa = task.qtyPakaiSisa + qty,
+            catatan = (listOfNotNull(task.catatan) + "Pakai sisa sablon ${Formatters.formatNumber(qty)} pcs").joinToString(" • ")
+        )
+        db.withTransaction {
+            productionTaskDao.updateTask(updated)
+            kembalikanCupSablon(task.kodeBarang, qty, modal, "Pakai sisa sablon ${task.nomorTask}", "Sisa sablon ${customer.namaCustomer} dipakai")
+        }
+        syncProductByKodeSafely(task.kodeBarang)
+        com.gudangku.admin.sync.FirestoreSyncManager.syncProductionTask(updated)
+        logActivity("PRODUCTION", "Pakai Sisa Sablon", "${task.nomorTask}: ${Formatters.formatNumber(qty)} pcs dari sisa ${customer.namaCustomer}", taskId)
+    }
+
+    // ---- Laporan produksi: rencana vs nyata, alasan telat & reject ----
+
+    data class BarisLaporanProduksi(val task: ProductionTaskEntity, val jamRencana: Double, val jamNyata: Double?, val telat: Boolean)
+    data class LaporanProduksi(
+        val baris: List<BarisLaporanProduksi>,
+        val alasanTelat: Map<String, Int>, // alasan -> jumlah task
+        val reject: Map<String, Int> // alasan -> pcs
+    )
+
+    suspend fun laporanProduksi(dari: java.time.LocalDate, sampai: java.time.LocalDate): LaporanProduksi = withContext(Dispatchers.IO) {
+        val a = aturanJadwal(companyProfileDao.getCompanyProfile())
+        val zona = java.time.ZoneId.systemDefault()
+        fun tgl(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zona).toLocalDate()
+        val baris = productionTaskDao.getAllTasks()
+            .filter { it.status.equals("Selesai", ignoreCase = true) && it.selesaiTimestamp != null && tgl(it.selesaiTimestamp) in dari..sampai }
+            .sortedBy { it.selesaiTimestamp }
+            .map { t ->
+                val nyata = t.mulaiTimestamp?.takeIf { tgl(it) == tgl(t.selesaiTimestamp!!) }?.let { (t.selesaiTimestamp!! - it) / 3_600_000.0 }
+                val deadline = tanggalLokal(t.deadlineTanggal)
+                BarisLaporanProduksi(t, jamTask(t, a), nyata, deadline != null && tgl(t.selesaiTimestamp!!) > deadline)
+            }
+        LaporanProduksi(
+            baris,
+            baris.filter { it.telat }.groupingBy { it.task.alasanTelat?.ifBlank { null } ?: "Tanpa alasan" }.eachCount(),
+            baris.filter { it.task.qtyReject > 0 }.groupBy { it.task.alasanReject?.ifBlank { null } ?: "Tanpa alasan" }
+                .mapValues { e -> e.value.sumOf { it.task.qtyReject } }
         )
     }
 
