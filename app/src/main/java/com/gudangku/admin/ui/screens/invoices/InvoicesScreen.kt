@@ -406,8 +406,10 @@ fun KartuInvoice(
             SoftDivider()
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Pill(if (menungguDp) "Menunggu DP" else invoice.statusPesanan, PillTone.Sky)
-                Spacer(Modifier.width(8.dp))
+                if (invoice.statusApproval != "Draft") {
+                    Pill(if (menungguDp) "Menunggu DP" else invoice.statusPesanan, PillTone.Sky)
+                    Spacer(Modifier.width(8.dp))
+                }
                 val hari = Formatters.getDaysUntilDeadline(invoice.deadlineTanggal)
                 if (!isLunas && hari != null) {
                     Text(
