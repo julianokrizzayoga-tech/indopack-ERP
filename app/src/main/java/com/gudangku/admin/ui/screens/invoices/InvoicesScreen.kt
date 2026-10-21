@@ -32,6 +32,7 @@ import com.gudangku.admin.data.local.entities.InvoiceEntity
 import com.gudangku.admin.ui.navigation.Screen
 import com.gudangku.admin.ui.screens.orders.PaymentRecordDialog
 import com.gudangku.admin.ui.theme.*
+import com.gudangku.admin.ui.components.*
 import com.gudangku.admin.utils.Formatters
 
 @Composable
@@ -143,536 +144,100 @@ fun InvoicesScreen(
         matchPhysical && matchSearch
     }
 
-    Scaffold(
-        topBar = {
-            Surface(
-                color = cardBg,
-                shadowElevation = 0.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = {
-                                    navController.navigate(Screen.Dashboard.route) {
-                                        popUpTo(Screen.Dashboard.route) { inclusive = false }
-                                        launchSingleTop = true
-                                    }
-                                },
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke Beranda", tint = textPrimary)
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "Invoices & Pesanan",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = "Billing & Dispatch",
-                                    fontSize = 11.sp,
-                                    color = textSecondary,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-
-                        // Tombol Cepat Buka Masterlist BOM (Simetris 36dp)
-                        FilledTonalButton(
-                            onClick = { navController.navigate(Screen.MasterListBom.route) },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = StitchTertiaryContainer,
-                                contentColor = StitchTertiaryDark
-                            ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            modifier = Modifier.height(36.dp)
-                        ) {
-                            Icon(Icons.Default.TableView, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Masterlist", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
+    Box(Modifier.fillMaxSize()) {
+        SoftPage(
+            title = "Invoices",
+            subtitle = "Penjualan ke customer",
+            actions = {
+                IconButton(onClick = { navController.navigate(Screen.MasterListBom.route) }) {
+                    Icon(Icons.Default.TableView, contentDescription = "Masterlist", tint = GK.ink)
                 }
             }
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { navController.navigate(Screen.CreateInvoice.createRoute()) },
-                containerColor = ApexRed,
-                contentColor = Color.White,
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Buat Invoice")
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Buat Invoice Baru", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
-            }
-        },
-        containerColor = bgPage
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(bottom = 96.dp)
         ) {
-            // 1. SECTION HEADER & SEGMENTED VIEW SWITCHER
             item {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(
-                        text = "Daftar Invoice & Pesanan",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = textPrimary
-                    )
-                    Text(
-                        text = "Manajemen faktur penjualan & kontrol piutang",
-                        fontSize = 12.sp,
-                        color = textSecondary
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Segmented Control: "Invoice Berjalan" vs "Riwayat Selesai" (Simetris dengan border 1.dp)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(subCardBg)
-                            .border(1.dp, borderCol, RoundedCornerShape(12.dp))
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        // TAB 1: INVOICE BERJALAN
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (activeTab == "BERJALAN") cardBg else Color.Transparent)
-                                .then(
-                                    if (activeTab == "BERJALAN") Modifier.border(1.dp, borderCol, RoundedCornerShape(8.dp))
-                                    else Modifier
-                                )
-                                .clickable { activeTab = "BERJALAN"; selectedPhysicalStatus = "SEMUA" },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Invoice Berjalan",
-                                    fontSize = 12.sp,
-                                    fontWeight = if (activeTab == "BERJALAN") FontWeight.Bold else FontWeight.Medium,
-                                    color = if (activeTab == "BERJALAN") ApexRed else textSecondary
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (activeTab == "BERJALAN") ApexRedContainer else borderCol.copy(alpha = 0.5f)
-                                ) {
-                                    Text(
-                                        text = "$totalBerjalan",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (activeTab == "BERJALAN") ApexRedDark else textSecondary,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
+                Panel(
+                    Modifier.entrance(0).fillMaxWidth(), gradient = GK.redGradient, leaf = 68.dp, padding = PaddingValues(18.dp),
+                    onClick = { navController.navigate(Screen.CreateInvoice.createRoute()) }
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Buat invoice baru", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Customer, barang & sablon, lalu bayar", color = GK.onBrand, fontSize = 13.sp)
                         }
-
-                        // TAB 2: RIWAYAT SELESAI
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (activeTab == "RIWAYAT") cardBg else Color.Transparent)
-                                .then(
-                                    if (activeTab == "RIWAYAT") Modifier.border(1.dp, borderCol, RoundedCornerShape(8.dp))
-                                    else Modifier
-                                )
-                                .clickable { activeTab = "RIWAYAT"; selectedPhysicalStatus = "SEMUA" },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Riwayat Selesai",
-                                    fontSize = 12.sp,
-                                    fontWeight = if (activeTab == "RIWAYAT") FontWeight.Bold else FontWeight.Medium,
-                                    color = if (activeTab == "RIWAYAT") StitchTertiary else textSecondary
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (activeTab == "RIWAYAT") StitchTertiaryContainer else borderCol.copy(alpha = 0.5f)
-                                ) {
-                                    Text(
-                                        text = "$totalSelesai",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (activeTab == "RIWAYAT") StitchTertiaryDark else textSecondary,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    if (activeTab == "BERJALAN") {
-                        // 2. KPI OVERVIEW CARDS (3-COLUMN GRID - SIMETRIS TINGGI SAMA)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Card 1: Total Belum Lunas (Piutang)
-                            Card(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = cardBg),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("BELUM LUNAS", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = AccentAmber)
-                                        Icon(Icons.Default.HourglassBottom, contentDescription = null, tint = AccentAmber, modifier = Modifier.size(14.dp))
-                                    }
-                                    Column(modifier = Modifier.padding(top = 6.dp)) {
-                                        Text(
-                                            text = "$belumLunasCount",
-                                            fontSize = 17.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = AccentAmber,
-                                            maxLines = 1
-                                        )
-                                        Text("Faktur Aktif", fontSize = 10.sp, color = textSecondary, maxLines = 1)
-                                    }
-                                }
-                            }
-
-                            // Card 2: Total Piutang Aktif
-                            Card(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = cardBg),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("SISA TAGIHAN", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = ApexRed)
-                                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = ApexRed, modifier = Modifier.size(14.dp))
-                                    }
-                                    Column(modifier = Modifier.padding(top = 6.dp)) {
-                                        Text(
-                                            text = Formatters.formatRupiah(totalPiutang),
-                                            fontFamily = JetBrainsMono,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = ApexRed,
-                                            maxLines = 1,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                        )
-                                        Text("Total Piutang", fontSize = 10.sp, color = textSecondary, maxLines = 1)
-                                    }
-                                }
-                            }
-
-                            // Card 3: Siap Kirim
-                            Card(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = cardBg),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("SIAP KIRIM", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = AccentInfo)
-                                        Icon(Icons.Default.LocalShipping, contentDescription = null, tint = AccentInfo, modifier = Modifier.size(14.dp))
-                                    }
-                                    Column(modifier = Modifier.padding(top = 6.dp)) {
-                                        Text(
-                                            text = "$siapKirimCount",
-                                            fontSize = 17.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = AccentInfo,
-                                            maxLines = 1
-                                        )
-                                        Text("Surat Jalan", fontSize = 10.sp, color = textSecondary, maxLines = 1)
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        // Riwayat Banner Card
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = cardBg),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFFD1FAE5)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = Color(0xFF059669),
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "Arsip Invoice Selesai ($totalSelesai)",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = textPrimary
-                                    )
-                                    Text(
-                                        text = "Faktur yang telah lunas dan tuntas terpisah di sini. Anda dapat menghapus data yang sudah selesai.",
-                                        fontSize = 11.sp,
-                                        color = textSecondary
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Search Bar
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Cari no invoice, customer, toko...", fontSize = 12.sp, color = textTertiary) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = textSecondary, modifier = Modifier.size(20.dp)) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = textSecondary, modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = cardBg,
-                            unfocusedContainerColor = cardBg,
-                            focusedBorderColor = ApexRed,
-                            unfocusedBorderColor = borderCol,
-                            focusedTextColor = textPrimary,
-                            unfocusedTextColor = textPrimary
-                        ),
-                        singleLine = true
-                    )
-
-                    if (activeTab == "BERJALAN") {
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // 3. FILTER CHIPS (BERJALAN)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
-                                Pair("SEMUA", "Semua ($totalBerjalan)"),
-                                Pair("DEADLINE_TODAY", "🚨 Hari Ini ($deadlineHariIniCount)"),
-                                Pair("DEADLINE_H3", "⏳ H-3 Mendesak ($deadlineH3Count)"),
-                                Pair("BELUM_LUNAS", "Belum Lunas ($belumLunasCount)"),
-                                Pair("Draft", "Draft ($draftCount)"),
-                                Pair("DP", "DP ($dpCount)"),
-                                Pair("Diproses", "Diproses ($diprosesCount)"),
-                                Pair("Siap Kirim", "Siap Kirim ($siapKirimCount)"),
-                                Pair("Dikirim", "Dikirim ($dikirimCount)")
-                            ).forEach { (statusKey, label) ->
-                                val isSelected = selectedPhysicalStatus == statusKey
-                                val dotColor = when (statusKey) {
-                                    "DEADLINE_TODAY" -> ApexRed
-                                    "DEADLINE_H3" -> Color(0xFFD97706)
-                                    "BELUM_LUNAS" -> Color(0xFFD97706)
-                                    "Draft" -> Color(0xFF64748B)
-                                    "DP" -> Color(0xFF7C3AED)
-                                    "Diproses" -> Color(0xFFF59E0B)
-                                    "Siap Kirim" -> Color(0xFF0D9488)
-                                    "Dikirim" -> Color(0xFF0284C7)
-                                    else -> textSecondary
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = if (isSelected) ApexRed else cardBg,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) ApexRed else borderCol),
-                                    modifier = Modifier.clickable { selectedPhysicalStatus = statusKey }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (statusKey != "SEMUA") {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(6.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (isSelected) Color.White else dotColor)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                        }
-                                        Text(
-                                            text = label,
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color.White else textPrimary
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // 3. FILTER CHIPS (RIWAYAT SELESAI & DIBATALKAN)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
-                                Pair("SEMUA", "Semua ($totalSelesai)"),
-                                Pair("LUNAS", "Lunas ($lunasCount)"),
-                                Pair("DIBATALKAN", "Dibatalkan ($batalCount)")
-                            ).forEach { (statusKey, label) ->
-                                val isSelected = selectedPhysicalStatus == statusKey
-                                val dotColor = when (statusKey) {
-                                    "LUNAS" -> Color(0xFF059669)
-                                    "DIBATALKAN" -> ApexRed
-                                    else -> textSecondary
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = if (isSelected) ApexRed else cardBg,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) ApexRed else borderCol),
-                                    modifier = Modifier.clickable { selectedPhysicalStatus = statusKey }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (statusKey != "SEMUA") {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(6.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (isSelected) Color.White else dotColor)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                        }
-                                        Text(
-                                            text = label,
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color.White else textPrimary
-                                        )
-                                    }
-                                }
-                            }
+                        Box(Modifier.size(52.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Add, contentDescription = "Buat invoice", tint = GK.brand, modifier = Modifier.size(28.dp))
                         }
                     }
                 }
             }
-
-            // 4. INVOICE FEED LIST
+            item {
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.entrance(1), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Panel(Modifier.weight(1f)) {
+                        AccentStat("Sisa tagihan", com.gudangku.admin.ui.screens.dashboard.rpRingkas(totalPiutang), note = "$belumLunasCount belum lunas", color = GK.amberMid)
+                    }
+                    Panel(Modifier.weight(1f)) {
+                        AccentStat("Siap kirim", "$siapKirimCount", note = "perlu surat jalan", color = GK.success)
+                    }
+                }
+            }
+            item {
+                Spacer(Modifier.height(16.dp))
+                ChipToggle(
+                    listOf("BERJALAN" to "Berjalan ($totalBerjalan)", "RIWAYAT" to "Riwayat ($totalSelesai)"),
+                    activeTab, { activeTab = it; selectedPhysicalStatus = "SEMUA" }, Modifier.entrance(2)
+                )
+            }
+            item {
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Cari no invoice, customer, toko", color = GK.muted) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = GK.muted) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) IconButton(onClick = { searchQuery = "" }) { Icon(Icons.Default.Close, contentDescription = "Hapus pencarian", tint = GK.muted) }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.White, unfocusedContainerColor = Color.White,
+                        focusedBorderColor = GK.brand, unfocusedBorderColor = Color.Transparent
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item {
+                Spacer(Modifier.height(10.dp))
+                val filter = if (activeTab == "BERJALAN") listOf(
+                    "SEMUA" to "Semua ($totalBerjalan)",
+                    "DEADLINE_TODAY" to "Deadline hari ini ($deadlineHariIniCount)",
+                    "DEADLINE_H3" to "H-3 ($deadlineH3Count)",
+                    "BELUM_LUNAS" to "Belum lunas ($belumLunasCount)",
+                    "Draft" to "Draft ($draftCount)",
+                    "DP" to "DP ($dpCount)",
+                    "Diproses" to "Diproses ($diprosesCount)",
+                    "Siap Kirim" to "Siap kirim ($siapKirimCount)",
+                    "Dikirim" to "Dikirim ($dikirimCount)"
+                ) else listOf(
+                    "SEMUA" to "Semua ($totalSelesai)",
+                    "LUNAS" to "Lunas ($lunasCount)",
+                    "DIBATALKAN" to "Dibatalkan ($batalCount)"
+                )
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    filter.forEach { (key, label) -> FilterKecil(label, selectedPhysicalStatus == key) { selectedPhysicalStatus = key } }
+                }
+            }
+            item { TitleView(if (activeTab == "BERJALAN") "Invoice berjalan" else "Riwayat selesai") }
             if (filteredInvoices.isEmpty()) {
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 40.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = textTertiary, modifier = Modifier.size(56.dp))
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = if (activeTab == "BERJALAN") "Tidak ada invoice berjalan" else "Tidak ada riwayat invoice selesai",
-                                color = textSecondary,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (activeTab == "BERJALAN") "Klik '+ Buat Invoice Baru' untuk mencatat pesanan baru" else "Invoice yang berstatus selesai atau dibatalkan akan otomatis terarsip di sini",
-                                color = textTertiary,
-                                fontSize = 11.sp
-                            )
-                        }
+                    Panel(Modifier.fillMaxWidth()) {
+                        Text(
+                            if (activeTab == "BERJALAN") "Tidak ada invoice berjalan. Tekan \"Buat invoice baru\" untuk mencatat pesanan."
+                            else "Invoice lunas atau dibatalkan otomatis pindah ke sini.",
+                            color = GK.muted
+                        )
                     }
                 }
             } else {
@@ -680,38 +245,19 @@ fun InvoicesScreen(
                     val customer = custMap[inv.customerId]
                     val isLunas = isInvoiceLunas(inv)
                     val isBatal = isInvoiceBatal(inv)
-                    val remaining = getRemainingBalance(inv)
-                    val canDelete = isLunas || isBatal
-
-                    StitchInvoiceCard(
+                    KartuInvoice(
                         invoice = inv,
                         customerName = customer?.namaCustomer ?: "Customer Umum",
-                        customerBusiness = customer?.namaBisnis ?: "-",
+                        customerBusiness = customer?.namaBisnis,
                         isLunas = isLunas,
                         isBatal = isBatal,
-                        remainingBalance = remaining,
-                        cardBg = cardBg,
-                        subCardBg = subCardBg,
-                        borderCol = borderCol,
-                        textPrimary = textPrimary,
-                        textSecondary = textSecondary,
-                        textTertiary = textTertiary,
-                        onClick = {
-                            navController.navigate(Screen.OrderDetail.createRoute(inv.id))
-                        },
-                        onPrintPdf = {
-                            navController.navigate(Screen.OrderDetail.createRoute(inv.id))
-                        },
-                        onReorder = if (isLunas) {
-                            { navController.navigate(Screen.CreateInvoice.createRoute(reorderFrom = inv.id)) }
-                        } else null,
-                        onPay = if (!isLunas && !isBatal) {
-                            { invoiceToPay = inv }
-                        } else null,
-                        onDelete = if (canDelete) {
-                            { invoiceToDelete = inv }
-                        } else null
+                        remainingBalance = getRemainingBalance(inv),
+                        onClick = { navController.navigate(Screen.OrderDetail.createRoute(inv.id)) },
+                        onReorder = if (isLunas) ({ navController.navigate(Screen.CreateInvoice.createRoute(reorderFrom = inv.id)) }) else null,
+                        onPay = if (!isLunas && !isBatal) ({ invoiceToPay = inv }) else null,
+                        onDelete = if (isLunas || isBatal) ({ invoiceToDelete = inv }) else null
                     )
+                    Spacer(Modifier.height(12.dp))
                 }
             }
         }
@@ -804,444 +350,102 @@ fun InvoicesScreen(
 }
 
 @Composable
-fun StitchInvoiceCard(
+private fun FilterKecil(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+        color = if (selected) Color.White else GK.ink,
+        modifier = Modifier
+            .clip(RoundedCornerShape(99.dp))
+            .background(if (selected) GK.ink else Color.White)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp)
+    )
+}
+
+/** Kartu invoice GudangKu v2: inisial customer, nomor monospace, total + status, deadline & sisa tagihan. */
+@Composable
+fun KartuInvoice(
     invoice: InvoiceEntity,
     customerName: String,
-    customerBusiness: String,
-    isLunas: Boolean = false,
-    isBatal: Boolean = false,
-    remainingBalance: Double = 0.0,
-    cardBg: Color,
-    subCardBg: Color,
-    borderCol: Color,
-    textPrimary: Color,
-    textSecondary: Color,
-    textTertiary: Color,
+    customerBusiness: String?,
+    isLunas: Boolean,
+    isBatal: Boolean,
+    remainingBalance: Double,
     onClick: () -> Unit,
-    onPrintPdf: () -> Unit,
-    onReorder: (() -> Unit)? = null,
-    onPay: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null
+    onReorder: (() -> Unit)?,
+    onPay: (() -> Unit)?,
+    onDelete: (() -> Unit)?
 ) {
-    val isDark = MaterialTheme.colorScheme.background.red < 0.5f
-
-    val stripeColor = when {
-        isBatal -> Color(0xFF94A3B8)
-        isLunas -> Color(0xFF059669)
-        invoice.statusPesanan.equals("draft", ignoreCase = true) -> Color(0xFF64748B)
-        invoice.statusPesanan.equals("dp", ignoreCase = true) -> Color(0xFF7C3AED)
-        invoice.statusPesanan.equals("diproses", ignoreCase = true) -> Color(0xFFF59E0B) // Amber
-        invoice.statusPesanan.equals("siap kirim", ignoreCase = true) -> Color(0xFF0D9488) // Teal
-        invoice.statusPesanan.equals("dikirim", ignoreCase = true) -> Color(0xFF0284C7)  // Sky
-        else -> ApexRed
-    }
-
-    val statusBadgeBg = when {
-        isBatal -> Color(0xFFF1F5F9)
-        invoice.statusPesanan.equals("draft", ignoreCase = true) -> Color(0xFFE2E8F0)
-        invoice.statusPesanan.equals("dp", ignoreCase = true) -> Color(0xFFEDE9FE)
-        invoice.statusPesanan.equals("diproses", ignoreCase = true) -> Color(0xFFFEF3C7)
-        invoice.statusPesanan.equals("siap kirim", ignoreCase = true) -> Color(0xFFCCFBF1)
-        invoice.statusPesanan.equals("dikirim", ignoreCase = true) -> Color(0xFFE0F2FE)
-        isLunas -> Color(0xFFDCFCE7)
-        else -> Color(0xFFFEE2E2)
-    }
-
-    val statusBadgeText = when {
-        isBatal -> Color(0xFF64748B)
-        invoice.statusPesanan.equals("draft", ignoreCase = true) -> Color(0xFF475569)
-        invoice.statusPesanan.equals("dp", ignoreCase = true) -> Color(0xFF6D28D9)
-        invoice.statusPesanan.equals("diproses", ignoreCase = true) -> Color(0xFF92400E)
-        invoice.statusPesanan.equals("siap kirim", ignoreCase = true) -> Color(0xFF0F766E)
-        invoice.statusPesanan.equals("dikirim", ignoreCase = true) -> Color(0xFF075985)
-        isLunas -> Color(0xFF15803D)
-        else -> Color(0xFFDC2626)
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clickable { onClick() },
-        shape = RoundedCornerShape(StitchRadius.card),
-        colors = CardDefaults.cardColors(containerColor = cardBg),
-        border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
-        elevation = CardDefaults.cardElevation(defaultElevation = StitchElevation.level0)
-    ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // Left-edge vertical color stripe (4dp width)
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .align(Alignment.CenterStart)
-                    .background(stripeColor)
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)
-            ) {
-                // Baris 1: No Invoice & Tanggal
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = invoice.nomorInvoice,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isBatal) textSecondary else ApexRed,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = Formatters.formatDateShortIndo(invoice.tanggal),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = textTertiary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+    val menungguDp = invoice.statusApproval == "Disetujui" && !isLunas && !isBatal &&
+        invoice.statusPesanan.equals("Diproses", ignoreCase = true) && invoice.totalAkhir > 0 && remainingBalance >= invoice.totalAkhir - 0.5
+    Panel(Modifier.fillMaxWidth(), leaf = 40.dp, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Monogram(inisial(customerName), size = 44.dp, brush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(GK.sky, Color(0xFF2F6BB8))))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(customerName, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = GK.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(invoice.nomorInvoice, fontFamily = MonoFamily, fontSize = 12.sp, color = GK.muted, maxLines = 1)
+                if (!customerBusiness.isNullOrBlank() && customerBusiness != "-") {
+                    Text(customerBusiness, fontSize = 12.sp, color = GK.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Baris 2: Status Badges (Pembayaran + Alur - Tinggi Seragam 24.dp)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (isBatal) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = Color(0xFFF1F5F9),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                            modifier = Modifier.height(24.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Cancel,
-                                    contentDescription = null,
-                                    tint = Color(0xFF64748B),
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "DIBATALKAN",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF64748B),
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    } else {
-                        // Badge Pembayaran: LUNAS vs BELUM LUNAS
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = if (isLunas) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isLunas) Color(0xFFA7F3D0) else Color(0xFFFECACA)),
-                            modifier = Modifier.height(24.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = if (isLunas) Icons.Default.CheckCircle else Icons.Default.HourglassBottom,
-                                    contentDescription = null,
-                                    tint = if (isLunas) Color(0xFF15803D) else Color(0xFFDC2626),
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = if (isLunas) "LUNAS" else "BELUM LUNAS",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isLunas) Color(0xFF15803D) else Color(0xFFDC2626),
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-
-                        // Status Badge Pill (Alur Pesanan - Tinggi Seragam 24.dp)
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = statusBadgeBg,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, statusBadgeText.copy(alpha = 0.2f)),
-                            modifier = Modifier.height(24.dp)
-                        ) {
-                            val menungguDp = invoice.statusApproval == "Disetujui" && !isLunas && !isBatal &&
-                                invoice.statusPesanan.equals("Diproses", ignoreCase = true) &&
-                                invoice.totalAkhir > 0 && remainingBalance >= invoice.totalAkhir - 0.5
-                            Box(
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (menungguDp) "MENUNGGU DP" else invoice.statusPesanan.uppercase(),
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = statusBadgeText,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Customer Name & Business
-                Text(
-                    text = customerName,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = textPrimary
-                )
-                if (customerBusiness != "-" && customerBusiness.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = customerBusiness,
-                        fontSize = 11.sp,
-                        color = textSecondary
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Financial Breakdown Bar (Nested Slate 50 surface + crisp 1.dp border)
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = subCardBg,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("TOTAL TAGIHAN", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = textTertiary)
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = Formatters.formatRupiah(invoice.totalAkhir),
-                                fontFamily = JetBrainsMono,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isBatal) textSecondary else textPrimary
-                            )
-                        }
-
-                        if (isBatal) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFFF1F5F9),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
-                            ) {
-                                Text(
-                                    text = "PESANAN BATAL",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF64748B),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        } else if (!isLunas && remainingBalance > 0) {
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("SISA BELUM DIBAYAR", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = ApexRed)
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = Formatters.formatRupiah(remainingBalance),
-                                    fontFamily = JetBrainsMono,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = ApexRed
-                                )
-                            }
-                        } else {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFFDCFCE7),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFA7F3D0))
-                            ) {
-                                Text(
-                                    text = "LUNAS",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF15803D),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Action Buttons Row (Simetris, Proporsional & Rapi)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Sisi Kiri: Status & Aksi Pembayaran / Hapus
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Tombol Lunaskan (jika belum lunas dan bukan batal)
-                        if (!isLunas && !isBatal && onPay != null) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = ApexRed,
-                                modifier = Modifier
-                                    .height(36.dp)
-                                    .clickable { onPay() }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        Icons.Default.UploadFile,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = "Lunaskan",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-
-                        // Tombol Hapus (jika dibatalkan atau selesai/lunas)
-                        if (onDelete != null) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFFFEE2E2),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFECACA)),
-                                modifier = Modifier
-                                    .height(36.dp)
-                                    .clickable { onDelete() }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        Icons.Default.DeleteOutline,
-                                        contentDescription = "Hapus",
-                                        tint = ApexRedDark,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = if (isBatal) "Hapus Batal" else "Hapus",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ApexRedDark,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Sisi Kanan: Tombol Pesan Ulang & Detail Faktur (Sejajar Simetris & Proporsional)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Tombol Re-Order / Pesan Ulang
-                        if (onReorder != null) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isDark) CardDarkElevated else Color(0xFFEFF6FF),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, if (isDark) borderCol else Color(0xFFBFDBFE)),
-                                modifier = Modifier
-                                    .height(36.dp)
-                                    .clickable { onReorder() }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        Icons.Default.Autorenew,
-                                        contentDescription = "Pesan Ulang",
-                                        tint = Color(0xFF1D4ED8),
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = "Pesan Ulang",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1D4ED8),
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-
-                        // Tombol Detail Faktur
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = cardBg,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
-                            modifier = Modifier
-                                .height(36.dp)
-                                .clickable { onClick() }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Detail Faktur",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Icon(
-                                    Icons.Default.ChevronRight,
-                                    contentDescription = null,
-                                    tint = textSecondary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-                    }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(Formatters.formatRupiah(invoice.totalAkhir), fontWeight = FontWeight.ExtraBold, color = GK.ink)
+                Spacer(Modifier.height(4.dp))
+                when {
+                    isBatal -> Pill("Batal", PillTone.Brand)
+                    isLunas -> Pill("Lunas", PillTone.Success, Icons.Default.Check)
+                    invoice.statusApproval == "Draft" -> Pill("Draft", PillTone.Gray)
+                    invoice.statusApproval.startsWith("Menunggu") -> Pill("Menunggu ACC", PillTone.Amber)
+                    else -> Pill("Belum lunas", PillTone.Amber)
                 }
             }
         }
+        if (!isBatal) {
+            Spacer(Modifier.height(10.dp))
+            SoftDivider()
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Pill(if (menungguDp) "Menunggu DP" else invoice.statusPesanan, PillTone.Sky)
+                Spacer(Modifier.width(8.dp))
+                val hari = Formatters.getDaysUntilDeadline(invoice.deadlineTanggal)
+                if (!isLunas && hari != null) {
+                    Text(
+                        when {
+                            hari < 0 -> "Lewat ${-hari} hari"
+                            hari == 0 -> "Deadline hari ini"
+                            else -> "Deadline H-$hari"
+                        },
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (hari <= 0) GK.brand else if (hari <= 3) GK.amberMid else GK.muted
+                    )
+                } else {
+                    Text(Formatters.formatDateShortIndo(invoice.tanggal), fontSize = 12.sp, color = GK.muted)
+                }
+                Spacer(Modifier.weight(1f))
+                if (!isLunas && remainingBalance > 0.5 && invoice.statusApproval != "Draft") {
+                    Text("Sisa ${Formatters.formatRupiah(remainingBalance)}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = GK.brand)
+                }
+            }
+        }
+        if (onPay != null || onReorder != null || onDelete != null) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onPay != null && invoice.statusApproval != "Draft") AksiKecil("Catat bayar", Icons.Default.Payments, GK.brand, onPay)
+                if (onReorder != null) AksiKecil("Pesan ulang", Icons.Default.Replay, GK.ink, onReorder)
+                if (onDelete != null) AksiKecil("Hapus", Icons.Default.DeleteOutline, GK.muted, onDelete)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AksiKecil(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(99.dp)).background(GK.ground).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = color)
     }
 }

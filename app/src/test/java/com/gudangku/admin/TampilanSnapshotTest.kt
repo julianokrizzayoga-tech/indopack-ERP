@@ -84,6 +84,20 @@ class TampilanSnapshotTest {
     }
 
     @Test
+    fun kartuInvoice() = render("invoice") {
+        fun inv(id: String, total: Double, status: String, approval: String = "Disetujui", deadline: String? = null) =
+            com.gudangku.admin.data.local.entities.InvoiceEntity(
+                id = id, nomorInvoice = "IN/IPL/10/26/00$id", tanggal = "2026-10-20", customerId = "C", subtotal = total, totalAkhir = total,
+                statusPesanan = status, statusApproval = approval, deadlineTanggal = deadline
+            )
+        Column(Modifier.fillMaxSize().background(GK.ground).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            com.gudangku.admin.ui.screens.invoices.KartuInvoice(inv("12", 5_550_000.0, "Diproses", deadline = java.time.LocalDate.now().plusDays(2).toString()), "Kumintang Coffee", "Kumintang", false, false, 2_775_000.0, {}, null, {}, null)
+            com.gudangku.admin.ui.screens.invoices.KartuInvoice(inv("11", 2_400_000.0, "Selesai"), "Kedai Teh Senja", null, true, false, 0.0, {}, {}, null, {})
+            com.gudangku.admin.ui.screens.invoices.KartuInvoice(inv("10", 960_000.0, "Draft", approval = "Draft"), "Amaka Coffee", null, false, false, 960_000.0, {}, null, {}, null)
+        }
+    }
+
+    @Test
     fun kitKomponen() = render("kit") {
         Column(Modifier.fillMaxSize().background(GK.ground)) {
             Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
