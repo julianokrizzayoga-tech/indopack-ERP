@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -120,71 +121,50 @@ fun AppNavigation(
     }
 
     val isImeVisible = WindowInsets.isImeVisible
+    var showQuickAdd by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (showQuickAdd) {
+        // Tombol + (desain GudangKu v2): pintasan bikin dokumen sesuai hak akses
+        val gk = com.gudangku.admin.ui.components.GK
+        val go: (String) -> Unit = { route -> navController.navigate(route) }
+        val semua = listOf(
+            com.gudangku.admin.ui.components.QuickAction(Icons.AutoMirrored.Filled.ReceiptLong, "Invoice", "Jual ke customer", gk.redGradient, gk.brand) { go(Screen.CreateInvoice.createRoute()) },
+            com.gudangku.admin.ui.components.QuickAction(Icons.Default.AddShoppingCart, "Restock", "PO & barang masuk", gk.greenGradient, gk.success) { go(Screen.Restock.route) },
+            com.gudangku.admin.ui.components.QuickAction(Icons.Default.PrecisionManufacturing, "Produksi", "Jadwal & task sablon", gk.amberGradient, gk.amberMid) { go(Screen.Production.route) },
+            com.gudangku.admin.ui.components.QuickAction(Icons.Default.Payments, "Catat kas", "Uang masuk / keluar", gk.inkGradient, gk.ink) { go(Screen.Cashflow.route) }
+        )
+        com.gudangku.admin.ui.components.QuickAddSheet(
+            actions = when (currentRole) {
+                com.gudangku.admin.auth.UserRole.OPERATOR -> semua.filter { it.title != "Catat kas" }
+                com.gudangku.admin.auth.UserRole.AKUNTAN -> semua.filter { it.title != "Produksi" }
+                else -> semua
+            },
+            onDismiss = { showQuickAdd = false }
+        )
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (isTopLevelScreen && !isImeVisible) {
-                Surface(
-                    color = if (isDark) CardDark else Color.White,
-                    shadowElevation = 0.dp,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isDark) BorderDark else BorderLight)
-                ) {
-                    NavigationBar(
-                        containerColor = if (isDark) CardDark else Color.White,
-                        tonalElevation = 0.dp
-                    ) {
-                        activeNavItems.forEach { item ->
-                            val selected = currentRoute == item.route
-                            val activeColor = if (isDark) ApexRedLight else ApexRed
-                            val inactiveColor = if (isDark) TextSecondary else TextSecondaryLight
-
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    if (currentRoute != item.route) {
-                                        navController.navigate(item.route) {
-                                            if (item.route == defaultHome) {
-                                                popUpTo(defaultHome) {
-                                                    inclusive = false
-                                                }
-                                            } else {
-                                                popUpTo(defaultHome) {
-                                                    saveState = true
-                                                }
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = (item.route != defaultHome)
-                                        }
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.title,
-                                        tint = if (selected) activeColor else inactiveColor
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = item.title,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
-                                        color = if (selected) activeColor else inactiveColor
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = activeColor,
-                                    selectedTextColor = activeColor,
-                                    unselectedIconColor = inactiveColor,
-                                    unselectedTextColor = inactiveColor,
-                                    indicatorColor = if (isDark) ApexRed.copy(alpha = 0.2f) else ApexRedContainer
-                                )
-                            )
+                com.gudangku.admin.ui.components.NotchedNav(
+                    items = activeNavItems.map { com.gudangku.admin.ui.components.GkNavItem(it.route, it.title, it.icon) },
+                    current = currentRoute,
+                    onTap = { item ->
+                        if (currentRoute != item.route) {
+                            navController.navigate(item.route) {
+                                if (item.route == defaultHome) {
+                                    popUpTo(defaultHome) { inclusive = false }
+                                } else {
+                                    popUpTo(defaultHome) { saveState = true }
+                                }
+                                launchSingleTop = true
+                                restoreState = (item.route != defaultHome)
+                            }
                         }
-                    }
-                }
+                    },
+                    onAdd = { showQuickAdd = true }
+                )
             }
         }
     ) { padding ->

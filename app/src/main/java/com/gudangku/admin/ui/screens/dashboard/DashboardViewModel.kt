@@ -34,6 +34,19 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 list.filter { it.status.equals("Proses", ignoreCase = true) }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Kapasitas produksi dalam jam (screening + printing), sama dengan layar Jadwal Produksi. */
+    val jadwal: StateFlow<com.gudangku.admin.data.repository.IndopackRepository.HasilJadwal?> =
+        combine(repository.getAllProductionTasksFlow(), repository.getCompanyProfileFlow()) { t, p -> repository.susunJadwal(t, p) }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Barang jual (bukan bahan/arsip) yang stoknya di bawah batas minimal, paling kritis dulu. */
+    val stokMenipis: StateFlow<List<com.gudangku.admin.data.local.entities.ProductEntity>> =
+        repository.getAllProductsFlow().map { ps ->
+            ps.filter { !it.isArchived && it.reorderPoint > 0 && it.stockQty <= it.reorderPoint && !it.kategori.contains("bahan", ignoreCase = true) }
+                .sortedBy { it.stockQty.toDouble() / it.reorderPoint }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     init {
         observeTindakan()
         loadData()

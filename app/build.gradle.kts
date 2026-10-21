@@ -141,6 +141,8 @@ dependencies {
     // Robolectric: run the real repository against in-memory Room in JVM unit tests
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
+    // Render layar Compose ke PNG di JVM (Robolectric native graphics) untuk cek tampilan tanpa HP
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

@@ -20,8 +20,8 @@ val Shapes = Shapes(
 )
 
 object StitchShapes {
-    val button = RoundedCornerShape(8.dp)
-    val input = RoundedCornerShape(8.dp)
+    val button = RoundedCornerShape(14.dp)
+    val input = RoundedCornerShape(14.dp)
     val chip = RoundedCornerShape(8.dp)
     val cardSmall = RoundedCornerShape(10.dp)
     val card = RoundedCornerShape(14.dp)
