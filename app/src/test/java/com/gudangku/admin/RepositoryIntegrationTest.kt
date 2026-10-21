@@ -1456,4 +1456,25 @@ class RepositoryIntegrationTest {
         assertEquals(800, k.pcsPerJam)
         assertEquals(3, k.sampel)
     }
+
+    @Test
+    fun invoiceDefaultsComeFromCustomerHistory() = runBlocking {
+        repo.createInvoiceAtomic(invoice("I1"), listOf(item("I1", 1000).copy(hargaSatuan = 1350.0, printSablon = "Sablon 1 Warna", warnaSablon = "Putih")))
+        val k = repo.kebiasaanCustomer("C1")
+        assertEquals("Sablon 1 Warna", k.printSablon)
+        assertEquals("Putih", k.warnaSablon)
+        assertEquals(1350.0, k.hargaTerakhir["CUP"]!!, 0.01)
+        assertEquals(listOf("CUP"), k.barang)
+    }
+
+    @Test
+    fun hppDefaultsUseSablonPartnerTariffAndCityAverageDelivery() = runBlocking {
+        assertEquals(40.0, repo.bawaanHpp("C1").first, 0.01)
+        db.customerDao().insertCustomer(CustomerEntity(id = "C1", namaCustomer = "Toko A", lokasi = "Tangerang", bolehTanpaDp = true))
+        db.customerDao().insertCustomer(CustomerEntity(id = "C2", namaCustomer = "Toko B", lokasi = "tangerang "))
+        repo.simpanHppCustomer(HppCustomerEntity(id = "", customerId = "C2", kodeBarang = "CUP", ongkirKirim = 30.0))
+        assertEquals(30.0, repo.bawaanHpp("C1").second!!, 0.01)
+        db.supplierDao().insertSupplier(SupplierEntity(id = "S1", nama = "Iqbal", tarifSablonPerPcs = 35.0))
+        assertEquals(35.0, repo.bawaanHpp("C1").first, 0.01)
+    }
 }

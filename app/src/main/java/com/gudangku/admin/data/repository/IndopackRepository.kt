@@ -278,6 +278,9 @@ const val KELUAR_PEMAKAIAN_PRODUKSI = "PEMAKAIAN_PRODUKSI"
 fun ProductEntity.isBahan(): Boolean = kategori.contains("bahan", ignoreCase = true)
 
 /** Cup tersablon lebih: keluar dari stok polos, disimpan untuk order customer yang sama; SABLON_PAKAI = kembali dipakai. */
+/** Modal sablon per pcs paling sering di Master List owner; dipakai kalau tarif mitra sablon belum diisi. */
+const val MODAL_SABLON_BAWAAN = 40.0
+
 const val TIPE_SABLON_LEBIH = "SABLON_LEBIH"
 const val TIPE_SABLON_PAKAI = "SABLON_PAKAI"
 
@@ -1135,6 +1138,42 @@ class IndopackRepository(private val db: AppDatabase) {
     suspend fun getCustomerPriceForProduct(customerId: String, kodeBarang: String): Double? = withContext(Dispatchers.IO) {
         hppCustomerDao.get(customerId, kodeBarang)?.hargaJual?.takeIf { it > 0.0 }
             ?: customerSpecialPriceDao.getSpecialPrice(customerId, kodeBarang)?.hargaKhusus
+    }
+
+    /** Isian bawaan form invoice dari riwayat customer (Odoo: last sale price, produk yang pernah dibeli). */
+    data class KebiasaanCustomer(
+        val printSablon: String?,
+        val warnaSablon: String?,
+        val hargaTerakhir: Map<String, Double>, // kode barang -> harga jual terakhir ke customer ini
+        val barang: List<String> // kode barang yang pernah dipesan, terbaru dulu
+    )
+
+    suspend fun kebiasaanCustomer(customerId: String): KebiasaanCustomer = withContext(Dispatchers.IO) {
+        val items = invoiceDao.getInvoicesByCustomerId(customerId) // terbaru dulu
+            .filter { !it.statusPesanan.equals("Batal", ignoreCase = true) }
+            .flatMap { invoiceItemDao.getItemsForInvoice(it.id) }
+            .filter { !it.itemType.equals("TUTUP", ignoreCase = true) }
+        val cetak = items.firstOrNull { !it.printSablon.isNullOrBlank() && it.printSablon != "Polos" }
+        KebiasaanCustomer(
+            printSablon = cetak?.printSablon,
+            warnaSablon = cetak?.warnaSablon?.takeIf { it.isNotBlank() && it != "-" },
+            hargaTerakhir = items.filter { it.hargaSatuan > 0.0 }.distinctBy { it.kodeBarang }.associate { it.kodeBarang to it.hargaSatuan },
+            barang = items.map { it.kodeBarang }.distinct()
+        )
+    }
+
+    /**
+     * Isian bawaan HPP customer: modal sablon = tarif mitra sablon (kalau diisi) atau Rp40 (paling sering di Master List owner);
+     * ongkir = rata-rata ongkir per pcs customer lain di kota yang sama.
+     */
+    suspend fun bawaanHpp(customerId: String?): Pair<Double, Double?> = withContext(Dispatchers.IO) {
+        val sablon = supplierDao.getAllSuppliers().firstOrNull { it.tarifSablonPerPcs > 0 }?.tarifSablonPerPcs ?: MODAL_SABLON_BAWAAN
+        val kota = customerId?.let { customerDao.getCustomerById(it)?.lokasi }?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+        val ongkir = kota?.let { k ->
+            val sekota = customerDao.getAllCustomers().filter { it.lokasi?.trim()?.lowercase() == k }.map { it.id }.toSet()
+            hppCustomerDao.getAll().filter { it.customerId in sekota && it.ongkirKirim > 0.0 }.map { it.ongkirKirim }.takeIf { it.isNotEmpty() }?.average()
+        }
+        sablon to ongkir
     }
 
     /** Simpan alamat kirim baru ke customer (dipakai lagi di pesanan berikutnya). */

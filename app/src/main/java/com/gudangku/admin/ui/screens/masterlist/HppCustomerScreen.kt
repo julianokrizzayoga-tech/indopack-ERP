@@ -148,9 +148,13 @@ fun HppCustomerScreen(navController: NavController, customerAwal: String? = null
         onPilih = { pilihBarang = false; edit = it },
         onTutup = { pilihBarang = false }
     )
+    var bawaan by remember(pilihan) { mutableStateOf<Pair<Double, Double?>?>(null) }
+    LaunchedEffect(pilihan) { bawaan = repository.bawaanHpp(pilihan.takeIf { it != STANDAR }) }
     edit?.let { kode ->
         EditorHpp(
             kode = kode,
+            bawaanSablon = bawaan?.first,
+            bawaanOngkir = bawaan?.second,
             produk = produkPerKode[kode],
             tutupList = produk.filter { it.kategori.equals("TUTUP", ignoreCase = true) && !it.isArchived },
             bahanList = produk.filter { it.isBahan() && !it.isArchived },
@@ -201,6 +205,8 @@ private fun DialogPilih(judul: String, pilihan: List<Pair<String, String>>, onPi
 @Composable
 private fun EditorHpp(
     kode: String,
+    bawaanSablon: Double?,
+    bawaanOngkir: Double?,
     produk: ProductEntity?,
     tutupList: List<ProductEntity>,
     bahanList: List<ProductEntity>,
@@ -217,9 +223,9 @@ private fun EditorHpp(
         mutableStateOf(awalCustomer?.kodeTutup?.let { k -> tutupList.firstOrNull { it.kodeBarang == k } }
             ?: awalStandar?.modalTutup?.takeIf { it > 0.0 }?.let { m -> tutupList.firstOrNull { Math.abs(it.hargaBeli - m) < 0.5 } })
     }
-    var sablon by remember { mutableStateOf(teks(awalCustomer?.modalSablon ?: awalStandar?.modalSablon)) }
+    var sablon by remember { mutableStateOf(teks(awalCustomer?.modalSablon?.takeIf { it > 0.0 } ?: awalStandar?.modalSablon?.takeIf { it > 0.0 } ?: bawaanSablon)) }
     var fee by remember { mutableStateOf(teks(awalCustomer?.feeMarketing ?: awalStandar?.feeMarketing)) }
-    var ongkir by remember { mutableStateOf(teks(awalCustomer?.ongkirKirim ?: awalStandar?.ongkirEst)) }
+    var ongkir by remember { mutableStateOf(teks(awalCustomer?.ongkirKirim?.takeIf { it > 0.0 } ?: awalStandar?.ongkirEst?.takeIf { it > 0.0 } ?: bawaanOngkir)) }
     var diskon by remember { mutableStateOf(teks(awalCustomer?.diskon ?: awalStandar?.diskon)) }
     var hargaJual by remember { mutableStateOf(teks(awalCustomer?.hargaJual ?: produk?.hargaJual)) }
     var target by remember {

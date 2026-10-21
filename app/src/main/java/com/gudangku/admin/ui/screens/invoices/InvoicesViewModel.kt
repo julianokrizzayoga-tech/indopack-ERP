@@ -74,6 +74,11 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
     val deadlineTanggal: StateFlow<String> = _deadlineTanggal.asStateFlow()
 
     /** Odoo "tanggal perkiraan": kalau pesanan ini masuk antrean produksi sekarang, kapan selesai & apa muat sebelum deadline. */
+    private val _kebiasaan = MutableStateFlow<com.gudangku.admin.data.repository.IndopackRepository.KebiasaanCustomer?>(null)
+    /** Kode barang yang pernah dipesan customer terpilih (terbaru dulu), untuk ditaruh paling atas di pemilih barang. */
+    val barangCustomer: StateFlow<List<String>> = _kebiasaan.map { it?.barang.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _cekJadwal = MutableStateFlow<com.gudangku.admin.data.repository.IndopackRepository.CekJadwal?>(null)
     val cekJadwal: StateFlow<com.gudangku.admin.data.repository.IndopackRepository.CekJadwal?> = _cekJadwal.asStateFlow()
 
@@ -238,6 +243,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
             _overdueInvoices.value = emptyList()
             _buktiDpUri.value = null
             _deadlineTanggal.value = defaultDeadline()
+            _kebiasaan.value = null
             dpManual = false
             _alamatKirim.value = null
             _marketing.value = null
@@ -295,6 +301,7 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
     fun loadCustomerHistory(customerId: String) {
         viewModelScope.launch {
             _customerInvoices.value = repository.getCustomerInvoices(customerId)
+            _kebiasaan.value = repository.kebiasaanCustomer(customerId)
             val overdue = repository.getCustomerOverdueInvoices(customerId)
             _overdueInvoices.value = overdue
             _isCustomerCreditLocked.value = overdue.isNotEmpty()
@@ -360,7 +367,16 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
             } else {
                 null
             }
-            val harga = special ?: (product.hargaJual.takeIf { it > 0 } ?: product.harga)
+            // Odoo: harga khusus customer -> harga terakhir customer ini untuk barang yang sama -> harga jual barang
+            val kebiasaan = _kebiasaan.value.takeIf { !customerId.isNullOrBlank() }
+            val harga = special ?: kebiasaan?.hargaTerakhir?.get(product.kodeBarang) ?: (product.hargaJual.takeIf { it > 0 } ?: product.harga)
+            // Semua pesanan disablon: cetakan & warna bawaan dari pesanan terakhir customer, kalau belum ada pilihan sablon pertama + Hitam
+            val opsiCetak = com.gudangku.admin.ui.theme.StitchDesignTokens.getPrintOptions(getApplication()).filter { it.isActive }.map { it.nama }
+            val opsiWarna = com.gudangku.admin.ui.theme.StitchDesignTokens.getColorOptions(getApplication()).filter { it.isActive }.map { it.nama }
+            val cetak = if (product.kategori.equals("TUTUP", ignoreCase = true)) "Polos"
+                else kebiasaan?.printSablon?.takeIf { it in opsiCetak } ?: opsiCetak.firstOrNull { it != "Polos" } ?: "Polos"
+            val warna = if (cetak == "Polos") "-"
+                else kebiasaan?.warnaSablon?.takeIf { it in opsiWarna } ?: opsiWarna.firstOrNull { it.equals("Hitam", ignoreCase = true) } ?: opsiWarna.firstOrNull() ?: "-"
             val currentList = _draftItems.value.toMutableList()
             val existingIndex = currentList.indexOfFirst { it.kodeBarang == product.kodeBarang }
             if (existingIndex >= 0) {
@@ -374,7 +390,9 @@ class InvoicesViewModel(application: Application) : AndroidViewModel(application
                         qty = 1000,
                         unit = product.unit,
                         hargaSatuan = harga,
-                        itemType = product.kategori
+                        itemType = product.kategori,
+                        printSablon = cetak,
+                        warnaSablon = warna
                     )
                 )
             }

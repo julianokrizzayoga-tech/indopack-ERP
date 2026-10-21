@@ -280,6 +280,7 @@ fun CreateInvoiceScreen(
     val deadlineTanggal by
     viewModel.deadlineTanggal.collectAsState()
     val cekJadwal by viewModel.cekJadwal.collectAsState()
+    val barangCustomer by viewModel.barangCustomer.collectAsState()
 
     val subtotal by
     viewModel.subtotal.collectAsState()
@@ -680,7 +681,7 @@ fun CreateInvoiceScreen(
 
             categoryMatch &&
                     searchMatch
-        }
+        }.sortedBy { p -> barangCustomer.indexOf(p.kodeBarang).let { if (it < 0) Int.MAX_VALUE else it } }
 
 
     /* =====================================================
@@ -3471,6 +3472,9 @@ fun CreateInvoiceScreen(
 
             StitchNewCustomerDialog(
 
+                kotaList = customers.mapNotNull { it.lokasi?.trim()?.takeIf { k -> k.isNotBlank() } }
+                    .groupBy { it.lowercase() }.values.sortedByDescending { it.size }.map { it.first() },
+
                 cardBg =
                     cardBg,
 
@@ -3777,6 +3781,9 @@ fun CreateInvoiceScreen(
                                         InvoiceItemChip(stokLabel, stokBg, stokFg, bold = true)
                                     }
                                     Text(prod.namaBarang, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                                    if (prod.kodeBarang in barangCustomer) {
+                                        Text("Pernah dipesan customer ini", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF059669))
+                                    }
                                     Text(
                                         text = (listOf(prod.material, prod.warna, prod.ukuran).filter { it.isNotBlank() && it != "-" } +
                                             "${Formatters.formatRupiah(prod.hargaJual.takeIf { it > 0 } ?: prod.harga)}/pcs").joinToString(" · "),
@@ -3837,6 +3844,8 @@ fun parseHexColor(
 
 @Composable
 fun StitchNewCustomerDialog(
+
+    kotaList: List<String> = emptyList(),
 
     cardBg: Color,
 
@@ -4307,6 +4316,17 @@ fun StitchNewCustomerDialog(
                             "cth: Cilegon, Tangerang, Bekasi",
                             textPrimary
                         ),
+
+                    supportingText = {
+                        // pilih kota yang sudah ada supaya ejaannya seragam (bukan Tangerang / Tanggerang)
+                        val saran = kotaList.filter { it.contains(cityArea.trim(), ignoreCase = true) && !it.equals(cityArea.trim(), ignoreCase = true) }.take(6)
+                        if (saran.isNotEmpty()) Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            saran.forEach { k -> AssistChip(onClick = { cityArea = k }, label = { Text(k, fontSize = 11.sp) }) }
+                        }
+                    },
 
                     leadingIcon = {
 
