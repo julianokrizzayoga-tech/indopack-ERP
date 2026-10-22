@@ -744,16 +744,65 @@ class StitchOption {
   final String label;
   final String? sublabel;
   final Color? colorDot;
+  final String nama;
+  final bool isActive;
+  final String hexColor;
 
   const StitchOption({
-    required this.id,
-    required this.label,
+    this.id = '',
+    this.label = '',
     this.sublabel,
     this.colorDot,
+    this.nama = '',
+    this.isActive = true,
+    this.hexColor = '',
   });
+
+  StitchOption copyWith({
+    String? id,
+    String? label,
+    String? sublabel,
+    Color? colorDot,
+    String? nama,
+    bool? isActive,
+    String? hexColor,
+  }) =>
+      StitchOption(
+        id: id ?? this.id,
+        label: label ?? this.label,
+        sublabel: sublabel ?? this.sublabel,
+        colorDot: colorDot ?? this.colorDot,
+        nama: nama ?? this.nama,
+        isActive: isActive ?? this.isActive,
+        hexColor: hexColor ?? this.hexColor,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StitchOption &&
+          other.nama == nama &&
+          other.isActive == isActive &&
+          other.hexColor == hexColor;
+
+  @override
+  int get hashCode => Object.hash(nama, isActive, hexColor);
 }
 
 class StitchDesignTokens {
+  static List<StitchOption> withColorList(List<StitchOption> options, String nama, String hexColor) {
+    final bersih = nama.trim();
+    final ada = options.indexWhere((o) => o.nama.toLowerCase() == bersih.toLowerCase());
+    if (ada >= 0) {
+      return [
+        for (var i = 0; i < options.length; i++)
+          if (i == ada) options[i].copyWith(isActive: true) else options[i]
+      ];
+    } else {
+      return [...options, StitchOption(nama: bersih, isActive: true, hexColor: hexColor)];
+    }
+  }
+
   static StitchOption withColor(String id, String label, [String? sublabel]) {
     final lower = label.toLowerCase();
     Color? dot;
