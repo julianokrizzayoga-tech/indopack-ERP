@@ -12,6 +12,7 @@ import 'package:gudangku/ui/kit.dart';
 import 'package:gudangku/ui/routes.dart';
 import 'package:gudangku/ui/screens/buat_invoice.dart';
 import 'package:gudangku/ui/screens/dashboard.dart';
+import 'package:gudangku/ui/screens/hpp.dart';
 import 'package:gudangku/ui/screens/invoices.dart';
 import 'package:gudangku/ui/screens/order_detail.dart';
 import 'package:gudangku/ui/screens/produksi.dart';
@@ -119,6 +120,10 @@ void main() {
   testWidgets('suppliers', (t) async => render(t, 'suppliers', const SuppliersScreen()));
   testWidgets('supplier detail', (t) async => render(t, 'supplier_detail', const SupplierDetailScreen('S-PJ'), h: 1400));
   testWidgets('supplier form', (t) async => render(t, 'supplier_form', const SupplierFormScreen(), h: 1300));
+  testWidgets('hpp customer', (t) async {
+    await t.runAsync(() => gk.repo.simpanHppCustomer(const HppCustomerEntity(customerId: 'C-KUM', kodeBarang: 'PP-PPI12-F-BNG', modalSablon: 120, hargaJual: 1150, catatan: '[PILAR_TAMBAHAN:Dus=15]')));
+    await render(t, 'hpp_customer', const HppCustomerScreen(customerId: 'C-KUM'));
+  });
   testWidgets('surat jalan', (t) async => render(t, 'surat_jalan', const SuratJalanListScreen(), h: 1100));
   testWidgets('notifikasi', (t) async => render(t, 'notifikasi', const NotifikasiScreen()));
   testWidgets('log', (t) async => render(t, 'log', const LogScreen(), h: 1300));

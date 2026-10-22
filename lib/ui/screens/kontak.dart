@@ -207,6 +207,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                 for (final i in inv.take(50)) ...[KartuInvoice(i), gap10],
               ],
               if (_tab == 'Harga') ...[
+                GkButton('Atur HPP & harga customer ini', kind: BtnKind.outline, small: true, icon: Icons.calculate_outlined, wide: true, onTap: () => bukaRute(context, 'hpp_untuk:${c.id}')),
+                gap10,
                 if (harga.isEmpty) const GkCard(child: Text('Belum ada harga khusus. Harga khusus tersimpan otomatis saat invoice disetujui.', style: tMuted)),
                 if (harga.isNotEmpty)
                   GkList(children: [

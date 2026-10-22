@@ -3,6 +3,7 @@ import '../core/jadwal_produksi.dart';
 import 'nav.dart';
 import 'widgets.dart';
 import 'screens/buat_invoice.dart';
+import 'screens/hpp.dart';
 import 'screens/invoices.dart';
 import 'screens/order_detail.dart';
 import 'screens/produksi.dart';
@@ -56,6 +57,7 @@ void daftarRute() {
     'staf': () => const StafScreen(),
     'log': () => const LogScreen(),
     'backup': () => const Segera('Backup & data'),
+    'hpp_customer': () => const HppCustomerScreen(),
     'customers': () => const CustomersScreen(),
     'customer_baru': () => const CustomerFormScreen(),
     'prospek': () => const ProspekScreen(),
@@ -77,6 +79,7 @@ void daftarRute() {
     'po': (id) => PODetailScreen(id),
     'po_untuk': (id) => POBaruScreen(supplierId: id),
     'customer': (id) => CustomerDetailScreen(id),
+    'hpp_untuk': (id) => HppCustomerScreen(customerId: id),
     'customer_edit': (id) => CustomerFormScreen(id: id),
     'supplier': (id) => SupplierDetailScreen(id),
     'supplier_edit': (id) => SupplierFormScreen(id: id),

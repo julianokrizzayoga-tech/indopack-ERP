@@ -815,9 +815,10 @@ class MasterListScreen extends StatelessWidget {
           title: 'Master List',
           subtitle: 'Kategori & HPP standar per produk',
           back: true,
+          actions: [GkIconButton(icon: Icons.calculate_outlined, label: 'HPP per customer', onTap: () => bukaRute(context, 'hpp_customer'))],
           children: [
             const SectionHeader('HPP standar (BOM)', trailing: OwnerTag()),
-            if (boms.isEmpty) const GkCard(child: Text('Belum ada HPP standar. Diisi dari app Kotlin (Master List) atau impor Excel.', style: tMuted)),
+            if (boms.isEmpty) const GkCard(child: Text('Belum ada HPP standar. Tambah lewat tombol HPP di atas.', style: tMuted)),
             for (final b in boms) ...[
               GkCard(
                 leaf: true,
