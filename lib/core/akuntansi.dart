@@ -1,0 +1,749 @@
+// ignore_for_file: constant_identifier_names
+// Akuntansi (Flutter) — 1:1 port dari com.gudangku.admin.data.repository.Akuntansi.kt.
+// Jurnal double-entry permanen ala Odoo dengan jurnal pembalik, tutup buku (lock date),
+// analitik biaya per pesanan, dan penyusutan garis lurus bulanan.
+import 'entities.dart';
+import 'jadwal_produksi.dart';
+
+const String kategoriTransferInternal = 'Transfer Internal';
+const String kategoriOngkirKirim = 'Ongkir Pengiriman';
+const List<String> prefixKreditCustomer = [
+  'HTG-RETUR-',
+  'HTG-LEBIH-',
+  'HTG-TOLAK-',
+];
+const String kunciTutupBuku = 'TUTUP-BUKU';
+const String KUNCI_TUTUP_BUKU = kunciTutupBuku;
+const double batasAset = 500000.0;
+const double BATAS_ASET = batasAset;
+
+class Akun {
+  static const String KAS = '1100';
+  static const String PIUTANG_USAHA = '1200';
+  static const String PIUTANG_LAIN = '1210';
+  static const String PERSEDIAAN = '1300';
+  static const String ASET_TETAP = '1400';
+  static const String AKUMULASI_PENYUSUTAN = '1410';
+  static const String UTANG_USAHA = '2100';
+  static const String PEMBELIAN_BELUM_DITAGIH = '2150';
+  static const String KREDIT_CUSTOMER = '2200';
+  static const String MODAL_DISETOR = '3100';
+  static const String PRIVE = '3200';
+  static const String EKUITAS_SALDO_AWAL = '3300';
+  static const String PENJUALAN = '4100';
+  static const String PENDAPATAN_LAIN = '4200';
+  static const String HPP = '5100';
+  static const String JASA_SABLON = '5200';
+  static const String KERUGIAN_PERSEDIAAN = '5300';
+  static const String ONGKIR_KIRIM = '6100';
+  static const String FEE_MARKETING = '6200';
+  static const String BIAYA_OPERASIONAL = '6300';
+  static const String PENYUSUTAN = '6400';
+
+  static const Map<String, String> NAMA = {
+    KAS: 'Kas & Bank',
+    PIUTANG_USAHA: 'Piutang Usaha',
+    PIUTANG_LAIN: 'Piutang Lain-lain',
+    PERSEDIAAN: 'Persediaan',
+    ASET_TETAP: 'Aset Tetap',
+    AKUMULASI_PENYUSUTAN: 'Akumulasi Penyusutan',
+    UTANG_USAHA: 'Utang Usaha',
+    PEMBELIAN_BELUM_DITAGIH: 'Pembelian Belum Ditagih (kliring)',
+    KREDIT_CUSTOMER: 'Kredit / Titipan Customer',
+    MODAL_DISETOR: 'Modal Disetor',
+    PRIVE: 'Pengembalian Modal / Bagi Hasil',
+    EKUITAS_SALDO_AWAL: 'Ekuitas Saldo Awal',
+    PENJUALAN: 'Penjualan',
+    PENDAPATAN_LAIN: 'Pendapatan Lain-lain',
+    HPP: 'Harga Pokok Penjualan',
+    JASA_SABLON: 'Jasa Sablon',
+    KERUGIAN_PERSEDIAAN: 'Kerugian Persediaan (scrap/reject/opname)',
+    ONGKIR_KIRIM: 'Ongkir Pengiriman',
+    FEE_MARKETING: 'Fee Marketing',
+    BIAYA_OPERASIONAL: 'Biaya Operasional',
+    PENYUSUTAN: 'Beban Penyusutan',
+  };
+}
+
+class BarisJurnal {
+  final String akun;
+  final double debit;
+  final double kredit;
+  final String? pesanan;
+
+  const BarisJurnal(this.akun, this.debit, this.kredit, [this.pesanan]);
+}
+
+class RencanaJurnal {
+  final String kunci;
+  final String tanggal;
+  final String referensi;
+  final String keterangan;
+  final List<BarisJurnal> baris;
+
+  const RencanaJurnal({
+    required this.kunci,
+    required this.tanggal,
+    required this.referensi,
+    required this.keterangan,
+    required this.baris,
+  });
+
+  RencanaJurnal copyWith({
+    String? kunci,
+    String? tanggal,
+    String? referensi,
+    String? keterangan,
+    List<BarisJurnal>? baris,
+  }) =>
+      RencanaJurnal(
+        kunci: kunci ?? this.kunci,
+        tanggal: tanggal ?? this.tanggal,
+        referensi: referensi ?? this.referensi,
+        keterangan: keterangan ?? this.keterangan,
+        baris: baris ?? this.baris,
+      );
+}
+
+double bulatAkun(double v) => (v * 100).round() / 100.0;
+
+String _takeStr(String s, int maxLen) =>
+    s.length <= maxLen ? s : s.substring(0, maxLen);
+
+/// "2026-10-05", "2026-10-05 14:30" dan "05/10/2026" -> "2026-10-05".
+String normalTanggal(String s) {
+  final t = s.trim();
+  final iso = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(t);
+  if (iso != null) return iso.group(0)!;
+  final dmy = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})').firstMatch(t);
+  if (dmy != null) {
+    final d = dmy.group(1)!.padLeft(2, '0');
+    final mo = dmy.group(2)!.padLeft(2, '0');
+    final y = dmy.group(3)!;
+    return '$y-$mo-$d';
+  }
+  return t;
+}
+
+RencanaJurnal? jurnalDua(
+  String kunci,
+  String tanggal,
+  String referensi,
+  String keterangan,
+  String akunDebit,
+  String akunKredit,
+  double nilai, [
+  String? pesanan,
+]) {
+  final n = bulatAkun(nilai);
+  if (n.abs() < 0.01) return null;
+  final d = n > 0 ? akunDebit : akunKredit;
+  final k = n > 0 ? akunKredit : akunDebit;
+  final absVal = n.abs();
+  return RencanaJurnal(
+    kunci: kunci,
+    tanggal: normalTanggal(tanggal),
+    referensi: referensi,
+    keterangan: keterangan,
+    baris: [
+      BarisJurnal(d, absVal, 0.0, pesanan),
+      BarisJurnal(k, 0.0, absVal, pesanan),
+    ],
+  );
+}
+
+const Set<String> _statusBelumSah = {
+  'Menunggu Persetujuan',
+  'Ditolak',
+  'PENDING',
+  'REJECTED',
+  'Draft',
+};
+
+List<RencanaJurnal> jurnalInvoice(
+  InvoiceEntity inv,
+  List<InvoiceItemEntity> items, {
+  double biayaTutupBundling = 0.0,
+  required double Function(String kodeBarang) hargaBeli,
+}) {
+  if (inv.statusApproval != 'Disetujui' ||
+      inv.statusPesanan.toLowerCase() == 'batal') {
+    return const [];
+  }
+  final tanggal = inv.tanggalKirim;
+  if (tanggal == null) return const [];
+  var hpp = biayaTutupBundling;
+  for (final it in items) {
+    final modalUnit = it.hppFifoPerPcs > 0.0
+        ? it.hppFifoPerPcs
+        : (it.modalCup > 0.0 ? it.modalCup : hargaBeli(it.kodeBarang));
+    hpp += it.qty * modalUnit;
+  }
+  final j1 = jurnalDua(
+    'INV-${inv.id}',
+    tanggal,
+    inv.nomorInvoice,
+    'Penjualan ${inv.nomorInvoice}',
+    Akun.PIUTANG_USAHA,
+    Akun.PENJUALAN,
+    inv.totalAkhir,
+    inv.id,
+  );
+  final j2 = jurnalDua(
+    'HPP-${inv.id}',
+    tanggal,
+    inv.nomorInvoice,
+    'HPP ${inv.nomorInvoice}',
+    Akun.HPP,
+    Akun.PERSEDIAAN,
+    hpp,
+    inv.id,
+  );
+  return [
+    ?j1,
+    ?j2,
+  ];
+}
+
+String akunHutangPiutang(HutangPiutangEntity hp) {
+  if (prefixKreditCustomer.any((p) => hp.id.startsWith(p))) {
+    return Akun.KREDIT_CUSTOMER;
+  }
+  if (hp.tipe == 'HUTANG') return Akun.UTANG_USAHA;
+  return Akun.PIUTANG_LAIN;
+}
+
+RencanaJurnal? jurnalHutangPiutang(HutangPiutangEntity hp, [String? pesanan]) {
+  String debit;
+  String kredit;
+  if (hp.id.startsWith('HTG-SABLON-')) {
+    debit = Akun.JASA_SABLON;
+    kredit = Akun.UTANG_USAHA;
+  } else if (hp.id.startsWith('HTG-FEE-')) {
+    debit = Akun.FEE_MARKETING;
+    kredit = Akun.UTANG_USAHA;
+  } else if (hp.id.startsWith('PTG-FEE-')) {
+    debit = Akun.PIUTANG_LAIN;
+    kredit = Akun.FEE_MARKETING;
+  } else if (prefixKreditCustomer.any((p) => hp.id.startsWith(p))) {
+    debit = Akun.PIUTANG_USAHA;
+    kredit = Akun.KREDIT_CUSTOMER;
+  } else if (hp.statusFaktur != null ||
+      hp.poId != null ||
+      hp.id.startsWith('HTG-PO-')) {
+    debit = Akun.PEMBELIAN_BELUM_DITAGIH;
+    kredit = Akun.UTANG_USAHA;
+  } else if (hp.tipe == 'HUTANG') {
+    debit = Akun.BIAYA_OPERASIONAL;
+    kredit = Akun.UTANG_USAHA;
+  } else {
+    debit = Akun.PIUTANG_LAIN;
+    kredit = Akun.PENDAPATAN_LAIN;
+  }
+  return jurnalDua(
+    'HP-${hp.id}',
+    hp.tanggal,
+    hp.id,
+    _takeStr('${hp.pihak}: ${hp.keterangan}', 160),
+    debit,
+    kredit,
+    hp.nominal,
+    pesanan,
+  );
+}
+
+RencanaJurnal? jurnalKas(
+  CashflowTransactionEntity tx,
+  HutangPiutangEntity? hp, [
+  String? pesanan,
+]) {
+  if (_statusBelumSah.contains(tx.statusApproval) ||
+      tx.kategori == kategoriTransferInternal) {
+    return null;
+  }
+  final masuk = tx.tipe == 'MASUK';
+  String lawan;
+  if (hp != null) {
+    lawan = akunHutangPiutang(hp);
+  } else if (tx.hutangPiutangId != null) {
+    lawan = tx.kategori == 'Pembayaran Supplier'
+        ? Akun.UTANG_USAHA
+        : Akun.PIUTANG_LAIN;
+  } else if (tx.invoiceId != null) {
+    lawan = Akun.PIUTANG_USAHA;
+  } else if (tx.kategori == 'Setoran Modal') {
+    lawan = Akun.MODAL_DISETOR;
+  } else if (tx.kategori == 'Pengembalian Modal / Dividen') {
+    lawan = Akun.PRIVE;
+  } else if (tx.kategori == 'Ongkir Pembelian') {
+    lawan = Akun.PERSEDIAAN;
+  } else if (tx.kategori == kategoriOngkirKirim) {
+    lawan = Akun.ONGKIR_KIRIM;
+  } else if (tx.kategori == 'Pembelian Stok / Kulakan') {
+    lawan = Akun.PEMBELIAN_BELUM_DITAGIH;
+  } else if (tx.kategori.toLowerCase().contains('aset')) {
+    lawan = tx.nominal >= batasAset ? Akun.ASET_TETAP : Akun.BIAYA_OPERASIONAL;
+  } else if (tx.kategori.startsWith('Penjualan') ||
+      tx.kategori == 'Refund Penjualan') {
+    lawan = Akun.PENJUALAN;
+  } else if (masuk) {
+    lawan = Akun.PENDAPATAN_LAIN;
+  } else {
+    lawan = Akun.BIAYA_OPERASIONAL;
+  }
+  final ket = _takeStr('${tx.kategori}: ${tx.keterangan}', 160);
+  final ref = tx.referensiTransaksi ?? tx.id;
+  return masuk
+      ? jurnalDua('KAS-${tx.id}', tx.tanggal, ref, ket, Akun.KAS, lawan, tx.nominal, pesanan)
+      : jurnalDua('KAS-${tx.id}', tx.tanggal, ref, ket, lawan, Akun.KAS, tx.nominal, pesanan);
+}
+
+RencanaJurnal? jurnalMutasiStok(StockMovementEntity m, [String? pesanan]) {
+  final kunci = 'STK-${m.id}';
+  final ket = _takeStr('${m.tipe} ${m.kodeBarang} ${m.qty} pcs: ${m.referensi}', 160);
+  RencanaJurnal? j(String debit, String kredit, [double? v]) => jurnalDua(
+        kunci,
+        m.tanggal,
+        _takeStr(m.referensi, 60),
+        ket,
+        debit,
+        kredit,
+        v ?? (m.qty * m.hargaSatuan),
+        pesanan,
+      );
+
+  switch (m.tipe) {
+    case 'STOK_AWAL':
+      return j(Akun.PERSEDIAAN, Akun.EKUITAS_SALDO_AWAL);
+    case 'MASUK':
+      return m.referensi.startsWith('Import Excel')
+          ? j(Akun.PERSEDIAAN, Akun.EKUITAS_SALDO_AWAL)
+          : j(Akun.PERSEDIAAN, Akun.PEMBELIAN_BELUM_DITAGIH);
+    case 'PRODUKSI':
+      return j(Akun.PERSEDIAAN, Akun.PEMBELIAN_BELUM_DITAGIH);
+    case 'PRODUKSI_BATAL':
+    case 'RETUR_KELUAR':
+      return j(Akun.PEMBELIAN_BELUM_DITAGIH, Akun.PERSEDIAAN);
+    case 'KELUAR':
+      if (m.invoiceId != null) return null;
+      if (m.kategoriKeluarManual == 'RETUR_KE_SUPPLIER') {
+        return j(Akun.PEMBELIAN_BELUM_DITAGIH, Akun.PERSEDIAAN);
+      }
+      if (m.kategoriKeluarManual == 'PEMAKAIAN_PRODUKSI') {
+        return j(Akun.HPP, Akun.PERSEDIAAN);
+      }
+      return j(Akun.KERUGIAN_PERSEDIAAN, Akun.PERSEDIAAN);
+    case 'RETUR_MASUK':
+      return j(Akun.PERSEDIAAN, Akun.HPP);
+    case 'REJECT':
+      return j(Akun.KERUGIAN_PERSEDIAAN, Akun.PERSEDIAAN);
+    case 'SCRAP':
+      return m.referensi.startsWith('Batal Invoice')
+          ? j(Akun.KERUGIAN_PERSEDIAAN, Akun.PERSEDIAAN)
+          : null;
+    case 'OPNAME':
+      final match = RegExp(r'Selisih: (-?\d+)').firstMatch(m.referensi);
+      final selisih = int.tryParse(match?.group(1) ?? '') ?? 0;
+      return j(Akun.PERSEDIAAN, Akun.KERUGIAN_PERSEDIAAN, selisih * m.hargaSatuan);
+    default:
+      return null;
+  }
+}
+
+String sidikJari(RencanaJurnal r) {
+  final parts = r.baris
+      .map((b) => '${b.akun}:${bulatAkun(b.debit)}:${bulatAkun(b.kredit)}:${b.pesanan ?? ""}')
+      .toList()
+    ..sort();
+  return '${r.tanggal}|${parts.join(",")}';
+}
+
+class JurnalBaru {
+  final JurnalEntity jurnal;
+  final List<JurnalBarisEntity> baris;
+
+  const JurnalBaru(this.jurnal, this.baris);
+}
+
+List<JurnalBaru> rencanaPosting(
+  List<RencanaJurnal> rencana,
+  List<JurnalEntity> ada,
+  Map<String, List<JurnalBarisEntity>> barisAda,
+  String hariIni, {
+  bool Function(String)? janganBalikKalauHilang,
+  String? kunciSampai,
+}) {
+  final skipMissing = janganBalikKalauHilang ?? (_) => false;
+
+  String bukaSetelahKunci(String tgl) {
+    if (kunciSampai != null && tgl.compareTo(kunciSampai) <= 0) {
+      return LocalDate.parse(kunciSampai).plusDays(1).toString();
+    }
+    return tgl;
+  }
+
+  final target = <String, RencanaJurnal>{
+    for (final r in rencana) r.kunci: r,
+  };
+  final perKunci = <String, List<JurnalEntity>>{};
+  for (final j in ada) {
+    perKunci.putIfAbsent(j.kunci, () => []).add(j);
+  }
+  final dibalik = ada.map((j) => j.dibalikDari).whereType<String>().toSet();
+  final allKeys = <String>{...target.keys, ...perKunci.keys};
+  final hasil = <JurnalBaru>[];
+
+  for (final kunci in allKeys) {
+    final riwayat = perKunci[kunci] ?? const [];
+    JurnalEntity? aktif;
+    for (final j in riwayat) {
+      if (j.dibalikDari == null && !dibalik.contains(j.id)) {
+        if (aktif == null || j.versi > aktif.versi) {
+          aktif = j;
+        }
+      }
+    }
+    final t = target[kunci];
+    if (t == null && (aktif == null || skipMissing(kunci))) continue;
+    if (t != null && aktif != null && aktif.sidikJari == sidikJari(t)) continue;
+
+    if (aktif != null) {
+      final id = 'BLK-${aktif.id}';
+      final oldBaris = barisAda[aktif.id] ?? const [];
+      hasil.add(
+        JurnalBaru(
+          JurnalEntity(
+            id: id,
+            kunci: kunci,
+            versi: aktif.versi,
+            tanggal: bukaSetelahKunci(hariIni),
+            referensi: aktif.referensi,
+            keterangan: _takeStr('Pembalik: ${aktif.keterangan}', 160),
+            dibalikDari: aktif.id,
+            sidikJari: '',
+          ),
+          [
+            for (var i = 0; i < oldBaris.length; i++)
+              JurnalBarisEntity(
+                id: '$id-$i',
+                jurnalId: id,
+                akun: oldBaris[i].akun,
+                debit: oldBaris[i].kredit,
+                kredit: oldBaris[i].debit,
+                pesanan: oldBaris[i].pesanan,
+              ),
+          ],
+        ),
+      );
+    }
+
+    if (t != null) {
+      var maxVersi = 0;
+      for (final j in riwayat) {
+        if (j.versi > maxVersi) maxVersi = j.versi;
+      }
+      final versi = maxVersi + 1;
+      final id = 'JRN-$kunci-v$versi'.replaceAll('/', '_');
+      final tanggalAsli = riwayat.isEmpty ? t.tanggal : hariIni;
+      final tanggal = bukaSetelahKunci(tanggalAsli);
+      final ket = tanggal != tanggalAsli
+          ? _takeStr(
+              '${t.keterangan} (tgl asli $tanggalAsli, periode sudah tutup buku)',
+              160,
+            )
+          : t.keterangan;
+      hasil.add(
+        JurnalBaru(
+          JurnalEntity(
+            id: id,
+            kunci: kunci,
+            versi: versi,
+            tanggal: tanggal,
+            referensi: t.referensi,
+            keterangan: ket,
+            dibalikDari: null,
+            sidikJari: sidikJari(t),
+          ),
+          [
+            for (var i = 0; i < t.baris.length; i++)
+              JurnalBarisEntity(
+                id: '$id-$i',
+                jurnalId: id,
+                akun: t.baris[i].akun,
+                debit: t.baris[i].debit,
+                kredit: t.baris[i].kredit,
+                pesanan: t.baris[i].pesanan,
+              ),
+          ],
+        ),
+      );
+    }
+  }
+  return hasil;
+}
+
+class BiayaPerPcs {
+  final double? cup;
+  final double? tutup;
+  final double? sablon;
+  final double? marketing;
+  final double? ongkir;
+
+  const BiayaPerPcs({
+    this.cup,
+    this.tutup,
+    this.sablon,
+    this.marketing,
+    this.ongkir,
+  });
+}
+
+Map<String, InvoiceItemEntity> pasanganTutup(List<InvoiceItemEntity> items) {
+  final hasil = <String, InvoiceItemEntity>{};
+  for (final lid in items.where((it) => it.itemType == 'TUTUP')) {
+    InvoiceItemEntity? cup;
+    for (final it in items) {
+      if (it.itemType != 'TUTUP' &&
+          it.pairedKodeBarang == lid.kodeBarang &&
+          !hasil.containsKey(it.id)) {
+        cup = it;
+        break;
+      }
+    }
+    if (cup != null) {
+      hasil[cup.id] = lid;
+    }
+  }
+  return hasil;
+}
+
+List<InvoiceItemEntity> gabungTutupKeCup(List<InvoiceItemEntity> items) {
+  final pasangan = pasanganTutup(items);
+  final tutupTerpasang = pasangan.values.map((e) => e.id).toSet();
+  return items.where((it) => !tutupTerpasang.contains(it.id)).map((c) {
+    final lid = pasangan[c.id];
+    if (lid == null) return c;
+    return c.copyWith(
+      hargaSatuan: c.hargaSatuan + (c.qty > 0 ? lid.subtotal / c.qty : 0.0),
+      subtotal: c.subtotal + lid.subtotal,
+    );
+  }).toList();
+}
+
+double? _modalBaris(InvoiceItemEntity it) =>
+    it.hppFifoPerPcs > 0.0 ? it.hppFifoPerPcs : null;
+
+Map<String, BiayaPerPcs> biayaPerBaris(
+  List<InvoiceItemEntity> items,
+  Map<String, double> biayaPesanan, {
+  double biayaTutupBundling = 0.0,
+}) {
+  final pasangan = pasanganTutup(items);
+  final tutupTerpasang = pasangan.values.map((e) => e.id).toSet();
+  final cups = items
+      .where((it) => !tutupTerpasang.contains(it.id) && it.itemType != 'TUTUP')
+      .toList();
+  final totalQty = cups.fold<int>(0, (s, c) => s + c.qty).toDouble();
+  final totalTutupBundling =
+      cups.fold<int>(0, (s, c) => s + c.qtyTutup).toDouble();
+
+  double? perPcs(String akun) {
+    final val = biayaPesanan[akun];
+    if (val == null || val.abs() < 0.01 || totalQty <= 0) return null;
+    return val / totalQty;
+  }
+
+  return {
+    for (final c in cups)
+      c.id: () {
+        final lid = pasangan[c.id];
+        final safeCupQty = c.qty < 1 ? 1 : c.qty;
+        double? tutup;
+        if (lid != null) {
+          final mLid = _modalBaris(lid);
+          if (mLid != null) {
+            tutup = mLid * lid.qty / safeCupQty;
+          }
+        } else if (c.qtyTutup > 0 && biayaTutupBundling > 0 && totalTutupBundling > 0) {
+          tutup = biayaTutupBundling *
+              (c.qtyTutup / totalTutupBundling) /
+              safeCupQty;
+        }
+        return BiayaPerPcs(
+          cup: _modalBaris(c),
+          tutup: tutup,
+          sablon: perPcs(Akun.JASA_SABLON),
+          marketing: perPcs(Akun.FEE_MARKETING),
+          ongkir: perPcs(Akun.ONGKIR_KIRIM),
+        );
+      }(),
+  };
+}
+
+class SaldoAkun {
+  final String akun;
+  final double debit;
+  final double kredit;
+
+  const SaldoAkun(this.akun, this.debit, this.kredit);
+
+  String get nama => Akun.NAMA[akun] ?? akun;
+  double get saldo => debit - kredit;
+}
+
+List<SaldoAkun> saldoPerAkun(
+  List<JurnalEntity> jurnal,
+  List<JurnalBarisEntity> baris,
+  String sampai, [
+  String? dari,
+]) {
+  final dipakai = jurnal
+      .where((j) =>
+          j.tanggal.compareTo(sampai) <= 0 &&
+          (dari == null || j.tanggal.compareTo(dari) >= 0))
+      .map((j) => j.id)
+      .toSet();
+  final grouped = <String, List<JurnalBarisEntity>>{};
+  for (final b in baris) {
+    if (dipakai.contains(b.jurnalId)) {
+      grouped.putIfAbsent(b.akun, () => []).add(b);
+    }
+  }
+  final result = grouped.entries.map((e) {
+    final sumD = e.value.fold<double>(0.0, (s, b) => s + b.debit);
+    final sumK = e.value.fold<double>(0.0, (s, b) => s + b.kredit);
+    return SaldoAkun(e.key, bulatAkun(sumD), bulatAkun(sumK));
+  }).toList()
+    ..sort((a, b) => a.akun.compareTo(b.akun));
+  return result;
+}
+
+String _golongan(String akun) => akun.isEmpty ? '9' : akun[0];
+
+class LaporanKeuangan {
+  final String dari;
+  final String sampai;
+  final List<SaldoAkun> neracaSaldo;
+  final List<SaldoAkun> labaRugi;
+
+  const LaporanKeuangan({
+    required this.dari,
+    required this.sampai,
+    required this.neracaSaldo,
+    required this.labaRugi,
+  });
+
+  double get pendapatan => labaRugi
+      .where((s) => _golongan(s.akun) == '4')
+      .fold<double>(0.0, (sum, s) => sum + (-s.saldo));
+
+  double get beban => labaRugi
+      .where((s) {
+        final g = _golongan(s.akun).codeUnitAt(0);
+        return g >= '5'.codeUnitAt(0) && g <= '9'.codeUnitAt(0);
+      })
+      .fold<double>(0.0, (sum, s) => sum + s.saldo);
+
+  double get labaPeriode => pendapatan - beban;
+
+  double get aset => neracaSaldo
+      .where((s) => _golongan(s.akun) == '1')
+      .fold<double>(0.0, (sum, s) => sum + s.saldo);
+
+  double get kewajiban => neracaSaldo
+      .where((s) => _golongan(s.akun) == '2')
+      .fold<double>(0.0, (sum, s) => sum + (-s.saldo));
+
+  double get ekuitas => neracaSaldo
+      .where((s) => _golongan(s.akun) == '3')
+      .fold<double>(0.0, (sum, s) => sum + (-s.saldo));
+
+  double get labaDitahan => neracaSaldo
+      .where((s) {
+        final g = _golongan(s.akun).codeUnitAt(0);
+        return g >= '4'.codeUnitAt(0) && g <= '9'.codeUnitAt(0);
+      })
+      .fold<double>(0.0, (sum, s) => sum + (-s.saldo));
+
+  double get penjualanBersih => pendapatan;
+
+  double get labaKotor =>
+      pendapatan -
+      labaRugi
+          .where((s) => _golongan(s.akun) == '5')
+          .fold<double>(0.0, (sum, s) => sum + s.saldo);
+
+  double get labaBersih => labaPeriode;
+
+  double get totalAset => aset;
+
+  double get totalKewajiban => kewajiban;
+
+  double get totalEkuitas => ekuitas + labaDitahan;
+}
+
+class CekKonsistensi {
+  final String nama;
+  final double menurutJurnal;
+  final double menurutData;
+  final String catatan;
+
+  const CekKonsistensi(
+    this.nama,
+    this.menurutJurnal,
+    this.menurutData,
+    this.catatan,
+  );
+
+  double get selisih => menurutJurnal - menurutData;
+  bool get cocok => selisih.abs() < 1.0;
+}
+
+int umurAsetBulan(String keterangan) =>
+    keterangan.toLowerCase().contains('screen') ? 12 : 48;
+
+String _endOfMonthIso(int year, int month) {
+  final lastDay = DateTime.utc(year, month + 1, 0);
+  return '${lastDay.year.toString().padLeft(4, '0')}-${lastDay.month.toString().padLeft(2, '0')}-${lastDay.day.toString().padLeft(2, '0')}';
+}
+
+List<RencanaJurnal> jurnalPenyusutan(
+  CashflowTransactionEntity tx,
+  String hariIni,
+) {
+  if (tx.tipe != 'KELUAR' ||
+      !tx.kategori.toLowerCase().contains('aset') ||
+      tx.nominal < batasAset) {
+    return const [];
+  }
+  if (jurnalKas(tx, null) == null) return const [];
+
+  final umur = umurAsetBulan(tx.keterangan);
+  final perBulan = bulatAkun(tx.nominal / umur);
+  final norm = normalTanggal(tx.tanggal);
+  final ymParts = norm.substring(0, 7).split('-');
+  final startYear = int.parse(ymParts[0]);
+  final startMonth = int.parse(ymParts[1]);
+
+  final hasil = <RencanaJurnal>[];
+  for (var i = 0; i < umur; i++) {
+    final totalMonths = (startYear * 12 + (startMonth - 1)) + i;
+    final y = totalMonths ~/ 12;
+    final m = (totalMonths % 12) + 1;
+    final akhir = _endOfMonthIso(y, m);
+    if (akhir.compareTo(hariIni) > 0) break;
+    final nilai =
+        (i == umur - 1) ? tx.nominal - perBulan * (umur - 1) : perBulan;
+    final j = jurnalDua(
+      'SUSUT-${tx.id}-${akhir.substring(0, 7)}',
+      akhir,
+      tx.id,
+      _takeStr('Penyusutan ${tx.keterangan} (${i + 1}/$umur)', 160),
+      Akun.PENYUSUTAN,
+      Akun.AKUMULASI_PENYUSUTAN,
+      nilai,
+    );
+    if (j != null) hasil.add(j);
+  }
+  return hasil;
+}

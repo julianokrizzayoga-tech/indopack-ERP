@@ -9,6 +9,7 @@ class ProductEntity {
   final String bottomType;
   final String model;
   final String ukuran;
+  final String? gramasi;
   final String warna;
   final double harga;
   final int stockQty;
@@ -19,14 +20,15 @@ class ProductEntity {
   final double hargaJual;
   final bool isHargaBeliEstimasi;
   final int uomDusToPcs;
-  final int moq;
+  final int? _moq;
+  int get moq => _moq ?? (kategori.toUpperCase() == 'TUTUP' ? 0 : 1000);
   final int stokMaks;
   final String? areaCetak;
   final int stokTersinkron;
   final bool isArchived;
   final int updatedAt;
 
-  ProductEntity({
+  const ProductEntity({
     required this.kodeBarang,
     required this.namaBarang,
     this.merk = 'Indopack',
@@ -34,6 +36,7 @@ class ProductEntity {
     this.bottomType = 'Flat',
     this.model = '-',
     this.ukuran = '-',
+    this.gramasi,
     this.warna = 'BENING',
     this.harga = 0.0,
     this.stockQty = 0,
@@ -50,8 +53,8 @@ class ProductEntity {
     this.stokTersinkron = 0,
     this.isArchived = false,
     int? updatedAt,
-  })  : moq = moq ?? (kategori.toUpperCase() == 'TUTUP' ? 0 : 1000),
-        updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+  })  : _moq = moq, // ignore: prefer_initializing_formals
+        updatedAt = updatedAt ?? 0;
 
   ProductEntity copyWith({
     String? kodeBarang,
@@ -61,6 +64,7 @@ class ProductEntity {
     String? bottomType,
     String? model,
     String? ukuran,
+    String? gramasi,
     String? warna,
     double? harga,
     int? stockQty,
@@ -86,6 +90,7 @@ class ProductEntity {
       bottomType: bottomType ?? this.bottomType,
       model: model ?? this.model,
       ukuran: ukuran ?? this.ukuran,
+      gramasi: gramasi ?? this.gramasi,
       warna: warna ?? this.warna,
       harga: harga ?? this.harga,
       stockQty: stockQty ?? this.stockQty,
@@ -96,7 +101,7 @@ class ProductEntity {
       hargaJual: hargaJual ?? this.hargaJual,
       isHargaBeliEstimasi: isHargaBeliEstimasi ?? this.isHargaBeliEstimasi,
       uomDusToPcs: uomDusToPcs ?? this.uomDusToPcs,
-      moq: moq ?? this.moq,
+      moq: moq ?? _moq,
       stokMaks: stokMaks ?? this.stokMaks,
       areaCetak: identical(areaCetak, _sentinel) ? this.areaCetak : areaCetak as String?,
       stokTersinkron: stokTersinkron ?? this.stokTersinkron,
@@ -176,7 +181,7 @@ class StockMovementEntity {
   final double hargaSatuan;
   final String? fotoLampiranPath;
 
-  StockMovementEntity({
+  const StockMovementEntity({
     this.id = 0,
     required this.tanggal,
     int? timestamp,
@@ -192,7 +197,7 @@ class StockMovementEntity {
     this.tujuanManual,
     this.hargaSatuan = 0.0,
     this.fotoLampiranPath,
-  }) : timestamp = timestamp ?? DateTime.now().millisecondsSinceEpoch;
+  }) : timestamp = timestamp ?? 0;
 }
 
 class PriceHistoryEntity {
@@ -204,7 +209,7 @@ class PriceHistoryEntity {
   final String tanggal;
   final String sumber; // "MANUAL", "IMPORT", "PERSEN"
 
-  PriceHistoryEntity({
+  const PriceHistoryEntity({
     this.id = 0,
     required this.kodeBarang,
     required this.jenis,
@@ -227,7 +232,7 @@ class ProductBomEntity {
   final String? catatan;
   final int updatedAt;
 
-  ProductBomEntity({
+  const ProductBomEntity({
     required this.kodeBarang,
     this.modalCup = 0.0,
     this.modalTutup = 0.0,
@@ -238,7 +243,7 @@ class ProductBomEntity {
     this.totalHpp = 0.0,
     this.catatan,
     int? updatedAt,
-  }) : updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+  }) : updatedAt = updatedAt ?? 0;
 
   ProductBomEntity copyWith({
     String? kodeBarang,
@@ -305,7 +310,7 @@ class StockBatchEntity {
   final String? supplierId;
   final String? catatan;
 
-  StockBatchEntity({
+  const StockBatchEntity({
     required this.id,
     required this.kodeBarang,
     int? tanggalMasuk,
@@ -315,7 +320,7 @@ class StockBatchEntity {
     this.noPoPabrik,
     this.supplierId,
     this.catatan,
-  }) : tanggalMasuk = tanggalMasuk ?? DateTime.now().millisecondsSinceEpoch;
+  }) : tanggalMasuk = tanggalMasuk ?? 0;
 
   StockBatchEntity copyWith({
     String? id,
@@ -353,7 +358,7 @@ class CustomerEntity {
   final double batasKredit;
   final int createdAt;
 
-  CustomerEntity({
+  const CustomerEntity({
     required this.id,
     required this.namaCustomer,
     this.namaBisnis,
@@ -364,7 +369,7 @@ class CustomerEntity {
     this.bolehTanpaDp = false,
     this.batasKredit = 0.0,
     int? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+  }) : createdAt = createdAt ?? 0;
 
   List<String> semuaAlamat() {
     final extra = (alamatLain ?? '').split('\n');
@@ -431,7 +436,7 @@ class CustomerSpecialPriceEntity {
   final String kodeBarang;
   final double hargaKhusus;
 
-  CustomerSpecialPriceEntity({
+  const CustomerSpecialPriceEntity({
     required this.id,
     required this.customerId,
     required this.kodeBarang,
@@ -468,7 +473,7 @@ class InvoiceEntity {
   final bool accOwner;
   final int createdAt;
 
-  InvoiceEntity({
+  const InvoiceEntity({
     required this.id,
     required this.nomorInvoice,
     required this.tanggal,
@@ -496,7 +501,7 @@ class InvoiceEntity {
     this.tanggalKirim,
     this.accOwner = false,
     int? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+  }) : createdAt = createdAt ?? 0;
 
   String? alamatTujuan(CustomerEntity? customer) {
     final k = alamatKirim?.trim();
@@ -660,8 +665,8 @@ class InvoiceItemEntity {
   final double hppFifoPerPcs;
   final String? ukuranLogo;
 
-  InvoiceItemEntity({
-    required this.id,
+  const InvoiceItemEntity({
+    this.id = '',
     required this.invoiceId,
     this.no = 1,
     required this.kodeBarang,
@@ -820,7 +825,7 @@ class PaymentEntity {
   final String? buktiPath;
   final int createdAt;
 
-  PaymentEntity({
+  const PaymentEntity({
     required this.id,
     required this.invoiceId,
     required this.tanggal,
@@ -829,7 +834,7 @@ class PaymentEntity {
     this.catatan,
     this.buktiPath,
     int? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+  }) : createdAt = createdAt ?? 0;
 
   Map<String, dynamic> toFirestoreMap() => {
         'id': id,
@@ -870,7 +875,7 @@ class SuratJalanEntity {
   final int? diterimaTanggal;
   final int createdAt;
 
-  SuratJalanEntity({
+  const SuratJalanEntity({
     required this.id,
     required this.nomorSuratJalan,
     required this.invoiceId,
@@ -885,7 +890,7 @@ class SuratJalanEntity {
     this.buktiFotoPath,
     this.diterimaTanggal,
     int? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+  }) : createdAt = createdAt ?? 0;
 
   SuratJalanEntity copyWith({
     String? id,
@@ -999,7 +1004,7 @@ class CashflowTransactionEntity {
   final String? hutangPiutangId;
   final int createdAt;
 
-  CashflowTransactionEntity({
+  const CashflowTransactionEntity({
     required this.id,
     required this.tanggal,
     int? timestamp,
@@ -1016,8 +1021,8 @@ class CashflowTransactionEntity {
     this.referensiTransaksi,
     this.hutangPiutangId,
     int? createdAt,
-  })  : timestamp = timestamp ?? DateTime.now().millisecondsSinceEpoch,
-        createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+  })  : timestamp = timestamp ?? 0,
+        createdAt = createdAt ?? 0;
 
   CashflowTransactionEntity copyWith({
     String? id,
@@ -1124,7 +1129,7 @@ class HutangPiutangEntity {
   final String? poId;
   final int createdAt;
 
-  HutangPiutangEntity({
+  const HutangPiutangEntity({
     required this.id,
     required this.tipe,
     required this.pihak,
@@ -1138,7 +1143,7 @@ class HutangPiutangEntity {
     this.tanggalFaktur,
     this.poId,
     int? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+  }) : createdAt = createdAt ?? 0;
 
   HutangPiutangEntity copyWith({
     String? id,
@@ -1231,7 +1236,7 @@ class ProductionTaskEntity {
   final int qtyLebih;
   final int qtyPakaiSisa;
 
-  ProductionTaskEntity({
+  const ProductionTaskEntity({
     required this.id,
     required this.nomorTask,
     required this.kodeBarang,
@@ -1257,7 +1262,7 @@ class ProductionTaskEntity {
     this.alasanReject,
     this.qtyLebih = 0,
     this.qtyPakaiSisa = 0,
-  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+  }) : createdAt = createdAt ?? 0;
 
   ProductionTaskEntity copyWith({
     String? id,
@@ -1397,7 +1402,7 @@ class SupplierEntity {
   final bool isMarketing;
   final int createdAt;
 
-  SupplierEntity({
+  const SupplierEntity({
     required this.id,
     required this.nama,
     this.kontak,
@@ -1410,7 +1415,7 @@ class SupplierEntity {
     this.tarifSablonPerPcs = 0.0,
     this.isMarketing = false,
     int? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+  }) : createdAt = createdAt ?? 0;
 
   SupplierEntity copyWith({
     String? id,
@@ -1485,7 +1490,7 @@ class PurchaseOrderEntity {
   final double ongkir;
   final int createdAt;
 
-  PurchaseOrderEntity({
+  const PurchaseOrderEntity({
     required this.id,
     required this.nomorPO,
     required this.supplierId,
@@ -1497,7 +1502,7 @@ class PurchaseOrderEntity {
     this.diterimaTanggal,
     this.ongkir = 0.0,
     int? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+  }) : createdAt = createdAt ?? 0;
 
   PurchaseOrderEntity copyWith({
     String? id,
@@ -1574,7 +1579,7 @@ class PurchaseOrderItemEntity {
   final double hargaSatuan;
   final double subtotal;
 
-  PurchaseOrderItemEntity({
+  const PurchaseOrderItemEntity({
     required this.id,
     required this.poId,
     required this.kodeBarang,
@@ -1641,7 +1646,7 @@ class CompanyProfileEntity {
   final String alasanTelat;
   final String alasanReject;
 
-  CompanyProfileEntity({
+  const CompanyProfileEntity({
     this.id = 1,
     this.namaPerusahaan = 'INDOPACK LESTARI',
     this.tagline = 'Distributor Kemasan Minuman, Sablon Cup & Packaging Custom',
@@ -1656,7 +1661,7 @@ class CompanyProfileEntity {
     this.thresholdApprovalDiskonPersen = 15.0,
     this.kapasitasProduksiPerHari = 5,
     this.logoPath,
-    int? updatedAt,
+    this.updatedAt = 0,
     this.jamKerjaPerHari = 10.0,
     this.jamKerjaKhusus = '',
     this.jamScreenBaru = 2.0,
@@ -1665,7 +1670,7 @@ class CompanyProfileEntity {
     this.pcsPerJamBowl = 500,
     this.alasanTelat = '',
     this.alasanReject = '',
-  }) : updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+  });
 
   double get thresholdApprovalPengeluaran => thresholdApprovalNominal;
 
@@ -1803,7 +1808,7 @@ class ReturBarangEntity {
   final bool bisaDijual;
   final int createdAt;
 
-  ReturBarangEntity({
+  const ReturBarangEntity({
     required this.id,
     required this.kodeBarang,
     required this.qty,
@@ -1813,7 +1818,7 @@ class ReturBarangEntity {
     this.status = 'Diproses',
     this.bisaDijual = false,
     int? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+  }) : createdAt = createdAt ?? 0;
 
   ReturBarangEntity copyWith({
     String? id,
@@ -1871,7 +1876,7 @@ class BankMutationEntity {
   final bool isMatched;
   final String? matchedTransactionId;
 
-  BankMutationEntity({
+  const BankMutationEntity({
     required this.id,
     required this.tanggal,
     required this.nominal,
@@ -1965,6 +1970,7 @@ class ProspekEntity {
   final String nama;
   final String? wa;
   final String? lokasi;
+  final String? produkMinat;
   final String sumber;
   final String tahap;
   final String? catatan;
@@ -1973,11 +1979,12 @@ class ProspekEntity {
   final int createdAt;
   final int updatedAt;
 
-  ProspekEntity({
+  const ProspekEntity({
     required this.id,
     required this.nama,
     this.wa,
     this.lokasi,
+    this.produkMinat,
     this.sumber = 'WA',
     this.tahap = 'Baru',
     this.catatan,
@@ -1985,14 +1992,15 @@ class ProspekEntity {
     this.customerId,
     int? createdAt,
     int? updatedAt,
-  })  : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch,
-        updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+  })  : createdAt = createdAt ?? 0,
+        updatedAt = updatedAt ?? 0;
 
   ProspekEntity copyWith({
     String? id,
     String? nama,
     Object? wa = _sentinel,
     Object? lokasi = _sentinel,
+    Object? produkMinat = _sentinel,
     String? sumber,
     String? tahap,
     Object? catatan = _sentinel,
@@ -2006,6 +2014,7 @@ class ProspekEntity {
         nama: nama ?? this.nama,
         wa: identical(wa, _sentinel) ? this.wa : wa as String?,
         lokasi: identical(lokasi, _sentinel) ? this.lokasi : lokasi as String?,
+        produkMinat: identical(produkMinat, _sentinel) ? this.produkMinat : produkMinat as String?,
         sumber: sumber ?? this.sumber,
         tahap: tahap ?? this.tahap,
         catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
@@ -2057,8 +2066,8 @@ class HppCustomerEntity {
   final String? catatan;
   final int updatedAt;
 
-  HppCustomerEntity({
-    required this.id,
+  const HppCustomerEntity({
+    this.id = '',
     required this.customerId,
     required this.kodeBarang,
     this.kodeTutup,
@@ -2070,7 +2079,7 @@ class HppCustomerEntity {
     this.targetMargin = 0.0,
     this.catatan,
     int? updatedAt,
-  }) : updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+  }) : updatedAt = updatedAt ?? 0;
 
   HppCustomerEntity copyWith({
     String? id,
