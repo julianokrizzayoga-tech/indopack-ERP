@@ -891,6 +891,158 @@ void main() {
     expect(db.store.purchaseOrders['PO1']!.status, 'Diterima');
   });
 
+  test('receivingLegacyPoRemovesItsUnpaidOrderTimeDebt', () async {
+    db.store.purchaseOrders['PO2'] = const PurchaseOrderEntity(id: 'PO2', nomorPO: 'PO/IPL/2610/002', supplierId: 'SUP1', tanggalPesan: '2026-09-01', totalHarga: 500000);
+    await repo.saveHutangPiutang(const HutangPiutangEntity(id: 'HTG-PO-PO2', tipe: 'HUTANG', pihak: 'Pabrik', nominal: 500000, tanggal: '2026-09-01'));
+    await repo.markPOReceived('PO2');
+    expect(db.store.hutangPiutangs['HTG-PO-PO2'], isNull);
+  });
+
+  test('supplierDebtWaitsForInvoiceThenUsesInvoiceDateAndTerms', () async {
+    await repo.saveSupplier(const SupplierEntity(id: 'S1', nama: 'CV Plastik Jaya', alamat: '', terminHari: 30));
+    final h = await repo.recordSupplierDebtOnReceipt('CV Plastik Jaya', 2850000, '2026-10-15', 'PO/IPL/2610/004', 'PO1');
+    final saved = db.store.hutangPiutangs[h.id]!;
+    expect(saved.statusFaktur, 'MENUNGGU');
+    expect(saved.jatuhTempo, '2026-11-14');
+    await repo.completeSupplierInvoice(h.id, 'INV-PJ/118', '2026-10-18', biayaTambahan: 75000);
+    final done = db.store.hutangPiutangs[h.id]!;
+    expect(done.statusFaktur, 'TERBIT');
+    expect(done.nominal, closeTo(2925000, 0.01));
+    expect(done.jatuhTempo, '2026-11-17');
+    await expectLater(repo.completeSupplierInvoice(h.id, 'X', '2026-10-19'), throwsArgumentError);
+  });
+
+  test('stockLeavesOnlyWhenTheDeliveryDepartsLikeOdoo', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000, warnaTutup: 'BENING', qtyTutup: 1000)]);
+    expect(stock('CUP'), 5000);
+    expect(await repo.stokDipesan(), {'CUP': 1000, 'LID-BENING': 1000});
+    await repo.postingJurnal('2026-10-01');
+    expect(saldoJurnal()[Akun.PENJUALAN] ?? 0, closeTo(0, 0.01)); // belum dikirim: belum ada penjualan
+    expect(await repo.keluarkanStokTerkirim('2026-10-02'), 0); // kurir belum diisi: belum berangkat
+    await kirim('I1', '2026-10-02');
+    expect(stock('CUP'), 4000);
+    expect(stock('LID-BENING'), 4000);
+    expect(await repo.stokDipesan(), isEmpty);
+    expect(db.store.invoices['I1']!.tanggalKirim, '2026-10-02');
+    expect(await repo.keluarkanStokTerkirim('2026-10-03'), 0); // tidak dipotong dua kali
+    await repo.postingJurnal('2026-10-03');
+    expect(saldoJurnal()[Akun.PENJUALAN] ?? 0, closeTo(-1000000, 0.01));
+    expect(db.store.jurnals.values.where((j) => j.kunci.startsWith('INV-')).every((j) => j.tanggal == '2026-10-02'), isTrue);
+  });
+
+  test('cancelBeforeShippingOnlyScrapsPrintedCups', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await repo.cancelInvoice('I1', qtyDisablon: {'CUP': 300});
+    expect(stock('CUP'), 4700); // 700 sisanya tidak pernah keluar
+    expect(db.stockMovements.where((m) => m.invoiceId == 'I1').singleWhere((m) => m.tipe == 'SCRAP').qty, 300);
+    expect(await repo.stokDipesan(), isEmpty);
+  });
+
+  test('returnBeforeShippingIsRefused', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await expectLater(
+      repo.saveReturBarang(const ReturBarangEntity(id: 'R1', kodeBarang: 'CUP', qty: 100, tanggal: '2026-10-03', alasan: 'Salah', invoiceIdAsal: 'I1', status: 'Selesai')),
+      throwsA(isA<StateError>()),
+    );
+    expect(stock('CUP'), 5000);
+  });
+
+  test('approvedWithoutOwnerApprovalIsFlagged', () async {
+    // Margin aman: disetujui otomatis, tidak perlu tanda ACC
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    // Margin 4,8% tapi tersimpan "Disetujui" tanpa ACC (misal dari aplikasi lama / dimanipulasi)
+    final murah = item('I2', 2000).copyWith(hargaSatuan: 105, subtotal: 2000 * 105, totalModalPerPcs: 100);
+    db.store.invoices['I2'] = invoice('I2', total: murah.subtotal).copyWith(statusApproval: 'Disetujui');
+    db.store.invoiceItems[murah.id] = murah;
+    expect((await repo.perluTindakan('2026-10-01')).singleWhere((t) => t.judul == 'Disetujui tanpa ACC Owner').jumlah, 1);
+    // Pesanan margin rendah yang lewat ACC Owner tidak ditandai
+    final murah3 = item('I3', 2000).copyWith(hargaSatuan: 105, subtotal: 2000 * 105);
+    await repo.createInvoiceAtomic(invoice('I3', total: murah3.subtotal), [murah3]);
+    await repo.approveInvoice('I3');
+    expect(db.store.invoices['I3']!.accOwner, isTrue);
+    expect((await repo.perluTindakan('2026-10-01')).singleWhere((t) => t.judul == 'Disetujui tanpa ACC Owner').jumlah, 1);
+  });
+
+  test('customerCreditFollowsTheCustomerNotTheName', () async {
+    // Dua toko bernama sama: kredit retur toko C1 tidak boleh dipakai toko C2
+    db.store.customers['C2'] = const CustomerEntity(id: 'C2', namaCustomer: 'Toko A', alamat: '', bolehTanpaDp: true);
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await kirim('I1');
+    await repo.recordInvoicePaymentWithProof(invoiceId: 'I1', jumlah: 1000000, tanggal: '2026-10-02', metode: 'Transfer Bank BCA', buktiPath: 'bukti.jpg');
+    await repo.saveReturBarang(const ReturBarangEntity(id: 'R1', kodeBarang: 'CUP', qty: 100, tanggal: '2026-10-03', alasan: 'Penyok', invoiceIdAsal: 'I1', status: 'Selesai', bisaDijual: true));
+    expect(await repo.kreditReturCustomer('C1'), closeTo(100000, 0.01));
+    expect(await repo.kreditReturCustomer('C2'), closeTo(0, 0.01));
+  });
+
+  test('agedReceivablesGroupByDaysOverdue', () async {
+    const hari = 24 * 60 * 60 * 1000;
+    final sekarang = DateTime(2026, 12, 31).millisecondsSinceEpoch;
+    // I1 jatuh tempo 45 hari lalu, I2 10 hari lalu, I3 belum jatuh tempo, I4 belum dikirim (bukan piutang)
+    for (final (id, mundur) in [('I1', 45), ('I2', 10), ('I3', -5), ('I4', 90)]) {
+      await repo.createInvoiceAtomic(invoice(id).copyWith(dueDate: sekarang - mundur * hari), [item(id, 1000)]);
+      if (id != 'I4') await kirim(id, '2026-10-01');
+    }
+    await repo.recordInvoicePaymentWithProof(invoiceId: 'I2', jumlah: 400000, tanggal: '2026-12-01', metode: 'Kas Tunai');
+    final c = (await repo.umurPiutang('2026-12-31')).single;
+    expect(c.hariTerlamaTelat, 45);
+    expect(c.telat31sd60, closeTo(1000000, 0.01));
+    expect(c.telat1sd30, closeTo(600000, 0.01));
+    expect(c.belumJatuhTempo, closeTo(1000000, 0.01));
+    expect(c.telatLebih60, closeTo(0, 0.01));
+    expect(c.tagihan.length, 3);
+  });
+
+  test('importedBankStatementMatchesTransfersOnceAndSkipsCash', () async {
+    db.store.cashflowTransactions['T1'] = const CashflowTransactionEntity(id: 'T1', tanggal: '01/10/2026', nominal: 1250000, kategori: 'Penjualan', tipe: 'MASUK', metodePembayaran: 'Transfer Bank', keterangan: 'Pelunasan Kopi Senja', statusApproval: 'Disetujui');
+    db.store.cashflowTransactions['T2'] = const CashflowTransactionEntity(id: 'T2', tanggal: '2026-10-02', nominal: 15000, kategori: 'Operasional', tipe: 'KELUAR', metodePembayaran: 'Kas Tunai', keterangan: 'Parkir', statusApproval: 'Disetujui');
+    const baris = [
+      BarisMutasiBank(tanggal: '2026-10-01', nominal: 1250000, masuk: true, keterangan: 'TRSF KOPI SENJA'),
+      BarisMutasiBank(tanggal: '2026-10-02', nominal: 15000, masuk: false, keterangan: 'BIAYA ADM'),
+    ];
+    expect(await repo.imporMutasiBank(baris), 2);
+    expect(await repo.imporMutasiBank(baris), 0); // impor ulang file yang sama tidak dobel
+    final m = {for (final x in repo.getAllBankMutations()) x.nominal: x};
+    expect(m[1250000.0]!.matchedTransactionId, 'T1'); // tanggal beda format tetap cocok
+    expect(m[15000.0]!.isMatched, isFalse); // kas tunai tidak lewat rekening
+  });
+
+  test('hppComesFromCustomerThenStandardAndCupCostAlwaysFromStock', () async {
+    // Stok: cup Rp100, tutup Rp50. Resep standar (lama) dengan modal cup ketik Rp400 -> diabaikan, pakai stok
+    db.store.productBoms['CUP'] = const ProductBomEntity(kodeBarang: 'CUP', modalCup: 400, modalSablon: 35, feeMarketing: 20, totalHpp: 455);
+    final standar = await repo.rincianHpp('C1', 'CUP');
+    expect(standar.sumber, 'Standar');
+    expect(standar.total, closeTo(155, 0.01)); // 100 + 35 + 20
+    await repo.simpanHppCustomer(HppCustomerEntity(
+      customerId: 'C1',
+      kodeBarang: 'CUP',
+      kodeTutup: 'LID-BENING',
+      modalSablon: 70,
+      ongkirKirim: 10,
+      diskon: 5,
+      hargaJual: 400,
+      catatan: BomPillarHelper.encodeCustomPillars('', const [CustomBomPillar('Dus master', 15)]),
+    ));
+    final khusus = await repo.rincianHpp('C1', 'CUP');
+    expect(khusus.sumber, 'Customer');
+    expect(khusus.total, closeTo(240, 0.01)); // 100 cup + 50 tutup + 70 sablon + 10 ongkir + 15 dus - 5 diskon
+    expect(khusus.marginPersen, closeTo(40, 0.01));
+    expect(await repo.getCustomerPriceForProduct('C1', 'CUP'), closeTo(400, 0.01)); // harga jual khusus jadi harga default
+    expect((await repo.rincianHpp('C9', 'LID-BENING')).sumber, 'Stok');
+    expect(await repo.salinHppCustomer('C1', 'C2'), 1);
+    expect((await repo.rincianHpp('C2', 'CUP')).sumber, 'Customer');
+  });
+
+  test('recipeNoLongerOverwritesStockCostAndOldDataIsRepaired', () async {
+    await repo.simpanHppStandar('CUP', 0, 35, 20, 10, 0, null);
+    expect(db.store.products['CUP']!.hargaBeli, closeTo(100, 0.01)); // stok tetap harga cup asli
+    // Data lama: harga beli tertimpa total HPP 455 dari resep dengan modal cup 400
+    db.store.productBoms['CUP'] = const ProductBomEntity(kodeBarang: 'CUP', modalCup: 400, modalSablon: 35, feeMarketing: 20, totalHpp: 455);
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(hargaBeli: 455, hargaJual: 0);
+    expect(await repo.perbaikiModalTercampur(), 1);
+    expect(db.store.products['CUP']!.hargaBeli, closeTo(400, 0.01));
+    expect(await repo.perbaikiModalTercampur(), 0); // tidak diulang
+  });
+
   test('excelImportCanBeAPurchaseFromASupplier', () async {
     const baris = [ProductEntity(kodeBarang: 'CUP', namaBarang: 'Cup 16oz', stockQty: 1000, hargaBeli: 120)];
     await repo.processExcelRestockRows('restock.xlsx', baris, const [], supplier: 'Pabrik A');
