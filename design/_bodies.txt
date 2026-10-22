@@ -1,0 +1,139 @@
+##### C-CatatBayar
+<div class="scr" style="width:390px;height:1000px">
+<div class="ghost" aria-hidden="true"><h2>IN/IPL/10/26/0011</h2></div>
+<a class="scrim" href="C-OrderDetail.dc.html" aria-label="Tutup"></a>
+<div class="sheet" role="dialog" aria-label="Catat bayar" style="top:60px">
+<div class="handle"></div>
+<div class="sh"><b>Catat bayar</b><span class="no">IN/IPL/10/26/0011</span></div>
+<span class="flab">Pembayaran ke</span>
+<div class="segt"><button>DP ✓</button><button>Bayar 2</button><button class="on">Pelunasan</button></div>
+<span class="flab" style="margin-top:14px">Metode</span>
+<div class="wr"><button class="mchip {{trfCls}}" onClick="{{pickTrf}}"><span class="ms">account_balance</span>Transfer</button><button class="mchip {{cashCls}}" onClick="{{pickCash}}"><span class="ms">payments</span>Tunai</button></div>
+<sc-if value="{{isTrf}}" hint-placeholder-val="{{ true }}">
+<div class="drop" style="margin-top:14px;border-color:#047857;background:#F3FBF7">
+<span style="width:56px;height:68px;border-radius:10px;background:#E9E6E0;display:grid;place-items:center;flex:none"><span class="ms muted">receipt</span></span>
+<div class="grow"><b style="font-size:13px">bukti-bca-2210.jpg</b><div class="xs" style="color:#047857;font-weight:700;margin-top:2px"><span class="ms fill" style="font-size:14px">auto_awesome</span> Terbaca: Rp 3.300.000 · 22 Okt · BCA</div><button class="btn txt" style="height:32px;padding:0;font-size:12px">Ganti foto</button></div>
+</div>
+<div class="help">Bukti transfer wajib. Angka diisi otomatis, cek lagi sebelum simpan.</div>
+</sc-if>
+<sc-if value="{{isCash}}" hint-placeholder-val="{{ false }}"><div class="banner gray" style="margin-top:14px;background:#EFECE6;color:#6B6A66"><span class="ms">info</span><span class="grow">Tunai tidak perlu bukti. Masuk ke Kas Tunai.</span></div></sc-if>
+<div class="two" style="margin-top:14px"><div class="field w"><span class="lab">Jumlah</span><span class="muted">Rp</span><span class="v">3.300.000</span></div><div class="field w"><span class="lab">Tanggal</span><span class="v">22 Okt 2026</span></div></div>
+<div class="field w" style="margin-top:10px"><span class="lab">Masuk ke rekening</span><span class="v">{{rek}}</span><span class="ms">expand_more</span></div>
+<div class="banner ok" style="margin-top:12px"><span class="ms fill">savings</span><span class="grow">Lebih Rp 50.000 → jadi kredit Kumintang untuk pesanan berikutnya</span></div>
+<div class="row" style="gap:12px;margin-top:auto;padding-top:14px"><a class="btn o" href="C-OrderDetail.dc.html" style="flex:1">Batal</a><a class="btn f" href="C-OrderDetail.dc.html" style="flex:1.4"><span class="ms">check</span>Simpan · Lunas</a></div>
+</div>
+</div>
+##### C-SuratJalan
+<div class="scr" style="width:390px;height:960px">
+<div class="ghost" aria-hidden="true"><h2>IN/IPL/10/26/0011</h2></div>
+<a class="scrim" href="C-OrderDetail.dc.html" aria-label="Tutup"></a>
+<div class="sheet" role="dialog" aria-label="Buat surat jalan" style="top:70px">
+<div class="handle"></div>
+<div class="sh"><b>Surat jalan</b><span class="no">SJ/IPL/10/26/0007</span></div>
+<span class="flab">Cara kirim</span>
+<div class="segt"><button class="on"><span class="ms" style="font-size:18px">two_wheeler</span>Kurir</button><button><span class="ms" style="font-size:18px">storefront</span>Diambil sendiri</button></div>
+<span class="flab" style="margin-top:14px">Kurir</span>
+<div class="wr"><button class="mchip on"><span class="ms">check</span>Dodi</button><button class="mchip">Ujang</button><button class="mchip">Ekspedisi lain</button></div>
+<div class="card leaf" style="margin-top:14px">
+<div class="row"><div class="grow"><b>PP Inject 14 oz Bening</b><div class="xs muted">Dipesan 5.000 · sudah kirim 0 · cup lebih 120</div></div></div>
+<div class="counter" style="margin-top:10px"><label>Qty dikirim kali ini</label><div class="cbox"><button class="rb" aria-label="Kurangi"><span class="ms">remove</span></button><b>5.000</b><button class="rb" aria-label="Tambah"><span class="ms">add</span></button></div></div>
+</div>
+<div class="field w" style="margin-top:12px"><span class="lab">Alamat</span><span class="v" style="font-size:14px">Cabang Bintaro · Jl. Bintaro Utama 3A No. 12</span></div>
+<div class="field w" style="margin-top:10px"><span class="lab">Ongkir dibebankan ke pesanan</span><span class="muted">Rp</span><span class="v">50.000</span></div>
+<div class="banner amber" style="margin-top:12px"><span class="ms">inventory_2</span><span class="grow">Stok keluar 5.000 pcs saat disimpan. Reservasi dilepas.</span></div>
+<div class="row" style="gap:12px;margin-top:auto;padding-top:14px"><a class="btn o" href="C-OrderDetail.dc.html" style="flex:1"><span class="ms">qr_code_scanner</span>Scan SJ</a><a class="btn f" href="C-OrderDetail.dc.html" style="flex:1.4"><span class="ms">print</span>Simpan &amp; PDF</a></div>
+</div>
+</div>
+##### C-Retur
+<div class="scr" style="width:390px;height:1000px">
+<div class="ghost" aria-hidden="true"><h2>IN/IPL/10/26/0009</h2></div>
+<a class="scrim" href="C-OrderDetail.dc.html" aria-label="Tutup"></a>
+<div class="sheet" role="dialog" aria-label="Retur barang" style="top:60px">
+<div class="handle"></div>
+<div class="sh"><b>Retur</b><span class="sm muted">Bakmi Rumahan · PET 12 oz</span></div>
+<div class="card">
+<div class="row"><span class="si ok" style="margin:0"><span class="ms fill">recycling</span></span><div class="grow"><b>Bisa dijual lagi</b><div class="xs muted">Kembali ke stok · batch asal</div></div></div>
+<div class="cbox" style="margin-top:10px"><button class="rb" aria-label="Kurangi"><span class="ms">remove</span></button><b>150</b><button class="rb" aria-label="Tambah"><span class="ms">add</span></button></div>
+<div class="sdiv" style="margin:14px 0"></div>
+<div class="row"><span class="si red" style="margin:0"><span class="ms fill">delete</span></span><div class="grow"><b>Rusak</b><div class="xs muted">Masuk scrap · dicatat sebagai rugi</div></div></div>
+<div class="cbox" style="margin-top:10px"><button class="rb" aria-label="Kurangi"><span class="ms">remove</span></button><b>50</b><button class="rb" aria-label="Tambah"><span class="ms">add</span></button></div>
+</div>
+<span class="flab" style="margin:14px 4px 6px">Alasan</span>
+<div class="wr"><button class="mchip on"><span class="ms">check</span>Sablon luntur</button><button class="mchip">Retak</button><button class="mchip">Salah ukuran</button><button class="mchip">Lainnya</button></div>
+<span class="flab" style="margin:14px 4px 6px">Uang Rp 260.000 dikembalikan sebagai</span>
+<div class="segt"><button>Refund</button><button class="on">Kredit pesanan berikut</button></div>
+<div class="note" style="margin:10px 4px 0"><span class="ms">info</span>Kredit tercatat di Hutang Piutang → Kredit customer, terpakai otomatis di invoice berikutnya.</div>
+<a class="btn f wide" href="C-OrderDetail.dc.html" style="margin-top:auto">Simpan retur 200 pcs</a>
+</div>
+</div>
+##### C-Batal
+<div class="scr" style="width:390px;height:844px">
+<div class="ghost" aria-hidden="true"><h2>IN/IPL/10/26/0011</h2><div class="blk"></div><div class="blk2"></div><div class="blk2"></div></div>
+<a class="scrim" href="C-OrderDetail.dc.html" aria-label="Tutup"></a>
+<div class="dlg" role="alertdialog" aria-label="Batalkan pesanan">
+<span class="si red" style="width:52px;height:52px;border-radius:16px"><span class="ms fill" style="font-size:28px">cancel</span></span>
+<h3>Batalkan pesanan?</h3>
+<p class="muted" style="margin:0 0 12px">Kumintang Coffee · <span class="no">IN/IPL/10/26/0011</span></p>
+<b style="font-size:14px">Cup sudah disablon?</b>
+<div class="col" style="gap:8px;margin-top:8px">
+<button class="card row" onClick="{{pickBelum}}" style="box-shadow:none;border:1.5px solid {{bBelum}};padding:12px;font:inherit;text-align:left;gap:10px"><span class="rd {{rBelum}}"></span><span class="grow"><b style="font-size:14px">Belum</b><span class="xs muted" style="display:block">Reservasi 5.000 pcs dilepas ke stok</span></span></button>
+<button class="card row" onClick="{{pickSudah}}" style="box-shadow:none;border:1.5px solid {{bSudah}};padding:12px;font:inherit;text-align:left;gap:10px"><span class="rd {{rSudah}}"></span><span class="grow"><b style="font-size:14px">Sudah, sebagian / semua</b><span class="xs muted" style="display:block">Cup tersablon masuk Sisa sablon Kumintang</span></span></button>
+</div>
+<sc-if value="{{sudah}}" hint-placeholder-val="{{ false }}"><div class="counter" style="margin-top:12px"><label>Jumlah sudah disablon</label><div class="cbox"><button class="rb" aria-label="Kurangi"><span class="ms">remove</span></button><b>3.100</b><button class="rb" aria-label="Tambah"><span class="ms">add</span></button></div></div></sc-if>
+<div class="kv sm" style="margin-top:10px"><span>DP Rp 3.250.000</span><b>{{dpNote}}</b></div>
+<div class="row" style="gap:10px;margin-top:14px"><a class="btn o" href="C-OrderDetail.dc.html" style="flex:1">Kembali</a><a class="btn f" href="C-Invoices.dc.html" style="flex:1.3">Batalkan</a></div>
+</div>
+</div>
+##### C-KirimWA
+<div class="scr" style="width:390px;height:900px">
+<div class="ghost" aria-hidden="true"><h2>IN/IPL/10/26/0011</h2></div>
+<a class="scrim" href="C-OrderDetail.dc.html" aria-label="Tutup"></a>
+<div class="sheet" role="dialog" aria-label="Kirim via WhatsApp" style="top:70px">
+<div class="handle"></div>
+<div class="sh"><b>Kirim via WA</b><span class="sm muted">ke Sari · 0813-1122-7781</span></div>
+<div class="chips"><button class="chip">Penawaran</button><button class="chip">Ingatkan DP</button><button class="chip on">Ingatkan pelunasan</button><button class="chip">Invoice</button></div>
+<div style="background:#E7DED3;border-radius:18px;padding:14px;margin-top:14px">
+<div style="background:#DCF8C6;border-radius:14px 4px 14px 14px;padding:12px 14px;font-size:14px;line-height:1.5;margin-left:24px;white-space:pre-line">Halo Kak Sari, cup Kumintang Coffee (PP 14 oz × 5.000) selesai Jumat 23 Okt dan siap dikirim.
+Sisa pelunasan: Rp 3.250.000
+Transfer ke BCA 527-088-1190 a.n. Indopack Lestari.
+Invoice: IN/IPL/10/26/0011 (PDF terlampir). Terima kasih.</div>
+</div>
+<div class="note xs" style="margin:6px 4px 0"><span class="ms" style="font-size:16px">edit</span>Ketuk pesan untuk ubah. Template diatur di Pengaturan.</div>
+<div class="card" style="padding:2px 14px;margin-top:12px">
+<div class="li"><span class="ms" style="color:#B61722">picture_as_pdf</span><div class="grow"><b>Lampirkan PDF invoice</b></div><button class="sw" aria-label="Lampirkan PDF, aktif"></button></div>
+<div class="li"><span class="ms muted">event_repeat</span><div class="grow"><b>Ingatkan lagi 3 hari lagi</b></div><button class="sw off" aria-label="Ingatkan lagi, mati"></button></div>
+</div>
+<a class="btn okf wide" href="C-OrderDetail.dc.html" style="margin-top:auto"><span class="ms">chat</span>Buka WhatsApp</a>
+</div>
+</div>
+##### C-SuratJalanList
+<div class="scr" style="width:390px;height:1100px">
+<div class="bar lead"><a class="ib" href="B-Lainnya.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2>Surat jalan</h2><p>Oktober · 9 surat jalan</p></div><button class="ib" aria-label="Scan surat jalan"><span class="ms">qr_code_scanner</span></button></div>
+<div class="body">
+<div class="segt"><button class="on">Siap kirim · 2</button><button>Jalan · 1</button><button>Selesai</button></div>
+<div class="tv"><b>Selesai produksi, belum ada SJ</b></div>
+<div class="col" style="gap:12px">
+<div class="card leaf">
+<div class="row"><span class="no grow">IN/IPL/10/26/0011</span><span class="pill">Produksi selesai</span></div>
+<b style="display:block;font-size:16px;margin-top:6px">Kumintang Coffee</b>
+<div class="sm muted">PP 14 oz × 5.000 · Cabang Bintaro</div>
+<a class="btn f s wide" href="C-SuratJalan.dc.html" style="margin-top:12px"><span class="ms">add</span>Buat surat jalan</a>
+</div>
+<div class="card leaf">
+<div class="row"><span class="no grow">IN/IPL/10/26/0007</span><span class="pill">Produksi selesai</span></div>
+<b style="display:block;font-size:16px;margin-top:6px">Kopi Lalu Lintas</b>
+<div class="sm muted">Paper Bowl 500 ml × 2.000 · diambil sendiri</div>
+<a class="btn f s wide" href="C-SuratJalan.dc.html" style="margin-top:12px"><span class="ms">storefront</span>Tandai diambil</a>
+</div>
+</div>
+<div class="tv"><b>Dalam perjalanan</b></div>
+<div class="card" style="padding:2px 14px">
+<div class="li"><span class="ic sky"><span class="ms">two_wheeler</span></span><div class="grow"><b>Bakmi Rumahan</b><span class="sub"><span class="no">SJ/IPL/10/26/0006</span> · Dodi · 10.15</span></div><button class="ib" aria-label="Cetak PDF"><span class="ms">print</span></button></div>
+</div>
+<div class="tv"><b>Selesai minggu ini</b></div>
+<div class="card" style="padding:2px 14px;opacity:.85">
+<div class="li"><span class="ic ok"><span class="ms fill">check</span></span><div class="grow"><b>Rumah Kopi Kalibata</b><span class="sub"><span class="no">SJ/IPL/10/26/0005</span> · diterima 20 Okt · ttd terscan</span></div><button class="ib" aria-label="Cetak PDF"><span class="ms">print</span></button></div>
+<div class="li"><span class="ic ok"><span class="ms fill">check</span></span><div class="grow"><b>Toko Kopi Jowkowee</b><span class="sub"><span class="no">SJ/IPL/10/26/0004</span> · parsial 3.000 / 5.000</span></div><button class="ib" aria-label="Cetak PDF"><span class="ms">print</span></button></div>
+</div>
+</div>
+</div>

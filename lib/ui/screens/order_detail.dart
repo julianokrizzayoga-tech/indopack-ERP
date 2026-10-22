@@ -1,0 +1,491 @@
+// Detail order (artboard C-OrderDetail).
+import 'package:flutter/material.dart';
+
+import '../../core/akuntansi.dart' show normalTanggal;
+import '../../core/entities.dart';
+import '../../core/indopack_repository.dart';
+import '../../core/jadwal_produksi.dart';
+import '../app.dart';
+import '../data.dart';
+import '../format.dart';
+import '../kit.dart';
+import '../nav.dart';
+import '../widgets.dart';
+import 'order_sheets.dart';
+
+class _Detail {
+  _Detail(this.d);
+  final InvoiceWithDetails d;
+  LabaPesanan? laba;
+  List<ProductionTaskEntity> tugas = [];
+  LocalDate? selesai;
+  List<ActivityLogEntity> riwayat = [];
+  double ongkir = 0;
+
+  static Future<_Detail?> load(String id) async {
+    final r = gk.repo;
+    final d = await r.getInvoiceWithDetails(id);
+    if (d == null) return null;
+    final x = _Detail(d);
+    if (gk.isOwner) x.laba = await r.labaPesanan(id);
+    final ids = gk.db.taskInvoiceRefs.where((t) => t.invoiceId == id).map((t) => t.taskId).toSet();
+    x.tugas = gk.db.store.productionTasks.values.where((t) => ids.contains(t.id)).toList();
+    final aktif = x.tugas.where((t) => t.status.toLowerCase() != 'selesai').toList();
+    if (aktif.isNotEmpty) {
+      final h = r.susunJadwal(r.getActiveProductionTasks(), gk.db.store.companyProfile);
+      for (final t in aktif) {
+        final s = h.untuk(t.id)?.rencana.selesai;
+        if (s != null && (x.selesai == null || s.compareTo(x.selesai!) > 0)) x.selesai = s;
+      }
+    }
+    x.riwayat = gk.db.activityLogs
+        .where((l) => l.referensiId == id || l.referensiId == d.invoice.nomorInvoice)
+        .toList()
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    x.ongkir = await r.totalOngkirPesanan(id);
+    return x;
+  }
+}
+
+class OrderDetailScreen extends StatelessWidget {
+  const OrderDetailScreen(this.invoiceId, {super.key});
+  final String invoiceId;
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveFuture<_Detail?>(
+      load: () => _Detail.load(invoiceId),
+      builder: (context, x) {
+        if (x == null) {
+          return const GkPage(title: 'Pesanan', back: true, children: [
+            EmptyState(icon: Icons.search_off_rounded, title: 'Pesanan tidak ditemukan', message: 'Mungkin sudah dihapus di HP lain.'),
+          ]);
+        }
+        final inv = x.d.invoice;
+        final t = tahapInvoice(inv);
+        final cust = x.d.customer;
+        final sisa = x.d.remainingBalance;
+        return GkPage(
+          title: inv.nomorInvoice,
+          docTitle: true,
+          subtitle: 'Dibuat ${tglDari(normalTanggal(inv.tanggal))}',
+          back: true,
+          actions: [
+            GkIconButton(icon: Icons.picture_as_pdf_outlined, label: 'PDF invoice', onTap: () => toast(context, 'PDF invoice sedang dipindahkan dari app Kotlin.')),
+            _Menu(x),
+          ],
+          bottom: t == Tahap.batal || t == Tahap.draft || t == Tahap.approval || gk.isOperator
+              ? _BarKhusus(x)
+              : StickyBar(children: [
+                  Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(sisa > 0.5 ? 'Sisa tagihan' : 'Status', style: tSmall),
+                        Text(sisa > 0.5 ? rp(sisa) : 'Lunas', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                    if (inv.dueDate != null && sisa > 0.5)
+                      Pill('Jatuh tempo ${tglPendek(DateTime.fromMillisecondsSinceEpoch(inv.dueDate!))}', soft: Soft.amber),
+                  ]),
+                  Row(children: [
+                    Expanded(
+                      flex: 10,
+                      child: GkButton('Kirim WA', kind: BtnKind.outline, icon: Icons.chat_outlined, onTap: () => kirimWaSheet(context, x.d)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 13,
+                      child: GkButton('Catat bayar', icon: Icons.request_quote_rounded, onTap: sisa > 0.5 ? () => catatBayarSheet(context, x.d) : null),
+                    ),
+                  ]),
+                ]),
+          children: [
+            // Kartu utama
+            GkCard(
+              leafL: true,
+              tone: Tone.red,
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(namaCustomer(inv.customerId), style: const TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
+                      Text(
+                        [inv.alamatKirim ?? cust?.alamat, cust?.phone].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · '),
+                        style: const TextStyle(color: GK.onRed, fontSize: 12),
+                      ),
+                    ]),
+                  ),
+                  Pill(t.label, soft: Soft.white),
+                ]),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(rp(inv.totalAkhir), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+                ),
+                Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 14, 0, 12)),
+                Row(children: [
+                  Expanded(child: _Putih(rp(x.d.totalPaid), 'sudah dibayar')),
+                  Expanded(child: _Putih(rp(sisa), 'sisa tagihan')),
+                ]),
+              ]),
+            ),
+            gap14,
+            if (t != Tahap.batal)
+              GkCard(
+                padding: const EdgeInsets.fromLTRB(8, 16, 8, 14),
+                child: Column(children: [
+                  StageTrack(labels: tahapLabels, done: t.done),
+                  if (x.selesai != null || inv.deadlineTanggal != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
+                      child: GkBanner(
+                        icon: Icons.event_rounded,
+                        soft: Soft.sky,
+                        text: [
+                          if (x.selesai != null) 'Selesai produksi ${tglHari(x.selesai!.toDateTime())}',
+                          if ((inv.deadlineTanggal ?? '').isNotEmpty) 'deadline ${tglDari(normalTanggal(inv.deadlineTanggal!))}',
+                        ].join(' · '),
+                      ),
+                    ),
+                  if (t == Tahap.menungguDp)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(8, 10, 8, 0),
+                      child: GkBanner(icon: Icons.hourglass_top_rounded, text: 'Produksi menunggu DP. Catat DP dengan bukti transfer untuk mulai.'),
+                    ),
+                ]),
+              )
+            else
+              const GkBanner(icon: Icons.cancel_rounded, soft: Soft.red, text: 'Pesanan ini sudah dibatalkan.'),
+            SectionHeader('Barang', trailing: Text('${x.d.items.length} baris', style: tSmall)),
+            for (final it in x.d.items) ...[_Barang(it, x.tugas.where((t) => t.kodeBarang == it.kodeBarang).toList()), const SizedBox(height: 10)],
+            if (!gk.isOperator) ...[
+              SectionHeader('Pembayaran', trailing: const Text('maks 3', style: tSmall)),
+              _Pembayaran(x.d),
+              const SizedBox(height: 10),
+              _Rekening(),
+              const SectionHeader('Pengiriman'),
+              _Pengiriman(x),
+              if (gk.isOwner && x.laba != null) ...[
+                const SectionHeader('Laba pesanan', trailing: OwnerTag()),
+                _Laba(x.laba!),
+              ],
+            ],
+            if (x.riwayat.isNotEmpty) ...[
+              const SectionHeader('Riwayat'),
+              GkCard(
+                child: VTimeline(items: [
+                  for (var i = 0; i < x.riwayat.length && i < 8; i++)
+                    (x.riwayat[i].judul, '${tglDari(normalTanggal(x.riwayat[i].tanggal))} · ${x.riwayat[i].deskripsi}', i == 0 ? 1 : 2),
+                ]),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Putih extends StatelessWidget {
+  const _Putih(this.v, this.l);
+  final String v, l;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+        Text(l, style: const TextStyle(color: GK.onRed, fontSize: 12)),
+      ]);
+}
+
+class _Barang extends StatelessWidget {
+  const _Barang(this.it, this.tugas);
+  final InvoiceItemEntity it;
+  final List<ProductionTaskEntity> tugas;
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = [it.warnaSablon, it.warnaSablon2].whereType<String>().expand((w) => w.split(',')).map((w) => w.trim()).where((w) => w.isNotEmpty && w != '-');
+    final hargaTerlihat = !gk.isOperator;
+    return GkCard(
+      leaf: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(it.namaBarang, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              Text(
+                hargaTerlihat ? '${angka(it.qty)} × ${rp(it.hargaSatuan)}${it.itemType == 'TUTUP' ? ' · tutup' : ''}' : '${angka(it.qty)} pcs',
+                style: tMuted,
+              ),
+            ]),
+          ),
+          if (hargaTerlihat) Text(rp(it.subtotal), style: tB),
+        ]),
+        if (warna.isNotEmpty || (it.printSablon ?? '').isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            if ((it.printSablon ?? '').isNotEmpty) Pill(it.printSablon!, soft: Soft.gray),
+            for (final w in warna) Pill(w, soft: Soft.gray),
+          ]),
+        ],
+        for (final t in tugas)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Material(
+              color: GK.ground,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => bukaRute(context, 'tugas:${t.id}'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(children: [
+                    const Icon(Icons.precision_manufacturing_rounded, color: GK.sky),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          const Text('Tugas ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                          DocNumber(t.nomorTask),
+                        ]),
+                        Text(
+                          '${t.status}${(t.operator ?? '').isNotEmpty ? ' · ${t.operator}' : ''}${t.logoBaru ? ' · logo baru' : ''}',
+                          style: const TextStyle(fontSize: 11, color: GK.muted),
+                        ),
+                      ]),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+class _Pembayaran extends StatelessWidget {
+  const _Pembayaran(this.d);
+  final InvoiceWithDetails d;
+
+  @override
+  Widget build(BuildContext context) {
+    final bayar = d.payments.where((p) => p.metode != 'Kredit Retur').toList();
+    const nama = ['DP', 'Pembayaran 2', 'Pelunasan'];
+    final lunas = d.remainingBalance <= 0.5;
+    return GkList(children: [
+      for (var i = 0; i < 3; i++)
+        if (i < bayar.length)
+          GkTile(
+            leading: const IconBox(Icons.check_rounded, soft: Soft.ok),
+            title: nama[i],
+            sub: '${tglDari(normalTanggal(bayar[i].tanggal))} · ${bayar[i].metode}${(bayar[i].buktiPath ?? '').isNotEmpty ? ' · bukti terlampir' : ''}',
+            trailing: Text(rp(bayar[i].jumlah), style: tB),
+          )
+        else if (!lunas && i == bayar.length)
+          GkTile(
+            leading: const IconBox(Icons.schedule_rounded, soft: Soft.amber),
+            title: nama[i],
+            sub: i == 0 ? 'Sebelum produksi' : (i == 2 ? 'Saat barang diterima' : 'Opsional'),
+            trailing: GkButton('Catat', kind: BtnKind.tonal, small: true, onTap: () => catatBayarSheet(context, d)),
+          )
+        else if (!lunas)
+          GkTile(
+            leading: const IconBox(Icons.more_horiz_rounded, soft: Soft.gray),
+            title: nama[i],
+            sub: i == 1 ? 'Opsional' : 'Belum',
+            trailing: const Text('—', style: tMuted),
+          ),
+      for (final p in d.payments.where((p) => p.metode == 'Kredit Retur'))
+        GkTile(
+          leading: const IconBox(Icons.savings_rounded, soft: Soft.sky),
+          title: 'Kredit retur dipakai',
+          sub: tglDari(normalTanggal(p.tanggal)),
+          trailing: Text(rp(p.jumlah), style: tB),
+        ),
+    ]);
+  }
+}
+
+class _Rekening extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final u = gk.rekening.utama;
+    return GkCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(children: [
+        const Icon(Icons.account_balance_rounded, color: GK.sky),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(u == null ? 'Rekening Utama belum diatur' : 'Rekening tujuan: ${u.nama} ${u.nomorRekening}',
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            Text(u == null ? 'Atur di Pengaturan → Rekening' : 'a.n. ${u.atasNama} · Utama (otomatis)', style: const TextStyle(fontSize: 11, color: GK.muted)),
+          ]),
+        ),
+        GkButton('Atur', kind: BtnKind.text, onTap: () => bukaRute(context, 'rekening')),
+      ]),
+    );
+  }
+}
+
+class _Pengiriman extends StatelessWidget {
+  const _Pengiriman(this.x);
+  final _Detail x;
+
+  @override
+  Widget build(BuildContext context) {
+    final sj = x.d.suratJalan;
+    final inv = x.d.invoice;
+    final terkirim = inv.tanggalKirim != null;
+    final kurir = sj?.namaKurir;
+    return GkCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          IconBox(terkirim ? Icons.check_rounded : Icons.local_shipping_rounded, soft: terkirim ? Soft.ok : Soft.red, size: 36, tint: true),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                sj == null
+                    ? 'Belum ada surat jalan'
+                    : (terkirim ? 'Dikirim ${tglDari(normalTanggal(inv.tanggalKirim!))}' : 'Surat jalan ${sj.nomorSuratJalan}'),
+                style: tB,
+              ),
+              Text(
+                (kurir ?? '').isNotEmpty ? 'Kurir: $kurir' : 'Stok keluar saat kurir diisi / diambil sendiri',
+                style: tSmall,
+              ),
+            ]),
+          ),
+        ]),
+        KV('Ongkir pesanan ini', rp(x.ongkir)),
+        Row(children: [
+          if (sj != null && !terkirim)
+            Expanded(
+              child: GkButton('Isi kurir', kind: BtnKind.outline, small: true, icon: Icons.two_wheeler_rounded, onTap: () => suratJalanSheet(context, x.d)),
+            ),
+          if (sj != null && !terkirim) const SizedBox(width: 10),
+          if (terkirim)
+            Expanded(
+              child: GkButton('Retur', kind: BtnKind.outline, small: true, icon: Icons.assignment_return_outlined, onTap: () => returSheet(context, x.d)),
+            ),
+          if (terkirim) const SizedBox(width: 10),
+          Expanded(
+            child: GkButton('Ongkir', kind: BtnKind.outline, small: true, icon: Icons.add_rounded, onTap: () => ongkirSheet(context, inv)),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _Laba extends StatelessWidget {
+  const _Laba(this.l);
+  final LabaPesanan l;
+
+  @override
+  Widget build(BuildContext context) => GkCard(
+        leaf: true,
+        child: Column(children: [
+          KV('Penjualan', rp(l.pendapatan)),
+          KV('Modal barang (FIFO)', '− ${rp(l.hppBarang)}'),
+          if (l.jasaSablon > 0) KV('Jasa sablon', '− ${rp(l.jasaSablon)}'),
+          if (l.ongkirKirim > 0) KV('Ongkir', '− ${rp(l.ongkirKirim)}'),
+          if (l.feeMarketing > 0) KV('Fee marketing (saat lunas)', '− ${rp(l.feeMarketing)}'),
+          if (l.kerugian > 0) KV('Rugi (scrap/retur)', '− ${rp(l.kerugian)}'),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: gkDivider),
+          Row(children: [
+            const Expanded(child: Text('Laba bersih pesanan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+            Text(rp(l.laba), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [const Expanded(child: Text('Margin', style: tSmall)), MarginBadge(l.marginPersen, label: true)]),
+        ]),
+      );
+}
+
+/// Bar bawah untuk draft / menunggu Owner / batal.
+class _BarKhusus extends StatelessWidget {
+  const _BarKhusus(this.x);
+  final _Detail x;
+
+  @override
+  Widget build(BuildContext context) {
+    final inv = x.d.invoice;
+    final t = tahapInvoice(inv);
+    if (gk.isOperator || t == Tahap.batal) return const SizedBox.shrink();
+    if (t == Tahap.approval) {
+      if (!gk.isOwner) {
+        return const StickyBar(children: [GkBanner(icon: Icons.verified_user_rounded, soft: Soft.ink, text: 'Menunggu persetujuan Owner.')]);
+      }
+      return StickyBar(children: [
+        Row(children: [
+          Expanded(
+            child: GkButton('Tolak', kind: BtnKind.outline, onTap: () async {
+              final ok = await confirmDialog(context, title: 'Tolak pesanan?', message: 'Stok yang direservasi dilepas.', yes: 'Tolak', danger: true);
+              if (ok && context.mounted) await gk.act(context, (r) => r.rejectInvoice(inv.id), done: 'Pesanan ditolak');
+            }),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 13,
+            child: GkButton('Setujui', icon: Icons.verified_rounded, onTap: () => gk.act(context, (r) => r.approveInvoice(inv.id), done: 'Pesanan disetujui')),
+          ),
+        ]),
+      ]);
+    }
+    // Draft
+    return StickyBar(children: [
+      Row(children: [
+        Expanded(
+          child: GkButton('Hapus draft', kind: BtnKind.outline, onTap: () async {
+            final ok = await confirmDialog(context, title: 'Hapus draft?', message: 'Draft ini dihapus dari semua HP.', yes: 'Hapus', danger: true);
+            if (ok && context.mounted) {
+              final hasil = await gk.act(context, (r) async {
+                await r.deleteDraftInvoice(inv.id);
+                return true;
+              }, done: 'Draft dihapus');
+              if (hasil == true && context.mounted) Navigator.pop(context);
+            }
+          }),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 13,
+          child: GkButton('Konfirmasi', icon: Icons.check_rounded, onTap: () => gk.act(
+                context,
+                (r) => r.confirmDraftInvoice(inv.id, dpDiterima: false),
+                done: 'Pesanan dikonfirmasi · stok direservasi',
+              )),
+        ),
+      ]),
+    ]);
+  }
+}
+
+class _Menu extends StatelessWidget {
+  const _Menu(this.x);
+  final _Detail x;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tahapInvoice(x.d.invoice);
+    return PopupMenuButton<String>(
+      tooltip: 'Menu lainnya',
+      icon: const Icon(Icons.more_vert_rounded),
+      onSelected: (v) {
+        if (v == 'batal') batalDialog(context, x.d);
+        if (v == 'wa') kirimWaSheet(context, x.d);
+      },
+      itemBuilder: (_) => [
+        if (!gk.isOperator) const PopupMenuItem(value: 'wa', child: Text('Kirim via WhatsApp')),
+        if (!gk.isOperator && t != Tahap.batal && t != Tahap.draft && t != Tahap.lunas)
+          const PopupMenuItem(value: 'batal', child: Text('Batalkan pesanan', style: TextStyle(color: GK.redDeep))),
+      ],
+    );
+  }
+}

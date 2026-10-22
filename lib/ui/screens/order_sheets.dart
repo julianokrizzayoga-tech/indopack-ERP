@@ -1,0 +1,537 @@
+// Sheet & dialog dari Detail order: catat bayar, surat jalan, ongkir, retur, batal, kirim WA.
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/entities.dart';
+import '../../core/helpers.dart' show METODE_KREDIT_RETUR;
+import '../../core/indopack_repository.dart';
+import '../../core/payment_methods.dart';
+import '../app.dart';
+import '../bukti.dart';
+import '../data.dart';
+import '../format.dart';
+import '../kit.dart';
+
+const _labelBayar = ['DP', 'Pembayaran 2', 'Pelunasan'];
+
+Widget _label(String t) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+      child: Text(t, style: const TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+    );
+
+/// Pilih tanggal; mengembalikan yyyy-MM-dd.
+Future<String?> pilihTanggal(BuildContext context, String awal) async {
+  final d = await showDatePicker(
+    context: context,
+    initialDate: parseTgl(awal) ?? DateTime.now(),
+    firstDate: DateTime(2023),
+    lastDate: DateTime.now().add(const Duration(days: 365)),
+  );
+  return d == null ? null : isoTgl(d);
+}
+
+// ───────────────────────── Catat bayar ─────────────────────────
+
+Future<void> catatBayarSheet(BuildContext context, InvoiceWithDetails d) {
+  final inv = d.invoice;
+  final ke = d.payments.where((p) => p.metode != METODE_KREDIT_RETUR).length;
+  final rekening = gk.rekening.untuk('MASUK');
+  var pilih = gk.rekening.utama ?? (rekening.isNotEmpty ? rekening.first : null);
+  final jumlah = TextEditingController(text: angka(d.remainingBalance));
+  var tanggal = isoTgl(DateTime.now());
+  String? bukti;
+  var busy = false;
+
+  return showGkSheet<void>(
+    context,
+    title: 'Catat bayar',
+    trailing: DocNumber(inv.nomorInvoice),
+    builder: (context) => StatefulBuilder(builder: (context, set) {
+      final tunai = pilih?.tunai ?? false;
+      final nilai = parseAngka(jumlah.text).toDouble();
+      final lebih = nilai - d.remainingBalance;
+      final terakhir = ke >= 2;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (ke >= 3)
+          const GkBanner(icon: Icons.block_rounded, soft: Soft.red, text: 'Sudah 3 pembayaran. Pembayaran ke-3 harus melunasi.')
+        else
+          SegmentedTabs<int>(
+            items: [for (var i = 0; i < 3; i++) (i, i < ke ? '${_labelBayar[i]} ✓' : _labelBayar[i])],
+            value: ke,
+            onChanged: (_) {},
+          ),
+        _label('Masuk ke rekening'),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final m in rekening)
+            ChoiceTag(
+              m.nama,
+              selected: pilih?.id == m.id,
+              icon: m.tunai ? Icons.payments_outlined : Icons.account_balance_outlined,
+              onTap: () => set(() => pilih = m),
+            ),
+        ]),
+        const SizedBox(height: 14),
+        if (!tunai) ...[
+          _BuktiBox(path: bukti, onTap: () async {
+            final p = await ambilFotoBukti(context, judul: 'Foto bukti transfer');
+            if (p != null) set(() => bukti = p);
+          }),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
+            child: Text('Bukti transfer wajib. Cek lagi angkanya sebelum simpan.', style: tSmall),
+          ),
+        ] else
+          const GkBanner(icon: Icons.info_outline_rounded, soft: Soft.gray, text: 'Tunai tidak perlu bukti.'),
+        const SizedBox(height: 14),
+        Two(
+          GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
+          GkField(
+            label: 'Tanggal',
+            initial: tglDari(tanggal),
+            key: ValueKey(tanggal),
+            readOnly: true,
+            white: true,
+            icon: Icons.calendar_month_rounded,
+            onTap: () async {
+              final t = await pilihTanggal(context, tanggal);
+              if (t != null) set(() => tanggal = t);
+            },
+          ),
+        ),
+        if (lebih > 0.5) ...[
+          const SizedBox(height: 12),
+          GkBanner(
+            icon: Icons.savings_rounded,
+            soft: Soft.ok,
+            text: 'Lebih ${rp(lebih)} → jadi kredit ${namaCustomer(inv.customerId)} (refund atau potong pesanan berikutnya)',
+          ),
+        ] else if (terakhir && nilai > 0 && lebih < -0.5) ...[
+          const SizedBox(height: 12),
+          const GkBanner(icon: Icons.warning_rounded, soft: Soft.red, text: 'Pembayaran ke-3 harus melunasi sisa tagihan.'),
+        ],
+        const SizedBox(height: 18),
+        Row(children: [
+          Expanded(child: GkButton('Batal', kind: BtnKind.outline, onTap: () => Navigator.pop(context))),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 14,
+            child: GkButton(
+              lebih >= -0.5 ? 'Simpan · Lunas' : 'Simpan',
+              icon: Icons.check_rounded,
+              busy: busy,
+              onTap: ke >= 3 || pilih == null || nilai <= 0
+                  ? null
+                  : () async {
+                      set(() => busy = true);
+                      final m = pilih!;
+                      final ok = await gk.act(
+                        context,
+                        (r) async {
+                          await r.recordInvoicePaymentWithProof(
+                            invoiceId: inv.id,
+                            jumlah: nilai,
+                            tanggal: tanggal,
+                            metode: m.tunai ? 'Tunai' : 'Transfer Bank ${m.nama}',
+                            buktiPath: bukti,
+                            sumberDana: m.nama,
+                          );
+                          return true;
+                        },
+                        done: 'Pembayaran ${rp(nilai)} dicatat',
+                      );
+                      if (!context.mounted) return;
+                      if (ok == true) {
+                        Navigator.pop(context);
+                      } else {
+                        set(() => busy = false);
+                      }
+                    },
+            ),
+          ),
+        ]),
+      ]);
+    }),
+  );
+}
+
+class _BuktiBox extends StatelessWidget {
+  const _BuktiBox({required this.path, required this.onTap});
+  final String? path;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ada = path != null;
+    return Material(
+      color: ada ? const Color(0xFFF3FBF7) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: ada ? GK.ok : const Color(0xFFA5A29C), width: 1.5),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            Icon(ada ? Icons.receipt_rounded : Icons.photo_camera_outlined, color: ada ? GK.ok : GK.muted),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(ada ? 'Bukti terlampir · ${path!.split(RegExp(r'[\\/]')).last}' : 'Foto bukti transfer',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: ada ? GK.ok : GK.ink), overflow: TextOverflow.ellipsis),
+            ),
+            Text(ada ? 'Ganti' : 'Ambil', style: const TextStyle(color: GK.red, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Surat jalan (isi kurir) ─────────────────────────
+
+Future<void> suratJalanSheet(BuildContext context, InvoiceWithDetails d) {
+  final sj = d.suratJalan!;
+  var diambil = false;
+  final kurir = TextEditingController(text: sj.namaKurir ?? '');
+  final kurirLama = gk.db.store.suratJalans.values
+      .map((s) => s.namaKurir?.trim() ?? '')
+      .where((k) => k.isNotEmpty && k != 'Diambil sendiri')
+      .toSet()
+      .take(6)
+      .toList();
+  return showGkSheet<void>(
+    context,
+    title: 'Surat jalan',
+    trailing: DocNumber(sj.nomorSuratJalan),
+    builder: (context) => StatefulBuilder(builder: (context, set) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _label('Cara kirim'),
+        SegmentedTabs<bool>(
+          items: const [(false, 'Kurir'), (true, 'Diambil sendiri')],
+          value: diambil,
+          onChanged: (v) => set(() => diambil = v),
+        ),
+        if (!diambil) ...[
+          _label('Kurir'),
+          if (kurirLama.isNotEmpty)
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final k in kurirLama) ChoiceTag(k, selected: kurir.text == k, onTap: () => set(() => kurir.text = k)),
+            ]),
+          const SizedBox(height: 10),
+          GkField(label: 'Nama kurir', controller: kurir, white: true, onChanged: (_) => set(() {})),
+        ],
+        const SizedBox(height: 14),
+        GkCard(
+          leaf: true,
+          child: Column(children: [
+            for (final it in d.items) KV(it.namaBarang, '${angka(it.qty)} pcs'),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        GkBanner(
+          icon: Icons.inventory_2_outlined,
+          text: 'Stok keluar ${angka(d.items.fold(0, (a, it) => a + it.qty))} pcs saat disimpan. Reservasi dilepas.',
+        ),
+        const SizedBox(height: 18),
+        GkButton(
+          'Simpan',
+          icon: Icons.check_rounded,
+          wide: true,
+          onTap: !diambil && kurir.text.trim().isEmpty
+              ? null
+              : () async {
+                  final nama = diambil ? 'Diambil sendiri' : kurir.text.trim();
+                  final ok = await gk.act(context, (r) async {
+                    await r.updateSuratJalanKurir(sj.id, nama);
+                    await r.keluarkanStokTerkirim();
+                    return true;
+                  }, done: 'Barang dikirim · stok keluar');
+                  if (ok == true && context.mounted) Navigator.pop(context);
+                },
+        ),
+      ]);
+    }),
+  );
+}
+
+// ───────────────────────── Ongkir ─────────────────────────
+
+Future<void> ongkirSheet(BuildContext context, InvoiceEntity inv) {
+  final nominal = TextEditingController();
+  final rekening = gk.rekening.untuk('KELUAR');
+  var pilih = rekening.where((m) => m.tunai).firstOrNull ?? (rekening.isNotEmpty ? rekening.first : null);
+  return showGkSheet<void>(
+    context,
+    title: 'Ongkir pesanan',
+    builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          GkField(label: 'Ongkir', controller: nominal, prefix: 'Rp ', keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
+          _label('Dibayar dari'),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final m in rekening) ChoiceTag(m.nama, selected: pilih?.id == m.id, onTap: () => set(() => pilih = m)),
+          ]),
+          const SizedBox(height: 10),
+          const Note('Ongkir masuk biaya pesanan ini (mengurangi laba pesanan) dan kas keluar.'),
+          const SizedBox(height: 18),
+          GkButton('Simpan', wide: true, onTap: parseAngka(nominal.text) <= 0 || pilih == null
+              ? null
+              : () async {
+                  final ok = await gk.act(context, (r) async {
+                    await r.catatOngkirPesanan(inv.id, parseAngka(nominal.text).toDouble(), pilih!.nama);
+                    return true;
+                  }, done: 'Ongkir dicatat');
+                  if (ok == true && context.mounted) Navigator.pop(context);
+                }),
+        ])),
+  );
+}
+
+// ───────────────────────── Retur ─────────────────────────
+
+Future<void> returSheet(BuildContext context, InvoiceWithDetails d) {
+  final body = d.items.where((i) => i.itemType != 'TUTUP').toList();
+  var item = body.isNotEmpty ? body.first : d.items.first;
+  var jual = 0, rusak = 0;
+  var alasan = 'Sablon luntur';
+  const alasanList = ['Sablon luntur', 'Retak', 'Salah ukuran', 'Salah warna', 'Lainnya'];
+  return showGkSheet<void>(
+    context,
+    title: 'Retur',
+    builder: (context) => StatefulBuilder(builder: (context, set) {
+      final total = jual + rusak;
+      final nilai = total * item.hargaSatuan * (1 - d.invoice.diskonPersen / 100);
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (d.items.length > 1) ...[
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final it in d.items) ChoiceTag(it.namaBarang, selected: it.id == item.id, onTap: () => set(() => item = it)),
+          ]),
+          const SizedBox(height: 12),
+        ],
+        GkCard(
+          child: Column(children: [
+            Row(children: [
+              const IconBox(Icons.recycling_rounded, soft: Soft.ok, size: 36, tint: true),
+              const SizedBox(width: 12),
+              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Bisa dijual lagi', style: tB), Text('Kembali ke stok', style: tSmall)])),
+            ]),
+            const SizedBox(height: 10),
+            GkCounter(label: 'Jumlah (pcs)', value: jual, step: 10, max: item.qty - rusak, onChanged: (v) => set(() => jual = v)),
+            const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: gkDivider),
+            Row(children: [
+              const IconBox(Icons.delete_outline_rounded, soft: Soft.red, size: 36, tint: true),
+              const SizedBox(width: 12),
+              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Rusak', style: tB), Text('Masuk scrap · dicatat sebagai rugi', style: tSmall)])),
+            ]),
+            const SizedBox(height: 10),
+            GkCounter(label: 'Jumlah (pcs)', value: rusak, step: 10, max: item.qty - jual, onChanged: (v) => set(() => rusak = v)),
+          ]),
+        ),
+        _label('Alasan'),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final a in alasanList) ChoiceTag(a, selected: alasan == a, onTap: () => set(() => alasan = a)),
+        ]),
+        const SizedBox(height: 12),
+        Note('Tagihan berkurang ${rp(nilai)}. Bila sudah dibayar lebih, selisihnya jadi kredit customer (refund atau potong pesanan berikutnya) di Hutang Piutang.'),
+        const SizedBox(height: 18),
+        GkButton(
+          'Simpan retur ${angka(total)} pcs',
+          wide: true,
+          onTap: total <= 0
+              ? null
+              : () async {
+                  final now = DateTime.now();
+                  final ok = await gk.act(context, (r) async {
+                    for (final (q, dijual) in [(jual, true), (rusak, false)]) {
+                      if (q <= 0) continue;
+                      await r.saveReturBarang(ReturBarangEntity(
+                        id: 'RTR-${now.millisecondsSinceEpoch}-${dijual ? 'J' : 'R'}',
+                        kodeBarang: item.kodeBarang,
+                        qty: q,
+                        tanggal: isoTgl(now),
+                        alasan: alasan,
+                        invoiceIdAsal: d.invoice.id,
+                        status: 'Selesai',
+                        bisaDijual: dijual,
+                        createdAt: now.millisecondsSinceEpoch,
+                      ));
+                    }
+                    return true;
+                  }, done: 'Retur dicatat');
+                  if (ok == true && context.mounted) Navigator.pop(context);
+                },
+        ),
+      ]);
+    }),
+  );
+}
+
+// ───────────────────────── Batal ─────────────────────────
+
+Future<void> batalDialog(BuildContext context, InvoiceWithDetails d) async {
+  final inv = d.invoice;
+  final mulai = await gk.repo.isProduksiDimulai(inv.id);
+  if (!context.mounted) return;
+  var sudah = mulai;
+  final body = d.items.where((i) => i.itemType != 'TUTUP').toList();
+  final qty = {for (final it in body) it.kodeBarang: mulai ? it.qty : 0};
+  await showDialog<void>(
+    context: context,
+    barrierColor: const Color(0x7A2C2C2A),
+    builder: (context) => StatefulBuilder(builder: (context, set) {
+      Widget opsi(bool v, String judul, String sub) => Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Material(
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: sudah == v ? GK.red : GK.line, width: 1.5),
+              ),
+              child: CheckRow(title: judul, sub: sub, radio: true, value: sudah == v, onChanged: (_) => set(() => sudah = v)),
+            ),
+          );
+      return Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const IconBox(Icons.cancel_rounded, soft: Soft.red, size: 52, radius: 16, iconSize: 28),
+            const SizedBox(height: 14),
+            const Text('Batalkan pesanan?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Row(children: [Flexible(child: Text('${namaCustomer(inv.customerId)} · ', style: tMuted)), DocNumber(inv.nomorInvoice)]),
+            const SizedBox(height: 12),
+            const Text('Cup sudah disablon?', style: tB),
+            opsi(false, 'Belum', 'Reservasi dilepas ke stok'),
+            opsi(true, 'Sudah, sebagian / semua', 'Cup tersablon dicatat rusak (scrap) dengan modal FIFO'),
+            if (sudah)
+              for (final it in body)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: GkCounter(
+                    label: 'Sudah disablon · ${it.namaBarang}',
+                    value: qty[it.kodeBarang] ?? 0,
+                    step: 100,
+                    max: it.qty,
+                    onChanged: (v) => set(() => qty[it.kodeBarang] = v),
+                  ),
+                ),
+            if (d.totalPaid > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: KV('Sudah dibayar ${rp(d.totalPaid)}', 'jadi kredit / refund'),
+              ),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: GkButton('Kembali', kind: BtnKind.outline, onTap: () => Navigator.pop(context))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GkButton('Batalkan', kind: BtnKind.ink, onTap: () async {
+                  final ok = await gk.act(context, (r) async {
+                    await r.cancelInvoice(inv.id, qtyDisablon: sudah ? Map.of(qty) : const {});
+                    return true;
+                  }, done: 'Pesanan dibatalkan');
+                  if (ok == true && context.mounted) Navigator.pop(context);
+                }),
+              ),
+            ]),
+          ]),
+        ),
+      );
+    }),
+  );
+}
+
+// ───────────────────────── Kirim WA ─────────────────────────
+
+enum _JenisWa { penawaran, ingatDp, ingatLunas, invoice }
+
+String _nomorWa(String? hp) {
+  var n = (hp ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+  if (n.startsWith('0')) n = '62${n.substring(1)}';
+  return n;
+}
+
+String _templateWa(_JenisWa j, InvoiceWithDetails d, PaymentMethod? rek) {
+  final inv = d.invoice;
+  final nama = d.customer?.namaCustomer ?? namaCustomer(inv.customerId);
+  final barang = d.items.where((i) => i.itemType != 'TUTUP').map((i) => '${i.namaBarang} × ${angka(i.qty)}').join(', ');
+  final rekTeks = rek == null ? '' : '\nTransfer ke ${rek.nama} ${rek.nomorRekening} a.n. ${rek.atasNama}.';
+  return switch (j) {
+    _JenisWa.penawaran =>
+      'Halo Kak $nama, berikut penawaran Indopack:\n$barang\nTotal ${rp(inv.totalAkhir)} (sudah termasuk sablon).\nDP 50% sebelum produksi, pengerjaan 3–4 hari. Terima kasih.',
+    _JenisWa.ingatDp =>
+      'Halo Kak $nama, pesanan $barang sudah kami siapkan.\nMohon DP ${rp(inv.downPayment > 0 ? inv.downPayment : inv.totalAkhir / 2)} supaya produksi bisa mulai.$rekTeks\nInvoice: ${inv.nomorInvoice}. Terima kasih.',
+    _JenisWa.ingatLunas =>
+      'Halo Kak $nama, pesanan $barang sudah selesai.\nSisa pelunasan: ${rp(d.remainingBalance)}$rekTeks\nInvoice: ${inv.nomorInvoice}. Terima kasih.',
+    _JenisWa.invoice =>
+      'Halo Kak $nama, berikut invoice ${inv.nomorInvoice}:\n$barang\nTotal ${rp(inv.totalAkhir)}, sudah dibayar ${rp(d.totalPaid)}, sisa ${rp(d.remainingBalance)}.$rekTeks\nTerima kasih.',
+  };
+}
+
+Future<void> kirimWaSheet(BuildContext context, InvoiceWithDetails d) {
+  final t = tahapInvoice(d.invoice);
+  var jenis = switch (t) {
+    Tahap.draft => _JenisWa.penawaran,
+    Tahap.menungguDp => _JenisWa.ingatDp,
+    _ => d.remainingBalance > 0.5 ? _JenisWa.ingatLunas : _JenisWa.invoice,
+  };
+  final rek = gk.rekening.utama;
+  final pesan = TextEditingController(text: _templateWa(jenis, d, rek));
+  final hp = d.customer?.phone;
+  return showGkSheet<void>(
+    context,
+    title: 'Kirim via WA',
+    trailing: Text((hp ?? '').isEmpty ? 'nomor belum ada' : hp!, style: tSmall),
+    builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          FilterChips<_JenisWa>(
+            items: const [
+              (_JenisWa.penawaran, 'Penawaran', null),
+              (_JenisWa.ingatDp, 'Ingatkan DP', null),
+              (_JenisWa.ingatLunas, 'Ingatkan pelunasan', null),
+              (_JenisWa.invoice, 'Invoice', null),
+            ],
+            value: jenis,
+            onChanged: (j) => set(() {
+              jenis = j;
+              pesan.text = _templateWa(j, d, rek);
+            }),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: const Color(0xFFE7DED3), borderRadius: BorderRadius.circular(18)),
+            child: Container(
+              margin: const EdgeInsets.only(left: 24),
+              decoration: const BoxDecoration(
+                color: Color(0xFFDCF8C6),
+                borderRadius: BorderRadius.only(topLeft: Radius.circular(14), topRight: Radius.circular(4), bottomLeft: Radius.circular(14), bottomRight: Radius.circular(14)),
+              ),
+              child: TextField(
+                controller: pesan,
+                maxLines: null,
+                style: const TextStyle(fontSize: 14, height: 1.5),
+                decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.all(12)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Note('Ketuk pesan untuk ubah sebelum dikirim.', icon: Icons.edit_outlined),
+          const SizedBox(height: 18),
+          GkButton(
+            'Buka WhatsApp',
+            kind: BtnKind.ok,
+            icon: Icons.chat_rounded,
+            wide: true,
+            onTap: () async {
+              final n = _nomorWa(hp);
+              final uri = Uri.parse('https://wa.me/$n?text=${Uri.encodeComponent(pesan.text)}');
+              final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+              if (!ok && context.mounted) toast(context, 'WhatsApp tidak bisa dibuka.');
+              if (ok && context.mounted) Navigator.pop(context);
+            },
+          ),
+        ])),
+  );
+}

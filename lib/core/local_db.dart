@@ -17,6 +17,9 @@ class LocalDb {
   final Box<dynamic> _box;
   Timer? _timer;
 
+  /// Kotak Hive yang sama, untuk pengaturan kecil (rekening, template) di luar tabel.
+  Box<dynamic> get box => _box;
+
   /// Dipanggil setelah data berubah (lokal maupun dari Firestore), untuk menggambar ulang layar.
   void Function()? onChanged;
 

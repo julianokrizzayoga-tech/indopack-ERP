@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Tambah / ubah barang</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:1700px">
+  <div class="bar lead"><a class="ib" href="E-Stok.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2>Barang baru</h2><p>Kode dibuat otomatis, bisa diubah</p></div></div>
+  <div class="body">
+    <div class="segt"><button class="on">Cup / body</button><button>Tutup</button><button>Bahan produksi</button></div>
+    <div class="tv"><b>Identitas</b></div>
+    <div class="card col" style="gap:10px">
+      <div class="field"><span class="lab">Nama barang</span><span class="v">PP Inject 14 oz Bening</span></div>
+      <div class="two"><div class="field"><span class="lab">Material</span><span class="v">PP</span><span class="ms">expand_more</span></div><div class="field"><span class="lab">Ukuran</span><span class="v">14 oz</span><span class="ms">expand_more</span></div></div>
+      <div class="two"><div class="field"><span class="lab">Bentuk</span><span class="v">Datar</span><span class="ms">expand_more</span></div><div class="field"><span class="lab">Warna</span><span class="v">Bening</span><span class="ms">expand_more</span></div></div>
+      <div class="field"><span class="lab">Merk / supplier</span><span class="v">Plastik Jaya</span><span class="ms">expand_more</span></div>
+      <div class="row"><span class="grow sm muted">Kode barang</span><span class="code">PP-PPI14-F-BNG</span><button class="btn txt s">Ubah</button></div>
+    </div>
+    <div class="tv"><b>Harga</b></div>
+    <div class="card col" style="gap:10px">
+      <div class="two"><div class="field"><span class="lab">Harga beli / pcs</span><span class="muted">Rp</span><span class="v">1.100</span></div><div class="field"><span class="lab">Harga jual / pcs</span><span class="muted">Rp</span><span class="v">1.400</span></div></div>
+      <div class="row"><span class="grow sm muted">Margin dari harga jual</span><span class="mrg m3">21,4%</span></div>
+      <div class="note xs"><span class="ms" style="font-size:16px">info</span>Modal di invoice tetap dari batch FIFO; harga beli di sini hanya perkiraan sampai barang masuk.</div>
+    </div>
+    <div class="tv"><b>Stok &amp; aturan</b></div>
+    <div class="card col" style="gap:12px">
+      <div class="two"><div class="counter"><label>Stok awal (pcs)</label><div class="cbox"><span class="rb"><span class="ms">remove</span></span><b>0</b><span class="rb"><span class="ms">add</span></span></div></div><div class="counter"><label>Isi per dus</label><div class="cbox"><span class="rb"><span class="ms">remove</span></span><b>1.000</b><span class="rb"><span class="ms">add</span></span></div></div></div>
+      <div class="three"><div class="field"><span class="lab">Min</span><span class="v">2.000</span></div><div class="field"><span class="lab">Maks</span><span class="v">20.000</span></div><div class="field"><span class="lab">MOQ</span><span class="v">1.000</span></div></div>
+      <div class="field"><span class="lab">Area cetak (cm)</span><span class="v">8 × 6</span></div>
+      <div class="field"><span class="lab">Pasangan tutup</span><span class="v">Cap Flip 95mm White</span><span class="ms">expand_more</span></div>
+    </div>
+    <div class="tv"><b>Ubah harga banyak barang</b></div>
+    <a class="card row" href="#" style="gap:12px"><span class="si sky" style="margin:0"><span class="ms">price_change</span></span><div class="grow"><b>Ubah harga sekaligus</b><div class="sm muted">Pilih barang, naik/turun % atau Rp, atau impor Excel harga supplier</div></div><span class="ms chev">chevron_right</span></a>
+  </div>
+  <div class="bb"><div class="row" style="gap:12px"><button class="btn o" style="flex:1">Arsipkan</button><a class="btn f" style="flex:1.4" href="E-ProdukDetail.dc.html"><span class="ms">check</span>Simpan</a></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

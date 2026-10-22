@@ -11,6 +11,7 @@ import '../core/auth_manager.dart';
 import '../core/firestore_sync_manager.dart';
 import '../core/indopack_repository.dart';
 import '../core/local_db.dart';
+import '../core/payment_methods.dart';
 import 'format.dart';
 import 'kit.dart';
 
@@ -23,6 +24,7 @@ class Gk extends ChangeNotifier {
   late final AppDatabase db;
   late final IndopackRepository repo;
   late final LocalDb local;
+  late final PaymentMethodStore rekening;
   bool ready = false;
 
   User? user;
@@ -61,6 +63,7 @@ class Gk extends ChangeNotifier {
     db = AppDatabase();
     local = await LocalDb.open(db);
     repo = IndopackRepository(db);
+    rekening = PaymentMethodStore(local.box)..onChanged = notifyListeners;
     local.onChanged = () {
       lastSync = DateTime.now();
       notifyListeners();
@@ -80,6 +83,7 @@ class Gk extends ChangeNotifier {
     db = AppDatabase();
     local = await LocalDb.open(db, path: path);
     repo = IndopackRepository(db);
+    rekening = PaymentMethodStore(local.box);
     ready = true;
   }
 
@@ -88,6 +92,7 @@ class Gk extends ChangeNotifier {
     if (u != null) {
       role = await FirebaseAuthManager.getCurrentRole();
       await FirestoreSyncManager.startRealtimeSync(db.store);
+      rekening.startSync();
       _watchConnection();
     } else {
       await FirestoreSyncManager.stopRealtimeSync();

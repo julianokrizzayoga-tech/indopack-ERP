@@ -15,24 +15,24 @@ class InMemorySyncStoreView {
 /// Tahap pesanan seperti di kartu Invoices: Konfirmasi → DP → Produksi → Kirim → Lunas.
 enum Tahap {
   draft('Draft', Soft.gray, 0),
-  approval('Menunggu Owner', Soft.ink, 0),
-  ditolak('Ditolak', Soft.red, 0),
-  menungguDp('Menunggu DP', Soft.amber, 1),
-  diproses('Diproses', Soft.sky, 2),
-  siapKirim('Siap kirim', Soft.red, 3),
-  dikirim('Dikirim', Soft.ok, 4),
-  lunas('Lunas', Soft.ok, 5),
+  approval('Menunggu Owner', Soft.ink, 1),
+  ditolak('Ditolak', Soft.red, 1),
+  menungguDp('Menunggu DP', Soft.amber, 2),
+  diproses('Diproses', Soft.sky, 3),
+  siapKirim('Siap kirim', Soft.red, 4),
+  dikirim('Dikirim', Soft.ok, 5),
+  lunas('Lunas', Soft.ok, 6),
   batal('Batal', Soft.gray, 0);
 
   const Tahap(this.label, this.soft, this.done);
   final String label;
   final Soft soft;
 
-  /// Jumlah tahap selesai di StageTrack (5 tahap).
+  /// Jumlah tahap selesai di StageTrack (6 tahap: Draft, Konfirmasi, DP, Produksi, Dikirim, Lunas).
   final int done;
 }
 
-const tahapLabels = ['Konfirmasi', 'DP', 'Produksi', 'Kirim', 'Lunas'];
+const tahapLabels = ['Draft', 'Konfirmasi', 'DP', 'Produksi', 'Dikirim', 'Lunas'];
 
 Tahap tahapInvoice(InvoiceEntity i) {
   if (i.statusPesanan.toLowerCase() == 'batal') return Tahap.batal;

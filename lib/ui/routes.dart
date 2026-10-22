@@ -1,14 +1,14 @@
 // Daftar rute → layar. Rute dengan parameter memakai "nama:id" (mis. "order:INV-1").
-import 'package:flutter/material.dart';
-
 import 'nav.dart';
-import 'widgets.dart';
+import 'screens/invoices.dart';
+import 'screens/order_detail.dart';
 
 void daftarRute() {
   halamanRute.addAll({
-    'notifikasi': () => const Segera('Notifikasi'),
+    'invoices': () => const InvoicesScreen(),
+    'catat_bayar': () => const PilihInvoiceBayar(),
+  });
+  halamanRuteId.addAll({
+    'order': (id) => OrderDetailScreen(id),
   });
 }
-
-/// Rute ber-id ("order:ID", "produk:KODE") belum punya layar → placeholder dengan judul ramah.
-Widget ruteDenganId(String rute) => Segera(rute.split(':').first);

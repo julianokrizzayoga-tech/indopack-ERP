@@ -117,10 +117,14 @@ class GkPage extends StatelessWidget {
     this.bottom,
     this.padding = const EdgeInsets.fromLTRB(16, 0, 16, 24),
     this.onRefresh,
+    this.docTitle = false,
   });
 
   final String title;
   final String? subtitle;
+
+  /// Judul berupa nomor dokumen (monospace merah), mis. di Detail order.
+  final bool docTitle;
 
   /// Baris kecil di bawah subjudul (mis. SyncBadge, OwnerTag).
   final Widget? under;
@@ -139,7 +143,7 @@ class GkPage extends StatelessWidget {
       body: SafeArea(
         bottom: bottom == null,
         child: Column(children: [
-          GkAppBar(title: title, subtitle: subtitle, under: under, actions: actions, back: back),
+          GkAppBar(title: title, subtitle: subtitle, under: under, actions: actions, back: back, docTitle: docTitle),
           Expanded(child: onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list)),
           ?bottom,
         ]),
@@ -149,8 +153,9 @@ class GkPage extends StatelessWidget {
 }
 
 class GkAppBar extends StatelessWidget {
-  const GkAppBar({super.key, required this.title, this.subtitle, this.under, this.actions = const [], this.back = false});
+  const GkAppBar({super.key, required this.title, this.subtitle, this.under, this.actions = const [], this.back = false, this.docTitle = false});
 
+  final bool docTitle;
   final String title;
   final String? subtitle;
   final Widget? under;
@@ -167,10 +172,13 @@ class GkAppBar extends StatelessWidget {
           if (back) GkIconButton(icon: Icons.arrow_back_rounded, label: 'Kembali', onTap: () => Navigator.maybePop(context)),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
+              if (docTitle)
+                Text(title, style: const TextStyle(fontFamily: GK.mono, fontSize: 15, fontWeight: FontWeight.w600, color: GK.redDeep))
+              else
+                Text(title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
               if (subtitle != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
@@ -1053,13 +1061,16 @@ class StageTrack extends StatelessWidget {
               ),
               if (!mini) ...[
                 const SizedBox(height: 6),
-                Text(labels[i],
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(labels[i],
                     textAlign: TextAlign.center,
+                    maxLines: 1,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: i < done ? GK.ok : (i == done ? GK.red : GK.muted),
-                    )),
+                    ))),
               ],
             ]),
           ),
