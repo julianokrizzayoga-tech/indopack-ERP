@@ -1185,6 +1185,27 @@ class IndopackRepository {
     await _syncProductByKodeSafely(kodeBarang);
   }
 
+  /// Barang masuk dari supplier / stok manual (port restockManual Kotlin). [catatan] berisi "Ref: nomorPO" untuk cocok pembelian.
+  Future<void> restockManual({
+    required String kodeBarang,
+    required int qty,
+    required String tanggal,
+    String? catatan,
+    double? hargaSatuan,
+    String? fotoLampiranPath,
+    String? supplierId,
+  }) =>
+      recordManualStockMovement(
+        kodeBarang: kodeBarang,
+        qty: qty,
+        tipe: 'MASUK',
+        referensi: 'Restock Manual',
+        catatan: catatan,
+        supplierId: supplierId,
+        hargaSatuan: hargaSatuan,
+        fotoLampiranPath: fotoLampiranPath,
+      );
+
   Future<void> recordIncomingStockBatch({
     required String kodeBarang,
     required int qty,

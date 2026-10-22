@@ -1,0 +1,43 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/core/pembelian.dart';
+import 'package:gudangku/main.dart';
+
+void main() {
+  late IndopackRepository r;
+  const po = PurchaseOrderEntity(id: 'PO-1', nomorPO: 'PO/IPL/2610/001', supplierId: 'S-1', tanggalPesan: '2026-10-20', status: 'Dikirim Supplier', totalHarga: 1000000);
+  const item = PurchaseOrderItemEntity(id: 'PO-1-0', poId: 'PO-1', kodeBarang: 'PET12', namaBarang: 'PET 12 oz', qty: 1000, hargaSatuan: 1000, subtotal: 1000000);
+
+  setUp(() async {
+    FirestoreSyncManager.disableCloudForTesting = true;
+    r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'PET12', namaBarang: 'PET 12 oz', hargaBeli: 1000), isNew: true);
+    await r.saveSupplier(const SupplierEntity(id: 'S-1', nama: 'CV Plastik Jaya', alamat: '-', terminHari: 30));
+    await r.createPurchaseOrder(po, [item]);
+  });
+
+  test('tempo: stok masuk dengan ongkir dibagi ke modal, hutang Menunggu Faktur, ongkir kas keluar, PO diterima', () async {
+    await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 980, reject: 20)], ongkir: 49000);
+
+    expect(r.getProductByKode('PET12')!.stockQty, 980);
+    final batch = r.getBatchesForProduct('PET12').single;
+    expect(batch.hargaBeliPabrik, closeTo(1050, 0.01), reason: 'modal = harga PO + ongkir 49.000 / 980 pcs');
+    final hutang = r.db.store.hutangPiutangs.values.single;
+    expect(hutang.nominal, 980000, reason: 'hutang dari barang yang benar-benar diterima');
+    expect(hutang.statusFaktur, 'MENUNGGU');
+    expect(hutang.poId, 'PO-1');
+    final kas = r.db.store.cashflowTransactions.values.toList();
+    expect(kas.single.kategori, 'Ongkir Pembelian');
+    expect(kas.single.nominal, 49000);
+    expect(r.db.store.purchaseOrders['PO-1']!.status, 'Diterima');
+    expect(r.db.stockMovements.single.catatan, contains('Ref: PO/IPL/2610/001'));
+    expect(r.db.stockMovements.single.catatan, contains('Reject QC 20'));
+  });
+
+  test('tunai: kas keluar pembelian, tanpa hutang', () async {
+    await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], tempo: false);
+    expect(r.db.store.hutangPiutangs, isEmpty);
+    final kas = r.db.store.cashflowTransactions.values.single;
+    expect(kas.kategori, 'Pembelian Stok / Kulakan');
+    expect(kas.nominal, 1000000);
+  });
+}

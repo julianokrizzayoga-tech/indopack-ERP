@@ -15,6 +15,7 @@ import 'package:gudangku/ui/screens/dashboard.dart';
 import 'package:gudangku/ui/screens/invoices.dart';
 import 'package:gudangku/ui/screens/order_detail.dart';
 import 'package:gudangku/ui/screens/produksi.dart';
+import 'package:gudangku/ui/screens/restock.dart';
 import 'package:gudangku/ui/screens/stok.dart';
 import 'package:gudangku/ui/screens/lainnya.dart';
 import 'package:gudangku/ui/screens/login.dart';
@@ -88,5 +89,6 @@ void main() {
   testWidgets('stok', (t) async => render(t, 'stok', const StokScreen(), h: 1500));
   testWidgets('produk detail', (t) async => render(t, 'produk_detail', const ProdukDetailScreen('PP-PPI12-F-BNG'), h: 1500));
   testWidgets('produk form', (t) async => render(t, 'produk_form', const ProdukFormScreen(), h: 1600));
+  testWidgets('po baru', (t) async => render(t, 'po_baru', const POBaruScreen(), h: 1600));
   testWidgets('lainnya', (t) async => render(t, 'lainnya', const LainnyaScreen(), h: 1060));
 }

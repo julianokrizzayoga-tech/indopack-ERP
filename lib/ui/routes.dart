@@ -5,6 +5,7 @@ import 'screens/buat_invoice.dart';
 import 'screens/invoices.dart';
 import 'screens/order_detail.dart';
 import 'screens/produksi.dart';
+import 'screens/restock.dart';
 import 'screens/stok.dart';
 
 void daftarRute() {
@@ -20,6 +21,10 @@ void daftarRute() {
     'opname': () => const StokOpnameScreen(),
     'master_list': () => const MasterListScreen(),
     'produk_baru': () => const ProdukFormScreen(),
+    'stock/restock': () => const RestockScreen(),
+    'po_baru': () => const POBaruScreen(),
+    'terima_barang': () => const TerimaBarangScreen(),
+    'cocok_pembelian': () => const RestockScreen(),
   });
   aksiRute.addAll({
     'tugas_manual': tugasManualSheet,
@@ -31,5 +36,7 @@ void daftarRute() {
     'invoice_untuk': (id) => BuatInvoiceScreen(customerId: id),
     'tugas': (id) => TugasDetailScreen(id),
     'produk': (id) => ProdukDetailScreen(id),
+    'po': (id) => PODetailScreen(id),
+    'po_untuk': (id) => POBaruScreen(supplierId: id),
   });
 }
