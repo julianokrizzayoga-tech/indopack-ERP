@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../core/indopack_repository.dart';
 import '../core/unified_storage_manager.dart';
+import 'app.dart';
 import 'kit.dart';
 
 Future<String?> ambilFotoBukti(
@@ -46,6 +47,7 @@ Future<String?> ambilFotoBukti(
       entityId: entityId,
       fieldName: fieldName,
       repo: repo,
+      localDb: gk.local,
     );
     return result.urlOrPath;
   } catch (e) {

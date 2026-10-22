@@ -122,15 +122,15 @@ class UnifiedStorageManager {
 
     // --- LOCAL FALLBACK & QUEUE JIKA OFFLINE ---
     lastUsedProvider = StorageProvider.localOnly;
-    if (effectivePath.isNotEmpty && entityType != null && entityId != null && fieldName != null) {
+    if (effectivePath.isNotEmpty) {
       await enqueuePendingUpload(
         PendingUpload(
-          id: '${DateTime.now().millisecondsSinceEpoch}_$entityId',
+          id: '${DateTime.now().millisecondsSinceEpoch}',
           localPath: effectivePath,
           folder: folder,
-          entityType: entityType,
-          entityId: entityId,
-          fieldName: fieldName,
+          entityType: entityType ?? '',
+          entityId: entityId ?? '',
+          fieldName: fieldName ?? '',
           createdAt: DateTime.now().millisecondsSinceEpoch,
         ),
         localDb: localDb,
@@ -255,62 +255,39 @@ class UnifiedStorageManager {
     return successCount;
   }
 
+  /// Ganti path lokal [item.localPath] dengan URL di semua record yang memakainya (bukti bayar, kas, surat jalan,
+  /// desain/foto tugas, desain invoice). Foto diambil sebelum record dibuat, jadi dicocokkan lewat path, bukan id.
   static Future<bool> _updateTargetEntity(
     IndopackRepository repo,
     PendingUpload item,
     String remoteUrl,
   ) async {
-    try {
-      switch (item.entityType) {
-        case 'payment':
-          final p = repo.db.store.payments[item.entityId];
-          if (p != null) {
-            final updated = p.copyWith(buktiPath: remoteUrl);
-            repo.db.store.payments[item.entityId] = updated;
-            repo.db.log.mark('payments', item.entityId, remove: false);
-            return true;
-          }
-          break;
-        case 'suratJalan':
-          final sj = repo.db.store.suratJalans[item.entityId];
-          if (sj != null) {
-            final updated = sj.copyWith(buktiFotoPath: remoteUrl);
-            repo.db.store.suratJalans[item.entityId] = updated;
-            repo.db.log.mark('suratJalans', item.entityId, remove: false);
-            return true;
-          }
-          break;
-        case 'cashflow':
-          final c = repo.db.store.cashflowTransactions[item.entityId];
-          if (c != null) {
-            final updated = c.copyWith(buktiPath: remoteUrl);
-            repo.db.store.cashflowTransactions[item.entityId] = updated;
-            repo.db.log.mark('cashflowTransactions', item.entityId, remove: false);
-            return true;
-          }
-          break;
-        case 'productionTask':
-          final pt = repo.db.store.productionTasks[item.entityId];
-          if (pt != null) {
-            final updated = item.fieldName == 'desainPath'
-                ? pt.copyWith(desainPath: remoteUrl)
-                : pt.copyWith(buktiFotoSelesai: remoteUrl);
-            repo.db.store.productionTasks[item.entityId] = updated;
-            repo.db.log.mark('productionTasks', item.entityId, remove: false);
-            return true;
-          }
-          break;
-        case 'invoice':
-          final inv = repo.db.store.invoices[item.entityId];
-          if (inv != null) {
-            final updated = inv.copyWith(desainPath: remoteUrl);
-            repo.db.store.invoices[item.entityId] = updated;
-            repo.db.log.mark('invoices', item.entityId, remove: false);
-            return true;
-          }
-          break;
-      }
-    } catch (_) {}
-    return false;
+    final lokal = item.localPath;
+    final st = repo.db.store;
+    var n = 0;
+    for (final p in st.payments.values.where((x) => x.buktiPath == lokal).toList()) {
+      st.payments[p.id] = p.copyWith(buktiPath: remoteUrl);
+      n++;
+    }
+    for (final c in st.cashflowTransactions.values.where((x) => x.buktiPath == lokal).toList()) {
+      st.cashflowTransactions[c.id] = c.copyWith(buktiPath: remoteUrl);
+      n++;
+    }
+    for (final sj in st.suratJalans.values.where((x) => x.buktiFotoPath == lokal).toList()) {
+      st.suratJalans[sj.id] = sj.copyWith(buktiFotoPath: remoteUrl);
+      n++;
+    }
+    for (final t in st.productionTasks.values.where((x) => x.desainPath == lokal || x.buktiFotoSelesai == lokal).toList()) {
+      st.productionTasks[t.id] = t.copyWith(
+        desainPath: t.desainPath == lokal ? remoteUrl : t.desainPath,
+        buktiFotoSelesai: t.buktiFotoSelesai == lokal ? remoteUrl : t.buktiFotoSelesai,
+      );
+      n++;
+    }
+    for (final i in st.invoices.values.where((x) => x.desainPath == lokal).toList()) {
+      st.invoices[i.id] = i.copyWith(desainPath: remoteUrl);
+      n++;
+    }
+    return n > 0;
   }
 }

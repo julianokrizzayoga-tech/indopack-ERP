@@ -121,12 +121,24 @@ void main() {
         buktiPath: tempFile.path,
       );
 
+      // Kas DP yang memakai foto yang sama (foto diambil sebelum record dibuat: dicocokkan lewat path).
+      db.store.cashflowTransactions['CSH-Q-1'] = CashflowTransactionEntity(
+        id: 'CSH-Q-1',
+        tanggal: '2026-10-22',
+        nominal: 500000,
+        kategori: 'Penjualan',
+        tipe: 'MASUK',
+        metodePembayaran: 'Transfer Bank',
+        keterangan: 'DP',
+        buktiPath: tempFile.path,
+      );
+
       await UnifiedStorageManager.enqueuePendingUpload(PendingUpload(
         id: 'Q-1',
         localPath: tempFile.path,
-        entityType: 'payment',
-        entityId: 'PAY-QUEUE-1',
-        fieldName: 'buktiPath',
+        entityType: '',
+        entityId: '',
+        fieldName: '',
         createdAt: 12345678,
       ));
 
@@ -147,6 +159,7 @@ void main() {
       expect(count, equals(1));
       final updatedPayment = db.store.payments['PAY-QUEUE-1'];
       expect(updatedPayment?.buktiPath, equals('https://res.cloudinary.com/kznivbf4/image/upload/synced_proof.jpg'));
+      expect(db.store.cashflowTransactions['CSH-Q-1']?.buktiPath, equals('https://res.cloudinary.com/kznivbf4/image/upload/synced_proof.jpg'));
 
       tempDir.deleteSync(recursive: true);
     });

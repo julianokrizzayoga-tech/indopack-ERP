@@ -16,6 +16,7 @@ import '../core/mitra_rekening.dart';
 import '../core/alert_service.dart';
 import '../core/payment_methods.dart';
 import '../core/pengaturan_lokal.dart';
+import '../core/unified_storage_manager.dart';
 import 'format.dart';
 import 'kit.dart';
 
@@ -113,6 +114,7 @@ class Gk extends ChangeNotifier {
       mitraRekening.startSync();
       _watchConnection();
       _jadwalJurnal();
+      _unggahTertunda();
       _jadwalBackupOtomatis();
       alerts.scanAlerts(isOwner: isOwner);
     } else {
@@ -165,6 +167,16 @@ class Gk extends ChangeNotifier {
     }
   }
 
+  /// Foto bukti yang diambil saat offline diunggah begitu online lagi; path lokal di record diganti URL.
+  Future<void> _unggahTertunda() async {
+    try {
+      final n = await UnifiedStorageManager.processPendingUploads(repo, localDb: local);
+      if (n > 0) await local.flush();
+    } catch (e) {
+      debugPrint('Unggah foto tertunda gagal: $e');
+    }
+  }
+
   void _watchConnection() {
     _meta?.cancel();
     _meta = FirebaseFirestore.instance
@@ -172,7 +184,9 @@ class Gk extends ChangeNotifier {
         .doc('meta')
         .snapshots(includeMetadataChanges: true)
         .listen((s) {
+      final baruOnline = !s.metadata.isFromCache && !online;
       online = !s.metadata.isFromCache;
+      if (baruOnline) _unggahTertunda();
       pendingWrites = s.metadata.hasPendingWrites;
       if (online) lastSync = DateTime.now();
       notifyListeners();

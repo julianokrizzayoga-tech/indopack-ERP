@@ -96,7 +96,7 @@ void main() {
       expect(utf8.decode(extracted.mediaFiles['receipts/struk_lama_1.jpg']!), 'photo_bytes_dummy');
     });
 
-    test('writeBackupToZip generates valid ZIP package with json and stub db', () {
+    test('writeBackupToZip: json + media, tanpa file .db palsu (app Kotlin akan menimpa database-nya)', () {
       final jsonPayload = {
         'products': [
           {'kodeBarang': 'CUP-1', 'namaBarang': 'Cup 12oz'}
@@ -115,6 +115,7 @@ void main() {
       expect(extracted.data!['products'], isList);
       expect(extracted.mediaFiles.containsKey('payments/bayar1.jpg'), isTrue);
       expect(extracted.mediaFiles['payments/bayar1.jpg'], [10, 20, 30]);
+      expect(extracted.dbBytes, isNull);
     });
   });
 }

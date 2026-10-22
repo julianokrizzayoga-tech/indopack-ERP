@@ -92,11 +92,9 @@ class BackupHelper {
     // 2. Sertakan SQLite DB (kompatibilitas dengan app Kotlin Room DB)
     if (dbBytes != null && dbBytes.isNotEmpty) {
       archive.addFile(ArchiveFile('indopack_gudang.db', dbBytes.length, dbBytes));
-    } else {
-      // Jika tidak ada binary SQLite, beri placeholder file indopack_gudang.db agar valid di validator Kotlin
-      final stub = utf8.encode('GudangKu Flutter Backup Data');
-      archive.addFile(ArchiveFile('indopack_gudang.db', stub.length, stub));
     }
+    // Sengaja TANPA file indopack_gudang.db palsu: app Kotlin akan menimpa database Room-nya dengan file itu.
+    // Tanpa file .db, validator Kotlin menolak backup Flutter, jadi data Kotlin aman.
 
     // 3. Sertakan file media
     if (mediaFiles != null) {
@@ -238,6 +236,7 @@ class BackupCloud {
 
     final docId = nama.replaceAll('.bin', '');
     await _firestore.collection('backup').doc(docId).set({
+      'app': 'flutter',
       'tanggal': tanggal,
       'url': url,
       'ukuran': terenkripsi.length,
@@ -307,6 +306,9 @@ class BackupData {
 
     final extracted = BackupHelper.extractBackup(zipBytes);
     final payload = extracted.data;
+    if (payload == null && extracted.dbBytes != null) {
+      throw Exception('Backup ini dibuat app Kotlin (database Room). Pulihkan lewat app Kotlin.');
+    }
     if (payload != null && payload['tables'] is Map) {
       final tables = payload['tables'] as Map;
       for (final entry in tables.entries) {
