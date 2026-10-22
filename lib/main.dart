@@ -42,5 +42,11 @@ class GudangKuApp extends StatelessWidget {
         supportedLocales: const [Locale('id'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: const Gate(),
+        builder: (context, child) => ListenableBuilder(
+          listenable: gk,
+          builder: (context, _) => gk.teksBesar
+              ? MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.15)), child: child!)
+              : child!,
+        ),
       );
 }

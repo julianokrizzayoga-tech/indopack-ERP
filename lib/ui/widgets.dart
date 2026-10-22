@@ -34,6 +34,7 @@ class LiveFuture<T> extends StatefulWidget {
 
 class _LiveFutureState<T> extends State<LiveFuture<T>> {
   T? _data;
+  bool _loaded = false;
   Object? _error;
   Timer? _debounce;
   int _run = 0;
@@ -63,6 +64,7 @@ class _LiveFutureState<T> extends State<LiveFuture<T>> {
       if (mounted && run == _run) {
         setState(() {
           _data = d;
+          _loaded = true;
           _error = null;
         });
       }
@@ -80,8 +82,8 @@ class _LiveFutureState<T> extends State<LiveFuture<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final d = _data;
-    if (d != null) return widget.builder(context, d);
+    // Hasil null tetap hasil (mis. belum pernah tutup buku), bukan "masih memuat".
+    if (_loaded) return widget.builder(context, _data as T);
     if (_error != null) {
       return EmptyState(
         icon: Icons.sync_problem_rounded,

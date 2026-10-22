@@ -51,6 +51,10 @@ class Gk extends ChangeNotifier {
     return e.isEmpty ? 'Admin' : '${e[0].toUpperCase()}${e.substring(1)}';
   }
 
+  /// Teks besar (Pengaturan → Notifikasi & tampilan), dipasang di MaterialApp.builder.
+  bool get teksBesar => ready && local.box.get('app_large_text') == true;
+  void ubahTampilan() => notifyListeners();
+
   String get peranLabel => isOwner ? 'Owner' : role.displayName;
 
   // ── Status sinkron ──
@@ -153,7 +157,8 @@ class Gk extends ChangeNotifier {
     final lastRun = local.box.get('last_auto_backup_date') as String?;
     if (lastRun == today) return;
 
-    if (setelan.autoBackupDaily && now.hour >= 22) {
+    // Tanpa syarat jam: dulu hanya jalan bila app dibuka di atas jam 22, jadi sering tidak pernah jalan.
+    if (setelan.autoBackupDaily) {
       Timer.run(() async {
         try {
           final zip = BackupData.buatZip(local);

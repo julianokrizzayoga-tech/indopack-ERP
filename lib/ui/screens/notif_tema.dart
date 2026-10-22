@@ -21,8 +21,6 @@ class _NotifTemaScreenState extends State<NotifTemaScreen> {
   bool _notifTelat = true;
   bool _notifHarian = false;
 
-  // Tema: 0 = Terang, 1 = Gelap, 2 = Sistem
-  int _tema = 2;
   bool _teksBesar = false;
 
   @override
@@ -35,13 +33,13 @@ class _NotifTemaScreenState extends State<NotifTemaScreen> {
     _notifStok = (box.get('notif_stok') as bool?) ?? true;
     _notifTelat = (box.get('notif_telat') as bool?) ?? true;
     _notifHarian = (box.get('notif_harian') as bool?) ?? false;
-    _tema = (box.get('app_theme_mode') as int?) ?? 2;
     _teksBesar = (box.get('app_large_text') as bool?) ?? false;
   }
 
   Future<void> _setBool(String key, bool val, void Function() update) async {
     await gk.local.box.put(key, val);
     setState(update);
+    gk.ubahTampilan();
   }
 
   Future<void> _bukaUrl(String url) async {
@@ -58,6 +56,9 @@ class _NotifTemaScreenState extends State<NotifTemaScreen> {
       back: true,
       children: [
         const SectionHeader('Kirim notifikasi untuk'),
+        // shortcut: notifikasi HP (local notification + jadwal latar) belum dibuat; pilihan ini baru disimpan.
+        const GkBanner(icon: Icons.info_outline_rounded, soft: Soft.amber, text: 'Notifikasi ke HP belum aktif di versi Flutter. Untuk sekarang lihat menu Notifikasi di dalam app.'),
+        gap10,
         GkCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: Column(
@@ -104,19 +105,8 @@ class _NotifTemaScreenState extends State<NotifTemaScreen> {
           ),
         ),
 
-        const SectionHeader('Tema'),
-        SegmentedTabs<int>(
-          items: const [
-            (0, 'Terang'),
-            (1, 'Gelap'),
-            (2, 'Sistem'),
-          ],
-          value: _tema,
-          onChanged: (v) async {
-            await gk.local.box.put('app_theme_mode', v);
-            setState(() => _tema = v);
-          },
-        ),
+        // shortcut: tema gelap belum ada (kit Pine Ledger baru versi terang); pilihan Terang/Gelap/Sistem disembunyikan sampai dibuat.
+        const SectionHeader('Tampilan'),
         const SizedBox(height: 12),
         GkCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),

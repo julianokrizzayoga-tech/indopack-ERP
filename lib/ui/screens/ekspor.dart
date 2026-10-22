@@ -1,6 +1,6 @@
 // Layar ekspor Excel untuk akuntan (artboard G-Ekspor).
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/excel_service.dart';
@@ -63,7 +63,7 @@ class _EksporScreenState extends State<EksporScreen> {
       );
 
       final filename = 'Laporan_Akuntan_Indopack_${_dari}_$_sampai.xlsx';
-      await Printing.sharePdf(bytes: bytes, filename: filename);
+      await SharePlus.instance.share(ShareParams(files: [XFile.fromData(bytes, name: filename, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')], fileNameOverrides: [filename]));
       if (mounted) toast(context, 'Berkas Excel berhasil dibuat.');
     } catch (e) {
       if (mounted) toast(context, 'Gagal membuat Excel: $e');

@@ -1,3 +1,4 @@
+import 'package:archive/archive.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +70,7 @@ void main() {
         sampaiIso: '2026-10-31',
         sheets: const {
           'jurnal',
+          'buku_besar',
           'buku_kas',
           'laba_rugi_neraca',
           'neraca_saldo',
@@ -79,6 +81,12 @@ void main() {
       expect(bytes.isNotEmpty, isTrue);
       expect(bytes[0], equals(0x50));
       expect(bytes[1], equals(0x4B));
+      // Setiap sheet yang dicentang harus benar-benar ada (dulu "Buku besar" diam-diam tidak dibuat).
+      final wb = ZipDecoder().decodeBytes(bytes).files.firstWhere((f) => f.name == 'xl/workbook.xml');
+      final xml = utf8.decode(wb.content as List<int>);
+      for (final nama in ['Jurnal Umum', 'Buku Besar', 'Buku Kas']) {
+        expect(xml, contains('name="$nama"'));
+      }
     });
   });
 

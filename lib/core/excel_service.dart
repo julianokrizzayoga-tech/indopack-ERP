@@ -4,6 +4,7 @@ import 'package:archive/archive.dart';
 import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xls;
 import 'package:xml/xml.dart';
 
+import 'akuntansi.dart' show Akun;
 import 'entities.dart';
 import 'indopack_repository.dart';
 
@@ -234,6 +235,51 @@ class ExcelService {
           row++;
           no++;
         }
+      }
+    }
+
+    // 1b. Sheet: Buku Besar (per akun: saldo awal, mutasi dalam periode, saldo berjalan)
+    if (sheets.contains('buku_besar') && lapJurnal != null) {
+      final sheet = sheetIndex == 0 ? workbook.worksheets[0] : workbook.worksheets.add();
+      sheet.name = 'Buku Besar';
+      sheetIndex++;
+
+      final headers = ['Akun', 'Tanggal', 'Referensi', 'Keterangan', 'Debit (Rp)', 'Kredit (Rp)', 'Saldo (Rp)'];
+      for (int i = 0; i < headers.length; i++) {
+        sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+        ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
+      }
+      final dalam = lapJurnal.jurnal
+          .where((j) => j.jurnal.tanggal.compareTo(dariIso) >= 0 && j.jurnal.tanggal.compareTo(sampaiIso) <= 0)
+          .toList()
+        ..sort((a, b) => a.jurnal.tanggal.compareTo(b.jurnal.tanggal));
+      final akunList = {...lapJurnal.saldoAwal.keys, for (final j in dalam) for (final b in j.baris) b.akun}.toList()..sort();
+      int row = 2;
+      void tulis(String akun, String tgl, String ref, String ket, double d, double k, double saldo, {bool tebal = false}) {
+        final nilai = [akun, tgl, ref, ket];
+        for (int c = 0; c < 4; c++) {
+          sheet.getRangeByIndex(row, c + 1).setText(nilai[c]);
+          ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, c + 1));
+        }
+        for (final (c, v) in [(5, d), (6, k), (7, saldo)]) {
+          sheet.getRangeByIndex(row, c).setNumber(v);
+          ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, c), align: xls.HAlignType.right, numberFormat: '#,##0');
+        }
+        if (tebal) sheet.getRangeByIndex(row, 1, row, 7).cellStyle.bold = true;
+        row++;
+      }
+
+      for (final akun in akunList) {
+        final nama = '$akun ${Akun.NAMA[akun] ?? ''}'.trim();
+        var saldo = lapJurnal.saldoAwal[akun] ?? 0.0;
+        tulis(nama, dariIso, '', 'Saldo awal', 0, 0, saldo, tebal: true);
+        for (final j in dalam) {
+          for (final b in j.baris.where((b) => b.akun == akun)) {
+            saldo += b.debit - b.kredit;
+            tulis(nama, j.jurnal.tanggal, j.jurnal.referensi, j.jurnal.keterangan, b.debit, b.kredit, saldo);
+          }
+        }
+        row++;
       }
     }
 
