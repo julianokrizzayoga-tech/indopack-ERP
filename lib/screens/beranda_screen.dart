@@ -10,26 +10,93 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-typedef BerandaScreen = DashboardScreen;
-
 class _DashboardScreenState extends State<DashboardScreen> {
   String _range = 'Bulan ini';
   bool _showSalesTable = false;
+  bool _showSalesVsBuyTable = false;
+  bool _showCashTable = false;
   int? _selectedDayIndex;
+  int? _selectedWeekGroup;
 
-  // Data omset per rentang waktu
-  static const _rangeStats = <String, (int omset, String delta, bool up, int invCount, String paidLabel, String marginLabel, String grossProfit)>{
-    '7 hari': (8450000, '+6,4%', true, 6, 'Rp 6,9 jt', '21,2%', 'Rp 1,8 jt'),
-    '30 hari': (34120000, '+2,1%', true, 25, 'Rp 28,9 jt', '20,9%', 'Rp 7,1 jt'),
-    'Bulan ini': (32665000, '−3,8%', false, 23, 'Rp 27,4 jt', '20,8%', 'Rp 6,8 jt'),
-    '3 bulan': (96400000, '+8,5%', true, 68, 'Rp 89,2 jt', '21,5%', 'Rp 20,7 jt'),
-  };
+  static const _ranges = [
+    ('7 hari', '7 hari'),
+    ('30 hari', '30 hari'),
+    ('Bulan ini', 'Bulan ini'),
+    ('3 bulan', '3 bulan'),
+  ];
 
-  // 21 titik penjualan harian (1 Okt - 21 Okt, dalam juta Rp) sesuai SVG Main.dc.html
-  static const _dailySalesJt = <double>[
-    2.37, 2.57, 1.24, 0.49, 1.58, 1.50, 1.47,
-    2.11, 2.12, 1.59, 0.66, 2.10, 1.62, 2.09,
-    1.83, 1.59, 1.13, 0.47, 1.35, 1.15, 1.61,
+  // Data 21 hari Oktober persis dari GudangKu Pine Ledger.html (#lineviz)
+  static const _dailyOctSales = <int>[
+    2375000,
+    2565000,
+    1245000,
+    495000,
+    1580000,
+    1500000,
+    1475000,
+    2110000,
+    2120000,
+    1595000,
+    660000,
+    2095000,
+    1620000,
+    2090000,
+    1830000,
+    1595000,
+    1125000,
+    475000,
+    1350000,
+    1155000,
+    1610000,
+  ];
+
+  static const _weeklySalesVsBuy = <(String, int, int, String, String)>[
+    ('Mg 1', 11235000, 2510000, '11,2 jt', '2,5 jt'),
+    ('Mg 2', 12290000, 9590000, '12,3 jt', '9,6 jt'),
+    ('Mg 3', 9140000, 7835000, '9,1 jt', '7,8 jt'),
+  ];
+
+  static const _sparkProfit = <Offset>[
+    Offset(2.0, 3.0),
+    Offset(7.6, 21.5),
+    Offset(13.2, 12.8),
+    Offset(18.8, 10.3),
+    Offset(24.4, 12.1),
+    Offset(30.0, 16.1),
+    Offset(35.6, 8.9),
+    Offset(41.2, 10.2),
+    Offset(46.8, 22.3),
+    Offset(52.4, 15.9),
+    Offset(58.0, 23.0),
+  ];
+
+  static const _sparkBuy = <Offset>[
+    Offset(2.0, 12.6),
+    Offset(7.6, 23.0),
+    Offset(13.2, 23.0),
+    Offset(18.8, 23.0),
+    Offset(24.4, 23.0),
+    Offset(30.0, 3.0),
+    Offset(35.6, 3.2),
+    Offset(41.2, 23.0),
+    Offset(46.8, 23.0),
+    Offset(52.4, 9.0),
+    Offset(58.0, 4.5),
+  ];
+
+  static const _topProducts = <(String, String, double, String, bool)>[
+    ('PP Inject 12 oz', 'Margin 21,4%', 1.000, '12,4 jt', false),
+    ('PP Inject 16 oz', 'Margin 19,8%', 0.579, '7,2 jt', false),
+    ('Paper Bowl 500ml', 'Margin 23,1%', 0.474, '5,9 jt', false),
+    ('PP Inject 12 oz Oval', 'Margin 18,2%', 0.316, '3,9 jt', false),
+    ('PET 12 oz Datar', 'Margin 14,5%', 0.263, '3,3 jt', true),
+  ];
+
+  static const _cashWeeks = <(String, double, double, String, String, String, bool)>[
+    ('21 Okt', 5.15, 1.40, '5,2 jt', '1,4 jt', '+3,7 jt', true),
+    ('28 Okt', 2.80, 2.90, '2,8 jt', '2,9 jt', '−125 rb', false),
+    ('4 Nov', 1.50, 2.20, '1,5 jt', '2,2 jt', '−700 rb', false),
+    ('11 Nov', 3.60, 0.90, '3,6 jt', '900 rb', '+2,7 jt', true),
   ];
 
   @override
@@ -38,51 +105,66 @@ class _DashboardScreenState extends State<DashboardScreen> {
       animation: app,
       builder: (context, _) {
         final now = DateTime.now();
-        final stats = _rangeStats[_range] ?? _rangeStats['Bulan ini']!;
-        final usedHours = app.workDays.isEmpty ? 6.5 : app.workDays.first.usedHours;
-        final capHours = app.workDays.isEmpty ? 10.0 : app.workDays.first.capacityHours;
-        final remHours = (capHours - usedHours).clamp(0.0, 24.0);
-        final activeProd = app.productionTasks.where((t) => t.status == ProdTaskStatus.inProgress).firstOrNull;
-        final approvalNeeded = app.invoices.where((i) => i.needsOwnerApproval).length + 1;
+        final scale = switch (_range) {
+          '7 hari' => 0.32,
+          '30 hari' => 1.28,
+          '3 bulan' => 3.45,
+          _ => 1.0,
+        };
+        final omset = (32665000 * scale).round();
+        final invCount = (23 * scale).round();
+        final watch = app.stock.firstWhere((s) => s.stock > 0 && s.stock < 1000, orElse: () => app.stock.first);
 
         final tasks = <_Task>[
-          _Task(
-            Icons.local_shipping_rounded,
-            'Belum dikirim',
-            '2 pesanan > 7 hari',
-            'Cek SJ',
-            GK.redGradient,
-            GK.brand,
-            () => widget.onOpenTab(1),
-          ),
-          _Task(
-            Icons.receipt_rounded,
-            'Hutang jatuh tempo',
-            'CV Plastik Jaya',
-            'Rp 1,9 jt',
-            GK.amberGradient,
-            GK.amberMid,
-            () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashflowScreen(initialTab: 1))),
-          ),
-          _Task(
-            Icons.inventory_rounded,
-            'Stok minimal',
-            '3 barang perlu PO',
-            'Buat PO',
-            GK.greenGradient,
-            GK.success,
-            () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RestockScreen())),
-          ),
-          _Task(
-            Icons.hourglass_top_rounded,
-            'Menunggu DP',
-            'Kedai Teh Senja',
-            'Rp 960 rb',
-            GK.inkGradient,
-            GK.ink,
-            () => widget.onOpenTab(1),
-          ),
+          for (final p in app.pos.where((p) => p.stage == PoStage.sent))
+            _Task(
+              Icons.inventory_rounded,
+              'Terima barang',
+              p.vendor.name,
+              rpRingkas(p.orderTotal),
+              GK.redGradient,
+              GK.brand,
+              () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TerimaBarangScreen(po: p))),
+            ),
+          for (final p in app.pos.where((p) => p.stage == PoStage.received))
+            _Task(
+              Icons.receipt_rounded,
+              'Isi faktur',
+              p.vendor.name,
+              rpRingkas(p.receivedTotal),
+              GK.amberGradient,
+              GK.amberMid,
+              () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LengkapiFakturScreen(po: p))),
+            ),
+          for (final p in app.pos.where((p) => p.stage == PoStage.draft))
+            _Task(
+              Icons.send_rounded,
+              'Kirim PO',
+              p.vendor.name,
+              rpRingkas(p.orderTotal),
+              GK.greenGradient,
+              GK.success,
+              () {
+                p.stage = PoStage.sent;
+                app.touch();
+                toast(context, '${p.code} terkirim ke ${p.vendor.name}');
+              },
+            ),
+          if (app.invoices.any((i) => i.needsOwnerApproval))
+            _Task(
+              Icons.verified_user_rounded,
+              'Perlu ACC',
+              '${app.invoices.where((i) => i.needsOwnerApproval).length} diskon khusus',
+              'Rp 1,8 jt',
+              GK.redGradient,
+              GK.brand,
+              () => showPersetujuanSheet(context),
+            ),
         ];
+
+        final sched = app.workDays.first;
+        final usedHours = sched.usedHours;
+        final ratioProd = (usedHours / sched.capacityHours).clamp(0.0, 1.0);
 
         return SoftPage(
           title: 'Dashboard',
@@ -90,18 +172,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           bottomInset: 130,
           actions: [
             IconButton(
-              tooltip: 'Persetujuan Owner, $approvalNeeded menunggu',
-              onPressed: () => showPersetujuanSheet(context),
-              icon: Badge(
-                isLabelVisible: approvalNeeded > 0,
-                label: Text('$approvalNeeded'),
-                backgroundColor: GK.brand,
-                child: const Icon(Icons.verified_user_outlined),
-              ),
-            ),
-            IconButton(
               tooltip: 'Notifikasi, ${tasks.length} tugas',
-              onPressed: () => toast(context, '${tasks.length} tugas perlu tindakan hari ini'),
+              onPressed: () => showPersetujuanSheet(context),
               icon: Badge(
                 isLabelVisible: tasks.isNotEmpty,
                 label: Text('${tasks.length}'),
@@ -111,84 +183,112 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
           children: [
+            // 1. Chip rentang waktu + info data contoh
             Entrance(
               index: 0,
-              child: ChipToggle<String>(
-                value: _range,
-                onChanged: (v) => setState(() => _range = v),
-                items: const [
-                  ('7 hari', '7 hari'),
-                  ('30 hari', '30 hari'),
-                  ('Bulan ini', 'Bulan ini'),
-                  ('3 bulan', '3 bulan'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ChipToggle<String>(
+                    value: _range,
+                    onChanged: (v) => setState(() => _range = v),
+                    items: _ranges,
+                  ),
+                  const SizedBox(height: 8),
+                  const Row(
+                    children: [
+                      Icon(Icons.science_outlined, size: 14, color: GK.muted),
+                      SizedBox(width: 4),
+                      Text(
+                        'Data contoh · semua kartu ikut rentang ini',
+                        style: TextStyle(fontSize: 12, color: GK.muted),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 14),
 
-            // ── Kartu Hero Omset ──
+            // 2. Hero Card Penjualan (persis GudangKu Pine Ledger.html)
             Entrance(
               index: 1,
               child: Panel(
-                leaf: 68,
                 gradient: GK.redGradient,
+                leaf: 68,
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
                 onTap: () => widget.onOpenTab(1),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Omset · $_range', style: const TextStyle(color: GK.onBrand, fontWeight: FontWeight.w600, fontSize: 14)),
+                    Text(
+                      'Penjualan · $_range',
+                      style: const TextStyle(color: GK.onBrand, fontWeight: FontWeight.w600, fontSize: 14),
+                    ),
                     const SizedBox(height: 4),
                     Text(
-                      rp(stats.$1),
-                      style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1, height: 1.1),
+                      rp(omset),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 36,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1,
+                        height: 1.1,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
-                          child: Row(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(stats.$3 ? Icons.trending_up_rounded : Icons.trending_down_rounded, size: 16, color: GK.brand),
-                              const SizedBox(width: 4),
-                              Text(stats.$2, style: const TextStyle(color: GK.brand, fontWeight: FontWeight.w800, fontSize: 13)),
+                              Icon(Icons.trending_down_rounded, size: 16, color: GK.brand),
+                              SizedBox(width: 4),
+                              Text('−3,8%', style: TextStyle(color: GK.brand, fontWeight: FontWeight.w800, fontSize: 13)),
                             ],
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Text('vs periode lalu', style: TextStyle(color: GK.onBrand, fontSize: 12)),
+                        const Text('vs 21 hari sebelumnya', style: TextStyle(color: GK.onBrand, fontSize: 12)),
                       ],
                     ),
-                    Container(height: 1, color: const Color(0x33FFFFFF), margin: const EdgeInsets.only(top: 16, bottom: 12)),
+                    Container(
+                      height: 1,
+                      color: const Color(0x33FFFFFF),
+                      margin: const EdgeInsets.fromLTRB(0, 16, 0, 12),
+                    ),
                     Row(
                       children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${stats.$4}', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+                              Text('$invCount', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
                               const Text('invoice', style: TextStyle(color: GK.onBrand, fontSize: 12)),
                             ],
                           ),
                         ),
-                        Expanded(
+                        const Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(stats.$5, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-                              const Text('sudah lunas', style: TextStyle(color: GK.onBrand, fontSize: 12)),
+                              Text('Rp 1,4 jt', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+                              Text('rata-rata', style: TextStyle(color: GK.onBrand, fontSize: 12)),
                             ],
                           ),
                         ),
-                        Expanded(
+                        const Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(stats.$6, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-                              const Text('margin kotor', style: TextStyle(color: GK.onBrand, fontSize: 12)),
+                              Text('20,8%', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+                              Text('margin kotor', style: TextStyle(color: GK.onBrand, fontSize: 12)),
                             ],
                           ),
                         ),
@@ -200,7 +300,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             const SizedBox(height: 14),
 
-            // ── Grid 2x2 KPI ──
+            // 3. Grid 2x2 KPI dengan Mini Sparkline (persis GudangKu Pine Ledger.html)
             Entrance(
               index: 2,
               child: Column(
@@ -208,26 +308,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: _StatCard(
+                        child: _DashboardStatCard(
                           icon: Icons.savings_rounded,
                           iconBg: const Color(0x1F047857),
                           iconColor: GK.success,
-                          value: stats.$7,
+                          sparkPoints: _sparkProfit,
+                          sparkColor: GK.success,
+                          value: rpRingkas((6800000 * scale).round()),
                           label: 'Laba kotor',
-                          pill: const Pill('1,2%', icon: Icons.arrow_upward_rounded),
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashflowScreen(initialTab: 2))),
+                          deltaText: '1,2%',
+                          deltaColor: GK.brand,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => const CashflowScreen(initialTab: 2)),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: _StatCard(
-                          icon: Icons.account_balance_wallet_rounded,
+                        child: _DashboardStatCard(
+                          icon: Icons.shopping_cart_rounded,
                           iconBg: const Color(0x1F2A78D6),
                           iconColor: GK.blue,
-                          value: rpRingkas(app.cashBalance),
-                          label: 'Saldo kas',
-                          pill: const Pill.sky('Rekening Utama', icon: Icons.sync_rounded),
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashflowScreen())),
+                          sparkPoints: _sparkBuy,
+                          sparkColor: GK.blue,
+                          value: rpRingkas((19900000 * scale).round()),
+                          label: 'Pembelian',
+                          deltaText: '9,3%',
+                          deltaColor: GK.muted,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => const RestockScreen()),
+                          ),
                         ),
                       ),
                     ],
@@ -236,26 +346,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: _StatCard(
+                        child: _DashboardStatCard(
                           icon: Icons.call_received_rounded,
                           iconBg: const Color(0x1FB45309),
                           iconColor: GK.amberMid,
-                          value: 'Rp 6,2 jt',
+                          value: 'Rp 5,2 jt',
                           label: 'Piutang customer',
-                          pill: const Pill.amber('3 belum lunas', icon: Icons.schedule_rounded),
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashflowScreen(initialTab: 1))),
+                          badge: const Pill.amber('1 belum lunas', icon: Icons.schedule_rounded),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => const CashflowScreen(initialTab: 1)),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: _StatCard(
+                        child: _DashboardStatCard(
                           icon: Icons.call_made_rounded,
                           iconBg: const Color(0x1FB61722),
                           iconColor: GK.brand,
-                          value: 'Rp 3,5 jt',
-                          label: 'Hutang supplier',
-                          pill: const Pill.brand('1 lewat tempo', icon: Icons.error_rounded),
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UtangScreen())),
+                          value: 'Rp 3,3 jt',
+                          label: 'Utang supplier',
+                          badge: const Pill.brand('1 lewat tempo', icon: Icons.error_rounded),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => const UtangScreen()),
+                          ),
                         ),
                       ),
                     ],
@@ -264,127 +378,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
 
-            // ── Produksi hari ini ──
-            Entrance(
-              index: 3,
-              child: TitleView('Produksi hari ini', action: 'Jadwal', onAction: () => widget.onOpenTab(2)),
-            ),
+            // 4. Tren Penjualan: Penjualan Harian (Line + Area chart) & Penjualan vs Pembelian (Grouped Bar chart)
+            const Entrance(index: 3, child: TitleView('Tren penjualan')),
             Entrance(
               index: 4,
               child: Panel(
                 leaf: 48,
-                padding: EdgeInsets.zero,
-                onTap: () => widget.onOpenTab(2),
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-                      child: Row(
-                        children: [
-                          ArcRing(
-                            value: capHours <= 0 ? 0 : usedHours / capHours,
-                            size: 104,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  usedHours.toStringAsFixed(1).replaceAll('.0', '').replaceAll('.', ','),
-                                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                                ),
-                                Text(
-                                  'dari ${capHours.round()} jam',
-                                  style: const TextStyle(fontSize: 12, color: GK.muted),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AccentStat(
-                                  label: 'Sisa kapasitas',
-                                  value: '${remHours.toStringAsFixed(1).replaceAll('.0', '').replaceAll('.', ',')} jam',
-                                  color: GK.success,
-                                ),
-                                const SizedBox(height: 10),
-                                AccentStat(
-                                  label: 'Sedang dikerjakan',
-                                  value: activeProd?.productLabel ?? 'PP Inject 14oz · 5.000',
-                                  color: GK.brand,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: SoftDivider()),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 18),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          MiniMeter(label: '${app.productionTasks.length}', value: 0.60, caption: 'tugas hari ini', color: GK.brand),
-                          const MiniMeter(label: '1', value: 0.25, caption: 'telat', color: GK.amberMid),
-                          const MiniMeter(label: '2 jam', value: 0.20, caption: 'lembur Sabtu', color: GK.success),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // ── Perlu tindakan ──
-            Entrance(
-              index: 5,
-              child: TitleView('Perlu tindakan', action: '${tasks.length} tugas', onAction: () => widget.onOpenTab(1)),
-            ),
-            Entrance(
-              index: 6,
-              child: SizedBox(
-                height: 212,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  clipBehavior: Clip.none,
-                  itemCount: tasks.length,
-                  itemBuilder: (context, i) => _TaskCard(task: tasks[i]),
-                ),
-              ),
-            ),
-
-            // ── Tren penjualan ──
-            const Entrance(index: 7, child: TitleView('Tren penjualan')),
-            Entrance(
-              index: 8,
-              child: Panel(
-                leaf: 48,
                 padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
+                        const Expanded(
                           child: Padding(
-                            padding: const EdgeInsets.only(top: 6),
+                            padding: EdgeInsets.only(top: 6),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Penjualan harian', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                                Text(
-                                  _selectedDayIndex == null
-                                      ? 'Ketuk grafik untuk lihat per hari'
-                                      : '${_selectedDayIndex! + 1} Okt 2026 · Rp ${(_dailySalesJt[_selectedDayIndex!] * 1000000).round() ~/ 1000}.000',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: _selectedDayIndex == null ? GK.muted : GK.brand,
-                                    fontWeight: _selectedDayIndex == null ? FontWeight.w500 : FontWeight.w700,
-                                  ),
-                                ),
+                                Text('Penjualan harian', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                Text('Ketuk atau geser grafik untuk lihat per hari',
+                                    style: TextStyle(fontSize: 12, color: GK.muted)),
                               ],
                             ),
                           ),
@@ -392,37 +407,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         TextButton.icon(
                           onPressed: () => setState(() => _showSalesTable = !_showSalesTable),
                           icon: Icon(_showSalesTable ? Icons.show_chart_rounded : Icons.table_rows_rounded, size: 18),
-                          label: Text(_showSalesTable ? 'Grafik' : 'Tabel', style: const TextStyle(fontSize: 14)),
+                          label: Text(_showSalesTable ? 'Grafik' : 'Tabel'),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
                     if (_showSalesTable)
                       Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Column(
-                          children: [
-                            for (final i in [20, 19, 18, 17, 16, 15, 13, 11])
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 5),
-                                child: Row(
-                                  children: [
-                                    Text('${i + 1} Okt 2026', style: const TextStyle(fontSize: 13, color: GK.muted)),
-                                    const Spacer(),
-                                    Text(rp((_dailySalesJt[i] * 1000000).round()),
-                                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                                  ],
-                                ),
-                              ),
+                        padding: const EdgeInsets.only(top: 8, right: 8),
+                        child: _PineTable(
+                          headers: const ['Periode', 'Penjualan'],
+                          rows: const [
+                            ['Mg 1', 'Rp 11.235.000'],
+                            ['Mg 2', 'Rp 12.290.000'],
+                            ['Mg 3', 'Rp 9.140.000'],
                           ],
                         ),
                       )
                     else
                       Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: _DailySalesChart(
-                          values: _dailySalesJt,
-                          selectedIndex: _selectedDayIndex ?? (_dailySalesJt.length - 1),
+                        padding: const EdgeInsets.only(top: 12, right: 8),
+                        child: _DailyLineChart(
+                          values: _dailyOctSales,
+                          selectedIndex: _selectedDayIndex,
                           onSelect: (idx) => setState(() => _selectedDayIndex = idx),
                         ),
                       ),
@@ -430,117 +436,366 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
             ),
-
-            // ── Produk terlaris ──
-            TitleView(
-              'Produk terlaris',
-              action: 'Bulan ini',
-              onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StokScreen())),
-            ),
-            Panel(
-              leaf: 48,
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              child: const Column(
-                children: [
-                  _TopProductRow(name: 'PP Inject 12 oz', marginText: 'Margin 21,4%', ratio: 1.0, valueText: '12,4 jt'),
-                  _TopProductRow(name: 'PP Inject 16 oz', marginText: 'Margin 19,8%', ratio: 0.58, valueText: '7,2 jt'),
-                  _TopProductRow(name: 'Paper Bowl 500ml', marginText: 'Margin 23,1%', ratio: 0.47, valueText: '5,9 jt'),
-                  _TopProductRow(
-                    name: 'PET 12 oz Datar',
-                    marginText: 'Margin 14,5%',
-                    ratio: 0.26,
-                    valueText: '3,3 jt',
-                    warn: true,
-                  ),
-                ],
+            const SizedBox(height: 14),
+            Entrance(
+              index: 5,
+              child: Panel(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(top: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Penjualan vs pembelian', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                Text('Rupiah, per minggu', style: TextStyle(fontSize: 12, color: GK.muted)),
+                              ],
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => setState(() => _showSalesVsBuyTable = !_showSalesVsBuyTable),
+                          icon: Icon(_showSalesVsBuyTable ? Icons.show_chart_rounded : Icons.table_rows_rounded, size: 18),
+                          label: Text(_showSalesVsBuyTable ? 'Grafik' : 'Tabel'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Row(
+                      children: [
+                        _LegendSwatch(color: GK.brand, label: 'Penjualan'),
+                        SizedBox(width: 14),
+                        _LegendSwatch(color: GK.blue, label: 'Pembelian'),
+                      ],
+                    ),
+                    if (_showSalesVsBuyTable)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, right: 8),
+                        child: _PineTable(
+                          headers: const ['Periode', 'Jual', 'Beli'],
+                          rows: [
+                            for (final w in _weeklySalesVsBuy) [w.$1, w.$4, w.$5],
+                          ],
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12, right: 8),
+                        child: _SalesVsPurchaseBarChart(
+                          groups: _weeklySalesVsBuy,
+                          selectedIndex: _selectedWeekGroup,
+                          onSelect: (idx) => setState(() => _selectedWeekGroup = _selectedWeekGroup == idx ? null : idx),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
 
-            // ── Arus kas 4 minggu ke depan ──
-            TitleView(
-              'Arus kas 4 minggu ke depan',
-              action: 'Cashflow',
-              onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashflowScreen())),
+            // 5. Produk terlaris
+            Entrance(
+              index: 6,
+              child: TitleView(
+                'Produk terlaris',
+                action: 'Bulan ini',
+                onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StokScreen())),
+              ),
             ),
-            Panel(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text('Piutang masuk vs hutang keluar', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                  ),
-                  const Text('Dari jatuh tempo · angka bawah = selisih', style: TextStyle(fontSize: 12, color: GK.muted)),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      _LegendDot(color: GK.blue, label: 'Piutang masuk'),
-                      const SizedBox(width: 14),
-                      _LegendDot(color: GK.brand, label: 'Hutang keluar'),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  const Padding(
-                    padding: EdgeInsets.only(right: 8),
-                    child: _CashForecastChart(),
-                  ),
-                ],
+            Entrance(
+              index: 7,
+              child: Panel(
+                leaf: 48,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                child: Column(
+                  children: [
+                    for (final p in _topProducts)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(p.$1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                                ),
+                                p.$5
+                                    ? Pill.amber(p.$2, icon: Icons.warning_amber_rounded)
+                                    : Pill(p.$2),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            LayoutBuilder(
+                              builder: (context, c) {
+                                final maxBarW = (c.maxWidth - 56).clamp(20.0, c.maxWidth);
+                                return Row(
+                                  children: [
+                                    Container(
+                                      width: (maxBarW * p.$3).clamp(4.0, maxBarW),
+                                      height: 12,
+                                      decoration: const BoxDecoration(
+                                        color: GK.brand,
+                                        borderRadius: BorderRadius.horizontal(right: Radius.circular(4)),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(p.$4, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
 
-            // ── Kesehatan stok ──
-            TitleView(
-              'Kesehatan stok',
-              action: '42 SKU',
-              onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StokScreen())),
+            // 6. Arus kas 4 minggu ke depan
+            const Entrance(index: 8, child: TitleView('Arus kas 4 minggu ke depan')),
+            Entrance(
+              index: 8,
+              child: Panel(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(top: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Piutang masuk vs utang keluar',
+                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                Text('Dari jatuh tempo invoice & faktur · angka bawah = selisih',
+                                    style: TextStyle(fontSize: 12, color: GK.muted)),
+                              ],
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => setState(() => _showCashTable = !_showCashTable),
+                          icon: Icon(_showCashTable ? Icons.show_chart_rounded : Icons.table_rows_rounded, size: 18),
+                          label: Text(_showCashTable ? 'Grafik' : 'Tabel'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Row(
+                      children: [
+                        _LegendSwatch(color: GK.blue, label: 'Piutang masuk'),
+                        SizedBox(width: 14),
+                        _LegendSwatch(color: GK.brand, label: 'Utang keluar'),
+                      ],
+                    ),
+                    if (_showCashTable)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, right: 8),
+                        child: _PineTable(
+                          headers: const ['Minggu', 'Masuk', 'Keluar', 'Selisih'],
+                          rows: [
+                            for (final w in _cashWeeks) [w.$1, w.$4, w.$5, w.$6],
+                          ],
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12, right: 8),
+                        child: _CashForecastDivergingChart(weeks: _cashWeeks),
+                      ),
+                  ],
+                ),
+              ),
             ),
-            Panel(
-              child: Column(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: SizedBox(
-                      height: 14,
-                      child: Row(
-                        children: [
-                          Expanded(flex: 36, child: Container(color: GK.success)),
-                          const SizedBox(width: 2),
-                          Expanded(flex: 4, child: Container(color: GK.amberMid)),
-                          const SizedBox(width: 2),
-                          Expanded(flex: 2, child: Container(color: GK.brandDeep)),
-                        ],
+
+            // 7. Kesehatan stok (5 SKU) + WaveGlass
+            Entrance(
+              index: 8,
+              child: TitleView(
+                'Kesehatan stok',
+                action: '${app.stock.length} SKU',
+                onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StokScreen())),
+              ),
+            ),
+            Entrance(
+              index: 8,
+              child: Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: SizedBox(
+                        height: 14,
+                        child: Row(
+                          children: [
+                            Expanded(flex: 3, child: Container(color: GK.success)),
+                            const SizedBox(width: 2),
+                            Expanded(flex: 1, child: Container(color: GK.amberMid)),
+                            const SizedBox(width: 2),
+                            Expanded(flex: 1, child: Container(color: GK.brandDeep)),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Row(
-                    children: [
-                      _StockHealthCount(icon: Icons.check_circle_rounded, color: GK.success, count: '36', label: 'aman'),
-                      SizedBox(width: 16),
-                      _StockHealthCount(icon: Icons.warning_rounded, color: GK.amberMid, count: '4', label: 'menipis'),
-                      SizedBox(width: 16),
-                      _StockHealthCount(icon: Icons.error_rounded, color: GK.brandDeep, count: '2', label: 'habis'),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  const SoftDivider(),
-                  const SizedBox(height: 8),
-                  _LowStockActionRow(
-                    icon: Icons.error_rounded,
-                    color: GK.brandDeep,
-                    name: 'PET 12 oz Datar',
-                    sub: 'Habis · min 1.000',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BuatPoScreen())),
-                  ),
-                  _LowStockActionRow(
-                    icon: Icons.warning_rounded,
-                    color: GK.amberMid,
-                    name: 'PP Inject 12 oz Oval',
-                    sub: 'Sisa 900 · min 2.000',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BuatPoScreen())),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    const Wrap(
+                      spacing: 16,
+                      runSpacing: 8,
+                      children: [
+                        _StockStatDot(icon: Icons.check_circle_rounded, color: GK.success, count: '3', label: 'aman'),
+                        _StockStatDot(icon: Icons.warning_rounded, color: GK.amberMid, count: '1', label: 'menipis'),
+                        _StockStatDot(icon: Icons.error_rounded, color: GK.brandDeep, count: '1', label: 'habis'),
+                      ],
+                    ),
+                    const Padding(padding: EdgeInsets.only(top: 12, bottom: 4), child: SoftDivider()),
+                    Row(
+                      children: [
+                        const Icon(Icons.error_rounded, size: 18, color: GK.brandDeep),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('PET 12 oz Datar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                              Text('Habis', style: TextStyle(fontSize: 12, color: GK.muted)),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => const BuatPoScreen()),
+                          ),
+                          child: const Text('Buat PO'),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        const Icon(Icons.warning_rounded, size: 18, color: GK.amberMid),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(watch.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                              Text('Sisa ${angka(watch.stock)} pcs', style: const TextStyle(fontSize: 12, color: GK.muted)),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => const BuatPoScreen()),
+                          ),
+                          child: const Text('Buat PO'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // 8. Perlu tindakan (kartu tugas gradien dengan halo + ikon bulat melayang)
+            Entrance(
+              index: 8,
+              child: TitleView(
+                'Perlu tindakan',
+                action: '${tasks.length} tugas',
+                onAction: () => showPersetujuanSheet(context),
+              ),
+            ),
+            Entrance(
+              index: 8,
+              child: SizedBox(
+                height: 212,
+                child: tasks.isEmpty
+                    ? const Center(child: Text('Semua beres untuk hari ini.', style: TextStyle(color: GK.muted)))
+                    : ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        clipBehavior: Clip.none,
+                        itemCount: tasks.length,
+                        itemBuilder: (context, i) => _TaskCard(task: tasks[i]),
+                      ),
+              ),
+            ),
+
+            // 9. Kapasitas Produksi Hari Ini (Main.dc.html)
+            Entrance(
+              index: 8,
+              child: TitleView(
+                'Produksi hari ini',
+                action: 'Antrian',
+                onAction: () => widget.onOpenTab(2),
+              ),
+            ),
+            Entrance(
+              index: 8,
+              child: Panel(
+                leaf: 68,
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                onTap: () => widget.onOpenTab(2),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              AccentStat(
+                                label: 'Jam terpakai',
+                                value: '${usedHours.toStringAsFixed(1)} / ${sched.capacityHours.toStringAsFixed(1)} jam',
+                                note: 'Sisa ${(sched.capacityHours - usedHours).clamp(0, 24).toStringAsFixed(1)} jam kapasitas',
+                                icon: Icons.precision_manufacturing_rounded,
+                              ),
+                              const SizedBox(height: 14),
+                              AccentStat(
+                                label: 'Antrian sablon',
+                                value: '${app.productionTasks.length} SPK aktif',
+                                note: 'Iqbal · Rp 35/pcs',
+                                color: GK.amberMid,
+                                icon: Icons.format_paint_rounded,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        ArcRing(
+                          value: ratioProd,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('${(ratioProd * 100).round()}%',
+                                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: GK.brand)),
+                              const Text('kapasitas',
+                                  style: TextStyle(fontSize: 11, color: GK.muted, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: SoftDivider()),
+                    const Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        MiniMeter(label: '1,5 jam', value: 0.35, caption: 'Buat screen', color: GK.sky),
+                        MiniMeter(label: '5,0 jam', value: 0.72, caption: 'Cetak cup'),
+                        MiniMeter(label: '14.200', value: 0.85, caption: 'Target pcs', color: GK.success),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -550,21 +805,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
+class _DashboardStatCard extends StatelessWidget {
+  const _DashboardStatCard({
     required this.icon,
     required this.iconBg,
     required this.iconColor,
     required this.value,
     required this.label,
-    required this.pill,
+    this.sparkPoints,
+    this.sparkColor,
+    this.deltaText,
+    this.deltaColor,
+    this.badge,
     this.onTap,
   });
 
   final IconData icon;
   final Color iconBg, iconColor;
+  final List<Offset>? sparkPoints;
+  final Color? sparkColor;
   final String value, label;
-  final Widget pill;
+  final String? deltaText;
+  final Color? deltaColor;
+  final Widget? badge;
   final VoidCallback? onTap;
 
   @override
@@ -575,79 +838,87 @@ class _StatCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 36,
+          SizedBox(
             height: 36,
-            decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, size: 20, color: iconColor),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(12)),
+                  child: Icon(icon, color: iconColor, size: 20),
+                ),
+                if (sparkPoints != null && sparkColor != null)
+                  SizedBox(
+                    width: 60,
+                    height: 26,
+                    child: CustomPaint(
+                      painter: _MiniSparkPainter(points: sparkPoints!, dotColor: sparkColor!),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           Text(label, style: const TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          pill,
+          if (deltaText != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.arrow_downward_rounded, size: 14, color: deltaColor ?? GK.brand),
+                const SizedBox(width: 2),
+                Text(
+                  deltaText!,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: deltaColor ?? GK.brand),
+                ),
+              ],
+            ),
+          ],
+          if (badge != null) ...[
+            const SizedBox(height: 8),
+            badge!,
+          ],
         ],
       ),
     );
   }
 }
 
-class _TopProductRow extends StatelessWidget {
-  const _TopProductRow({
-    required this.name,
-    required this.marginText,
-    required this.ratio,
-    required this.valueText,
-    this.warn = false,
-  });
-
-  final String name, marginText, valueText;
-  final double ratio;
-  final bool warn;
+class _MiniSparkPainter extends CustomPainter {
+  const _MiniSparkPainter({required this.points, required this.dotColor});
+  final List<Offset> points;
+  final Color dotColor;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-              warn
-                  ? Pill.amber(marginText, icon: Icons.warning_amber_rounded)
-                  : Pill(marginText),
-            ],
-          ),
-          const SizedBox(height: 6),
-          LayoutBuilder(
-            builder: (context, c) {
-              final maxBarW = (c.maxWidth - 64).clamp(40.0, 400.0);
-              return Row(
-                children: [
-                  Container(
-                    width: maxBarW * ratio,
-                    height: 12,
-                    decoration: const BoxDecoration(
-                      color: GK.brand,
-                      borderRadius: BorderRadius.horizontal(right: Radius.circular(4)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(valueText, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 1; i < points.length; i++) {
+      path.lineTo(points[i].dx, points[i].dy);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = const Color(0xFFC9C5BD)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
     );
+    final last = points.last;
+    canvas.drawCircle(last, 4.5, Paint()..color = Colors.white);
+    canvas.drawCircle(last, 3.5, Paint()..color = dotColor);
   }
+
+  @override
+  bool shouldRepaint(covariant _MiniSparkPainter oldDelegate) => false;
 }
 
-class _LegendDot extends StatelessWidget {
-  const _LegendDot({required this.color, required this.label});
+class _LegendSwatch extends StatelessWidget {
+  const _LegendSwatch({required this.color, required this.label});
   final Color color;
   final String label;
 
@@ -656,7 +927,11 @@ class _LegendDot extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+        ),
         const SizedBox(width: 6),
         Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       ],
@@ -664,8 +939,8 @@ class _LegendDot extends StatelessWidget {
   }
 }
 
-class _StockHealthCount extends StatelessWidget {
-  const _StockHealthCount({required this.icon, required this.color, required this.count, required this.label});
+class _StockStatDot extends StatelessWidget {
+  const _StockStatDot({required this.icon, required this.color, required this.count, required this.label});
   final IconData icon;
   final Color color;
   final String count, label;
@@ -677,144 +952,206 @@ class _StockHealthCount extends StatelessWidget {
       children: [
         Icon(icon, size: 16, color: color),
         const SizedBox(width: 4),
-        Text(count, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+        Text(count, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
         const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 13, color: GK.muted)),
+        Text(label, style: const TextStyle(color: GK.muted, fontSize: 13)),
       ],
     );
   }
 }
 
-class _LowStockActionRow extends StatelessWidget {
-  const _LowStockActionRow({
-    required this.icon,
-    required this.color,
-    required this.name,
-    required this.sub,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String name, sub;
-  final VoidCallback onTap;
+class _PineTable extends StatelessWidget {
+  const _PineTable({required this.headers, required this.rows});
+  final List<String> headers;
+  final List<List<String>> rows;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
       children: [
-        Icon(icon, size: 18, color: color),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
             children: [
-              Text(name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-              Text(sub, style: const TextStyle(fontSize: 12, color: GK.muted)),
+              for (var i = 0; i < headers.length; i++)
+                Expanded(
+                  child: Text(
+                    headers[i],
+                    textAlign: i == 0 ? TextAlign.left : TextAlign.right,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: GK.muted),
+                  ),
+                ),
             ],
           ),
         ),
-        TextButton(onPressed: onTap, child: const Text('Buat PO')),
+        for (final r in rows)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: Color(0xFFEDEAE4))),
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < r.length; i++)
+                  Expanded(
+                    child: Text(
+                      r[i],
+                      textAlign: i == 0 ? TextAlign.left : TextAlign.right,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: i == 0 ? FontWeight.w600 : FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }
 }
 
-/// Grafik garis + area penjualan harian (1 - 21 Okt) persis Main.dc.html.
-class _DailySalesChart extends StatelessWidget {
-  const _DailySalesChart({required this.values, required this.selectedIndex, required this.onSelect});
-  final List<double> values;
-  final int selectedIndex;
-  final ValueChanged<int> onSelect;
+class _DailyLineChart extends StatelessWidget {
+  const _DailyLineChart({required this.values, required this.selectedIndex, required this.onSelect});
+  final List<int> values;
+  final int? selectedIndex;
+  final ValueChanged<int?> onSelect;
+
+  void _pick(Offset localPos, double width) {
+    const left = 40.0;
+    final chartW = width - left - 6;
+    if (chartW <= 0) return;
+    final raw = ((localPos.dx - left) / chartW * (values.length - 1)).round();
+    final idx = raw.clamp(0, values.length - 1);
+    onSelect(idx);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 310 / 180,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          void handleTap(Offset pos) {
-            const leftPad = 40.0;
-            final chartW = c.maxWidth - leftPad - 6;
-            if (chartW <= 0) return;
-            final rel = ((pos.dx - leftPad) / chartW).clamp(0.0, 1.0);
-            final idx = (rel * (values.length - 1)).round();
-            onSelect(idx);
-          }
-
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => handleTap(d.localPosition),
-            onHorizontalDragUpdate: (d) => handleTap(d.localPosition),
-            child: CustomPaint(
-              size: Size(c.maxWidth, c.maxHeight),
-              painter: _DailySalesPainter(values: values, selectedIndex: selectedIndex),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        const h = 180.0;
+        final idx = selectedIndex;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (d) => _pick(d.localPosition, w),
+          onHorizontalDragUpdate: (d) => _pick(d.localPosition, w),
+          child: SizedBox(
+            width: w,
+            height: h,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CustomPaint(
+                  size: Size(w, h),
+                  painter: _DailyLinePainter(values: values, selectedIndex: idx),
+                ),
+                if (idx != null)
+                  Positioned(
+                    top: -4,
+                    left: ((40.0 + idx / (values.length - 1) * (w - 46.0)) - 70.0).clamp(0.0, w - 150.0),
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+                        decoration: BoxDecoration(
+                          color: GK.ink,
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: const [BoxShadow(color: Color(0x332C2C2A), offset: Offset(0, 4), blurRadius: 10)],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('${idx + 1} Okt 2026', style: const TextStyle(color: Color(0xFFD3D1CC), fontSize: 11)),
+                            const SizedBox(height: 4),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(width: 10, height: 2.5, color: const Color(0xFFFF8A8F)),
+                                const SizedBox(width: 6),
+                                Text(rp(values[idx]),
+                                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+                                const SizedBox(width: 6),
+                                const Text('Penjualan', style: TextStyle(color: Color(0xFFD3D1CC), fontSize: 11)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
 
-class _DailySalesPainter extends CustomPainter {
-  _DailySalesPainter({required this.values, required this.selectedIndex});
-  final List<double> values;
-  final int selectedIndex;
-
-  void _drawText(Canvas canvas, String text, Offset offset,
-      {TextAlign align = TextAlign.left, FontWeight weight = FontWeight.w600, Color color = GK.muted}) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 11, fontWeight: weight, color: color),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final dx = switch (align) {
-      TextAlign.right => offset.dx - tp.width,
-      TextAlign.center => offset.dx - tp.width / 2,
-      _ => offset.dx,
-    };
-    tp.paint(canvas, Offset(dx, offset.dy - tp.height / 2));
-  }
+class _DailyLinePainter extends CustomPainter {
+  const _DailyLinePainter({required this.values, required this.selectedIndex});
+  final List<int> values;
+  final int? selectedIndex;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final sx = size.width / 310.0;
-    final sy = size.height / 180.0;
+    const left = 40.0;
+    const top = 8.0;
+    const chartH = 150.0;
+    const maxY = 5000000.0;
+    final chartW = size.width - left - 6.0;
 
     final gridPaint = Paint()
       ..color = const Color(0xFFEDEAE4)
       ..strokeWidth = 1;
 
-    for (final (y, label) in [(158.0, '0'), (83.0, '2,5 jt'), (8.0, '5 jt')]) {
-      canvas.drawLine(Offset(40 * sx, y * sy), Offset(310 * sx, y * sy), gridPaint);
-      _drawText(canvas, label, Offset(32 * sx, y * sy), align: TextAlign.right);
+    // 3 garis grid horizontal: 0, 2,5 jt, 5 jt
+    for (final (yVal, label) in [(0.0, '0'), (2500000.0, '2,5 jt'), (5000000.0, '5 jt')]) {
+      final y = top + (1 - yVal / maxY) * chartH;
+      canvas.drawLine(Offset(left, y), Offset(size.width, y), gridPaint);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(left - 8 - tp.width, y - tp.height / 2));
     }
 
-    _drawText(canvas, '1 Okt', Offset(40 * sx, 171 * sy));
-    _drawText(canvas, '11 Okt', Offset(172 * sx, 171 * sy), align: TextAlign.center);
-    _drawText(canvas, '21 Okt', Offset(304 * sx, 171 * sy), align: TextAlign.right);
-
-    if (values.isEmpty) return;
-
-    final pts = <Offset>[];
-    for (var i = 0; i < values.length; i++) {
-      final x = (40 + i * (264 / (values.length - 1))) * sx;
-      final y = (158 - (values[i] / 5.0) * 150) * sy;
-      pts.add(Offset(x, y));
+    // Label X-axis: 1 Okt, 11 Okt, 21 Okt
+    for (final (i, label, align) in [(0, '1 Okt', 0.0), (10, '11 Okt', 0.5), (20, '21 Okt', 1.0)]) {
+      final x = left + (i / (values.length - 1)) * chartW;
+      final tp = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(x - tp.width * align, top + chartH + 6));
     }
 
-    final fillPath = Path()..moveTo(pts.first.dx, 158 * sy);
+    final pts = <Offset>[
+      for (var i = 0; i < values.length; i++)
+        Offset(
+          left + (i / (values.length - 1)) * chartW,
+          top + (1 - (values[i] / maxY).clamp(0.0, 1.0)) * chartH,
+        ),
+    ];
+
+    final areaPath = Path()..moveTo(pts.first.dx, top + chartH);
     for (final p in pts) {
-      fillPath.lineTo(p.dx, p.dy);
+      areaPath.lineTo(p.dx, p.dy);
     }
-    fillPath
-      ..lineTo(pts.last.dx, 158 * sy)
+    areaPath
+      ..lineTo(pts.last.dx, top + chartH)
       ..close();
 
-    canvas.drawPath(fillPath, Paint()..color = GK.brand.withValues(alpha: 0.10));
+    canvas.drawPath(areaPath, Paint()..color = GK.brand.withValues(alpha: 0.10));
 
     final linePath = Path()..moveTo(pts.first.dx, pts.first.dy);
     for (var i = 1; i < pts.length; i++) {
@@ -826,101 +1163,292 @@ class _DailySalesPainter extends CustomPainter {
         ..color = GK.brand
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
 
-    final sel = pts[selectedIndex.clamp(0, pts.length - 1)];
-    canvas.drawCircle(sel, 6, Paint()..color = Colors.white);
-    canvas.drawCircle(sel, 4, Paint()..color = GK.brand);
+    final activeIdx = selectedIndex ?? (values.length - 1);
+    final activePt = pts[activeIdx];
+    if (selectedIndex != null) {
+      canvas.drawLine(
+        Offset(activePt.dx, top),
+        Offset(activePt.dx, top + chartH),
+        Paint()
+          ..color = const Color(0x592C2C2A)
+          ..strokeWidth = 1,
+      );
+    }
+    canvas.drawCircle(activePt, 6, Paint()..color = Colors.white);
+    canvas.drawCircle(activePt, 4, Paint()..color = GK.brand);
   }
 
   @override
-  bool shouldRepaint(covariant _DailySalesPainter old) => old.selectedIndex != selectedIndex;
+  bool shouldRepaint(covariant _DailyLinePainter oldDelegate) => oldDelegate.selectedIndex != selectedIndex;
 }
 
-/// Grafik batang arus kas 4 minggu ke depan (Piutang masuk vs Hutang keluar).
-class _CashForecastChart extends StatelessWidget {
-  const _CashForecastChart();
+class _SalesVsPurchaseBarChart extends StatelessWidget {
+  const _SalesVsPurchaseBarChart({required this.groups, required this.selectedIndex, required this.onSelect});
+  final List<(String, int, int, String, String)> groups;
+  final int? selectedIndex;
+  final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 310 / 200,
-      child: CustomPaint(
-        painter: _CashForecastPainter(),
-      ),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        const h = 190.0;
+        final idx = selectedIndex;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (d) {
+            const left = 40.0;
+            final groupW = (w - left) / groups.length;
+            if (d.localPosition.dx < left) return;
+            final gIdx = ((d.localPosition.dx - left) / groupW).floor().clamp(0, groups.length - 1);
+            onSelect(gIdx);
+          },
+          child: SizedBox(
+            width: w,
+            height: h,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CustomPaint(
+                  size: Size(w, h),
+                  painter: _SalesVsPurchasePainter(groups: groups, selectedIndex: idx),
+                ),
+                if (idx != null)
+                  Positioned(
+                    top: -6,
+                    left: (40.0 + (idx + 0.5) * ((w - 40.0) / groups.length) - 80.0).clamp(0.0, w - 170.0),
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+                        decoration: BoxDecoration(
+                          color: GK.ink,
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: const [BoxShadow(color: Color(0x332C2C2A), offset: Offset(0, 4), blurRadius: 10)],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(groups[idx].$1, style: const TextStyle(color: Color(0xFFD3D1CC), fontSize: 11)),
+                            const SizedBox(height: 4),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(width: 10, height: 2.5, color: const Color(0xFFFF8A8F)),
+                                const SizedBox(width: 6),
+                                Text(rp(groups[idx].$2),
+                                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                                const SizedBox(width: 6),
+                                const Text('Penjualan', style: TextStyle(color: Color(0xFFD3D1CC), fontSize: 11)),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(width: 10, height: 2.5, color: const Color(0xFF84B8F5)),
+                                const SizedBox(width: 6),
+                                Text(rp(groups[idx].$3),
+                                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                                const SizedBox(width: 6),
+                                const Text('Pembelian', style: TextStyle(color: Color(0xFFD3D1CC), fontSize: 11)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-class _CashForecastPainter extends CustomPainter {
-  void _drawText(Canvas canvas, String text, Offset offset,
-      {TextAlign align = TextAlign.left, FontWeight weight = FontWeight.w600, Color color = GK.muted}) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 11, fontWeight: weight, color: color),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final dx = switch (align) {
-      TextAlign.right => offset.dx - tp.width,
-      TextAlign.center => offset.dx - tp.width / 2,
-      _ => offset.dx,
-    };
-    tp.paint(canvas, Offset(dx, offset.dy - tp.height / 2));
-  }
+class _SalesVsPurchasePainter extends CustomPainter {
+  const _SalesVsPurchasePainter({required this.groups, required this.selectedIndex});
+  final List<(String, int, int, String, String)> groups;
+  final int? selectedIndex;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final sx = size.width / 310.0;
-    final sy = size.height / 200.0;
+    const left = 40.0;
+    const top = 18.0;
+    const bottom = 168.0;
+    const chartH = bottom - top;
+    const maxY = 20000000.0;
 
     final gridPaint = Paint()
       ..color = const Color(0xFFEDEAE4)
       ..strokeWidth = 1;
 
-    canvas.drawLine(Offset(40 * sx, 6 * sy), Offset(310 * sx, 6 * sy), gridPaint);
-    _drawText(canvas, '10 jt', Offset(32 * sx, 8 * sy), align: TextAlign.right);
+    for (final (yVal, label) in [(0.0, '0'), (10000000.0, '10 jt'), (20000000.0, '20 jt')]) {
+      final y = top + (1 - yVal / maxY) * chartH;
+      canvas.drawLine(Offset(left, y), Offset(size.width, y), gridPaint);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(left - 8 - tp.width, y - tp.height / 2));
+    }
 
-    canvas.drawLine(Offset(40 * sx, 166 * sy), Offset(310 * sx, 166 * sy), gridPaint);
-    _drawText(canvas, '-10 jt', Offset(32 * sx, 168 * sy), align: TextAlign.right);
+    final groupW = (size.width - left) / groups.length;
+    for (var i = 0; i < groups.length; i++) {
+      final g = groups[i];
+      final dimmed = selectedIndex != null && selectedIndex != i;
+      final alpha = dimmed ? 0.35 : 1.0;
+      final centerX = left + (i + 0.5) * groupW;
 
-    canvas.drawLine(
-      Offset(40 * sx, 86 * sy),
-      Offset(310 * sx, 86 * sy),
-      Paint()
-        ..color = const Color(0xFFA5A29C)
-        ..strokeWidth = 1,
-    );
-    _drawText(canvas, '0', Offset(32 * sx, 86 * sy), align: TextAlign.right);
+      final hA = (g.$2 / maxY).clamp(0.0, 1.0) * chartH;
+      final hB = (g.$3 / maxY).clamp(0.0, 1.0) * chartH;
 
-    const weeks = [
-      (62.75, 44.8, 40.2, 10.4, 73.8, '22 Okt', '+3,7 jt'),
-      (130.25, 63.6, 21.4, 22.4, 141.2, '29 Okt', '−125 rb'),
-      (197.75, 74.0, 11.0, 16.6, 208.8, '5 Nov', '−700 rb'),
-      (265.25, 57.2, 27.8, 6.2, 276.2, '12 Nov', '+2,7 jt'),
-    ];
-
-    final inPaint = Paint()..color = GK.blue;
-    final outPaint = Paint()..color = GK.brand;
-
-    for (final (x, inY, inH, outH, cx, dateLbl, diffLbl) in weeks) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(x * sx, inY * sy, 22 * sx, inH * sy), const Radius.circular(4)),
-        inPaint,
+      final rectA = RRect.fromRectAndCorners(
+        Rect.fromLTWH(centerX - 25, bottom - hA, 24, hA),
+        topLeft: const Radius.circular(4),
+        topRight: const Radius.circular(4),
       );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(x * sx, 87 * sy, 22 * sx, outH * sy), const Radius.circular(4)),
-        outPaint,
+      final rectB = RRect.fromRectAndCorners(
+        Rect.fromLTWH(centerX + 1, bottom - hB, 24, hB),
+        topLeft: const Radius.circular(4),
+        topRight: const Radius.circular(4),
       );
-      _drawText(canvas, dateLbl, Offset(cx * sx, 178 * sy), align: TextAlign.center);
-      _drawText(canvas, diffLbl, Offset(cx * sx, 192 * sy), align: TextAlign.center, weight: FontWeight.w800, color: GK.ink);
+
+      canvas.drawRRect(rectA, Paint()..color = GK.brand.withValues(alpha: alpha));
+      canvas.drawRRect(rectB, Paint()..color = GK.blue.withValues(alpha: alpha));
+
+      if (i == 1) {
+        final topTp = TextPainter(
+          text: const TextSpan(
+            text: '12,3 jt',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GK.ink),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        topTp.paint(canvas, Offset(centerX - 13 - topTp.width / 2, bottom - hA - topTp.height - 4));
+      }
+
+      final tp = TextPainter(
+        text: TextSpan(
+          text: g.$1,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(centerX - tp.width / 2, bottom + 6));
     }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _SalesVsPurchasePainter oldDelegate) => oldDelegate.selectedIndex != selectedIndex;
+}
+
+class _CashForecastDivergingChart extends StatelessWidget {
+  const _CashForecastDivergingChart({required this.weeks});
+  final List<(String, double, double, String, String, String, bool)> weeks;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 200,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _CashForecastDivergingPainter(weeks: weeks),
+      ),
+    );
+  }
+}
+
+class _CashForecastDivergingPainter extends CustomPainter {
+  const _CashForecastDivergingPainter({required this.weeks});
+  final List<(String, double, double, String, String, String, bool)> weeks;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const left = 40.0;
+    const topY = 6.0;
+    const midY = 86.0;
+    const botY = 166.0;
+    const halfH = 80.0;
+    const maxM = 10.0;
+
+    final gridPaint = Paint()
+      ..color = const Color(0xFFEDEAE4)
+      ..strokeWidth = 1;
+
+    for (final (y, label) in [(topY, '10 jt'), (midY, '0'), (botY, '-10 jt')]) {
+      canvas.drawLine(Offset(left, y), Offset(size.width, y), gridPaint);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(left - 8 - tp.width, y - tp.height / 2));
+    }
+
+    canvas.drawLine(
+      Offset(left, midY),
+      Offset(size.width, midY),
+      Paint()
+        ..color = const Color(0xFFA5A29C)
+        ..strokeWidth = 1,
+    );
+
+    final colW = (size.width - left) / weeks.length;
+    for (var i = 0; i < weeks.length; i++) {
+      final w = weeks[i];
+      final cx = left + (i + 0.5) * colW;
+      final inH = (w.$2 / maxM).clamp(0.0, 1.0) * halfH;
+      final outH = (w.$3 / maxM).clamp(0.0, 1.0) * halfH;
+
+      final inRect = RRect.fromRectAndCorners(
+        Rect.fromLTWH(cx - 11, midY - 1 - inH, 22, inH),
+        topLeft: const Radius.circular(4),
+        topRight: const Radius.circular(4),
+      );
+      final outRect = RRect.fromRectAndCorners(
+        Rect.fromLTWH(cx - 11, midY + 1, 22, outH),
+        bottomLeft: const Radius.circular(4),
+        bottomRight: const Radius.circular(4),
+      );
+
+      canvas.drawRRect(inRect, Paint()..color = GK.blue);
+      canvas.drawRRect(outRect, Paint()..color = GK.brand);
+
+      final wkTp = TextPainter(
+        text: TextSpan(
+          text: w.$1,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      wkTp.paint(canvas, Offset(cx - wkTp.width / 2, botY + 4));
+
+      final diffTp = TextPainter(
+        text: TextSpan(
+          text: w.$6,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GK.ink),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      diffTp.paint(canvas, Offset(cx - diffTp.width / 2, botY + 18));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CashForecastDivergingPainter oldDelegate) => false;
 }
 
 class _Task {
@@ -957,10 +1485,12 @@ class _TaskCard extends StatelessWidget {
                 children: [
                   Text(task.title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
-                  Text(task.subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.3)),
+                  Text(
+                    task.subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.3),
+                  ),
                   const Spacer(),
                   Text(task.amount, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
                 ],
@@ -1000,6 +1530,28 @@ class _TaskCard extends StatelessWidget {
   }
 }
 
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.label});
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+}
+
 void showPersetujuanSheet(BuildContext context) {
   showModalBottomSheet<void>(
     context: context,
@@ -1008,7 +1560,7 @@ void showPersetujuanSheet(BuildContext context) {
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheet) {
-        final pending = app.invoices.where((i) => i.needsOwnerApproval).toList();
+        final list = app.invoices.where((i) => i.needsOwnerApproval).toList();
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -1016,11 +1568,19 @@ void showPersetujuanSheet(BuildContext context) {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Persetujuan Owner', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                const Text('Margin < 10%, order di bawah MOQ, atau produksi tanpa DP',
-                    style: TextStyle(fontSize: 13, color: GK.muted)),
+                const Text('Persetujuan Owner (ACC)', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                const Text(
+                  'Order di bawah target margin 20% atau diskon khusus memerlukan ACC Owner.',
+                  style: TextStyle(fontSize: 13, color: GK.muted),
+                ),
                 const SizedBox(height: 14),
-                for (final inv in pending)
+                if (list.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: Text('Semua pengajuan sudah di-ACC.', style: TextStyle(color: GK.muted))),
+                  ),
+                for (final inv in list)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Panel(
@@ -1030,49 +1590,48 @@ void showPersetujuanSheet(BuildContext context) {
                         children: [
                           Row(
                             children: [
-                              Monogram(inv.initials, size: 42),
-                              const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(inv.customerName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                                    Text(inv.code, style: mono(size: 12, color: GK.brandDeep)),
+                                    Text(inv.customerName,
+                                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                                    Text('${inv.code} · ${inv.approvalReason ?? '${angka(inv.qtyPcs)} pcs'}',
+                                        style: const TextStyle(fontSize: 12, color: GK.muted)),
                                   ],
                                 ),
                               ),
-                              Text(rp(inv.total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                              Pill.amber('Margin ${persen(inv.marginPct)}'),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          Pill.amber(inv.approvalReason ?? 'Perlu persetujuan Owner', icon: Icons.verified_user_outlined),
                           const SizedBox(height: 12),
                           Row(
                             children: [
                               Expanded(
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
-                                  onPressed: () {
-                                    Navigator.of(ctx).pop();
-                                    toast(context, '${inv.code} ditolak');
-                                  },
-                                  child: const Text('Tolak'),
-                                ),
+                                child: Text(rp(inv.total),
+                                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: GK.brand)),
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: FilledButton.icon(
-                                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                                  onPressed: () {
-                                    inv.needsOwnerApproval = false;
-                                    inv.stage = InvoiceStage.waitingDp;
-                                    app.touch();
-                                    setSheet(() {});
-                                    toast(context, '${inv.code} disetujui Owner (accOwner)');
-                                  },
-                                  icon: const Icon(Icons.check_rounded, size: 18),
-                                  label: const Text('Setujui'),
-                                ),
+                              OutlinedButton(
+                                style: OutlinedButton.styleFrom(minimumSize: const Size(80, 42)),
+                                onPressed: () {
+                                  inv.needsOwnerApproval = false;
+                                  app.touch();
+                                  setSheet(() {});
+                                  toast(context, '${inv.code} ditolak');
+                                },
+                                child: const Text('Tolak'),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(minimumSize: const Size(96, 42)),
+                                onPressed: () {
+                                  inv.needsOwnerApproval = false;
+                                  app.touch();
+                                  setSheet(() {});
+                                  toast(context, '${inv.code} disetujui Owner');
+                                },
+                                icon: const Icon(Icons.check_rounded, size: 18),
+                                label: const Text('ACC'),
                               ),
                             ],
                           ),
@@ -1080,46 +1639,6 @@ void showPersetujuanSheet(BuildContext context) {
                       ),
                     ),
                   ),
-                Panel(
-                  leaf: 40,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Monogram('KS', size: 42, gradient: GK.amberGradient),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Kedai Teh Senja', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                                Text('IN/IPL/10/26/0011', style: mono(size: 12, color: GK.brandDeep)),
-                              ],
-                            ),
-                          ),
-                          const Pill.amber('Tanpa DP'),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      const Text('Izin khusus mulai sablon sebelum DP masuk (Owner-only).',
-                          style: TextStyle(fontSize: 13, color: GK.muted)),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                          onPressed: () {
-                            Navigator.of(ctx).pop();
-                            toast(context, 'Produksi tanpa DP diizinkan untuk Kedai Teh Senja');
-                          },
-                          icon: const Icon(Icons.verified_user_rounded, size: 18),
-                          label: const Text('Izinkan produksi tanpa DP'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),

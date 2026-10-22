@@ -266,6 +266,7 @@ void showQuickAdd(BuildContext context) {
             ),
           );
 
+      final waiting = app.pos.where((p) => p.stage == PoStage.sent).toList();
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -275,28 +276,45 @@ void showQuickAdd(BuildContext context) {
             children: [
               const Padding(
                 padding: EdgeInsets.only(left: 4, bottom: 14),
-                child: Text('Buat baru', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                child: Text('Buat baru', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               ),
               Row(children: [
-                tile(Icons.receipt_long_rounded, 'Invoice', 'Pesanan sablon baru', GK.redGradient, GK.brand, () {
+                tile(Icons.receipt_long_rounded, 'Invoice', 'Jual ke customer', GK.redGradient, GK.brand, () {
                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BuatInvoiceScreen()));
                 }),
                 const SizedBox(width: 12),
-                tile(Icons.local_shipping_rounded, 'PO supplier', 'Restock cup & tutup', GK.greenGradient, GK.success, () {
+                tile(Icons.add_shopping_cart_rounded, 'PO', 'Beli ke supplier', GK.greenGradient, GK.success, () {
                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BuatPoScreen()));
                 }),
               ]),
               const SizedBox(height: 12),
               Row(children: [
-                tile(Icons.payments_rounded, 'Catat kas', 'Uang masuk / keluar', GK.inkGradient, GK.ink, () {
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashflowScreen()));
-                }),
+                tile(
+                  Icons.inventory_rounded,
+                  'Terima barang',
+                  waiting.isEmpty ? 'Tidak ada PO' : waiting.first.code,
+                  GK.amberGradient,
+                  GK.amberMid,
+                  () {
+                    if (waiting.isEmpty) return toast(context, 'Belum ada PO yang menunggu barang');
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TerimaBarangScreen(po: waiting.first)));
+                  },
+                ),
                 const SizedBox(width: 12),
-                tile(Icons.request_quote_rounded, 'Catat bayar', 'DP atau pelunasan', GK.amberGradient, GK.amberMid, () {
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashflowScreen(initialTab: 1)));
-                }),
+                tile(
+                  Icons.storefront_rounded,
+                  'Supplier',
+                  'Tambah vendor',
+                  GK.inkGradient,
+                  GK.ink,
+                  () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TambahSupplierScreen())),
+                ),
               ]),
               const SizedBox(height: 12),
+              rowAction(Icons.payments_rounded, 'Catat kas & pembayaran', 'Uang masuk/keluar, DP, atau pelunasan', () {
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashflowScreen()));
+              }),
+              const SizedBox(height: 10),
               rowAction(Icons.chat_outlined, 'Penawaran via WA', 'Kirim harga tanpa bikin invoice', () {
                 toast(context, 'Template penawaran WA siap dikirim ke customer');
               }),
