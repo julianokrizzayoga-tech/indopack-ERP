@@ -542,7 +542,8 @@ class StafScreen extends StatelessWidget {
     const lihat = Icon(Icons.visibility_outlined, color: GK.muted, size: 18);
     const hak = [
       ('Invoice & bayar', ya, ya, tidak),
-      ('Lihat modal & laba', ya, tidak, tidak),
+      ('Lihat margin invoice', ya, ya, tidak),
+      ('Laporan keuangan', ya, tidak, tidak),
       ('Jadwal produksi', ya, ya, lihat),
       ('Mulai / selesai tugas', ya, ya, ya),
       ('Persetujuan, kunci periode', ya, tidak, tidak),

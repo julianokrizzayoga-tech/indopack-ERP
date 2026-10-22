@@ -103,12 +103,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
                         style: tSmall,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (piutang[c.id]! > 0 || repeat(c) || c.batasKredit > 0) ...[
+                      if (piutang[c.id]! > 0 || repeat(c)) ...[
                         const SizedBox(height: 4),
                         Wrap(spacing: 6, runSpacing: 4, children: [
                           if (piutang[c.id]! > 0) Pill('Piutang ${rpRingkas(piutang[c.id]!)}', soft: Soft.amber),
                           if (repeat(c)) const Pill('Waktunya repeat', soft: Soft.sky),
-                          if (c.batasKredit > 0) Pill('Kredit ${rpRingkas(c.batasKredit)}', soft: Soft.gray),
                         ]),
                       ],
                     ]),
@@ -273,7 +272,6 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
   late final _wa = TextEditingController(text: _lama?.phone ?? widget.dariProspek?.wa);
   late final _kota = TextEditingController(text: _lama?.lokasi ?? widget.dariProspek?.lokasi);
   late final _alamat = TextEditingController(text: _lama?.alamat);
-  late final _kredit = TextEditingController(text: (_lama?.batasKredit ?? 0) > 0 ? angka(_lama!.batasKredit) : '');
   late bool _tanpaDp = _lama?.bolehTanpaDp ?? false;
   bool _busy = false;
 
@@ -304,11 +302,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
           GkCard(child: GkField(label: 'Alamat', controller: _alamat, lines: 3)),
           const SectionHeader('Pembayaran'),
           GkCard(
-            child: Column(children: [
-              SwitchRow(title: 'Boleh tanpa DP', sub: 'Pesanan langsung diproses tanpa menunggu DP', value: _tanpaDp, onChanged: (v) => setState(() => _tanpaDp = v), owner: true),
-              gap10,
-              GkField(label: 'Batas kredit', controller: _kredit, prefix: 'Rp ', keyboard: TextInputType.number, help: 'Kosongkan bila tidak ada kredit'),
-            ]),
+            child: SwitchRow(title: 'Boleh tanpa DP', sub: 'Pesanan langsung diproses tanpa menunggu DP', value: _tanpaDp, onChanged: (v) => setState(() => _tanpaDp = v), owner: true),
           ),
         ],
       );
@@ -317,8 +311,8 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
     final usaha = _usaha.text.trim(), pic = _pic.text.trim();
     if (usaha.isEmpty && pic.isEmpty) return toast(context, 'Isi nama usaha.');
     if (_wa.text.trim().isEmpty) return toast(context, 'Isi nomor WA.');
-    if ((_tanpaDp != (_lama?.bolehTanpaDp ?? false) || parseAngka(_kredit.text) != (_lama?.batasKredit ?? 0)) && !gk.isOwner) {
-      return toast(context, 'Tanpa DP & batas kredit hanya bisa diubah Owner.');
+    if (_tanpaDp != (_lama?.bolehTanpaDp ?? false) && !gk.isOwner) {
+      return toast(context, 'Izin tanpa DP hanya bisa diubah Owner.');
     }
     setState(() => _busy = true);
     final c = CustomerEntity(
@@ -330,7 +324,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
       lokasi: _kota.text.trim().isEmpty ? null : _kota.text.trim(),
       alamatLain: _lama?.alamatLain,
       bolehTanpaDp: _tanpaDp,
-      batasKredit: parseAngka(_kredit.text).toDouble(),
+      batasKredit: _lama?.batasKredit ?? 0, // kolom lama, tidak dipakai lagi (batas kredit dihapus owner 2026-10-20)
       createdAt: _lama?.createdAt ?? DateTime.now().millisecondsSinceEpoch,
     );
     final ok = await gk.act(context, (r) async {
