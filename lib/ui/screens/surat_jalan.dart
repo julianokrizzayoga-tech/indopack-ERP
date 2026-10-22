@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
 import '../../core/indopack_repository.dart';
+import '../../core/pdf_service.dart';
 import '../app.dart';
 import '../bukti.dart';
 import '../data.dart';
@@ -63,7 +64,17 @@ class SuratJalanListScreen extends StatelessWidget {
                     title: namaCustomer(gk.db.store.invoices[s.invoiceId]?.customerId ?? ''),
                     subWidget: Row(children: [DocNumber(s.nomorSuratJalan), Flexible(child: Text(' · ${s.namaKurir}', style: tSmall, overflow: TextOverflow.ellipsis))]),
                     onTap: () => bukaRute(context, 'order:${s.invoiceId}'),
-                    trailing: GkButton('Diterima', kind: BtnKind.tonal, small: true, onTap: () => terimaSheet(context, s)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
+                          tooltip: 'PDF Surat Jalan',
+                          onPressed: () => _cetakSj(context, s),
+                        ),
+                        GkButton('Diterima', kind: BtnKind.tonal, small: true, onTap: () => terimaSheet(context, s)),
+                      ],
+                    ),
                   ),
               ]),
             const SectionHeader('Diterima 7 hari terakhir'),
@@ -84,6 +95,11 @@ class SuratJalanListScreen extends StatelessWidget {
                         ),
                       ),
                     ]),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
+                      tooltip: 'PDF Surat Jalan',
+                      onPressed: () => _cetakSj(context, s),
+                    ),
                     onTap: () => bukaRute(context, 'order:${s.invoiceId}'),
                   ),
               ]),
@@ -177,4 +193,45 @@ class NotifikasiScreen extends StatelessWidget {
           );
         },
       );
+}
+
+void _cetakSj(BuildContext context, SuratJalanEntity s) {
+  final inv = gk.db.store.invoices[s.invoiceId];
+  if (inv == null) return;
+  final cust = gk.db.store.customers[inv.customerId];
+  final items = gk.db.store.invoiceItems.values.where((it) => it.invoiceId == inv.id).toList();
+  showGkSheet<void>(
+    context,
+    title: 'Surat Jalan ${s.nomorSuratJalan}',
+    builder: (ctx) => GkList(children: [
+      GkTile(
+        leading: const IconBox(Icons.print_rounded, soft: Soft.amber),
+        title: 'Cetak / Preview Surat Jalan',
+        onTap: () {
+          Navigator.pop(ctx);
+          PdfService.printSuratJalanPdf(
+            suratJalan: s,
+            invoice: inv,
+            customer: cust,
+            items: items,
+            profile: gk.repo.getCompanyProfile(),
+          );
+        },
+      ),
+      GkTile(
+        leading: const IconBox(Icons.share_rounded, soft: Soft.sky),
+        title: 'Bagikan PDF Surat Jalan',
+        onTap: () {
+          Navigator.pop(ctx);
+          PdfService.shareSuratJalanPdf(
+            suratJalan: s,
+            invoice: inv,
+            customer: cust,
+            items: items,
+            profile: gk.repo.getCompanyProfile(),
+          );
+        },
+      ),
+    ]),
+  );
 }

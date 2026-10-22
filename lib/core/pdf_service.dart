@@ -1,0 +1,918 @@
+import 'dart:typed_data';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+
+import 'entities.dart';
+import 'helpers.dart';
+import 'indopack_repository.dart';
+import 'local_db.dart';
+import 'payment_methods.dart';
+
+/// InvoiceTemplate
+/// Port dari InvoiceTemplateSettings.kt
+class InvoiceTemplate {
+  const InvoiceTemplate({
+    required this.companyName,
+    required this.invoiceTitle,
+    required this.street,
+    required this.cityPostal,
+    required this.bankName,
+    required this.accountHolder,
+    required this.accountNumber,
+    required this.notes,
+  });
+
+  final String companyName;
+  final String invoiceTitle;
+  final String street;
+  final String cityPostal;
+  final String bankName;
+  final String accountHolder;
+  final String accountNumber;
+  final String notes;
+
+  List<String> get noteList => notes
+      .split('\n')
+      .map((it) => it.trim())
+      .where((it) => it.isNotEmpty)
+      .toList();
+
+  static const String defaultNotes =
+      'Pengerjaan akan dilakukan setelah Down Payment dikonfirmasi.\n'
+      'Pengerjaan akan dilakukan dalam waktu 3-4 hari.\n'
+      'Sisa tagihan harus dikirimkan setelah barang diterima.';
+
+  static InvoiceTemplate defaults([CompanyProfileEntity? profile]) => InvoiceTemplate(
+        companyName: profile?.namaPerusahaan ?? 'INDOPACK LESTARI',
+        invoiceTitle: 'PROFORMA INVOICE',
+        street: 'Jln Edelweis Blok KA No. 27 Bumi Indah Tahap 5',
+        cityPostal: 'Kelurahan Sukamantri, Pasarkemis, Kab. Tangerang 15560',
+        bankName: profile?.namaBank ?? 'BANK BCA',
+        accountHolder: profile?.atasNama ?? 'ANDRIANSYAH',
+        accountNumber: profile?.nomorRekening ?? '0450940534',
+        notes: defaultNotes,
+      );
+
+  static InvoiceTemplate load({LocalDb? localDb, CompanyProfileEntity? profile, PaymentMethod? utama}) {
+    final d = defaults(profile);
+    if (localDb == null) return d;
+    final box = localDb.box;
+    final bankName = utama?.nama ?? box.get('tpl_bankName') as String? ?? d.bankName;
+    final accountHolder = (utama?.atasNama != null && utama!.atasNama.isNotEmpty)
+        ? utama.atasNama
+        : box.get('tpl_accountHolder') as String? ?? d.accountHolder;
+    final accountNumber = utama?.nomorRekening ?? box.get('tpl_accountNumber') as String? ?? d.accountNumber;
+
+    return InvoiceTemplate(
+      companyName: box.get('tpl_companyName') as String? ?? d.companyName,
+      invoiceTitle: box.get('tpl_invoiceTitle') as String? ?? d.invoiceTitle,
+      street: box.get('tpl_street') as String? ?? d.street,
+      cityPostal: box.get('tpl_cityPostal') as String? ?? d.cityPostal,
+      bankName: bankName,
+      accountHolder: accountHolder,
+      accountNumber: accountNumber,
+      notes: box.get('tpl_notes') as String? ?? d.notes,
+    );
+  }
+
+  static Future<void> save(LocalDb localDb, InvoiceTemplate t) async {
+    final box = localDb.box;
+    await box.put('tpl_companyName', t.companyName.trim());
+    await box.put('tpl_invoiceTitle', t.invoiceTitle.trim());
+    await box.put('tpl_street', t.street.trim());
+    await box.put('tpl_cityPostal', t.cityPostal.trim());
+    await box.put('tpl_bankName', t.bankName.trim());
+    await box.put('tpl_accountHolder', t.accountHolder.trim());
+    await box.put('tpl_accountNumber', t.accountNumber.trim());
+    await box.put('tpl_notes', t.notes.trim());
+  }
+}
+
+/// Data class untuk invoice tagihan lain (Hutang / Piutang)
+/// Port dari HpInvoicePdfGenerator.kt
+class HpInvoiceItem {
+  const HpInvoiceItem({
+    required this.deskripsi,
+    this.qty = 1.0,
+    this.satuan = '',
+    this.hargaSatuan = 0.0,
+    this.isLumpSum = false,
+    this.totalNominal = 0.0,
+  });
+
+  final String deskripsi;
+  final double qty;
+  final String satuan;
+  final double hargaSatuan;
+  final bool isLumpSum;
+  final double totalNominal;
+
+  double get subtotal => isLumpSum ? totalNominal : (qty * hargaSatuan);
+}
+
+class HpInvoiceData {
+  const HpInvoiceData({
+    required this.nomorInvoice,
+    required this.tipe, // "PIUTANG" atau "HUTANG"
+    required this.pihak,
+    this.pihakKontak = '',
+    this.pihakAlamat = '',
+    required this.tanggal,
+    this.jatuhTempo,
+    required this.items,
+    this.diskon = 0.0,
+    this.catatan = '',
+    this.status = 'Belum Bayar',
+    this.dpNominal = 0.0,
+    this.dpTanggal,
+    this.pelunasanNominal = 0.0,
+    this.pelunasanTanggal,
+  });
+
+  final String nomorInvoice;
+  final String tipe;
+  final String pihak;
+  final String pihakKontak;
+  final String pihakAlamat;
+  final String tanggal;
+  final String? jatuhTempo;
+  final List<HpInvoiceItem> items;
+  final double diskon;
+  final String catatan;
+  final String status;
+  final double dpNominal;
+  final String? dpTanggal;
+  final double pelunasanNominal;
+  final String? pelunasanTanggal;
+
+  double get subtotal => items.fold(0.0, (sum, it) => sum + it.subtotal);
+  double get total => (subtotal - diskon) < 0 ? 0.0 : (subtotal - diskon);
+  double get totalDibayar => dpNominal + pelunasanNominal;
+  double get sisaTagihan => (total - totalDibayar) < 0 ? 0.0 : (total - totalDibayar);
+}
+
+/// PdfService
+/// Port dari PdfService.kt, SuratJalanPdfGenerator.kt, dan HpInvoicePdfGenerator.kt
+class PdfService {
+  static final PdfColor yellowHeader = PdfColor.fromHex('#F2C230');
+
+  // ---------------------------------------------------------------------------
+  // 1. INVOICE PDF GENERATOR
+  // ---------------------------------------------------------------------------
+  static Future<Uint8List> generateInvoicePdfBytes({
+    required InvoiceWithDetails details,
+    InvoiceTemplate? template,
+    CompanyProfileEntity? profile,
+  }) async {
+    final pdf = pw.Document();
+    final tpl = template ?? InvoiceTemplate.defaults(profile);
+    final inv = details.invoice;
+    final cust = details.customer;
+
+    final customerName = cust == null
+        ? 'Pelanggan Umum'
+        : (cust.namaBisnis != null && cust.namaBisnis!.isNotEmpty)
+            ? '${cust.namaCustomer} (${cust.namaBisnis})'
+            : cust.namaCustomer;
+
+    final alamatTujuan = inv.alamatTujuan(cust) ?? cust?.alamat ?? '-';
+
+    pdf.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              // Header
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        tpl.companyName,
+                        style: pw.TextStyle(
+                          fontSize: 16,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColor.fromHex('#8B1A1A'),
+                        ),
+                      ),
+                      pw.SizedBox(height: 4),
+                      pw.Text(tpl.street, style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text(tpl.cityPostal, style: const pw.TextStyle(fontSize: 8)),
+                    ],
+                  ),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Text(
+                        tpl.invoiceTitle,
+                        style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+                      ),
+                      pw.SizedBox(height: 4),
+                      pw.Text('Tanggal : ${Formatters.formatDateIndo(inv.tanggal)}',
+                          style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('No : ${inv.nomorInvoice}', style: const pw.TextStyle(fontSize: 8)),
+                    ],
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 8),
+              pw.Divider(thickness: 0.8),
+              pw.SizedBox(height: 6),
+
+              // Kepada
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text('Kepada : ', style: const pw.TextStyle(fontSize: 9)),
+                  pw.Text(customerName, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+                ],
+              ),
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(left: 42, top: 2),
+                child: pw.Text(alamatTujuan, style: const pw.TextStyle(fontSize: 8)),
+              ),
+              pw.SizedBox(height: 8),
+
+              // Item Table
+              pw.Table(
+                border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                children: [
+                  // Table Header
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(color: yellowHeader),
+                    children: [
+                      _th('No.', width: 25, align: pw.TextAlign.center),
+                      _th('Kode', width: 90),
+                      _th('Keterangan'),
+                      _th('Qty', width: 40, align: pw.TextAlign.right),
+                      _th('Unit', width: 35, align: pw.TextAlign.center),
+                      _th('Price', width: 65, align: pw.TextAlign.right),
+                      _th('Total', width: 75, align: pw.TextAlign.right),
+                    ],
+                  ),
+                  // Table Rows
+                  ...details.items.asMap().entries.map((entry) {
+                    final idx = entry.key + 1;
+                    final it = entry.value;
+
+                    String desc = it.namaBarang;
+                    if (it.printSablon != null && it.printSablon != 'Polos' && it.printSablon!.isNotEmpty) {
+                      final warna = (it.warnaSablon2 != null && it.warnaSablon2 != '-')
+                          ? '${it.warnaSablon ?? '-'} + ${it.warnaSablon2}'
+                          : it.warnaSablon ?? '';
+                      desc = '$desc [${it.printSablon} $warna]'.trim();
+                    }
+                    if (it.warnaTutup != null && it.warnaTutup != '-' && it.warnaTutup!.isNotEmpty) {
+                      desc = '$desc [Tutup: ${it.warnaTutup}]';
+                    }
+
+                    return pw.TableRow(
+                      children: [
+                        _td('$idx.', align: pw.TextAlign.center),
+                        _td(it.kodeBarang),
+                        _td(desc),
+                        _td(Formatters.formatNumber(it.qty), align: pw.TextAlign.right),
+                        _td(it.unit, align: pw.TextAlign.center),
+                        _td(Formatters.formatRupiah(it.hargaSatuan), align: pw.TextAlign.right),
+                        _td(Formatters.formatRupiah(it.subtotal), align: pw.TextAlign.right),
+                      ],
+                    );
+                  }),
+                ],
+              ),
+              pw.SizedBox(height: 10),
+
+              // Summary Block & Bank Transfer Info
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  // Bank Transfer Info
+                  pw.Container(
+                    width: 220,
+                    padding: const pw.EdgeInsets.all(8),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
+                      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+                    ),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text('Pembayaran Transfer :',
+                            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                        pw.SizedBox(height: 3),
+                        pw.Text('Bank: ${tpl.bankName}', style: const pw.TextStyle(fontSize: 8)),
+                        pw.Text('A/N: ${tpl.accountHolder}', style: const pw.TextStyle(fontSize: 8)),
+                        pw.Text('No. Rek: ${tpl.accountNumber}',
+                            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+
+                  // Subtotal & Totals
+                  pw.Container(
+                    width: 220,
+                    child: pw.Column(
+                      children: [
+                        _kv('SUB TOTAL', Formatters.formatRupiah(inv.subtotal), bold: true),
+                        if (inv.diskonNominal > 0 || inv.diskonPersen > 0)
+                          _kv('DISKON (${inv.diskonPersen}%)', '- ${Formatters.formatRupiah(inv.diskonNominal)}'),
+                        _kv('TOTAL ${tpl.invoiceTitle}', Formatters.formatRupiah(inv.totalAkhir), bold: true),
+                        if (inv.downPayment > 0 || details.totalPaid > 0) ...[
+                          _kv('DOWN PAYMENT',
+                              Formatters.formatRupiah(inv.downPayment > 0 ? inv.downPayment : details.totalPaid)),
+                          _kv('SISA TAGIHAN', Formatters.formatRupiah(details.remainingBalance), bold: true),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 8),
+
+              // Terbilang
+              pw.Divider(thickness: 0.5, borderStyle: pw.BorderStyle.dashed),
+              pw.Row(
+                children: [
+                  pw.Text('Terbilang : ', style: const pw.TextStyle(fontSize: 8.5)),
+                  pw.Expanded(
+                    child: pw.Text(
+                      formatTerbilangRupiah(inv.totalAkhir),
+                      style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              pw.Divider(thickness: 0.5, borderStyle: pw.BorderStyle.dashed),
+              pw.SizedBox(height: 6),
+
+              // Notes & Signatures
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  // Notes
+                  pw.Container(
+                    width: 280,
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text('Note :', style: const pw.TextStyle(fontSize: 8)),
+                        ...tpl.noteList.asMap().entries.map((e) => pw.Text(
+                              '${e.key + 1}. ${e.value}',
+                              style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey800),
+                            )),
+                      ],
+                    ),
+                  ),
+
+                  // Signature columns
+                  pw.Row(
+                    children: [
+                      _signatureBlock('Yang Menerima', '(....................................)'),
+                      pw.SizedBox(width: 24),
+                      _signatureBlock('Bagian Penjualan', '(....................................)'),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    return pdf.save();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. SURAT JALAN PDF GENERATOR
+  // ---------------------------------------------------------------------------
+  static Future<Uint8List> generateSuratJalanPdfBytes({
+    required SuratJalanEntity suratJalan,
+    required InvoiceEntity invoice,
+    required CustomerEntity? customer,
+    required List<InvoiceItemEntity> items,
+    CompanyProfileEntity? profile,
+  }) async {
+    final pdf = pw.Document();
+    final customerName = customer == null
+        ? 'Pelanggan Umum'
+        : (customer.namaBisnis != null && customer.namaBisnis!.isNotEmpty)
+            ? '${customer.namaCustomer} (${customer.namaBisnis})'
+            : customer.namaCustomer;
+
+    final alamatTujuan = invoice.alamatTujuan(customer) ?? customer?.alamat ?? '-';
+
+    pdf.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              // Header
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        profile?.namaPerusahaan ?? 'INDOPACK LESTARI',
+                        style: pw.TextStyle(
+                          fontSize: 16,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColor.fromHex('#8B1A1A'),
+                        ),
+                      ),
+                      pw.SizedBox(height: 4),
+                      pw.Text('Jln Edelweis Blok KA No. 27 Bumi Indah Tahap 5',
+                          style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('Kelurahan Sukamantri, Pasarkemis, Kab. Tangerang 15560',
+                          style: const pw.TextStyle(fontSize: 8)),
+                    ],
+                  ),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Text('SURAT JALAN',
+                          style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
+                      pw.SizedBox(height: 4),
+                      pw.Text('Tanggal : ${Formatters.formatDateIndo(suratJalan.tanggal)}',
+                          style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('No : ${suratJalan.nomorSuratJalan}',
+                          style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('Ref. Invoice : ${invoice.nomorInvoice}',
+                          style: const pw.TextStyle(fontSize: 8)),
+                    ],
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 8),
+              pw.Divider(thickness: 0.8),
+              pw.SizedBox(height: 6),
+
+              // Customer & Delivery Info
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Row(children: [
+                        pw.Text('Kepada : ', style: const pw.TextStyle(fontSize: 9)),
+                        pw.Text(customerName,
+                            style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+                      ]),
+                      pw.Text(alamatTujuan, style: const pw.TextStyle(fontSize: 8)),
+                    ],
+                  ),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Text('Kurir / Ekspedisi : ${suratJalan.namaKurir ?? "-"}',
+                          style: const pw.TextStyle(fontSize: 8)),
+                      if (suratJalan.jamKeluar != null)
+                        pw.Text('Jam Keluar : ${suratJalan.jamKeluar}',
+                            style: const pw.TextStyle(fontSize: 8)),
+                    ],
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 10),
+
+              // Items Table (Surat Jalan tidak menampilkan harga)
+              pw.Table(
+                border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                children: [
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(color: yellowHeader),
+                    children: [
+                      _th('No.', width: 25, align: pw.TextAlign.center),
+                      _th('Kode Barang', width: 110),
+                      _th('Keterangan / Spesifikasi Barang'),
+                      _th('Qty', width: 60, align: pw.TextAlign.right),
+                      _th('Unit', width: 45, align: pw.TextAlign.center),
+                    ],
+                  ),
+                  ...items.asMap().entries.map((entry) {
+                    final idx = entry.key + 1;
+                    final it = entry.value;
+
+                    String desc = it.namaBarang;
+                    if (it.printSablon != null && it.printSablon != 'Polos' && it.printSablon!.isNotEmpty) {
+                      final warna = (it.warnaSablon2 != null && it.warnaSablon2 != '-')
+                          ? '${it.warnaSablon ?? '-'} + ${it.warnaSablon2}'
+                          : it.warnaSablon ?? '';
+                      desc = '$desc [Sablon: ${it.printSablon} $warna]'.trim();
+                    }
+                    if (it.warnaTutup != null && it.warnaTutup != '-' && it.warnaTutup!.isNotEmpty) {
+                      desc = '$desc [Tutup: ${it.warnaTutup}]';
+                    }
+
+                    return pw.TableRow(
+                      children: [
+                        _td('$idx.', align: pw.TextAlign.center),
+                        _td(it.kodeBarang),
+                        _td(desc),
+                        _td(Formatters.formatNumber(it.qty), align: pw.TextAlign.right),
+                        _td(it.unit, align: pw.TextAlign.center),
+                      ],
+                    );
+                  }),
+                ],
+              ),
+              pw.SizedBox(height: 10),
+
+              // Kotak Perhatian
+              pw.Container(
+                padding: const pw.EdgeInsets.all(6),
+                decoration: pw.BoxDecoration(
+                  color: PdfColor.fromHex('#FEF3C7'),
+                  border: pw.Border.all(color: PdfColor.fromHex('#F59E0B'), width: 0.5),
+                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
+                ),
+                child: pw.Text(
+                  'PERHATIAN: Mohon cek jumlah dan kondisi fisik barang saat serah terima. '
+                  'Komplain kerusakan atau kekurangan hanya diterima saat kurir masih berada di lokasi serah terima.',
+                  style: pw.TextStyle(
+                    fontSize: 7.5,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColor.fromHex('#B45309'),
+                  ),
+                ),
+              ),
+              pw.SizedBox(height: 16),
+
+              // 4 Kolom Tanda Tangan: Yang Menyerahkan, Sopir/Kurir, Yang Menerima, Mengetahui
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  _signatureBlock('Dibuat Oleh', '( Kepala Gudang )'),
+                  _signatureBlock('Kurir / Pengantar', '( ........................... )'),
+                  _signatureBlock('Penerima Barang', '( ........................... )'),
+                  _signatureBlock('Mengetahui', '( Andriansyah )'),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    return pdf.save();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. TAGIHAN LAIN (HP INVOICE) PDF GENERATOR
+  // ---------------------------------------------------------------------------
+  static Future<Uint8List> generateHpInvoicePdfBytes({
+    required HpInvoiceData data,
+    CompanyProfileEntity? profile,
+    PaymentMethod? rekeningUtama,
+  }) async {
+    final pdf = pw.Document();
+    final bankName = rekeningUtama?.nama ?? profile?.namaBank ?? 'BANK BCA';
+    final accountHolder = rekeningUtama?.atasNama ?? profile?.atasNama ?? 'ANDRIANSYAH';
+    final accountNumber = rekeningUtama?.nomorRekening ?? profile?.nomorRekening ?? '0450940534';
+
+    pdf.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              // Header
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        profile?.namaPerusahaan ?? 'INDOPACK LESTARI',
+                        style: pw.TextStyle(
+                          fontSize: 16,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColor.fromHex('#8B1A1A'),
+                        ),
+                      ),
+                      pw.SizedBox(height: 4),
+                      pw.Text('Jln Edelweis Blok KA No. 27 Bumi Indah Tahap 5',
+                          style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('Kelurahan Sukamantri, Pasarkemis, Kab. Tangerang 15560',
+                          style: const pw.TextStyle(fontSize: 8)),
+                    ],
+                  ),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Text('INVOICE TAGIHAN LAIN',
+                          style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                      pw.SizedBox(height: 4),
+                      pw.Text('Tanggal : ${Formatters.formatDateIndo(data.tanggal)}',
+                          style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('No : ${data.nomorInvoice}', style: const pw.TextStyle(fontSize: 8)),
+                      if (data.jatuhTempo != null)
+                        pw.Text('Jatuh Tempo : ${Formatters.formatDateIndo(data.jatuhTempo!)}',
+                            style: const pw.TextStyle(fontSize: 8)),
+                    ],
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 8),
+              pw.Divider(thickness: 0.8),
+              pw.SizedBox(height: 6),
+
+              // Pihak
+              pw.Row(
+                children: [
+                  pw.Text('Kepada : ', style: const pw.TextStyle(fontSize: 9)),
+                  pw.Text(data.pihak, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+                ],
+              ),
+              if (data.pihakAlamat.isNotEmpty)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(left: 42, top: 2),
+                  child: pw.Text(data.pihakAlamat, style: const pw.TextStyle(fontSize: 8)),
+                ),
+              pw.SizedBox(height: 10),
+
+              // Items Table
+              pw.Table(
+                border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                children: [
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(color: yellowHeader),
+                    children: [
+                      _th('No.', width: 25, align: pw.TextAlign.center),
+                      _th('Deskripsi / Item Tagihan'),
+                      _th('Qty', width: 45, align: pw.TextAlign.right),
+                      _th('Satuan', width: 45, align: pw.TextAlign.center),
+                      _th('Harga Satuan', width: 75, align: pw.TextAlign.right),
+                      _th('Total', width: 85, align: pw.TextAlign.right),
+                    ],
+                  ),
+                  ...data.items.asMap().entries.map((entry) {
+                    final idx = entry.key + 1;
+                    final it = entry.value;
+                    return pw.TableRow(
+                      children: [
+                        _td('$idx.', align: pw.TextAlign.center),
+                        _td(it.deskripsi),
+                        _td(it.isLumpSum ? '-' : Formatters.formatNumber(it.qty.toInt()),
+                            align: pw.TextAlign.right),
+                        _td(it.isLumpSum ? 'Ls' : it.satuan, align: pw.TextAlign.center),
+                        _td(it.isLumpSum ? '-' : Formatters.formatRupiah(it.hargaSatuan),
+                            align: pw.TextAlign.right),
+                        _td(Formatters.formatRupiah(it.subtotal), align: pw.TextAlign.right),
+                      ],
+                    );
+                  }),
+                ],
+              ),
+              pw.SizedBox(height: 10),
+
+              // Summary
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Container(
+                    width: 220,
+                    padding: const pw.EdgeInsets.all(8),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
+                      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+                    ),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text('Rekening Pembayaran :',
+                            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                        pw.SizedBox(height: 3),
+                        pw.Text('Bank: $bankName', style: const pw.TextStyle(fontSize: 8)),
+                        pw.Text('A/N: $accountHolder', style: const pw.TextStyle(fontSize: 8)),
+                        pw.Text('No. Rek: $accountNumber',
+                            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                  pw.Container(
+                    width: 220,
+                    child: pw.Column(
+                      children: [
+                        _kv('SUB TOTAL', Formatters.formatRupiah(data.subtotal), bold: true),
+                        if (data.diskon > 0) _kv('DISKON', '- ${Formatters.formatRupiah(data.diskon)}'),
+                        _kv('TOTAL TAGIHAN', Formatters.formatRupiah(data.total), bold: true),
+                        if (data.totalDibayar > 0) ...[
+                          _kv('DIBAYAR', Formatters.formatRupiah(data.totalDibayar)),
+                          _kv('SISA TAGIHAN', Formatters.formatRupiah(data.sisaTagihan), bold: true),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 10),
+
+              // Terbilang
+              pw.Divider(thickness: 0.5, borderStyle: pw.BorderStyle.dashed),
+              pw.Row(
+                children: [
+                  pw.Text('Terbilang : ', style: const pw.TextStyle(fontSize: 8.5)),
+                  pw.Expanded(
+                    child: pw.Text(
+                      formatTerbilangRupiah(data.total),
+                      style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              pw.Divider(thickness: 0.5, borderStyle: pw.BorderStyle.dashed),
+              pw.SizedBox(height: 16),
+
+              // Signatures
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  _signatureBlock('Yang Menerima', '(....................................)'),
+                  _signatureBlock('Bagian Keuangan', '( Andriansyah )'),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    return pdf.save();
+  }
+
+  // ---------------------------------------------------------------------------
+  // SHARING & PRINTING HELPERS
+  // ---------------------------------------------------------------------------
+  static Future<void> shareInvoicePdf(
+    InvoiceWithDetails details, {
+    InvoiceTemplate? template,
+    CompanyProfileEntity? profile,
+  }) async {
+    final bytes = await generateInvoicePdfBytes(
+      details: details,
+      template: template,
+      profile: profile,
+    );
+    final safeNomor = details.invoice.nomorInvoice.replaceAll('/', '_').replaceAll('\\', '_');
+    await Printing.sharePdf(bytes: bytes, filename: 'INV_$safeNomor.pdf');
+  }
+
+  static Future<void> printInvoicePdf(
+    InvoiceWithDetails details, {
+    InvoiceTemplate? template,
+    CompanyProfileEntity? profile,
+  }) async {
+    final bytes = await generateInvoicePdfBytes(
+      details: details,
+      template: template,
+      profile: profile,
+    );
+    await Printing.layoutPdf(onLayout: (_) => bytes);
+  }
+
+  static Future<void> shareSuratJalanPdf({
+    required SuratJalanEntity suratJalan,
+    required InvoiceEntity invoice,
+    required CustomerEntity? customer,
+    required List<InvoiceItemEntity> items,
+    CompanyProfileEntity? profile,
+  }) async {
+    final bytes = await generateSuratJalanPdfBytes(
+      suratJalan: suratJalan,
+      invoice: invoice,
+      customer: customer,
+      items: items,
+      profile: profile,
+    );
+    final safeNomor = suratJalan.nomorSuratJalan.replaceAll('/', '_').replaceAll('\\', '_');
+    await Printing.sharePdf(bytes: bytes, filename: 'SJ_$safeNomor.pdf');
+  }
+
+  static Future<void> printSuratJalanPdf({
+    required SuratJalanEntity suratJalan,
+    required InvoiceEntity invoice,
+    required CustomerEntity? customer,
+    required List<InvoiceItemEntity> items,
+    CompanyProfileEntity? profile,
+  }) async {
+    final bytes = await generateSuratJalanPdfBytes(
+      suratJalan: suratJalan,
+      invoice: invoice,
+      customer: customer,
+      items: items,
+      profile: profile,
+    );
+    await Printing.layoutPdf(onLayout: (_) => bytes);
+  }
+
+  static Future<void> shareHpInvoicePdf({
+    required HpInvoiceData data,
+    CompanyProfileEntity? profile,
+    PaymentMethod? rekeningUtama,
+  }) async {
+    final bytes = await generateHpInvoicePdfBytes(
+      data: data,
+      profile: profile,
+      rekeningUtama: rekeningUtama,
+    );
+    final safeNomor = data.nomorInvoice.replaceAll('/', '_').replaceAll('\\', '_');
+    await Printing.sharePdf(bytes: bytes, filename: 'INV_$safeNomor.pdf');
+  }
+
+  static Future<void> printHpInvoicePdf({
+    required HpInvoiceData data,
+    CompanyProfileEntity? profile,
+    PaymentMethod? rekeningUtama,
+  }) async {
+    final bytes = await generateHpInvoicePdfBytes(
+      data: data,
+      profile: profile,
+      rekeningUtama: rekeningUtama,
+    );
+    await Printing.layoutPdf(onLayout: (_) => bytes);
+  }
+
+  // ---------------------------------------------------------------------------
+  // HELPER WIDGETS
+  // ---------------------------------------------------------------------------
+  static pw.Widget _th(String text, {double? width, pw.TextAlign align = pw.TextAlign.left}) {
+    final w = pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: pw.Text(
+        text,
+        textAlign: align,
+        style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
+      ),
+    );
+    return width != null ? pw.Container(width: width, child: w) : w;
+  }
+
+  static pw.Widget _td(String text, {pw.TextAlign align = pw.TextAlign.left}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      child: pw.Text(
+        text,
+        textAlign: align,
+        style: const pw.TextStyle(fontSize: 7.5),
+      ),
+    );
+  }
+
+  static pw.Widget _kv(String label, String value, {bool bold = false}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 1.5),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Text(
+            label,
+            style: pw.TextStyle(
+              fontSize: 8,
+              fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+            ),
+          ),
+          pw.Text(
+            value,
+            style: pw.TextStyle(
+              fontSize: 8,
+              fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _signatureBlock(String title, String placeholder) {
+    return pw.Column(
+      children: [
+        pw.Text(title, style: const pw.TextStyle(fontSize: 8)),
+        pw.SizedBox(height: 38),
+        pw.Text(placeholder, style: const pw.TextStyle(fontSize: 8)),
+      ],
+    );
+  }
+}

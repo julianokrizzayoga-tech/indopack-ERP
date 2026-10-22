@@ -7,6 +7,7 @@ import '../../core/entities.dart';
 import '../../core/helpers.dart' show Formatters, KATEGORI_EKUITAS, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
 import '../../core/indopack_repository.dart';
 import '../../core/payment_methods.dart';
+import '../../core/pdf_service.dart';
 import '../app.dart';
 import '../bukti.dart';
 import '../data.dart' show namaCustomer;
@@ -767,6 +768,9 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
       title: 'Tagihan lain',
       subtitle: 'Di luar pesanan sablon · jadi piutang',
       back: true,
+      actions: [
+        GkIconButton(icon: Icons.picture_as_pdf_outlined, label: 'PDF', onTap: _previewPdf),
+      ],
       bottom: StickyBar(children: [
         Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Total', style: tSmall), Text(rp(_total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))])),
@@ -850,5 +854,57 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
         '${gk.rekening.utama == null ? '' : '\nTransfer ke ${gk.rekening.utama!.nama} ${gk.rekening.utama!.nomorRekening} a.n. ${gk.rekening.utama!.atasNama}.'}\nTerima kasih.';
     await launchUrl(Uri.parse('https://wa.me/${nomorWa(_wa.text)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
     if (mounted) Navigator.pop(context);
+  }
+
+  void _previewPdf() {
+    final rincian = _baris
+        .where((b) => parseAngka(b.$2.text) > 0 && parseAngka(b.$3.text) > 0)
+        .map((b) => HpInvoiceItem(
+              deskripsi: b.$1.text.trim().isEmpty ? 'Item' : b.$1.text.trim(),
+              qty: parseAngka(b.$2.text).toDouble(),
+              hargaSatuan: parseAngka(b.$3.text).toDouble(),
+            ))
+        .toList();
+    if (rincian.isEmpty) return toast(context, 'Tambahkan rincian tagihan dulu.');
+    final hp = HpInvoiceData(
+      nomorInvoice: 'INV-TAG-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
+      tipe: 'PIUTANG',
+      pihak: _nama.text.trim().isEmpty ? 'Pelanggan' : _nama.text.trim(),
+      pihakKontak: _wa.text.trim(),
+      tanggal: Formatters.getCurrentDateStr(),
+      items: rincian,
+      dpNominal: parseAngka(_dp.text).toDouble(),
+      catatan: '',
+    );
+    showGkSheet<void>(
+      context,
+      title: 'PDF Tagihan Lain',
+      builder: (ctx) => GkList(children: [
+        GkTile(
+          leading: const IconBox(Icons.print_rounded, soft: Soft.amber),
+          title: 'Cetak / Preview Tagihan Lain',
+          onTap: () {
+            Navigator.pop(ctx);
+            PdfService.printHpInvoicePdf(
+              data: hp,
+              profile: gk.repo.getCompanyProfile(),
+              rekeningUtama: gk.rekening.utama,
+            );
+          },
+        ),
+        GkTile(
+          leading: const IconBox(Icons.share_rounded, soft: Soft.sky),
+          title: 'Bagikan PDF Tagihan Lain',
+          onTap: () {
+            Navigator.pop(ctx);
+            PdfService.shareHpInvoicePdf(
+              data: hp,
+              profile: gk.repo.getCompanyProfile(),
+              rekeningUtama: gk.rekening.utama,
+            );
+          },
+        ),
+      ]),
+    );
   }
 }

@@ -5,6 +5,7 @@ import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
 import '../../core/indopack_repository.dart';
 import '../../core/jadwal_produksi.dart';
+import '../../core/pdf_service.dart';
 import '../app.dart';
 import '../data.dart';
 import '../format.dart';
@@ -72,7 +73,7 @@ class OrderDetailScreen extends StatelessWidget {
           subtitle: 'Dibuat ${tglDari(normalTanggal(inv.tanggal))}',
           back: true,
           actions: [
-            GkIconButton(icon: Icons.picture_as_pdf_outlined, label: 'PDF invoice', onTap: () => toast(context, 'PDF invoice sedang dipindahkan dari app Kotlin.')),
+            GkIconButton(icon: Icons.picture_as_pdf_outlined, label: 'PDF invoice', onTap: () => _opsiPdf(context, x.d, gk.repo)),
             _Menu(x),
           ],
           bottom: t == Tahap.batal || t == Tahap.draft || t == Tahap.approval || gk.isOperator
@@ -587,4 +588,66 @@ class _Menu extends StatelessWidget {
       ),
     );
   }
+}
+
+void _opsiPdf(BuildContext context, InvoiceWithDetails d, IndopackRepository r) {
+  showGkSheet<void>(
+    context,
+    title: 'PDF ${d.invoice.nomorInvoice}',
+    builder: (ctx) => GkList(children: [
+      GkTile(
+        leading: const IconBox(Icons.print_rounded, soft: Soft.amber),
+        title: 'Cetak / Preview Invoice',
+        sub: 'Buka dialog cetak atau simpan PDF',
+        onTap: () {
+          Navigator.pop(ctx);
+          PdfService.printInvoicePdf(d, profile: r.getCompanyProfile());
+        },
+      ),
+      GkTile(
+        leading: const IconBox(Icons.share_rounded, soft: Soft.sky),
+        title: 'Bagikan Invoice',
+        sub: 'Kirim file PDF lewat WhatsApp, email, dll.',
+        onTap: () {
+          Navigator.pop(ctx);
+          PdfService.shareInvoicePdf(d, profile: r.getCompanyProfile());
+        },
+      ),
+      if (r.db.store.suratJalans.values.any((s) => s.invoiceId == d.invoice.id)) ...[
+        const Divider(),
+        GkTile(
+          leading: const IconBox(Icons.local_shipping_rounded, soft: Soft.ok),
+          title: 'Cetak Surat Jalan',
+          sub: 'Format resmi pengiriman barang',
+          onTap: () {
+            Navigator.pop(ctx);
+            final sj = r.db.store.suratJalans.values.firstWhere((s) => s.invoiceId == d.invoice.id);
+            PdfService.printSuratJalanPdf(
+              suratJalan: sj,
+              invoice: d.invoice,
+              customer: d.customer,
+              items: d.items,
+              profile: r.getCompanyProfile(),
+            );
+          },
+        ),
+        GkTile(
+          leading: const IconBox(Icons.share_rounded, soft: Soft.ok),
+          title: 'Bagikan Surat Jalan',
+          sub: 'Kirim PDF surat jalan ke kurir / customer',
+          onTap: () {
+            Navigator.pop(ctx);
+            final sj = r.db.store.suratJalans.values.firstWhere((s) => s.invoiceId == d.invoice.id);
+            PdfService.shareSuratJalanPdf(
+              suratJalan: sj,
+              invoice: d.invoice,
+              customer: d.customer,
+              items: d.items,
+              profile: r.getCompanyProfile(),
+            );
+          },
+        ),
+      ],
+    ]),
+  );
 }

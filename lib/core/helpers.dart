@@ -38,6 +38,28 @@ class Formatters {
     return '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
   }
 
+  static String formatDateIndo(String? dateStr) {
+    if (dateStr == null || dateStr.trim().isEmpty) return '-';
+    final clean = dateStr.trim().split(' ').first;
+    final parts = clean.split(RegExp(r'[-/]'));
+    if (parts.length >= 3) {
+      int y, m, d;
+      if (parts[0].length == 4) {
+        y = int.tryParse(parts[0]) ?? 2026;
+        m = int.tryParse(parts[1]) ?? 1;
+        d = int.tryParse(parts[2]) ?? 1;
+      } else {
+        d = int.tryParse(parts[0]) ?? 1;
+        m = int.tryParse(parts[1]) ?? 1;
+        y = int.tryParse(parts[2]) ?? 2026;
+      }
+      const bln = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      final b = (m >= 1 && m <= 12) ? bln[m] : '$m';
+      return '$d $b $y';
+    }
+    return dateStr;
+  }
+
   static String getCurrentDateTimeStr() {
     final now = DateTime.now();
     return '${getCurrentDateStr()} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
@@ -1081,4 +1103,52 @@ double kerugianPersediaan(List<StockMovementEntity> movements) {
     }
   }
   return sum;
+}
+
+const _satuanTerbilang = [
+  '',
+  'Satu',
+  'Dua',
+  'Tiga',
+  'Empat',
+  'Lima',
+  'Enam',
+  'Tujuh',
+  'Delapan',
+  'Sembilan',
+  'Sepuluh',
+  'Sebelas'
+];
+
+String terbilang(int nilai) {
+  final n = nilai.abs();
+  String res;
+  if (n < 12) {
+    res = _satuanTerbilang[n];
+  } else if (n < 20) {
+    res = '${terbilang(n - 10)} Belas';
+  } else if (n < 100) {
+    res = '${terbilang(n ~/ 10)} Puluh ${terbilang(n % 10)}';
+  } else if (n < 200) {
+    res = 'Seratus ${terbilang(n - 100)}';
+  } else if (n < 1000) {
+    res = '${terbilang(n ~/ 100)} Ratus ${terbilang(n % 100)}';
+  } else if (n < 2000) {
+    res = 'Seribu ${terbilang(n - 1000)}';
+  } else if (n < 1000000) {
+    res = '${terbilang(n ~/ 1000)} Ribu ${terbilang(n % 1000)}';
+  } else if (n < 1000000000) {
+    res = '${terbilang(n ~/ 1000000)} Juta ${terbilang(n % 1000000)}';
+  } else if (n < 1000000000000) {
+    res = '${terbilang(n ~/ 1000000000)} Miliar ${terbilang(n % 1000000000)}';
+  } else {
+    res = '${terbilang(n ~/ 1000000000000)} Triliun ${terbilang(n % 1000000000000)}';
+  }
+  return res.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+String formatTerbilangRupiah(double amount) {
+  final roundVal = amount.round();
+  if (roundVal == 0) return 'Nol Rupiah';
+  return '${terbilang(roundVal)} Rupiah';
 }
