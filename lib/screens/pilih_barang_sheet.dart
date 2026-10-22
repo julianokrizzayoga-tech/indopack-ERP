@@ -162,7 +162,7 @@ class _StockTile extends StatelessWidget {
                         child: LinearProgressIndicator(
                           value: (item.stock / 20000).clamp(0.0, 1.0).toDouble(),
                           minHeight: 4,
-                          backgroundColor: color.withOpacity(0.18),
+                          backgroundColor: color.withValues(alpha: 0.18),
                           color: color,
                         ),
                       ),

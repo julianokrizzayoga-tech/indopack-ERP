@@ -1,13 +1,13 @@
 part of '../main.dart';
 
-enum Termin { tunai, dp, tempo7, tempo14 }
+enum Termin { dp50, dp30, tunai, tempo }
 
 extension TerminX on Termin {
   String get label => switch (this) {
-        Termin.tunai => 'Tunai',
-        Termin.dp => 'DP 50%',
-        Termin.tempo7 => 'Tempo 7 hari',
-        Termin.tempo14 => 'Tempo 14 hari',
+        Termin.dp50 => 'DP 50%',
+        Termin.dp30 => 'DP 30%',
+        Termin.tunai => 'Lunas di depan',
+        Termin.tempo => 'Tempo',
       };
 }
 
@@ -19,31 +19,46 @@ class BuatInvoiceScreen extends StatefulWidget {
 }
 
 class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
-  static const invNo = 'INV/IPL/10/26/0012';
-
-  int _step = 0;
+  // Default ke langkah 1 (Barang) agar langsung menampilkan tampilan BuatInvoice.dc.html,
+  // namun pengguna bebas klik langkah Customer (0), Barang (1), atau Bayar (2).
+  int _step = 1;
   Customer? _customer = app.customers.first;
   String _customerQuery = '';
 
-  final _lines = <InvoiceLine>[
-    InvoiceLine(item: app.stock[0], qty: 3000, price: 1300, useLid: true, lid: app.lids[0], lidPrice: 150)..sablon.add('Hitam'),
-    InvoiceLine(item: app.stock[4], qty: 1000, price: 1200),
+  late final _lines = <InvoiceLine>[
+    InvoiceLine(
+      item: app.stock[0],
+      qty: 5000,
+      price: 1300,
+      useLid: true,
+      lid: app.lids[0],
+      lidPrice: 150,
+      lidQty: 5000,
+      isNewLogo: false,
+      initialSablon: const ['Merah', 'Hitam'],
+    ),
   ];
 
-  Termin _termin = Termin.dp;
+  Termin _termin = Termin.dp50;
   final _dpCtrl = TextEditingController();
   bool _dpEdited = false;
-  DateTime _deadline = DateTime.now().add(const Duration(days: 4));
-  bool _dpPaid = true;
+  DateTime _deadline = DateTime(2026, 10, 26);
+  bool _dpPaid = false;
   bool _transfer = true;
   bool _proofAttached = false;
   final _discCtrl = TextEditingController(text: '0');
   final _noteCtrl = TextEditingController();
   final _notes = <String, bool>{
-    'Pengerjaan dimulai setelah DP dikonfirmasi.': true,
-    'Pengerjaan selesai dalam 3–4 hari kerja.': true,
-    'Sisa tagihan dibayar setelah barang diterima.': true,
+    'DP dulu baru produksi': true,
+    'Pengerjaan 3–4 hari': true,
+    'Pelunasan saat terima': true,
   };
+
+  @override
+  void initState() {
+    super.initState();
+    _syncDp();
+  }
 
   @override
   void dispose() {
@@ -58,10 +73,31 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   int get _discount => parseAngka(_discCtrl.text);
   int get _total => (_subtotal - _discount) < 0 ? 0 : _subtotal - _discount;
   double get _margin => _total == 0 ? 0 : (_total - _cost) / _total;
-  int get _dp => _termin == Termin.dp ? parseAngka(_dpCtrl.text) : 0;
+
+  double get _totalScreenHours => _lines.fold(0.0, (s, l) => s + l.screenHours);
+  double get _totalPrintHours => _lines.fold(0.0, (s, l) => s + l.printHours);
+  double get _totalProdHours => _totalScreenHours + _totalPrintHours;
+
+  int get _dp {
+    if (_dpEdited) return parseAngka(_dpCtrl.text);
+    return switch (_termin) {
+      Termin.dp50 => (_total * 0.5).round(),
+      Termin.dp30 => (_total * 0.3).round(),
+      Termin.tunai => _total,
+      Termin.tempo => 0,
+    };
+  }
 
   void _syncDp() {
-    if (!_dpEdited) _dpCtrl.text = angka((_total / 2).round());
+    if (!_dpEdited) {
+      final d = switch (_termin) {
+        Termin.dp50 => (_total * 0.5).round(),
+        Termin.dp30 => (_total * 0.3).round(),
+        Termin.tunai => _total,
+        Termin.tempo => 0,
+      };
+      _dpCtrl.text = angka(d);
+    }
   }
 
   Future<void> _addItem() async {
@@ -70,33 +106,93 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
     setState(() {
       _lines.add(InvoiceLine(
         item: item,
-        qty: item.stock < 1000 ? item.stock : 1000,
+        qty: item.available < 1000 ? item.available : 1000,
         price: item.price,
+        useLid: item.lidFits,
         lid: item.lidFits ? app.lids.first : null,
         lidPrice: item.lidFits ? app.lids.first.price : 0,
+        lidQty: item.available < 1000 ? item.available : 1000,
+        isNewLogo: _customer?.isNewLogo ?? false,
+        initialSablon: _customer?.defaultColors ?? const ['Hitam'],
       ));
+      _syncDp();
     });
   }
 
-  void _next() {
-    if (_step == 0 && _customer == null) return toast(context, 'Pilih customer dulu');
-    if (_step == 1) {
-      if (_lines.isEmpty) return toast(context, 'Tambahkan minimal satu barang');
-      if (_lines.any((l) => l.overStock)) return toast(context, 'Ada jumlah yang melebihi stok');
-      _syncDp();
-    }
-    if (_step < 2) {
-      setState(() => _step++);
-    } else {
-      _finish();
-    }
+  void _saveDraft() {
+    final code = app.nextInvoiceCode();
+    app.invoices.insert(
+      0,
+      SalesInvoice(
+        code: code,
+        customerName: _customer?.business ?? 'Customer',
+        initials: _customer?.initials ?? 'CS',
+        stage: InvoiceStage.draft,
+        total: _total,
+        paidAmount: 0,
+        qtyPcs: _lines.fold(0, (s, l) => s + l.qty),
+        colorCount: _lines.isEmpty ? 1 : _lines.first.sablon.length.clamp(1, 4),
+        deadlineLabel: 'Deadline ${tglPendek(_deadline)}',
+        profit: _total - _cost,
+        marginPct: _margin,
+      ),
+    );
+    app.touch();
+    Navigator.of(context).pop();
+    toast(context, 'Draft $code disimpan');
   }
 
-  Future<void> _finish() async {
-    if (_termin == Termin.dp && _dpPaid && _transfer && !_proofAttached) {
+  Future<void> _confirmInvoice() async {
+    if (_customer == null) return toast(context, 'Pilih customer dulu');
+    if (_lines.isEmpty) return toast(context, 'Tambahkan minimal satu barang');
+    if (_lines.any((l) => l.overStock)) return toast(context, 'Ada jumlah yang melebihi stok tersedia');
+    if (_dpPaid && _transfer && !_proofAttached) {
       toast(context, 'Transfer wajib lampirkan foto bukti');
       return;
     }
+
+    final needsOwner = _margin < 0.10 || _lines.any((l) => l.qty < 1000);
+    final code = app.nextInvoiceCode();
+    final paidNow = _dpPaid ? _dp : 0;
+
+    app.invoices.insert(
+      0,
+      SalesInvoice(
+        code: code,
+        customerName: _customer!.business,
+        initials: _customer!.initials,
+        stage: paidNow >= _total
+            ? InvoiceStage.paid
+            : (paidNow > 0 ? InvoiceStage.processing : InvoiceStage.waitingDp),
+        total: _total,
+        paidAmount: paidNow,
+        qtyPcs: _lines.fold(0, (s, l) => s + l.qty),
+        colorCount: _lines.first.sablon.length.clamp(1, 4),
+        deadlineLabel: 'Deadline ${tglPendek(_deadline)}',
+        profit: _total - _cost,
+        marginPct: _margin,
+        needsOwnerApproval: needsOwner,
+        approvalReason: _margin < 0.10 ? 'Margin di bawah 10% (${persen(_margin)})' : 'Order di bawah MOQ 1.000 pcs',
+      ),
+    );
+
+    for (final l in _lines) {
+      app.productionTasks.add(
+        ProductionTaskItem(
+          code: 'PRD-${120 + app.productionTasks.length}',
+          productLabel: '${l.item.name} · ${angka(l.qty)}',
+          customerName: _customer!.business,
+          qty: l.qty,
+          status: paidNow > 0 ? ProdTaskStatus.inProgress : ProdTaskStatus.waitingDp,
+          screenHours: l.screenHours,
+          printHours: l.printHours,
+          isNewLogo: l.isNewLogo,
+        ),
+      );
+    }
+
+    app.touch();
+
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -106,8 +202,11 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
           decoration: const BoxDecoration(shape: BoxShape.circle, gradient: GK.greenGradient),
           child: const Icon(Icons.check_rounded, color: Colors.white, size: 36),
         ),
-        title: const Text('Invoice tersimpan'),
-        content: Text('$invNo untuk ${_customer!.business} senilai ${rp(_total)} siap dicetak.', textAlign: TextAlign.center),
+        title: Text(needsOwner ? 'Menunggu Persetujuan Owner' : 'Invoice dikonfirmasi'),
+        content: Text(
+          '$code untuk ${_customer!.business} senilai ${rp(_total)} tercatat.\nStok telah direservasi dan tugas sablon masuk jadwal produksi.',
+          textAlign: TextAlign.center,
+        ),
         actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Selesai'))],
       ),
     );
@@ -121,26 +220,19 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
       1 => _itemsStep(),
       _ => _payStep(),
     };
-    return PopScope(
-      canPop: _step == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _step--);
-      },
-      child: SoftPage(
-        title: 'Invoice baru',
-        subtitle: invNo,
-        leading: const BackBtn(),
-        actions: [TextButton(onPressed: () => toast(context, 'Draft $invNo disimpan'), child: const Text('Draft'))],
-        bottomBar: _bottomBar(),
-        children: [
-          _StepPills(current: _step, onTap: (i) => setState(() => _step = i)),
-          const SizedBox(height: 4),
-          KeyedSubtree(
-            key: ValueKey(_step),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: content),
-          ),
-        ],
-      ),
+    return SoftPage(
+      title: 'Buat invoice',
+      subtitle: 'Draft · belum ada nomor',
+      leading: const BackBtn(),
+      bottomBar: _bottomBar(),
+      children: [
+        _StepPills(current: _step, onTap: (i) => setState(() => _step = i)),
+        const SizedBox(height: 4),
+        KeyedSubtree(
+          key: ValueKey(_step),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: content),
+        ),
+      ],
     );
   }
 
@@ -165,19 +257,19 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                if (_step > 0) ...[
-                  Expanded(child: OutlinedButton(onPressed: () => setState(() => _step--), child: const Text('Kembali'))),
-                  const SizedBox(width: 12),
-                ],
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _saveDraft,
+                    child: const Text('Simpan draft'),
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   flex: 2,
-                  child: FilledButton(
-                    onPressed: _next,
-                    child: Text(switch (_step) {
-                      0 => 'Lanjut ke barang',
-                      1 => 'Lanjut ke pembayaran',
-                      _ => 'Konfirmasi & cetak',
-                    }),
+                  child: FilledButton.icon(
+                    onPressed: _step == 0 ? () => setState(() => _step = 1) : _confirmInvoice,
+                    icon: const Icon(Icons.check_rounded, size: 20),
+                    label: Text(_step == 0 ? 'Lanjut ke barang' : 'Konfirmasi'),
                   ),
                 ),
               ],
@@ -186,7 +278,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         ),
       );
 
-  // ───────────── Langkah 1: Customer ─────────────
+  // ───────────── Langkah 0: Pilih Customer ─────────────
   List<Widget> _customerStep() {
     final q = _customerQuery.toLowerCase();
     final list = app.customers
@@ -221,33 +313,33 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
             child: Panel(
               leaf: 40,
               selected: _customer == list[i],
-              onTap: () => setState(() => _customer = list[i]),
+              onTap: () => setState(() {
+                _customer = list[i];
+                _step = 1;
+              }),
               child: Row(
                 children: [
-                  Monogram(list[i].business.split(' ').take(2).map((w) => w[0]).join(),
-                      size: 48, gradient: const LinearGradient(colors: [GK.sky, Color(0xFF2F6BB8)])),
+                  Monogram(list[i].initials, size: 48),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(list[i].business, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                        Text(list[i].name, style: const TextStyle(fontSize: 13)),
+                        Text('${list[i].name} · cabang ${list[i].branch}', style: const TextStyle(fontSize: 13, color: GK.muted)),
                         const SizedBox(height: 6),
                         Wrap(spacing: 6, runSpacing: 6, children: [
-                          Pill.gray(list[i].branch, icon: Icons.place_outlined),
                           list[i].termDays == 0 ? const Pill.gray('Tunai') : Pill.sky('Tempo ${list[i].termDays} hari'),
+                          if (list[i].leftoverCups > 0)
+                            Pill.amber('Sisa sablon ${list[i].leftoverCups} pcs'),
                         ]),
                       ],
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Icon(
-                      _customer == list[i] ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                      color: _customer == list[i] ? GK.brand : GK.line,
-                      size: 26,
-                    ),
+                  Icon(
+                    _customer == list[i] ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                    color: _customer == list[i] ? GK.brand : GK.line,
+                    size: 26,
                   ),
                 ],
               ),
@@ -255,65 +347,156 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
           ),
         ),
       OutlinedButton.icon(
-        onPressed: () => toast(context, 'Form customer baru: [BELUM DIDESAIN]'),
+        onPressed: () => showCustomerBaruDialog(context),
         icon: const Icon(Icons.person_add_alt_rounded),
         label: const Text('Customer baru'),
       ),
     ];
   }
 
-  // ───────────── Langkah 2: Barang & sablon ─────────────
+  // ───────────── Langkah 1: Barang, Sablon, Jadwal & Pembayaran (BuatInvoice.dc.html) ─────────────
   List<Widget> _itemsStep() {
+    final c = _customer ?? app.customers.first;
+    final remaining = (_total - _dp) < 0 ? 0 : _total - _dp;
+
     return [
-      const SizedBox(height: 14),
-      if (_customer != null)
-        Entrance(
-          index: 0,
-          child: Panel(
-            padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
-            child: Row(
-              children: [
-                const Icon(Icons.storefront_rounded, color: GK.brand),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text('${_customer!.business} · ${_customer!.branch}',
-                      style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
-                ),
-                TextButton(onPressed: () => setState(() => _step = 0), child: const Text('Ganti')),
-              ],
+      TitleView('Customer', action: 'Ganti', onAction: () => setState(() => _step = 0)),
+      Panel(
+        onTap: () => setState(() => _step = 0),
+        child: Row(
+          children: [
+            Monogram(c.initials, size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(c.business, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  Text('${c.name} · cabang ${c.branch}', style: const TextStyle(fontSize: 12, color: GK.muted)),
+                ],
+              ),
             ),
-          ),
+            Pill.gray(c.termDays == 0 ? 'Tunai' : 'Tempo ${c.termDays} hari'),
+          ],
         ),
-      Entrance(index: 1, child: TitleView('Barang · ${_lines.length}')),
+      ),
+      const Padding(
+        padding: EdgeInsets.fromLTRB(4, 10, 4, 0),
+        child: Row(
+          children: [
+            Icon(Icons.history_rounded, size: 18, color: GK.muted),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Diisi dari pesanan terakhir: harga, warna sablon, termin DP.',
+                style: TextStyle(fontSize: 13, color: GK.muted),
+              ),
+            ),
+          ],
+        ),
+      ),
+
+      TitleView('Barang & sablon', action: 'Pilih dari stok', onAction: _addItem),
       for (var i = 0; i < _lines.length; i++)
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: Entrance(
-            index: i + 2,
-            child: _LineCard(
-              key: ObjectKey(_lines[i]),
-              line: _lines[i],
-              onChanged: () => setState(() {}),
-              onRemove: () => setState(() => _lines.removeAt(i)),
-            ),
+          child: _LineCard(
+            key: ObjectKey(_lines[i]),
+            line: _lines[i],
+            customer: c,
+            onChanged: () => setState(_syncDp),
+            onRemove: () => setState(() {
+              _lines.removeAt(i);
+              _syncDp();
+            }),
           ),
         ),
       if (_lines.isEmpty)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
-          child: Text('Belum ada barang. Tambah dari stok gudang.', textAlign: TextAlign.center, style: TextStyle(color: GK.muted)),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: OutlinedButton.icon(
+            onPressed: _addItem,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Tambah barang dari stok'),
+          ),
         ),
-      OutlinedButton.icon(
-        onPressed: _addItem,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Tambah barang dari stok'),
+
+      const TitleView('Jadwal produksi'),
+      Panel(
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: GK.successSoft, borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.event_available_rounded, color: GK.success),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Muat · selesai Sab 24 Okt', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                  Text(
+                    '${_totalProdHours.round()} jam (screen ${_totalScreenHours.round()} jam + cetak ${_totalPrintHours.round()} jam) · sisa Jumat 3,5 jam',
+                    style: const TextStyle(fontSize: 12, color: GK.muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+
+      TitleView('Pembayaran', action: 'Detail', onAction: () => setState(() => _step = 2)),
+      Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final t in Termin.values)
+                  _MChip(
+                    label: t.label,
+                    selected: _termin == t,
+                    onTap: () => setState(() {
+                      _termin = t;
+                      _dpEdited = false;
+                      _syncDp();
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            KV('DP sebelum produksi', rp(_dp)),
+            KV('Pelunasan saat barang diterima', rp(remaining)),
+            KV('Deadline', 'Sen, ${tgl(_deadline)}'),
+            const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: SoftDivider()),
+            const Text('Catatan di invoice', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final e in _notes.entries)
+                  _MChip(
+                    label: e.key,
+                    selected: e.value,
+                    onTap: () => setState(() => _notes[e.key] = !e.value),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     ];
   }
 
-  // ───────────── Langkah 3: Bayar & catatan ─────────────
+  // ───────────── Langkah 2: Detail Pembayaran, Bukti Transfer & Diskon ─────────────
   List<Widget> _payStep() {
-    final remaining = _total - _dp;
+    final remaining = (_total - _dp) < 0 ? 0 : _total - _dp;
     return [
       const Entrance(index: 0, child: TitleView('Termin pembayaran')),
       Entrance(
@@ -322,147 +505,104 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
           value: _termin,
           onChanged: (t) => setState(() {
             _termin = t;
+            _dpEdited = false;
             _syncDp();
           }),
           items: [for (final t in Termin.values) (t, t.label)],
         ),
       ),
-      if (_termin == Termin.dp) ...[
-        const SizedBox(height: 14),
-        Entrance(
-          index: 2,
-          child: Panel(
-            leaf: 48,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 24),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _dpCtrl,
-                          keyboardType: TextInputType.number,
-                          onChanged: (_) => setState(() => _dpEdited = true),
-                          decoration: const InputDecoration(labelText: 'DP disepakati', prefixText: 'Rp '),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () async {
-                            final d = await showDatePicker(
-                              context: context,
-                              initialDate: _deadline,
-                              firstDate: DateTime.now(),
-                              lastDate: DateTime.now().add(const Duration(days: 120)),
-                              helpText: 'Deadline kirim',
-                            );
-                            if (d != null) setState(() => _deadline = d);
-                          },
-                          child: InputDecorator(
-                            decoration: const InputDecoration(labelText: 'Deadline kirim'),
-                            child: Text(tglPendek(_deadline), style: const TextStyle(fontSize: 16)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text('DP 50% dan deadline +4 hari terisi otomatis, bisa diubah.',
-                    style: TextStyle(fontSize: 12, color: GK.muted)),
-                const SizedBox(height: 10),
-                const SoftDivider(),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('DP sudah diterima', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                  value: _dpPaid,
-                  onChanged: (v) => setState(() => _dpPaid = v),
-                ),
-                if (_dpPaid) ...[
-                  ChipToggle<bool>(
-                    value: _transfer,
-                    onChanged: (v) => setState(() => _transfer = v),
-                    items: const [(true, 'Transfer'), (false, 'Tunai')],
-                  ),
-                  if (_transfer) ...[
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () => setState(() => _proofAttached = !_proofAttached),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: _proofAttached ? GK.success : GK.brand,
-                        side: BorderSide(color: _proofAttached ? GK.success : GK.brand, width: 1.4),
-                      ),
-                      icon: Icon(_proofAttached ? Icons.check_circle_rounded : Icons.photo_camera_outlined),
-                      label: Text(_proofAttached ? 'Bukti transfer terlampir' : 'Foto bukti transfer (wajib)'),
+      const SizedBox(height: 14),
+      Entrance(
+        index: 2,
+        child: Panel(
+          leaf: 48,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _dpCtrl,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() => _dpEdited = true),
+                      decoration: const InputDecoration(labelText: 'DP disepakati', prefixText: 'Rp '),
                     ),
-                  ],
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () async {
+                        final d = await showDatePicker(
+                          context: context,
+                          initialDate: _deadline,
+                          firstDate: DateTime.now().subtract(const Duration(days: 7)),
+                          lastDate: DateTime.now().add(const Duration(days: 120)),
+                          helpText: 'Deadline kirim',
+                        );
+                        if (d != null) setState(() => _deadline = d);
+                      },
+                      child: InputDecorator(
+                        decoration: const InputDecoration(labelText: 'Deadline kirim'),
+                        child: Text(tglPendek(_deadline), style: const TextStyle(fontSize: 16)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const SoftDivider(),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('DP sudah diterima sekarang', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                value: _dpPaid,
+                onChanged: (v) => setState(() => _dpPaid = v),
+              ),
+              if (_dpPaid) ...[
+                ChipToggle<bool>(
+                  value: _transfer,
+                  onChanged: (v) => setState(() => _transfer = v),
+                  items: const [(true, 'Transfer'), (false, 'Tunai')],
+                ),
+                if (_transfer) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => setState(() => _proofAttached = !_proofAttached),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _proofAttached ? GK.success : GK.brand,
+                      side: BorderSide(color: _proofAttached ? GK.success : GK.brand, width: 1.4),
+                    ),
+                    icon: Icon(_proofAttached ? Icons.check_circle_rounded : Icons.photo_camera_outlined),
+                    label: Text(_proofAttached ? 'Bukti transfer terlampir' : 'Foto bukti transfer (wajib)'),
+                  ),
                 ],
               ],
-            ),
-          ),
-        ),
-      ],
-      const Entrance(index: 3, child: TitleView('Jadwal pembayaran')),
-      Entrance(
-        index: 4,
-        child: Panel(
-          child: Column(
-            children: _termin == Termin.dp
-                ? [
-                    _PayRow(n: 1, label: 'DP', amount: _dp, done: _dpPaid),
-                    const _PayRow(n: 2, label: 'Cicilan', amount: null),
-                    _PayRow(n: 3, label: 'Pelunasan', amount: remaining < 0 ? 0 : remaining, last: true),
-                  ]
-                : [
-                    _PayRow(
-                      n: 1,
-                      label: _termin == Termin.tunai ? 'Lunas saat ambil' : 'Pelunasan · ${_termin.label.toLowerCase()}',
-                      amount: _total,
-                      last: true,
-                    ),
-                  ],
-          ),
-        ),
-      ),
-      const Entrance(index: 5, child: TitleView('Catatan di invoice')),
-      Entrance(
-        index: 6,
-        child: Panel(
-          padding: const EdgeInsets.fromLTRB(6, 6, 14, 14),
-          child: Column(
-            children: [
-              for (final e in _notes.entries)
-                CheckboxListTile(
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                  value: e.value,
-                  onChanged: (v) => setState(() => _notes[e.key] = v ?? false),
-                  title: Text(e.key, style: const TextStyle(fontSize: 14)),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: TextField(
-                  controller: _noteCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Catatan khusus (opsional)'),
-                ),
-              ),
             ],
           ),
         ),
       ),
-      const Entrance(index: 7, child: TitleView('Ringkasan')),
+      const Entrance(index: 3, child: TitleView('Jadwal pembayaran (maks. 3x)')),
       Entrance(
-        index: 8,
+        index: 4,
+        child: Panel(
+          child: Column(
+            children: [
+              _PayRow(n: 1, label: 'DP', amount: _dp, done: _dpPaid),
+              const _PayRow(n: 2, label: 'Pembayaran 2', amount: null),
+              _PayRow(n: 3, label: 'Pelunasan (wajib lunas)', amount: remaining, last: true),
+            ],
+          ),
+        ),
+      ),
+      const Entrance(index: 5, child: TitleView('Ringkasan & Diskon')),
+      Entrance(
+        index: 6,
         child: Panel(
           leaf: 56,
           child: Column(
             children: [
-              Padding(padding: const EdgeInsets.only(right: 28), child: KV('Subtotal', rp(_subtotal))),
+              KV('Subtotal', rp(_subtotal)),
               const SizedBox(height: 6),
               TextField(
                 controller: _discCtrl,
@@ -471,7 +611,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
                 decoration: const InputDecoration(labelText: 'Diskon', prefixText: 'Rp ', isDense: true),
               ),
               const SizedBox(height: 6),
-              KV('Modal barang', rp(_cost)),
+              KV('Modal barang (FIFO)', rp(_cost)),
               const SoftDivider(),
               KV('Total invoice', rp(_total), strong: true),
             ],
@@ -489,6 +629,52 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
 }
 
 // ═════════════════════════ Komponen invoice ═════════════════════════
+
+class _MChip extends StatelessWidget {
+  const _MChip({required this.label, required this.selected, required this.onTap, this.icon});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? GK.brandSoft : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: selected ? GK.brandSoft : const Color(0xFF807D77)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                const Icon(Icons.check_rounded, size: 16, color: GK.brandDeep),
+                const SizedBox(width: 4),
+              ] else if (icon != null) ...[
+                Icon(icon, size: 16, color: GK.ink),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? GK.brandDeep : GK.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Tiga kapsul langkah: selesai = merah muda + centang, aktif = merah penuh.
 class _StepPills extends StatelessWidget {
@@ -508,7 +694,7 @@ class _StepPills extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.only(right: i == 2 ? 0 : 8),
             child: Semantics(
-              button: done,
+              button: true,
               label: 'Langkah ${i + 1} ${_labels[i]}${done ? ', selesai' : ''}',
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
@@ -522,7 +708,7 @@ class _StepPills extends StatelessWidget {
                   type: MaterialType.transparency,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(23),
-                    onTap: done ? () => onTap(i) : null,
+                    onTap: () => onTap(i),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -556,15 +742,25 @@ class _StepPills extends StatelessWidget {
   }
 }
 
+/// Tier margin sesuai aturan bisnis: <10% perlu approval, 10-15% tipis, 15-25% normal, >25% bagus.
 class _MarginPill extends StatelessWidget {
-  const _MarginPill(this.margin);
+  const _MarginPill(this.margin, {this.onRibbon = false});
   final double margin;
+  final bool onRibbon;
 
   @override
   Widget build(BuildContext context) {
-    if (margin >= 0.15) return Pill('Margin ${persen(margin)}', icon: Icons.trending_up_rounded);
-    if (margin >= 0.08) return Pill.amber('Margin ${persen(margin)} · tipis', icon: Icons.trending_flat_rounded);
-    return Pill.coral('Margin ${persen(margin)} · rendah', icon: Icons.trending_down_rounded);
+    final p = persen(margin);
+    if (margin >= 0.25) {
+      return Pill('Margin $p · bagus', bg: onRibbon ? Colors.white : GK.successSoft);
+    }
+    if (margin >= 0.15) {
+      return Pill(onRibbon ? 'Margin $p · normal' : 'Margin $p', bg: onRibbon ? Colors.white : GK.successSoft);
+    }
+    if (margin >= 0.10) {
+      return Pill.amber('Margin $p · tipis', icon: Icons.trending_flat_rounded);
+    }
+    return Pill.coral('Margin $p · perlu ACC', icon: Icons.warning_amber_rounded);
   }
 }
 
@@ -640,8 +836,15 @@ class _PayRow extends StatelessWidget {
 }
 
 class _LineCard extends StatefulWidget {
-  const _LineCard({super.key, required this.line, required this.onChanged, required this.onRemove});
+  const _LineCard({
+    super.key,
+    required this.line,
+    required this.customer,
+    required this.onChanged,
+    required this.onRemove,
+  });
   final InvoiceLine line;
+  final Customer customer;
   final VoidCallback onChanged, onRemove;
 
   @override
@@ -649,26 +852,28 @@ class _LineCard extends StatefulWidget {
 }
 
 class _LineCardState extends State<_LineCard> {
-  static const _sablonColors = ['Hitam', 'Putih', 'Merah', 'Emas'];
+  static const _sablonColors = ['Merah', 'Hitam', 'Putih'];
   static const _step = 500;
 
-  late final _qty = TextEditingController(text: angka(widget.line.qty));
   late final _price = TextEditingController(text: angka(widget.line.price));
+  late final _lidQty = TextEditingController(text: angka(widget.line.lidQty));
   late final _lidPrice = TextEditingController(text: angka(widget.line.lidPrice));
 
   InvoiceLine get l => widget.line;
 
   @override
   void dispose() {
-    _qty.dispose();
     _price.dispose();
+    _lidQty.dispose();
     _lidPrice.dispose();
     super.dispose();
   }
 
   void _setQty(int v) {
-    l.qty = v < 0 ? 0 : v;
-    _qty.text = angka(l.qty);
+    final next = v < 0 ? 0 : v;
+    l.qty = next;
+    l.lidQty = next;
+    _lidQty.text = angka(next);
     widget.onChanged();
   }
 
@@ -682,182 +887,230 @@ class _LineCardState extends State<_LineCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 8, 0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CodeTag(item.code),
-                      const SizedBox(height: 8),
-                      Text(item.name.toUpperCase(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 6),
-                      Wrap(spacing: 6, runSpacing: 6, children: [
-                        Pill.gray(item.material),
-                        Pill.gray(item.color),
-                        Pill.gray(item.size),
-                        Pill('Stok ${angka(item.stock)}', icon: Icons.inventory_2_outlined),
-                      ]),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Hapus barang',
-                  onPressed: widget.onRemove,
-                  icon: const Icon(Icons.delete_outline_rounded, color: GK.brand),
-                ),
-              ],
-            ),
-          ),
-          Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Row(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  flex: 5,
-                  child: TextField(
-                    controller: _qty,
-                    keyboardType: TextInputType.number,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                    onChanged: (v) {
-                      l.qty = parseAngka(v);
-                      widget.onChanged();
-                    },
-                    decoration: InputDecoration(
-                      labelText: 'Jumlah pcs',
-                      errorText: l.qty > item.stock ? 'Maks. ${angka(item.stock)}' : null,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                      prefixIcon: IconButton(
-                        tooltip: 'Kurangi $_step',
-                        icon: const Icon(Icons.remove_rounded, color: GK.brand),
-                        onPressed: () => _setQty(l.qty - _step),
-                      ),
-                      suffixIcon: IconButton(
-                        tooltip: 'Tambah $_step',
-                        icon: const Icon(Icons.add_rounded, color: GK.brand),
-                        onPressed: () => _setQty(l.qty + _step),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 4,
-                  child: TextField(
-                    controller: _price,
-                    keyboardType: TextInputType.number,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                    onChanged: (v) {
-                      l.price = parseAngka(v);
-                      widget.onChanged();
-                    },
-                    decoration: const InputDecoration(labelText: 'Harga body', prefixText: 'Rp '),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (item.lidFits)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(12, 4, 8, 12),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: GK.line, width: 1.5)),
-                child: Column(
+                // Header baris
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.layers_rounded, color: GK.brand, size: 20),
-                        const SizedBox(width: 8),
-                        const Expanded(child: Text('Pakai tutup', style: TextStyle(fontWeight: FontWeight.w700))),
-                        Switch(
-                          value: l.useLid,
-                          onChanged: (v) {
-                            l.useLid = v;
-                            widget.onChanged();
-                          },
-                        ),
-                      ],
-                    ),
-                    if (l.useLid) ...[
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final lid in app.lids)
-                            ChoiceChip(
-                              label: Text('${lid.name} ${lid.color}${lid.stock == 0 ? ' · habis' : ''}'),
-                              selected: l.lid == lid,
-                              selectedColor: GK.brandSoft,
-                              onSelected: lid.stock == 0
-                                  ? null
-                                  : (_) {
-                                      l
-                                        ..lid = lid
-                                        ..lidPrice = lid.price;
-                                      _lidPrice.text = angka(lid.price);
-                                      widget.onChanged();
-                                    },
-                            ),
+                          Text(item.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          CodeTag(item.code),
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      Padding(
-                        padding: const EdgeInsets.only(right: 4),
-                        child: TextField(
-                          controller: _lidPrice,
-                          keyboardType: TextInputType.number,
-                          onChanged: (v) {
-                            l.lidPrice = parseAngka(v);
-                            widget.onChanged();
-                          },
-                          decoration: InputDecoration(
-                            labelText: 'Harga tutup',
-                            prefixText: 'Rp ',
-                            helperText: l.lid == null ? null : 'Stok tutup ${angka(l.lid!.stock)}',
-                            isDense: true,
-                          ),
-                        ),
+                    ),
+                    Pill('Tersedia ${angka(item.available)}'),
+                    if (widget.onRemove != _noop)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Hapus baris',
+                        onPressed: widget.onRemove,
+                        icon: const Icon(Icons.close_rounded, size: 18, color: GK.muted),
                       ),
-                    ],
                   ],
                 ),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            child: const Text('Sablon', style: TextStyle(fontWeight: FontWeight.w700)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final c in _sablonColors)
-                  FilterChip(
-                    label: Text(c),
-                    selected: l.sablon.contains(c),
-                    selectedColor: GK.brandSoft,
-                    checkmarkColor: GK.brand,
-                    onSelected: (on) {
-                      on ? l.sablon.add(c) : l.sablon.remove(c);
-                      widget.onChanged();
-                    },
+                const SizedBox(height: 14),
+
+                // Jumlah (pcs) + Harga / pcs
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Counter(
+                        label: 'Jumlah (pcs)',
+                        value: l.qty,
+                        max: 99999,
+                        step: _step,
+                        onChanged: _setQty,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _price,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                        onChanged: (v) {
+                          l.price = parseAngka(v);
+                          widget.onChanged();
+                        },
+                        decoration: const InputDecoration(
+                          labelText: 'Harga / pcs',
+                          prefixText: 'Rp ',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                // Pakai tutup (Tutup jadi baris sendiri, qty & harga sendiri)
+                if (item.lidFits) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 8, 12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: GK.line, width: 1.5),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Pakai tutup', style: TextStyle(fontWeight: FontWeight.w700)),
+                                  Text('Tutup jadi baris sendiri', style: TextStyle(fontSize: 12, color: GK.muted)),
+                                ],
+                              ),
+                            ),
+                            Switch(
+                              value: l.useLid,
+                              activeThumbColor: Colors.white,
+                              activeTrackColor: GK.brand,
+                              onChanged: (v) {
+                                l.useLid = v;
+                                widget.onChanged();
+                              },
+                            ),
+                          ],
+                        ),
+                        if (l.useLid) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final lid in app.lids.where((x) => x.stock > 0))
+                                _MChip(
+                                  label: '${lid.name} ${lid.color}',
+                                  selected: l.lid?.code == lid.code,
+                                  onTap: () {
+                                    l
+                                      ..lid = lid
+                                      ..lidPrice = lid.price;
+                                    _lidPrice.text = angka(lid.price);
+                                    widget.onChanged();
+                                  },
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _lidQty,
+                                    keyboardType: TextInputType.number,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                                    onChanged: (v) {
+                                      l.lidQty = parseAngka(v);
+                                      widget.onChanged();
+                                    },
+                                    decoration: const InputDecoration(labelText: 'Qty tutup'),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _lidPrice,
+                                    keyboardType: TextInputType.number,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                                    onChanged: (v) {
+                                      l.lidPrice = parseAngka(v);
+                                      widget.onChanged();
+                                    },
+                                    decoration: const InputDecoration(labelText: 'Harga / pcs', prefixText: 'Rp '),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
+                ],
+
+                // Warna sablon
+                const SizedBox(height: 14),
+                const Text('Warna sablon', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final c in _sablonColors)
+                      _MChip(
+                        label: c,
+                        selected: l.sablon.contains(c),
+                        onTap: () {
+                          l.sablon.contains(c) ? l.sablon.remove(c) : l.sablon.add(c);
+                          widget.onChanged();
+                        },
+                      ),
+                    _MChip(
+                      label: 'Warna lain',
+                      selected: l.sablon.contains('Emas'),
+                      icon: Icons.add_rounded,
+                      onTap: () {
+                        l.sablon.contains('Emas') ? l.sablon.remove('Emas') : l.sablon.add('Emas');
+                        widget.onChanged();
+                      },
+                    ),
+                  ],
+                ),
+
+                // Status logo & area cetak
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Icon(Icons.image_outlined, color: GK.success, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          style: const TextStyle(fontSize: 13),
+                          children: [
+                            TextSpan(text: '${widget.customer.logoFile} · '),
+                            const TextSpan(text: 'muat area cetak', style: TextStyle(fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(99),
+                      onTap: () {
+                        l.isNewLogo = !l.isNewLogo;
+                        widget.onChanged();
+                      },
+                      child: l.isNewLogo ? const Pill.amber('Logo baru (2j)') : const Pill.gray('Logo lama'),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
+
           const SizedBox(height: 14),
-          // Ringkasan baris: pita merah di dasar kartu
+
+          // Pita merah bawah (Ribbon)
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            decoration: const BoxDecoration(gradient: GK.redGradient),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: const BoxDecoration(
+              gradient: GK.redGradient,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(10)),
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -865,22 +1118,17 @@ class _LineCardState extends State<_LineCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        l.hasLid ? 'Body ${rp(l.price)} + tutup ${rp(l.lidPrice)}' : 'Body ${rp(l.price)}',
-                        style: const TextStyle(fontSize: 12, color: GK.onBrand),
+                        l.hasLid ? 'Subtotal baris (body + tutup)' : 'Subtotal baris (body)',
+                        style: const TextStyle(color: GK.onBrand, fontSize: 12),
                       ),
-                      Text('${rp(l.unitPrice)} /pcs',
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white)),
+                      Text(
+                        rp(l.total),
+                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+                      ),
                     ],
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(l.sablon.isEmpty ? 'Polos' : 'Sablon ${l.sablon.join(', ')}',
-                        style: const TextStyle(fontSize: 12, color: GK.onBrand)),
-                    Text(rp(l.total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
-                  ],
-                ),
+                _MarginPill(l.margin, onRibbon: true),
               ],
             ),
           ),
@@ -889,3 +1137,5 @@ class _LineCardState extends State<_LineCard> {
     );
   }
 }
+
+void _noop() {}
