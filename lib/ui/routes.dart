@@ -7,6 +7,7 @@ import 'screens/order_detail.dart';
 import 'screens/produksi.dart';
 import 'screens/restock.dart';
 import 'screens/stok.dart';
+import 'screens/kontak.dart';
 import 'screens/laporan.dart';
 import 'screens/uang.dart';
 
@@ -42,6 +43,11 @@ void daftarRute() {
     'laporan_produksi': () => const LaporanProduksiScreen(),
     'stok_lambat': () => const StokLambatScreen(),
     'kunci_periode': () => const KunciPeriodeScreen(),
+    'customers': () => const CustomersScreen(),
+    'customer_baru': () => const CustomerFormScreen(),
+    'prospek': () => const ProspekScreen(),
+    'suppliers': () => const SuppliersScreen(),
+    'supplier_baru': () => const SupplierFormScreen(),
   });
   aksiRute.addAll({
     'tugas_manual': tugasManualSheet,
@@ -57,5 +63,9 @@ void daftarRute() {
     'produk': (id) => ProdukDetailScreen(id),
     'po': (id) => PODetailScreen(id),
     'po_untuk': (id) => POBaruScreen(supplierId: id),
+    'customer': (id) => CustomerDetailScreen(id),
+    'customer_edit': (id) => CustomerFormScreen(id: id),
+    'supplier': (id) => SupplierDetailScreen(id),
+    'supplier_edit': (id) => SupplierFormScreen(id: id),
   });
 }

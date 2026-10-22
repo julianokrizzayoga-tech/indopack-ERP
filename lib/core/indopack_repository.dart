@@ -1520,18 +1520,7 @@ class IndopackRepository {
   }
 
   Future<void> simpanProspek(ProspekEntity p) async {
-    final baru = ProspekEntity(
-      id: p.id,
-      nama: p.nama,
-      wa: p.wa,
-      lokasi: p.lokasi,
-      produkMinat: p.produkMinat,
-      tahap: p.tahap,
-      followUp: p.followUp,
-      catatan: p.catatan,
-      customerId: p.customerId,
-      updatedAt: DateTime.now().millisecondsSinceEpoch,
-    );
+    final baru = p.copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch);
     db.store.prospeks[baru.id] = baru;
     try {
       await FirestoreSyncManager.syncProspek(baru);
@@ -1554,17 +1543,7 @@ class IndopackRepository {
       lokasi: p.lokasi,
     );
     await saveCustomer(customer);
-    await simpanProspek(ProspekEntity(
-      id: p.id,
-      nama: p.nama,
-      wa: p.wa,
-      lokasi: p.lokasi,
-      produkMinat: p.produkMinat,
-      tahap: 'Deal',
-      followUp: p.followUp,
-      catatan: p.catatan,
-      customerId: customer.id,
-    ));
+    await simpanProspek(p.copyWith(tahap: 'Deal', customerId: customer.id));
     return customer.id;
   }
 

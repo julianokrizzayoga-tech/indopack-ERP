@@ -17,6 +17,7 @@ import 'package:gudangku/ui/screens/order_detail.dart';
 import 'package:gudangku/ui/screens/produksi.dart';
 import 'package:gudangku/ui/screens/restock.dart';
 import 'package:gudangku/ui/screens/stok.dart';
+import 'package:gudangku/ui/screens/kontak.dart';
 import 'package:gudangku/ui/screens/laporan.dart';
 import 'package:gudangku/ui/screens/uang.dart';
 import 'package:gudangku/ui/screens/lainnya.dart';
@@ -109,5 +110,12 @@ void main() {
   testWidgets('analisis customer', (t) async => render(t, 'analisis_customer', const LabaPesananScreen(customer: true), h: 1100));
   testWidgets('laporan produksi', (t) async => render(t, 'laporan_produksi', const LaporanProduksiScreen(), h: 1300));
   testWidgets('stok lambat', (t) async => render(t, 'stok_lambat', const StokLambatScreen()));
+  testWidgets('customers', (t) async => render(t, 'customers', const CustomersScreen(), h: 1100));
+  testWidgets('customer detail', (t) async => render(t, 'customer_detail', const CustomerDetailScreen('C-KUM'), h: 1500));
+  testWidgets('customer form', (t) async => render(t, 'customer_form', const CustomerFormScreen(), h: 1200));
+  testWidgets('prospek', (t) async => render(t, 'prospek', const ProspekScreen(), h: 1100));
+  testWidgets('suppliers', (t) async => render(t, 'suppliers', const SuppliersScreen()));
+  testWidgets('supplier detail', (t) async => render(t, 'supplier_detail', const SupplierDetailScreen('S-PJ'), h: 1400));
+  testWidgets('supplier form', (t) async => render(t, 'supplier_form', const SupplierFormScreen(), h: 1300));
   testWidgets('kunci periode', (t) async => render(t, 'kunci_periode', const KunciPeriodeScreen()));
 }

@@ -33,7 +33,7 @@ Map<String, double> saldoPerRekening() {
   return m;
 }
 
-String _nomorWa(String? hp) {
+String nomorWa(String? hp) {
   var n = (hp ?? '').replaceAll(RegExp(r'[^0-9]'), '');
   if (n.startsWith('0')) n = '62${n.substring(1)}';
   return n;
@@ -510,7 +510,7 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
                   final teks = 'Halo Kak ${p.nama}, kami ingatkan tagihan Indopack:\n'
                       '${p.tagihan.map((t) => '- ${t.$1} (${tglDari(normalTanggal(t.$2))}): ${rp(t.$3)}').join('\n')}\n'
                       'Total ${rp(p.tagihan.fold(0.0, (a, t) => a + t.$3))}.${gk.rekening.utama == null ? '' : '\nTransfer ke ${gk.rekening.utama!.nama} ${gk.rekening.utama!.nomorRekening} a.n. ${gk.rekening.utama!.atasNama}.'}\nTerima kasih.';
-                  launchUrl(Uri.parse('https://wa.me/${_nomorWa(p.phone)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
+                  launchUrl(Uri.parse('https://wa.me/${nomorWa(p.phone)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
                 }),
               ),
               const SizedBox(width: 8),
@@ -811,7 +811,7 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
     if (ok != true) return;
     final teks = 'Halo ${_nama.text.trim()}, berikut tagihan Indopack:\n${rincian.map((x) => '- $x').join('\n')}\nTotal ${rp(_total)}${dp > 0 ? ', sudah dibayar ${rp(dp)}, sisa ${rp(_total - dp)}' : ''}.'
         '${gk.rekening.utama == null ? '' : '\nTransfer ke ${gk.rekening.utama!.nama} ${gk.rekening.utama!.nomorRekening} a.n. ${gk.rekening.utama!.atasNama}.'}\nTerima kasih.';
-    await launchUrl(Uri.parse('https://wa.me/${_nomorWa(_wa.text)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
+    await launchUrl(Uri.parse('https://wa.me/${nomorWa(_wa.text)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
     if (mounted) Navigator.pop(context);
   }
 }
