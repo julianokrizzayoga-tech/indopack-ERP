@@ -838,6 +838,27 @@ class PaymentEntity {
     int? createdAt,
   }) : createdAt = createdAt ?? 0;
 
+  PaymentEntity copyWith({
+    String? id,
+    String? invoiceId,
+    String? tanggal,
+    double? jumlah,
+    String? metode,
+    Object? catatan = _sentinel,
+    Object? buktiPath = _sentinel,
+    int? createdAt,
+  }) =>
+      PaymentEntity(
+        id: id ?? this.id,
+        invoiceId: invoiceId ?? this.invoiceId,
+        tanggal: tanggal ?? this.tanggal,
+        jumlah: jumlah ?? this.jumlah,
+        metode: metode ?? this.metode,
+        catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
+        buktiPath: identical(buktiPath, _sentinel) ? this.buktiPath : buktiPath as String?,
+        createdAt: createdAt ?? this.createdAt,
+      );
+
   Map<String, dynamic> toFirestoreMap() => {
         'id': id,
         'invoiceId': invoiceId,

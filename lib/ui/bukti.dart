@@ -1,10 +1,22 @@
-// Ambil foto bukti (transfer, nota, faktur) dari kamera atau galeri. Mengembalikan path file, atau null bila batal.
+// Ambil foto bukti (transfer, nota, faktur) dari kamera atau galeri.
+// Otomatis mengunggah ke Cloudinary via UnifiedStorageManager (Failover + Offline-first).
+// Mengembalikan HTTPS URL jika online, atau local path jika offline.
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../core/indopack_repository.dart';
+import '../core/unified_storage_manager.dart';
 import 'kit.dart';
 
-Future<String?> ambilFotoBukti(BuildContext context, {String judul = 'Foto bukti'}) async {
+Future<String?> ambilFotoBukti(
+  BuildContext context, {
+  String judul = 'Foto bukti',
+  String folder = 'indopack_media',
+  String? entityType,
+  String? entityId,
+  String? fieldName,
+  IndopackRepository? repo,
+}) async {
   final sumber = await showGkSheet<ImageSource>(
     context,
     title: judul,
@@ -24,7 +36,18 @@ Future<String?> ambilFotoBukti(BuildContext context, {String judul = 'Foto bukti
   if (sumber == null) return null;
   try {
     final f = await ImagePicker().pickImage(source: sumber, imageQuality: 70, maxWidth: 1600);
-    return f?.path;
+    if (f == null) return null;
+
+    // Upload with failover to Cloudinary
+    final result = await UnifiedStorageManager.uploadImageWithFailover(
+      filePath: f.path,
+      folder: folder,
+      entityType: entityType,
+      entityId: entityId,
+      fieldName: fieldName,
+      repo: repo,
+    );
+    return result.urlOrPath;
   } catch (e) {
     if (context.mounted) toast(context, 'Foto tidak bisa diambil: $e');
     return null;
