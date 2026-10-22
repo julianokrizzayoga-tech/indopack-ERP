@@ -1,1 +1,855 @@
-// Belum dibuat.
+// Stok (artboard E-Stok, E-ProdukDetail, E-ProdukForm, E-StokOpname, E-MasterList).
+import 'package:flutter/material.dart';
+
+import '../../core/akuntansi.dart' show normalTanggal;
+import '../../core/entities.dart';
+import '../../core/helpers.dart' show Formatters, KATEGORI_BAHAN;
+import '../../core/indopack_repository.dart';
+import '../app.dart';
+import '../data.dart';
+import '../format.dart';
+import '../kit.dart';
+import '../nav.dart';
+import '../widgets.dart';
+
+enum _Saring { semua, menipis, habis, lambat }
+
+class _DataStok {
+  _DataStok(this.dipesan, this.saran, this.lambat);
+  final Map<String, int> dipesan;
+  final List<SaranRestock> saran;
+  final Map<String, StokLambat> lambat;
+
+  static Future<_DataStok> load() async {
+    final dipesan = await gk.repo.stokDipesan();
+    return _DataStok(
+      dipesan,
+      await gk.repo.saranRestock(denganSupplier: false),
+      // Barang yang sedang dipesan pesanan aktif tidak dianggap lambat laku.
+      {for (final s in await gk.repo.stokLambatLaku(30)) if ((dipesan[s.kodeBarang] ?? 0) == 0) s.kodeBarang: s},
+    );
+  }
+}
+
+class StokScreen extends StatefulWidget {
+  const StokScreen({super.key});
+
+  @override
+  State<StokScreen> createState() => _StokScreenState();
+}
+
+class _StokScreenState extends State<StokScreen> {
+  var _saring = _Saring.semua;
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) => LiveFuture<_DataStok>(
+        load: _DataStok.load,
+        builder: (context, d) {
+          final semua = gk.repo.getAllProducts();
+          bool tipis(ProductEntity p) => p.stockQty > 0 && p.stockQty - (d.dipesan[p.kodeBarang] ?? 0) < p.reorderPoint;
+          final nilai = semua.fold(0.0, (a, p) => a + p.stockQty * p.hargaBeli);
+          final list = semua.where((p) {
+            if (_q.isNotEmpty && !'${p.namaBarang} ${p.kodeBarang}'.toLowerCase().contains(_q.toLowerCase())) return false;
+            return switch (_saring) {
+              _Saring.semua => true,
+              _Saring.menipis => tipis(p),
+              _Saring.habis => p.stockQty <= 0,
+              _Saring.lambat => d.lambat.containsKey(p.kodeBarang),
+            };
+          }).toList();
+          final grup = <String, List<ProductEntity>>{};
+          for (final p in list..sort((a, b) => _urutGrup(a).compareTo(_urutGrup(b)))) {
+            grup.putIfAbsent(_grup(p), () => []).add(p);
+          }
+          final nilaiSaran = d.saran.fold(0.0, (a, s) => a + s.qtySaran * s.hargaBeli);
+          return GkPage(
+            title: 'Stok',
+            subtitle: '${semua.length} SKU${gk.isOperator ? '' : ' · nilai modal ${rpRingkas(nilai)}'}',
+            back: true,
+            actions: [
+              GkIconButton(icon: Icons.fact_check_outlined, label: 'Stok opname', onTap: () => bukaRute(context, 'opname')),
+              if (!gk.isOperator) GkIconButton(icon: Icons.add_rounded, label: 'Barang baru', onTap: () => go(context, const ProdukFormScreen())),
+            ],
+            children: [
+              GkSearch(hint: 'Cari barang atau kode', onChanged: (v) => setState(() => _q = v)),
+              const SizedBox(height: 12),
+              FilterChips<_Saring>(
+                items: [
+                  (_Saring.semua, 'Semua', semua.length),
+                  (_Saring.menipis, 'Menipis', semua.where(tipis).length),
+                  (_Saring.habis, 'Habis', semua.where((p) => p.stockQty <= 0).length),
+                  (_Saring.lambat, 'Lambat laku', d.lambat.length),
+                ],
+                value: _saring,
+                onChanged: (s) => setState(() => _saring = s),
+              ),
+              if (d.saran.isNotEmpty && !gk.isOperator) ...[
+                gap14,
+                GkCard(
+                  leaf: true,
+                  tone: Tone.ok,
+                  onTap: () => bukaRute(context, 'po_baru'),
+                  child: Row(children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle),
+                      child: const Icon(Icons.auto_awesome_rounded),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Saran restock: ${d.saran.length} barang', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text('Dari stok min/maks + PO berjalan · ±${rpRingkas(nilaiSaran)}', style: const TextStyle(fontSize: 12, color: GK.okSoft)),
+                      ]),
+                    ),
+                    const Icon(Icons.chevron_right_rounded),
+                  ]),
+                ),
+              ],
+              if (list.isEmpty)
+                const EmptyState(icon: Icons.inventory_2_outlined, title: 'Tidak ada barang', message: 'Coba ganti filter atau kata kunci.'),
+              for (final e in grup.entries) ...[
+                SectionHeader(e.key, trailing: Text('${e.value.length} SKU', style: tSmall)),
+                for (final p in e.value) ...[_KartuStok(p, d), const SizedBox(height: 10)],
+              ],
+            ],
+          );
+        },
+      );
+
+  static int _urutGrup(ProductEntity p) => const ['Cup PP', 'Cup PET', 'Paper', 'Tutup', 'Bahan produksi'].indexOf(_grup(p)) & 0xff;
+
+  static String _grup(ProductEntity p) {
+    if (p.kategori.toUpperCase() == 'TUTUP') return 'Tutup';
+    if (p.kategori == KATEGORI_BAHAN) return 'Bahan produksi';
+    final m = p.material.toUpperCase();
+    if (m.contains('PET')) return 'Cup PET';
+    if (m.contains('PAPER')) return 'Paper';
+    if (m.contains('PP')) return 'Cup PP';
+    return p.material;
+  }
+}
+
+class _KartuStok extends StatelessWidget {
+  const _KartuStok(this.p, this.d);
+  final ProductEntity p;
+  final _DataStok d;
+
+  @override
+  Widget build(BuildContext context) {
+    final pesan = d.dipesan[p.kodeBarang] ?? 0;
+    final tersedia = p.stockQty - pesan;
+    final habis = p.stockQty <= 0;
+    final tipis = !habis && tersedia < p.reorderPoint;
+    final lambat = d.lambat[p.kodeBarang];
+    final saran = d.saran.where((s) => s.kodeBarang == p.kodeBarang).firstOrNull;
+    final maks = p.stokMaks > 0 ? p.stokMaks : (p.reorderPoint * 5);
+    return GkCard(
+      onTap: () => bukaRute(context, 'produk:${p.kodeBarang}'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(p.namaBarang, style: tB),
+              const SizedBox(height: 4),
+              CodeTag(p.kodeBarang),
+            ]),
+          ),
+          if (habis)
+            const Pill('Habis', soft: Soft.red, icon: Icons.error_rounded)
+          else if (tipis)
+            const Pill('Menipis', soft: Soft.amber, icon: Icons.warning_rounded)
+          else if (lambat != null)
+            const Pill('Lambat laku', soft: Soft.gray, icon: Icons.hourglass_empty_rounded)
+          else
+            const Pill('Aman'),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: _Angka('Fisik', angka(p.stockQty))),
+          Expanded(child: _Angka('Dipesan', angka(pesan), warna: pesan > 0 ? GK.amber : null)),
+          Expanded(child: _Angka('Tersedia', angka(tersedia), warna: tersedia < p.reorderPoint ? GK.amber : GK.ok)),
+        ]),
+        const SizedBox(height: 10),
+        ProgressBar(maks <= 0 ? 0 : tersedia / maks, color: habis ? GK.redDeep : (tipis ? GK.amberMid : GK.ok)),
+        const SizedBox(height: 4),
+        Text(
+          lambat != null
+              ? '${angka(p.stockQty)} pcs · ${lambat.hariDiam == null ? 'belum pernah keluar' : 'keluar terakhir ${lambat.hariDiam} hari lalu'}'
+              : 'min ${angka(p.reorderPoint)}${p.stokMaks > 0 ? ' · maks ${angka(p.stokMaks)}' : ''}${saran != null ? ' · saran PO ${angka(saran.qtySaran)}' : ''}${saran != null && saran.masukPo > 0 ? ' · di PO ${angka(saran.masukPo)}' : ''}',
+          style: const TextStyle(fontSize: 11, color: GK.muted),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Angka extends StatelessWidget {
+  const _Angka(this.l, this.v, {this.warna});
+  final String l, v;
+  final Color? warna;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(l, style: const TextStyle(fontSize: 11, color: GK.muted)),
+        Text(v, style: TextStyle(fontWeight: FontWeight.w800, color: warna)),
+      ]);
+}
+
+// ───────────────────────── Detail produk ─────────────────────────
+
+enum _Tab { info, batch, riwayat, harga }
+
+class ProdukDetailScreen extends StatefulWidget {
+  const ProdukDetailScreen(this.kode, {super.key});
+  final String kode;
+
+  @override
+  State<ProdukDetailScreen> createState() => _ProdukDetailScreenState();
+}
+
+class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
+  var _tab = _Tab.info;
+
+  @override
+  Widget build(BuildContext context) => LiveFuture<(Map<String, int>, RincianHpp)>(
+        load: () async => (await gk.repo.stokDipesan(), await gk.repo.rincianHpp(null, widget.kode)),
+        builder: (context, x) {
+          final p = gk.db.store.products[widget.kode];
+          if (p == null) {
+            return const GkPage(title: 'Barang', back: true, children: [EmptyState(icon: Icons.search_off_rounded, title: 'Barang tidak ditemukan', message: 'Mungkin sudah dihapus.')]);
+          }
+          final pesan = x.$1[p.kodeBarang] ?? 0;
+          final tersedia = p.stockQty - pesan;
+          final keluar30 = gk.repo
+              .getStockMovementsByProduct(p.kodeBarang)
+              .where((m) => m.tipe == 'KELUAR' && DateTime.now().difference(parseTgl(normalTanggal(m.tanggal)) ?? DateTime(2000)).inDays <= 30)
+              .fold(0, (a, m) => a + m.qty);
+          final habisDalam = keluar30 <= 0 ? null : (tersedia / (keluar30 / 30)).floor();
+          final owner = gk.isOwner;
+          return GkPage(
+            title: p.namaBarang,
+            under: CodeTag(p.kodeBarang),
+            back: true,
+            actions: [
+              if (!gk.isOperator) GkIconButton(icon: Icons.edit_outlined, label: 'Ubah barang', onTap: () => go(context, ProdukFormScreen(produk: p))),
+            ],
+            children: [
+              GkCard(
+                leafL: true,
+                tone: tersedia <= 0 ? Tone.red : (tersedia < p.reorderPoint ? Tone.amber : Tone.ok),
+                padding: const EdgeInsets.all(18),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Tersedia untuk dijual', style: TextStyle(color: GK.okSoft, fontWeight: FontWeight.w600)),
+                  Text('${angka(tersedia)} pcs', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+                  Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 14, 0, 12)),
+                  Row(children: [
+                    Expanded(child: _Putih(angka(p.stockQty), 'fisik')),
+                    Expanded(child: _Putih(angka(pesan), 'direservasi')),
+                    Expanded(child: _Putih(habisDalam == null ? '—' : '±$habisDalam hari', 'habis di laju ini')),
+                  ]),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              UnderlineTabs<_Tab>(
+                items: [(_Tab.info, 'Info'), if (owner) (_Tab.batch, 'Batch FIFO'), (_Tab.riwayat, 'Riwayat'), if (owner) (_Tab.harga, 'Harga')],
+                value: _tab,
+                onChanged: (t) => setState(() => _tab = t),
+              ),
+              ...switch (_tab) {
+                _Tab.info => _info(context, p),
+                _Tab.batch => _batch(p),
+                _Tab.riwayat => _riwayat(p),
+                _Tab.harga => _harga(p, x.$2),
+              },
+            ],
+          );
+        },
+      );
+
+  List<Widget> _info(BuildContext context, ProductEntity p) {
+    final tutup = gk.db.store.products.values.where((t) => t.kategori.toUpperCase() == 'TUTUP' && !t.isArchived).toList();
+    return [
+      const SectionHeader('Ukuran & cetak'),
+      GkCard(
+        child: Column(children: [
+          KV('Material', p.material),
+          KV('Ukuran', p.ukuran),
+          KV('Bentuk', p.bottomType),
+          KV('Warna', p.warna),
+          if ((p.gramasi ?? '').isNotEmpty) KV('Gramasi', p.gramasi!),
+          KV('Area cetak', (p.areaCetak ?? '').isEmpty ? 'belum diisi' : '${p.areaCetak} cm', color: (p.areaCetak ?? '').isEmpty ? GK.muted : GK.ok),
+          KV('Isi per dus', '${angka(p.uomDusToPcs)} pcs'),
+        ]),
+      ),
+      const SectionHeader('Aturan jual'),
+      GkList(children: [
+        if (!gk.isOperator) GkTile(leading: const IconBox(Icons.sell_outlined, soft: Soft.gray), title: 'Harga jual standar', trailing: Text(rp(p.hargaJual > 0 ? p.hargaJual : p.harga), style: tB)),
+        GkTile(
+          leading: const IconBox(Icons.production_quantity_limits_rounded, soft: Soft.gray),
+          title: 'MOQ',
+          sub: 'Di bawah ini perlu persetujuan Owner',
+          trailing: Text(angka(p.moq), style: tB),
+        ),
+        GkTile(
+          leading: const IconBox(Icons.tune_rounded, soft: Soft.gray),
+          title: 'Min / maks stok',
+          trailing: Text('${angka(p.reorderPoint)} / ${p.stokMaks > 0 ? angka(p.stokMaks) : '—'}', style: tB),
+        ),
+      ]),
+      if (p.kategori.toUpperCase() != 'TUTUP' && tutup.isNotEmpty) ...[
+        const SectionHeader('Tutup yang tersedia'),
+        GkList(children: [
+          for (final t in tutup.take(5))
+            GkTile(
+              leading: const IconBox(Icons.radio_button_unchecked_rounded, soft: Soft.sky),
+              title: t.namaBarang,
+              sub: 'Stok ${angka(t.stockQty)}${gk.isOperator ? '' : ' · ${rp(t.hargaJual > 0 ? t.hargaJual : t.harga)}'}',
+              onTap: () => bukaRute(context, 'produk:${t.kodeBarang}'),
+            ),
+        ]),
+      ],
+      if (!gk.isOperator) ...[
+        gap14,
+        GkButton(p.isArchived ? 'Pulihkan dari arsip' : 'Arsipkan barang', kind: BtnKind.outline, icon: Icons.archive_outlined, wide: true, onTap: () async {
+          if (p.isArchived) {
+            await gk.act(context, (r) => r.restoreProduct(p.kodeBarang), done: 'Barang dipulihkan');
+            return;
+          }
+          final ok = await confirmDialog(context, title: 'Arsipkan barang?', message: 'Barang arsip tidak muncul di pilihan invoice. Riwayat tetap ada.', yes: 'Arsipkan');
+          if (ok && context.mounted) await gk.act(context, (r) => r.deleteProduct(p), done: 'Barang diarsipkan');
+        }),
+        const Padding(padding: EdgeInsets.only(top: 6), child: Center(child: Text('Barang yang belum pernah dipakai dihapus, yang sudah dipakai diarsip.', style: tSmall))),
+      ],
+    ];
+  }
+
+  List<Widget> _batch(ProductEntity p) {
+    final b = gk.repo.getBatchesForProduct(p.kodeBarang).where((x) => x.qtyTersisa > 0).toList()..sort((a, c) => a.tanggalMasuk.compareTo(c.tanggalMasuk));
+    return [
+      const SectionHeader('Batch FIFO', trailing: OwnerTag()),
+      if (b.isEmpty) const GkCard(child: Text('Belum ada batch. Batch dibuat saat barang masuk (terima PO / stok awal).', style: tMuted)),
+      for (var i = 0; i < b.length; i++) ...[
+        GkCard(
+          leaf: true,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text('Batch ${tgl(DateTime.fromMillisecondsSinceEpoch(b[i].tanggalMasuk))}', style: tB)),
+              Pill(i == 0 ? 'Dipakai dulu' : 'Antre', soft: i == 0 ? Soft.ok : Soft.gray),
+            ]),
+            if ((b[i].noPoPabrik ?? '').isNotEmpty) DocNumber(b[i].noPoPabrik!),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: _Angka('Sisa', angka(b[i].qtyTersisa))),
+              Expanded(child: _Angka('Masuk', angka(b[i].qtyMasuk))),
+              Expanded(child: _Angka('Modal/pcs', rp(b[i].hargaBeliPabrik))),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 10),
+      ],
+    ];
+  }
+
+  List<Widget> _riwayat(ProductEntity p) {
+    final m = gk.repo.getStockMovementsByProduct(p.kodeBarang).toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    (IconData, Soft, String) gaya(String t) => switch (t) {
+          'MASUK' => (Icons.south_west_rounded, Soft.ok, 'Masuk'),
+          'KELUAR' => (Icons.north_east_rounded, Soft.red, 'Keluar'),
+          'RETUR_MASUK' => (Icons.assignment_return_outlined, Soft.ok, 'Retur bisa dijual'),
+          'OPNAME' => (Icons.fact_check_outlined, Soft.gray, 'Opname'),
+          'SCRAP' => (Icons.delete_outline_rounded, Soft.red, 'Scrap'),
+          'REJECT' => (Icons.do_not_disturb_on_outlined, Soft.red, 'Reject'),
+          _ => (Icons.swap_vert_rounded, Soft.gray, t),
+        };
+    final masuk = {'MASUK', 'RETUR_MASUK', 'SABLON_PAKAI'};
+    return [
+      const SectionHeader('Pergerakan stok'),
+      if (m.isEmpty) const GkCard(child: Text('Belum ada pergerakan.', style: tMuted)),
+      if (m.isNotEmpty)
+        GkList(children: [
+          for (final x in m.take(40))
+            GkTile(
+              leading: IconBox(gaya(x.tipe).$1, soft: gaya(x.tipe).$2),
+              title: gaya(x.tipe).$3,
+              sub: '${x.referensi} · ${tglDari(normalTanggal(x.tanggal))}',
+              trailing: Text(
+                x.tipe == 'OPNAME' ? 'saldo ${angka(x.saldoSetelah)}' : '${masuk.contains(x.tipe) ? '+' : '−'}${angka(x.qty)}',
+                style: TextStyle(fontWeight: FontWeight.w800, color: masuk.contains(x.tipe) ? GK.ok : (x.tipe == 'OPNAME' ? GK.ink : GK.redDeep)),
+              ),
+            ),
+        ]),
+    ];
+  }
+
+  List<Widget> _harga(ProductEntity p, RincianHpp h) {
+    final jual = p.hargaJual > 0 ? p.hargaJual : p.harga;
+    final m = Formatters.marginPersen(jual, h.total);
+    final khusus = [
+      for (final hc in gk.db.store.hppCustomers.values.where((x) => x.kodeBarang == p.kodeBarang && x.hargaJual > 0)) (hc.customerId, hc.hargaJual),
+      for (final sp in gk.db.specialPrices.values.where((x) => x.kodeBarang == p.kodeBarang)) (sp.customerId, sp.hargaKhusus),
+    ];
+    return [
+      const SectionHeader('HPP', trailing: OwnerTag()),
+      GkCard(
+        child: Column(children: [
+          KV('HPP standar (${h.sumber})', rp(h.total)),
+          KV('Harga beli', rp(p.hargaBeli)),
+          KV('Harga jual standar', rp(jual)),
+          if (m != null) Row(children: [const Expanded(child: Text('Margin standar', style: tSmall)), MarginBadge(m)]),
+        ]),
+      ),
+      const SectionHeader('Harga khusus customer'),
+      if (khusus.isEmpty) const GkCard(child: Text('Belum ada harga khusus. Atur dari detail customer.', style: tMuted)),
+      if (khusus.isNotEmpty)
+        GkList(children: [
+          for (final (cid, harga) in khusus)
+            GkTile(
+              leading: Monogram(namaCustomer(cid), tone: toneFor(namaCustomer(cid)), small: true),
+              title: namaCustomer(cid),
+              trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(rp(harga), style: tB),
+                if (Formatters.marginPersen(harga, h.total) != null) MarginBadge(Formatters.marginPersen(harga, h.total)!),
+              ]),
+            ),
+        ]),
+    ];
+  }
+}
+
+class _Putih extends StatelessWidget {
+  const _Putih(this.v, this.l);
+  final String v, l;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+        Text(l, style: const TextStyle(fontSize: 12, color: GK.okSoft)),
+      ]);
+}
+
+// ───────────────────────── Form barang ─────────────────────────
+
+class ProdukFormScreen extends StatefulWidget {
+  const ProdukFormScreen({super.key, this.produk});
+  final ProductEntity? produk;
+
+  @override
+  State<ProdukFormScreen> createState() => _ProdukFormScreenState();
+}
+
+class _ProdukFormScreenState extends State<ProdukFormScreen> {
+  late final ProductEntity? p = widget.produk;
+  late String _kat = p == null ? 'BODY' : (p!.kategori.toUpperCase() == 'TUTUP' ? 'TUTUP' : (p!.kategori == KATEGORI_BAHAN ? KATEGORI_BAHAN : 'BODY'));
+  late final _nama = TextEditingController(text: p?.namaBarang ?? '');
+  late final _material = TextEditingController(text: p?.material ?? 'PP');
+  late final _ukuran = TextEditingController(text: p?.ukuran ?? '');
+  late final _bentuk = TextEditingController(text: p?.bottomType ?? 'Flat');
+  late final _warna = TextEditingController(text: p?.warna ?? 'BENING');
+  late final _merk = TextEditingController(text: p?.merk ?? 'Indopack');
+  late final _kode = TextEditingController(text: p?.kodeBarang ?? '');
+  late final _beli = TextEditingController(text: p == null ? '' : '${p!.hargaBeli.round()}');
+  late final _jual = TextEditingController(text: p == null ? '' : '${(p!.hargaJual > 0 ? p!.hargaJual : p!.harga).round()}');
+  late final _min = TextEditingController(text: '${p?.reorderPoint ?? 1000}');
+  late final _maks = TextEditingController(text: '${p?.stokMaks ?? 0}');
+  late final _moq = TextEditingController(text: '${p?.moq ?? 1000}');
+  late final _area = TextEditingController(text: p?.areaCetak ?? '');
+  late int _stokAwal = 0;
+  late int _isiDus = p?.uomDusToPcs ?? 1000;
+  bool _busy = false;
+
+  String _kodeOtomatis() {
+    final m = _material.text.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final u = _ukuran.text.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final b = _bentuk.text.trim().isEmpty ? '' : _bentuk.text.trim().toUpperCase()[0];
+    final w = _warna.text.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z]'), '');
+    final prefix = _kat == 'TUTUP' ? 'CAP' : (_kat == KATEGORI_BAHAN ? 'BHN' : m);
+    return [prefix, if (_kat != 'TUTUP') u, b, w.length > 3 ? w.substring(0, 3) : w].where((x) => x.isNotEmpty).join('-');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final beli = parseAngka(_beli.text).toDouble(), jual = parseAngka(_jual.text).toDouble();
+    final m = Formatters.marginPersen(jual, beli);
+    final baru = p == null;
+    return GkPage(
+      title: baru ? 'Barang baru' : 'Ubah barang',
+      subtitle: baru ? 'Kode dibuat otomatis, bisa diubah' : p!.kodeBarang,
+      back: true,
+      bottom: StickyBar(children: [
+        GkButton('Simpan', icon: Icons.check_rounded, wide: true, busy: _busy, onTap: _simpan),
+      ]),
+      children: [
+        SegmentedTabs<String>(
+          items: const [('BODY', 'Cup / body'), ('TUTUP', 'Tutup'), (KATEGORI_BAHAN, 'Bahan')],
+          value: _kat,
+          onChanged: baru ? (v) => setState(() => _kat = v) : (_) {},
+        ),
+        const SectionHeader('Identitas'),
+        GkCard(
+          child: Column(children: [
+            GkField(label: 'Nama barang', controller: _nama),
+            gap10,
+            Two(GkField(label: 'Material', controller: _material, onChanged: (_) => setState(() {})), GkField(label: 'Ukuran', controller: _ukuran, onChanged: (_) => setState(() {}))),
+            gap10,
+            Two(GkField(label: 'Bentuk', controller: _bentuk, onChanged: (_) => setState(() {})), GkField(label: 'Warna', controller: _warna, onChanged: (_) => setState(() {}))),
+            gap10,
+            GkField(label: 'Merk / supplier', controller: _merk),
+            gap10,
+            GkField(
+              label: 'Kode barang',
+              controller: _kode,
+              readOnly: !baru,
+              hint: _kodeOtomatis(),
+              help: baru ? 'Kosongkan untuk pakai ${_kodeOtomatis()}' : 'Kode tidak bisa diubah setelah dipakai',
+            ),
+          ]),
+        ),
+        if (!gk.isOperator) ...[
+          const SectionHeader('Harga'),
+          GkCard(
+            child: Column(children: [
+              Two(
+                GkField(label: 'Harga beli / pcs', controller: _beli, prefix: 'Rp ', keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+                GkField(label: 'Harga jual / pcs', controller: _jual, prefix: 'Rp ', keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+              ),
+              if (m != null) ...[gap10, Row(children: [const Expanded(child: Text('Margin dari harga jual', style: tSmall)), MarginBadge(m)])],
+              gap10,
+              const Note('Modal di invoice tetap dari batch FIFO; harga beli di sini hanya perkiraan sampai barang masuk.'),
+            ]),
+          ),
+        ],
+        const SectionHeader('Stok & aturan'),
+        GkCard(
+          child: Column(children: [
+            if (baru) ...[
+              Two(
+                GkCounter(label: 'Stok awal (pcs)', value: _stokAwal, step: 500, format: angka, onChanged: (v) => setState(() => _stokAwal = v)),
+                GkCounter(label: 'Isi per dus', value: _isiDus, step: 50, min: 1, format: angka, onChanged: (v) => setState(() => _isiDus = v)),
+              ),
+              gap10,
+            ],
+            Row(children: [
+              Expanded(child: GkField(label: 'Min', controller: _min, keyboard: TextInputType.number)),
+              const SizedBox(width: 8),
+              Expanded(child: GkField(label: 'Maks', controller: _maks, keyboard: TextInputType.number)),
+              const SizedBox(width: 8),
+              Expanded(child: GkField(label: 'MOQ', controller: _moq, keyboard: TextInputType.number)),
+            ]),
+            if (_kat == 'BODY') ...[gap10, GkField(label: 'Area cetak (cm), mis. 7x6', controller: _area)],
+          ]),
+        ),
+        if (!baru && !gk.isOperator) ...[
+          const SectionHeader('Ubah harga banyak barang'),
+          GkCard(
+            onTap: () => ubahHargaSheet(context),
+            child: const Row(children: [
+              IconBox(Icons.price_change_rounded, soft: Soft.sky, size: 36, tint: true),
+              SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Ubah harga sekaligus', style: tB), Text('Pilih barang, naik/turun % atau Rp', style: tSmall)])),
+              Icon(Icons.chevron_right_rounded, color: GK.hint),
+            ]),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _simpan() async {
+    if (_nama.text.trim().isEmpty) return toast(context, 'Isi nama barang.');
+    setState(() => _busy = true);
+    final baru = p == null;
+    final kode = baru ? (_kode.text.trim().isEmpty ? _kodeOtomatis() : _kode.text.trim().toUpperCase()) : p!.kodeBarang;
+    final jual = parseAngka(_jual.text).toDouble();
+    final data = (p ?? ProductEntity(kodeBarang: kode, namaBarang: '')).copyWith(
+      kodeBarang: kode,
+      namaBarang: _nama.text.trim(),
+      material: _material.text.trim(),
+      ukuran: _ukuran.text.trim(),
+      bottomType: _bentuk.text.trim(),
+      warna: _warna.text.trim().toUpperCase(),
+      merk: _merk.text.trim(),
+      kategori: _kat,
+      hargaBeli: parseAngka(_beli.text).toDouble(),
+      hargaJual: jual,
+      harga: jual,
+      reorderPoint: parseAngka(_min.text),
+      stokMaks: parseAngka(_maks.text),
+      moq: parseAngka(_moq.text),
+      areaCetak: _area.text.trim().isEmpty ? null : _area.text.trim(),
+      stockQty: baru ? _stokAwal : null,
+      uomDusToPcs: baru ? _isiDus : null,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    final ok = await gk.act(context, (r) async {
+      await r.saveProduct(data, isNew: baru);
+      return true;
+    }, done: 'Barang disimpan');
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok == true) Navigator.pop(context);
+  }
+}
+
+/// Ubah harga jual beberapa barang sekaligus (naik/turun persen atau rupiah).
+Future<void> ubahHargaSheet(BuildContext context) {
+  final pilih = <String>{};
+  var persen = true;
+  final nilai = TextEditingController();
+  return showGkSheet<void>(
+    context,
+    title: 'Ubah harga sekaligus',
+    builder: (context) => StatefulBuilder(builder: (context, set) {
+      final semua = gk.repo.getAllProducts();
+      final n = parseAngka(nilai.text) * (nilai.text.trim().startsWith('-') ? -1 : 1);
+      double baru(ProductEntity p) {
+        final lama = p.hargaJual > 0 ? p.hargaJual : p.harga;
+        return (persen ? lama * (1 + n / 100) : lama + n).roundToDouble();
+      }
+
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SegmentedTabs<bool>(items: const [(true, 'Persen'), (false, 'Rupiah')], value: persen, onChanged: (v) => set(() => persen = v)),
+        gap10,
+        GkField(label: persen ? 'Naik/turun (%), mis. 5 atau -3' : 'Naik/turun (Rp), mis. 50 atau -25', controller: nilai, keyboard: const TextInputType.numberWithOptions(signed: true), onChanged: (_) => set(() {})),
+        gap10,
+        Row(children: [
+          Expanded(child: Text('${pilih.length} barang dipilih', style: tB)),
+          GkButton(pilih.length == semua.length ? 'Kosongkan' : 'Pilih semua', kind: BtnKind.text, onTap: () => set(() => pilih.length == semua.length ? pilih.clear() : pilih.addAll(semua.map((p) => p.kodeBarang)))),
+        ]),
+        GkList(children: [
+          for (final p in semua)
+            CheckRow(
+              title: p.namaBarang,
+              sub: '${rp(p.hargaJual > 0 ? p.hargaJual : p.harga)}${pilih.contains(p.kodeBarang) && n != 0 ? ' → ${rp(baru(p))}' : ''}',
+              value: pilih.contains(p.kodeBarang),
+              onChanged: (v) => set(() => v ? pilih.add(p.kodeBarang) : pilih.remove(p.kodeBarang)),
+            ),
+        ]),
+        const SizedBox(height: 16),
+        GkButton('Terapkan', wide: true, onTap: pilih.isEmpty || n == 0
+            ? null
+            : () async {
+                final ok = await gk.act(context, (r) async {
+                  for (final p in semua.where((p) => pilih.contains(p.kodeBarang))) {
+                    final h = baru(p);
+                    await r.saveProduct(p.copyWith(hargaJual: h, harga: h, updatedAt: DateTime.now().millisecondsSinceEpoch), isNew: false);
+                  }
+                  return true;
+                }, done: 'Harga ${pilih.length} barang diubah');
+                if (ok == true && context.mounted) Navigator.pop(context);
+              }),
+      ]);
+    }),
+  );
+}
+
+// ───────────────────────── Stok opname ─────────────────────────
+
+class StokOpnameScreen extends StatefulWidget {
+  const StokOpnameScreen({super.key});
+
+  @override
+  State<StokOpnameScreen> createState() => _StokOpnameScreenState();
+}
+
+enum _TabOpname { belum, selisih, cocok }
+
+class _StokOpnameScreenState extends State<StokOpnameScreen> {
+  // Hitungan sesi disimpan di HP supaya bisa dijeda & dilanjut (sama seperti app Kotlin).
+  late final Map<String, int> _hitung = {
+    for (final e in ((gk.local.box.get('opname_sesi') as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt(),
+  };
+  var _tab = _TabOpname.belum;
+  String _q = '';
+
+  Future<void> _simpanSesi() => gk.local.box.put('opname_sesi', Map<String, int>.of(_hitung));
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        final semua = gk.repo.getAllProducts();
+        final selisih = semua.where((p) => _hitung.containsKey(p.kodeBarang) && _hitung[p.kodeBarang] != p.stockQty).toList();
+        final cocok = semua.where((p) => _hitung[p.kodeBarang] == p.stockQty).toList();
+        final belum = semua.where((p) => !_hitung.containsKey(p.kodeBarang)).toList();
+        final list = switch (_tab) { _TabOpname.belum => belum, _TabOpname.selisih => selisih, _TabOpname.cocok => cocok }
+            .where((p) => _q.isEmpty || p.namaBarang.toLowerCase().contains(_q.toLowerCase()))
+            .toList();
+        final progress = semua.isEmpty ? 0.0 : _hitung.length / semua.length;
+        return GkPage(
+          title: 'Stok opname',
+          subtitle: 'Sesi ${bulanPanjang[DateTime.now().month - 1]} · hitungan tersimpan di HP ini',
+          back: true,
+          bottom: StickyBar(children: [
+            Row(children: [
+              Expanded(flex: 10, child: GkButton('Jeda sesi', kind: BtnKind.outline, onTap: () async {
+                await _simpanSesi();
+                if (context.mounted) Navigator.pop(context);
+              })),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 14,
+                child: GkButton('Tutup & sesuaikan', onTap: _hitung.isEmpty
+                    ? null
+                    : () async {
+                        final ok = await confirmDialog(context,
+                            title: 'Tutup sesi opname?',
+                            message: '${selisih.length} barang selisih akan disesuaikan ke hasil hitung. Selisih masuk jurnal penyesuaian persediaan.',
+                            yes: 'Tutup & sesuaikan');
+                        if (!ok || !context.mounted) return;
+                        final n = await gk.act(context, (r) => r.terapkanSesiOpname(Map.of(_hitung), 'Stok opname ${bulanPanjang[DateTime.now().month - 1]}'));
+                        if (n != null) {
+                          _hitung.clear();
+                          await _simpanSesi();
+                          if (context.mounted) {
+                            toast(context, '$n barang disesuaikan');
+                            Navigator.pop(context);
+                          }
+                        }
+                      }),
+              ),
+            ]),
+          ]),
+          children: [
+            GkCard(
+              leaf: true,
+              child: Row(children: [
+                GkRing(value: progress, size: 56, center: Text('${(progress * 100).round()}%')),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${_hitung.length} dari ${semua.length} barang dihitung', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    Text('${selisih.length} selisih', style: tMuted),
+                  ]),
+                ),
+              ]),
+            ),
+            gap14,
+            SegmentedTabs<_TabOpname>(
+              items: [(_TabOpname.belum, 'Belum · ${belum.length}'), (_TabOpname.selisih, 'Selisih · ${selisih.length}'), (_TabOpname.cocok, 'Cocok · ${cocok.length}')],
+              value: _tab,
+              onChanged: (t) => setState(() => _tab = t),
+            ),
+            gap10,
+            GkSearch(hint: 'Cari barang', onChanged: (v) => setState(() => _q = v)),
+            gap14,
+            for (final p in list) ...[
+              _BarisOpname(
+                key: ValueKey(p.kodeBarang),
+                p: p,
+                nilai: _hitung[p.kodeBarang],
+                onSimpan: (v) {
+                  setState(() => _hitung[p.kodeBarang] = v);
+                  _simpanSesi();
+                },
+              ),
+              gap10,
+            ],
+            const Note('Selisih jadi penyesuaian stok saat sesi ditutup. Hindari keluar-masuk barang selama menghitung.'),
+          ],
+        );
+      });
+}
+
+class _BarisOpname extends StatefulWidget {
+  const _BarisOpname({super.key, required this.p, required this.nilai, required this.onSimpan});
+  final ProductEntity p;
+  final int? nilai;
+  final ValueChanged<int> onSimpan;
+
+  @override
+  State<_BarisOpname> createState() => _BarisOpnameState();
+}
+
+class _BarisOpnameState extends State<_BarisOpname> {
+  late final _c = TextEditingController(text: widget.nilai == null ? '' : '${widget.nilai}');
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.p;
+    final n = widget.nilai;
+    final beda = n == null ? null : n - p.stockQty;
+    return GkCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(p.namaBarang, style: tB),
+              Text('Sistem ${angka(p.stockQty)}', style: tSmall),
+            ]),
+          ),
+          if (beda == null)
+            const Pill('Belum', soft: Soft.gray)
+          else if (beda == 0)
+            const Pill('Cocok', icon: Icons.check_rounded)
+          else
+            Pill('Selisih ${beda > 0 ? '+' : '−'}${angka(beda.abs())}', soft: Soft.red),
+        ]),
+        gap10,
+        Row(children: [
+          Expanded(child: GkField(label: 'Hasil hitung', controller: _c, keyboard: TextInputType.number, white: true)),
+          GkButton('Simpan', kind: BtnKind.text, onTap: () {
+            if (_c.text.trim().isEmpty) return;
+            widget.onSimpan(parseAngka(_c.text));
+          }),
+        ]),
+      ]),
+    );
+  }
+}
+
+// ───────────────────────── Master List ─────────────────────────
+
+class MasterListScreen extends StatelessWidget {
+  const MasterListScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        final boms = gk.db.store.productBoms.values.toList();
+        final produk = gk.repo.getAllProducts();
+        final grup = <String, List<ProductEntity>>{};
+        for (final p in produk) {
+          grup.putIfAbsent(_StokScreenState._grup(p), () => []).add(p);
+        }
+        return GkPage(
+          title: 'Master List',
+          subtitle: 'Kategori & HPP standar per produk',
+          back: true,
+          children: [
+            const SectionHeader('HPP standar (BOM)', trailing: OwnerTag()),
+            if (boms.isEmpty) const GkCard(child: Text('Belum ada HPP standar. Diisi dari app Kotlin (Master List) atau impor Excel.', style: tMuted)),
+            for (final b in boms) ...[
+              GkCard(
+                leaf: true,
+                onTap: () => bukaRute(context, 'produk:${b.kodeBarang}'),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text(gk.db.store.products[b.kodeBarang]?.namaBarang ?? b.kodeBarang, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                    const Pill('per pcs', soft: Soft.gray),
+                  ]),
+                  const Padding(padding: EdgeInsets.only(top: 10, bottom: 2), child: gkDivider),
+                  KV('Cup', rp(b.modalCup)),
+                  if (b.modalTutup > 0) KV('Tutup', rp(b.modalTutup)),
+                  if (b.modalSablon > 0) KV('Sablon', rp(b.modalSablon)),
+                  if (b.feeMarketing > 0) KV('Fee marketing', rp(b.feeMarketing)),
+                  if (b.ongkirEst > 0) KV('Ongkir', rp(b.ongkirEst)),
+                  if (b.diskon > 0) KV('Diskon', rp(b.diskon)),
+                  KV('HPP standar', rp(b.totalHpp), strong: true),
+                ]),
+              ),
+              gap10,
+            ],
+            const SectionHeader('Kategori'),
+            GkList(children: [
+              for (final e in grup.entries)
+                GkTile(
+                  leading: const IconBox(Icons.category_outlined, soft: Soft.gray),
+                  title: e.key,
+                  sub: e.value.map((p) => p.ukuran).where((u) => u.isNotEmpty && u != '-').toSet().take(5).join(' · '),
+                  trailing: Text('${e.value.length} SKU', style: tSmall),
+                ),
+            ]),
+          ],
+        );
+      });
+}
