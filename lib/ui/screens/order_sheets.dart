@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/entities.dart';
-import '../../core/helpers.dart' show METODE_KREDIT_RETUR;
+import '../../core/helpers.dart' show METODE_KREDIT_RETUR, OcrReceiptHelper;
 import '../../core/indopack_repository.dart';
 import '../../core/payment_methods.dart';
 import '../app.dart';
@@ -74,7 +74,7 @@ Future<void> catatBayarSheet(BuildContext context, InvoiceWithDetails d) {
         if (!tunai) ...[
           _BuktiBox(path: bukti, onTap: () async {
             final p = await ambilFotoBukti(context, judul: 'Foto bukti transfer');
-            if (p != null) set(() => bukti = p);
+            if (p != null) { set(() { bukti = p; final ocr = OcrReceiptHelper.parseRawReceiptText(p); if (ocr.detectedNominal != null && ocr.detectedNominal! > 0 && jumlah.text.trim().isEmpty) { jumlah.text = angka(ocr.detectedNominal!.round()); } }); }
           }),
           const Padding(
             padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
@@ -535,3 +535,5 @@ Future<void> kirimWaSheet(BuildContext context, InvoiceWithDetails d) {
         ])),
   );
 }
+
+

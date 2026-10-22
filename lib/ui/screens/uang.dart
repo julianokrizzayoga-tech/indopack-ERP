@@ -4,7 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
-import '../../core/helpers.dart' show Formatters, KATEGORI_EKUITAS, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
+import '../../core/helpers.dart' show Formatters, ImporMutasiBank, KATEGORI_EKUITAS, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
 import '../../core/indopack_repository.dart';
 import '../../core/payment_methods.dart';
 import '../../core/pdf_service.dart';
@@ -694,8 +694,67 @@ class ModalDividenScreen extends StatelessWidget {
 
 // ───────────────────────── Rekonsiliasi bank ─────────────────────────
 
-class RekonsiliasiScreen extends StatelessWidget {
+class RekonsiliasiScreen extends StatefulWidget {
   const RekonsiliasiScreen({super.key});
+
+  @override
+  State<RekonsiliasiScreen> createState() => _RekonsiliasiScreenState();
+}
+
+class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
+  void _bukaSheetImpor() {
+    final controller = TextEditingController();
+    showGkSheet<void>(
+      context,
+      title: 'Impor mutasi bank',
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Tempel teks CSV atau rekening koran dari internet banking (BCA, Mandiri, BRI, BNI).',
+            style: tMuted,
+          ),
+          const SizedBox(height: 12),
+          GkField(
+            label: 'Data CSV / Mutasi',
+            controller: controller,
+            white: true,
+            lines: 5,
+            hint: 'Tanggal, Keterangan, Nominal / Mutasi...',
+          ),
+          const SizedBox(height: 16),
+          GkButton(
+            'Impor & cocokkan',
+            icon: Icons.upload_file_rounded,
+            wide: true,
+            onTap: () async {
+              final teks = controller.text.trim();
+              if (teks.isEmpty) {
+                toast(context, 'Tempel teks mutasi CSV terlebih dahulu');
+                return;
+              }
+              final baris = ImporMutasiBank.parseCsv(teks);
+              if (baris.isEmpty) {
+                toast(context, 'Tidak ada baris mutasi valid yang dikenali');
+                return;
+              }
+              Navigator.pop(ctx);
+              await gk.act(
+                context,
+                (r) async {
+                  final jml = await r.imporMutasiBank(baris);
+                  await r.runPersistentBankReconciliation();
+                  return jml;
+                },
+                done: '${baris.length} baris mutasi diproses & dicocokkan',
+              );
+              setState(() {});
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
@@ -706,10 +765,10 @@ class RekonsiliasiScreen extends StatelessWidget {
           subtitle: 'Cocokkan mutasi rekening dengan buku kas',
           back: true,
           children: [
-            GkBanner(
+            const GkBanner(
               icon: Icons.info_outline_rounded,
               soft: Soft.sky,
-              text: 'Impor file mutasi masih lewat app Kotlin. Di sini bisa dicocokkan ulang otomatis.',
+              text: 'Impor rekening koran internet banking (CSV / Excel) untuk mencocokkan otomatis transaksi kas.',
             ),
             gap14,
             Two(
@@ -717,7 +776,10 @@ class RekonsiliasiScreen extends StatelessWidget {
               StatCard(icon: Icons.help_outline_rounded, soft: Soft.amber, value: '${m.length - cocok}', label: 'Belum cocok'),
             ),
             gap14,
-            GkButton('Cocokkan otomatis', icon: Icons.auto_fix_high_rounded, wide: true, onTap: () => gk.act(context, (r) => r.runPersistentBankReconciliation(), done: 'Selesai dicocokkan')),
+            Two(
+              GkButton('Impor mutasi', icon: Icons.upload_file_rounded, onTap: _bukaSheetImpor),
+              GkButton('Cocokkan otomatis', icon: Icons.auto_fix_high_rounded, onTap: () => gk.act(context, (r) => r.runPersistentBankReconciliation(), done: 'Selesai dicocokkan')),
+            ),
             const SectionHeader('Mutasi'),
             if (m.isEmpty) const GkCard(child: Text('Belum ada mutasi yang diimpor.', style: tMuted)),
             if (m.isNotEmpty)
@@ -908,3 +970,4 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
     );
   }
 }
+
