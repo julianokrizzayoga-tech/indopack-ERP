@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Detail customer</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:2300px">
+  <div class="bar lead"><a class="ib" href="H-Customers.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2>Kumintang Coffee</h2><p>Customer sejak Jan 2025</p></div><button class="ib" aria-label="Edit customer"><span class="ms">edit</span></button></div>
+  <div class="body">
+    <div class="card leafL gOk g" style="padding:18px">
+      <div class="row"><div class="grow"><div style="color:#D7F3E6;font-weight:600">Omset 12 bulan</div><div class="hero-n" style="font-size:30px">Rp 58.400.000</div></div></div>
+      <div class="hr-w"></div>
+      <div class="three"><div><b>14</b><div class="sm" style="color:#D7F3E6">pesanan</div></div><div><b>Rp 3,25 jt</b><div class="sm" style="color:#D7F3E6">piutang</div></div><div><b>Rp 50 rb</b><div class="sm" style="color:#D7F3E6">kredit</div></div></div>
+    </div>
+    <div class="row" style="gap:10px;margin-top:12px"><a class="btn okf s" href="C-KirimWA.dc.html" style="flex:1"><span class="ms">chat</span>WA Sari</a><a class="btn f s" href="C-BuatInvoice.dc.html" style="flex:1"><span class="ms">add</span>Invoice</a></div>
+
+    <div class="utabs" style="margin-top:12px" role="tablist"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><a href="#" class="{{t.cls}}" onClick="{{t.go}}" role="tab">{{t.label}}</a></sc-for></div>
+
+    <sc-if value="{{t0}}" hint-placeholder-val="{{ true }}">
+      <div class="tv"><b>Kebiasaan</b><span class="pill gray">otomatis</span></div>
+      <div class="card">
+        <div class="kv"><span>Produk favorit</span><b>PP Inject 14 oz</b></div>
+        <div class="kv"><span>Rata-rata pesanan</span><b>4.000–5.000 pcs</b></div>
+        <div class="kv"><span>Sablon</span><b>2 warna · Hitam + Hijau Daun</b></div>
+        <div class="kv"><span>Termin</span><b>DP 50% · bayar ±6 hari</b></div>
+        <div class="kv"><span>Pesan lagi kira-kira</span><b style="color:#047857">12 Nov 2026</b></div>
+      </div>
+      <div class="tv"><b>Cabang &amp; alamat kirim</b><button class="lk"><span class="ms">add</span>Cabang</button></div>
+      <div class="card" style="padding:2px 14px">
+        <div class="li"><span class="ic"><span class="ms">location_on</span></span><div class="grow"><b>Bintaro <span class="pill gray" style="padding:2px 6px;font-size:10px">utama</span></b><span class="sub">Jl. Bintaro Utama 3A No. 12 · Sari</span></div></div>
+        <div class="li"><span class="ic"><span class="ms">location_on</span></span><div class="grow"><b>Pondok Aren</b><span class="sub">Ruko Graha Raya B7 · Dimas</span></div></div>
+        <div class="li"><span class="ic"><span class="ms">location_on</span></span><div class="grow"><b>Ciputat</b><span class="sub">Jl. Dewi Sartika 88 · Nanda</span></div></div>
+      </div>
+      <div class="tv"><b>Sisa sablon</b></div>
+      <a class="card row" href="D-SisaSablon.dc.html" style="gap:12px"><span class="si amber" style="margin:0"><span class="ms fill">layers</span></span><div class="grow"><b>150 cup PP 14 oz</b><div class="sm muted">Dipakai otomatis di pesanan berikutnya</div></div><span class="ms chev">chevron_right</span></a>
+    </sc-if>
+
+    <sc-if value="{{t1}}" hint-placeholder-val="{{ false }}">
+      <div class="col" style="gap:10px;margin-top:14px">
+        <a class="card" href="C-OrderDetail.dc.html" style="display:block"><div class="row"><span class="no grow">IN/IPL/10/26/0011</span><span class="pill sky">Diproses</span></div><div class="row" style="margin-top:6px"><span class="grow sm muted">PP 14 oz × 5.000 · 19 Okt</span><b>Rp 6,5 jt</b></div></a>
+        <a class="card" href="C-OrderDetail.dc.html" style="display:block"><div class="row"><span class="no grow">IN/IPL/09/26/0028</span><span class="pill">Lunas</span></div><div class="row" style="margin-top:6px"><span class="grow sm muted">PP 14 oz × 4.000 · 28 Sep</span><b>Rp 5,2 jt</b></div></a>
+        <a class="card" href="C-OrderDetail.dc.html" style="display:block"><div class="row"><span class="no grow">IN/IPL/09/26/0019</span><span class="pill">Lunas</span></div><div class="row" style="margin-top:6px"><span class="grow sm muted">PP 16 oz × 3.000 · 7 Sep</span><b>Rp 4,4 jt</b></div></a>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{t2}}" hint-placeholder-val="{{ false }}">
+      <div class="two" style="margin-top:14px">
+        <div class="card" style="padding:10px"><div style="height:100px;border-radius:10px;background:#D7F3E6;display:grid;place-items:center;color:#065F46;font-weight:800;font-size:12px;text-align:center">KUMINTANG<br>COFFEE</div><b class="sm" style="display:block;margin-top:8px">Logo 2026</b><div class="xs muted">6 × 4 cm · screen ada</div></div>
+        <div class="card" style="padding:10px"><div style="height:100px;border-radius:10px;background:#F7F5F0;display:grid;place-items:center;color:#6B6A66;font-weight:800;font-size:12px">KMT</div><b class="sm" style="display:block;margin-top:8px">Logo lama</b><div class="xs muted">Arsip · 2025</div></div>
+        <button class="card" style="padding:10px;border:1.5px dashed #A5A29C;box-shadow:none;background:transparent;font:inherit;color:#B61722;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"><span class="ms">upload</span><b class="sm">Upload desain</b></button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{t3}}" hint-placeholder-val="{{ false }}">
+      <div class="card" style="padding:2px 14px;margin-top:14px">
+        <div class="li"><div class="grow"><b>PP Inject 14 oz Bening</b><span class="sub">standar Rp 1.350</span></div><b>Rp 1.300</b></div>
+        <div class="li"><div class="grow"><b>PP Inject 16 oz Bening</b><span class="sub">standar Rp 1.500</span></div><b>Rp 1.450</b></div>
+      </div>
+      <div class="note" style="margin:10px 4px 0"><span class="ms">info</span>Harga khusus terisi otomatis di Buat invoice.</div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tab = (this.state || {}).tab ?? 0;
+    const names = ['Ringkasan', 'Pesanan', 'Desain', 'Harga'];
+    return {
+      tabs: names.map((n, i) => ({ label: n, cls: i === tab ? 'on' : '', go: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ tab: i }); } })),
+      t0: tab === 0, t1: tab === 1, t2: tab === 2, t3: tab === 3
+    };
+  }
+}
+</script>
+</body>
+</html>

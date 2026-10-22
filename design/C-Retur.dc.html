@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Sheet retur</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:1000px">
+  <div class="ghost" aria-hidden="true"><h2>IN/IPL/10/26/0009</h2></div>
+  <a class="scrim" href="C-OrderDetail.dc.html" aria-label="Tutup"></a>
+  <div class="sheet" role="dialog" aria-label="Retur barang" style="top:60px">
+    <div class="handle"></div>
+    <div class="sh"><b>Retur</b><span class="sm muted">Bakmi Rumahan · PET 12 oz</span></div>
+    <div class="card">
+      <div class="row"><span class="si ok" style="margin:0"><span class="ms fill">recycling</span></span><div class="grow"><b>Bisa dijual lagi</b><div class="xs muted">Kembali ke stok · batch asal</div></div></div>
+      <div class="cbox" style="margin-top:10px"><button class="rb" aria-label="Kurangi"><span class="ms">remove</span></button><b>150</b><button class="rb" aria-label="Tambah"><span class="ms">add</span></button></div>
+      <div class="sdiv" style="margin:14px 0"></div>
+      <div class="row"><span class="si red" style="margin:0"><span class="ms fill">delete</span></span><div class="grow"><b>Rusak</b><div class="xs muted">Masuk scrap · dicatat sebagai rugi</div></div></div>
+      <div class="cbox" style="margin-top:10px"><button class="rb" aria-label="Kurangi"><span class="ms">remove</span></button><b>50</b><button class="rb" aria-label="Tambah"><span class="ms">add</span></button></div>
+    </div>
+    <span class="flab" style="margin:14px 4px 6px">Alasan</span>
+    <div class="wr"><button class="mchip on"><span class="ms">check</span>Sablon luntur</button><button class="mchip">Retak</button><button class="mchip">Salah ukuran</button><button class="mchip">Lainnya</button></div>
+    <span class="flab" style="margin:14px 4px 6px">Uang Rp 260.000 dikembalikan sebagai</span>
+    <div class="segt"><button>Refund</button><button class="on">Kredit pesanan berikut</button></div>
+    <div class="note" style="margin:10px 4px 0"><span class="ms">info</span>Kredit tercatat di Hutang Piutang → Kredit customer, terpakai otomatis di invoice berikutnya.</div>
+    <a class="btn f wide" href="C-OrderDetail.dc.html" style="margin-top:auto">Simpan retur 200 pcs</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

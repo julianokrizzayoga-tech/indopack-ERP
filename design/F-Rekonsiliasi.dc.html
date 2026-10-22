@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Rekonsiliasi bank</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:1150px">
+  <div class="bar lead"><a class="ib" href="F-Cashflow.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2>Rekonsiliasi bank</h2><p>BCA Utama · 1–21 Okt</p></div></div>
+  <div class="body">
+    <div class="drop"><span class="ms" style="color:#1D4F91;font-size:28px">upload_file</span><div class="grow"><b>mutasi-bca-okt.csv</b><div class="xs muted">48 baris · diimpor 22 Okt 13.20</div></div><button class="btn txt" style="font-size:13px">Ganti</button></div>
+    <div class="three" style="margin-top:14px">
+      <div class="card stat" style="padding:12px"><b style="color:#047857">41</b><span class="sl">Cocok otomatis</span></div>
+      <div class="card stat" style="padding:12px"><b style="color:#92400E">5</b><span class="sl">Perlu dicek</span></div>
+      <div class="card stat" style="padding:12px"><b style="color:#8E101A">2</b><span class="sl">Tidak ada di app</span></div>
+    </div>
+    <div class="segt" style="margin-top:14px"><button class="on">Perlu dicek · 5</button><button>Tidak ada · 2</button><button>Cocok</button></div>
+    <div class="col" style="gap:10px;margin-top:14px">
+      <div class="card">
+        <div class="row"><div class="grow"><b class="sm">TRSF E-BANKING CR 2010 KUMINTANG</b><div class="xs muted">Mutasi 20 Okt</div></div><b style="color:#047857">+3.250.000</b></div>
+        <div class="sdiv" style="margin:10px 0"></div>
+        <div class="row"><span class="ms" style="color:#1D4F91">link</span><div class="grow"><b class="sm">DP <span class="no">IN/IPL/10/26/0011</span></b><div class="xs muted">Di app 20 Okt · selisih tanggal 0</div></div><button class="btn t s">Cocokkan</button></div>
+      </div>
+      <div class="card">
+        <div class="row"><div class="grow"><b class="sm">BIAYA ADM</b><div class="xs muted">Mutasi 21 Okt</div></div><b style="color:#8E101A">−15.000</b></div>
+        <div class="sdiv" style="margin:10px 0"></div>
+        <div class="row"><span class="ms muted">add_circle</span><div class="grow"><b class="sm">Belum ada di buku kas</b><div class="xs muted">Saran kategori: Biaya bank</div></div><button class="btn t s">Catat</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1150}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

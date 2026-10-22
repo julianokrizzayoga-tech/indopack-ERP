@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Rekening</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:1150px">
+  <div class="bar lead"><a class="ib" href="I-Pengaturan.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2>Rekening</h2><p>Satu rekening Utama tampil di invoice</p></div></div>
+  <div class="body">
+    <div class="col" style="gap:12px">
+      <sc-for list="{{reks}}" as="r" hint-placeholder-count="3">
+        <div class="card leaf" style="outline:{{r.outline}}">
+          <div class="row"><span class="si {{r.tone}}" style="margin:0"><span class="ms">{{r.icon}}</span></span><div class="grow"><b>{{r.name}}</b><div class="xs muted">{{r.no}}</div></div><b>{{r.saldo}}</b></div>
+          <div class="row" style="margin-top:10px;gap:8px"><sc-if value="{{r.utama}}" hint-placeholder-val="{{ false }}"><span class="pill"><span class="ms fill">star</span>Utama · otomatis di invoice</span></sc-if><span class="grow"></span><sc-if value="{{r.bisa}}" hint-placeholder-val="{{ true }}"><button class="btn txt" onClick="{{r.pick}}">Jadikan Utama</button></sc-if></div>
+        </div>
+      </sc-for>
+    </div>
+    <div class="note" style="margin:14px 4px 0"><span class="ms">info</span>Rekening Utama otomatis jadi tujuan bayar di invoice baru dan pesan WA.</div>
+  </div>
+  <div class="bb"><button class="btn f wide"><span class="ms">add</span>Tambah rekening</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1150}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const u = (this.state || {}).u ?? 0;
+    const list = [
+      { name: 'BCA', no: '527-088-1190 · a.n. Indopack Lestari', saldo: 'Rp 14,2 jt', icon: 'account_balance', tone: 'sky' },
+      { name: 'Mandiri', no: '124-00-8812-331 · a.n. Indopack Lestari', saldo: 'Rp 5,9 jt', icon: 'account_balance', tone: 'sky' },
+      { name: 'Kas Tunai Gudang', no: 'Laci gudang · tidak tampil di invoice', saldo: 'Rp 1,5 jt', icon: 'payments', tone: 'ok', cash: true }
+    ];
+    return { reks: list.map((r, i) => Object.assign({}, r, {
+      utama: i === u, bisa: i !== u && !r.cash,
+      outline: i === u ? '2px solid #047857' : '0',
+      pick: () => this.setState({ u: i })
+    })) };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Dashboard Owner</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:2300px">
+  <div class="bar"><div class="grow"><div class="row" style="gap:8px"><h2>Halo, Pak Hendra</h2></div><p>Kamis, 22 Okt 2026</p><div class="row" style="gap:8px;margin-top:4px"><span class="own"><span class="ms fill">key</span>Owner</span><span class="sync" style="margin:0"><i></i>Tersinkron</span></div></div><a class="ib" href="I-Persetujuan.dc.html" aria-label="Persetujuan, 3 menunggu"><span class="ms">verified_user</span><span class="badge">3</span></a><a class="ib" href="B-Notifikasi.dc.html" aria-label="Notifikasi, 7 baru"><span class="ms">notifications</span><span class="badge">7</span></a></div>
+  <div class="body">
+    <a class="card leaf gInk g" href="I-Persetujuan.dc.html" style="display:block;padding:16px 16px 14px">
+      <div class="row"><span style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center;flex:none"><span class="ms fill">verified_user</span></span><div class="grow"><b style="font-size:16px">3 menunggu persetujuan</b><div class="sm" style="color:#D9D5CD">Paling lama 2 jam lalu</div></div><span class="ms">chevron_right</span></div>
+      <div class="wr" style="margin-top:12px"><span class="pill w" style="color:#2C2C2A">Margin 8,6% · Jowkowee</span><span class="pill w" style="color:#2C2C2A">Di bawah MOQ · Senja</span><span class="pill w" style="color:#2C2C2A">Produksi tanpa DP</span></div>
+    </a>
+
+    <div class="chips" role="group" aria-label="Rentang waktu" style="margin-top:16px"><button class="chip">7 hari</button><button class="chip">30 hari</button><button class="chip on" aria-pressed="true">Bulan ini</button><button class="chip">3 bulan</button></div>
+
+    <div class="card leafL gRed g" style="padding:18px 18px 16px;margin-top:14px">
+      <div class="on-r" style="font-weight:600">Omset · Oktober</div>
+      <div class="hero-n">Rp 32.665.000</div>
+      <div class="row" style="margin-top:8px;gap:8px"><span class="pill w"><span class="ms">trending_down</span>−3,8%</span><span class="on-r sm">vs September</span></div>
+      <div class="hr-w"></div>
+      <div class="three"><div><b style="font-size:15px">Rp 6,8 jt</b><div class="on-r sm">laba kotor</div></div><div><b style="font-size:15px">20,8%</b><div class="on-r sm">margin</div></div><div><b style="font-size:15px">Rp 3,1 jt</b><div class="on-r sm">laba bersih*</div></div></div>
+      <div class="on-r xs" style="margin-top:10px">*setelah biaya operasional tercatat, periode belum dikunci</div>
+    </div>
+
+    <div class="two" style="margin-top:14px">
+      <a class="card stat" href="F-Cashflow.dc.html"><span class="si sky"><span class="ms fill">account_balance_wallet</span></span><b>Rp 21,6 jt</b><span class="sl">Saldo 3 rekening</span><svg class="spark" viewBox="0 0 120 28" aria-hidden="true"><polyline points="0,22 15,20 30,21 45,16 60,17 75,12 90,13 105,8 120,6" fill="none" stroke="#1D4F91" stroke-width="2"></polyline></svg></a>
+      <a class="card stat" href="G-LabaRugi.dc.html"><span class="si ok"><span class="ms fill">savings</span></span><b>Rp 6,8 jt</b><span class="sl">Laba kotor</span><svg class="spark" viewBox="0 0 120 28" aria-hidden="true"><polyline points="0,14 15,12 30,18 45,10 60,13 75,9 90,15 105,11 120,10" fill="none" stroke="#047857" stroke-width="2"></polyline></svg></a>
+      <a class="card stat" href="F-Piutang.dc.html"><span class="si amber"><span class="ms">call_received</span></span><b>Rp 6,2 jt</b><span class="sl">Piutang customer</span><span class="pill amber" style="margin-top:8px;align-self:flex-start">1 &gt; 30 hari</span></a>
+      <a class="card stat" href="F-HutangPiutang.dc.html"><span class="si red"><span class="ms">call_made</span></span><b>Rp 5,4 jt</b><span class="sl">Hutang (semua)</span><span class="pill red" style="margin-top:8px;align-self:flex-start">1 lewat tempo</span></a>
+    </div>
+
+    <div class="tv"><b>Arus kas 4 minggu</b><a href="F-Cashflow.dc.html">Cashflow<span class="ms">arrow_forward</span></a></div>
+    <div class="card" style="padding:14px 10px 14px 14px">
+      <div class="lg"><span><i style="background:#2A78D6"></i>Piutang masuk</span><span><i style="background:#B61722"></i>Hutang keluar</span></div>
+      <svg class="viz" viewBox="0 0 310 200" style="margin-top:10px" role="img" aria-label="Arus kas 4 minggu ke depan"><line x1="40" x2="310" y1="6" y2="6" class="gl"></line><text x="32" y="10" class="tk" text-anchor="end">10 jt</text><line x1="40" x2="310" y1="166" y2="166" class="gl"></line><text x="32" y="170" class="tk" text-anchor="end">−10 jt</text><line x1="40" x2="310" y1="86" y2="86" stroke="#A5A29C"></line><text x="32" y="90" class="tk" text-anchor="end">0</text><rect x="63" y="45" width="22" height="40" rx="4" fill="#2A78D6"></rect><rect x="63" y="87" width="22" height="10" rx="4" fill="#B61722"></rect><text x="74" y="180" class="tk" text-anchor="middle">22 Okt</text><text x="74" y="194" class="vl" text-anchor="middle">+3,7 jt</text><rect x="130" y="64" width="22" height="21" rx="4" fill="#2A78D6"></rect><rect x="130" y="87" width="22" height="22" rx="4" fill="#B61722"></rect><text x="141" y="180" class="tk" text-anchor="middle">29 Okt</text><text x="141" y="194" class="vl" text-anchor="middle">−125 rb</text><rect x="198" y="74" width="22" height="11" rx="4" fill="#2A78D6"></rect><rect x="198" y="87" width="22" height="17" rx="4" fill="#B61722"></rect><text x="209" y="180" class="tk" text-anchor="middle">5 Nov</text><text x="209" y="194" class="vl" text-anchor="middle">−700 rb</text><rect x="265" y="57" width="22" height="28" rx="4" fill="#2A78D6"></rect><rect x="265" y="87" width="22" height="6" rx="4" fill="#B61722"></rect><text x="276" y="180" class="tk" text-anchor="middle">12 Nov</text><text x="276" y="194" class="vl" text-anchor="middle">+2,7 jt</text></svg>
+    </div>
+
+    <div class="tv"><b>Laba per pesanan</b><span class="own"><span class="ms fill">key</span>Owner</span><a href="G-LabaPesanan.dc.html">Semua<span class="ms">arrow_forward</span></a></div>
+    <div class="card" style="padding:4px 16px">
+      <a class="li" href="C-OrderDetail.dc.html"><div class="grow"><b>Kumintang Coffee</b><span class="sub"><span class="no">IN/IPL/10/26/0011</span></span></div><div class="tr"><b>Rp 1,52 jt</b><div style="margin-top:4px"><span class="mrg m3">23,4%</span></div></div></a>
+      <a class="li" href="C-OrderDetail.dc.html"><div class="grow"><b>Bakmi Rumahan</b><span class="sub"><span class="no">IN/IPL/10/26/0009</span></span></div><div class="tr"><b>Rp 690 rb</b><div style="margin-top:4px"><span class="mrg m4">26,5%</span></div></div></a>
+      <a class="li" href="C-OrderDetail.dc.html"><div class="grow"><b>Toko Kopi Jowkowee</b><span class="sub"><span class="no">IN/IPL/10/26/0012</span></span></div><div class="tr"><b>Rp 495 rb</b><div style="margin-top:4px"><span class="mrg m1"><span class="ms fill">error</span>8,6%</span></div></div></a>
+    </div>
+
+    <div class="tv"><b>Produksi minggu ini</b><a href="D-Produksi.dc.html">Jadwal<span class="ms">arrow_forward</span></a></div>
+    <div class="card leaf row" style="gap:14px">
+      <div class="ring s" style="background:conic-gradient(#B61722 72%,#FDE4E2 0)"><div>72%</div></div>
+      <div class="grow"><b>36 / 50 jam terpakai</b><div class="sm muted">2 tugas telat · reject 0,8% · Sab lembur 4 jam</div></div>
+      <a class="btn txt" href="D-AturJam.dc.html">Atur jam</a>
+    </div>
+
+    <div class="tv"><b>Pembukuan</b></div>
+    <a class="card row" href="G-KunciPeriode.dc.html" style="gap:12px">
+      <span class="si amber" style="margin:0"><span class="ms fill">lock_clock</span></span>
+      <div class="grow"><b>September belum dikunci</b><div class="sm muted">Kunci agar transaksi lama tidak berubah</div></div>
+      <span class="ms chev">chevron_right</span>
+    </a>
+  </div>
+  <div class="nav">
+    <svg viewBox="0 0 374 66" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M0 30Q0 0 30 0H133Q145 0 150.4 16.3A40 40 0 0 0 223.6 16.3Q229 0 241 0H344Q374 0 374 30V66H0Z"></path></svg>
+    <div class="tabs"><a class="on" href="B-DashboardOwner.dc.html"><span class="ms fill">space_dashboard</span>Dashboard</a><a href="C-Invoices.dc.html"><span class="ms">receipt_long</span>Invoices</a><span></span><a href="D-Produksi.dc.html"><span class="ms">precision_manufacturing</span>Produksi</a><a href="B-Lainnya.dc.html"><span class="ms">apps</span>Lainnya<span class="badge">3</span></a></div>
+    <a class="add" href="B-QuickAdd.dc.html" aria-label="Buat baru"><span class="ms">add</span></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

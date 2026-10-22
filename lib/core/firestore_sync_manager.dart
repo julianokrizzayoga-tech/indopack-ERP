@@ -692,6 +692,14 @@ class FirestoreSyncManager {
     } catch (_) {}
   }
 
+  static Future<void> deleteDocFromCloud(String collection, String id) async {
+    final fs = _tryFirestore();
+    if (fs == null) return;
+    try {
+      await fs.collection(collection).doc(id).delete();
+    } catch (_) {}
+  }
+
   static Future<void> deleteCustomerFromCloud(String customerId) async {
     final fs = _tryFirestore();
     if (fs == null) return;

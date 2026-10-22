@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Invoices</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:1300px">
+  <div class="bar"><div class="grow"><h2>Invoices</h2><p>1–22 Okt · 23 pesanan</p><span class="sync"><i></i>Tersinkron</span></div><a class="ib" href="C-FilterInvoice.dc.html" aria-label="Filter tanggal &amp; ekspor"><span class="ms">tune</span></a><a class="ib" href="C-SuratJalanList.dc.html" aria-label="Surat jalan"><span class="ms">local_shipping</span></a></div>
+  <div class="body">
+    <div class="search"><span class="ms muted">search</span><span class="t">Cari nomor, customer, produk</span><button class="ib" aria-label="Scan surat jalan"><span class="ms">qr_code_scanner</span></button></div>
+    <div class="chips" style="margin-top:12px"><button class="chip on">Semua <span class="n">23</span></button><button class="chip">Draft <span class="n">2</span></button><button class="chip">Menunggu DP <span class="n">3</span></button><button class="chip">Diproses <span class="n">5</span></button><button class="chip">Dikirim</button></div>
+    <div class="row" style="margin-top:12px;gap:8px"><span class="pill gray"><span class="ms">calendar_month</span>1–22 Okt</span><span class="pill gray">Belum lunas Rp 11,4 jt</span></div>
+
+    <div class="col" style="gap:12px;margin-top:14px">
+      <a class="card leaf" href="C-OrderDetail.dc.html" style="display:block">
+        <div class="row"><span class="no grow">IN/IPL/10/26/0012</span><span class="pill amber"><span class="ms">hourglass_top</span>Menunggu DP</span></div>
+        <b style="display:block;font-size:16px;margin-top:6px">Toko Kopi Jowkowee</b>
+        <div class="sm muted">PP Inject 12 oz × 5.000 + tutup · 2 warna</div>
+        <div class="stage mini" style="margin:12px 0 4px"><div class="st d"><i></i></div><div class="st d"><i></i></div><div class="st n"><i></i></div><div class="st"><i></i></div><div class="st"><i></i></div><div class="st"><i></i></div></div>
+        <div class="row" style="margin-top:8px"><div class="grow"><b style="font-size:17px">Rp 7.250.000</b><div class="xs muted">DP 50% Rp 3.625.000 · deadline 26 Okt</div></div><span class="mrg m3">19,2%</span></div>
+      </a>
+      <a class="card leaf" href="C-OrderDetail.dc.html" style="display:block">
+        <div class="row"><span class="no grow">IN/IPL/10/26/0011</span><span class="pill sky"><span class="ms">precision_manufacturing</span>Diproses</span></div>
+        <b style="display:block;font-size:16px;margin-top:6px">Kumintang Coffee</b>
+        <div class="sm muted">PP Inject 14 oz × 5.000 · logo baru</div>
+        <div class="stage mini" style="margin:12px 0 4px"><div class="st d"><i></i></div><div class="st d"><i></i></div><div class="st d"><i></i></div><div class="st n"><i></i></div><div class="st"><i></i></div><div class="st"><i></i></div></div>
+        <div class="row" style="margin-top:8px"><div class="grow"><b style="font-size:17px">Rp 6.500.000</b><div class="xs muted">Sisa Rp 3.250.000 · selesai Jum 23 Okt</div></div><span class="mrg m3">23,4%</span></div>
+      </a>
+      <a class="card leaf" href="C-OrderDetail.dc.html" style="display:block">
+        <div class="row"><span class="no grow">IN/IPL/10/26/0010</span><span class="pill gray"><span class="ms">edit_note</span>Draft</span></div>
+        <b style="display:block;font-size:16px;margin-top:6px">Kedai Teh Senja</b>
+        <div class="sm muted">Paper Bowl 500 ml × 1.000 · penawaran WA terkirim</div>
+        <div class="row" style="margin-top:12px"><div class="grow"><b style="font-size:17px">Rp 1.500.000</b><div class="xs muted">Di bawah MOQ 2.000 · perlu persetujuan</div></div><span class="pill red"><span class="ms fill">verified_user</span>Approval</span></div>
+      </a>
+      <a class="card leaf" href="C-OrderDetail.dc.html" style="display:block">
+        <div class="row"><span class="no grow">IN/IPL/10/26/0009</span><span class="pill"><span class="ms">local_shipping</span>Dikirim</span></div>
+        <b style="display:block;font-size:16px;margin-top:6px">Bakmi Rumahan</b>
+        <div class="sm muted">PET 12 oz × 2.000 · kurir Dodi</div>
+        <div class="row" style="margin-top:12px"><div class="grow"><b style="font-size:17px">Rp 2.600.000</b><div class="xs muted">Pelunasan Rp 1.300.000 saat diterima</div></div><span class="mrg m4">26,5%</span></div>
+      </a>
+      <a class="card leaf" href="C-OrderDetail.dc.html" style="display:block;opacity:.8">
+        <div class="row"><span class="no grow">IN/IPL/10/26/0008</span><span class="pill"><span class="ms fill">check_circle</span>Lunas</span></div>
+        <b style="display:block;font-size:16px;margin-top:6px">Rumah Kopi Kalibata</b>
+        <div class="row" style="margin-top:8px"><b class="grow" style="font-size:17px">Rp 4.200.000</b><span class="xs muted">Lunas 20 Okt</span></div>
+      </a>
+    </div>
+  </div>
+  <div class="nav">
+    <svg viewBox="0 0 374 66" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M0 30Q0 0 30 0H133Q145 0 150.4 16.3A40 40 0 0 0 223.6 16.3Q229 0 241 0H344Q374 0 374 30V66H0Z"></path></svg>
+    <div class="tabs"><a href="B-Dashboard.dc.html"><span class="ms">space_dashboard</span>Dashboard</a><a class="on" href="C-Invoices.dc.html"><span class="ms fill">receipt_long</span>Invoices</a><span></span><a href="D-Produksi.dc.html"><span class="ms">precision_manufacturing</span>Produksi</a><a href="B-Lainnya.dc.html"><span class="ms">apps</span>Lainnya</a></div>
+    <a class="add" href="B-QuickAdd.dc.html" aria-label="Buat baru"><span class="ms">add</span></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

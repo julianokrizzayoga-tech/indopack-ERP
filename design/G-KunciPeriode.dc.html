@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Sheet kunci periode</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:900px">
+  <div class="ghost" aria-hidden="true"><h2>Laporan</h2></div>
+  <a class="scrim" href="G-Laporan.dc.html" aria-label="Tutup"></a>
+  <div class="sheet" role="dialog" aria-label="Kunci periode" style="top:150px">
+    <div class="handle"></div>
+    <div class="sh"><b>Kunci September 2026</b><span class="own"><span class="ms fill">key</span>Owner</span></div>
+    <div class="card" style="padding:2px 14px">
+      <div class="li"><span class="ic ok"><span class="ms fill">check</span></span><div class="grow"><b>Semua invoice punya status akhir</b></div></div>
+      <div class="li"><span class="ic ok"><span class="ms fill">check</span></span><div class="grow"><b>Stok opname 30 Sep selesai</b></div></div>
+      <div class="li"><span class="ic amber"><span class="ms">warning</span></span><div class="grow"><b>1 faktur supplier belum lengkap</b><span class="sub">Hutang pakai harga PO · tetap boleh dikunci</span></div></div>
+      <div class="li"><span class="ic ok"><span class="ms fill">check</span></span><div class="grow"><b>Neraca seimbang</b></div></div>
+    </div>
+    <div class="banner red" style="margin-top:12px"><span class="ms">lock</span><span class="grow">Setelah dikunci, transaksi 1–30 Sep tidak bisa diubah staf maupun Owner. Koreksi lewat jurnal di Oktober.</span></div>
+    <div class="note xs" style="margin:10px 4px 0"><span class="ms" style="font-size:16px">group</span>Owner kedua (Dewi) dapat notifikasi.</div>
+    <a class="btn k wide" href="G-Laporan.dc.html" style="margin-top:auto"><span class="ms">lock</span>Kunci periode</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Produksi jadwal jam</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:1550px">
+  <div class="bar"><div class="grow"><h2>Produksi</h2><p>10 jam/hari · Sen–Jum</p></div><button class="ib" aria-label="Salin jadwal untuk WhatsApp"><span class="ms">content_copy</span></button><a class="ib" href="G-LaporanProduksi.dc.html" aria-label="Laporan produksi"><span class="ms">insights</span></a></div>
+  <div class="body">
+    <div class="days" role="group" aria-label="Pilih hari">
+      <button class="day on"><b>Kam</b><span>sisa 3,5 j</span><i><em style="width:65%"></em></i></button>
+      <button class="day"><b>Jum</b><span>sisa 1 j</span><i><em style="width:90%"></em></i></button>
+      <button class="day"><b>Sab</b><span>lembur 4 j</span><i><em style="width:50%"></em></i></button>
+      <button class="day off"><b>Min</b><span>libur</span><i><em style="width:0"></em></i></button>
+      <button class="day"><b>Sen</b><span>sisa 7 j</span><i><em style="width:30%"></em></i></button>
+    </div>
+
+    <div class="card leafL gRed g row" style="gap:8px;padding:18px;margin-top:16px">
+      <div class="grow"><div class="on-r" style="font-weight:600">Kamis, 22 Okt</div><div style="font-size:26px;font-weight:800">6,5 / 10 jam</div><div class="on-r sm" style="margin-bottom:12px">Sisa 3,5 jam · muat ±3.500 cup</div><a class="btn s" href="D-AturJam.dc.html" style="background:#fff;color:#B61722;border-radius:99px"><span class="ms">more_time</span>Atur jam <span class="own" style="height:18px;font-size:10px">Owner</span></a></div>
+      <div class="ring" style="background:conic-gradient(#fff 65%,rgba(255,255,255,.25) 0)"><div style="background:#A11420;color:#fff"><b style="font-size:22px">65%</b></div></div>
+    </div>
+
+    <div class="tv"><b>Antrian hari ini</b><a href="D-TugasManual.dc.html"><span class="ms">add</span>Tugas</a></div>
+    <div class="vt">
+      <div class="rail"><span class="dot d"><span class="ms">check</span></span><i></i></div>
+      <a class="card leaf it" href="D-TugasDetail.dc.html" style="padding:14px 16px;margin-bottom:12px;display:block">
+        <div class="row"><b class="grow" style="font-size:15px">PET 12 oz · 2.000</b><span class="pill"><span class="ms fill">check_circle</span>Selesai</span></div>
+        <div class="sm muted" style="margin-top:2px">Bakmi Rumahan · <span class="no">PRD-118</span></div>
+        <div class="sm muted" style="margin-top:6px">08.00–11.00 · 3 j · Rafka · reject 12 · lebih 40</div>
+      </a>
+      <div class="rail"><span class="dot n"><span class="ms fill">play_arrow</span></span><i></i></div>
+      <a class="card leaf it" href="D-TugasDetail.dc.html" style="padding:14px 16px;margin-bottom:12px;display:block;outline:2px solid #B61722">
+        <div class="row"><b class="grow" style="font-size:15px">PP Inject 14 oz · 5.000</b><span class="pill sky">Dikerjakan</span></div>
+        <div class="sm muted" style="margin-top:2px">Kumintang Coffee · <span class="no">PRD-119</span></div>
+        <div class="stk" style="margin:10px 0 6px;height:10px"><i style="flex:2;background:#B45309"></i><i style="flex:5;background:#B61722"></i></div>
+        <div class="lg"><span><i style="background:#B45309"></i>Screen logo baru 2 j</span><span><i style="background:#B61722"></i>Cetak 5.000 ÷ 1.000/j = 5 j</span></div>
+        <div class="banner amber" style="margin-top:10px;padding:8px 12px"><span class="ms" style="font-size:18px">schedule</span><span class="grow" style="font-size:12px">Telat 40 menit dari rencana</span></div>
+        <div class="row" style="gap:10px;margin-top:10px"><span class="btn o s" style="flex:1">Telat?</span><span class="btn f s" style="flex:1.3"><span class="ms">done_all</span>Selesai</span></div>
+      </a>
+      <div class="rail"><span class="dot">3</span><i></i></div>
+      <a class="card leaf it" href="D-TugasDetail.dc.html" style="padding:14px 16px;margin-bottom:12px;display:block">
+        <div class="row"><b class="grow" style="font-size:15px">Paper Bowl 500 ml · 1.000</b><span class="pill amber">Tunggu DP</span></div>
+        <div class="sm muted" style="margin-top:2px">Kedai Teh Senja · <span class="no">PRD-120</span></div>
+        <div class="sm muted" style="margin-top:6px">3 j (screen ada 1 j + 1.000 ÷ 500/j) · tidak masuk hitungan sampai DP</div>
+      </a>
+      <div class="rail"><span class="dot">4</span></div>
+      <div class="card leaf it" style="padding:14px 16px">
+        <div class="row"><b class="grow" style="font-size:15px">PP Inject 16 oz · 3.000</b><span class="pill red">Lanjut besok</span></div>
+        <div class="sm muted" style="margin-top:2px">Toko Kopi Jowkowee · <span class="no">PRD-121</span></div>
+        <div class="sm muted" style="margin-top:6px">4 j = 1 j sisa hari ini + 3 j Jum 23 Okt</div>
+        <div class="row" style="justify-content:flex-end"><a class="btn txt" href="D-Urgent.dc.html"><span class="ms">bolt</span>Jadikan urgent</a></div>
+      </div>
+    </div>
+
+    <div class="tv"><b>Sisa sablon customer</b><a href="D-SisaSablon.dc.html">3<span class="ms">arrow_forward</span></a></div>
+    <a class="card row" href="D-SisaSablon.dc.html" style="gap:12px">
+      <span class="si amber" style="margin:0"><span class="ms fill">layers</span></span>
+      <div class="grow"><b>270 cup lebih siap dipakai</b><div class="sm muted">Kumintang 150 · Jowkowee 80 · Senja 40</div></div>
+      <span class="ms chev">chevron_right</span>
+    </a>
+  </div>
+  <div class="nav">
+    <svg viewBox="0 0 374 66" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M0 30Q0 0 30 0H133Q145 0 150.4 16.3A40 40 0 0 0 223.6 16.3Q229 0 241 0H344Q374 0 374 30V66H0Z"></path></svg>
+    <div class="tabs"><a href="B-Dashboard.dc.html"><span class="ms">space_dashboard</span>Dashboard</a><a href="C-Invoices.dc.html"><span class="ms">receipt_long</span>Invoices</a><span></span><a class="on" href="D-Produksi.dc.html"><span class="ms fill">precision_manufacturing</span>Produksi</a><a href="B-Lainnya.dc.html"><span class="ms">apps</span>Lainnya</a></div>
+    <a class="add" href="B-QuickAdd.dc.html" aria-label="Buat baru"><span class="ms">add</span></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1550}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

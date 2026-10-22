@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Sheet bayar hutang</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:1000px">
+  <div class="ghost" aria-hidden="true"><h2>Hutang Piutang</h2></div>
+  <a class="scrim" href="F-HutangPiutang.dc.html" aria-label="Tutup"></a>
+  <div class="sheet" role="dialog" aria-label="Bayar hutang" style="top:80px">
+    <div class="handle"></div>
+    <div class="sh"><b>Bayar hutang</b><span class="sm muted">CV Plastik Jaya</span></div>
+    <div class="card row" style="gap:12px"><span class="si red" style="margin:0"><span class="ms fill">error</span></span><div class="grow"><b>Rp 1.900.000</b><div class="xs muted"><span class="no">PO/IPL/2609/014</span> · lewat 2 hari</div></div></div>
+    <div class="field w" style="margin-top:12px"><span class="lab">Jumlah dibayar</span><span class="muted">Rp</span><span class="v">1.900.000</span></div>
+    <span class="flab" style="margin:14px 4px 6px">Dari rekening</span>
+    <div class="wr"><button class="mchip on"><span class="ms">check</span>BCA Utama · 14,2 jt</button><button class="mchip">Mandiri · 5,9 jt</button><button class="mchip">Tunai</button></div>
+    <span class="flab" style="margin:14px 4px 6px">Ke rekening penerima (tersimpan)</span>
+    <div class="card" style="padding:2px 14px">
+      <div class="li"><span class="rd on"></span><div class="grow"><b>Mandiri 157-00-0921-118</b><span class="sub">a.n. CV Plastik Jaya · dipakai 6×</span></div></div>
+      <div class="li"><span class="rd"></span><div class="grow"><b>BRI 0331-01-002211-50-7</b><span class="sub">a.n. Agus Santoso</span></div></div>
+      <div class="li"><span class="ms" style="color:#B61722;width:22px">add</span><b class="grow" style="color:#B61722">Rekening baru</b></div>
+    </div>
+    <div class="drop" style="margin-top:12px;padding:12px 14px"><span class="ms muted">photo_camera</span><span class="grow sm muted">Bukti transfer (opsional)</span></div>
+    <a class="btn f wide" href="F-HutangPiutang.dc.html" style="margin-top:auto">Bayar Rp 1.900.000</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

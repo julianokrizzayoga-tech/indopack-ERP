@@ -1,6 +1,8 @@
 // Entitas data GudangKu Admin (1:1 dengan Entities.kt di aplikasi Kotlin).
 // Semua nama field disamakan persis dengan skema Room & Cloud Firestore `indopack-lestari`.
 
+part 'entities_json.g.dart';
+
 class ProductEntity {
   final String kodeBarang;
   final String namaBarang;

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Buat invoice</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:2500px">
+  <div class="bar lead"><a class="ib" href="C-Invoices.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2>Buat invoice</h2><p>Draft · nomor terbit saat konfirmasi</p></div><a class="ib" href="C-KirimWA.dc.html" aria-label="Kirim penawaran via WA"><span class="ms">chat</span></a></div>
+  <div class="body">
+
+    <div class="tv" style="padding-top:4px"><b>Customer</b><a href="H-Customers.dc.html">Ganti</a></div>
+    <div class="card row" style="gap:12px">
+      <span class="mg">TJ</span>
+      <div class="grow"><b style="font-size:16px">Toko Kopi Jowkowee</b><div class="sm muted">Toni Akbar · 0812-8890-2231</div></div>
+      <span class="pill gray">DP 50%</span>
+    </div>
+    <div class="banner sky" style="margin-top:10px"><span class="ms">history</span><span class="grow">Diisi dari <span class="no" style="color:#1D4F91">IN/IPL/09/26/0031</span>: harga, sablon 2 warna, termin DP 50%.</span></div>
+    <span class="flab" style="margin:14px 4px 6px">Alamat kirim</span>
+    <div class="wr"><button class="mchip on"><span class="ms">check</span>Cabang Ciledug</button><button class="mchip">Cabang BSD</button><button class="mchip">Diambil sendiri</button></div>
+
+    <div class="tv"><b>Barang &amp; sablon</b><a href="C-PilihBarang.dc.html"><span class="ms">add</span>Barang</a></div>
+    <div class="card leaf">
+      <div class="row" style="align-items:flex-start;gap:8px"><div class="grow"><b style="font-size:16px;font-weight:800">PP Inject 12 oz Bening</b><div class="row" style="gap:6px;margin-top:6px"><span class="code">PP-PPI12-F-BNG</span><span class="pill gray">MOQ 1.000</span></div></div><span class="pill">Tersedia 17.100</span></div>
+      <div class="two" style="margin-top:14px">
+        <div class="counter"><label>Jumlah (pcs)</label><div class="cbox"><button class="rb" aria-label="Kurangi 500" onClick="{{decQty}}"><span class="ms">remove</span></button><b>{{qtyTxt}}</b><button class="rb" aria-label="Tambah 500" onClick="{{incQty}}"><span class="ms">add</span></button></div></div>
+        <div class="counter"><label>Harga / pcs</label><div class="cbox w"><button class="rb" aria-label="Turunkan Rp 50" onClick="{{decPrice}}"><span class="ms">remove</span></button><b>{{priceTxt}}</b><button class="rb" aria-label="Naikkan Rp 50" onClick="{{incPrice}}"><span class="ms">add</span></button></div></div>
+      </div>
+      <sc-if value="{{underMoq}}" hint-placeholder-val="{{ false }}"><div class="banner red" style="margin-top:10px"><span class="ms fill">error</span><span class="grow">Di bawah MOQ 1.000 pcs · konfirmasi butuh persetujuan Owner</span></div></sc-if>
+
+      <div style="border:1.5px solid #E9E6E0;border-radius:16px;padding:4px 10px 12px 12px;margin-top:14px">
+        <div class="row" style="min-height:52px"><div class="grow"><b>Pakai tutup</b><div class="sm muted">Qty &amp; harga tutup sendiri</div></div><button class="sw {{lidCls}}" aria-label="Pakai tutup" aria-pressed="{{lidOn}}" onClick="{{toggleLid}}"></button></div>
+        <sc-if value="{{lidOn}}" hint-placeholder-val="{{ false }}">
+          <div class="wr" style="margin:6px 0 12px"><button class="mchip on"><span class="ms">check</span>Cap Flip Putih</button><button class="mchip">Cap Dome Bening</button></div>
+          <div class="two"><div class="field"><span class="lab">Qty tutup</span><span class="v">{{qtyTxt}}</span></div><div class="field"><span class="lab">Harga / pcs</span><span class="muted">Rp</span><span class="v">150</span></div></div>
+        </sc-if>
+      </div>
+
+      <div class="row" style="margin-top:14px"><b class="grow" style="font-size:13px">Warna sablon</b><a class="btn txt" href="C-SablonSheet.dc.html" style="height:36px"><span class="ms">add</span>Warna baru</a></div>
+      <div class="wr"><button class="mchip on"><span class="ms">check</span>Merah 186C</button><button class="mchip on"><span class="ms">check</span>Hitam</button><button class="mchip">Putih</button><button class="mchip">Cokelat Kopi</button></div>
+      <a class="row" href="C-SablonSheet.dc.html" style="margin-top:12px;padding:10px 12px;background:#F7F5F0;border-radius:14px;color:#2C2C2A;min-height:56px">
+        <span class="si ok" style="margin:0"><span class="ms fill">image</span></span>
+        <div class="grow"><b style="font-size:13px">logo-jowkowee-v2.png</b><div class="xs" style="color:#047857;font-weight:700">Muat area cetak 7 × 6 cm · screen sudah ada</div></div>
+        <span class="ms chev">chevron_right</span>
+      </a>
+
+      <div class="ribbon">
+        <div class="grow"><small>Subtotal baris</small><b style="font-size:20px">{{subTxt}}</b></div>
+        <span class="mrg {{mCls}}">{{mTxt}}</span>
+      </div>
+    </div>
+
+    <a class="card row" href="C-PilihBarang.dc.html" style="margin-top:12px;gap:12px;box-shadow:none;border:1.5px dashed #A5A29C;background:transparent">
+      <span class="ms" style="color:#B61722">add_circle</span><b class="grow" style="color:#B61722">Tambah barang dari stok</b>
+    </a>
+
+    <div class="tv"><b>Jadwal produksi</b><a href="D-Produksi.dc.html">Lihat jadwal</a></div>
+    <div class="card row" style="gap:12px">
+      <span class="si ok" style="margin:0;width:44px;height:44px;border-radius:14px"><span class="ms fill">event_available</span></span>
+      <div class="grow"><b>Muat · bisa selesai Sen, 26 Okt</b><div class="sm muted">{{jamTxt}} (screen ada 1 j + cetak) · mulai setelah DP</div></div>
+    </div>
+
+    <div class="tv"><b>Pembayaran</b></div>
+    <div class="card">
+      <span class="flab">Termin DP</span>
+      <div class="wr"><button class="mchip">DP 30%</button><button class="mchip on"><span class="ms">check</span>DP 50%</button><button class="mchip">Lunas di depan</button><button class="mchip">Tempo 14 hari</button></div>
+      <div class="kv" style="margin-top:10px"><span>DP sebelum produksi</span><b>{{dpTxt}}</b></div>
+      <div class="kv"><span>Pelunasan saat terima</span><b>{{dpTxt}}</b></div>
+      <div class="kv"><span>Deadline (otomatis)</span><b>Rab, 28 Okt 2026</b></div>
+      <div class="kv"><span>Rekening tujuan</span><b>BCA 527-088-1190 · Utama</b></div>
+      <div class="sdiv" style="margin:8px 0 12px"></div>
+      <span class="flab">Catatan di invoice</span>
+      <div class="col" style="gap:2px">
+        <div class="row" style="min-height:44px"><span class="cb on"><span class="ms">check</span></span><span class="grow">DP dulu baru produksi</span></div>
+        <div class="row" style="min-height:44px"><span class="cb on"><span class="ms">check</span></span><span class="grow">Pengerjaan 3–4 hari kerja setelah DP</span></div>
+        <div class="row" style="min-height:44px"><span class="cb on"><span class="ms">check</span></span><span class="grow">Pelunasan saat barang diterima</span></div>
+        <div class="row" style="min-height:44px"><span class="cb"></span><span class="grow muted">Toleransi lebih/kurang cetak 2%</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="bb">
+    <sc-if value="{{needApproval}}" hint-placeholder-val="{{ false }}"><div class="banner red"><span class="ms fill">verified_user</span><span class="grow">{{approvalWhy}} · perlu persetujuan Owner</span></div></sc-if>
+    <div class="row" style="gap:12px"><div class="grow"><div class="sm muted">Total invoice</div><div style="font-size:22px;font-weight:800">{{subTxt}}</div></div><span class="mrg {{mCls}}">{{mTxt}}</span></div>
+    <div class="row" style="gap:12px"><a class="btn o" href="C-Invoices.dc.html" style="flex:1">Simpan draft</a>
+      <sc-if value="{{needApproval}}" hint-placeholder-val="{{ false }}"><a class="btn k" href="C-MarginOwner.dc.html" style="flex:1.4"><span class="ms">send</span>Kirim ke Owner</a></sc-if>
+      <sc-if value="{{okToConfirm}}" hint-placeholder-val="{{ true }}"><a class="btn f" href="C-OrderDetail.dc.html" style="flex:1.4"><span class="ms">check</span>Konfirmasi</a></sc-if>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ qty: 5000, price: 1300, lid: false }, this.state || {}), rp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+    const lidP = 150, lidC = 110, bodyC = 1050;
+    const rev = s.qty * s.price + (s.lid ? s.qty * lidP : 0);
+    const cost = s.qty * bodyC + (s.lid ? s.qty * lidC : 0);
+    const m = rev > 0 ? (rev - cost) / rev * 100 : 0;
+    let mCls = 'm3', lab = 'normal';
+    if (m < 10) { mCls = 'm1'; lab = 'perlu approval'; } else if (m < 15) { mCls = 'm2'; lab = 'tipis'; } else if (m > 25) { mCls = 'm4'; lab = 'bagus'; }
+    const under = s.qty < 1000;
+    const need = m < 10 || under;
+    const jam = 1 + s.qty / 1000;
+    return {
+      qtyTxt: s.qty.toLocaleString('id-ID'), priceTxt: s.price.toLocaleString('id-ID'),
+      subTxt: rp(rev), dpTxt: rp(rev / 2), mCls: mCls,
+      mTxt: 'Margin ' + m.toFixed(1).replace('.', ',') + '% · ' + lab,
+      lidOn: s.lid, lidCls: s.lid ? '' : 'off', underMoq: under,
+      needApproval: need, okToConfirm: !need,
+      approvalWhy: m < 10 ? 'Margin di bawah 10%' : 'Di bawah MOQ',
+      jamTxt: String(jam).replace('.', ',') + ' jam',
+      incQty: () => this.setState({ qty: s.qty + 500 }),
+      decQty: () => this.setState({ qty: Math.max(500, s.qty - 500) }),
+      incPrice: () => this.setState({ price: s.price + 50 }),
+      decPrice: () => this.setState({ price: Math.max(1050, s.price - 50) }),
+      toggleLid: () => this.setState({ lid: !s.lid })
+    };
+  }
+}
+</script>
+</body>
+</html>

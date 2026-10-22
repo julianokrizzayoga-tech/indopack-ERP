@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Log aktivitas</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:1250px">
+  <div class="bar lead"><a class="ib" href="B-Lainnya.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2>Log aktivitas</h2><p>Siapa mengubah apa</p></div><button class="ib" aria-label="Filter"><span class="ms">tune</span></button></div>
+  <div class="body">
+    <div class="chips"><button class="chip on">Semua</button><button class="chip">Rina</button><button class="chip">Rafka</button><button class="chip">Hendra</button><button class="chip">Hapus/ubah</button></div>
+    <div class="tv"><b>Hari ini</b></div>
+    <div class="card">
+      <div class="vt">
+        <div class="rail"><span class="dot d"><span class="ms">payments</span></span><i></i></div><div class="it"><b class="sm">Rina mencatat pelunasan Rp 3.300.000</b><div class="xs muted"><span class="no">IN/IPL/10/26/0011</span> · 13.02 · HP Samsung A54</div></div>
+        <div class="rail"><span class="dot n"><span class="ms">edit</span></span><i></i></div><div class="it"><b class="sm">Rina mengubah harga 1.300 → 1.150</b><div class="xs muted"><span class="no">IN/IPL/10/26/0012</span> · 11.48</div></div>
+        <div class="rail"><span class="dot d"><span class="ms">done_all</span></span><i></i></div><div class="it"><b class="sm">Rafka menyelesaikan PRD-118 · reject 12</b><div class="xs muted">11.00</div></div>
+        <div class="rail"><span class="dot"><span class="ms">more_time</span></span><i></i></div><div class="it"><b class="sm">Hendra membuka Sab 24 Okt · 4 jam</b><div class="xs muted">09.15</div></div>
+        <div class="rail"><span class="dot"><span class="ms">login</span></span></div><div class="it" style="padding:0"><b class="sm">Bayu masuk dari perangkat baru</b><div class="xs muted">07.58 · Redmi Note 12</div></div>
+      </div>
+    </div>
+    <div class="tv"><b>Kemarin</b></div>
+    <div class="card">
+      <div class="vt">
+        <div class="rail"><span class="dot"><span class="ms" style="color:#8E101A">delete</span></span><i></i></div><div class="it"><b class="sm">Rina menghapus draft IN/IPL/10/26/0006</b><div class="xs muted">16.40 · bisa dipulihkan 30 hari</div></div>
+        <div class="rail"><span class="dot d"><span class="ms">verified_user</span></span></div><div class="it" style="padding:0"><b class="sm">Dewi menyetujui diskon 7% · Kumintang</b><div class="xs muted">14.10</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1250}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

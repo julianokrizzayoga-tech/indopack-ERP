@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Laporan Owner</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:1350px">
+  <div class="bar lead"><a class="ib" href="B-Lainnya.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2>Laporan</h2><div class="row" style="gap:6px;margin-top:4px"><span class="own"><span class="ms fill">key</span>Owner</span><span class="sm muted">semua laporan di satu tempat</span></div></div><a class="ib" href="G-Ekspor.dc.html" aria-label="Ekspor untuk akuntan"><span class="ms">download</span></a></div>
+  <div class="body">
+    <div class="chips"><button class="chip">Sep 2026</button><button class="chip on">Okt 2026</button><button class="chip">Q3</button><button class="chip">2026</button></div>
+    <div class="card leafL gRed g" style="margin-top:14px;padding:18px">
+      <div class="on-r" style="font-weight:600">Laba bersih · Okt (berjalan)</div>
+      <div class="hero-n">Rp 3.120.000</div>
+      <div class="row" style="gap:8px;margin-top:8px"><span class="pill w">Margin bersih 9,6%</span><span class="pill w" style="color:#92400E"><span class="ms">lock_open</span>Belum dikunci</span></div>
+    </div>
+    <div class="tv"><b>Keuangan</b></div>
+    <div class="card" style="padding:2px 14px">
+      <a class="li" href="G-LabaRugi.dc.html"><span class="ic"><span class="ms">monitoring</span></span><div class="grow"><b>Laba rugi bulanan</b><span class="sub">Omset, HPP, biaya, laba</span></div><span class="ms chev">chevron_right</span></a>
+      <a class="li" href="G-Neraca.dc.html"><span class="ic sky"><span class="ms">balance</span></span><div class="grow"><b>Neraca &amp; neraca saldo</b><span class="sub">Aset, kewajiban, modal</span></div><span class="ms chev">chevron_right</span></a>
+      <a class="li" href="G-Jurnal.dc.html"><span class="ic gray"><span class="ms">menu_book</span></span><div class="grow"><b>Jurnal umum &amp; buku besar</b><span class="sub">Otomatis dari transaksi</span></div><span class="ms chev">chevron_right</span></a>
+    </div>
+    <div class="tv"><b>Penjualan</b></div>
+    <div class="card" style="padding:2px 14px">
+      <a class="li" href="G-LabaPesanan.dc.html"><span class="ic ok"><span class="ms">receipt_long</span></span><div class="grow"><b>Laba per pesanan</b><span class="sub">Margin tiap invoice</span></div><span class="ms chev">chevron_right</span></a>
+      <a class="li" href="G-LabaPesanan.dc.html"><span class="ic ok"><span class="ms">groups</span></span><div class="grow"><b>Analisis customer</b><span class="sub">Omset, frekuensi, telat bayar</span></div><span class="ms chev">chevron_right</span></a>
+    </div>
+    <div class="tv"><b>Operasional</b><span class="sm muted">juga untuk staf</span></div>
+    <div class="card" style="padding:2px 14px">
+      <a class="li" href="G-LaporanProduksi.dc.html"><span class="ic amber"><span class="ms">precision_manufacturing</span></span><div class="grow"><b>Produksi &amp; kinerja operator</b><span class="sub">Jam, reject, telat · Excel</span></div><span class="ms chev">chevron_right</span></a>
+      <a class="li" href="E-Stok.dc.html"><span class="ic amber"><span class="ms">hourglass_empty</span></span><div class="grow"><b>Stok lambat laku</b><span class="sub">&gt; 30 hari tidak keluar</span></div><span class="ms chev">chevron_right</span></a>
+    </div>
+    <div class="tv"><b>Tutup buku</b></div>
+    <div class="card" style="padding:2px 14px">
+      <a class="li" href="G-KunciPeriode.dc.html"><span class="ic ink"><span class="ms">lock</span></span><div class="grow"><b>Kunci periode</b><span class="sub">Sep belum dikunci</span></div><span class="pill amber">1</span></a>
+      <a class="li" href="G-Ekspor.dc.html"><span class="ic ink"><span class="ms">table_view</span></span><div class="grow"><b>Ekspor Excel untuk akuntan</b><span class="sub">Jurnal, buku besar, neraca saldo</span></div><span class="ms chev">chevron_right</span></a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1350}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

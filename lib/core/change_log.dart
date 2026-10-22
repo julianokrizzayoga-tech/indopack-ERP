@@ -1,0 +1,117 @@
+import 'dart:collection';
+
+/// Catatan baris yang berubah per tabel, supaya perubahan bisa disimpan ke HP dan dikirim ke Firestore.
+/// Perubahan dari Firestore (`fromRemote`) cukup disimpan ke HP, tidak dikirim balik.
+class ChangeLog {
+  final Map<String, Set<String>> upsert = {};
+  final Map<String, Set<String>> removed = {};
+  final Set<String> tablesToSave = {};
+
+  /// Dipanggil setiap ada perubahan (mis. untuk menjadwalkan simpan + sinkron).
+  void Function()? onChange;
+
+  /// Benar selama data dari Firestore sedang dipasang.
+  bool Function() fromRemote = () => false;
+
+  /// Benar saat memuat dari HP: tidak perlu disimpan ulang maupun dikirim.
+  bool loading = false;
+
+  void mark(String table, String key, {required bool remove}) {
+    if (loading) return;
+    tablesToSave.add(table);
+    if (!fromRemote()) {
+      (remove ? upsert : removed)[table]?.remove(key);
+      (remove ? removed : upsert).putIfAbsent(table, () => {}).add(key);
+    }
+    onChange?.call();
+  }
+
+  void markTable(String table) {
+    if (loading) return;
+    tablesToSave.add(table);
+    onChange?.call();
+  }
+}
+
+/// Map biasa yang melapor ke [ChangeLog] setiap kali isinya berubah.
+class TrackedMap<V> extends MapBase<String, V> {
+  TrackedMap(this.table, this.log);
+
+  final String table;
+  final ChangeLog log;
+  final Map<String, V> _m = {};
+
+  @override
+  V? operator [](Object? key) => _m[key];
+
+  @override
+  void operator []=(String key, V value) {
+    _m[key] = value;
+    log.mark(table, key, remove: false);
+  }
+
+  @override
+  V? remove(Object? key) {
+    final had = _m.containsKey(key);
+    final v = _m.remove(key);
+    if (had) log.mark(table, key as String, remove: true);
+    return v;
+  }
+
+  @override
+  void clear() {
+    final keys = _m.keys.toList();
+    _m.clear();
+    for (final k in keys) {
+      log.mark(table, k, remove: true);
+    }
+  }
+
+  @override
+  Iterable<String> get keys => _m.keys;
+
+  @override
+  bool containsKey(Object? key) => _m.containsKey(key);
+
+  @override
+  int get length => _m.length;
+}
+
+/// List yang melapor ke [ChangeLog] (untuk tabel yang hanya disimpan di HP).
+class TrackedList<E> extends ListBase<E> {
+  TrackedList(this.table, this.log);
+
+  final String table;
+  final ChangeLog log;
+  final List<E> _l = [];
+
+  @override
+  int get length => _l.length;
+
+  @override
+  set length(int n) {
+    _l.length = n;
+    log.markTable(table);
+  }
+
+  @override
+  E operator [](int i) => _l[i];
+
+  @override
+  void operator []=(int i, E v) {
+    _l[i] = v;
+    log.markTable(table);
+  }
+
+  @override
+  void add(E element) {
+    _l.add(element);
+    log.markTable(table);
+  }
+
+  @override
+  void addAll(Iterable<E> iterable) {
+    _l.addAll(iterable);
+    log.markTable(table);
+  }
+}

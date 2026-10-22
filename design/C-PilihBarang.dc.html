@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Sheet pilih barang</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:900px">
+  <div class="ghost" aria-hidden="true"><h2>Buat invoice</h2></div>
+  <a class="scrim" href="C-BuatInvoice.dc.html" aria-label="Tutup"></a>
+  <div class="sheet" role="dialog" aria-label="Pilih barang dari stok" style="top:64px">
+    <div class="handle"></div>
+    <div class="sh"><b>Pilih barang</b><span class="sm muted">Harga khusus Jowkowee</span></div>
+    <div class="search"><span class="ms muted">search</span><span class="t" style="color:#2C2C2A;font-weight:600">16 oz</span><button class="ib" aria-label="Hapus"><span class="ms">close</span></button></div>
+    <div class="chips" style="margin-top:12px"><button class="chip on">Semua</button><button class="chip">Cup PP</button><button class="chip">PET</button><button class="chip">Paper</button><button class="chip">Tutup</button></div>
+    <div class="card" style="padding:2px 14px;margin-top:12px">
+      <div class="li"><span class="cb on"><span class="ms">check</span></span><div class="grow"><b>PP Inject 16 oz Bening</b><span class="sub">Tersedia 8.400 · dipesan 3.000 · MOQ 1.000</span></div><div class="tr"><b>Rp 1.450</b><div class="xs muted">harga khusus</div></div></div>
+      <div class="li"><span class="cb"></span><div class="grow"><b>PP Inject 16 oz Oval</b><span class="sub">Tersedia 2.100 · MOQ 1.000</span></div><div class="tr"><b>Rp 1.500</b><div class="xs muted">standar</div></div></div>
+      <div class="li"><span class="cb"></span><div class="grow"><b>PET 16 oz Datar</b><span class="sub" style="color:#92400E;font-weight:600">Menipis · tersedia 600</span></div><div class="tr"><b>Rp 1.480</b></div></div>
+      <div class="li" style="opacity:.55"><span class="cb"></span><div class="grow"><b>PET 16 oz Dome</b><span class="sub" style="color:#8E101A;font-weight:600">Habis · PO datang 25 Okt</span></div><div class="tr"><b>Rp 1.500</b></div></div>
+      <div class="li"><span class="cb"></span><div class="grow"><b>Cap Flip Putih 90 mm</b><span class="sub">Tutup · pasangan PP 12/14/16 oz</span></div><div class="tr"><b>Rp 150</b></div></div>
+    </div>
+    <div class="note" style="margin:12px 4px 0"><span class="ms">info</span>Tersedia = stok fisik − sudah direservasi pesanan Menunggu DP.</div>
+    <a class="btn f wide" href="C-BuatInvoice.dc.html" style="margin-top:auto"><span class="ms">add</span>Tambah 1 barang</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

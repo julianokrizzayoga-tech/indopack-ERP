@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>State error</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:844px">
+  <div class="bar lead"><a class="ib" href="G-Laporan.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2>Laba rugi</h2><span class="sync off"><i></i>Gagal sinkron</span></div></div>
+  <div class="body">
+    <div class="empty" style="margin-top:40px">
+      <div class="art" style="color:#8E101A"><span class="ms">cloud_off</span></div>
+      <b>Laporan belum bisa dimuat</b>
+      <p>Laporan keuangan dihitung di server dan butuh internet. Data terakhir dari 21 Okt 23.00 masih bisa dilihat.</p>
+      <div class="row" style="gap:10px;margin-top:12px"><button class="btn o s">Lihat data lama</button><button class="btn f s"><span class="ms">refresh</span>Coba lagi</button></div>
+    </div>
+    <div class="tv"><b>Validasi &amp; konflik sinkron</b></div>
+    <div class="card">
+      <div class="field w err"><span class="lab">Jumlah DP</span><span class="muted">Rp</span><span class="v">9.000.000</span></div>
+      <div class="help err">Melebihi total invoice Rp 7.250.000</div>
+      <div class="banner red" style="margin-top:12px"><span class="ms">sync_problem</span><span class="grow">1 perubahan ditolak server: invoice sudah diubah Owner. Ketuk untuk bandingkan.</span></div>
+    </div>
+  </div>
+  <div style="position:absolute;left:16px;right:16px;bottom:24px"><div class="banner ink" role="status"><span class="ms">error</span><span class="grow">Gagal mengirim WA. Nomor customer tidak valid.</span><button class="btn txt" style="color:#FFDAD6;height:36px">Perbaiki</button></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

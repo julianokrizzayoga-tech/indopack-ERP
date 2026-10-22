@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Sheet buat baru</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:844px">
+  <div class="ghost" aria-hidden="true"><h2>Halo, Rina</h2><div class="blk"></div><div class="blk2"></div></div>
+  <a class="scrim" href="B-Dashboard.dc.html" aria-label="Tutup"></a>
+  <div class="sheet" role="dialog" aria-label="Buat baru">
+    <div class="handle"></div>
+    <div class="sh"><b>Buat baru</b><span class="sm muted">Pekerjaan harian</span></div>
+    <div class="qgrid">
+      <a class="q gRed g" href="C-BuatInvoice.dc.html"><span class="ci"><span class="ms fill">receipt_long</span></span><b>Invoice</b><small>Pesanan sablon / penawaran</small></a>
+      <a class="q gAmber g" href="C-CatatBayar.dc.html"><span class="ci"><span class="ms fill">request_quote</span></span><b>Catat bayar</b><small>DP, pembayaran 2, pelunasan</small></a>
+      <a class="q gOk g" href="E-TerimaBarang.dc.html"><span class="ci"><span class="ms fill">inventory</span></span><b>Terima barang</b><small>Dari PO yang sudah dikirim</small></a>
+      <a class="q gInk g" href="E-POBaru.dc.html"><span class="ci"><span class="ms fill">local_shipping</span></span><b>PO supplier</b><small>Restock cup &amp; tutup</small></a>
+    </div>
+    <div class="card" style="padding:2px 14px;margin-top:12px">
+      <a class="li" href="F-CatatKas.dc.html"><span class="ic gray"><span class="ms">payments</span></span><div class="grow"><b>Catat kas</b><span class="sub">Uang masuk / keluar manual</span></div><span class="ms chev">chevron_right</span></a>
+      <a class="li" href="D-TugasManual.dc.html"><span class="ic gray"><span class="ms">add_task</span></span><div class="grow"><b>Tugas produksi manual</b><span class="sub">Di luar invoice, mis. sampel</span></div><span class="ms chev">chevron_right</span></a>
+      <a class="li" href="C-KirimWA.dc.html"><span class="ic ok"><span class="ms">chat</span></span><div class="grow"><b>Penawaran via WA</b><span class="sub">Simpan sebagai draft invoice</span></div><span class="ms chev">chevron_right</span></a>
+      <a class="li" href="H-CustomerBaru.dc.html"><span class="ic gray"><span class="ms">person_add</span></span><div class="grow"><b>Customer baru</b></div><span class="ms chev">chevron_right</span></a>
+    </div>
+    <a class="ib tonal" href="B-Dashboard.dc.html" aria-label="Tutup" style="width:56px;height:56px;margin:14px auto 0;color:#B61722"><span class="ms" style="font-size:28px">close</span></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

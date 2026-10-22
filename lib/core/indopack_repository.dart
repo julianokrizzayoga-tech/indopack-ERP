@@ -1,6 +1,7 @@
 // ignore_for_file: constant_identifier_names
 import 'dart:math' as math;
 import 'akuntansi.dart';
+import 'change_log.dart';
 import 'entities.dart';
 import 'firestore_sync_manager.dart';
 import 'helpers.dart';
@@ -449,25 +450,35 @@ class LaporanProduksi {
 // ----------------------------------------------------
 
 class InMemorySyncStore implements LocalSyncStore {
-  final Map<String, ProductEntity> products = {};
-  final Map<String, CustomerEntity> customers = {};
-  final Map<String, InvoiceEntity> invoices = {};
-  final Map<String, InvoiceItemEntity> invoiceItems = {};
-  final Map<String, PaymentEntity> payments = {};
-  final Map<String, SuratJalanEntity> suratJalans = {};
-  final Map<String, CashflowTransactionEntity> cashflowTransactions = {};
-  final Map<String, HutangPiutangEntity> hutangPiutangs = {};
-  final Map<String, ProductionTaskEntity> productionTasks = {};
-  final Map<String, SupplierEntity> suppliers = {};
-  final Map<String, PurchaseOrderEntity> purchaseOrders = {};
-  final Map<String, PurchaseOrderItemEntity> purchaseOrderItems = {};
-  final Map<String, ReturBarangEntity> returBarangs = {};
-  final Map<String, JurnalEntity> jurnals = {};
-  final List<JurnalBarisEntity> jurnalBaris = [];
-  final Map<String, ProspekEntity> prospeks = {};
-  final Map<String, HppCustomerEntity> hppCustomers = {};
-  final Map<String, ProductBomEntity> productBoms = {};
-  CompanyProfileEntity? companyProfile;
+  InMemorySyncStore([ChangeLog? log]) : log = log ?? ChangeLog();
+
+  /// Mencatat setiap perubahan tabel (dipakai LocalDb untuk simpan ke HP & kirim ke Firestore).
+  final ChangeLog log;
+
+  late final products = TrackedMap<ProductEntity>('products', log);
+  late final customers = TrackedMap<CustomerEntity>('customers', log);
+  late final invoices = TrackedMap<InvoiceEntity>('invoices', log);
+  late final invoiceItems = TrackedMap<InvoiceItemEntity>('invoiceItems', log);
+  late final payments = TrackedMap<PaymentEntity>('payments', log);
+  late final suratJalans = TrackedMap<SuratJalanEntity>('suratJalans', log);
+  late final cashflowTransactions = TrackedMap<CashflowTransactionEntity>('cashflowTransactions', log);
+  late final hutangPiutangs = TrackedMap<HutangPiutangEntity>('hutangPiutangs', log);
+  late final productionTasks = TrackedMap<ProductionTaskEntity>('productionTasks', log);
+  late final suppliers = TrackedMap<SupplierEntity>('suppliers', log);
+  late final purchaseOrders = TrackedMap<PurchaseOrderEntity>('purchaseOrders', log);
+  late final purchaseOrderItems = TrackedMap<PurchaseOrderItemEntity>('purchaseOrderItems', log);
+  late final returBarangs = TrackedMap<ReturBarangEntity>('returBarangs', log);
+  late final jurnals = TrackedMap<JurnalEntity>('jurnals', log);
+  late final jurnalBaris = TrackedList<JurnalBarisEntity>('jurnalBaris', log);
+  late final prospeks = TrackedMap<ProspekEntity>('prospeks', log);
+  late final hppCustomers = TrackedMap<HppCustomerEntity>('hppCustomers', log);
+  late final productBoms = TrackedMap<ProductBomEntity>('productBoms', log);
+  CompanyProfileEntity? _companyProfile;
+  CompanyProfileEntity? get companyProfile => _companyProfile;
+  set companyProfile(CompanyProfileEntity? p) {
+    _companyProfile = p;
+    log.mark('companyProfile', 'profile', remove: false);
+  }
 
   @override
   ProductEntity? getProductByKode(String kodeBarang) => products[kodeBarang];
@@ -648,6 +659,17 @@ class InMemorySyncStore implements LocalSyncStore {
 
   @override
   void purgeOperationalTables() {
+    // Reset datang dari Owner lewat cloud: kosongkan di HP saja, jangan kirim penghapusan balik ke Firestore.
+    final prev = log.fromRemote;
+    log.fromRemote = () => true;
+    try {
+      _purge();
+    } finally {
+      log.fromRemote = prev;
+    }
+  }
+
+  void _purge() {
     invoices.clear();
     invoiceItems.clear();
     payments.clear();
@@ -665,20 +687,23 @@ class InMemorySyncStore implements LocalSyncStore {
 }
 
 class AppDatabase {
-  final InMemorySyncStore store = InMemorySyncStore();
-  final List<StockMovementEntity> stockMovements = [];
-  final List<StockBatchEntity> stockBatches = [];
-  final List<PriceHistoryEntity> priceHistories = [];
-  final List<ActivityLogEntity> activityLogs = [];
-  final List<BankMutationEntity> bankMutations = [];
-  final Map<String, CustomerSpecialPriceEntity> specialPrices = {};
-  final List<ProductionTaskInvoiceCrossRef> taskInvoiceRefs = [];
-  int _movementAutoId = 1;
-  int _lookupAutoId = 1;
-  final List<MasterLookupEntity> masterLookups = [];
+  final ChangeLog log = ChangeLog();
+  late final InMemorySyncStore store = InMemorySyncStore(log);
+  // Tabel di bawah hanya disimpan di HP (sama seperti Room di app Kotlin, tidak disinkron).
+  late final stockMovements = TrackedList<StockMovementEntity>('stockMovements', log);
+  late final stockBatches = TrackedList<StockBatchEntity>('stockBatches', log);
+  late final priceHistories = TrackedList<PriceHistoryEntity>('priceHistories', log);
+  late final activityLogs = TrackedList<ActivityLogEntity>('activityLogs', log);
+  late final bankMutations = TrackedList<BankMutationEntity>('bankMutations', log);
+  late final specialPrices = TrackedMap<CustomerSpecialPriceEntity>('specialPrices', log);
+  late final taskInvoiceRefs = TrackedList<ProductionTaskInvoiceCrossRef>('taskInvoiceRefs', log);
+  late final masterLookups = TrackedList<MasterLookupEntity>('masterLookups', log);
 
-  int nextMovementId() => _movementAutoId++;
-  int nextLookupId() => _lookupAutoId++;
+  /// Lanjut dari id terbesar yang sudah ada, supaya id tidak terulang setelah app dibuka ulang.
+  int nextMovementId() =>
+      stockMovements.fold<int>(0, (m, e) => e.id > m ? e.id : m) + 1;
+  int nextLookupId() =>
+      masterLookups.fold<int>(0, (m, e) => e.id > m ? e.id : m) + 1;
 }
 
 // ----------------------------------------------------

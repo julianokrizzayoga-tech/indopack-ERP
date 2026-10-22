@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Notifikasi</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:900px">
+  <div class="bar lead"><a class="ib" href="B-Dashboard.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2>Notifikasi</h2><p>5 belum dibaca</p></div><button class="btn txt">Tandai dibaca</button></div>
+  <div class="body">
+    <div class="chips"><button class="chip on">Semua <span class="n">5</span></button><button class="chip">Tagihan</button><button class="chip">Produksi</button><button class="chip">Stok</button></div>
+    <div class="tv"><b>Hari ini</b></div>
+    <div class="card" style="padding:2px 14px">
+      <a class="li" href="F-HutangPiutang.dc.html"><span class="ic"><span class="ms fill">event_busy</span></span><div class="grow"><b>Hutang jatuh tempo besok</b><span class="sub">CV Plastik Jaya · Rp 1.900.000</span></div><span class="xs muted">12.40</span></a>
+      <a class="li" href="C-OrderDetail.dc.html"><span class="ic ok"><span class="ms fill">payments</span></span><div class="grow"><b>DP masuk · produksi bisa jalan</b><span class="sub"><span class="no">IN/IPL/10/26/0011</span> · Rp 3.250.000</span></div><span class="xs muted">11.05</span></a>
+      <a class="li" href="D-AlasanTelat.dc.html"><span class="ic amber"><span class="ms fill">schedule</span></span><div class="grow"><b>Tugas telat, isi alasan</b><span class="sub">PRD-119 · Kumintang Coffee</span></div><span class="xs muted">10.30</span></a>
+      <a class="li" href="E-Stok.dc.html"><span class="ic"><span class="ms fill">error</span></span><div class="grow"><b>Stok habis</b><span class="sub">PET 12 oz Datar · 3 pesanan butuh</span></div><span class="xs muted">08.00</span></a>
+      <a class="li" href="F-Piutang.dc.html"><span class="ic amber"><span class="ms fill">notifications_active</span></span><div class="grow"><b>Ingatkan pelunasan</b><span class="sub">Kumintang Coffee · lewat 9 hari</span></div><span class="xs muted">08.00</span></a>
+    </div>
+    <div class="tv"><b>Kemarin</b></div>
+    <div class="card" style="padding:2px 14px;opacity:.8">
+      <a class="li" href="E-PODetail.dc.html"><span class="ic gray"><span class="ms">receipt</span></span><div class="grow"><b>Faktur belum dilengkapi</b><span class="sub"><span class="no">PO/IPL/2610/003</span> · Menunggu Faktur 3 hari</span></div></a>
+      <a class="li" href="I-Backup.dc.html"><span class="ic gray"><span class="ms">cloud_done</span></span><div class="grow"><b>Backup otomatis berhasil</b><span class="sub">21 Okt · 23.00</span></div></a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

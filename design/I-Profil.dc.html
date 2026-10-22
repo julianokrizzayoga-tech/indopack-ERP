@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Profil usaha dan invoice</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:1550px">
+  <div class="bar lead"><a class="ib" href="I-Pengaturan.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2>Profil usaha &amp; invoice</h2></div></div>
+  <div class="body">
+    <div class="card row" style="gap:14px"><span style="width:72px;height:72px;border-radius:10px 28px 10px 10px;background:var(--gRed);display:grid;place-items:center;color:#fff;font-weight:800;flex:none">IPL</span><div class="grow"><b>Logo di invoice &amp; PDF</b><div class="xs muted">PNG 512 px</div><button class="btn txt" style="padding:0;height:36px">Ganti logo</button></div></div>
+    <div class="tv"><b>Identitas</b></div>
+    <div class="col" style="gap:10px">
+      <div class="field w"><span class="lab">Nama usaha</span><span class="v">Indopack Lestari</span></div>
+      <div class="field w ta"><span class="lab">Alamat</span><span class="v" style="font-weight:500;font-size:14px">Jl. Raya Pamulang No. 45, Tangerang Selatan</span></div>
+      <div class="two"><div class="field w"><span class="lab">WhatsApp</span><span class="v">0812-1000-4545</span></div><div class="field w"><span class="lab">NPWP</span><span class="v" style="font-size:13px">02.111.222.3-411.000</span></div></div>
+    </div>
+    <div class="tv"><b>Nomor dokumen</b></div>
+    <div class="card">
+      <div class="kv"><span>Invoice</span><span class="no">IN/IPL/{MM}/{YY}/{0000}</span></div>
+      <div class="kv"><span>Purchase order</span><span class="no">PO/IPL/{YYMM}/{000}</span></div>
+      <div class="kv"><span>Surat jalan</span><span class="no">SJ/IPL/{MM}/{YY}/{0000}</span></div>
+      <div class="kv"><span>Contoh berikutnya</span><span class="no">IN/IPL/10/26/0014</span></div>
+    </div>
+    <div class="tv"><b>Catatan bawaan invoice</b><button class="lk"><span class="ms">add</span>Tambah</button></div>
+    <div class="card" style="padding:2px 14px">
+      <div class="li"><span class="ms muted">drag_indicator</span><div class="grow"><b>DP dulu baru produksi</b></div><button class="sw" aria-label="Aktif"></button></div>
+      <div class="li"><span class="ms muted">drag_indicator</span><div class="grow"><b>Pengerjaan 3–4 hari kerja setelah DP</b></div><button class="sw" aria-label="Aktif"></button></div>
+      <div class="li"><span class="ms muted">drag_indicator</span><div class="grow"><b>Pelunasan saat barang diterima</b></div><button class="sw" aria-label="Aktif"></button></div>
+      <div class="li"><span class="ms muted">drag_indicator</span><div class="grow"><b>Toleransi cetak 2%</b></div><button class="sw off" aria-label="Mati"></button></div>
+    </div>
+    <div class="tv"><b>Template WA</b></div>
+    <div class="card" style="padding:2px 14px">
+      <div class="li"><span class="ic ok"><span class="ms">chat</span></span><div class="grow"><b>Penawaran harga</b></div><span class="ms chev">chevron_right</span></div>
+      <div class="li"><span class="ic ok"><span class="ms">chat</span></span><div class="grow"><b>Pengingat DP &amp; pelunasan</b></div><span class="ms chev">chevron_right</span></div>
+      <div class="li"><span class="ic ok"><span class="ms">chat</span></span><div class="grow"><b>PO ke supplier</b></div><span class="ms chev">chevron_right</span></div>
+    </div>
+    <div class="tv"><b>Aturan approval</b><span class="own"><span class="ms fill">key</span>Owner</span></div>
+    <div class="card">
+      <div class="kv"><span>Margin minimum</span><b>10%</b></div>
+      <div class="kv"><span>Diskon besar mulai</span><b>5%</b></div>
+      <div class="kv"><span>Produksi tanpa DP</span><b>Selalu minta</b></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1550}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

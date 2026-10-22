@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Detail PO</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:1800px">
+  <div class="bar lead"><a class="ib" href="E-Restock.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><span class="no" style="font-size:14px">PO/IPL/2610/003</span><p>Dibuat 14 Okt · Rina</p></div><button class="ib" aria-label="Kirim ulang via WA"><span class="ms">chat</span></button><button class="ib" aria-label="PDF PO"><span class="ms">picture_as_pdf</span></button></div>
+  <div class="body">
+    <div class="card leafL gInk g" style="padding:18px">
+      <div class="row"><div class="grow"><div style="color:#D9D5CD;font-weight:600">PT Kemas Kertas Nusantara</div><div style="color:#D9D5CD" class="sm">Ibu Lia · tempo 14 hari</div></div><span class="pill amber">Menunggu faktur</span></div>
+      <div class="hero-n" style="font-size:28px">± Rp 5.600.000</div>
+      <div style="color:#D9D5CD" class="sm">Hutang dicatat sementara dari harga PO</div>
+    </div>
+    <div class="card" style="margin-top:14px;padding:16px 8px 14px">
+      <div class="stage"><div class="st d"><i></i>Dibuat</div><div class="st d"><i></i>Dikirim</div><div class="st d"><i></i>Diterima</div><div class="st n"><i></i>Faktur</div></div>
+    </div>
+
+    <div class="tv"><b>Penerimaan</b><span class="sm muted">19 Okt · Bayu</span></div>
+    <div class="card leaf">
+      <b>Paper Bowl 500 ml Kraft</b>
+      <div class="three" style="margin-top:10px"><div><div class="xs muted">Dipesan</div><b>5.000</b></div><div><div class="xs muted">Diterima</div><b style="color:#047857">4.880</b></div><div><div class="xs muted">Reject QC</div><b style="color:#8E101A">120</b></div></div>
+      <div class="xs muted" style="margin-top:8px">Alasan reject: penyok saat bongkar · foto 3</div>
+    </div>
+
+    <div class="tv"><b>Cocokkan pembelian</b></div>
+    <div class="card" style="padding:12px 14px">
+      <div class="row xs muted" style="font-weight:700"><span class="grow">Item</span><span style="width:62px;text-align:right">PO</span><span style="width:62px;text-align:right">Terima</span><span style="width:62px;text-align:right">Faktur</span></div>
+      <div class="sdiv" style="margin:8px 0"></div>
+      <div class="row sm"><span class="grow">Qty</span><b style="width:62px;text-align:right">5.000</b><b style="width:62px;text-align:right">4.880</b><span style="width:62px;text-align:right" class="muted">—</span></div>
+      <div class="row sm" style="margin-top:8px"><span class="grow">Harga</span><b style="width:62px;text-align:right">1.120</b><span style="width:62px;text-align:right" class="muted">—</span><span style="width:62px;text-align:right" class="muted">—</span></div>
+      <div class="banner amber" style="margin-top:12px;padding:8px 12px"><span class="ms" style="font-size:18px">pending</span><span class="grow" style="font-size:12px">Lengkapi faktur untuk mencocokkan 3 sisi</span></div>
+    </div>
+
+    <div class="tv"><b>Biaya &amp; hutang</b></div>
+    <div class="card">
+      <div class="kv"><span>Ongkir pabrik</span><b>Rp 150.000</b></div>
+      <div class="kv"><span>Dibagi ke modal</span><b>Rp 31 / pcs</b></div>
+      <div class="kv"><span>Hutang</span><span class="pill amber">Menunggu Faktur</span></div>
+      <div class="kv"><span>Jatuh tempo</span><b>14 hari setelah faktur</b></div>
+    </div>
+  </div>
+  <div class="bb"><a class="btn f wide" href="E-Faktur.dc.html"><span class="ms">receipt</span>Lengkapi faktur supplier</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

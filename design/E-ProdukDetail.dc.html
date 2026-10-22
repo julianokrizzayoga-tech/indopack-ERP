@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Detail produk</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="pine.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&amp;display=block">
+<style>body{margin:0}a{color:#B61722}a:hover{color:#8E101A}</style>
+</helmet>
+<div class="scr" style="width:390px;height:2500px">
+  <div class="bar lead"><a class="ib" href="E-Stok.dc.html" aria-label="Kembali"><span class="ms">arrow_back</span></a><div class="grow"><h2 style="font-size:20px">PP Inject 12 oz Bening</h2><p><span class="code">PP-PPI12-F-BNG</span></p></div><button class="ib" aria-label="Edit produk"><span class="ms">edit</span></button></div>
+  <div class="body">
+    <div class="card leafL gOk g" style="padding:18px">
+      <div style="color:#D7F3E6;font-weight:600">Tersedia untuk dijual</div>
+      <div class="hero-n">17.100 pcs</div>
+      <div class="hr-w"></div>
+      <div class="three"><div><b>22.100</b><div class="sm" style="color:#D7F3E6">fisik</div></div><div><b>5.000</b><div class="sm" style="color:#D7F3E6">direservasi</div></div><div><b>±9 hari</b><div class="sm" style="color:#D7F3E6">habis di laju ini</div></div></div>
+    </div>
+
+    <div class="utabs" style="margin-top:12px" role="tablist">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><a href="#" class="{{t.cls}}" onClick="{{t.go}}" role="tab">{{t.label}}</a></sc-for>
+    </div>
+
+    <sc-if value="{{isInfo}}" hint-placeholder-val="{{ true }}">
+      <div class="tv"><b>Ukuran &amp; cetak</b></div>
+      <div class="card row" style="gap:16px">
+        <svg width="92" height="112" viewBox="0 0 92 112" role="img" aria-label="Dimensi cup: atas 90 mm, bawah 58 mm, tinggi 108 mm, area cetak 7 kali 6 cm"><path d="M8 6 H84 L74 106 H18 Z" fill="#F7F5F0" stroke="#A5A29C" stroke-width="2"></path><rect x="26" y="30" width="40" height="40" rx="3" fill="none" stroke="#047857" stroke-width="2" stroke-dasharray="4 3"></rect></svg>
+        <div class="grow">
+          <div class="kv sm"><span>Diameter atas</span><b>90 mm</b></div>
+          <div class="kv sm" style="padding:2px 0"><span>Diameter bawah</span><b>58 mm</b></div>
+          <div class="kv sm" style="padding:2px 0"><span>Tinggi</span><b>108 mm</b></div>
+          <div class="kv sm" style="padding:2px 0"><span>Area cetak</span><b style="color:#047857">7 × 6 cm</b></div>
+        </div>
+      </div>
+      <div class="tv"><b>Aturan jual</b></div>
+      <div class="card" style="padding:2px 14px">
+        <div class="li"><span class="ic gray"><span class="ms">sell</span></span><div class="grow"><b>Harga jual standar</b></div><b>Rp 1.300</b></div>
+        <div class="li"><span class="ic gray"><span class="ms">production_quantity_limits</span></span><div class="grow"><b>MOQ</b><span class="sub">Di bawah ini perlu persetujuan Owner</span></div><b>1.000</b></div>
+        <div class="li"><span class="ic gray"><span class="ms">speed</span></span><div class="grow"><b>Kecepatan cetak</b></div><b>1.000/jam</b></div>
+        <div class="li"><span class="ic gray"><span class="ms">tune</span></span><div class="grow"><b>Min / max stok</b></div><b>5.000 / 25.000</b></div>
+      </div>
+      <div class="tv"><b>Pasangan tutup</b></div>
+      <div class="card" style="padding:2px 14px">
+        <div class="li"><span class="ic sky"><span class="ms">radio_button_unchecked</span></span><div class="grow"><b>Cap Flip Putih 90 mm</b><span class="sub">Tersedia 14.000 · Rp 150</span></div><span class="pill">Default</span></div>
+        <div class="li"><span class="ic sky"><span class="ms">radio_button_unchecked</span></span><div class="grow"><b>Cap Dome Bening 90 mm</b><span class="sub">Tersedia 3.200 · Rp 220</span></div></div>
+      </div>
+      <button class="btn o wide" style="margin-top:16px"><span class="ms">archive</span>Arsipkan produk</button>
+      <div class="help" style="text-align:center">Produk arsip tidak muncul di pilihan invoice, riwayat tetap ada.</div>
+    </sc-if>
+
+    <sc-if value="{{isBatch}}" hint-placeholder-val="{{ false }}">
+      <div class="tv"><b>Batch FIFO</b><span class="own"><span class="ms fill">key</span>Modal</span></div>
+      <div class="col" style="gap:10px">
+        <div class="card leaf" style="outline:2px solid #047857"><div class="row"><b class="grow">Batch 14 Sep 2026</b><span class="pill">Dipakai dulu</span></div><div class="sm muted"><span class="no">PO/IPL/2609/011</span> · CV Plastik Jaya</div><div class="three" style="margin-top:10px"><div><div class="xs muted">Sisa</div><b>4.100</b></div><div><div class="xs muted">Modal/pcs</div><b>Rp 1.028</b></div><div><div class="xs muted">+ ongkir</div><b>Rp 12</b></div></div></div>
+        <div class="card leaf"><div class="row"><b class="grow">Batch 02 Okt 2026</b><span class="pill gray">Antre</span></div><div class="sm muted"><span class="no">PO/IPL/2610/001</span> · CV Plastik Jaya</div><div class="three" style="margin-top:10px"><div><div class="xs muted">Sisa</div><b>18.000</b></div><div><div class="xs muted">Modal/pcs</div><b>Rp 1.045</b></div><div><div class="xs muted">+ ongkir</div><b>Rp 10</b></div></div></div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isRiwayat}}" hint-placeholder-val="{{ false }}">
+      <div class="tv"><b>Pergerakan stok</b><button class="lk">Ekspor</button></div>
+      <div class="card" style="padding:2px 14px">
+        <div class="li"><span class="ic amber"><span class="ms">lock</span></span><div class="grow"><b>Reservasi</b><span class="sub"><span class="no">IN/IPL/10/26/0012</span> · 22 Okt</span></div><b style="color:#92400E">−5.000</b></div>
+        <div class="li"><span class="ic"><span class="ms">north_east</span></span><div class="grow"><b>Keluar · surat jalan</b><span class="sub"><span class="no">SJ/IPL/10/26/0004</span> · 20 Okt</span></div><b style="color:#8E101A">−3.000</b></div>
+        <div class="li"><span class="ic ok"><span class="ms">south_west</span></span><div class="grow"><b>Masuk · terima PO</b><span class="sub"><span class="no">PO/IPL/2610/001</span> · reject QC 200</span></div><b style="color:#047857">+18.000</b></div>
+        <div class="li"><span class="ic gray"><span class="ms">fact_check</span></span><div class="grow"><b>Opname</b><span class="sub">30 Sep · selisih</span></div><b>−40</b></div>
+        <div class="li"><span class="ic ok"><span class="ms">assignment_return</span></span><div class="grow"><b>Retur bisa dijual</b><span class="sub">Bakmi Rumahan · 18 Sep</span></div><b style="color:#047857">+150</b></div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isHarga}}" hint-placeholder-val="{{ false }}">
+      <div class="tv"><b>HPP</b><span class="own"><span class="ms fill">key</span>Owner</span></div>
+      <div class="card"><div class="kv"><span>HPP standar (rata batch aktif)</span><b>Rp 1.051</b></div><div class="kv"><span>Harga jual standar</span><b>Rp 1.300</b></div><div class="row"><span class="grow sm muted">Margin standar</span><span class="mrg m3">19,2%</span></div></div>
+      <div class="tv"><b>Harga khusus customer</b><button class="lk"><span class="ms">add</span>Tambah</button></div>
+      <div class="card" style="padding:2px 14px">
+        <div class="li"><span class="mg s">TJ</span><div class="grow"><b>Toko Kopi Jowkowee</b><span class="sub">Repeat 6× · sejak Mar 2026</span></div><div class="tr"><b>Rp 1.250</b><div><span class="mrg m2">15,9%</span></div></div></div>
+        <div class="li"><span class="mg s ok">KC</span><div class="grow"><b>Kumintang Coffee</b><span class="sub">Kontrak 3 bulan</span></div><div class="tr"><b>Rp 1.280</b><div><span class="mrg m3">17,9%</span></div></div></div>
+      </div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tab = (this.state || {}).tab || 'Info';
+    const names = ['Info', 'Batch', 'Riwayat', 'Harga'];
+    return {
+      tabs: names.map(n => ({ label: n, cls: n === tab ? 'on' : '', go: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ tab: n }); } })),
+      isInfo: tab === 'Info', isBatch: tab === 'Batch', isRiwayat: tab === 'Riwayat', isHarga: tab === 'Harga'
+    };
+  }
+}
+</script>
+</body>
+</html>

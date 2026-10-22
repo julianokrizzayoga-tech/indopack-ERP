@@ -1,0 +1,165 @@
+===== A-Keputusan.dc.html
+Tabel keputusan
+Tabel keputusan
+Fitur → tempatnya → alasan. Kode artboard sama dengan nama file di kanvas.
+view_week Bottom bar: Dashboard · Invoices · (+) · Produksi · Lainnya — usulan dipertahankan
+Kenapa bukan Stok di bar?
+Kerja stok harian (terima barang, cek tersedia) sudah 1–2 ketukan lewat tombol +, kartu Dashboard, dan pilih barang di invoice. Produksi dibuka semua peran tiap jam.
+Tombol + di tengah
+8 aksi harian: invoice, catat bayar, terima barang, PO, catat kas, tugas manual, penawaran WA, customer baru.
+Per peran
+Owner: bar sama + badge Persetujuan. Operator: bar 3 tab (Tugas saya · Jadwal · Akun) tanpa +, tanpa harga & uang.
+Penjualan / Invoices
+Fitur Tempat Artboard Alasan
+Daftar invoice, cari, filter status Layar C-Invoices Tab bawah ke-2; dipakai paling sering, chip status di atas daftar.
+Filter tanggal & ekspor Excel Bottom sheet C-FilterInvoice Jarang diubah, satu isian; tidak perlu layar.
+Alur Draft → Lunas Bagian/kartu C-OrderDetail Stage track di kartu daftar (mini) dan detail (lengkap).
+Buat invoice Layar C-BuatInvoice Banyak bagian + total menempel; 2 ketukan dari + atau Invoices.
+Isi otomatis dari pesanan terakhir Bagian/kartu C-BuatInvoice Banner biru setelah pilih customer, bisa diubah.
+Pilih barang dari stok Bottom sheet C-PilihBarang Cari + centang; kembali ke form tanpa kehilangan isian.
+Tutup per cup (default mati) Bagian/kartu C-BuatInvoice Switch di kartu barang; qty & harga muncul saat aktif.
+Warna sablon, tambah warna, upload desain, cek area cetak Bottom sheet C-SablonSheet Satu konteks per barang; pratinjau area cetak di sheet.
+MOQ & badge margin 4 tingkat Bagian/kartu C-BuatInvoice Tampil langsung di baris & total; <10% / di bawah MOQ ganti tombol jadi Kirim ke Owner.
+Cek muat jadwal produksi Bagian/kartu C-BuatInvoice Kartu Jadwal produksi menghitung jam & tanggal selesai.
+Termin DP, deadline, catatan bawaan, alamat cabang Bagian/kartu C-BuatInvoice Bagian Pembayaran & chip alamat; catatan pakai centang.
+Simpan draft vs konfirmasi Bagian/kartu C-BuatInvoice Dua tombol di bar bawah menempel.
+Approval margin / MOQ Dialog C-MarginOwner Keputusan berdampak; minta alasan lalu kirim ke 2 Owner.
+Detail order (timeline, item, pembayaran, SJ) Layar C-OrderDetail Data panjang dengan riwayat → layar detail.
+Catat bayar (3 slot, OCR, kredit) Bottom sheet C-CatatBayar Aksi satu isian; juga dari tombol +.
+Surat jalan: buat & cetak Bottom sheet C-SuratJalan Satu isian kurir/qty; stok keluar saat disimpan.
+Surat jalan: daftar & scan Layar C-SuratJalanList Dari ikon truk di Invoices dan ubin Lainnya.
+Retur (jual lagi/scrap, refund/kredit) Bottom sheet C-Retur Dua counter + satu pilihan.
+Batal pesanan (sudah disablon?) Dialog C-Batal Tidak bisa dibatalkan → dialog konfirmasi.
+Laba per pesanan Bagian/kartu C-OrderDetail Bagian bertanda Owner; disembunyikan untuk staf.
+Ongkir & fee marketing otomatis Bagian/kartu C-OrderDetail Baris di Pengiriman & Laba pesanan.
+PDF, kirim/ingatkan WA, penawaran dari draft Bottom sheet C-KirimWA Template + pratinjau pesan, satu tombol buka WA.
+Produksi
+Fitur Tempat Artboard Alasan
+Jadwal dalam jam + strip hari Layar D-Produksi Tab bawah ke-4; dipakai admin & operator tiap hari.
+Tampilan operator Layar D-Operator Operator hanya butuh tugas sendiri; bar bawah 3 tab tanpa +.
+Jadikan urgent + pesanan yang jadi telat Dialog D-Urgent Mengubah janji ke customer → konfirmasi eksplisit.
+Mulai / selesai (reject, cup lebih) Bottom sheet D-SelesaiTugas Tiga counter + alasan, satu langkah.
+Alasan telat (daftar + Lainnya) Bottom sheet D-AlasanTelat Satu pilihan; daftar diedit di Aturan produksi.
+Atur lembur/buka/libur Bottom sheet D-AturJam Owner; satu tanggal per kali.
+Tugas manual Bottom sheet D-TugasManual Isian pendek; dari + dan Produksi.
+Detail tugas, QC checklist, hutang jasa Iqbal Layar D-TugasDetail Riwayat & checklist panjang.
+Sisa sablon per customer Layar D-SisaSablon Daftar per customer; dari Produksi & Lainnya.
+Laporan produksi & operator, salin jadwal WA Layar G-LaporanProduksi Masuk hub Laporan; salin jadwal = ikon di header Produksi.
+Stok & Restock
+Fitur Tempat Artboard Alasan
+Daftar stok (fisik/dipesan/tersedia), saran restock Layar E-Stok Lainnya → Stok; kartu ringkas juga di Dashboard.
+Detail produk: batch FIFO, riwayat, harga, MOQ, dimensi, tutup, arsip Layar E-ProdukDetail 4 tab agar tidak satu layar sangat panjang.
+HPP customer & HPP standar Tab E-ProdukDetail Tab Harga, bertanda Owner.
+Stok opname (sesi) Layar E-StokOpname Sesi berjalan lama dengan progres.
+Stok lambat laku Bagian/kartu E-Stok Chip filter di Stok + item di Laporan.
+Master List / BOM Layar E-MasterList Pengaturan data barang, jarang dibuka.
+Daftar PO + stage Layar E-Restock Nama menu lama tetap Restock.
+PO baru, kirim via WA Layar E-POBaru Multi-baris barang → layar; 2 ketukan dari +.
+Bandingkan harga supplier Bottom sheet E-BandingHarga Dipanggil dari PO baru, kembali dengan pilihan.
+Terima barang (diterima vs reject QC) Layar E-TerimaBarang Per item counter; 2 ketukan dari + atau kartu Dashboard.
+Lengkapi faktur, Menunggu Faktur, ongkir pabrik Bottom sheet E-Faktur Satu dokumen; bisa dari foto.
+Cocok pembelian Bagian/kartu E-PODetail Tabel 3 sisi PO · terima · faktur di detail PO.
+Uang
+Fitur Tempat Artboard Alasan
+Cashflow / Buku Kas: saldo per rekening, masuk/keluar, kategori, ekspor Layar F-Cashflow Nama menu lama tetap; ekspor ikon header.
+Catat kas manual Bottom sheet F-CatatKas Satu isian; dari + dan Cashflow.
+Hutang Piutang: hutang (supplier, jasa, fee, kredit, kasbon) Tab F-HutangPiutang Satu layar 2 tab; chip kategori.
+Piutang, umur, pengingat WA, statement PDF Tab F-Piutang Tab Piutang di layar yang sama.
+Bayar hutang (rekening penerima tersimpan) Bottom sheet F-BayarHutang Satu isian.
+Notifikasi jatuh tempo Bagian/kartu B-Notifikasi Notifikasi + switch di Piutang dan Pengaturan.
+Rekonsiliasi bank Layar F-Rekonsiliasi Jarang: baris paling bawah Cashflow, bukan menu utama.
+Modal/setoran & dividen Layar F-ModalDividen Owner; dari Cashflow, di luar laba rugi.
+Laporan & akuntansi
+Fitur Tempat Artboard Alasan
+Hub Laporan Hub G-Laporan Semua laporan satu tempat; staf lihat versi terbatas (G-LaporanStaf).
+Laba rugi bulanan Layar G-LabaRugi Owner.
+Neraca & neraca saldo Tab G-Neraca Satu layar 2 tab.
+Jurnal umum & buku besar Tab G-Jurnal Satu layar 2 tab.
+Laba per pesanan & analisis customer Tab G-LabaPesanan Satu layar 2 tab.
+Kunci periode Bottom sheet G-KunciPeriode Checklist + satu tombol; notifikasi ke Owner kedua.
+Ekspor Excel untuk akuntan Bottom sheet G-Ekspor Pilih periode & isi file.
+Customer & Supplier
+Fitur Tempat Artboard Alasan
+Daftar & detail customer (cabang, riwayat, kebiasaan, harga, desain, piutang) Layar H-CustomerDetail 4 tab; riwayat panjang.
+Customer baru Layar H-CustomerBaru Form beberapa bagian; dari + dan Customer.
+Prospek (pipeline) Layar H-Prospek Stage track + chip tahap.
+Supplier: daftar, detail, tambah Layar H-SupplierDetail Detail panjang (PIC, NPWP, bank, harga, PO).
+Sistem
+Fitur Tempat Artboard Alasan
+Persetujuan Owner (antrian + badge) Layar I-Persetujuan Badge di header Dashboard Owner & Lainnya; staf tidak melihat.
+Keputusan approval Bottom sheet I-PersetujuanSheet Konteks + setujui/tolak/ubah harga.
+Log aktivitas Layar I-Log Lainnya & Pengaturan.
+Login Google, onboarding Layar I-Login Sekali di awal; peran dari akun.
+Hub Pengaturan + sub (profil, rekening, produksi, staf, backup, notifikasi, tema, legal) Hub I-Pengaturan Semua pengaturan satu hub.
+Status sinkron Bagian/kartu Semua header SyncBadge kecil di bawah judul; banner hanya saat offline/gagal.
+===== A-Peta.dc.html
+Peta aplikasi
+GkNotchedBottomBar · 5 slot
+Peta aplikasi GudangKu Admin
+Bottom bar 5 slot. Kerja harian maks 2 ketukan dari Dashboard atau tombol +. Masuk: Login Google → Onboarding → Dashboard sesuai peran (Operator langsung ke Tugas saya).
+space_dashboard Dashboard
+Dashboard · Admin
+Dashboard · Owner Owner
+Notifikasi
+Persetujuan (ikon header) Owner
+Kartu Perlu tindakan
+Kartu Produksi hari ini
+Kartu Stok & penjualan
+Kartu Arus kas & laba Owner
+State kosong / memuat / offline
+receipt_long Invoices
+Invoices (cari, status, tanggal)
+Filter & ekspor Excel
+Detail order
+Catat bayar (OCR, kredit)
+Surat jalan
+Retur
+Batal pesanan
+Kirim / ingatkan WA
+Laba pesanan Owner
+Buat invoice
+Pilih barang dari stok
+Sablon & desain
+Margin < 10% / MOQ
+add Tombol + (buat baru)
+Invoice baru
+Catat bayar
+Terima barang
+PO supplier
+Catat kas
+Tugas produksi manual
+Penawaran via WA
+Customer baru
+precision_manufacturing Produksi
+Jadwal jam (Admin & Owner)
+Tugas saya (Operator)
+Detail tugas + QC
+Selesai: reject & cup lebih
+Alasan telat
+Jadikan urgent
+Atur jam lembur/libur Owner
+Sisa sablon customer
+Laporan produksi
+apps Lainnya
+Customer + detail (4 tab)
+Prospek (pipeline)
+Surat jalan (daftar)
+Stok + detail produk (4 tab)
+Stok opname · Master List
+Restock · PO baru · detail PO
+Supplier + detail
+Cashflow (Buku Kas)
+Rekonsiliasi · Modal & dividen
+Hutang Piutang (2 tab)
+Laporan (hub)
+Persetujuan Owner
+Log aktivitas
+Pengaturan (hub, 7 sub)
+Legenda
+Layar sendiri
+Bottom sheet
+Dialog
+Bagian / tab di layar
+State
+Fitur Owner
+Item menjorok = dibuka dari layar di atasnya. Semua laporan di hub Laporan, semua pengaturan di hub Pengaturan. Nama menu lama tetap: Invoices, Cashflow, Restock, Hutang Piutang.
