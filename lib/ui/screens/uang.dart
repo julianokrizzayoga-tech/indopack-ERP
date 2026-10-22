@@ -1,1 +1,817 @@
-// Belum dibuat.
+// Uang (artboard F-*): Buku Kas, catat kas, transfer, Hutang Piutang, bayar hutang, modal & dividen, rekonsiliasi, tagihan lain.
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/akuntansi.dart' show normalTanggal;
+import '../../core/entities.dart';
+import '../../core/helpers.dart' show Formatters, KATEGORI_EKUITAS, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
+import '../../core/indopack_repository.dart';
+import '../../core/payment_methods.dart';
+import '../app.dart';
+import '../bukti.dart';
+import '../data.dart' show namaCustomer;
+import '../format.dart';
+import '../kit.dart';
+import '../nav.dart';
+import '../widgets.dart';
+import 'order_sheets.dart' show pilihTanggal;
+
+bool _sah(CashflowTransactionEntity t) => !const {'Menunggu Persetujuan', 'Ditolak', 'PENDING', 'REJECTED'}.contains(t.statusApproval);
+
+/// Nama rekening sebuah transaksi (Kas Tunai bila tanpa sumber dana & tunai).
+String rekeningTx(CashflowTransactionEntity t) {
+  final s = t.sumberDana?.trim();
+  if (s != null && s.isNotEmpty) return s;
+  return t.metodePembayaran.toLowerCase().contains('tunai') ? 'Kas Tunai' : 'Bank';
+}
+
+Map<String, double> saldoPerRekening() {
+  final m = <String, double>{};
+  for (final t in gk.db.store.cashflowTransactions.values.where(_sah)) {
+    m.update(rekeningTx(t), (v) => v + (t.tipe == 'MASUK' ? t.nominal : -t.nominal), ifAbsent: () => t.tipe == 'MASUK' ? t.nominal : -t.nominal);
+  }
+  return m;
+}
+
+String _nomorWa(String? hp) {
+  var n = (hp ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+  if (n.startsWith('0')) n = '62${n.substring(1)}';
+  return n;
+}
+
+// ───────────────────────── Cashflow ─────────────────────────
+
+class CashflowScreen extends StatefulWidget {
+  const CashflowScreen({super.key});
+
+  @override
+  State<CashflowScreen> createState() => _CashflowScreenState();
+}
+
+class _CashflowScreenState extends State<CashflowScreen> {
+  String _f = 'Semua';
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        final now = DateTime.now();
+        final bulan = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+        final semua = gk.db.store.cashflowTransactions.values.where(_sah).toList()
+          ..sort((a, b) => normalTanggal(b.tanggal).compareTo(normalTanggal(a.tanggal)) != 0 ? normalTanggal(b.tanggal).compareTo(normalTanggal(a.tanggal)) : b.timestamp.compareTo(a.timestamp));
+        final bulanIni = semua.where((t) => normalTanggal(t.tanggal).startsWith(bulan) && t.kategori != KATEGORI_TRANSFER_INTERNAL).toList();
+        final masuk = bulanIni.where((t) => t.tipe == 'MASUK').fold(0.0, (a, t) => a + t.nominal);
+        final keluar = bulanIni.where((t) => t.tipe == 'KELUAR').fold(0.0, (a, t) => a + t.nominal);
+        final saldo = saldoPerRekening();
+        final total = saldo.values.fold(0.0, (a, b) => a + b);
+        final perKat = <String, double>{};
+        for (final t in bulanIni.where((t) => t.tipe == 'KELUAR')) {
+          perKat.update(t.kategori, (v) => v + t.nominal, ifAbsent: () => t.nominal);
+        }
+        final kat = perKat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+        final rek = saldo.keys.toList();
+        final list = semua.where((t) {
+          return switch (_f) { 'Semua' => true, 'Masuk' => t.tipe == 'MASUK', 'Keluar' => t.tipe == 'KELUAR', _ => rekeningTx(t) == _f };
+        }).take(80).toList();
+        final perHari = <String, List<CashflowTransactionEntity>>{};
+        for (final t in list) {
+          perHari.putIfAbsent(normalTanggal(t.tanggal), () => []).add(t);
+        }
+        const warna = [GK.red, GK.amberMid, GK.sky, Color(0xFFA5A29C)];
+        final menunggu = gk.db.store.cashflowTransactions.values.where((t) => t.statusApproval == 'Menunggu Persetujuan').length;
+        return GkPage(
+          title: 'Cashflow',
+          subtitle: 'Buku Kas · ${bulanPanjang[now.month - 1]} ${now.year}',
+          back: true,
+          actions: [
+            GkIconButton(icon: Icons.sync_alt_rounded, label: 'Pindah antar rekening', onTap: () => transferSheet(context)),
+            GkIconButton(icon: Icons.swap_horiz_rounded, label: 'Hutang Piutang', onTap: () => bukaRute(context, 'hutang_piutang')),
+          ],
+          bottom: StickyBar(children: [GkButton('Catat kas', icon: Icons.add_rounded, wide: true, onTap: () => catatKasSheet(context))]),
+          children: [
+            GkCard(
+              leafL: true,
+              tone: Tone.ink,
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Saldo semua rekening', style: TextStyle(color: Color(0xFFD9D5CD), fontWeight: FontWeight.w600)),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(rp(total), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.8))),
+                Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 14, 0, 12)),
+                Row(children: [
+                  Expanded(child: _Dua('+ ${rpRingkas(masuk)}', 'masuk ${bulanPendek[now.month - 1]}', const Color(0xFF9FE3C4))),
+                  Expanded(child: _Dua('− ${rpRingkas(keluar)}', 'keluar ${bulanPendek[now.month - 1]}', const Color(0xFFFFB4AE))),
+                ]),
+              ]),
+            ),
+            if (menunggu > 0) ...[gap10, GkBanner(icon: Icons.verified_user_rounded, soft: Soft.ink, text: '$menunggu transaksi kas menunggu persetujuan Owner', onTap: () => bukaRute(context, 'approvals'))],
+            gap14,
+            SizedBox(
+              height: 104,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                itemCount: saldo.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, i) {
+                  final e = saldo.entries.elementAt(i);
+                  final m = gk.rekening.all.where((x) => x.nama == e.key).firstOrNull;
+                  return SizedBox(
+                    width: 168,
+                    child: GkCard(
+                      padding: const EdgeInsets.all(14),
+                      onTap: () => setState(() => _f = e.key),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Icon(m?.tunai ?? e.key.toLowerCase().contains('tunai') ? Icons.payments_rounded : Icons.account_balance_rounded, size: 18, color: GK.sky),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(e.key, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+                          if (m?.utama == true) const Pill('Utama', soft: Soft.sky),
+                        ]),
+                        const SizedBox(height: 8),
+                        Text(rpRingkas(e.value), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        if ((m?.nomorRekening ?? '').isNotEmpty) Text(m!.nomorRekening, style: const TextStyle(fontSize: 11, color: GK.muted)),
+                      ]),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (kat.isNotEmpty) ...[
+              const SectionHeader('Keluar per kategori'),
+              GkCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  StackedBar([
+                    for (var i = 0; i < kat.length && i < 3; i++) (kat[i].value.round(), warna[i]),
+                    if (kat.length > 3) (kat.skip(3).fold(0.0, (a, e) => a + e.value).round(), warna[3]),
+                  ]),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 14, runSpacing: 6, children: [
+                    for (var i = 0; i < kat.length && i < 4; i++)
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Container(width: 10, height: 10, decoration: BoxDecoration(color: warna[i], borderRadius: BorderRadius.circular(3))),
+                        const SizedBox(width: 6),
+                        Text('${i == 3 ? 'Lain' : kat[i].key} ${(kat[i].value / keluar * 100).round()}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ]),
+                  ]),
+                ]),
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilterChips<String>(items: [('Semua', 'Semua', null), ('Masuk', 'Masuk', null), ('Keluar', 'Keluar', null), for (final r in rek) (r, r, null)], value: _f, onChanged: (v) => setState(() => _f = v)),
+            for (final e in perHari.entries) ...[
+              SectionHeader(_judulHari(e.key),
+                  trailing: Text(_selisih(e.value), style: tSmall)),
+              GkList(children: [for (final t in e.value) _BarisKas(t)]),
+            ],
+            if (perHari.isEmpty) const EmptyState(icon: Icons.account_balance_wallet_outlined, title: 'Belum ada transaksi', message: 'Pembayaran invoice, hutang dan catat kas manual muncul di sini.'),
+            const SizedBox(height: 16),
+            GkList(children: [
+              if (gk.isOwner)
+                GkTile(
+                  leading: const IconBox(Icons.account_balance_wallet_rounded, soft: Soft.ink),
+                  title: 'Modal & dividen',
+                  sub: 'Setoran pemilik, penarikan',
+                  trailing: const OwnerTag(),
+                  onTap: () => bukaRute(context, 'modal'),
+                ),
+              GkTile(
+                leading: const IconBox(Icons.rule_rounded, soft: Soft.gray),
+                title: 'Rekonsiliasi bank',
+                sub: 'Cocokkan mutasi rekening',
+                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                onTap: () => bukaRute(context, 'rekonsiliasi'),
+              ),
+            ]),
+          ],
+        );
+      });
+
+  static String _judulHari(String iso) {
+    final d = parseTgl(iso);
+    if (d == null) return iso;
+    final n = DateTime.now();
+    if (d.year == n.year && d.month == n.month && d.day == n.day) return 'Hari ini';
+    return '${hariPendek[d.weekday - 1]}, ${tglPendek(d)}';
+  }
+
+  static String _selisih(List<CashflowTransactionEntity> l) {
+    final v = l.fold(0.0, (a, t) => a + (t.tipe == 'MASUK' ? t.nominal : -t.nominal));
+    return '${v >= 0 ? '+' : '−'} ${rpRingkas(v.abs())}';
+  }
+}
+
+class _Dua extends StatelessWidget {
+  const _Dua(this.v, this.l, this.c);
+  final String v, l;
+  final Color c;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(v, style: TextStyle(color: c, fontWeight: FontWeight.w800)),
+        Text(l, style: const TextStyle(color: Color(0xFFD9D5CD), fontSize: 12)),
+      ]);
+}
+
+class _BarisKas extends StatelessWidget {
+  const _BarisKas(this.t);
+  final CashflowTransactionEntity t;
+
+  @override
+  Widget build(BuildContext context) {
+    final masuk = t.tipe == 'MASUK';
+    final inv = t.invoiceId == null ? null : gk.db.store.invoices[t.invoiceId];
+    return GkTile(
+      leading: IconBox(masuk ? Icons.south_west_rounded : Icons.north_east_rounded, soft: masuk ? Soft.ok : Soft.red),
+      title: inv != null ? namaCustomer(inv.customerId) : (t.keterangan.isEmpty ? t.kategori : t.keterangan),
+      subWidget: Row(children: [
+        if (inv != null) ...[DocNumber(inv.nomorInvoice), const Text(' · ', style: tSmall)],
+        Flexible(child: Text('${t.kategori} · ${rekeningTx(t)}', style: tSmall, overflow: TextOverflow.ellipsis)),
+      ]),
+      onTap: inv == null ? null : () => bukaRute(context, 'order:${inv.id}'),
+      trailing: Text('${masuk ? '+' : '−'}${angka(t.nominal)}', style: TextStyle(fontWeight: FontWeight.w800, color: masuk ? GK.ok : GK.redDeep)),
+    );
+  }
+}
+
+// ───────────────────────── Catat kas & transfer ─────────────────────────
+
+const _katKeluar = ['Operasional', 'Bensin & ongkir', 'Gaji', 'Listrik', 'Tinta & bahan', 'Pembelian aset', 'Lainnya'];
+const _katMasuk = ['Penjualan tunai lain', 'Jual scrap', 'Bunga bank', 'Pendapatan lain'];
+
+Future<void> catatKasSheet(BuildContext context) {
+  var masuk = false;
+  var kat = _katKeluar.first;
+  final jumlah = TextEditingController(), ket = TextEditingController(), katLain = TextEditingController();
+  final rekening = gk.rekening.all.where((m) => m.aktif).toList();
+  PaymentMethod? rek = rekening.where((m) => m.tunai).firstOrNull ?? (rekening.isEmpty ? null : rekening.first);
+  var tanggal = Formatters.getCurrentDateStr();
+  String? foto;
+  return showGkSheet<void>(
+    context,
+    title: 'Catat kas',
+    builder: (context) => StatefulBuilder(builder: (context, set) {
+      final daftar = masuk ? _katMasuk : _katKeluar;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SegmentedTabs<bool>(items: const [(true, 'Uang masuk'), (false, 'Uang keluar')], value: masuk, onChanged: (v) => set(() {
+              masuk = v;
+              kat = (v ? _katMasuk : _katKeluar).first;
+            })),
+        gap14,
+        GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true, autofocus: true),
+        const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Kategori', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+        Wrap(spacing: 6, runSpacing: 6, children: [for (final k in daftar) ChoiceTag(k, selected: kat == k, onTap: () => set(() => kat = k))]),
+        if (kat == 'Lainnya') ...[gap10, GkField(label: 'Nama kategori', controller: katLain, white: true)],
+        const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Rekening', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+        Wrap(spacing: 6, runSpacing: 6, children: [for (final m in rekening) ChoiceTag(m.nama, selected: rek?.id == m.id, onTap: () => set(() => rek = m))]),
+        gap10,
+        Two(
+          GkField(label: 'Tanggal', key: ValueKey(tanggal), initial: tglDari(tanggal), readOnly: true, white: true, onTap: () async {
+            final t = await pilihTanggal(context, tanggal);
+            if (t != null) set(() => tanggal = t);
+          }),
+          GkButton(foto == null ? 'Foto nota' : 'Nota ✓', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, onTap: () async {
+            final f = await ambilFotoBukti(context, judul: 'Foto nota');
+            if (f != null) set(() => foto = f);
+          }),
+        ),
+        gap10,
+        GkField(label: 'Catatan', controller: ket, white: true),
+        gap10,
+        const Note('Bayar invoice & hutang dicatat dari menunya masing-masing, bukan di sini.'),
+        const SizedBox(height: 16),
+        GkButton('Simpan', wide: true, onTap: () async {
+          final n = parseAngka(jumlah.text);
+          if (n <= 0) return toast(context, 'Isi jumlah.');
+          final kategori = kat == 'Lainnya' && katLain.text.trim().isNotEmpty ? katLain.text.trim() : kat;
+          final now = DateTime.now().millisecondsSinceEpoch;
+          final ok = await gk.act(context, (r) async {
+            await r.recordManualCashflow(CashflowTransactionEntity(
+              id: 'CSH-$now',
+              tanggal: tanggal,
+              timestamp: now,
+              nominal: n.toDouble(),
+              kategori: kategori,
+              tipe: masuk ? 'MASUK' : 'KELUAR',
+              metodePembayaran: (rek?.tunai ?? false) ? 'Kas Tunai' : 'Transfer Bank',
+              sumberDana: rek?.nama,
+              keterangan: ket.text.trim().isEmpty ? kategori : ket.text.trim(),
+              buktiPath: foto,
+              createdAt: now,
+            ));
+            return true;
+          }, done: 'Kas dicatat');
+          if (ok == true && context.mounted) Navigator.pop(context);
+        }),
+      ]);
+    }),
+  );
+}
+
+Future<void> transferSheet(BuildContext context) {
+  final rekening = gk.rekening.all.where((m) => m.aktif).toList();
+  if (rekening.length < 2) {
+    toast(context, 'Butuh minimal 2 rekening (atur di Pengaturan → Rekening).');
+    return Future.value();
+  }
+  var dari = gk.rekening.utama ?? rekening.first, ke = rekening.firstWhere((m) => m.id != (gk.rekening.utama ?? rekening.first).id);
+  final jumlah = TextEditingController();
+  var tanggal = Formatters.getCurrentDateStr();
+  final saldo = saldoPerRekening();
+  return showGkSheet<void>(
+    context,
+    title: 'Pindah uang antar rekening',
+    builder: (context) => StatefulBuilder(builder: (context, set) {
+      Widget pilih(String label, PaymentMethod v, ValueChanged<PaymentMethod> on) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: const TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final m in rekening) ChoiceTag('${m.nama} · ${rpRingkas(saldo[m.nama] ?? 0)}', selected: m.id == v.id, onTap: () => set(() => on(m))),
+            ]),
+          ]);
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        pilih('Dari', dari, (m) => dari = m),
+        Center(child: GkIconButton(icon: Icons.swap_vert_rounded, label: 'Tukar arah', tonal: true, onTap: () => set(() {
+              final t = dari;
+              dari = ke;
+              ke = t;
+            }))),
+        pilih('Ke', ke, (m) => ke = m),
+        gap14,
+        GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true),
+        gap10,
+        GkField(label: 'Tanggal', key: ValueKey(tanggal), initial: tglDari(tanggal), readOnly: true, white: true, onTap: () async {
+          final t = await pilihTanggal(context, tanggal);
+          if (t != null) set(() => tanggal = t);
+        }),
+        gap10,
+        const Note('Tidak dihitung pemasukan atau pengeluaran; hanya memindah saldo.'),
+        const SizedBox(height: 16),
+        GkButton('Pindahkan', icon: Icons.sync_alt_rounded, wide: true, onTap: () async {
+          final ok = await gk.act(context, (r) async {
+            await r.recordInternalTransfer(dari.nama, ke.nama, parseAngka(jumlah.text).toDouble(), tanggal);
+            return true;
+          }, done: 'Saldo dipindahkan');
+          if (ok == true && context.mounted) Navigator.pop(context);
+        }),
+      ]);
+    }),
+  );
+}
+
+// ───────────────────────── Hutang Piutang ─────────────────────────
+
+String _jenisHutang(HutangPiutangEntity h) {
+  if (h.id.startsWith('HTG-SABLON')) return 'Jasa sablon';
+  if (h.id.startsWith('HTG-FEE') || h.id.startsWith('PTG-FEE')) return 'Fee marketing';
+  if (PREFIX_KREDIT_CUSTOMER.any(h.id.startsWith)) return 'Kredit customer';
+  if (h.tipe == 'PIUTANG') return 'Kasbon & piutang lain';
+  return 'Supplier';
+}
+
+class HutangPiutangScreen extends StatefulWidget {
+  const HutangPiutangScreen({super.key, this.piutang = false});
+  final bool piutang;
+
+  @override
+  State<HutangPiutangScreen> createState() => _HutangPiutangScreenState();
+}
+
+class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
+  late bool _piutang = widget.piutang;
+  String _jenis = 'Semua';
+
+  @override
+  Widget build(BuildContext context) => LiveFuture<List<PiutangCustomer>>(
+        load: () => gk.repo.umurPiutang(),
+        builder: (context, umur) {
+          final hari = isoTgl(DateTime.now());
+          final hutang = gk.db.store.hutangPiutangs.values.where((h) => h.tipe == 'HUTANG' && h.status == 'Belum Lunas').toList()
+            ..sort((a, b) => (a.jatuhTempo ?? '9').compareTo(b.jatuhTempo ?? '9'));
+          final totalHutang = hutang.fold(0.0, (a, h) => a + h.nominal);
+          final totalPiutang = umur.fold(0.0, (a, p) => a + p.belumJatuhTempo + p.telat1sd30 + p.telat31sd60 + p.telatLebih60);
+          return GkPage(
+            title: 'Hutang Piutang',
+            subtitle: 'Per ${tgl(DateTime.now())}',
+            back: true,
+            actions: [GkIconButton(icon: Icons.post_add_rounded, label: 'Tagihan lain', onTap: () => bukaRute(context, 'tagihan_lain'))],
+            children: [
+              SegmentedTabs<bool>(
+                items: [(false, 'Hutang · ${rpRingkas(totalHutang)}'), (true, 'Piutang · ${rpRingkas(totalPiutang)}')],
+                value: _piutang,
+                onChanged: (v) => setState(() => _piutang = v),
+              ),
+              gap14,
+              ...(_piutang ? _isiPiutang(context, umur, totalPiutang) : _isiHutang(context, hutang, totalHutang, hari)),
+            ],
+          );
+        },
+      );
+
+  List<Widget> _isiHutang(BuildContext context, List<HutangPiutangEntity> hutang, double total, String hari) {
+    final lewat = hutang.where((h) => (h.jatuhTempo ?? '').isNotEmpty && normalTanggal(h.jatuhTempo!).compareTo(hari) < 0).toList();
+    final minggu = isoTgl(DateTime.now().add(const Duration(days: 7)));
+    final segera = hutang.where((h) => (h.jatuhTempo ?? '').isNotEmpty && normalTanggal(h.jatuhTempo!).compareTo(minggu) <= 0).fold(0.0, (a, h) => a + h.nominal);
+    final jenis = ['Semua', ...{for (final h in hutang) _jenisHutang(h)}];
+    final list = hutang.where((h) => _jenis == 'Semua' || _jenisHutang(h) == _jenis).toList();
+    final grup = <String, List<HutangPiutangEntity>>{};
+    for (final h in list) {
+      grup.putIfAbsent(_jenisHutang(h), () => []).add(h);
+    }
+    return [
+      GkCard(
+        leafL: true,
+        tone: Tone.red,
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Total hutang', style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
+          Text(rp(total), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (lewat.isNotEmpty) Pill('${lewat.length} lewat tempo', soft: Soft.white, icon: Icons.error_rounded),
+            Text('${rpRingkas(segera)} jatuh tempo ≤ 7 hari', style: const TextStyle(color: GK.onRed, fontSize: 12)),
+          ]),
+        ]),
+      ),
+      gap14,
+      FilterChips<String>(items: [for (final j in jenis) (j, j, j == 'Semua' ? null : hutang.where((h) => _jenisHutang(h) == j).length)], value: _jenis, onChanged: (v) => setState(() => _jenis = v)),
+      if (list.isEmpty) const EmptyState(icon: Icons.check_circle_outline_rounded, title: 'Tidak ada hutang', message: 'Semua hutang sudah lunas.'),
+      for (final e in grup.entries) ...[
+        SectionHeader(e.key, trailing: Text(rpRingkas(e.value.fold(0.0, (a, h) => a + h.nominal)), style: tSmall)),
+        GkList(children: [
+          for (final h in e.value)
+            Builder(builder: (context) {
+              final telat = (h.jatuhTempo ?? '').isNotEmpty && normalTanggal(h.jatuhTempo!).compareTo(hari) < 0;
+              final menunggu = h.statusFaktur == 'MENUNGGU';
+              final po = h.poId == null ? null : gk.db.store.purchaseOrders[h.poId];
+              return GkTile(
+                leading: IconBox(telat ? Icons.error_rounded : (menunggu ? Icons.pending_outlined : Icons.receipt_outlined), soft: telat ? Soft.red : (menunggu ? Soft.gray : Soft.amber)),
+                title: h.pihak,
+                sub: [
+                  if (telat) 'Lewat ${DateTime.now().difference(parseTgl(normalTanggal(h.jatuhTempo!))!).inDays} hari',
+                  if (!telat && (h.jatuhTempo ?? '').isNotEmpty) 'Jatuh tempo ${tglDari(normalTanggal(h.jatuhTempo!))}',
+                  if (menunggu) 'Menunggu Faktur',
+                  if (po != null) po.nomorPO else if (h.keterangan.isNotEmpty) h.keterangan,
+                ].join(' · '),
+                onTap: po == null ? null : () => bukaRute(context, 'po:${po.id}'),
+                trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(rp(h.nominal), style: tB),
+                  GkButton('Bayar', kind: BtnKind.tonal, small: true, onTap: () => bayarHutangSheet(context, h)),
+                ]),
+              );
+            }),
+        ]),
+      ],
+    ];
+  }
+
+  List<Widget> _isiPiutang(BuildContext context, List<PiutangCustomer> umur, double total) {
+    final b1 = umur.fold(0.0, (a, p) => a + p.belumJatuhTempo), b2 = umur.fold(0.0, (a, p) => a + p.telat1sd30), b3 = umur.fold(0.0, (a, p) => a + p.telat31sd60 + p.telatLebih60);
+    final list = umur.toList()..sort((a, b) => b.hariTerlamaTelat.compareTo(a.hariTerlamaTelat));
+    return [
+      GkCard(
+        leafL: true,
+        tone: Tone.amber,
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Piutang customer', style: TextStyle(color: GK.amberSoft, fontWeight: FontWeight.w600)),
+          Text(rp(total), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+          Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 14, 0, 12)),
+          Row(children: [
+            Expanded(child: _Dua(rpRingkas(b1), 'belum jatuh tempo', Colors.white)),
+            Expanded(child: _Dua(rpRingkas(b2), 'telat ≤ 30 hari', Colors.white)),
+            Expanded(child: _Dua(rpRingkas(b3), 'telat > 30 hari', Colors.white)),
+          ]),
+        ]),
+      ),
+      const SectionHeader('Umur piutang'),
+      GkCard(child: StackedBar([(b1.round(), GK.ok), (b2.round(), GK.amberMid), (b3.round(), GK.redDeep)])),
+      const SectionHeader('Per customer', trailing: Text('urut terlama', style: tSmall)),
+      if (list.isEmpty) const EmptyState(icon: Icons.check_circle_outline_rounded, title: 'Tidak ada piutang', message: 'Semua pesanan sudah lunas.'),
+      for (final p in list) ...[
+        GkCard(
+          leaf: true,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Monogram(p.nama, tone: toneFor(p.nama), small: true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(p.nama, style: tB),
+                  Text(
+                    p.hariTerlamaTelat > 0 ? 'Telat ${p.hariTerlamaTelat} hari · ${p.tagihan.length} tagihan' : '${p.tagihan.length} tagihan · belum jatuh tempo',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: p.hariTerlamaTelat > 30 ? GK.redDeep : (p.hariTerlamaTelat > 0 ? GK.amber : GK.muted)),
+                  ),
+                ]),
+              ),
+              Text(rp(p.tagihan.fold(0.0, (a, t) => a + t.$3)), style: tB),
+            ]),
+            gap10,
+            Row(children: [
+              Expanded(
+                child: GkButton('Ingatkan', kind: BtnKind.outline, small: true, icon: Icons.chat_outlined, onTap: () {
+                  final teks = 'Halo Kak ${p.nama}, kami ingatkan tagihan Indopack:\n'
+                      '${p.tagihan.map((t) => '- ${t.$1} (${tglDari(normalTanggal(t.$2))}): ${rp(t.$3)}').join('\n')}\n'
+                      'Total ${rp(p.tagihan.fold(0.0, (a, t) => a + t.$3))}.${gk.rekening.utama == null ? '' : '\nTransfer ke ${gk.rekening.utama!.nama} ${gk.rekening.utama!.nomorRekening} a.n. ${gk.rekening.utama!.atasNama}.'}\nTerima kasih.';
+                  launchUrl(Uri.parse('https://wa.me/${_nomorWa(p.phone)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
+                }),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: GkButton('Detail', kind: BtnKind.tonal, small: true, onTap: () => bukaRute(context, 'customer:${p.customerId}'))),
+            ]),
+          ]),
+        ),
+        gap10,
+      ],
+    ];
+  }
+}
+
+Future<void> bayarHutangSheet(BuildContext context, HutangPiutangEntity h) {
+  final jumlah = TextEditingController(text: angka(h.nominal));
+  final rekening = gk.rekening.untuk('KELUAR');
+  PaymentMethod? dari = gk.rekening.utama ?? (rekening.isEmpty ? null : rekening.first);
+  final sup = gk.db.store.suppliers.values.where((s) => s.nama == h.pihak).firstOrNull;
+  String? bukti;
+  final saldo = saldoPerRekening();
+  return showGkSheet<void>(
+    context,
+    title: h.tipe == 'HUTANG' ? 'Bayar hutang' : 'Terima pembayaran',
+    trailing: Text(h.pihak, style: tSmall),
+    builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          GkCard(
+            child: Row(children: [
+              const IconBox(Icons.receipt_long_rounded, soft: Soft.red, size: 36, tint: true),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(rp(h.nominal), style: tB), Text(h.keterangan, style: tSmall, maxLines: 2)])),
+            ]),
+          ),
+          gap10,
+          GkField(label: 'Jumlah dibayar', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true),
+          const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Dari rekening', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final m in rekening) ChoiceTag('${m.nama} · ${rpRingkas(saldo[m.nama] ?? 0)}', selected: dari?.id == m.id, onTap: () => set(() => dari = m)),
+          ]),
+          if ((sup?.rekening ?? '').isNotEmpty) ...[
+            const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Ke rekening penerima', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+            GkCard(child: Row(children: [const Icon(Icons.account_balance_rounded, color: GK.sky), const SizedBox(width: 10), Expanded(child: Text(sup!.rekening!, style: tB))])),
+          ],
+          gap10,
+          GkButton(bukti == null ? 'Bukti transfer (opsional)' : 'Bukti terlampir', kind: BtnKind.text, icon: Icons.photo_camera_outlined, onTap: () async {
+            final f = await ambilFotoBukti(context);
+            if (f != null) set(() => bukti = f);
+          }),
+          const SizedBox(height: 10),
+          GkButton('Bayar ${rp(parseAngka(jumlah.text))}', wide: true, onTap: dari == null
+              ? null
+              : () async {
+                  final ok = await gk.act(context, (r) async {
+                    await r.recordHutangPiutangPayment(
+                      id: h.id,
+                      jumlah: parseAngka(jumlah.text).toDouble(),
+                      tanggal: Formatters.getCurrentDateStr(),
+                      metode: dari!.tunai ? 'Kas Tunai' : 'Transfer Bank',
+                      sumberDana: dari!.nama,
+                      buktiPath: bukti,
+                    );
+                    return true;
+                  }, done: 'Pembayaran dicatat');
+                  if (ok == true && context.mounted) Navigator.pop(context);
+                }),
+        ])),
+  );
+}
+
+// ───────────────────────── Modal & dividen ─────────────────────────
+
+class ModalDividenScreen extends StatelessWidget {
+  const ModalDividenScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        final tx = gk.db.store.cashflowTransactions.values.where((t) => KATEGORI_EKUITAS.contains(t.kategori) && _sah(t)).toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+        final setor = tx.where((t) => t.kategori == 'Setoran Modal').fold(0.0, (a, t) => a + t.nominal);
+        final dividen = tx.where((t) => t.kategori != 'Setoran Modal').fold(0.0, (a, t) => a + t.nominal);
+        Future<void> catat(bool setoran) => _modalSheet(context, setoran);
+        return GkPage(
+          title: 'Modal & dividen',
+          under: const Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [OwnerTag(), Text('Di luar laba rugi', style: tSmall)]),
+          back: true,
+          bottom: StickyBar(children: [
+            Row(children: [
+              Expanded(child: GkButton('Setoran', kind: BtnKind.outline, icon: Icons.add_rounded, onTap: () => catat(true))),
+              const SizedBox(width: 12),
+              Expanded(child: GkButton('Dividen', icon: Icons.remove_rounded, onTap: () => catat(false))),
+            ]),
+          ]),
+          children: [
+            Two(
+              StatCard(icon: Icons.south_west_rounded, soft: Soft.ok, value: rpRingkas(setor), label: 'Total setoran modal'),
+              StatCard(icon: Icons.north_east_rounded, soft: Soft.red, value: rpRingkas(dividen), label: 'Dividen / pengembalian'),
+            ),
+            const SectionHeader('Riwayat'),
+            if (tx.isEmpty) const GkCard(child: Text('Belum ada setoran atau dividen.', style: tMuted)),
+            if (tx.isNotEmpty)
+              GkList(children: [for (final t in tx) _BarisKas(t)]),
+          ],
+        );
+      });
+
+  static Future<void> _modalSheet(BuildContext context, bool setoran) {
+    final jumlah = TextEditingController(), ket = TextEditingController();
+    final rekening = gk.rekening.all.where((m) => m.aktif).toList();
+    PaymentMethod? rek = gk.rekening.utama ?? (rekening.isEmpty ? null : rekening.first);
+    return showGkSheet<void>(
+      context,
+      title: setoran ? 'Setoran modal' : 'Dividen / pengembalian modal',
+      builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, autofocus: true),
+            gap10,
+            GkField(label: 'Keterangan (mis. nama pemilik, keperluan)', controller: ket),
+            gap10,
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final m in rekening) ChoiceTag(m.nama, selected: rek?.id == m.id, onTap: () => set(() => rek = m))]),
+            const SizedBox(height: 16),
+            GkButton('Simpan', wide: true, onTap: () async {
+              final n = parseAngka(jumlah.text);
+              if (n <= 0) return;
+              final now = DateTime.now().millisecondsSinceEpoch;
+              final ok = await gk.act(context, (r) async {
+                await r.recordManualCashflow(CashflowTransactionEntity(
+                  id: 'CSH-EQ-$now',
+                  tanggal: Formatters.getCurrentDateStr(),
+                  timestamp: now,
+                  nominal: n.toDouble(),
+                  kategori: setoran ? 'Setoran Modal' : 'Pengembalian Modal / Dividen',
+                  tipe: setoran ? 'MASUK' : 'KELUAR',
+                  metodePembayaran: (rek?.tunai ?? false) ? 'Kas Tunai' : 'Transfer Bank',
+                  sumberDana: rek?.nama,
+                  keterangan: ket.text.trim().isEmpty ? (setoran ? 'Setoran modal' : 'Dividen') : ket.text.trim(),
+                  createdAt: now,
+                ));
+                return true;
+              }, done: 'Dicatat');
+              if (ok == true && context.mounted) Navigator.pop(context);
+            }),
+          ])),
+    );
+  }
+}
+
+// ───────────────────────── Rekonsiliasi bank ─────────────────────────
+
+class RekonsiliasiScreen extends StatelessWidget {
+  const RekonsiliasiScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        final m = gk.repo.getAllBankMutations().toList();
+        final cocok = m.where((x) => (x.matchedTransactionId ?? '').isNotEmpty).length;
+        return GkPage(
+          title: 'Rekonsiliasi bank',
+          subtitle: 'Cocokkan mutasi rekening dengan buku kas',
+          back: true,
+          children: [
+            GkBanner(
+              icon: Icons.info_outline_rounded,
+              soft: Soft.sky,
+              text: 'Impor file mutasi masih lewat app Kotlin. Di sini bisa dicocokkan ulang otomatis.',
+            ),
+            gap14,
+            Two(
+              StatCard(icon: Icons.check_circle_rounded, soft: Soft.ok, value: '$cocok', label: 'Cocok'),
+              StatCard(icon: Icons.help_outline_rounded, soft: Soft.amber, value: '${m.length - cocok}', label: 'Belum cocok'),
+            ),
+            gap14,
+            GkButton('Cocokkan otomatis', icon: Icons.auto_fix_high_rounded, wide: true, onTap: () => gk.act(context, (r) => r.runPersistentBankReconciliation(), done: 'Selesai dicocokkan')),
+            const SectionHeader('Mutasi'),
+            if (m.isEmpty) const GkCard(child: Text('Belum ada mutasi yang diimpor.', style: tMuted)),
+            if (m.isNotEmpty)
+              GkList(children: [
+                for (final x in m.take(60))
+                  GkTile(
+                    leading: IconBox((x.matchedTransactionId ?? '').isNotEmpty ? Icons.link_rounded : Icons.link_off_rounded, soft: (x.matchedTransactionId ?? '').isNotEmpty ? Soft.ok : Soft.amber),
+                    title: x.keterangan,
+                    sub: tglDari(normalTanggal(x.tanggal)),
+                    trailing: Text(rp(x.nominal), style: tB),
+                  ),
+              ]),
+          ],
+        );
+      });
+}
+
+// ───────────────────────── Tagihan lain ─────────────────────────
+
+class TagihanLainScreen extends StatefulWidget {
+  const TagihanLainScreen({super.key});
+
+  @override
+  State<TagihanLainScreen> createState() => _TagihanLainScreenState();
+}
+
+class _TagihanLainScreenState extends State<TagihanLainScreen> {
+  final _nama = TextEditingController(), _wa = TextEditingController(), _dp = TextEditingController();
+  final List<(TextEditingController, TextEditingController, TextEditingController)> _baris = [];
+  PaymentMethod? _rek = gk.rekening.utama;
+  String? _bukti;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tambah();
+  }
+
+  void _tambah() => setState(() => _baris.add((TextEditingController(), TextEditingController(text: '1'), TextEditingController())));
+
+  double get _total => _baris.fold(0.0, (a, b) => a + parseAngka(b.$2.text) * parseAngka(b.$3.text));
+
+  @override
+  Widget build(BuildContext context) {
+    final dp = parseAngka(_dp.text).toDouble();
+    return GkPage(
+      title: 'Tagihan lain',
+      subtitle: 'Di luar pesanan sablon · jadi piutang',
+      back: true,
+      bottom: StickyBar(children: [
+        Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Total', style: tSmall), Text(rp(_total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))])),
+          if (_total - dp > 0) Pill('Piutang ${rpRingkas(_total - dp)}', soft: Soft.amber),
+        ]),
+        GkButton('Simpan & kirim WA', kind: BtnKind.ok, icon: Icons.chat_rounded, wide: true, busy: _busy, onTap: _simpan),
+      ]),
+      children: [
+        const GkBanner(icon: Icons.info_outline_rounded, soft: Soft.sky, text: 'Untuk jual barang tanpa sablon/jasa lain. Pesanan cup sablon tetap lewat Buat invoice.'),
+        const SectionHeader('Untuk'),
+        GkCard(child: Column(children: [GkField(label: 'Nama / usaha', controller: _nama), gap10, GkField(label: 'No. WA', controller: _wa, keyboard: TextInputType.phone)])),
+        SectionHeader('Rincian', action: 'Baris', onAction: _tambah),
+        for (final (nama, qty, harga) in _baris) ...[
+          GkCard(
+            child: Column(children: [
+              GkField(label: 'Keterangan', controller: nama),
+              gap10,
+              Two(
+                GkField(label: 'Qty', controller: qty, keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+                GkField(label: 'Harga', controller: harga, prefix: 'Rp ', keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+              ),
+            ]),
+          ),
+          gap10,
+        ],
+        const SectionHeader('Pembayaran'),
+        GkCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkField(label: 'Dibayar sekarang (DP / lunas)', controller: _dp, prefix: 'Rp ', keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+            gap10,
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final m in gk.rekening.untuk('MASUK')) ChoiceTag(m.nama, selected: _rek?.id == m.id, onTap: () => setState(() => _rek = m))]),
+            if (dp > 0 && !(_rek?.tunai ?? false)) ...[
+              gap10,
+              GkButton(_bukti == null ? 'Foto bukti transfer (wajib)' : 'Bukti terlampir', kind: _bukti == null ? BtnKind.outline : BtnKind.tonal, small: true, icon: Icons.photo_camera_outlined, onTap: () async {
+                final f = await ambilFotoBukti(context);
+                if (f != null) setState(() => _bukti = f);
+              }),
+            ],
+            KV('Sisa jadi piutang', rp((_total - dp).clamp(0, double.infinity))),
+            const Note('Maks 3 pembayaran (DP, pembayaran 2, pelunasan); bukti transfer wajib, tunai tidak.', icon: Icons.receipt_long_outlined),
+          ]),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _simpan() async {
+    if (_nama.text.trim().isEmpty || _total <= 0) return toast(context, 'Isi nama dan rincian.');
+    final dp = parseAngka(_dp.text).toDouble();
+    if (dp > 0 && !(_rek?.tunai ?? false) && _bukti == null) return toast(context, 'Transfer wajib dengan foto bukti.');
+    setState(() => _busy = true);
+    final rincian = [for (final (n, q, h) in _baris) if (n.text.trim().isNotEmpty) '${n.text.trim()} ${parseAngka(q.text)} × ${rp(parseAngka(h.text))}'];
+    final ok = await gk.act(context, (r) async {
+      final id = 'PTG-LAIN-${DateTime.now().millisecondsSinceEpoch}';
+      await r.saveHutangPiutang(HutangPiutangEntity(
+        id: id,
+        tipe: 'PIUTANG',
+        pihak: _nama.text.trim(),
+        keterangan: 'Tagihan lain: ${rincian.join('; ')}',
+        nominal: _total,
+        tanggal: Formatters.getCurrentDateStr(),
+        status: 'Belum Lunas',
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      ));
+      if (dp > 0) {
+        await r.recordHutangPiutangPayment(
+          id: id,
+          jumlah: dp,
+          tanggal: Formatters.getCurrentDateStr(),
+          metode: (_rek?.tunai ?? false) ? 'Kas Tunai' : 'Transfer Bank',
+          sumberDana: _rek?.nama,
+          buktiPath: _bukti,
+        );
+      }
+      return true;
+    }, done: 'Tagihan dibuat');
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok != true) return;
+    final teks = 'Halo ${_nama.text.trim()}, berikut tagihan Indopack:\n${rincian.map((x) => '- $x').join('\n')}\nTotal ${rp(_total)}${dp > 0 ? ', sudah dibayar ${rp(dp)}, sisa ${rp(_total - dp)}' : ''}.'
+        '${gk.rekening.utama == null ? '' : '\nTransfer ke ${gk.rekening.utama!.nama} ${gk.rekening.utama!.nomorRekening} a.n. ${gk.rekening.utama!.atasNama}.'}\nTerima kasih.';
+    await launchUrl(Uri.parse('https://wa.me/${_nomorWa(_wa.text)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
+    if (mounted) Navigator.pop(context);
+  }
+}

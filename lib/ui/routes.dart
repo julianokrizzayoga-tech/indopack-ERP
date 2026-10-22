@@ -7,6 +7,7 @@ import 'screens/order_detail.dart';
 import 'screens/produksi.dart';
 import 'screens/restock.dart';
 import 'screens/stok.dart';
+import 'screens/uang.dart';
 
 void daftarRute() {
   halamanRute.addAll({
@@ -25,9 +26,17 @@ void daftarRute() {
     'po_baru': () => const POBaruScreen(),
     'terima_barang': () => const TerimaBarangScreen(),
     'cocok_pembelian': () => const RestockScreen(),
+    'cashflow': () => const CashflowScreen(),
+    'hutang_piutang': () => const HutangPiutangScreen(),
+    'umur_piutang': () => const HutangPiutangScreen(piutang: true),
+    'modal': () => const ModalDividenScreen(),
+    'rekonsiliasi': () => const RekonsiliasiScreen(),
+    'tagihan_lain': () => const TagihanLainScreen(),
   });
   aksiRute.addAll({
     'tugas_manual': tugasManualSheet,
+    'catat_kas': catatKasSheet,
+    'transfer': transferSheet,
     'atur_jam': (c) => aturJamSheet(c, LocalDate.now()),
   });
   halamanRuteId.addAll({

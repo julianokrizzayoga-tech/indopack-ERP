@@ -17,6 +17,7 @@ import 'package:gudangku/ui/screens/order_detail.dart';
 import 'package:gudangku/ui/screens/produksi.dart';
 import 'package:gudangku/ui/screens/restock.dart';
 import 'package:gudangku/ui/screens/stok.dart';
+import 'package:gudangku/ui/screens/uang.dart';
 import 'package:gudangku/ui/screens/lainnya.dart';
 import 'package:gudangku/ui/screens/login.dart';
 import 'package:hive_ce/hive.dart';
@@ -91,4 +92,10 @@ void main() {
   testWidgets('produk form', (t) async => render(t, 'produk_form', const ProdukFormScreen(), h: 1600));
   testWidgets('po baru', (t) async => render(t, 'po_baru', const POBaruScreen(), h: 1600));
   testWidgets('lainnya', (t) async => render(t, 'lainnya', const LainnyaScreen(), h: 1060));
+  testWidgets('cashflow', (t) async => render(t, 'cashflow', const CashflowScreen(), h: 1600));
+  testWidgets('hutang piutang', (t) async => render(t, 'hutang_piutang', const HutangPiutangScreen(), h: 1300));
+  testWidgets('piutang', (t) async => render(t, 'piutang', const HutangPiutangScreen(piutang: true), h: 1300));
+  testWidgets('modal', (t) async => render(t, 'modal', const ModalDividenScreen()));
+  testWidgets('rekonsiliasi', (t) async => render(t, 'rekonsiliasi', const RekonsiliasiScreen()));
+  testWidgets('tagihan lain', (t) async => render(t, 'tagihan_lain', const TagihanLainScreen(), h: 1300));
 }
