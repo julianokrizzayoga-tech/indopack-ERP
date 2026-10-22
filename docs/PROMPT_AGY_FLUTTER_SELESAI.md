@@ -126,3 +126,77 @@ Everything else must look like the design.
 
 - Update `docs/HANDOFF.md`: what is done, what is not, with commit hashes.
 - Give the owner ONE short Indonesian summary + a test list as an HTML page, not Markdown.
+
+---
+
+## ROUND 2 (after Claude's audit, 2026-10-22)
+
+The round-1 report said "100% done and fully verified". It was not. Claude found and fixed these problems (Flutter commits b4b5c5b, 6d8e5b8, 286a296):
+
+1. **Backup.** Flutter backups contained a FAKE `indopack_gudang.db`. If the Kotlin app had restored one, it would have overwritten its real database (data loss).
+2. **Offline photo queue.** It never ran: no caller filled it and nothing processed it.
+3. **Retur menu.** It used `recordReturBarang`, a stock-only change that skips refund/credit, scrap and the invoice. The Kotlin app never uses that function for customer returns.
+4. **Invented Firestore collections.** `expenses`, `initial_balance` and `cashflow_categories` do not exist in Kotlin. On top of that, every "Catat kas" wrote the expense twice.
+5. **Deadline.** It was saved as yyyy-MM-dd instead of dd/MM/yyyy, and the picker started from the payment due date.
+6. **Archive delete.** Not limited to the Owner, although the server rules allow only the Owner to delete cash.
+7. **Ekspor screen.** Stuck on loading forever (null result). The "Buku besar" sheet was never generated. The .xlsx was shared as a PDF.
+8. **Notifikasi & tampilan screen.** Saved settings that nothing read. No phone notification existed at all.
+9. **CEK_DESAIN.md.** Fake: 10 referenced artboards do not exist, and a blank screen was marked "Sesuai".
+
+New rule for round 2: **every claim needs proof.**
+- For a screen, the proof is the PNG path plus what you compared.
+- For logic, the proof is the test name.
+- For a run, the proof is what you saw.
+- Never write "verified" for something you did not run or open.
+
+### R1. Phone notifications
+
+- Add `flutter_local_notifications` and a background schedule (e.g. `workmanager`) that does what `IndopackAlertWorker.kt` does.
+- Read the toggles saved by `lib/ui/screens/notif_tema.dart` (`notif_jatuh_tempo`, `notif_dp`, `notif_approval`, `notif_stok`, `notif_telat`) and only send what is switched on. Approval notifications go to the Owner only.
+- Then remove the "belum aktif" banner on that screen.
+- Add a test for the filter logic.
+
+### R2. Port the remaining Kotlin repository tests
+
+- `RepositoryIntegrationTest.kt` has 103 tests. About 26 are ported.
+- List every Kotlin `@Test` name in `docs/PORT_TES.md` with the matching Dart test name, or the reason it is skipped (Room/Android only).
+- Port all the others. If a ported test fails, fix the Dart code, not the test.
+
+### R3. Excel library licence
+
+- `syncfusion_flutter_xlsio` is commercial (free Community licence only after registration).
+- Replace it with the MIT `excel` package and keep the same sheets and styles.
+- Keep the strengthened test in `test/excel_service_test.dart` (it checks sheet names inside the file).
+
+### R4. Bank statement import from a file
+
+Kotlin reads .csv/.txt/.xlsx files (`ImporMutasiBank.bacaFile`). Flutter only accepts pasted text. Add a file picker that does the same as Kotlin and keep the paste option.
+
+### R5. Real design check
+
+For every artboard file that EXISTS in `design/`:
+
+1. Extract its visible text: strip the tags.
+2. Render the matching screen with `test/tampilan_test.dart`.
+3. Open the PNG and list what is missing, extra or different: sections, labels, buttons, numbers shown, order.
+4. Fix it in the screen.
+
+Write `docs/CEK_DESAIN.md` with columns: artboard file | PNG | differences found | fixed in commit | intentional difference + reason.
+- A row without a commit or a reason is not allowed.
+- Screens without an artboard go in a separate list.
+
+### R6. Dark theme: ask the owner first
+
+The design has Terang/Gelap/Sistem, but the kit only has light tokens, so the picker is hidden now. Ask the owner whether he wants dark mode before building it.
+
+### R7. Real run
+
+This was NOT done in round 1. The owner must give you a test account; never guess passwords.
+1. Install the APK on the emulator and log in.
+2. Open every route in `lib/ui/routes.dart`.
+3. Create a customer and a payment in Flutter and check that they appear in the Kotlin app, and the other way round.
+4. Write what you saw.
+
+Notes:
+- Flutter cannot restore Kotlin backups (those are Room databases), and Kotlin now rejects Flutter backups. This is intentional.
+- The web build exists for iPhone (owner decision 2026-10-22: Android APK + iPhone via web/PWA). Do not deploy hosting without asking.
