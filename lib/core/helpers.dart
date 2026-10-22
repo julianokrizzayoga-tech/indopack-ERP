@@ -393,7 +393,12 @@ class ImporMutasiBank {
         .toList();
     if (lines.isEmpty) return const [];
     final sep = lines.take(5).any((l) => ';'.allMatches(l).length >= 2) ? ';' : ',';
-    final rows = lines.map((l) => _pecahKolom(l, sep)).where((r) => r.length >= 2).toList();
+    return parseBaris(lines.map((l) => _pecahKolom(l, sep)).toList(), tahunDefault: tahunDefault);
+  }
+
+  /// Baris yang sudah dipecah per kolom (dari CSV atau sheet .xlsx), sama dengan ImporMutasiBank.bacaBaris di Kotlin.
+  static List<BarisMutasiBank> parseBaris(List<List<String>> semua, {int tahunDefault = 2026}) {
+    final rows = semua.where((r) => r.where((c) => c.trim().isNotEmpty).length >= 2).toList();
     if (rows.isEmpty) return const [];
 
     final headerIdx = rows.indexWhere((r) => r.any((c) {

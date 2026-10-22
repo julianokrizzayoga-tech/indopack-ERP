@@ -3,6 +3,7 @@
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
+import 'package:xml/xml.dart';
 
 enum HAlignType { left, center, right }
 
@@ -239,4 +240,41 @@ class Workbook {
     }
     return ZipEncoder().encode(arsip);
   }
+}
+
+/// Baca sheet pertama .xlsx menjadi baris teks (shared string, inline string, angka). Untuk impor mutasi bank.
+List<List<String>> bacaBarisXlsx(List<int> bytes) {
+  final arsip = ZipDecoder().decodeBytes(bytes);
+  String? isi(String nama) {
+    final f = arsip.findFile(nama);
+    return f == null ? null : utf8.decode(f.content as List<int>);
+  }
+
+  final shared = <String>[
+    for (final si in XmlDocument.parse(isi('xl/sharedStrings.xml') ?? '<sst/>').findAllElements('si')) si.findAllElements('t').map((t) => t.innerText).join(),
+  ];
+  final namaSheet = arsip.files.map((f) => f.name).where((n) => n.startsWith('xl/worksheets/sheet') && n.endsWith('.xml')).toList()..sort();
+  if (namaSheet.isEmpty) return const [];
+  final hasil = <List<String>>[];
+  for (final row in XmlDocument.parse(isi(namaSheet.first)!).findAllElements('row')) {
+    final sel = <int, String>{};
+    for (final c in row.findElements('c')) {
+      final ref = c.getAttribute('r') ?? '';
+      var col = 0;
+      for (final ch in ref.codeUnits.takeWhile((u) => u >= 65 && u <= 90)) {
+        col = col * 26 + (ch - 64);
+      }
+      final t = c.getAttribute('t');
+      final v = c.getElement('v')?.innerText ?? '';
+      sel[col] = switch (t) {
+        's' => shared.elementAtOrNull(int.tryParse(v) ?? -1) ?? '',
+        'inlineStr' => c.findAllElements('t').map((x) => x.innerText).join(),
+        _ => v,
+      };
+    }
+    if (sel.isEmpty) continue;
+    final maks = sel.keys.reduce((a, b) => a > b ? a : b);
+    hasil.add([for (var i = 1; i <= maks; i++) sel[i] ?? '']);
+  }
+  return hasil;
 }

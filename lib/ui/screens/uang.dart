@@ -1,12 +1,16 @@
 // Uang (artboard F-*): Buku Kas, catat kas, transfer, Hutang Piutang, bayar hutang, modal & dividen, rekonsiliasi, tagihan lain.
+import 'dart:convert' show latin1;
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
-import '../../core/helpers.dart' show Formatters, ImporMutasiBank, KATEGORI_EKUITAS, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
+import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, KATEGORI_EKUITAS, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
 import '../../core/indopack_repository.dart';
 import '../../core/payment_methods.dart';
+import '../../core/xlsx.dart' show bacaBarisXlsx;
 import '../../core/pdf_service.dart';
 import '../app.dart';
 import '../bukti.dart';
@@ -694,6 +698,20 @@ class RekonsiliasiScreen extends StatefulWidget {
 }
 
 class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
+  Future<void> _impor(List<BarisMutasiBank> baris) async {
+    if (baris.isEmpty) return toast(context, 'Tidak ada baris mutasi yang dikenali. Pastikan ada kolom tanggal dan nominal.');
+    await gk.act(
+      context,
+      (r) async {
+        final jml = await r.imporMutasiBank(baris);
+        await r.runPersistentBankReconciliation();
+        return jml;
+      },
+      done: '${baris.length} baris mutasi diproses & dicocokkan',
+    );
+    if (mounted) setState(() {});
+  }
+
   void _bukaSheetImpor() {
     final controller = TextEditingController();
     showGkSheet<void>(
@@ -707,6 +725,21 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
             style: tMuted,
           ),
           const SizedBox(height: 12),
+          GkButton('Pilih file (.csv / .txt / .xlsx)', kind: BtnKind.outline, icon: Icons.attach_file_rounded, wide: true, onTap: () async {
+            final f = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['csv', 'txt', 'xlsx']);
+            if (f.isEmpty) return;
+            final bytes = await f.first.xFile.readAsBytes();
+            final nama = f.first.name.toLowerCase();
+            final baris = nama.endsWith('.xlsx')
+                ? ImporMutasiBank.parseBaris(bacaBarisXlsx(bytes), tahunDefault: DateTime.now().year)
+                : ImporMutasiBank.parseCsv(latin1.decode(bytes, allowInvalid: true), tahunDefault: DateTime.now().year);
+            if (!ctx.mounted) return;
+            Navigator.pop(ctx);
+            await _impor(baris);
+          }),
+          const SizedBox(height: 12),
+          const Text('Atau tempel isinya:', style: tSmall),
+          const SizedBox(height: 6),
           GkField(
             label: 'Data CSV / Mutasi',
             controller: controller,
@@ -725,22 +758,9 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
                 toast(context, 'Tempel teks mutasi CSV terlebih dahulu');
                 return;
               }
-              final baris = ImporMutasiBank.parseCsv(teks);
-              if (baris.isEmpty) {
-                toast(context, 'Tidak ada baris mutasi valid yang dikenali');
-                return;
-              }
+              final baris = ImporMutasiBank.parseCsv(teks, tahunDefault: DateTime.now().year);
               Navigator.pop(ctx);
-              await gk.act(
-                context,
-                (r) async {
-                  final jml = await r.imporMutasiBank(baris);
-                  await r.runPersistentBankReconciliation();
-                  return jml;
-                },
-                done: '${baris.length} baris mutasi diproses & dicocokkan',
-              );
-              setState(() {});
+              await _impor(baris);
             },
           ),
         ],

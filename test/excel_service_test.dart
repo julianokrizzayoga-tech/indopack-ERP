@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:archive/archive.dart';
+import 'package:gudangku/core/helpers.dart' show ImporMutasiBank;
+import 'package:gudangku/core/xlsx.dart' as xls;
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,5 +114,26 @@ No,Customer,Lokasi,Telepon
       expect(customers[1].nama, equals('Kopi Kenangan'));
       expect(customers[1].lokasi, equals('Tangerang'));
     });
+  });
+
+  test('impor mutasi bank dari .xlsx: kolom Debet/Kredit dibaca seperti CSV', () {
+    final wb = xls.Workbook();
+    final sh = wb.worksheets[0];
+    final data = [
+      ['Tanggal', 'Keterangan', 'Debet', 'Kredit'],
+      ['21/10/2026', 'TRSF E-BANKING CR KUMINTANG', '', '3250000'],
+      ['22/10/2026', 'BYR CV PLASTIK JAYA', '1900000', ''],
+    ];
+    for (var r = 0; r < data.length; r++) {
+      for (var c = 0; c < 4; c++) {
+        sh.getRangeByIndex(r + 1, c + 1).setText(data[r][c]);
+      }
+    }
+    final baris = ImporMutasiBank.parseBaris(xls.bacaBarisXlsx(wb.saveAsStream()));
+    expect(baris.length, 2);
+    expect(baris[0].masuk, isTrue);
+    expect(baris[0].nominal, 3250000);
+    expect(baris[1].masuk, isFalse);
+    expect(baris[1].tanggal, '2026-10-22');
   });
 }
