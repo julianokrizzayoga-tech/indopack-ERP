@@ -1043,6 +1043,211 @@ void main() {
     expect(await repo.perbaikiModalTercampur(), 0); // tidak diulang
   });
 
+  test('orderSnapshotsTheCustomersOwnHpp', () async {
+    await repo.simpanHppCustomer(const HppCustomerEntity(customerId: 'C1', kodeBarang: 'CUP', modalSablon: 70, hargaJual: 1000));
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    final it1 = itemsOf('I1').single;
+    expect(it1.modalSablon, closeTo(70, 0.01));
+    expect(it1.totalModalPerPcs, closeTo(170, 0.01));
+  });
+
+  test('salesAnalysisPerCustomer', () async {
+    db.store.customers['C2'] = const CustomerEntity(id: 'C2', namaCustomer: 'Toko B', alamat: '', bolehTanpaDp: true);
+    await repo.createInvoiceAtomic(invoice('I1').copyWith(tanggal: '2026-10-01'), [item('I1', 1000)]);
+    await kirim('I1', '2026-10-01');
+    await repo.recordInvoicePaymentWithProof(invoiceId: 'I1', jumlah: 1000000, tanggal: '2026-10-11', metode: 'Kas Tunai');
+    await repo.createInvoiceAtomic(invoice('I2').copyWith(tanggal: '2026-10-05', customerId: 'C2', totalAkhir: 500000, subtotal: 500000),
+        [item('I2', 1000).copyWith(hargaSatuan: 500, subtotal: 500000)]);
+    final a = await repo.analisisCustomer('2026-10-01', '2026-10-31');
+    expect(a.map((x) => x.customerId), ['C1', 'C2']); // laba terbesar dulu
+    final c1 = a.first;
+    expect(c1.omzet, closeTo(1000000, 0.01));
+    expect(c1.rataHariBayar, closeTo(10, 0.01)); // dikirim 1 Okt, lunas 11 Okt
+    expect(c1.piutang, closeTo(0, 0.01));
+    expect(a[1].piutang, closeTo(500000, 0.01));
+  });
+
+  test('monthlyStockCountReminderClearsAfterASession', () async {
+    final bulanIni = Formatters.getCurrentDateStr().substring(0, 7); // log sesi memakai tanggal hari ini
+    expect((await repo.perluTindakan('$bulanIni-10')).where((t) => t.judul == 'Stok opname bulan ini'), isEmpty); // belum tanggal 25
+    expect((await repo.perluTindakan('$bulanIni-28')).any((t) => t.judul == 'Stok opname bulan ini'), isTrue);
+    await repo.terapkanSesiOpname({'CUP': 5000}, 'Opname'); // semua cocok, tetap tercatat
+    expect((await repo.perluTindakan('$bulanIni-28')).where((t) => t.judul == 'Stok opname bulan ini'), isEmpty);
+  });
+
+  test('productionMaterialUsageGoesToCostOfGoods', () async {
+    db.store.products['CAT-MERAH'] = const ProductEntity(kodeBarang: 'CAT-MERAH', namaBarang: 'Cat sablon merah', kategori: 'Bahan Produksi', unit: 'KG', stockQty: 0, hargaBeli: 80000);
+    await repo.recordManualStockMovement(kodeBarang: 'CAT-MERAH', qty: 10, tipe: 'MASUK', referensi: 'PO-CAT', hargaSatuan: 80000); // beli 10 kg -> persediaan
+    await repo.catatPemakaianBahan('CAT-MERAH', 2, 'Pesanan Kopi Senja');
+    await repo.performStockOpname('CAT-MERAH', 7); // hitung fisik: 1 kg lagi terpakai
+    expect(stock('CAT-MERAH'), 7);
+    await repo.postingJurnal('2026-10-31');
+    final s = saldoJurnal();
+    expect(s[Akun.HPP] ?? 0, closeTo(240000, 0.01)); // 3 kg x 80.000 jadi biaya produksi
+    expect(s[Akun.KERUGIAN_PERSEDIAAN] ?? 0, closeTo(0, 0.01)); // bukan barang hilang
+    await expectLater(repo.catatPemakaianBahan('CUP', 1, null), throwsArgumentError); // cup bukan bahan
+  });
+
+  test('purchaseMatchingFlagsShortDeliveryAndInvoiceDifference', () async {
+    // DAO Kotlin mengisi createdAt = sekarang (nilai bawaan entity)
+    db.store.purchaseOrders['PO-1'] = PurchaseOrderEntity(id: 'PO-1', nomorPO: 'PO/0001', supplierId: 'Pabrik A', tanggalPesan: '2026-10-01', status: 'Diterima', createdAt: DateTime.now().millisecondsSinceEpoch);
+    db.store.purchaseOrderItems['POI-1'] = const PurchaseOrderItemEntity(id: 'POI-1', poId: 'PO-1', kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qty: 1000, hargaSatuan: 100, subtotal: 100000);
+    // Barang Masuk yang menarik PO: hanya 900 pcs datang
+    await repo.recordManualStockMovement(kodeBarang: 'CUP', qty: 900, tipe: 'MASUK', referensi: 'Restock Manual', catatan: 'Restock Masuk | Supplier: Pabrik A | Ref: PO/0001', hargaSatuan: 100);
+    final utang = await repo.recordSupplierDebtOnReceipt('Pabrik A', 90000, '2026-10-02', 'PO/0001', 'PO-1');
+    await repo.completeSupplierInvoice(utang.id, 'F-77', '2026-10-03', biayaTambahan: 10000); // faktur ditagih 100.000
+    final s = (await repo.cocokPembelian()).single;
+    expect(s.nomorPO, 'PO/0001');
+    expect(s.masalah.any((m) => m.contains('dipesan 1.000') && m.contains('diterima 900')), isTrue);
+    expect(s.masalah.any((m) => m.startsWith('Faktur')), isTrue);
+    expect((await repo.perluTindakan('2026-10-05')).singleWhere((t) => t.judul == 'Pembelian tidak cocok').jumlah, 1);
+  });
+
+  test('slowMovingStockListsIdleGoods', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await kirim('I1', '2026-10-01'); // cup keluar hari ini (tanggal mutasi = hari ini)
+    final lambat = await repo.stokLambatLaku(60, Formatters.getCurrentDateStr());
+    expect(lambat.map((l) => l.kodeBarang), ['LID-BENING']); // tutup tidak pernah keluar
+    expect(lambat.single.nilai, closeTo(250000, 0.01)); // 5.000 x 50
+    expect(lambat.single.hariDiam, isNull);
+  });
+
+  test('finishedProductionConsumesRecipeMaterialsLikeOdooBom', () async {
+    // Cat dalam gram: Rp 80/gram, 0,25 gram per cup
+    db.store.products['CAT'] = const ProductEntity(kodeBarang: 'CAT', namaBarang: 'Cat sablon', kategori: 'Bahan Produksi', unit: 'GRAM', stockQty: 0, hargaBeli: 80);
+    await repo.recordManualStockMovement(kodeBarang: 'CAT', qty: 1000, tipe: 'MASUK', referensi: 'PO-CAT', hargaSatuan: 80);
+    final resep = BomPillarHelper.encodeCustomPillars('', const [], const [BahanResep('CAT', 0.25)]);
+    await repo.simpanHppCustomer(HppCustomerEntity(customerId: 'C1', kodeBarang: 'CUP', modalSablon: 35, catatan: resep));
+    expect((await repo.rincianHpp('C1', 'CUP')).bahan, closeTo(20, 0.01)); // 0,25 x 80
+    expect((await repo.rincianHpp('C1', 'CUP')).total, closeTo(155, 0.01)); // cup 100 + sablon 35 + cat 20
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    final task = repo.getActiveProductionTasks().single;
+    await repo.updateProductionTaskStatus(task.id, 'Selesai');
+    expect(stock('CAT'), 750); // 1000 pcs x 0,25 g
+    await repo.postingJurnal('2026-10-31');
+    expect(saldoJurnal()[Akun.HPP] ?? 0, closeTo(20000, 0.01)); // cat masuk HPP (pesanan belum dikirim)
+    expect((await repo.labaPesanan('I1'))!.hppBarang - 1000 * 100.0, closeTo(20000, 0.01));
+    await repo.updateProductionTaskStatus(task.id, 'Proses'); // dibuka lagi -> cat kembali
+    expect(stock('CAT'), 1000);
+    await repo.updateProductionTaskStatus(task.id, 'Selesai'); // selesai lagi -> dipotong sekali
+    expect(stock('CAT'), 750);
+  });
+
+  test('suggestedPriceFromTargetMarginAndWarningWhenCostRises', () async {
+    // HPP = cup 100 + sablon 35 = 135; target bawaan 20% -> 135 / 0,8 = 168,75 -> dibulatkan ke atas per Rp5 = 170
+    await repo.simpanHppCustomer(const HppCustomerEntity(customerId: 'C1', kodeBarang: 'CUP', modalSablon: 35, hargaJual: 170));
+    final r = await repo.rincianHpp('C1', 'CUP');
+    expect(r.hargaSaran, closeTo(170, 0.01));
+    expect(r.dibawahTarget, isFalse);
+    expect((await repo.perluTindakan('2026-10-01')).where((t) => t.judul == 'Harga customer di bawah target margin'), isEmpty);
+    // Harga beli cup naik ke 120 -> margin harga lama turun di bawah 20%
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(hargaBeli: 120, hargaJual: 0);
+    final naik = await repo.rincianHpp('C1', 'CUP');
+    expect(naik.dibawahTarget, isTrue);
+    expect(naik.hargaSaran, closeTo(195, 0.01)); // 155 / 0,8 = 193,75 -> 195
+    expect((await repo.perluTindakan('2026-10-01')).singleWhere((t) => t.judul == 'Harga customer di bawah target margin').jumlah, 1);
+    // Target khusus customer 10%
+    await repo.simpanHppCustomer(db.store.hppCustomers['C1|CUP']!.copyWith(targetMargin: 10));
+    expect((await repo.rincianHpp('C1', 'CUP')).hargaSaran, closeTo(175, 0.01)); // 155 / 0,9 = 172,2 -> 175
+  });
+
+  test('productionScheduleCountsHoursAndChecksNewOrder', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 3000)]);
+    final t1 = repo.getActiveProductionTasks().single;
+    expect(t1.logoBaru, isTrue); // customer belum pernah produksi -> screening logo baru 2 jam
+    final rabu = LocalDate.parse('2026-10-21');
+    expect(repo.susunJadwal([t1], db.store.companyProfile, rabu).untuk(t1.id)!.jam, closeTo(5, 1e-9));
+    // Order baru 8.000 pcs deadline Rabu: 2 + 8 = 10 jam, Rabu tinggal 5 jam -> selesai Kamis, kurang 5 jam
+    final cek = await repo.cekJadwalPesanan([('Cup 16oz', 8000)], 'C1', '2026-10-21', dari: rabu);
+    expect(cek.jamPesanan, closeTo(10, 1e-9));
+    expect(cek.selesai, LocalDate.parse('2026-10-22'));
+    expect(cek.telat, isTrue);
+    expect(cek.jamKurang, closeTo(5, 1e-9));
+    await repo.aturJamKerjaTanggal(rabu, 15); // lembur
+    expect((await repo.cekJadwalPesanan([('Cup 16oz', 8000)], 'C1', '2026-10-21', dari: rabu)).telat, isFalse);
+    await repo.updateProductionTaskStatus(t1.id, 'Selesai');
+    expect(await repo.logoBaruBawaan('C1'), isFalse); // screen customer sudah ada
+  });
+
+  test('makingATaskUrgentShowsWhichOrdersBecomeLate', () async {
+    ProductionTaskEntity t(String id, int qty, String deadline) =>
+        ProductionTaskEntity(id: id, nomorTask: id, kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: qty, deadlineTanggal: deadline, logoBaru: false);
+    db.store.productionTasks['T1'] = t('T1', 7000, '2026-10-21'); // 8 jam
+    db.store.productionTasks['T2'] = t('T2', 15000, '2026-10-23'); // 16 jam
+    expect((await repo.dampakUrgent('T2', LocalDate.parse('2026-10-21'))).map((x) => x.id), ['T1']);
+  });
+
+  test('extraPrintedCupsAreKeptForTheSameCustomer', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    final t1 = repo.getActiveProductionTasks().single;
+    await repo.updateProductionTaskStatus(t1.id, 'Selesai', qtyReject: 10, alasanReject: 'Cup cacat dari pabrik', qtyLebih: 200);
+    expect(stock('CUP'), 4790);
+    expect((await repo.sisaSablonCustomer('C1')).single.qty, 200);
+    await repo.createInvoiceAtomic(invoice('I2'), [item('I2', 1000)]);
+    final t2 = repo.getActiveProductionTasks().single;
+    await repo.pakaiSisaSablon(t2.id, 150);
+    expect(db.store.productionTasks[t2.id]!.qtyTarget, 850);
+    expect(stock('CUP'), 4940); // 150 cup sablon dihitung stok lagi untuk dikirim
+    expect((await repo.sisaSablonCustomer('C1')).single.qty, 50);
+    await expectLater(repo.pakaiSisaSablon(t2.id, 100), throwsArgumentError);
+    await repo.updateProductionTaskStatus(t1.id, 'Proses'); // dibuka lagi: hanya sisa 50 yang kembali ke stok polos
+    expect(stock('CUP'), 4990);
+    expect(await repo.sisaSablonCustomer('C1'), isEmpty);
+  });
+
+  test('productionReportListsLateReasonsAndRejects', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]); // deadline 1 Okt, sudah lewat
+    final t = repo.getActiveProductionTasks().single;
+    await repo.updateProductionTaskStatus(t.id, 'Selesai', qtyReject: 5, alasanReject: 'Salah cetak', alasanTelat: 'Tinta habis');
+    final hariIni = LocalDate.now();
+    final lap = await repo.laporanProduksi(hariIni, hariIni);
+    expect(lap.baris.single.telat, isTrue);
+    expect(lap.alasanTelat, {'Tinta habis': 1});
+    expect(lap.reject, {'Salah cetak': 5});
+  });
+
+  test('realSpeedComesFromRecentFinishedTasks', () async {
+    final n = DateTime.now();
+    final mulai = DateTime(n.year, n.month, n.day, 8).millisecondsSinceEpoch;
+    for (var i = 0; i < 3; i++) {
+      db.store.productionTasks['K$i'] = ProductionTaskEntity(
+        id: 'K$i',
+        nomorTask: 'K$i',
+        kodeBarang: 'CUP',
+        namaBarang: 'Cup 16oz',
+        qtyTarget: 1000,
+        deadlineTanggal: '2026-10-21',
+        status: 'Selesai',
+        logoBaru: false,
+        mulaiTimestamp: mulai,
+        selesaiTimestamp: mulai + 8100000, // 2,25 jam - 1 jam screening
+      );
+    }
+    final k = (await repo.kecepatanNyata()).single;
+    expect(k.bowl, isFalse);
+    expect(k.pcsPerJam, 800);
+    expect(k.sampel, 3);
+  });
+
+  test('invoiceDefaultsComeFromCustomerHistory', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000).copyWith(hargaSatuan: 1350, printSablon: 'Sablon 1 Warna', warnaSablon: 'Putih')]);
+    final k = await repo.kebiasaanCustomer('C1');
+    expect(k.printSablon, 'Sablon 1 Warna');
+    expect(k.warnaSablon, 'Putih');
+    expect(k.hargaTerakhir['CUP'], closeTo(1350, 0.01));
+    expect(k.barang, ['CUP']);
+  });
+
+  test('hppDefaultsUseSablonPartnerTariffAndCityAverageDelivery', () async {
+    expect((await repo.bawaanHpp('C1')).$1, closeTo(40, 0.01));
+    db.store.customers['C1'] = const CustomerEntity(id: 'C1', namaCustomer: 'Toko A', alamat: '', lokasi: 'Tangerang', bolehTanpaDp: true);
+    db.store.customers['C2'] = const CustomerEntity(id: 'C2', namaCustomer: 'Toko B', alamat: '', lokasi: 'tangerang ');
+    await repo.simpanHppCustomer(const HppCustomerEntity(customerId: 'C2', kodeBarang: 'CUP', ongkirKirim: 30));
+    expect((await repo.bawaanHpp('C1')).$2, closeTo(30, 0.01));
+    db.store.suppliers['S1'] = const SupplierEntity(id: 'S1', nama: 'Iqbal', alamat: '', tarifSablonPerPcs: 35);
+    expect((await repo.bawaanHpp('C1')).$1, closeTo(35, 0.01));
+  });
+
   test('excelImportCanBeAPurchaseFromASupplier', () async {
     const baris = [ProductEntity(kodeBarang: 'CUP', namaBarang: 'Cup 16oz', stockQty: 1000, hargaBeli: 120)];
     await repo.processExcelRestockRows('restock.xlsx', baris, const [], supplier: 'Pabrik A');

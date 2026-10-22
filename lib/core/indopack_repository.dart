@@ -4935,7 +4935,8 @@ class IndopackRepository {
     PurchaseOrderEntity po,
     List<PurchaseOrderItemEntity> items,
   ) async {
-    db.store.purchaseOrders[po.id] = po;
+    // Kotlin: createdAt bawaan = waktu sekarang. Tanpa ini PO dari Saran Restock dianggap lama & lolos cek pembelian.
+    db.store.purchaseOrders[po.id] = po.createdAt > 0 ? po : po.copyWith(createdAt: DateTime.now().millisecondsSinceEpoch);
     for (final it in items) {
       db.store.purchaseOrderItems[it.id] = it;
     }

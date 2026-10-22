@@ -382,140 +382,93 @@ class BarisMutasiBank {
   });
 }
 
+/// Port persis ImporMutasiBank.kt: kolom dikenali dari judul (tanggal, keterangan, lalu satu kolom nominal dengan
+/// tanda CR/DB atau minus, atau kolom debit & kredit terpisah). Format yang tidak dikenali menghasilkan daftar kosong.
 class ImporMutasiBank {
-  static List<BarisMutasiBank> parseCsv(
-    String teks, {
-    int tahunDefault = 2026,
-  }) {
-    final lines = teks
-        .split(RegExp(r'\r?\n'))
-        .map((l) => l.trim())
-        .where((l) => l.isNotEmpty)
-        .toList();
-    if (lines.isEmpty) return const [];
-    final sep = lines.take(5).any((l) => ';'.allMatches(l).length >= 2) ? ';' : ',';
+  /// Isi file .csv/.txt (pemisah ; atau , ditebak dari 5 baris pertama) lalu dibaca seperti [parseBaris].
+  static List<BarisMutasiBank> parseCsv(String teks, {int tahunDefault = 2026}) {
+    final lines = teks.split(RegExp(r'\r?\n')).where((l) => l.trim().isNotEmpty).toList();
+    final awal = lines.take(5).join();
+    final sep = ';'.allMatches(awal).length > ','.allMatches(awal).length ? ';' : ',';
     return parseBaris(lines.map((l) => _pecahKolom(l, sep)).toList(), tahunDefault: tahunDefault);
   }
 
-  /// Baris yang sudah dipecah per kolom (dari CSV atau sheet .xlsx), sama dengan ImporMutasiBank.bacaBaris di Kotlin.
-  static List<BarisMutasiBank> parseBaris(List<List<String>> semua, {int tahunDefault = 2026}) {
-    final rows = semua.where((r) => r.where((c) => c.trim().isNotEmpty).length >= 2).toList();
-    if (rows.isEmpty) return const [];
-
-    final headerIdx = rows.indexWhere((r) => r.any((c) {
-          final cl = c.toLowerCase();
-          return cl.contains('tanggal') ||
-              cl == 'date' ||
-              cl.contains('mutasi') ||
-              cl.contains('jumlah') ||
-              cl.contains('amount') ||
-              cl.contains('kredit') ||
-              cl.contains('credit');
+  /// Sama dengan bacaBaris di Kotlin (baris dari CSV atau sheet .xlsx).
+  static List<BarisMutasiBank> parseBaris(List<List<String>> rows, {int tahunDefault = 2026}) {
+    final iHeader = rows.indexWhere((r) => r.any((x) {
+          final k = x.toLowerCase();
+          return k.contains('tanggal') || k.contains('tgl') || k == 'date';
         }));
-    final header = headerIdx >= 0
-        ? rows[headerIdx].map((c) => c.toLowerCase().trim()).toList()
-        : <String>[];
-    final dataRows = headerIdx >= 0 ? rows.sublist(headerIdx + 1) : rows;
-
-    int? kolom(List<String> kata) {
-      final idx = header.indexWhere((h) => kata.any((k) => h.contains(k)));
-      return idx >= 0 ? idx : null;
-    }
-
-    final idxTgl = kolom(['tanggal', 'date', 'tgl']) ?? 0;
-    final idxKet = kolom(['keterangan', 'uraian', 'description', 'berita', 'remark']);
-    final idxDebit = kolom(['debet', 'debit', 'keluar', 'db']);
-    final idxKredit = kolom(['kredit', 'credit', 'masuk', 'cr']);
-    final idxJumlah = kolom(['jumlah', 'mutasi', 'nominal', 'amount']);
+    if (iHeader < 0) return const [];
+    final h = rows[iHeader].map((x) => x.toLowerCase()).toList();
+    int kolom(List<String> kata) => h.indexWhere((judul) => kata.any(judul.contains));
+    final cTanggal = kolom(['tanggal', 'tgl', 'date']);
+    final cKet = kolom(['keterangan', 'deskripsi', 'description', 'uraian', 'remark']);
+    final cDebit = kolom(['debit', 'debet', 'keluar']);
+    final cKredit = kolom(['kredit', 'credit', 'masuk']);
+    final cJumlah = kolom(['jumlah', 'nominal', 'amount', 'mutasi']);
+    if (cTanggal < 0 || (cJumlah < 0 && (cDebit < 0 || cKredit < 0))) return const [];
+    String sel(List<String> r, int c) => c >= 0 && c < r.length ? r[c] : '';
 
     final out = <BarisMutasiBank>[];
-    for (final cols in dataRows) {
-      final tgl = _parseTanggal(cols.elementAtOrNull(idxTgl) ?? '', tahunDefault);
-      if (tgl == null) continue;
-      final ket = (idxKet != null ? cols.elementAtOrNull(idxKet) : cols.elementAtOrNull(1))
-              ?.trim() ??
-          '';
-
-      (double, bool)? nomArah;
-      if (idxDebit != null && idxKredit != null && idxDebit != idxKredit) {
-        final d = _parseAngka(cols.elementAtOrNull(idxDebit));
-        final k = _parseAngka(cols.elementAtOrNull(idxKredit));
-        if (k != null && k > 0) {
-          nomArah = (k, true);
-        } else if (d != null && d > 0) {
-          nomArah = (d, false);
-        }
+    for (final r in rows.skip(iHeader + 1)) {
+      final tanggal = tanggalIso(sel(r, cTanggal), tahunDefault);
+      if (tanggal == null) continue;
+      double nominal;
+      bool masuk;
+      if (cJumlah < 0) {
+        final k = angka(sel(r, cKredit)) ?? 0, d = angka(sel(r, cDebit)) ?? 0;
+        (nominal, masuk) = k > 0 ? (k, true) : (d, false);
       } else {
-        nomArah = _parseMutasiTunggal(cols, idxJumlah);
+        final teks = sel(r, cJumlah);
+        final n = angka(teks);
+        if (n == null) continue;
+        final keluar = teks.toUpperCase().contains('DB') || n < 0;
+        (nominal, masuk) = (n.abs(), !keluar);
       }
-      if (nomArah == null || nomArah.$1 <= 0.0) continue;
-
-      out.add(BarisMutasiBank(
-        tanggal: tgl,
-        nominal: nomArah.$1,
-        masuk: nomArah.$2,
-        keterangan: ket.isEmpty ? 'Mutasi Bank' : ket,
-      ));
+      if (nominal > 0) out.add(BarisMutasiBank(tanggal: tanggal, nominal: nominal, masuk: masuk, keterangan: sel(r, cKet)));
     }
     return out;
   }
 
-  static (double, bool)? _parseMutasiTunggal(List<String> cols, int? idxJumlah) {
-    final joined = cols.join(' ').toUpperCase();
-    final isDb = RegExp(r'\bDB\b|\bDEBIT\b|\bDEBET\b').hasMatch(joined);
-    final isCr = RegExp(r'\bCR\b|\bCREDIT\b|\bKREDIT\b').hasMatch(joined);
-    final raw = idxJumlah != null
-        ? cols.elementAtOrNull(idxJumlah)
-        : cols.skip(1).firstWhere((c) => _parseAngka(c) != null && _parseAngka(c)! > 0, orElse: () => '');
-    final v = _parseAngka(raw);
-    if (v == null) return null;
-    final masuk = isCr ? true : (isDb ? false : v >= 0);
-    return (v.abs(), masuk);
-  }
-
-  static double? _parseAngka(String? s) {
-    if (s == null) return null;
-    final b = s.replaceAll(RegExp(r'[^0-9,.\-]'), '').trim();
-    if (b.isEmpty || b == '-' || b == '.' || b == ',') return null;
-    final lastComma = b.lastIndexOf(',');
-    final lastDot = b.lastIndexOf('.');
-    String norm;
-    if (lastComma > lastDot && b.length - lastComma - 1 <= 2) {
-      norm = b.replaceAll('.', '').replaceAll(',', '.');
-    } else if (lastDot > lastComma && b.length - lastDot - 1 <= 2) {
-      norm = b.replaceAll(',', '');
+  /// "1.250.000,00" / "1,250,000.00" / "1250000 CR" / "-50.000" -> angka
+  static double? angka(String s) {
+    var t = s.toUpperCase().replaceAll('CR', '').replaceAll('DB', '').replaceAll('RP', '').replaceAll(' ', '').trim();
+    if (t.isEmpty) return null;
+    final minus = t.startsWith('-') || (t.startsWith('(') && t.endsWith(')'));
+    t = t.replaceAll(RegExp(r'^[-()]+|[-()]+$'), '');
+    final koma = t.lastIndexOf(','), titik = t.lastIndexOf('.');
+    if (koma > titik && t.length - koma == 3) {
+      t = t.replaceAll('.', '').replaceAll(',', '.'); // 1.250.000,00
+    } else if (titik > koma && t.length - titik == 3) {
+      t = t.replaceAll(',', ''); // 1,250,000.00
     } else {
-      norm = b.replaceAll('.', '').replaceAll(',', '');
+      t = t.replaceAll('.', '').replaceAll(',', ''); // 1.250.000 / 1,250,000
     }
-    return double.tryParse(norm);
+    final v = double.tryParse(t);
+    return v == null ? null : (minus ? -v : v);
   }
 
-  static String? _parseTanggal(String raw, int tahunDefault) {
-    final s = raw.trim().replaceAll('"', '');
-    if (s.toUpperCase() == 'PEND') return null;
-    final iso = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(s);
-    if (iso != null) return iso.group(0);
-
-    final dmy = RegExp(r'^(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{2,4}))?').firstMatch(s);
-    if (dmy != null) {
-      final d = int.parse(dmy.group(1)!);
-      final m = int.parse(dmy.group(2)!);
-      final yRaw = dmy.group(3);
-      final y = yRaw == null
-          ? tahunDefault
-          : (yRaw.length == 2 ? 2000 + int.parse(yRaw) : int.parse(yRaw));
-      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-        return '${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
-      }
-    }
-    return null;
+  /// dd/MM/yyyy, dd-MM-yyyy, yyyy-MM-dd, atau dd/MM (tahun dari [tahunDefault], seperti rekening koran BCA).
+  static String? tanggalIso(String s, int tahunDefault) {
+    var t = s.trim();
+    if (t.startsWith("'")) t = t.substring(1);
+    final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(t);
+    if (iso != null) return '${iso[1]}-${iso[2]!.padLeft(2, '0')}-${iso[3]!.padLeft(2, '0')}';
+    final m = RegExp(r'^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?').firstMatch(t);
+    if (m == null) return null;
+    final mo = int.tryParse(m[2]!) ?? 0;
+    if (mo < 1 || mo > 12) return null;
+    final yRaw = m[3] ?? '';
+    final y = yRaw.isEmpty ? '$tahunDefault' : (yRaw.length == 2 ? '20$yRaw' : yRaw);
+    return '$y-${m[2]!.padLeft(2, '0')}-${m[1]!.padLeft(2, '0')}';
   }
 
   static List<String> _pecahKolom(String line, String sep) {
     final res = <String>[];
     final sb = StringBuffer();
-    bool inQuote = false;
-    for (int i = 0; i < line.length; i++) {
+    var inQuote = false;
+    for (var i = 0; i < line.length; i++) {
       final ch = line[i];
       if (ch == '"') {
         inQuote = !inQuote;
