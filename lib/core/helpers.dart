@@ -243,126 +243,7 @@ class BomPillarHelper {
 // 3. PENAWARAN HARGA & PENGINGAT TAGIHAN WA
 // ----------------------------------------------------
 
-class BarisPenawaran {
-  final String namaBarang;
-  final int qty;
-  final String unit;
-  final double hargaSatuan;
-  final String? printSablon;
-  final String? warnaSablon;
-  final String? warnaTutup;
-
-  const BarisPenawaran({
-    required this.namaBarang,
-    required this.qty,
-    this.unit = 'PCS',
-    required this.hargaSatuan,
-    this.printSablon,
-    this.warnaSablon,
-    this.warnaTutup,
-  });
-
-  double get subtotal => qty * hargaSatuan;
-}
-
-class PenawaranHarga {
-  static String susunTeks({
-    required String namaPerusahaan,
-    required String namaCustomer,
-    required List<BarisPenawaran> baris,
-    double diskonPersen = 0.0,
-    int berlakuHari = 7,
-    String? catatan,
-  }) {
-    final subtotal = baris.fold<double>(0.0, (acc, b) => acc + b.subtotal);
-    final potongan = subtotal * (diskonPersen.clamp(0.0, 100.0) / 100.0);
-    final total = (subtotal - potongan).clamp(0.0, double.infinity);
-
-    final sb = StringBuffer();
-    sb.writeln('*PENAWARAN HARGA — ${namaPerusahaan.toUpperCase()}*');
-    sb.writeln('Kepada Yth. *${namaCustomer.trim().isEmpty ? 'Pelanggan' : namaCustomer.trim()}*');
-    sb.writeln();
-    sb.writeln('Berikut penawaran harga dari kami:');
-    for (int i = 0; i < baris.length; i++) {
-      final b = baris[i];
-      final spek = <String>[
-        if (b.printSablon != null && b.printSablon!.isNotEmpty && b.printSablon != 'Polos')
-          '${b.printSablon}${b.warnaSablon != null && b.warnaSablon!.isNotEmpty ? ' ${b.warnaSablon}' : ''}'
-              .trim(),
-        if (b.warnaTutup != null && b.warnaTutup!.isNotEmpty && b.warnaTutup != '-')
-          'Tutup ${b.warnaTutup}',
-      ].join(', ');
-      sb.write('${i + 1}. *${b.namaBarang}*');
-      if (spek.isNotEmpty) sb.write(' ($spek)');
-      sb.writeln();
-      sb.writeln(
-          '   ${Formatters.formatNumber(b.qty)} ${b.unit} x ${Formatters.formatRupiah(b.hargaSatuan)} = *${Formatters.formatRupiah(b.subtotal)}*');
-    }
-    sb.writeln();
-    if (potongan > 0.0) {
-      sb.writeln('Subtotal: ${Formatters.formatRupiah(subtotal)}');
-      sb.writeln('Diskon (${diskonPersen.toInt()}%): -${Formatters.formatRupiah(potongan)}');
-    }
-    sb.writeln('*Total: ${Formatters.formatRupiah(total)}*');
-    if (catatan != null && catatan.trim().isNotEmpty) {
-      sb.writeln('Catatan: ${catatan.trim()}');
-    }
-    sb.writeln('Harga berlaku $berlakuHari hari. Silakan balas pesan ini bila sudah cocok, kami siap proses pesanannya. Terima kasih.');
-    return sb.toString().trimRight();
-  }
-}
-
-class PengingatTagihan {
-  static String susunTeks({
-    required String namaPerusahaan,
-    required String namaCustomer,
-    required String nomorInvoice,
-    required double totalTagihan,
-    required double sisaTagihan,
-    String? jatuhTempo,
-    String? rekeningBank,
-  }) {
-    final sapaan = namaCustomer.trim().isEmpty ? 'Bapak/Ibu' : namaCustomer.trim();
-    final sb = StringBuffer();
-    sb.writeln('Halo *$sapaan*,');
-    sb.writeln(
-        'Kami dari *$namaPerusahaan* ingin mengingatkan tagihan pesanan *$nomorInvoice*:');
-    sb.writeln('• Total invoice: ${Formatters.formatRupiah(totalTagihan)}');
-    sb.writeln('• *Sisa tagihan: ${Formatters.formatRupiah(sisaTagihan)}*');
-    if (jatuhTempo != null && jatuhTempo.trim().isNotEmpty) {
-      sb.writeln('• Status jatuh tempo: $jatuhTempo');
-    }
-    if (rekeningBank != null && rekeningBank.trim().isNotEmpty) {
-      sb.writeln('• Pembayaran ke: $rekeningBank');
-    }
-    sb.write(
-        'Mohon konfirmasi dan kirim bukti transfer bila sudah melakukan pembayaran. Terima kasih.');
-    return sb.toString();
-  }
-
-  static String susunRekap({
-    required String namaPerusahaan,
-    required String namaCustomer,
-    required List<(String, String, double)> tagihan,
-    String? rekeningBank,
-  }) {
-    final sapaan = namaCustomer.trim().isEmpty ? 'Bapak/Ibu' : namaCustomer.trim();
-    final total = tagihan.fold<double>(0.0, (acc, t) => acc + t.$3);
-    final sb = StringBuffer();
-    sb.writeln('Halo *$sapaan*,');
-    sb.writeln('Berikut rekap tagihan pesanan di *$namaPerusahaan*:');
-    for (final (nomor, tgl, sisa) in tagihan) {
-      sb.writeln('• *$nomor* ($tgl): ${Formatters.formatRupiah(sisa)}');
-    }
-    sb.writeln('*Total belum lunas: ${Formatters.formatRupiah(total)}*');
-    if (rekeningBank != null && rekeningBank.trim().isNotEmpty) {
-      sb.writeln('Pembayaran ke: $rekeningBank');
-    }
-    sb.write(
-        'Mohon konfirmasi bila sudah melakukan pembayaran. Terima kasih atas kerja samanya.');
-    return sb.toString();
-  }
-}
+// PenawaranHarga & PengingatTagihan: lihat pesan_wa.dart (port persis PenawaranHarga.kt).
 
 // ----------------------------------------------------
 // 4. IMPOR MUTASI BANK (CSV BCA / MANDIRI / UMUM)
@@ -485,157 +366,98 @@ class ImporMutasiBank {
 }
 
 // ----------------------------------------------------
-// 5. OCR RECEIPT & OCR SURAT JALAN PARSER
+// 5. OCR BUKTI TRANSFER (port persis OcrReceiptHelper.kt; teks dibaca ML Kit di lib/ui/ocr.dart)
+// OCR faktur supplier sengaja tidak ada: keputusan owner.
 // ----------------------------------------------------
 
 class OcrReceiptResult {
-  final double? detectedNominal;
-  final String? detectedBank;
-  final String? detectedDate;
-  final String? detectedReference;
   final String rawText;
+  final double? nominal;
+  final String tanggal;
+  final String? bankName;
+  final String? nomorReferensi;
+  final bool confidenceAccurate;
 
-  const OcrReceiptResult({
-    this.detectedNominal,
-    this.detectedBank,
-    this.detectedDate,
-    this.detectedReference,
-    required this.rawText,
-  });
+  const OcrReceiptResult({required this.rawText, this.nominal, required this.tanggal, this.bankName, this.nomorReferensi, this.confidenceAccurate = false});
 }
 
 class OcrReceiptHelper {
-  static OcrReceiptResult parseRawReceiptText(String text) {
-    final upperText = text.toUpperCase();
-    String? bank;
-    if (upperText.contains('BCA') || upperText.contains('BANK CENTRAL ASIA')) {
-      bank = 'BCA';
-    } else if (upperText.contains('MANDIRI') || upperText.contains('LIVIN')) {
-      bank = 'Mandiri';
-    } else if (upperText.contains('BRI') || upperText.contains('BRIMO')) {
-      bank = 'BRI';
-    } else if (upperText.contains('BNI')) {
-      bank = 'BNI';
-    } else if (upperText.contains('QRIS') ||
-        upperText.contains('GOPAY') ||
-        upperText.contains('OVO') ||
-        upperText.contains('DANA')) {
-      bank = 'QRIS';
+  /// "2.175.000,00" (gaya Indonesia) maupun "2,175,000.00" (gaya m-banking) -> 2175000.0; 2 digit terakhir setelah pemisah = sen.
+  static double? parseAngkaRupiah(String raw) {
+    final sen = RegExp(r'[.,](\d{2})$').firstMatch(raw);
+    final bulat = sen != null ? raw.substring(0, sen.start) : raw;
+    final digit = bulat.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digit.isEmpty) return null;
+    return double.tryParse('$digit.${sen?.group(1) ?? '0'}');
+  }
+
+  static OcrReceiptResult parseExtractedText(String raw) {
+    double? nominal;
+    String? tanggal, bankName, refNumber;
+    final lines = raw.split('\n').map((l) => l.trim()).toList();
+
+    // 1. Deteksi bank umum Indonesia
+    const banks = ['BCA', 'MANDIRI', 'BRI', 'BNI', 'BSI', 'PERMATA', 'CIMB', 'JAGO', 'DANA', 'OVO', 'GOPAY', 'QRIS'];
+    for (final line in lines) {
+      final upper = line.toUpperCase();
+      for (final b in banks) {
+        if (upper.contains(b)) {
+          bankName = switch (b) {
+            'BCA' => 'Transfer Bank BCA',
+            'MANDIRI' => 'Transfer Mandiri',
+            'BRI' => 'Transfer BRI',
+            'BNI' => 'Transfer BNI',
+            'BSI' => 'Bank Syariah Indonesia (BSI)',
+            'QRIS' => 'QRIS Dinamis',
+            _ => b,
+          };
+          break;
+        }
+      }
+      if (bankName != null) break;
     }
 
-    double? nominal;
-    final rpRegex = RegExp(
-      r'(?:RP\.?|IDR|NOMINAL|JUMLAH|TOTAL\s*BAYAR|TOTAL)\s*[:.]?\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{2})?)',
-      caseSensitive: false,
-    );
-    final matches = rpRegex.allMatches(text);
-    final candidates = <double>[];
-    for (final m in matches) {
-      final numStr = m.group(1);
-      if (numStr != null) {
-        final cleaned = numStr
-            .replaceAll(RegExp(r'[.,][0-9]{2}$'), '')
-            .replaceAll('.', '')
-            .replaceAll(',', '');
-        final val = double.tryParse(cleaned);
-        if (val != null && val >= 1000) {
-          candidates.add(val);
+    // 2. Deteksi nominal: pola Rp, IDR, atau angka ribuan
+    final nominalRegex = RegExp(r'(?:RP|IDR|JUMLAH|TOTAL|NOMINAL)?\s*[:=]?\s*([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{2})?)', caseSensitive: false);
+    for (final line in lines) {
+      final upper = line.toUpperCase();
+      if (['RP', 'IDR', 'TOTAL', 'JUMLAH', 'NOMINAL', 'TRANSFER'].any(upper.contains)) {
+        final m = nominalRegex.firstMatch(line);
+        final parsed = m?.group(1) == null ? null : parseAngkaRupiah(m!.group(1)!);
+        if (parsed != null && parsed >= 1000) {
+          nominal = parsed;
+          break;
         }
       }
     }
-    if (candidates.isNotEmpty) {
-      nominal = candidates.reduce((a, b) => a > b ? a : b);
-    } else {
-      final fallbackRegex = RegExp(r'\b([1-9][0-9]{0,2}(?:[.,][0-9]{3}){1,3})\b');
-      final fbMatches = fallbackRegex
-          .allMatches(text)
-          .map((m) => double.tryParse(m.group(1)!.replaceAll('.', '').replaceAll(',', '')))
-          .whereType<double>()
-          .where((v) => v >= 10000)
-          .toList();
-      if (fbMatches.isNotEmpty) {
-        nominal = fbMatches.reduce((a, b) => a > b ? a : b);
+
+    // 3. Deteksi tanggal (DD/MM/YYYY, DD-MMM-YYYY, ...)
+    final dateRegex = RegExp(r'(\d{1,2})[/\-.](\d{1,2}|[A-Za-z]{3,9})[/\-.](\d{2,4})');
+    for (final line in lines) {
+      final m = dateRegex.firstMatch(line);
+      if (m != null) {
+        tanggal = m.group(0);
+        break;
       }
     }
 
-    String? detectedDate;
-    final dateRegex1 = RegExp(r'\b(\d{2})[/\-](\d{2})[/\-](20\d{2})\b');
-    final dMatch1 = dateRegex1.firstMatch(text);
-    if (dMatch1 != null) {
-      detectedDate = '${dMatch1.group(3)}-${dMatch1.group(2)}-${dMatch1.group(1)}';
-    } else {
-      final dateRegex2 = RegExp(r'\b(20\d{2})[/\-](\d{2})[/\-](\d{2})\b');
-      final dMatch2 = dateRegex2.firstMatch(text);
-      if (dMatch2 != null) {
-        detectedDate = '${dMatch2.group(1)}-${dMatch2.group(2)}-${dMatch2.group(3)}';
+    // 4. Deteksi nomor referensi
+    final refRegex = RegExp(r'(?:REFF?|REF|NO\.?\s*TRANS|REFERENSI)\s*[:=]?\s*([A-Za-z0-9\-]{6,25})', caseSensitive: false);
+    for (final line in lines) {
+      final m = refRegex.firstMatch(line);
+      if (m != null) {
+        refNumber = m.group(1);
+        break;
       }
-    }
-
-    String? refNumber;
-    final refRegex = RegExp(
-      r'(?:(?:NO\.?|NOMOR)\s*REFERENSI|REFERENSI|NO\.?\s*REF|REF\s*ID|RRN|NO\.?\s*TRANSAKSI|ID\s*TRANSAKSI|REF)\s*[:.]?\s*([A-Z0-9\-]{6,24})',
-      caseSensitive: false,
-    );
-    final rMatch = refRegex.firstMatch(text);
-    if (rMatch != null) {
-      refNumber = rMatch.group(1);
     }
 
     return OcrReceiptResult(
-      detectedNominal: nominal,
-      detectedBank: bank,
-      detectedDate: detectedDate,
-      detectedReference: refNumber,
-      rawText: text,
-    );
-  }
-}
-
-class OcrSuratJalanResult {
-  final String? detectedNomorSj;
-  final String? detectedNomorInvoice;
-  final String? detectedPenerima;
-  final String rawText;
-
-  const OcrSuratJalanResult({
-    this.detectedNomorSj,
-    this.detectedNomorInvoice,
-    this.detectedPenerima,
-    required this.rawText,
-  });
-}
-
-class OcrSuratJalanHelper {
-  static OcrSuratJalanResult parseRawText(String text) {
-    final sjRegex = RegExp(
-      r'(OUT/IPL/\d{2}/\d{2}/\d{3,6}|SJ[-/][A-Z0-9\-/]{3,20})',
-      caseSensitive: false,
-    );
-    final sjMatch = sjRegex.firstMatch(text)?.group(1)?.toUpperCase();
-
-    final invRegex = RegExp(
-      r'(INV/IPL/\d{2}/\d{2}/\d{3,6}|INV[-/][A-Z0-9\-/]{3,20})',
-      caseSensitive: false,
-    );
-    final invMatch = invRegex.firstMatch(text)?.group(1)?.toUpperCase();
-
-    final penerimaRegex = RegExp(
-      r'(?:PENERIMA|DITERIMA\s*OLEH|RECEIVED\s*BY)\s*[:.]?\s*([A-Za-z .]{2,30})',
-      caseSensitive: false,
-    );
-    final penerimaMatch = penerimaRegex
-        .firstMatch(text)
-        ?.group(1)
-        ?.trim()
-        .split('\n')
-        .first
-        .trim();
-
-    return OcrSuratJalanResult(
-      detectedNomorSj: sjMatch,
-      detectedNomorInvoice: invMatch,
-      detectedPenerima: (penerimaMatch != null && penerimaMatch.isNotEmpty) ? penerimaMatch : null,
-      rawText: text,
+      rawText: raw,
+      nominal: nominal,
+      tanggal: tanggal ?? Formatters.getCurrentDateStr(),
+      bankName: bankName,
+      nomorReferensi: refNumber,
+      confidenceAccurate: nominal != null && bankName != null,
     );
   }
 }

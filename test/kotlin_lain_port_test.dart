@@ -1,5 +1,10 @@
 // Port 1:1 tes Kotlin selain RepositoryIntegrationTest (JadwalProduksiTest, ImporMutasiBankTest, dst). Nama tes = nama fungsi Kotlin.
+import 'dart:convert';
+
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/core/excel_service.dart';
+import 'package:gudangku/core/pesan_wa.dart';
 import 'package:gudangku/main.dart';
 
 void main() {
@@ -60,6 +65,94 @@ void main() {
       final r = JadwalProduksi.susun([item('X', 1, null)], d('2026-10-21'), tutup).untuk('X')!;
       expect(r.selesai, isNull);
       expect(r.telat, isTrue);
+    });
+  });
+
+  group('PenawaranHargaTest', () {
+    InvoiceWithDetails details() => const InvoiceWithDetails(
+          invoice: InvoiceEntity(
+            id: 'D1',
+            nomorInvoice: 'INV/IPL/10/26/0012',
+            tanggal: '15/10/2026',
+            customerId: 'C1',
+            subtotal: 1450000,
+            totalAkhir: 1450000,
+            downPayment: 725000,
+            diskonPersen: 0,
+            diskonNominal: 0,
+            statusPesanan: 'Draf',
+            deadlineTanggal: '19/10/2026',
+            statusApproval: 'Draft',
+            catatan: 'Pengerjaan 3-4 hari.',
+          ),
+          customer: CustomerEntity(id: 'C1', namaCustomer: 'Toni', namaBisnis: 'Kopi Jowkowee', phone: '0812-3456-789', alamat: ''),
+          items: [
+            InvoiceItemEntity(
+                id: '1', invoiceId: 'D1', no: 1, kodeBarang: 'CUP', namaBarang: 'PP Inject 12 oz', qty: 1000, hargaSatuan: 1300, subtotal: 1300000, printSablon: 'Sablon 1 Warna', warnaSablon: 'Hitam', pairedKodeBarang: 'LID'),
+            InvoiceItemEntity(id: '2', invoiceId: 'D1', no: 2, kodeBarang: 'LID', namaBarang: 'Cap Flip', qty: 1000, hargaSatuan: 150, subtotal: 150000, itemType: 'TUTUP'),
+          ],
+          payments: [],
+          suratJalan: null,
+          totalPaid: 0,
+          remainingBalance: 1450000,
+          paymentStatus: 'Belum Bayar',
+        );
+
+    test('lidIsListedUnderItsCupNotAsSeparateItem', () {
+      final pesan = PenawaranHarga.buildPesan(details(), '22/10/2026');
+      expect(pesan, contains('1. PP Inject 12 oz'));
+      expect(pesan, contains('+ Tutup Cap Flip'));
+      expect(pesan, isNot(contains('2. Cap Flip')));
+      expect(pesan, contains('Sablon: Sablon 1 Warna (Hitam)'));
+      expect(pesan, contains('Penawaran berlaku sampai 22/10/2026.'));
+      expect(pesan, contains('1. Pengerjaan 3-4 hari.'));
+    });
+
+    test('reminderSaysOverdueAndWhereToTransfer', () {
+      const rek = RekeningWa('BCA', '0450940534', 'ANDRIANSYAH');
+      final lewat = PengingatTagihan.pesanPengingat('Toni', 'INV-1', 725000, '2026-10-10', '2026-10-16', rek);
+      expect(lewat, contains('sudah melewati jatuh tempo 2026-10-10'));
+      expect(lewat, contains('BCA 0450940534 a.n. ANDRIANSYAH'));
+      final belum = PengingatTagihan.pesanPengingat('Toni', 'INV-1', 725000, '2026-10-20', '2026-10-16', null);
+      expect(belum, contains(', jatuh tempo 2026-10-20.'));
+      expect(belum, isNot(contains('ditransfer')));
+    });
+
+    test('statementListsOpenInvoicesAndTotal', () {
+      final rekap = PengingatTagihan.pesanRekap('Kopi Jowkowee', [('INV-1', '01/10/2026', 500000.0), ('INV-2', '05/10/2026', 250000.0)], null);
+      expect(rekap, contains('2. INV-2 (05/10/2026)'));
+      expect(rekap, anyOf(contains('Total belum dibayar: Rp 750.000'), contains('Total belum dibayar: Rp750.000')));
+    });
+
+    test('phoneIsNormalisedForWa', () {
+      expect(PenawaranHarga.normalisasiNomor('0812-3456-789'), '628123456789');
+      expect(PenawaranHarga.normalisasiNomor('8123'), '628123');
+      expect(PenawaranHarga.normalisasiNomor(null), '');
+    });
+  });
+
+  group('OcrReceiptParserTest', () {
+    test('parsesIndonesianAndMbankingNumberFormats', () {
+      expect(OcrReceiptHelper.parseAngkaRupiah('2.175.000,00'), closeTo(2175000, 0.001));
+      expect(OcrReceiptHelper.parseAngkaRupiah('2,175,000.00'), closeTo(2175000, 0.001));
+      expect(OcrReceiptHelper.parseAngkaRupiah('150.000'), closeTo(150000, 0.001));
+      expect(OcrReceiptHelper.parseAngkaRupiah('150,000'), closeTo(150000, 0.001));
+    });
+
+    test('readsNominalAndBankFromBcaMobileText', () {
+      const teks = 'Transfer Berhasil\nBCA mobile\nIDR 2,175,000.00\n16/10/2026 14:22\nRef: ABC123456789';
+      final hasil = OcrReceiptHelper.parseExtractedText(teks);
+      expect(hasil.nominal, closeTo(2175000, 0.001));
+      expect(hasil.bankName, 'Transfer Bank BCA');
+    });
+  });
+
+  group('ExcelExportTest', () {
+    // Kotlin hanya menulis file contoh; di sini dicek: header laporan berlatar kuning solid #FFFF00 (ExcelStyleHelper).
+    test('testExportYellowColor', () async {
+      final bytes = await ExcelService.exportMasterKatalogBarang(const [ProductEntity(kodeBarang: 'TEST01', namaBarang: 'Cup 12oz Indopack', stockQty: 10000)]);
+      final styles = utf8.decode(ZipDecoder().decodeBytes(bytes).findFile('xl/styles.xml')!.content as List<int>);
+      expect(styles, contains('<patternFill patternType="solid"><fgColor rgb="FFFFFF00"/>'));
     });
   });
 

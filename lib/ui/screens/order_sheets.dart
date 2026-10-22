@@ -3,14 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/entities.dart';
-import '../../core/helpers.dart' show METODE_KREDIT_RETUR, OcrReceiptHelper;
+import '../../core/helpers.dart' show METODE_KREDIT_RETUR;
 import '../../core/indopack_repository.dart';
 import '../../core/payment_methods.dart';
+import '../../core/pesan_wa.dart';
 import '../app.dart';
 import '../bukti.dart';
 import '../data.dart';
 import '../format.dart';
 import '../kit.dart';
+import '../ocr.dart';
 
 const _labelBayar = ['DP', 'Pembayaran 2', 'Pelunasan'];
 
@@ -73,8 +75,13 @@ Future<void> catatBayarSheet(BuildContext context, InvoiceWithDetails d) {
         const SizedBox(height: 14),
         if (!tunai) ...[
           _BuktiBox(path: bukti, onTap: () async {
-            final p = await ambilFotoBukti(context, judul: 'Foto bukti transfer');
-            if (p != null) { set(() { bukti = p; final ocr = OcrReceiptHelper.parseRawReceiptText(p); if (ocr.detectedNominal != null && ocr.detectedNominal! > 0 && jumlah.text.trim().isEmpty) { jumlah.text = angka(ocr.detectedNominal!.round()); } }); }
+            final p = await ambilFotoBukti(context, judul: 'Foto bukti transfer', onFotoLokal: (lokal) async {
+              // Nominal dibaca dari foto (ML Kit) hanya bila kolom jumlah masih kosong; tetap dicek pengguna.
+              final ocr = await bacaBuktiTransfer(lokal);
+              final n = ocr?.nominal;
+              if (n != null && n > 0 && jumlah.text.trim().isEmpty && context.mounted) set(() => jumlah.text = angka(n.round()));
+            });
+            if (p != null) set(() => bukti = p);
           }),
           const Padding(
             padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
@@ -453,18 +460,26 @@ String _nomorWa(String? hp) {
   return n;
 }
 
+String _tglDmy(DateTime t) => '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
+
 String _templateWa(_JenisWa j, InvoiceWithDetails d, PaymentMethod? rek) {
   final inv = d.invoice;
   final nama = d.customer?.namaCustomer ?? namaCustomer(inv.customerId);
   final barang = d.items.where((i) => i.itemType != 'TUTUP').map((i) => '${i.namaBarang} × ${angka(i.qty)}').join(', ');
   final rekTeks = rek == null ? '' : '\nTransfer ke ${rek.nama} ${rek.nomorRekening} a.n. ${rek.atasNama}.';
   return switch (j) {
-    _JenisWa.penawaran =>
-      'Halo Kak $nama, berikut penawaran Indopack:\n$barang\nTotal ${rp(inv.totalAkhir)} (sudah termasuk sablon).\nDP 50% sebelum produksi, pengerjaan 3–4 hari. Terima kasih.',
+    // Penawaran & pengingat pelunasan memakai teks yang sama dengan app Kotlin (pesan_wa.dart = PenawaranHarga.kt).
+    _JenisWa.penawaran => PenawaranHarga.buildPesan(d, _tglDmy(DateTime.now().add(const Duration(days: PenawaranHarga.berlakuHari)))),
     _JenisWa.ingatDp =>
       'Halo Kak $nama, pesanan $barang sudah kami siapkan.\nMohon DP ${rp(inv.downPayment > 0 ? inv.downPayment : inv.totalAkhir / 2)} supaya produksi bisa mulai.$rekTeks\nInvoice: ${inv.nomorInvoice}. Terima kasih.',
-    _JenisWa.ingatLunas =>
-      'Halo Kak $nama, pesanan $barang sudah selesai.\nSisa pelunasan: ${rp(d.remainingBalance)}$rekTeks\nInvoice: ${inv.nomorInvoice}. Terima kasih.',
+    _JenisWa.ingatLunas => PengingatTagihan.pesanPengingat(
+        nama,
+        'pesanan ${inv.nomorInvoice}',
+        d.remainingBalance,
+        inv.dueDate == null ? null : isoTgl(DateTime.fromMillisecondsSinceEpoch(inv.dueDate!)),
+        isoTgl(DateTime.now()),
+        rek == null || rek.nomorRekening.isEmpty ? null : RekeningWa(rek.nama, rek.nomorRekening, rek.atasNama),
+      ),
     _JenisWa.invoice =>
       'Halo Kak $nama, berikut invoice ${inv.nomorInvoice}:\n$barang\nTotal ${rp(inv.totalAkhir)}, sudah dibayar ${rp(d.totalPaid)}, sisa ${rp(d.remainingBalance)}.$rekTeks\nTerima kasih.',
   };

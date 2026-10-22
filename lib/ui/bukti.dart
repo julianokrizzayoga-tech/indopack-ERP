@@ -17,6 +17,8 @@ Future<String?> ambilFotoBukti(
   String? entityId,
   String? fieldName,
   IndopackRepository? repo,
+  /// Dipanggil dengan path foto di HP sebelum diunggah (mis. untuk OCR nominal).
+  void Function(String pathLokal)? onFotoLokal,
 }) async {
   final sumber = await showGkSheet<ImageSource>(
     context,
@@ -38,6 +40,7 @@ Future<String?> ambilFotoBukti(
   try {
     final f = await ImagePicker().pickImage(source: sumber, imageQuality: 70, maxWidth: 1600);
     if (f == null) return null;
+    onFotoLokal?.call(f.path);
 
     // Upload with failover to Cloudinary
     final result = await UnifiedStorageManager.uploadImageWithFailover(
