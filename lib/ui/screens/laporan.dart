@@ -152,8 +152,9 @@ class _LaporanStaf extends StatelessWidget {
         children: [
           const SectionHeader('Operasional'),
           GkList(children: [
-            _menu(context, Icons.precision_manufacturing_rounded, 'Produksi & kinerja operator', 'Jam, reject, telat', 'laporan_produksi'),
+            _menu(context, Icons.precision_manufacturing_rounded, 'Produksi & kinerja operator', 'Jam, reject, telat · Excel', 'laporan_produksi'),
             _menu(context, Icons.hourglass_empty_rounded, 'Stok lambat laku', null, 'stok_lambat'),
+            _menu(context, Icons.receipt_long_rounded, 'Rekap invoice', 'Tanpa modal & laba · Excel', 'invoices'),
             _menu(context, Icons.call_received_rounded, 'Umur piutang', null, 'umur_piutang'),
           ]),
           const SectionHeader('Gudang'),

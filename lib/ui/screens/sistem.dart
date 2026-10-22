@@ -84,7 +84,7 @@ class _KartuApprovalInvoice extends StatelessWidget {
     final dibuat = inv.createdAt > 0 ? DateTime.fromMillisecondsSinceEpoch(inv.createdAt) : null;
     return GkCard(
       leaf: true,
-      onTap: () => bukaRute(context, 'order:${inv.id}'),
+      onTap: () => persetujuanSheet(context, inv, alasan),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const IconBox(Icons.error_outline_rounded, soft: Soft.red, size: 32),
@@ -110,6 +110,105 @@ class _KartuApprovalInvoice extends StatelessWidget {
       ]),
     );
   }
+}
+
+Future<void> persetujuanSheet(BuildContext context, InvoiceEntity inv, List<String> alasan) {
+  final items = gk.db.store.invoiceItems.values.where((it) => it.invoiceId == inv.id).toList();
+  final m = marginInvoice(inv);
+  final labaKotor = m != null ? (inv.totalAkhir * m / 100) : null;
+  final custName = namaCustomer(inv.customerId);
+  final custInvoices = gk.db.store.invoices.values.where((i) => i.customerId == inv.customerId && i.statusPesanan == 'Selesai').length;
+  final catatan = TextEditingController();
+
+  return showGkSheet<void>(
+    context,
+    title: m != null ? 'Margin ${desimal(m)}%' : 'Persetujuan pesanan',
+    trailing: const OwnerTag(),
+    builder: (ctx) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GkCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Monogram(custName, tone: toneFor(custName), small: true),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(custName, style: tB),
+                        Text('${inv.nomorInvoice} · ${inv.marketing ?? 'Staf'}', style: tSmall),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 20),
+              for (final it in items) ...[
+                KV(it.namaBarang, '${angka(it.qty)} pcs · ${rp(it.hargaSatuan)} / pcs'),
+                if (it.hppFifoPerPcs > 0)
+                  KV('Modal FIFO', '${rp(it.hppFifoPerPcs)} / pcs'),
+              ],
+              KV('Total akhir', rp(inv.totalAkhir)),
+              if (labaKotor != null) KV('Laba kotor pesanan', rp(labaKotor)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        GkCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: GkTile(
+            leading: const IconBox(Icons.history_rounded, soft: Soft.ok),
+            title: 'Riwayat customer',
+            sub: '$custInvoices pesanan selesai tercatat',
+          ),
+        ),
+        const SizedBox(height: 12),
+        GkField(
+          label: 'Catatan untuk staf (opsional)',
+          controller: catatan,
+          white: true,
+          lines: 2,
+          hint: 'mis. oke sekali ini, pesanan berikutnya naikkan harga',
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Expanded(
+              flex: 10,
+              child: GkButton(
+                'Tolak',
+                kind: BtnKind.outline,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _tolak(context, (r, a) => r.rejectInvoice(inv.id, a));
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 13,
+              child: GkButton(
+                'Setujui ${rp(inv.totalAkhir)}',
+                icon: Icons.check_rounded,
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await gk.act(
+                    context,
+                    (r) => r.approveInvoice(inv.id),
+                    done: '${inv.nomorInvoice} disetujui',
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 }
 
 class _KartuApprovalKas extends StatelessWidget {
@@ -192,9 +291,10 @@ class PengaturanScreen extends StatelessWidget {
             GkList(children: [
               m(Icons.history_rounded, 'Log aktivitas', 'Siapa mengubah apa', 'log'),
               m(Icons.cloud_sync_rounded, 'Backup & impor/ekspor', 'Cadangan cloud, pulihkan & Excel', 'backup'),
+              m(Icons.tune_rounded, 'Notifikasi & tampilan', 'Notifikasi, tema & legal', 'notif_tema'),
             ]),
             gap14,
-            const Note('Data tersimpan di HP dan tersinkron ke cloud otomatis. Notifikasi & tema menyusul.'),
+            const Note('Data tersimpan di HP dan tersinkron ke cloud otomatis.'),
           ],
         );
       });

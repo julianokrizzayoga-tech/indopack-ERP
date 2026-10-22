@@ -25,6 +25,11 @@ import 'package:gudangku/ui/screens/laporan.dart';
 import 'package:gudangku/ui/screens/uang.dart';
 import 'package:gudangku/ui/screens/lainnya.dart';
 import 'package:gudangku/ui/screens/login.dart';
+import 'package:gudangku/ui/screens/ekspor.dart';
+import 'package:gudangku/ui/screens/backup.dart';
+import 'package:gudangku/ui/screens/notif_tema.dart';
+import 'package:gudangku/ui/screens/onboarding.dart';
+import 'package:gudangku/ui/screens/error_screen.dart';
 import 'package:hive_ce/hive.dart';
 
 import 'contoh_data.dart';
@@ -137,6 +142,12 @@ void main() {
     testWidgets('rekening', (t) async => render(t, 'rekening', const RekeningScreen()));
     testWidgets('aturan produksi', (t) async => render(t, 'aturan_produksi', const AturanProduksiScreen(), h: 1900));
     testWidgets('staf', (t) async => render(t, 'staf', const StafScreen()));
+    testWidgets('backup', (t) async => render(t, 'backup', const BackupScreen(), h: 1150));
   });
+  testWidgets('ekspor', (t) async => render(t, 'ekspor', const EksporScreen(), h: 1200));
+  testWidgets('notif tema', (t) async => render(t, 'notif_tema', const NotifTemaScreen(), h: 1250));
+  testWidgets('onboarding', (t) async => render(t, 'onboarding', const OnboardingScreen(), h: 844));
+  testWidgets('error screen', (t) async => render(t, 'error_screen', const ErrorScreen(), h: 844));
   testWidgets('kunci periode', (t) async => render(t, 'kunci_periode', const KunciPeriodeScreen()));
 }
+

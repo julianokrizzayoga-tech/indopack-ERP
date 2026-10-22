@@ -12,6 +12,8 @@ import '../core/backup_service.dart';
 import '../core/firestore_sync_manager.dart';
 import '../core/indopack_repository.dart';
 import '../core/local_db.dart';
+import '../core/mitra_rekening.dart';
+import '../core/alert_service.dart';
 import '../core/payment_methods.dart';
 import '../core/pengaturan_lokal.dart';
 import 'format.dart';
@@ -27,6 +29,8 @@ class Gk extends ChangeNotifier {
   late final IndopackRepository repo;
   late final LocalDb local;
   late final PaymentMethodStore rekening;
+  late final MitraRekeningStore mitraRekening;
+  late final IndopackAlertService alerts;
   late final PengaturanLokal setelan;
   bool ready = false;
 
@@ -68,11 +72,14 @@ class Gk extends ChangeNotifier {
     repo = IndopackRepository(db);
     await repo.ensureDefaultCategories();
     rekening = PaymentMethodStore(local.box)..onChanged = notifyListeners;
+    mitraRekening = MitraRekeningStore(local.box)..onChanged = notifyListeners;
+    alerts = IndopackAlertService(repo);
     setelan = PengaturanLokal(local.box);
     local.onChanged = () {
       lastSync = DateTime.now();
       notifyListeners();
       _jadwalJurnal();
+      alerts.scanAlerts(isOwner: isOwner);
     };
     IndopackRepository.kodePerangkat = await _kodePerangkat();
     try {
@@ -91,6 +98,8 @@ class Gk extends ChangeNotifier {
     repo = IndopackRepository(db);
     await repo.ensureDefaultCategories();
     rekening = PaymentMethodStore(local.box);
+    mitraRekening = MitraRekeningStore(local.box);
+    alerts = IndopackAlertService(repo);
     setelan = PengaturanLokal(local.box);
     ready = true;
   }
@@ -101,9 +110,11 @@ class Gk extends ChangeNotifier {
       role = await FirebaseAuthManager.getCurrentRole();
       await FirestoreSyncManager.startRealtimeSync(db.store);
       rekening.startSync();
+      mitraRekening.startSync();
       _watchConnection();
       _jadwalJurnal();
       _jadwalBackupOtomatis();
+      alerts.scanAlerts(isOwner: isOwner);
     } else {
       await FirestoreSyncManager.stopRealtimeSync();
       await _meta?.cancel();

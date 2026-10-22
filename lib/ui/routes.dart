@@ -14,6 +14,9 @@ import 'screens/kontak.dart';
 import 'screens/laporan.dart';
 import 'screens/ekspor.dart';
 import 'screens/backup.dart';
+import 'screens/notif_tema.dart';
+import 'screens/onboarding.dart';
+import 'screens/error_screen.dart';
 import 'screens/uang.dart';
 
 void daftarRute() {
@@ -59,6 +62,9 @@ void daftarRute() {
     'staf': () => const StafScreen(),
     'log': () => const LogScreen(),
     'backup': () => const BackupScreen(),
+    'notif_tema': () => const NotifTemaScreen(),
+    'onboarding': () => const OnboardingScreen(),
+    'error_screen': () => const ErrorScreen(),
     'hpp_customer': () => const HppCustomerScreen(),
     'customers': () => const CustomersScreen(),
     'customer_baru': () => const CustomerFormScreen(),
@@ -87,5 +93,6 @@ void daftarRute() {
     'supplier_edit': (id) => SupplierFormScreen(id: id),
   });
 }
+
 
 
