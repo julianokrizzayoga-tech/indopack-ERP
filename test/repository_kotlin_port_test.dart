@@ -651,6 +651,116 @@ void main() {
     expect(stock('CUP'), 5000);
   });
 
+  test('cancelIsBlockedWhileInvoiceHasNetPayment', () async {
+    await repo.createInvoiceAtomic(invoice('I1', dp: 200000), [item('I1', 1000)], buktiDpPath: 'bukti.jpg', catatKeCashflow: true);
+    await kirim('I1');
+    await expectLater(repo.cancelInvoice('I1'), throwsA(isA<StateError>().having((e) => e.message.toLowerCase(), 'pesan', contains('refund'))));
+    expect(stock('CUP'), 4000);
+    await repo.recordInvoiceRefund(invoiceId: 'I1', jumlah: 200000, tanggal: '05/10/2026', metode: 'Transfer Bank', sumberDana: 'BCA', catatan: 'Batal order');
+    final keluar = db.store.cashflowTransactions.values.where((t) => t.tipe == 'KELUAR' && t.invoiceId == 'I1');
+    expect(keluar.fold(0.0, (a, t) => a + t.nominal), closeTo(200000, 0.001));
+    await repo.cancelInvoice('I1');
+    expect(stock('CUP'), 5000);
+    expect(db.store.invoices['I1']!.statusPesanan, 'Batal');
+  });
+
+  test('approvingInvoiceAlsoDeductsLidAndFifo', () async {
+    await repo.saveCompanyProfile(const CompanyProfileEntity(id: 1, thresholdApprovalDiskonPersen: 15));
+    await repo.recordManualStockMovement(kodeBarang: 'CUP', qty: 1000, tipe: 'MASUK', referensi: 'PO-1', hargaSatuan: 120);
+    await repo.createInvoiceAtomic(invoice('I1', diskon: 20), [item('I1', 1000, warnaTutup: 'BENING', qtyTutup: 1000)]);
+    await repo.approveInvoice('I1');
+    await kirim('I1');
+    expect(stock('CUP'), 5000);
+    expect(stock('LID-BENING'), 4000);
+    expect(repo.getBatchesForProduct('CUP').fold(0, (a, b) => a + b.qtyTersisa), 0);
+  });
+
+  test('paidOverdueInvoiceReleasesCreditLock', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    // jatuh tempo kemarin
+    db.store.invoices['I1'] = db.store.invoices['I1']!.copyWith(deliveryReceivedDate: 0, dueDate: DateTime.now().millisecondsSinceEpoch - 86400000, statusPesanan: 'Dikirim');
+    expect(await repo.checkCustomerCreditLock('C1'), isTrue);
+    await repo.recordInvoicePaymentWithProof(invoiceId: 'I1', jumlah: 1000000, tanggal: '05/10/2026', metode: 'Transfer Bank', buktiPath: 'bukti.jpg');
+    expect(await repo.checkCustomerCreditLock('C1'), isFalse);
+  });
+
+  test('offlineNumbersWithUserCodeKeepTheSequence', () {
+    const prefix = 'PO/IPL/2610/';
+    expect(urutanTerbesar(['PO/IPL/2610/014', 'PO/IPL/2610/015-J', 'PO/IPL/2609/099'], prefix), 15);
+    expect(urutanTerbesar(['PO/IPL/2609/099'], prefix), 0);
+  });
+
+  test('officialNumberFallsBackToLocalWhenServerUnavailable', () async {
+    db.store.invoices['OLD'] = invoice('OLD').copyWith(nomorInvoice: await repo.generateNextInvoiceNumber());
+    // Kotlin di tes JVM tidak punya kode HP (akhiran kosong); di HP keduanya menambah "-<inisial><kode HP>".
+    expect(await repo.ambilNomorInvoiceResmi(), matches(RegExp(r'/0002-[A-Z][A-Z0-9]{2}$')));
+  });
+
+  test('invoiceNumberRestartsEachMonth', () async {
+    db.store.invoices['OLD'] = invoice('OLD').copyWith(nomorInvoice: 'INV/IPL/01/20/0042');
+    expect(await repo.generateNextInvoiceNumber(), endsWith('/0001'));
+  });
+
+  test('finishingMtoTaskAddsDeficitToStock', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 7000)]);
+    await kirim('I1');
+    expect(stock('CUP'), -2000);
+    final task = repo.getActiveProductionTasks().single;
+    await repo.updateProductionTaskStatus(task.id, 'Selesai');
+    await repo.updateProductionTaskStatus(task.id, 'Selesai');
+    expect(stock('CUP'), 0);
+    // dibuka lagi -> dibalik, supaya selesai ulang tidak dobel
+    await repo.updateProductionTaskStatus(task.id, 'Proses');
+    expect(stock('CUP'), -2000);
+  });
+
+  test('draftHasNoSideEffectsUntilConfirmed', () async {
+    await repo.saveDraftInvoice(invoice('D1'), [item('D1', 1000)]);
+    expect(stock('CUP'), 5000);
+    expect(repo.getActiveProductionTasks(), isEmpty);
+    expect(await repo.getSuratJalanByInvoice('D1'), isNull);
+    expect(db.store.invoices['D1']!.statusApproval, 'Draft');
+    await repo.confirmDraftInvoice('D1', dpDiterima: false);
+    expect(stock('CUP'), 5000); // stok baru keluar saat dikirim
+    expect((await repo.stokDipesan())['CUP'], 1000);
+    expect(await repo.getSuratJalanByInvoice('D1'), isNotNull);
+    expect(db.store.invoices['D1']!.statusApproval, 'Disetujui');
+    await expectLater(repo.confirmDraftInvoice('D1', dpDiterima: false), throwsA(isA<StateError>()));
+    expect(stock('CUP'), 5000);
+    expect((await repo.stokDipesan())['CUP'], 1000);
+  });
+
+  test('draftCanBeDeletedButConfirmedOrderCannot', () async {
+    await repo.saveDraftInvoice(invoice('D1'), [item('D1', 1000)]);
+    await repo.deleteDraftInvoice('D1');
+    expect(db.store.invoices['D1'], isNull);
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await expectLater(repo.deleteDraftInvoice('I1'), throwsA(isA<StateError>()));
+  });
+
+  test('unconfirmedDpIsNotCountedAsPaid', () async {
+    await repo.createInvoiceAtomic(invoice('I1', dp: 300000), [item('I1', 1000)], catatKeCashflow: false);
+    expect(paymentsOf('I1'), isEmpty);
+    expect(db.store.invoices['I1']!.remainingAmount, closeTo(1000000, 0.01));
+  });
+
+  test('paymentOnDiscountedInvoiceCountsAsCashImmediately', () async {
+    await repo.saveCompanyProfile(const CompanyProfileEntity(id: 1, thresholdApprovalDiskonPersen: 15));
+    await repo.createInvoiceAtomic(invoice('I1', diskon: 20), [item('I1', 1000)]);
+    await repo.approveInvoice('I1');
+    await repo.recordInvoicePaymentWithProof(invoiceId: 'I1', jumlah: 400000, tanggal: '05/10/2026', metode: 'Transfer Bank Mandiri', buktiPath: 'bukti.jpg', sumberDana: 'Mandiri');
+    final cash = kasInvoice('I1').single;
+    expect(cash.statusApproval, 'Disetujui');
+    expect(cash.sumberDana, 'Mandiri');
+    expect(db.store.invoices['I1']!.remainingAmount, closeTo(600000, 0.01));
+  });
+
+  test('paymentOnDraftIsRejected', () async {
+    await repo.saveDraftInvoice(invoice('D1'), [item('D1', 1000)]);
+    await expectLater(repo.recordPayment('D1', 100000, '05/10/2026', 'Kas Tunai', null), throwsA(isA<StateError>()));
+    expect(db.store.cashflowTransactions, isEmpty);
+  });
+
   test('excelImportCanBeAPurchaseFromASupplier', () async {
     const baris = [ProductEntity(kodeBarang: 'CUP', namaBarang: 'Cup 16oz', stockQty: 1000, hargaBeli: 120)];
     await repo.processExcelRestockRows('restock.xlsx', baris, const [], supplier: 'Pabrik A');
