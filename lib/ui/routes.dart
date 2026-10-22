@@ -13,6 +13,7 @@ import 'screens/stok.dart';
 import 'screens/surat_jalan.dart';
 import 'screens/kontak.dart';
 import 'screens/laporan.dart';
+import 'screens/ekspor.dart';
 import 'screens/uang.dart';
 
 void daftarRute() {
@@ -39,6 +40,7 @@ void daftarRute() {
     'rekonsiliasi': () => const RekonsiliasiScreen(),
     'tagihan_lain': () => const TagihanLainScreen(),
     'laporan': () => const LaporanScreen(),
+    'ekspor': () => const EksporScreen(),
     'laba_rugi': () => const LabaRugiScreen(),
     'neraca': () => const NeracaScreen(),
     'jurnal': () => const JurnalScreen(),

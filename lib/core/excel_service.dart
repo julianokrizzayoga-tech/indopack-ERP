@@ -1,0 +1,447 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:archive/archive.dart';
+import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xls;
+import 'package:xml/xml.dart';
+
+import 'entities.dart';
+import 'indopack_repository.dart';
+
+/// ExcelStyleHelper
+/// Port dari ExcelStyleHelper.kt
+/// Standar seragam untuk laporan akuntan IndoPack:
+/// - Header solid yellow (#FFFF00)
+/// - Format angka: Rupiah (Rp #,##0), Qty (#,##0), Persen (0.0%), Tanggal (dd/mm/yyyy)
+class ExcelStyleHelper {
+  static const String yellowHeaderHex = '#FFFF00';
+
+  static void styleHeader(xls.Range range) {
+    range.cellStyle.backColor = yellowHeaderHex;
+    range.cellStyle.bold = true;
+    range.cellStyle.hAlign = xls.HAlignType.center;
+    range.cellStyle.vAlign = xls.VAlignType.center;
+    range.cellStyle.borders.all.lineStyle = xls.LineStyle.thin;
+  }
+
+  static void styleData(
+    xls.Range range, {
+    xls.HAlignType align = xls.HAlignType.left,
+    String? numberFormat,
+    bool bold = false,
+  }) {
+    range.cellStyle.hAlign = align;
+    range.cellStyle.vAlign = xls.VAlignType.center;
+    range.cellStyle.borders.all.lineStyle = xls.LineStyle.thin;
+    if (bold) range.cellStyle.bold = true;
+    if (numberFormat != null) range.cellStyle.numberFormat = numberFormat;
+  }
+}
+
+/// ImporMasterList
+/// Port dari ImporMasterList.kt
+class CustomerLama {
+  const CustomerLama({required this.nama, this.lokasi});
+  final String nama;
+  final String? lokasi;
+
+  @override
+  String toString() => 'CustomerLama($nama, $lokasi)';
+}
+
+class ImporMasterList {
+  /// Membaca customer lama dari berkas Excel (.xlsx) atau CSV.
+  /// Hanya customer yang diambil; transaksi lama tidak diimpor agar jurnal & stok tidak rusak.
+  static List<CustomerLama> bacaCustomer(Uint8List bytes) {
+    // 1. Coba parse sebagai .xlsx via Zip archive
+    try {
+      final archive = ZipDecoder().decodeBytes(bytes);
+      final sharedStringsFile = archive.findFile('xl/sharedStrings.xml');
+      final sheetFile = archive.findFile('xl/worksheets/sheet1.xml') ??
+          (archive.files.any((f) => f.name.startsWith('xl/worksheets/sheet'))
+              ? archive.files.firstWhere((f) => f.name.startsWith('xl/worksheets/sheet'))
+              : null);
+
+      if (sharedStringsFile != null && sheetFile != null) {
+        final stringsDoc = XmlDocument.parse(utf8.decode(sharedStringsFile.content as List<int>));
+        final sharedStrings = stringsDoc.findAllElements('si').map((si) {
+          return si.findAllElements('t').map((t) => t.innerText).join();
+        }).toList();
+
+        final sheetDoc = XmlDocument.parse(utf8.decode(sheetFile.content as List<int>));
+        final rows = sheetDoc.findAllElements('row');
+
+        int? kNama;
+        int? kLokasi;
+        final hasil = <String, CustomerLama>{};
+
+        for (final row in rows) {
+          final cells = row.findAllElements('c');
+          final rowMap = <int, String>{};
+
+          for (final cell in cells) {
+            final r = cell.getAttribute('r') ?? '';
+            final colIdx = _colIndexFromRef(r);
+            final type = cell.getAttribute('t');
+            final valElem = cell.getElement('v');
+            String val = valElem?.innerText ?? '';
+
+            if (type == 's') {
+              final idx = int.tryParse(val);
+              if (idx != null && idx < sharedStrings.length) {
+                val = sharedStrings[idx];
+              }
+            }
+            rowMap[colIdx] = val.trim();
+          }
+
+          if (kNama == null) {
+            // Deteksi header kolom
+            for (final entry in rowMap.entries) {
+              final text = entry.value.toLowerCase();
+              if (text == 'customer' || text == 'nama' || text == 'nama customer') {
+                kNama = entry.key;
+              } else if (text == 'lokasi' || text == 'alamat' || text == 'kota') {
+                kLokasi = entry.key;
+              }
+            }
+          } else {
+            final nama = rowMap[kNama]?.trim() ?? '';
+            if (nama.isNotEmpty && nama.toLowerCase() != 'customer') {
+              final lokasi = kLokasi != null ? rowMap[kLokasi]?.trim() : null;
+              final key = nama.toLowerCase();
+              if (!hasil.containsKey(key)) {
+                hasil[key] = CustomerLama(nama: nama, lokasi: (lokasi?.isEmpty ?? true) ? null : lokasi);
+              }
+            }
+          }
+        }
+
+        if (hasil.isNotEmpty) {
+          return hasil.values.toList();
+        }
+      }
+    } catch (_) {}
+
+    // 2. Fallback: parse sebagai plain text CSV
+    try {
+      final text = utf8.decode(bytes);
+      final lines = text.split(RegExp(r'\r?\n'));
+      final hasil = <String, CustomerLama>{};
+      int? kNama;
+      int? kLokasi;
+
+      for (final line in lines) {
+        if (line.trim().isEmpty) continue;
+        final cols = line.split(RegExp(r'[,;|\t]')).map((c) => c.replaceAll('"', '').trim()).toList();
+        if (kNama == null) {
+          for (int i = 0; i < cols.length; i++) {
+            final c = cols[i].toLowerCase();
+            if (c == 'customer' || c == 'nama' || c == 'nama customer') kNama = i;
+            if (c == 'lokasi' || c == 'alamat') kLokasi = i;
+          }
+        } else {
+          if (kNama < cols.length) {
+            final nama = cols[kNama];
+            if (nama.isNotEmpty && nama.toLowerCase() != 'customer') {
+              final lokasi = (kLokasi != null && kLokasi < cols.length) ? cols[kLokasi] : null;
+              final key = nama.toLowerCase();
+              if (!hasil.containsKey(key)) {
+                hasil[key] = CustomerLama(nama: nama, lokasi: lokasi?.isEmpty ?? true ? null : lokasi);
+              }
+            }
+          }
+        }
+      }
+      return hasil.values.toList();
+    } catch (_) {}
+
+    return const [];
+  }
+
+  static int _colIndexFromRef(String ref) {
+    int col = 0;
+    for (int i = 0; i < ref.length; i++) {
+      final ch = ref.codeUnitAt(i);
+      if (ch >= 65 && ch <= 90) {
+        col = col * 26 + (ch - 64);
+      } else {
+        break;
+      }
+    }
+    return col;
+  }
+}
+
+/// ExcelService
+/// Port dari ExcelService.kt
+class ExcelService {
+  /// Ekspor pernyataan laporan keuangan akuntan (1 sheet per laporan).
+  /// Sesuai artboard G-Ekspor.dc.html.
+  static Future<Uint8List> exportAkuntanWorkbook({
+    required IndopackRepository repo,
+    required String dariIso,
+    required String sampaiIso,
+    Set<String> sheets = const {
+      'jurnal',
+      'buku_besar',
+      'neraca_saldo',
+      'laba_rugi_neraca',
+      'buku_kas',
+      'fifo',
+    },
+  }) async {
+    final workbook = xls.Workbook();
+
+    // Data dari repository
+    final lapJurnal = await repo.laporanJurnal(dariIso, sampaiIso);
+    final jurnals = repo.db.store.jurnals.values
+        .where((j) => j.tanggal.compareTo(dariIso) >= 0 && j.tanggal.compareTo(sampaiIso) <= 0)
+        .toList()
+      ..sort((a, b) => a.tanggal.compareTo(b.tanggal));
+
+    int sheetIndex = 0;
+
+    // 1. Sheet: Jurnal Umum
+    if (sheets.contains('jurnal')) {
+      final sheet = sheetIndex == 0 ? workbook.worksheets[0] : workbook.worksheets.add();
+      sheet.name = 'Jurnal Umum';
+      sheetIndex++;
+
+      final headers = ['No', 'Tanggal', 'Referensi', 'Keterangan', 'Akun', 'Debit (Rp)', 'Kredit (Rp)'];
+      for (int i = 0; i < headers.length; i++) {
+        sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+        ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
+      }
+
+      int row = 2;
+      int no = 1;
+      for (final j in jurnals) {
+        final baris = repo.db.store.jurnalBaris.where((b) => b.jurnalId == j.id).toList();
+        for (final b in baris) {
+          sheet.getRangeByIndex(row, 1).setNumber(no.toDouble());
+          sheet.getRangeByIndex(row, 2).setText(j.tanggal);
+          sheet.getRangeByIndex(row, 3).setText(j.referensi);
+          sheet.getRangeByIndex(row, 4).setText(j.keterangan);
+          sheet.getRangeByIndex(row, 5).setText(b.akun);
+          sheet.getRangeByIndex(row, 6).setNumber(b.debit);
+          sheet.getRangeByIndex(row, 7).setNumber(b.kredit);
+
+          for (int c = 1; c <= 5; c++) {
+            ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, c));
+          }
+          ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 6), align: xls.HAlignType.right, numberFormat: '#,##0');
+          ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 7), align: xls.HAlignType.right, numberFormat: '#,##0');
+          row++;
+          no++;
+        }
+      }
+    }
+
+    // 2. Sheet: Buku Kas
+    if (sheets.contains('buku_kas')) {
+      final sheet = sheetIndex == 0 ? workbook.worksheets[0] : workbook.worksheets.add();
+      sheet.name = 'Buku Kas';
+      sheetIndex++;
+
+      final headers = ['Tanggal', 'Kategori', 'Keterangan', 'Akun Kas', 'Debit (Masuk)', 'Kredit (Keluar)', 'Status'];
+      for (int i = 0; i < headers.length; i++) {
+        sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+        ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
+      }
+
+      final txs = repo.db.store.cashflowTransactions.values
+          .where((t) => t.tanggal.compareTo(dariIso) >= 0 && t.tanggal.compareTo(sampaiIso) <= 0)
+          .toList()
+        ..sort((a, b) => a.tanggal.compareTo(b.tanggal));
+
+      int row = 2;
+      for (final t in txs) {
+        final masuk = t.tipe == 'IN' ? t.nominal : 0.0;
+        final keluar = t.tipe == 'OUT' ? t.nominal : 0.0;
+        sheet.getRangeByIndex(row, 1).setText(t.tanggal);
+        sheet.getRangeByIndex(row, 2).setText(t.kategori);
+        sheet.getRangeByIndex(row, 3).setText(t.keterangan.isEmpty ? '-' : t.keterangan);
+        sheet.getRangeByIndex(row, 4).setText(t.sumberDana ?? t.metodePembayaran);
+        sheet.getRangeByIndex(row, 5).setNumber(masuk);
+        sheet.getRangeByIndex(row, 6).setNumber(keluar);
+        sheet.getRangeByIndex(row, 7).setText(t.statusApproval);
+
+        for (int c = 1; c <= 4; c++) {
+          ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, c));
+        }
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 5), align: xls.HAlignType.right, numberFormat: '#,##0');
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 6), align: xls.HAlignType.right, numberFormat: '#,##0');
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 7), align: xls.HAlignType.center);
+        row++;
+      }
+    }
+
+    // 3. Sheet: Laba Rugi & Neraca
+    if (sheets.contains('laba_rugi_neraca')) {
+      final sheet = sheetIndex == 0 ? workbook.worksheets[0] : workbook.worksheets.add();
+      sheet.name = 'Laba Rugi & Neraca';
+      sheetIndex++;
+
+      final headers = ['Komponen Laporan', 'Nominal (Rp)'];
+      sheet.getRangeByIndex(1, 1).setText(headers[0]);
+      sheet.getRangeByIndex(1, 2).setText(headers[1]);
+      ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, 1));
+      ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, 2));
+
+      final lap = lapJurnal?.laporan;
+      final rowsData = [
+        ('1. PENDAPATAN', (lap?.pendapatan ?? 0.0), true),
+        ('2. LABA KOTOR', (lap?.labaKotor ?? 0.0), true),
+        ('3. BEBAN OPERASIONAL', (lap?.beban ?? 0.0), true),
+        ('4. LABA BERSIH OPERASIONAL', (lap?.labaBersih ?? 0.0), true),
+        ('5. TOTAL ASET', (lap?.aset ?? 0.0), true),
+        ('6. TOTAL KEWAJIBAN', (lap?.kewajiban ?? 0.0), true),
+        ('7. EKUITAS & MODAL', (lap?.ekuitas ?? 0.0), true),
+      ];
+
+      int r = 2;
+      for (final item in rowsData) {
+        sheet.getRangeByIndex(r, 1).setText(item.$1);
+        sheet.getRangeByIndex(r, 2).setNumber(item.$2);
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(r, 1), bold: item.$3);
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(r, 2), align: xls.HAlignType.right, numberFormat: '#,##0', bold: item.$3);
+        r++;
+      }
+    }
+
+    // 4. Sheet: Neraca Saldo
+    if (sheets.contains('neraca_saldo')) {
+      final sheet = sheetIndex == 0 ? workbook.worksheets[0] : workbook.worksheets.add();
+      sheet.name = 'Neraca Saldo';
+      sheetIndex++;
+
+      final headers = ['Akun', 'Saldo (Rp)'];
+      sheet.getRangeByIndex(1, 1).setText(headers[0]);
+      sheet.getRangeByIndex(1, 2).setText(headers[1]);
+      ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, 1));
+      ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, 2));
+
+      final neracaSaldo = lapJurnal?.laporan.neracaSaldo ?? const [];
+      int row = 2;
+      for (final item in neracaSaldo) {
+        sheet.getRangeByIndex(row, 1).setText(item.akun);
+        sheet.getRangeByIndex(row, 2).setNumber(item.saldo);
+
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 1));
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 2), align: xls.HAlignType.right, numberFormat: '#,##0');
+        row++;
+      }
+    }
+
+    // 5. Sheet: Persediaan FIFO
+    if (sheets.contains('fifo')) {
+      final sheet = sheetIndex == 0 ? workbook.worksheets[0] : workbook.worksheets.add();
+      sheet.name = 'Persediaan FIFO';
+      sheetIndex++;
+
+      final headers = ['Kode Barang', 'Nama Barang', 'Kategori', 'Stok Total (PCS)', 'Harga Beli (Rp)', 'Nilai Persediaan (Rp)'];
+      for (int i = 0; i < headers.length; i++) {
+        sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+        ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
+      }
+
+      int row = 2;
+      for (final p in repo.db.store.products.values) {
+        final nilai = p.stockQty * p.hargaBeli;
+        sheet.getRangeByIndex(row, 1).setText(p.kodeBarang);
+        sheet.getRangeByIndex(row, 2).setText(p.namaBarang);
+        sheet.getRangeByIndex(row, 3).setText(p.kategori);
+        sheet.getRangeByIndex(row, 4).setNumber(p.stockQty.toDouble());
+        sheet.getRangeByIndex(row, 5).setNumber(p.hargaBeli);
+        sheet.getRangeByIndex(row, 6).setNumber(nilai);
+
+        for (int c = 1; c <= 3; c++) {
+          ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, c));
+        }
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 4), align: xls.HAlignType.right, numberFormat: '#,##0');
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 5), align: xls.HAlignType.right, numberFormat: '#,##0');
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 6), align: xls.HAlignType.right, numberFormat: '#,##0');
+        row++;
+      }
+    }
+
+    // Auto-fit kolom di semua sheet
+    for (int s = 0; s < workbook.worksheets.count; s++) {
+      final ws = workbook.worksheets[s];
+      for (int col = 1; col <= ws.columns.count; col++) {
+        ws.autoFitColumn(col);
+      }
+    }
+
+    final bytes = workbook.saveAsStream();
+    workbook.dispose();
+    return Uint8List.fromList(bytes);
+  }
+
+  /// Ekspor Master Katalog Barang
+  /// Port dari ExcelReportExporter.exportMasterKatalogBarang
+  static Future<Uint8List> exportMasterKatalogBarang(List<ProductEntity> products) async {
+    final workbook = xls.Workbook();
+    final sheet = workbook.worksheets[0];
+    sheet.name = 'Master Katalog Barang';
+
+    final headers = [
+      'Kode Barang',
+      'Nama Barang',
+      'Kategori',
+      'Merk',
+      'Material',
+      'Bottom Type',
+      'Model',
+      'Ukuran',
+      'Warna',
+      'Harga Beli (Rp)',
+      'Harga Jual (Rp)',
+      'Stok (PCS)',
+      'Reorder Point',
+      'Status Stok',
+    ];
+
+    for (int i = 0; i < headers.length; i++) {
+      sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+      ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
+    }
+
+    int row = 2;
+    for (final p in products) {
+      final statusStok = p.stockQty <= p.reorderPoint ? 'Kritis' : 'Aman';
+      sheet.getRangeByIndex(row, 1).setText(p.kodeBarang);
+      sheet.getRangeByIndex(row, 2).setText(p.namaBarang);
+      sheet.getRangeByIndex(row, 3).setText(p.kategori);
+      sheet.getRangeByIndex(row, 4).setText(p.merk);
+      sheet.getRangeByIndex(row, 5).setText(p.material);
+      sheet.getRangeByIndex(row, 6).setText(p.bottomType);
+      sheet.getRangeByIndex(row, 7).setText(p.model);
+      sheet.getRangeByIndex(row, 8).setText(p.ukuran);
+      sheet.getRangeByIndex(row, 9).setText(p.warna);
+      sheet.getRangeByIndex(row, 10).setNumber(p.hargaBeli);
+      sheet.getRangeByIndex(row, 11).setNumber(p.hargaJual);
+      sheet.getRangeByIndex(row, 12).setNumber(p.stockQty.toDouble());
+      sheet.getRangeByIndex(row, 13).setNumber(p.reorderPoint.toDouble());
+      sheet.getRangeByIndex(row, 14).setText(statusStok);
+
+      for (int c = 1; c <= 9; c++) {
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, c));
+      }
+      ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 10), align: xls.HAlignType.right, numberFormat: '#,##0');
+      ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 11), align: xls.HAlignType.right, numberFormat: '#,##0');
+      ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 12), align: xls.HAlignType.right, numberFormat: '#,##0');
+      ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 13), align: xls.HAlignType.right, numberFormat: '#,##0');
+      ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, 14), align: xls.HAlignType.center);
+      row++;
+    }
+
+    for (int col = 1; col <= headers.length; col++) {
+      sheet.autoFitColumn(col);
+    }
+
+    final bytes = workbook.saveAsStream();
+    workbook.dispose();
+    return Uint8List.fromList(bytes);
+  }
+}
