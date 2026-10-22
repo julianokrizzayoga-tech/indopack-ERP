@@ -33,6 +33,7 @@ class GK {
 
   static const sky = Color(0xFF1D4F91);
   static const skySoft = Color(0xFFE3EBF7);
+  static const blue = Color(0xFF2A78D6);
 
   // ── bentuk ──
   static const radius = 16.0;
@@ -50,7 +51,7 @@ class GK {
   ];
 
   static List<BoxShadow> glow(Color c) => [
-        BoxShadow(color: c.withOpacity(0.35), offset: const Offset(4, 10), blurRadius: 18),
+        BoxShadow(color: c.withValues(alpha: 0.35), offset: const Offset(4, 10), blurRadius: 18),
       ];
 
   static const redGradient = LinearGradient(
@@ -65,6 +66,16 @@ class GK {
   );
   static const greenGradient = LinearGradient(
     colors: [successDeep, success],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+  static const inkGradient = LinearGradient(
+    colors: [ink, Color(0xFF4A4741)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+  static const skyGradient = LinearGradient(
+    colors: [sky, Color(0xFF2F6BB8)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -85,7 +96,7 @@ ThemeData buildTheme() {
   );
   final text = ThemeData(fontFamily: 'PlusJakartaSans').textTheme.apply(bodyColor: GK.ink, displayColor: GK.ink, fontFamily: 'PlusJakartaSans');
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
-  final btnText = const TextStyle(fontFamily: 'PlusJakartaSans', fontWeight: FontWeight.w700, fontSize: 15);
+  const btnText = TextStyle(fontFamily: 'PlusJakartaSans', fontWeight: FontWeight.w700, fontSize: 15);
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(color: c, width: w),

@@ -1,6 +1,5 @@
 // GudangKu Admin (Flutter) — dipecah dari desain DartPad owner; satu library, file lain lewat `part`.
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 part 'core/format.dart';
@@ -11,10 +10,14 @@ part 'screens/bayar_utang_screen.dart';
 part 'screens/beranda_screen.dart';
 part 'screens/buat_invoice_screen.dart';
 part 'screens/buat_po_screen.dart';
+part 'screens/cashflow_screen.dart';
+part 'screens/lainnya_screen.dart';
 part 'screens/lengkapi_faktur_screen.dart';
 part 'screens/penjualan_screen.dart';
 part 'screens/pilih_barang_sheet.dart';
+part 'screens/produksi_screen.dart';
 part 'screens/restock_screen.dart';
+part 'screens/stok_screen.dart';
 part 'screens/supplier_screens.dart';
 part 'screens/tambah_supplier_screen.dart';
 part 'screens/terima_barang_screen.dart';
@@ -55,10 +58,10 @@ class _HomeShellState extends State<HomeShell> {
       body: IndexedStack(
         index: _index,
         children: [
-          BerandaScreen(onOpenTab: _go),
-          const RestockScreen(),
+          DashboardScreen(onOpenTab: _go),
           const PenjualanScreen(),
-          const SupplierListScreen(),
+          const ProduksiScreen(),
+          const LainnyaScreen(),
         ],
       ),
       bottomNavigationBar: NotchedNav(index: _index, onTap: _go, onAdd: () => showQuickAdd(context)),
@@ -75,10 +78,10 @@ class NotchedNav extends StatelessWidget {
   final VoidCallback onAdd;
 
   static const _items = [
-    (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Beranda'),
-    (Icons.inventory_2_outlined, Icons.inventory_2_rounded, 'Restock'),
-    (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Invoice'),
-    (Icons.storefront_outlined, Icons.storefront_rounded, 'Supplier'),
+    (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Dashboard'),
+    (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Invoices'),
+    (Icons.precision_manufacturing_outlined, Icons.precision_manufacturing_rounded, 'Produksi'),
+    (Icons.apps_outlined, Icons.apps_rounded, 'Lainnya'),
   ];
 
   @override
@@ -198,12 +201,13 @@ class _NotchClipper extends CustomClipper<Path> {
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
 
-// ═════════════════════════ Menu tombol + ═════════════════════════
+// ═════════════════════════ Menu tombol + (QuickAdd.dc.html) ═════════════════════════
 
 void showQuickAdd(BuildContext context) {
   showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (sheet) {
       Widget tile(IconData icon, String title, String sub, Gradient g, Color glow, VoidCallback onTap) => Expanded(
@@ -226,48 +230,141 @@ void showQuickAdd(BuildContext context) {
                   ),
                   const SizedBox(height: 14),
                   Text(title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
                   Text(sub, style: const TextStyle(color: Colors.white, fontSize: 12)),
                 ],
               ),
             ),
           );
 
-      final waiting = app.pos.where((p) => p.stage == PoStage.sent).toList();
+      Widget rowAction(IconData icon, String title, String? sub, VoidCallback onTap) => Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            onTap: () {
+              Navigator.of(sheet).pop();
+              onTap();
+            },
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: GK.brandSoft, borderRadius: BorderRadius.circular(12)),
+                  child: Icon(icon, color: GK.brand, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                      if (sub != null) Text(sub, style: const TextStyle(fontSize: 12, color: GK.muted)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: GK.muted),
+              ],
+            ),
+          );
+
       return SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Padding(
                 padding: EdgeInsets.only(left: 4, bottom: 14),
-                child: Text('Buat baru', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                child: Text('Buat baru', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               ),
               Row(children: [
-                tile(Icons.receipt_long_rounded, 'Invoice', 'Jual ke customer', GK.redGradient, GK.brand, () {
+                tile(Icons.receipt_long_rounded, 'Invoice', 'Pesanan sablon baru', GK.redGradient, GK.brand, () {
                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BuatInvoiceScreen()));
                 }),
                 const SizedBox(width: 12),
-                tile(Icons.add_shopping_cart_rounded, 'PO', 'Beli ke supplier', GK.greenGradient, GK.success, () {
+                tile(Icons.local_shipping_rounded, 'PO supplier', 'Restock cup & tutup', GK.greenGradient, GK.success, () {
                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BuatPoScreen()));
                 }),
               ]),
               const SizedBox(height: 12),
               Row(children: [
-                tile(Icons.inventory_rounded, 'Terima barang', waiting.isEmpty ? 'Tidak ada PO' : waiting.first.code, GK.amberGradient,
-                    GK.amberMid, () {
-                  if (waiting.isEmpty) return toast(context, 'Belum ada PO yang menunggu barang');
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TerimaBarangScreen(po: waiting.first)));
+                tile(Icons.payments_rounded, 'Catat kas', 'Uang masuk / keluar', GK.inkGradient, GK.ink, () {
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashflowScreen()));
                 }),
                 const SizedBox(width: 12),
-                tile(Icons.storefront_rounded, 'Supplier', 'Tambah vendor', const LinearGradient(colors: [GK.ink, Color(0xFF55524D)]),
-                    GK.ink, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TambahSupplierScreen()))),
+                tile(Icons.request_quote_rounded, 'Catat bayar', 'DP atau pelunasan', GK.amberGradient, GK.amberMid, () {
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CashflowScreen(initialTab: 1)));
+                }),
               ]),
+              const SizedBox(height: 12),
+              rowAction(Icons.chat_outlined, 'Penawaran via WA', 'Kirim harga tanpa bikin invoice', () {
+                toast(context, 'Template penawaran WA siap dikirim ke customer');
+              }),
+              const SizedBox(height: 10),
+              rowAction(Icons.person_add_alt_1_outlined, 'Customer baru', null, () {
+                showCustomerBaruDialog(context);
+              }),
             ],
           ),
         ),
       );
     },
+  );
+}
+
+void showCustomerBaruDialog(BuildContext context) {
+  final businessCtrl = TextEditingController();
+  final nameCtrl = TextEditingController();
+  final cityCtrl = TextEditingController(text: 'Tangerang');
+  var term = 7;
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialog) => AlertDialog(
+        title: const Text('Customer baru'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(controller: businessCtrl, decoration: const InputDecoration(labelText: 'Nama usaha / brand')),
+            const SizedBox(height: 10),
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Nama PIC')),
+            const SizedBox(height: 10),
+            TextField(
+              controller: cityCtrl,
+              decoration: const InputDecoration(labelText: 'Kota / cabang', helperText: 'Saran kota: Tangerang, Serpong, Pamulang, BSD'),
+            ),
+            const SizedBox(height: 12),
+            ChipToggle<int>(
+              value: term,
+              onChanged: (v) => setDialog(() => term = v),
+              items: const [(0, 'Tunai'), (7, 'Tempo 7h'), (14, 'Tempo 14h')],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () {
+              if (businessCtrl.text.trim().isEmpty) return;
+              app.customers.insert(
+                0,
+                Customer(
+                  name: nameCtrl.text.trim().isEmpty ? 'Pemilik' : nameCtrl.text.trim(),
+                  business: businessCtrl.text.trim(),
+                  branch: cityCtrl.text.trim().isEmpty ? 'Tangerang' : cityCtrl.text.trim(),
+                  termDays: term,
+                  isNewLogo: true,
+                ),
+              );
+              app.touch();
+              Navigator.of(ctx).pop();
+              toast(context, '${businessCtrl.text.trim()} ditambahkan ke daftar customer');
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    ),
   );
 }

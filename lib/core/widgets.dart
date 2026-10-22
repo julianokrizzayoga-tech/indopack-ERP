@@ -115,10 +115,10 @@ class _SoftPageState extends State<SoftPage> {
             right: 0,
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(_t),
+                color: Colors.white.withValues(alpha: _t),
                 borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(32)),
                 boxShadow: [
-                  BoxShadow(color: const Color(0x332C2C2A).withOpacity(0.4 * _t), offset: const Offset(1.1, 1.1), blurRadius: 10),
+                  BoxShadow(color: const Color(0x332C2C2A).withValues(alpha: 0.4 * _t), offset: const Offset(1.1, 1.1), blurRadius: 10),
                 ],
               ),
               padding: EdgeInsets.fromLTRB(widget.leading == null ? 20 : 4, top + 14 - 6 * _t, 8, 14 - 6 * _t),
@@ -369,7 +369,7 @@ class _WavePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawPath(_wave(size, 0.5, 5), Paint()..color = color.withOpacity(0.35));
+    canvas.drawPath(_wave(size, 0.5, 5), Paint()..color = color.withValues(alpha: 0.35));
     canvas.drawPath(_wave(size, 0, 4), Paint()..color = color);
   }
 
@@ -393,7 +393,7 @@ class AccentStat extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(width: 3, decoration: BoxDecoration(color: color.withOpacity(0.55), borderRadius: BorderRadius.circular(4))),
+          Container(width: 3, decoration: BoxDecoration(color: color.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(4))),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -438,7 +438,7 @@ class MiniMeter extends StatelessWidget {
           height: 4,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(value: value.clamp(0.0, 1.0).toDouble(), backgroundColor: color.withOpacity(0.18), color: color),
+            child: LinearProgressIndicator(value: value.clamp(0.0, 1.0).toDouble(), backgroundColor: color.withValues(alpha: 0.18), color: color),
           ),
         ),
         const SizedBox(height: 6),
@@ -627,11 +627,12 @@ class Counter extends StatelessWidget {
     required this.onChanged,
     this.min = 0,
     this.max = 9999,
+    this.step = 1,
     this.danger = false,
   });
 
   final String label;
-  final int value, min, max;
+  final int value, min, max, step;
   final ValueChanged<int> onChanged;
   final bool danger;
 
@@ -651,15 +652,23 @@ class Counter extends StatelessWidget {
           ),
           child: Row(
             children: [
-              RoundIconBtn(icon: Icons.remove_rounded, tooltip: 'Kurangi $label', onTap: value > min ? () => onChanged(value - 1) : null),
+              RoundIconBtn(
+                icon: Icons.remove_rounded,
+                tooltip: 'Kurangi $label',
+                onTap: value > min ? () => onChanged((value - step).clamp(min, max).toInt()) : null,
+              ),
               Expanded(
                 child: Text(
-                  '$value',
+                  angka(value),
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: hot ? GK.brand : GK.ink),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: hot ? GK.brand : GK.ink),
                 ),
               ),
-              RoundIconBtn(icon: Icons.add_rounded, tooltip: 'Tambah $label', onTap: value < max ? () => onChanged(value + 1) : null),
+              RoundIconBtn(
+                icon: Icons.add_rounded,
+                tooltip: 'Tambah $label',
+                onTap: value < max ? () => onChanged((value + step).clamp(min, max).toInt()) : null,
+              ),
             ],
           ),
         ),
@@ -754,6 +763,55 @@ class StageTrack extends StatelessWidget {
           );
         }),
       ),
+    );
+  }
+}
+
+/// Jejak tahap Invoice: Konfirmasi → DP → Produksi → Kirim → Lunas.
+class InvoiceStageTrack extends StatelessWidget {
+  const InvoiceStageTrack({super.key, required this.doneSteps});
+  final int doneSteps;
+
+  static const _labels = ['Konfirmasi', 'DP', 'Produksi', 'Kirim', 'Lunas'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: List.generate(5, (i) {
+        final isDone = i < doneSteps;
+        final isNext = i == doneSteps;
+        return Expanded(
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Container(height: 3, color: i == 0 ? Colors.transparent : (i <= doneSteps ? GK.brand : GK.line))),
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isDone ? GK.brand : Colors.white,
+                      border: Border.all(color: isDone || isNext ? GK.brand : GK.line, width: 2.5),
+                    ),
+                    child: isDone ? const Icon(Icons.check_rounded, size: 12, color: Colors.white) : null,
+                  ),
+                  Expanded(child: Container(height: 3, color: i == 4 ? Colors.transparent : (i < doneSteps ? GK.brand : GK.line))),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _labels[i],
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isNext ? FontWeight.w800 : FontWeight.w600,
+                  color: isNext ? GK.brand : (isDone ? GK.ink : GK.muted),
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
     );
   }
 }
