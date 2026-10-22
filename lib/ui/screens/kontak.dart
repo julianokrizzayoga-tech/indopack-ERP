@@ -4,7 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
-import '../../core/helpers.dart' show TAHAP_PROSPEK;
+import '../../core/helpers.dart' show TAHAP_PROSPEK, galeriDesain;
 import '../../core/indopack_repository.dart';
 import '../app.dart';
 import '../format.dart';
@@ -132,9 +132,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   String _tab = 'Ringkas';
 
   @override
-  Widget build(BuildContext context) => LiveFuture<KebiasaanCustomer>(
-        load: () => gk.repo.kebiasaanCustomer(widget.id),
-        builder: (context, kb) {
+  Widget build(BuildContext context) => LiveFuture<(KebiasaanCustomer, List<SisaSablon>)>(
+        load: () async => (await gk.repo.kebiasaanCustomer(widget.id), await gk.repo.sisaSablonCustomer(widget.id)),
+        builder: (context, data) {
+          final (kb, sisa) = data;
           final c = gk.db.store.customers[widget.id];
           if (c == null) return const Segera('Customer tidak ditemukan');
           final inv = _invoicesCustomer(c.id);
@@ -143,6 +144,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           final piutang = _piutang(c.id);
           final jeda = _jedaRata(c.id), sejak = _hariSejak(c.id);
           final harga = gk.db.specialPrices.values.where((s) => s.customerId == c.id).toList();
+          final desain = galeriDesain(inv, [c], {for (final i in inv) i.id: gk.db.store.invoiceItems.values.where((x) => x.invoiceId == i.id).toList()});
           final dibuat = c.createdAt > 0 ? DateTime.fromMillisecondsSinceEpoch(c.createdAt) : null;
           return GkPage(
             title: _namaTampil(c),
@@ -186,6 +188,30 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                     if (kb.barang.isEmpty && jeda == null) const Text('Belum cukup riwayat pesanan.', style: tMuted),
                   ]),
                 ),
+                if (sisa.isNotEmpty) ...[
+                  const SectionHeader('Sisa sablon'),
+                  GkList(children: [
+                    for (final x in sisa)
+                      GkTile(
+                        leading: const IconBox(Icons.layers_rounded, soft: Soft.amber),
+                        title: x.namaBarang,
+                        sub: 'Dipakai otomatis di pesanan berikutnya',
+                        trailing: Text('${angka(x.qty)} pcs', style: tB),
+                      ),
+                  ]),
+                ],
+                if (desain.isNotEmpty) ...[
+                  const SectionHeader('Desain / logo'),
+                  GkList(children: [
+                    for (final dz in desain)
+                      GkTile(
+                        leading: const IconBox(Icons.image_outlined, soft: Soft.sky),
+                        title: dz.ringkasanBarang.isEmpty ? 'Logo' : dz.ringkasanBarang,
+                        subWidget: Row(children: [DocNumber(dz.nomorInvoice), Text(' · ${tglDari(normalTanggal(dz.tanggal))}', style: tSmall)]),
+                        onTap: () => bukaRute(context, 'order:${dz.invoiceId}'),
+                      ),
+                  ]),
+                ],
                 SectionHeader('Alamat kirim', action: 'Alamat', onAction: () => _tambahAlamat(context, c)),
                 GkList(children: [
                   for (final (i, a) in c.semuaAlamat().indexed)
@@ -598,7 +624,9 @@ class SupplierDetailScreen extends StatelessWidget {
   final String id;
 
   @override
-  Widget build(BuildContext context) => Live(builder: (context) {
+  Widget build(BuildContext context) => LiveFuture<VendorSummary?>(
+      load: () async => gk.db.store.suppliers[id] == null ? null : gk.repo.getVendorSummary(gk.db.store.suppliers[id]!),
+      builder: (context, ringkas) {
         final s = gk.db.store.suppliers[id];
         if (s == null) return const Segera('Supplier tidak ditemukan');
         final setahun = isoTgl(DateTime.now().subtract(const Duration(days: 365)));
@@ -646,6 +674,22 @@ class SupplierDetailScreen extends StatelessWidget {
                 if ((s.catatan ?? '').isNotEmpty) KV('Catatan', s.catatan!),
               ]),
             ),
+            if ((ringkas?.hargaTerakhir ?? const []).isNotEmpty) ...[
+              const SectionHeader('Barang & harga terakhir'),
+              GkList(children: [
+                for (final h in ringkas!.hargaTerakhir)
+                  GkTile(
+                    title: h.namaBarang,
+                    subWidget: Row(children: [CodeTag(h.kodeBarang), Text(' · ${tglDari(normalTanggal(h.tanggal))}', style: tSmall)]),
+                    trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Text(rp(h.hargaTerakhir), style: tB),
+                      if (h.hargaSebelumnya != null && h.hargaSebelumnya != h.hargaTerakhir)
+                        Text('${h.hargaTerakhir > h.hargaSebelumnya! ? '▲' : '▼'} dari ${rp(h.hargaSebelumnya!)}',
+                            style: TextStyle(fontSize: 11, color: h.hargaTerakhir > h.hargaSebelumnya! ? GK.redDeep : GK.ok)),
+                    ]),
+                  ),
+              ]),
+            ],
             if (po.isNotEmpty) ...[
               const SectionHeader('Purchase order'),
               GkList(children: [
@@ -660,7 +704,8 @@ class SupplierDetailScreen extends StatelessWidget {
             ],
           ],
         );
-      });
+      },
+    );
 }
 
 class SupplierFormScreen extends StatefulWidget {

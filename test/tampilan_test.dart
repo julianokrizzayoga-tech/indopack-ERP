@@ -24,6 +24,9 @@ import 'package:gudangku/ui/screens/kontak.dart';
 import 'package:gudangku/ui/screens/laporan.dart';
 import 'package:gudangku/ui/screens/uang.dart';
 import 'package:gudangku/ui/screens/lainnya.dart';
+import 'package:gudangku/core/payment_methods.dart';
+import 'package:gudangku/ui/shell.dart';
+import 'package:gudangku/ui/screens/order_sheets.dart';
 import 'package:gudangku/ui/screens/login.dart';
 import 'package:gudangku/ui/screens/ekspor.dart';
 import 'package:gudangku/ui/screens/backup.dart';
@@ -49,25 +52,56 @@ Future<void> _icons() async {
   if (f.existsSync()) await _font('MaterialIcons', [f.path]);
 }
 
-Future<void> render(WidgetTester t, String nama, Widget w, {double h = 844}) async {
+/// Render layar ke `build/tampilan/<nama>.png` dan simpan semua teksnya ke `<nama>.txt` (untuk dibandingkan dengan artboard).
+/// [buka] dipanggil setelah frame pertama untuk membuka sheet/dialog di atas layar.
+Future<void> render(WidgetTester t, String nama, Widget w, {double h = 844, Future<void> Function(BuildContext)? buka}) async {
   t.view.physicalSize = Size(390 * 2, h * 2);
   t.view.devicePixelRatio = 2;
   final key = GlobalKey();
-  await t.pumpWidget(MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: gkTheme(),
-    home: RepaintBoundary(key: key, child: w),
+  await t.pumpWidget(RepaintBoundary(
+    key: key,
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: gkTheme(),
+      home: buka == null ? w : _Pembuka(w, buka),
+    ),
   ));
   await t.pump(const Duration(milliseconds: 600));
   await t.runAsync(() async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
   });
   await t.pump(const Duration(milliseconds: 600));
+  await t.pump(const Duration(milliseconds: 600));
   final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   final img = await t.runAsync(() => boundary.toImage(pixelRatio: 2));
   final png = await t.runAsync(() => img!.toByteData(format: ui.ImageByteFormat.png));
   Directory('build/tampilan').createSync(recursive: true);
   File('build/tampilan/$nama.png').writeAsBytesSync(png!.buffer.asUint8List());
+  final teks = <String>{
+    for (final e in t.allElements)
+      if (e.widget is RichText) (e.widget as RichText).text.toPlainText().trim(),
+  }..removeWhere((x) => x.isEmpty);
+  File('build/tampilan/$nama.txt').writeAsStringSync(teks.join('\n'));
+}
+
+class _Pembuka extends StatefulWidget {
+  const _Pembuka(this.w, this.buka);
+  final Widget w;
+  final Future<void> Function(BuildContext) buka;
+
+  @override
+  State<_Pembuka> createState() => _PembukaState();
+}
+
+class _PembukaState extends State<_Pembuka> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.buka(context));
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.w;
 }
 
 void main() {
@@ -87,6 +121,10 @@ void main() {
     daftarRute();
     await gk.initUntukTes(dir.path);
     await isiContohData(gk.repo);
+    await gk.rekening.save(const [
+      PaymentMethod(id: 'PM-BCA', nama: 'BCA Utama', jenis: 'BANK', nomorRekening: '0450940534', atasNama: 'Indopack Lestari', utama: true),
+      PaymentMethod(id: 'PM-KAS', nama: 'Kas Tunai', jenis: 'TUNAI'),
+    ]);
     await gk.repo.keluarkanStokTerkirim();
     await gk.repo.postingJurnal();
   });
@@ -148,6 +186,33 @@ void main() {
   testWidgets('notif tema', (t) async => render(t, 'notif_tema', const NotifTemaScreen(), h: 1250));
   testWidgets('onboarding', (t) async => render(t, 'onboarding', const OnboardingScreen(), h: 844));
   testWidgets('error screen', (t) async => render(t, 'error_screen', const ErrorScreen(), h: 844));
+  group('sheet & layar tambahan', () {
+    late InvoiceWithDetails d;
+    setUp(() async => d = (await gk.repo.getInvoiceWithDetails('I-10'))!);
+    ProductionTaskEntity tugas() => gk.db.store.productionTasks.values.first;
+    final layar = const LainnyaScreen();
+    testWidgets('catat bayar', (t) async => render(t, 'catat_bayar', layar, h: 1100, buka: (c) => catatBayarSheet(c, d)));
+    testWidgets('kirim wa', (t) async => render(t, 'kirim_wa', layar, h: 1100, buka: (c) => kirimWaSheet(c, d)));
+    testWidgets('retur', (t) async => render(t, 'retur', layar, h: 1100, buka: (c) => returSheet(c, d)));
+    testWidgets('batal', (t) async => render(t, 'batal', layar, buka: (c) => batalDialog(c, d)));
+    testWidgets('surat jalan sheet', (t) async => render(t, 'surat_jalan_sheet', layar, h: 1000, buka: (c) => suratJalanSheet(c, d)));
+    testWidgets('selesai tugas', (t) async => render(t, 'selesai_tugas', layar, h: 1100, buka: (c) => selesaiSheet(c, tugas())));
+    testWidgets('alasan telat', (t) async => render(t, 'alasan_telat', layar, buka: (c) => alasanTelatSheet(c, tugas())));
+    testWidgets('urgent', (t) async => render(t, 'urgent', layar, buka: (c) => urgentDialog(c, tugas())));
+    testWidgets('atur jam', (t) async => render(t, 'atur_jam', layar, buka: (c) => aturJamSheet(c, LocalDate.now())));
+    testWidgets('tugas manual', (t) async => render(t, 'tugas_manual', layar, h: 1000, buka: tugasManualSheet));
+    testWidgets('catat kas', (t) async => render(t, 'catat_kas', layar, h: 1000, buka: catatKasSheet));
+    testWidgets('transfer', (t) async => render(t, 'transfer', layar, h: 1000, buka: transferSheet));
+    testWidgets('bayar hutang', (t) async => render(t, 'bayar_hutang', layar, h: 1000, buka: (c) => bayarHutangSheet(c, gk.db.store.hutangPiutangs['HTG-1']!)));
+    testWidgets('faktur', (t) async => render(t, 'faktur', layar, h: 1000, buka: (c) => fakturSheet(c, gk.db.store.purchaseOrders['PO-1']!)));
+    testWidgets('quick add', (t) async => render(t, 'quick_add', layar, buka: (c) async => showQuickAdd(c)));
+    testWidgets('restock', (t) async => render(t, 'restock', const RestockScreen(), h: 1300));
+    testWidgets('po detail', (t) async => render(t, 'po_detail', const PODetailScreen('PO-1'), h: 1300));
+    testWidgets('terima barang', (t) async => render(t, 'terima_barang', const TerimaBarangScreen(), h: 1400));
+    testWidgets('stok opname', (t) async => render(t, 'stok_opname', const StokOpnameScreen(), h: 1300));
+    testWidgets('master list', (t) async => render(t, 'master_list', const MasterListScreen(), h: 1300));
+    testWidgets('sisa sablon', (t) async => render(t, 'sisa_sablon', const SisaSablonScreen()));
+  });
   testWidgets('kunci periode', (t) async => render(t, 'kunci_periode', const KunciPeriodeScreen()));
 }
 
