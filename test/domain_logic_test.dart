@@ -140,15 +140,13 @@ void main() {
     });
 
     test('feeMarketingPersen mengikuti tabel bertingkat owner', () {
-      expect(Formatters.feeMarketingPersen(500000.0), 5.0);
-      expect(Formatters.feeMarketingPersen(1000000.0), 5.0);
-      expect(Formatters.feeMarketingPersen(1000001.0), 4.0);
-      expect(Formatters.feeMarketingPersen(3000000.0), 4.0);
-      expect(Formatters.feeMarketingPersen(4500000.0), 3.0);
-      expect(Formatters.feeMarketingPersen(6000000.0), 3.0);
-      expect(Formatters.feeMarketingPersen(7500000.0), 2.0);
-      expect(Formatters.feeMarketingPersen(9000000.0), 2.0);
-      expect(Formatters.feeMarketingPersen(12000000.0), 1.0);
+      // Batas tingkat sesuai tabel owner (Formatters.kt); tabel lama di tes ini salah.
+      expect(Formatters.feeMarketingPersen(2499999.0), 6.0);
+      expect(Formatters.feeMarketingPersen(2500000.0), 5.0);
+      expect(Formatters.feeMarketingPersen(5000000.0), 5.0);
+      expect(Formatters.feeMarketingPersen(10000000.0), 4.0);
+      expect(Formatters.feeMarketingPersen(25000000.0), 3.0);
+      expect(Formatters.feeMarketingPersen(25000001.0), 2.0);
     });
 
     test('formatRupiah formats positive, zero, and negative numbers', () {

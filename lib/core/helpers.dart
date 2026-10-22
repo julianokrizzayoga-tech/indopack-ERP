@@ -97,12 +97,13 @@ class Formatters {
     return (hargaJual - modal) / hargaJual * 100.0;
   }
 
-  static double feeMarketingPersen(double totalJual) {
-    if (totalJual <= 1000000.0) return 5.0;
-    if (totalJual <= 3000000.0) return 4.0;
-    if (totalJual <= 6000000.0) return 3.0;
-    if (totalJual <= 9000000.0) return 2.0;
-    return 1.0;
+  /// Tabel owner (sama dengan Formatters.kt): <2,5jt 6%, 2,5-5jt 5%, 5-10jt 4%, 10-25jt 3%, >25jt 2%.
+  static double feeMarketingPersen(double hargaJual) {
+    if (hargaJual < 2500000.0) return 6.0;
+    if (hargaJual <= 5000000.0) return 5.0;
+    if (hargaJual <= 10000000.0) return 4.0;
+    if (hargaJual <= 25000000.0) return 3.0;
+    return 2.0;
   }
 }
 
