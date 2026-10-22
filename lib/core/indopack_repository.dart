@@ -3674,7 +3674,7 @@ class IndopackRepository {
         .where((i) =>
             i.statusApproval == 'Disetujui' &&
             i.statusPesanan.toLowerCase() != 'batal' &&
-            (i.dueDate ?? 0x7fffffffffffffff) < now &&
+            (i.dueDate ?? 0x1fffffffffffff) < now &&
             i.remainingAmount > 0.5)
         .map((i) => i.remainingAmount)
         .toList();
@@ -4298,7 +4298,7 @@ class IndopackRepository {
         deadlineTanggal: deadline ?? '',
         urgency: urgency,
         logoBaru: logoBaru,
-        createdAt: 0x7fffffffffffffff,
+        createdAt: 0x1fffffffffffff,
       ));
     }
     final sebelum = susunJadwal(ada, profil, start);

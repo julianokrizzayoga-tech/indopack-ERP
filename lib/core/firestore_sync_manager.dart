@@ -530,7 +530,7 @@ class FirestoreSyncManager {
           try {
             final prefs = await SharedPreferences.getInstance();
             final localResetTime = prefs.getInt('last_local_reset_timestamp') ?? 0;
-            final firstSyncTime = prefs.getInt('first_sync_timestamp') ?? 0x7fffffffffffffff;
+            final firstSyncTime = prefs.getInt('first_sync_timestamp') ?? 0x1fffffffffffff;
             if (remoteResetTime > math.max(localResetTime, firstSyncTime)) {
               store.purgeOperationalTables();
               await prefs.setInt('last_local_reset_timestamp', remoteResetTime);
