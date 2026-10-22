@@ -862,7 +862,7 @@ Future<void> urgentDialog(BuildContext context, ProductionTaskEntity t) async {
     ),
   );
   if (ok == true && context.mounted) {
-    await gk.act(context, (r) => r.saveProductionTask(t.copyWith(urgency: 'Urgent')), done: '${t.nomorTask} jadi urgent');
+    await gk.act(context, (r) => r.updateProductionTaskUrgency(t.id, 'Urgent'), done: '${t.nomorTask} jadi urgent');
   }
 }
 

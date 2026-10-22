@@ -82,6 +82,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
           subtitle: 'Buku Kas · ${bulanPanjang[now.month - 1]} ${now.year}',
           back: true,
           actions: [
+            GkIconButton(icon: Icons.account_balance_wallet_outlined, label: 'Saldo Awal', onTap: () => _saldoAwalDialog(context)),
             GkIconButton(icon: Icons.sync_alt_rounded, label: 'Pindah antar rekening', onTap: () => transferSheet(context)),
             GkIconButton(icon: Icons.swap_horiz_rounded, label: 'Hutang Piutang', onTap: () => bukaRute(context, 'hutang_piutang')),
           ],
@@ -196,6 +197,34 @@ class _CashflowScreenState extends State<CashflowScreen> {
     final v = l.fold(0.0, (a, t) => a + (t.tipe == 'MASUK' ? t.nominal : -t.nominal));
     return '${v >= 0 ? '+' : '−'} ${rpRingkas(v.abs())}';
   }
+
+  static Future<void> _saldoAwalDialog(BuildContext context) async {
+    final cur = gk.repo.getInitialBalance();
+    final ctrl = TextEditingController(text: cur != null ? '${cur.jumlah.toInt()}' : '0');
+    final tglCtrl = TextEditingController(text: cur?.tanggal ?? Formatters.getCurrentDateStr());
+    await showGkSheet<void>(
+      context,
+      title: 'Setel Saldo Awal',
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GkField(label: 'Nominal saldo awal', controller: ctrl, prefix: 'Rp ', keyboard: TextInputType.number, white: true, autofocus: true),
+          gap10,
+          GkField(label: 'Tanggal berlaku', controller: tglCtrl, white: true),
+          const SizedBox(height: 16),
+          GkButton('Simpan Saldo Awal', wide: true, onTap: () async {
+            final nom = parseAngka(ctrl.text);
+            await gk.act(
+              context,
+              (r) => r.setInitialBalance(nom.toDouble(), tglCtrl.text.trim()),
+              done: 'Saldo awal kas diperbarui',
+            );
+            if (ctx.mounted) Navigator.pop(ctx);
+          }),
+        ],
+      ),
+    );
+  }
 }
 
 class _Dua extends StatelessWidget {
@@ -283,6 +312,14 @@ Future<void> catatKasSheet(BuildContext context) {
           final kategori = kat == 'Lainnya' && katLain.text.trim().isNotEmpty ? katLain.text.trim() : kat;
           final now = DateTime.now().millisecondsSinceEpoch;
           final ok = await gk.act(context, (r) async {
+            if (!masuk) {
+              await r.recordExpense(
+                tanggal: tanggal,
+                kategori: kategori,
+                jumlah: n.toDouble(),
+                keterangan: ket.text.trim().isEmpty ? kategori : ket.text.trim(),
+              );
+            }
             await r.recordManualCashflow(CashflowTransactionEntity(
               id: 'CSH-$now',
               tanggal: tanggal,

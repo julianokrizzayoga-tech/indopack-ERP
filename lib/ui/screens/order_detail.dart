@@ -483,18 +483,108 @@ class _Menu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tahapInvoice(x.d.invoice);
+    final inv = x.d.invoice;
     return PopupMenuButton<String>(
       tooltip: 'Menu lainnya',
       icon: const Icon(Icons.more_vert_rounded),
-      onSelected: (v) {
+      onSelected: (v) async {
         if (v == 'batal') batalDialog(context, x.d);
         if (v == 'wa') kirimWaSheet(context, x.d);
+        if (v == 'deadline') _ubahDeadline(context, inv);
+        if (v == 'retur') _returSheet(context, x);
+        if (v == 'hapus_selesai') {
+          final ok = await confirmDialog(
+            context,
+            title: 'Hapus invoice selesai?',
+            message: 'Invoice ${inv.nomorInvoice} akan dihapus permanen dari arsip.',
+            yes: 'Hapus',
+            danger: true,
+          );
+          if (ok && context.mounted) {
+            await gk.act(context, (r) => r.deleteCompletedInvoice(inv.id), done: 'Invoice dihapus');
+            if (context.mounted) Navigator.pop(context);
+          }
+        }
       },
       itemBuilder: (_) => [
         if (!gk.isOperator) const PopupMenuItem(value: 'wa', child: Text('Kirim via WhatsApp')),
+        if (!gk.isOperator && t != Tahap.batal && t != Tahap.draft)
+          const PopupMenuItem(value: 'deadline', child: Text('Ubah deadline')),
+        if (!gk.isOperator && (t == Tahap.dikirim || t == Tahap.lunas))
+          const PopupMenuItem(value: 'retur', child: Text('Retur barang')),
         if (!gk.isOperator && t != Tahap.batal && t != Tahap.draft && t != Tahap.lunas)
           const PopupMenuItem(value: 'batal', child: Text('Batalkan pesanan', style: TextStyle(color: GK.redDeep))),
+        if (!gk.isOperator && (t == Tahap.lunas || t == Tahap.batal))
+          const PopupMenuItem(value: 'hapus_selesai', child: Text('Hapus dari arsip', style: TextStyle(color: GK.redDeep))),
       ],
+    );
+  }
+
+  static Future<void> _ubahDeadline(BuildContext context, InvoiceEntity inv) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: inv.dueDate != null ? DateTime.fromMillisecondsSinceEpoch(inv.dueDate!) : now,
+      firstDate: now.subtract(const Duration(days: 30)),
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (picked != null && context.mounted) {
+      final dateStr = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+      await gk.act(context, (r) => r.updateInvoiceDeadline(inv.id, dateStr), done: 'Deadline diperbarui');
+    }
+  }
+
+  static Future<void> _returSheet(BuildContext context, _Detail x) async {
+    if (x.d.items.isEmpty) {
+      toast(context, 'Tidak ada item dalam pesanan ini.');
+      return;
+    }
+    var item = x.d.items.first;
+    final qtyCtrl = TextEditingController(text: '${item.qty}');
+    final alasanCtrl = TextEditingController(text: 'Barang cacat/rusak');
+    await showGkSheet<void>(
+      context,
+      title: 'Retur barang customer',
+      trailing: DocNumber(x.d.invoice.nomorInvoice),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<InvoiceItemEntity>(
+              initialValue: item,
+              decoration: const InputDecoration(labelText: 'Pilih item'),
+              items: [
+                for (final it in x.d.items)
+                  DropdownMenuItem(value: it, child: Text('${it.namaBarang} (${it.qty} pcs)')),
+              ],
+              onChanged: (v) {
+                if (v != null) set(() => item = v);
+              },
+            ),
+            gap10,
+            GkField(label: 'Jumlah retur (PCS)', controller: qtyCtrl, keyboard: TextInputType.number, white: true),
+            gap10,
+            GkField(label: 'Alasan retur', controller: alasanCtrl, white: true),
+            const SizedBox(height: 16),
+            GkButton('Simpan retur', wide: true, onTap: () async {
+              final q = int.tryParse(qtyCtrl.text.trim()) ?? 0;
+              if (q <= 0) return toast(ctx, 'Isi jumlah retur yang valid.');
+              await gk.act(
+                context,
+                (r) => r.recordReturBarang(
+                  kodeBarang: item.kodeBarang,
+                  qty: q,
+                  isCustomerRetur: true,
+                  alasan: alasanCtrl.text.trim(),
+                  referensiDoc: x.d.invoice.nomorInvoice,
+                ),
+                done: 'Retur barang berhasil dicatat',
+              );
+              if (ctx.mounted) Navigator.pop(ctx);
+            }),
+          ],
+        ),
+      ),
     );
   }
 }

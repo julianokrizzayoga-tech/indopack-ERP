@@ -1,4 +1,4 @@
-﻿import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/main.dart';
 
 void main() {
@@ -999,6 +999,315 @@ void main() {
       expect(repository.getProductionTaskById(task2.id)!.qtyTarget, 950);
       expect(repository.getProductByKode('CUP-LBR')!.stockQty, 5000);
       expect(await repository.sisaSablonCustomer('CUST-LBR'), isEmpty);
+    });
+  });
+
+  // =========================================================================
+  // 6. PROMPT AGY STEP 1: MISSING REPOSITORY FUNCTIONS
+  // =========================================================================
+  group('6. Missing Repository Functions (Step 1)', () {
+    test('recordReturBarang increases stock for customer and decreases stock for supplier', () async {
+      await repository.saveProduct(
+        const ProductEntity(
+          kodeBarang: 'RET-01',
+          namaBarang: 'Cup Retur Test',
+          material: 'PP',
+          ukuran: '12oz',
+          model: 'Oval',
+          bottomType: 'Oval',
+          warna: 'Bening',
+          kategori: 'BODY',
+          harga: 400.0,
+          hargaBeli: 250.0,
+          hargaJual: 400.0,
+          stockQty: 100,
+        ),
+        isNew: true,
+      );
+
+      // 1. Retur Customer: stok bertambah
+      await repository.recordReturBarang(
+        kodeBarang: 'RET-01',
+        qty: 20,
+        isCustomerRetur: true,
+        alasan: 'Salah sablon logo',
+        referensiDoc: 'INV-RET-CUST',
+      );
+      expect(repository.getProductByKode('RET-01')!.stockQty, 120);
+      expect(
+        db.stockMovements.any((m) => m.tipe == 'RETUR_MASUK' && m.qty == 20 && m.kodeBarang == 'RET-01'),
+        isTrue,
+      );
+
+      // 2. Retur Supplier: stok berkurang
+      await repository.recordReturBarang(
+        kodeBarang: 'RET-01',
+        qty: 50,
+        isCustomerRetur: false,
+        alasan: 'Barang reject dari pabrik',
+        referensiDoc: 'PO-RET-SUPP',
+      );
+      expect(repository.getProductByKode('RET-01')!.stockQty, 70);
+      expect(
+        db.stockMovements.any((m) => m.tipe == 'RETUR_KELUAR' && m.qty == 50 && m.kodeBarang == 'RET-01'),
+        isTrue,
+      );
+
+      // 3. Retur Supplier gagal jika stok tidak cukup
+      expect(
+        () => repository.recordReturBarang(
+          kodeBarang: 'RET-01',
+          qty: 200,
+          isCustomerRetur: false,
+          alasan: 'Kelebihan retur',
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('recordExpense saves expense and retrieves from getAllExpenses', () async {
+      await repository.recordExpense(
+        tanggal: '2026-10-22',
+        kategori: 'Operasional',
+        jumlah: 150000.0,
+        keterangan: 'Beli bensin operasional',
+      );
+
+      final expenses = repository.getAllExpenses();
+      expect(expenses.isNotEmpty, isTrue);
+      expect(expenses.any((e) => e.kategori == 'Operasional' && e.jumlah == 150000.0), isTrue);
+    });
+
+    test('updateOrderStatus updates invoice status', () async {
+      await repository.saveProduct(
+        const ProductEntity(
+          kodeBarang: 'B-ST',
+          namaBarang: 'Barang Status',
+          material: 'PP',
+          ukuran: '16oz',
+          model: 'C',
+          bottomType: 'Datar',
+          warna: 'Bening',
+          kategori: 'BODY',
+          harga: 500.0,
+          hargaBeli: 300.0,
+          hargaJual: 500.0,
+          stockQty: 2000,
+        ),
+        isNew: true,
+      );
+      await repository.saveCustomer(const CustomerEntity(id: 'CUST-ST', namaCustomer: 'Customer Status'));
+      await repository.createInvoiceAtomic(
+        const InvoiceEntity(
+          id: 'INV-ST-1',
+          nomorInvoice: '0001/INV/26',
+          tanggal: '2026-10-22',
+          customerId: 'CUST-ST',
+          subtotal: 500000.0,
+          totalAkhir: 500000.0,
+          downPayment: 0.0,
+          remainingAmount: 500000.0,
+          statusPesanan: 'Draft',
+        ),
+        const [
+          InvoiceItemEntity(
+            id: 'IT-ST-1',
+            invoiceId: 'INV-ST-1',
+            no: 1,
+            kodeBarang: 'B-ST',
+            namaBarang: 'Barang Status',
+            qty: 1000,
+            hargaSatuan: 500.0,
+            subtotal: 500000.0,
+          ),
+        ],
+      );
+
+      await repository.updateOrderStatus('INV-ST-1', 'Diproses');
+      final inv = repository.getInvoiceById('INV-ST-1');
+      expect(inv!.statusPesanan, 'Diproses');
+    });
+
+    test('updateSuratJalanStatus updates catatan and logs activity', () async {
+      db.store.suratJalans['SJ-TEST-1'] = const SuratJalanEntity(
+        id: 'SJ-TEST-1',
+        nomorSuratJalan: '001/SJ/26',
+        invoiceId: 'INV-SJ-1',
+        tanggal: '2026-10-22',
+        catatan: 'Dalam Perjalanan',
+      );
+
+      await repository.updateSuratJalanStatus('SJ-TEST-1', 'DITERIMA');
+      expect(db.store.suratJalans['SJ-TEST-1']!.catatan, 'DITERIMA');
+      expect(db.activityLogs.any((a) => a.tipe == 'DELIVERY' && a.referensiId == 'SJ-TEST-1'), isTrue);
+    });
+
+    test('updateInvoiceDeadline updates deadline and dueDate', () async {
+      await repository.saveProduct(
+        const ProductEntity(
+          kodeBarang: 'B-DL',
+          namaBarang: 'Barang DL',
+          material: 'PP',
+          ukuran: '16oz',
+          model: 'C',
+          bottomType: 'Datar',
+          warna: 'Bening',
+          kategori: 'BODY',
+          harga: 500.0,
+          hargaBeli: 300.0,
+          hargaJual: 500.0,
+          stockQty: 2000,
+        ),
+        isNew: true,
+      );
+      await repository.saveCustomer(const CustomerEntity(id: 'CUST-DL', namaCustomer: 'Customer DL'));
+      await repository.createInvoiceAtomic(
+        const InvoiceEntity(
+          id: 'INV-DL-1',
+          nomorInvoice: '0002/INV/26',
+          tanggal: '2026-10-22',
+          customerId: 'CUST-DL',
+          subtotal: 500000.0,
+          totalAkhir: 500000.0,
+          downPayment: 0.0,
+          remainingAmount: 500000.0,
+        ),
+        const [
+          InvoiceItemEntity(
+            id: 'IT-DL-1',
+            invoiceId: 'INV-DL-1',
+            no: 1,
+            kodeBarang: 'B-DL',
+            namaBarang: 'Barang DL',
+            qty: 1000,
+            hargaSatuan: 500.0,
+            subtotal: 500000.0,
+          ),
+        ],
+      );
+
+      await repository.updateInvoiceDeadline('INV-DL-1', '2026-11-05');
+      final inv = repository.getInvoiceById('INV-DL-1');
+      expect(inv!.deadlineTanggal, '2026-11-05');
+      expect(inv.dueDate, isNotNull);
+    });
+
+    test('reorderProductionTasks updates orderIndex sequence', () async {
+      final t1 = const ProductionTaskEntity(
+        id: 'TASK-ORD-1',
+        nomorTask: 'TSK-01',
+        kodeBarang: 'B1',
+        namaBarang: 'B1',
+        qtyTarget: 1000,
+        deadlineTanggal: '2026-10-25',
+        orderIndex: 5,
+      );
+      final t2 = const ProductionTaskEntity(
+        id: 'TASK-ORD-2',
+        nomorTask: 'TSK-02',
+        kodeBarang: 'B2',
+        namaBarang: 'B2',
+        qtyTarget: 1000,
+        deadlineTanggal: '2026-10-26',
+        orderIndex: 8,
+      );
+      await repository.saveProductionTask(t1);
+      await repository.saveProductionTask(t2);
+
+      await repository.reorderProductionTasks([t2, t1]);
+      expect(repository.getProductionTaskById('TASK-ORD-2')!.orderIndex, 1);
+      expect(repository.getProductionTaskById('TASK-ORD-1')!.orderIndex, 2);
+    });
+
+    test('updateProductionTaskUrgency changes urgency and logs activity', () async {
+      final t = const ProductionTaskEntity(
+        id: 'TASK-URG-1',
+        nomorTask: 'TSK-URG',
+        kodeBarang: 'B1',
+        namaBarang: 'B1',
+        qtyTarget: 1000,
+        deadlineTanggal: '2026-10-25',
+        urgency: 'Sedang',
+      );
+      await repository.saveProductionTask(t);
+
+      await repository.updateProductionTaskUrgency('TASK-URG-1', 'Urgent');
+      expect(repository.getProductionTaskById('TASK-URG-1')!.urgency, 'Urgent');
+      expect(db.activityLogs.any((a) => a.tipe == 'PRODUCTION' && a.referensiId == 'TASK-URG-1'), isTrue);
+    });
+
+    test('deleteCompletedInvoice purges invoice, items, payments, and transactions', () async {
+      await repository.saveCustomer(const CustomerEntity(id: 'CUST-DEL', namaCustomer: 'Customer Delete'));
+      await repository.createInvoiceAtomic(
+        const InvoiceEntity(
+          id: 'INV-DEL-1',
+          nomorInvoice: '0003/INV/26',
+          tanggal: '2026-10-22',
+          customerId: 'CUST-DEL',
+          subtotal: 200000.0,
+          totalAkhir: 200000.0,
+          downPayment: 100000.0,
+          remainingAmount: 100000.0,
+        ),
+        const [
+          InvoiceItemEntity(
+            id: 'IT-DEL-1',
+            invoiceId: 'INV-DEL-1',
+            no: 1,
+            kodeBarang: 'B1',
+            namaBarang: 'B1',
+            qty: 500,
+            hargaSatuan: 400.0,
+            subtotal: 200000.0,
+          ),
+        ],
+      );
+      await repository.recordInvoicePaymentWithProof(
+        invoiceId: 'INV-DEL-1',
+        jumlah: 100000.0,
+        tanggal: '2026-10-22',
+        metode: 'Kas Tunai',
+      );
+
+      expect(repository.getInvoiceById('INV-DEL-1'), isNotNull);
+      expect(db.store.invoiceItems.values.any((i) => i.invoiceId == 'INV-DEL-1'), isTrue);
+      expect(db.store.payments.values.any((p) => p.invoiceId == 'INV-DEL-1'), isTrue);
+
+      await repository.deleteCompletedInvoice('INV-DEL-1');
+      expect(repository.getInvoiceById('INV-DEL-1'), isNull);
+      expect(db.store.invoiceItems.values.any((i) => i.invoiceId == 'INV-DEL-1'), isFalse);
+      expect(db.store.payments.values.any((p) => p.invoiceId == 'INV-DEL-1'), isFalse);
+    });
+
+    test('ensureDefaultCategories seeds categories only once', () async {
+      db.masterLookups.clear();
+      await repository.ensureDefaultCategories();
+      final cat1 = db.masterLookups.where((l) => l.kategori == 'KATEGORI').toList();
+      expect(cat1.length, 2);
+      expect(cat1.map((c) => c.nama).toSet(), {'Body Wadah', 'Tutup Lid'});
+
+      // Calling again should not duplicate
+      await repository.ensureDefaultCategories();
+      final cat2 = db.masterLookups.where((l) => l.kategori == 'KATEGORI').toList();
+      expect(cat2.length, 2);
+    });
+
+    test('setInitialBalance sets balance and saves to store', () async {
+      await repository.setInitialBalance(50000000.0, '2026-10-01');
+      final init = repository.getInitialBalance();
+      expect(init, isNotNull);
+      expect(init!.jumlah, 50000000.0);
+      expect(init.tanggal, '2026-10-01');
+      expect(db.activityLogs.any((a) => a.tipe == 'CASHFLOW' && a.referensiId == 'initial_balance'), isTrue);
+    });
+
+    test('Cashflow category management save and delete', () async {
+      final cat = CashflowCategoryEntity(id: 'CAT-TEST-1', nama: 'Listrik & Air', tipe: 'KELUAR');
+      await repository.saveCashflowCategory(cat);
+      expect(repository.getAllCashflowCategories().any((c) => c.id == 'CAT-TEST-1'), isTrue);
+
+      await repository.deleteCashflowCategory('CAT-TEST-1');
+      expect(repository.getAllCashflowCategories().any((c) => c.id == 'CAT-TEST-1'), isFalse);
     });
   });
 }

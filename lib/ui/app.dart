@@ -65,6 +65,7 @@ class Gk extends ChangeNotifier {
     db = AppDatabase();
     local = await LocalDb.open(db);
     repo = IndopackRepository(db);
+    await repo.ensureDefaultCategories();
     rekening = PaymentMethodStore(local.box)..onChanged = notifyListeners;
     setelan = PengaturanLokal(local.box);
     local.onChanged = () {
@@ -87,6 +88,7 @@ class Gk extends ChangeNotifier {
     db = AppDatabase();
     local = await LocalDb.open(db, path: path);
     repo = IndopackRepository(db);
+    await repo.ensureDefaultCategories();
     rekening = PaymentMethodStore(local.box);
     setelan = PengaturanLokal(local.box);
     ready = true;

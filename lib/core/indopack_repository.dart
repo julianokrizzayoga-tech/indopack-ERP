@@ -702,6 +702,9 @@ class AppDatabase {
   late final specialPrices = TrackedMap<CustomerSpecialPriceEntity>('specialPrices', log);
   late final taskInvoiceRefs = TrackedList<ProductionTaskInvoiceCrossRef>('taskInvoiceRefs', log);
   late final masterLookups = TrackedList<MasterLookupEntity>('masterLookups', log);
+  late final initialBalances = TrackedMap<InitialBalanceEntity>('initialBalances', log);
+  late final expenses = TrackedMap<ExpenseEntity>('expenses', log);
+  late final cashflowCategories = TrackedMap<CashflowCategoryEntity>('cashflowCategories', log);
 
   /// Lanjut dari id terbesar yang sudah ada, supaya id tidak terulang setelah app dibuka ulang.
   int nextMovementId() =>
@@ -5604,5 +5607,205 @@ class IndopackRepository {
         );
       }
     }
+  }
+
+  // ----------------------------------------------------
+  // FUNGSI KOMPATIBILITAS TAMBAHAN
+  // ----------------------------------------------------
+
+  Future<void> recordReturBarang({
+    required String kodeBarang,
+    required int qty,
+    required bool isCustomerRetur,
+    required String alasan,
+    String referensiDoc = '',
+  }) async {
+    final prod = db.store.products[kodeBarang];
+    if (prod == null) {
+      throw ArgumentError('Barang dengan kode $kodeBarang tidak ditemukan!');
+    }
+    final newStock = isCustomerRetur ? prod.stockQty + qty : prod.stockQty - qty;
+    if (newStock < 0) {
+      throw ArgumentError('Stok tidak mencukupi untuk retur ke supplier!');
+    }
+    db.store.products[kodeBarang] = prod.copyWith(stockQty: newStock);
+
+    final tipeStr = isCustomerRetur ? 'RETUR_MASUK' : 'RETUR_KELUAR';
+    final refStr = referensiDoc.trim().isEmpty
+        ? (isCustomerRetur ? 'Retur Customer' : 'Retur Supplier')
+        : referensiDoc.trim();
+
+    final movement = StockMovementEntity(
+      id: db.nextMovementId(),
+      tanggal: Formatters.getCurrentDateTimeStr(),
+      kodeBarang: kodeBarang,
+      tipe: tipeStr,
+      qty: qty,
+      referensi: refStr,
+      saldoSetelah: newStock,
+      catatan: alasan,
+      kategoriKeluarManual: !isCustomerRetur ? 'RETUR_KE_SUPPLIER' : null,
+      hargaSatuan: prod.hargaBeli,
+    );
+    db.stockMovements.add(movement);
+
+    logActivity(
+      tipe: 'RETUR',
+      judul: isCustomerRetur ? 'Retur Masuk Customer' : 'Retur Keluar Supplier',
+      deskripsi:
+          '$kodeBarang (${prod.namaBarang}) sejumlah $qty PCS. Saldo: $newStock PCS. Alasan: $alasan',
+      refId: kodeBarang,
+    );
+  }
+
+  Future<void> recordExpense({
+    required String tanggal,
+    required String kategori,
+    required double jumlah,
+    required String keterangan,
+  }) async {
+    final expense = ExpenseEntity(
+      id: 'EXP-${DateTime.now().millisecondsSinceEpoch}',
+      tanggal: tanggal.isEmpty ? Formatters.getCurrentDateStr() : tanggal,
+      kategori: kategori,
+      jumlah: jumlah,
+      keterangan: keterangan,
+    );
+    db.expenses[expense.id] = expense;
+  }
+
+  Future<void> updateOrderStatus(String invoiceId, String status) async {
+    final inv = db.store.invoices[invoiceId];
+    if (inv == null) return;
+    db.store.invoices[invoiceId] = inv.copyWith(statusPesanan: status);
+  }
+
+  Future<void> updateSuratJalanStatus(String id, String status) async {
+    final sj = db.store.suratJalans[id];
+    if (sj == null) return;
+    final updated = sj.copyWith(catatan: status);
+    db.store.suratJalans[id] = updated;
+    logActivity(
+      tipe: 'DELIVERY',
+      judul: 'Status SJ: $status',
+      deskripsi: '${sj.nomorSuratJalan} -> $status',
+      refId: id,
+    );
+  }
+
+  Future<void> updateInvoiceDeadline(String invoiceId, String deadlineTanggal) async {
+    final inv = db.store.invoices[invoiceId];
+    if (inv == null) return;
+    final due = DateTime.tryParse(deadlineTanggal)?.millisecondsSinceEpoch;
+    db.store.invoices[invoiceId] = inv.copyWith(
+      deadlineTanggal: deadlineTanggal,
+      dueDate: due,
+    );
+  }
+
+  Future<void> reorderProductionTasks(List<ProductionTaskEntity> tasks) async {
+    for (var i = 0; i < tasks.length; i++) {
+      final t = tasks[i];
+      final current = db.store.productionTasks[t.id];
+      if (current != null) {
+        db.store.productionTasks[t.id] = current.copyWith(orderIndex: i + 1);
+      }
+    }
+  }
+
+  Future<void> updateProductionTaskUrgency(String taskId, String urgency) async {
+    final task = db.store.productionTasks[taskId];
+    if (task == null) return;
+    final updated = task.copyWith(urgency: urgency);
+    db.store.productionTasks[taskId] = updated;
+    logActivity(
+      tipe: 'PRODUCTION',
+      judul: 'Urgensi Produksi: $urgency',
+      deskripsi: 'Task ${task.nomorTask} diubah urgensinya menjadi $urgency',
+      refId: taskId,
+    );
+  }
+
+  Future<void> deleteCompletedInvoice(String invoiceId) async {
+    final inv = db.store.invoices[invoiceId];
+    if (inv == null) return;
+    final itemIds = db.store.invoiceItems.values
+        .where((i) => i.invoiceId == invoiceId)
+        .map((i) => i.id)
+        .toList();
+    for (final id in itemIds) {
+      db.store.invoiceItems.remove(id);
+    }
+    final paymentIds = db.store.payments.values
+        .where((p) => p.invoiceId == invoiceId)
+        .map((p) => p.id)
+        .toList();
+    for (final id in paymentIds) {
+      db.store.payments.remove(id);
+    }
+    final txIds = db.store.cashflowTransactions.values
+        .where((t) => t.invoiceId == invoiceId)
+        .map((t) => t.id)
+        .toList();
+    for (final id in txIds) {
+      db.store.cashflowTransactions.remove(id);
+    }
+    db.store.invoices.remove(invoiceId);
+    logActivity(
+      tipe: 'INVOICE',
+      judul: 'Invoice Selesai Dihapus',
+      deskripsi: 'Invoice ${inv.nomorInvoice} telah dihapus permanen dari arsip.',
+      refId: invoiceId,
+    );
+  }
+
+  Future<void> ensureDefaultCategories() async {
+    final existing = db.masterLookups.where((l) => l.kategori == 'KATEGORI').toList();
+    if (existing.isEmpty) {
+      db.masterLookups.add(MasterLookupEntity(
+        id: db.nextLookupId(),
+        kategori: 'KATEGORI',
+        nama: 'Body Wadah',
+      ));
+      db.masterLookups.add(MasterLookupEntity(
+        id: db.nextLookupId(),
+        kategori: 'KATEGORI',
+        nama: 'Tutup Lid',
+      ));
+    }
+  }
+
+  Future<void> setInitialBalance(double amount, String tanggal) async {
+    final initial = InitialBalanceEntity(
+      id: 1,
+      tanggal: tanggal.isEmpty ? Formatters.getCurrentDateStr() : tanggal,
+      jumlah: amount,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    db.initialBalances[1.toString()] = initial;
+    logActivity(
+      tipe: 'CASHFLOW',
+      judul: 'Saldo Awal Diperbarui',
+      deskripsi: 'Saldo awal kas disetel menjadi ${Formatters.formatRupiah(amount)}',
+      refId: 'initial_balance',
+    );
+  }
+
+  InvoiceEntity? getInvoiceById(String id) => db.store.invoices[id];
+
+  InitialBalanceEntity? getInitialBalance() => db.initialBalances[1.toString()];
+
+  List<ExpenseEntity> getAllExpenses() => db.expenses.values.toList()
+    ..sort((a, b) => b.tanggal.compareTo(a.tanggal));
+
+  List<CashflowCategoryEntity> getAllCashflowCategories() =>
+      db.cashflowCategories.values.toList()..sort((a, b) => a.nama.compareTo(b.nama));
+
+  Future<void> saveCashflowCategory(CashflowCategoryEntity cat) async {
+    db.cashflowCategories[cat.id] = cat;
+  }
+
+  Future<void> deleteCashflowCategory(String id) async {
+    db.cashflowCategories.remove(id);
   }
 }
