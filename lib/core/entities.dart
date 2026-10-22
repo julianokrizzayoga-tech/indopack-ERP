@@ -1,0 +1,2140 @@
+// Entitas data GudangKu Admin (1:1 dengan Entities.kt di aplikasi Kotlin).
+// Semua nama field disamakan persis dengan skema Room & Cloud Firestore `indopack-lestari`.
+
+class ProductEntity {
+  final String kodeBarang;
+  final String namaBarang;
+  final String merk;
+  final String material;
+  final String bottomType;
+  final String model;
+  final String ukuran;
+  final String warna;
+  final double harga;
+  final int stockQty;
+  final String kategori;
+  final String unit;
+  final int reorderPoint;
+  final double hargaBeli;
+  final double hargaJual;
+  final bool isHargaBeliEstimasi;
+  final int uomDusToPcs;
+  final int moq;
+  final int stokMaks;
+  final String? areaCetak;
+  final int stokTersinkron;
+  final bool isArchived;
+  final int updatedAt;
+
+  ProductEntity({
+    required this.kodeBarang,
+    required this.namaBarang,
+    this.merk = 'Indopack',
+    this.material = 'PP',
+    this.bottomType = 'Flat',
+    this.model = '-',
+    this.ukuran = '-',
+    this.warna = 'BENING',
+    this.harga = 0.0,
+    this.stockQty = 0,
+    this.kategori = 'BODY',
+    this.unit = 'PCS',
+    this.reorderPoint = 1000,
+    this.hargaBeli = 0.0,
+    this.hargaJual = 0.0,
+    this.isHargaBeliEstimasi = false,
+    this.uomDusToPcs = 1000,
+    int? moq,
+    this.stokMaks = 0,
+    this.areaCetak,
+    this.stokTersinkron = 0,
+    this.isArchived = false,
+    int? updatedAt,
+  })  : moq = moq ?? (kategori.toUpperCase() == 'TUTUP' ? 0 : 1000),
+        updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  ProductEntity copyWith({
+    String? kodeBarang,
+    String? namaBarang,
+    String? merk,
+    String? material,
+    String? bottomType,
+    String? model,
+    String? ukuran,
+    String? warna,
+    double? harga,
+    int? stockQty,
+    String? kategori,
+    String? unit,
+    int? reorderPoint,
+    double? hargaBeli,
+    double? hargaJual,
+    bool? isHargaBeliEstimasi,
+    int? uomDusToPcs,
+    int? moq,
+    int? stokMaks,
+    Object? areaCetak = _sentinel,
+    int? stokTersinkron,
+    bool? isArchived,
+    int? updatedAt,
+  }) {
+    return ProductEntity(
+      kodeBarang: kodeBarang ?? this.kodeBarang,
+      namaBarang: namaBarang ?? this.namaBarang,
+      merk: merk ?? this.merk,
+      material: material ?? this.material,
+      bottomType: bottomType ?? this.bottomType,
+      model: model ?? this.model,
+      ukuran: ukuran ?? this.ukuran,
+      warna: warna ?? this.warna,
+      harga: harga ?? this.harga,
+      stockQty: stockQty ?? this.stockQty,
+      kategori: kategori ?? this.kategori,
+      unit: unit ?? this.unit,
+      reorderPoint: reorderPoint ?? this.reorderPoint,
+      hargaBeli: hargaBeli ?? this.hargaBeli,
+      hargaJual: hargaJual ?? this.hargaJual,
+      isHargaBeliEstimasi: isHargaBeliEstimasi ?? this.isHargaBeliEstimasi,
+      uomDusToPcs: uomDusToPcs ?? this.uomDusToPcs,
+      moq: moq ?? this.moq,
+      stokMaks: stokMaks ?? this.stokMaks,
+      areaCetak: identical(areaCetak, _sentinel) ? this.areaCetak : areaCetak as String?,
+      stokTersinkron: stokTersinkron ?? this.stokTersinkron,
+      isArchived: isArchived ?? this.isArchived,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'kodeBarang': kodeBarang,
+        'namaBarang': namaBarang,
+        'merk': merk,
+        'material': material,
+        'bottomType': bottomType,
+        'model': model,
+        'ukuran': ukuran,
+        'warna': warna,
+        'harga': harga,
+        'stockQty': stockQty,
+        'kategori': kategori,
+        'unit': unit,
+        'reorderPoint': reorderPoint,
+        'stokMaks': stokMaks,
+        'areaCetak': areaCetak,
+        'hargaBeli': hargaBeli,
+        'hargaJual': hargaJual,
+        'isHargaBeliEstimasi': isHargaBeliEstimasi,
+        'uomDusToPcs': uomDusToPcs,
+        'moq': moq,
+        'isArchived': isArchived,
+        'updatedAt': updatedAt,
+      };
+
+  factory ProductEntity.fromFirestore(String id, Map<String, dynamic> data) {
+    final kat = data['kategori'] as String? ?? 'BODY';
+    return ProductEntity(
+      kodeBarang: id,
+      namaBarang: data['namaBarang'] as String? ?? '',
+      merk: data['merk'] as String? ?? 'Indopack',
+      material: data['material'] as String? ?? 'PP',
+      bottomType: data['bottomType'] as String? ?? 'Flat',
+      model: data['model'] as String? ?? '-',
+      ukuran: data['ukuran'] as String? ?? '-',
+      warna: data['warna'] as String? ?? 'BENING',
+      harga: (data['harga'] as num?)?.toDouble() ?? 0.0,
+      stockQty: (data['stockQty'] as num?)?.toInt() ?? 0,
+      kategori: kat,
+      unit: data['unit'] as String? ?? 'PCS',
+      reorderPoint: (data['reorderPoint'] as num?)?.toInt() ?? 1000,
+      stokMaks: (data['stokMaks'] as num?)?.toInt() ?? 0,
+      areaCetak: data['areaCetak'] as String?,
+      hargaBeli: (data['hargaBeli'] as num?)?.toDouble() ?? 0.0,
+      hargaJual: (data['hargaJual'] as num?)?.toDouble() ?? 0.0,
+      isHargaBeliEstimasi: data['isHargaBeliEstimasi'] as bool? ?? false,
+      uomDusToPcs: (data['uomDusToPcs'] as num?)?.toInt() ?? 1000,
+      moq: (data['moq'] as num?)?.toInt() ?? (kat.toUpperCase() == 'TUTUP' ? 0 : 1000),
+      isArchived: data['isArchived'] as bool? ?? false,
+      updatedAt: (data['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+}
+
+class StockMovementEntity {
+  final int id;
+  final String tanggal;
+  final int timestamp;
+  final String kodeBarang;
+  final String tipe; // MASUK, KELUAR, RETUR, OPNAME
+  final int qty;
+  final String referensi;
+  final int saldoSetelah;
+  final String? catatan;
+  final String? supplierId;
+  final String? invoiceId;
+  final String? kategoriKeluarManual;
+  final String? tujuanManual;
+  final double hargaSatuan;
+  final String? fotoLampiranPath;
+
+  StockMovementEntity({
+    this.id = 0,
+    required this.tanggal,
+    int? timestamp,
+    required this.kodeBarang,
+    required this.tipe,
+    required this.qty,
+    required this.referensi,
+    required this.saldoSetelah,
+    this.catatan,
+    this.supplierId,
+    this.invoiceId,
+    this.kategoriKeluarManual,
+    this.tujuanManual,
+    this.hargaSatuan = 0.0,
+    this.fotoLampiranPath,
+  }) : timestamp = timestamp ?? DateTime.now().millisecondsSinceEpoch;
+}
+
+class PriceHistoryEntity {
+  final int id;
+  final String kodeBarang;
+  final String jenis; // "BELI" atau "JUAL"
+  final double hargaLama;
+  final double hargaBaru;
+  final String tanggal;
+  final String sumber; // "MANUAL", "IMPORT", "PERSEN"
+
+  PriceHistoryEntity({
+    this.id = 0,
+    required this.kodeBarang,
+    required this.jenis,
+    required this.hargaLama,
+    required this.hargaBaru,
+    required this.tanggal,
+    required this.sumber,
+  });
+}
+
+class ProductBomEntity {
+  final String kodeBarang;
+  final double modalCup;
+  final double modalTutup;
+  final double modalSablon;
+  final double feeMarketing;
+  final double ongkirEst;
+  final double diskon;
+  final double totalHpp;
+  final String? catatan;
+  final int updatedAt;
+
+  ProductBomEntity({
+    required this.kodeBarang,
+    this.modalCup = 0.0,
+    this.modalTutup = 0.0,
+    this.modalSablon = 0.0,
+    this.feeMarketing = 0.0,
+    this.ongkirEst = 0.0,
+    this.diskon = 0.0,
+    this.totalHpp = 0.0,
+    this.catatan,
+    int? updatedAt,
+  }) : updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  ProductBomEntity copyWith({
+    String? kodeBarang,
+    double? modalCup,
+    double? modalTutup,
+    double? modalSablon,
+    double? feeMarketing,
+    double? ongkirEst,
+    double? diskon,
+    double? totalHpp,
+    Object? catatan = _sentinel,
+    int? updatedAt,
+  }) =>
+      ProductBomEntity(
+        kodeBarang: kodeBarang ?? this.kodeBarang,
+        modalCup: modalCup ?? this.modalCup,
+        modalTutup: modalTutup ?? this.modalTutup,
+        modalSablon: modalSablon ?? this.modalSablon,
+        feeMarketing: feeMarketing ?? this.feeMarketing,
+        ongkirEst: ongkirEst ?? this.ongkirEst,
+        diskon: diskon ?? this.diskon,
+        totalHpp: totalHpp ?? this.totalHpp,
+        catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'modalCup': modalCup,
+        'modalTutup': modalTutup,
+        'modalSablon': modalSablon,
+        'feeMarketing': feeMarketing,
+        'ongkirEst': ongkirEst,
+        'diskon': diskon,
+        'totalHpp': totalHpp,
+        'catatan': catatan,
+        'updatedAt': updatedAt,
+      };
+
+  factory ProductBomEntity.fromFirestore(String kodeBarang, Map<String, dynamic> d) {
+    double numVal(String k) => (d[k] as num?)?.toDouble() ?? 0.0;
+    return ProductBomEntity(
+      kodeBarang: kodeBarang,
+      modalCup: numVal('modalCup'),
+      modalTutup: numVal('modalTutup'),
+      modalSablon: numVal('modalSablon'),
+      feeMarketing: numVal('feeMarketing'),
+      ongkirEst: numVal('ongkirEst'),
+      diskon: numVal('diskon'),
+      totalHpp: numVal('totalHpp'),
+      catatan: d['catatan'] as String?,
+      updatedAt: (d['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+}
+
+class StockBatchEntity {
+  final String id;
+  final String kodeBarang;
+  final int tanggalMasuk;
+  final double hargaBeliPabrik;
+  final int qtyMasuk;
+  final int qtyTersisa;
+  final String? noPoPabrik;
+  final String? supplierId;
+  final String? catatan;
+
+  StockBatchEntity({
+    required this.id,
+    required this.kodeBarang,
+    int? tanggalMasuk,
+    this.hargaBeliPabrik = 0.0,
+    this.qtyMasuk = 0,
+    this.qtyTersisa = 0,
+    this.noPoPabrik,
+    this.supplierId,
+    this.catatan,
+  }) : tanggalMasuk = tanggalMasuk ?? DateTime.now().millisecondsSinceEpoch;
+
+  StockBatchEntity copyWith({
+    String? id,
+    String? kodeBarang,
+    int? tanggalMasuk,
+    double? hargaBeliPabrik,
+    int? qtyMasuk,
+    int? qtyTersisa,
+    Object? noPoPabrik = _sentinel,
+    Object? supplierId = _sentinel,
+    Object? catatan = _sentinel,
+  }) =>
+      StockBatchEntity(
+        id: id ?? this.id,
+        kodeBarang: kodeBarang ?? this.kodeBarang,
+        tanggalMasuk: tanggalMasuk ?? this.tanggalMasuk,
+        hargaBeliPabrik: hargaBeliPabrik ?? this.hargaBeliPabrik,
+        qtyMasuk: qtyMasuk ?? this.qtyMasuk,
+        qtyTersisa: qtyTersisa ?? this.qtyTersisa,
+        noPoPabrik: identical(noPoPabrik, _sentinel) ? this.noPoPabrik : noPoPabrik as String?,
+        supplierId: identical(supplierId, _sentinel) ? this.supplierId : supplierId as String?,
+        catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
+      );
+}
+
+class CustomerEntity {
+  final String id;
+  final String namaCustomer;
+  final String? namaBisnis;
+  final String? phone;
+  final String alamat;
+  final String? lokasi;
+  final String? alamatLain;
+  final bool bolehTanpaDp;
+  final double batasKredit;
+  final int createdAt;
+
+  CustomerEntity({
+    required this.id,
+    required this.namaCustomer,
+    this.namaBisnis,
+    this.phone,
+    this.alamat = '',
+    this.lokasi,
+    this.alamatLain,
+    this.bolehTanpaDp = false,
+    this.batasKredit = 0.0,
+    int? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  List<String> semuaAlamat() {
+    final extra = (alamatLain ?? '').split('\n');
+    final all = <String>[alamat, ...extra]
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty);
+    final seen = <String>{};
+    return all.where((s) => seen.add(s)).toList();
+  }
+
+  CustomerEntity copyWith({
+    String? id,
+    String? namaCustomer,
+    Object? namaBisnis = _sentinel,
+    Object? phone = _sentinel,
+    String? alamat,
+    Object? lokasi = _sentinel,
+    Object? alamatLain = _sentinel,
+    bool? bolehTanpaDp,
+    double? batasKredit,
+    int? createdAt,
+  }) =>
+      CustomerEntity(
+        id: id ?? this.id,
+        namaCustomer: namaCustomer ?? this.namaCustomer,
+        namaBisnis: identical(namaBisnis, _sentinel) ? this.namaBisnis : namaBisnis as String?,
+        phone: identical(phone, _sentinel) ? this.phone : phone as String?,
+        alamat: alamat ?? this.alamat,
+        lokasi: identical(lokasi, _sentinel) ? this.lokasi : lokasi as String?,
+        alamatLain: identical(alamatLain, _sentinel) ? this.alamatLain : alamatLain as String?,
+        bolehTanpaDp: bolehTanpaDp ?? this.bolehTanpaDp,
+        batasKredit: batasKredit ?? this.batasKredit,
+        createdAt: createdAt ?? this.createdAt,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'namaCustomer': namaCustomer,
+        'namaBisnis': namaBisnis,
+        'phone': phone,
+        'alamat': alamat,
+        'lokasi': lokasi,
+        'alamatLain': alamatLain,
+        'bolehTanpaDp': bolehTanpaDp,
+        'createdAt': createdAt,
+      };
+
+  factory CustomerEntity.fromFirestore(String id, Map<String, dynamic> data) => CustomerEntity(
+        id: id,
+        namaCustomer: data['namaCustomer'] as String? ?? '',
+        namaBisnis: data['namaBisnis'] as String?,
+        phone: data['phone'] as String?,
+        alamat: data['alamat'] as String? ?? '',
+        lokasi: data['lokasi'] as String?,
+        alamatLain: data['alamatLain'] as String?,
+        bolehTanpaDp: data['bolehTanpaDp'] as bool? ?? false,
+        createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+}
+
+class CustomerSpecialPriceEntity {
+  final String id;
+  final String customerId;
+  final String kodeBarang;
+  final double hargaKhusus;
+
+  CustomerSpecialPriceEntity({
+    required this.id,
+    required this.customerId,
+    required this.kodeBarang,
+    required this.hargaKhusus,
+  });
+}
+
+class InvoiceEntity {
+  final String id;
+  final String nomorInvoice;
+  final String tanggal;
+  final String customerId;
+  final double subtotal;
+  final double diskonPersen;
+  final double diskonNominal;
+  final double downPayment;
+  final double totalAkhir;
+  final String statusPesanan; // Diproses, Dikirim, Selesai, Draf
+  final String? catatan;
+  final String? deadlineTanggal;
+  final String? jamDibutuhkan;
+  final String? invoicePdfPath;
+  final String statusApproval; // Draft, Disetujui, Menunggu Persetujuan, Ditolak
+  final String? alasanPenolakan;
+  final String? desainPath;
+  final String paymentTerms; // CASH, DP_COD, TEMPO_7, TEMPO_14, TEMPO_30
+  final double remainingAmount;
+  final int? deliveryReceivedDate;
+  final int? dueDate;
+  final bool isCreditLocked;
+  final String? alamatKirim;
+  final String? marketing;
+  final String? tanggalKirim;
+  final bool accOwner;
+  final int createdAt;
+
+  InvoiceEntity({
+    required this.id,
+    required this.nomorInvoice,
+    required this.tanggal,
+    required this.customerId,
+    this.subtotal = 0.0,
+    this.diskonPersen = 0.0,
+    this.diskonNominal = 0.0,
+    this.downPayment = 0.0,
+    this.totalAkhir = 0.0,
+    this.statusPesanan = 'Diproses',
+    this.catatan,
+    this.deadlineTanggal,
+    this.jamDibutuhkan = '17:00',
+    this.invoicePdfPath,
+    this.statusApproval = 'Disetujui',
+    this.alasanPenolakan,
+    this.desainPath,
+    this.paymentTerms = 'CASH',
+    this.remainingAmount = 0.0,
+    this.deliveryReceivedDate,
+    this.dueDate,
+    this.isCreditLocked = false,
+    this.alamatKirim,
+    this.marketing,
+    this.tanggalKirim,
+    this.accOwner = false,
+    int? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  String? alamatTujuan(CustomerEntity? customer) {
+    final k = alamatKirim?.trim();
+    if (k != null && k.isNotEmpty) return k;
+    final a = customer?.alamat.trim();
+    return (a != null && a.isNotEmpty) ? a : null;
+  }
+
+  InvoiceEntity copyWith({
+    String? id,
+    String? nomorInvoice,
+    String? tanggal,
+    String? customerId,
+    double? subtotal,
+    double? diskonPersen,
+    double? diskonNominal,
+    double? downPayment,
+    double? totalAkhir,
+    String? statusPesanan,
+    Object? catatan = _sentinel,
+    Object? deadlineTanggal = _sentinel,
+    Object? jamDibutuhkan = _sentinel,
+    Object? invoicePdfPath = _sentinel,
+    String? statusApproval,
+    Object? alasanPenolakan = _sentinel,
+    Object? desainPath = _sentinel,
+    String? paymentTerms,
+    double? remainingAmount,
+    Object? deliveryReceivedDate = _sentinel,
+    Object? dueDate = _sentinel,
+    bool? isCreditLocked,
+    Object? alamatKirim = _sentinel,
+    Object? marketing = _sentinel,
+    Object? tanggalKirim = _sentinel,
+    bool? accOwner,
+    int? createdAt,
+  }) =>
+      InvoiceEntity(
+        id: id ?? this.id,
+        nomorInvoice: nomorInvoice ?? this.nomorInvoice,
+        tanggal: tanggal ?? this.tanggal,
+        customerId: customerId ?? this.customerId,
+        subtotal: subtotal ?? this.subtotal,
+        diskonPersen: diskonPersen ?? this.diskonPersen,
+        diskonNominal: diskonNominal ?? this.diskonNominal,
+        downPayment: downPayment ?? this.downPayment,
+        totalAkhir: totalAkhir ?? this.totalAkhir,
+        statusPesanan: statusPesanan ?? this.statusPesanan,
+        catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
+        deadlineTanggal: identical(deadlineTanggal, _sentinel) ? this.deadlineTanggal : deadlineTanggal as String?,
+        jamDibutuhkan: identical(jamDibutuhkan, _sentinel) ? this.jamDibutuhkan : jamDibutuhkan as String?,
+        invoicePdfPath: identical(invoicePdfPath, _sentinel) ? this.invoicePdfPath : invoicePdfPath as String?,
+        statusApproval: statusApproval ?? this.statusApproval,
+        alasanPenolakan: identical(alasanPenolakan, _sentinel) ? this.alasanPenolakan : alasanPenolakan as String?,
+        desainPath: identical(desainPath, _sentinel) ? this.desainPath : desainPath as String?,
+        paymentTerms: paymentTerms ?? this.paymentTerms,
+        remainingAmount: remainingAmount ?? this.remainingAmount,
+        deliveryReceivedDate: identical(deliveryReceivedDate, _sentinel) ? this.deliveryReceivedDate : deliveryReceivedDate as int?,
+        dueDate: identical(dueDate, _sentinel) ? this.dueDate : dueDate as int?,
+        isCreditLocked: isCreditLocked ?? this.isCreditLocked,
+        alamatKirim: identical(alamatKirim, _sentinel) ? this.alamatKirim : alamatKirim as String?,
+        marketing: identical(marketing, _sentinel) ? this.marketing : marketing as String?,
+        tanggalKirim: identical(tanggalKirim, _sentinel) ? this.tanggalKirim : tanggalKirim as String?,
+        accOwner: accOwner ?? this.accOwner,
+        createdAt: createdAt ?? this.createdAt,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'nomorInvoice': nomorInvoice,
+        'tanggal': tanggal,
+        'customerId': customerId,
+        'subtotal': subtotal,
+        'diskonPersen': diskonPersen,
+        'diskonNominal': diskonNominal,
+        'downPayment': downPayment,
+        'totalAkhir': totalAkhir,
+        'statusPesanan': statusPesanan,
+        'catatan': catatan,
+        'deadlineTanggal': deadlineTanggal,
+        'jamDibutuhkan': jamDibutuhkan,
+        'invoicePdfPath': invoicePdfPath,
+        'statusApproval': statusApproval,
+        'alasanPenolakan': alasanPenolakan,
+        'desainPath': desainPath,
+        'paymentTerms': paymentTerms,
+        'remainingAmount': remainingAmount,
+        'deliveryReceivedDate': deliveryReceivedDate,
+        'dueDate': dueDate,
+        'isCreditLocked': isCreditLocked,
+        'alamatKirim': alamatKirim,
+        'marketing': marketing,
+        'tanggalKirim': tanggalKirim,
+        'accOwner': accOwner,
+        'createdAt': createdAt,
+      };
+
+  factory InvoiceEntity.fromFirestore(String id, Map<String, dynamic> data, {InvoiceEntity? local}) {
+    final base = InvoiceEntity(
+      id: id,
+      nomorInvoice: data['nomorInvoice'] as String? ?? '',
+      tanggal: data['tanggal'] as String? ?? '',
+      customerId: data['customerId'] as String? ?? '',
+      subtotal: (data['subtotal'] as num?)?.toDouble() ?? 0.0,
+      diskonPersen: (data['diskonPersen'] as num?)?.toDouble() ?? 0.0,
+      diskonNominal: (data['diskonNominal'] as num?)?.toDouble() ?? 0.0,
+      downPayment: (data['downPayment'] as num?)?.toDouble() ?? 0.0,
+      totalAkhir: (data['totalAkhir'] as num?)?.toDouble() ?? 0.0,
+      statusPesanan: data['statusPesanan'] as String? ?? 'Diproses',
+      catatan: data['catatan'] as String?,
+      deadlineTanggal: data['deadlineTanggal'] as String?,
+      jamDibutuhkan: data['jamDibutuhkan'] as String? ?? '17:00',
+      invoicePdfPath: data['invoicePdfPath'] as String?,
+      statusApproval: data['statusApproval'] as String? ?? 'Disetujui',
+      alasanPenolakan: data['alasanPenolakan'] as String?,
+      desainPath: data['desainPath'] as String?,
+      alamatKirim: data['alamatKirim'] as String?,
+      marketing: data['marketing'] as String?,
+      createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+    );
+    return base.copyWith(
+      paymentTerms: data['paymentTerms'] as String? ?? local?.paymentTerms ?? base.paymentTerms,
+      remainingAmount: (data['remainingAmount'] as num?)?.toDouble() ?? local?.remainingAmount ?? base.remainingAmount,
+      deliveryReceivedDate: data.containsKey('deliveryReceivedDate')
+          ? (data['deliveryReceivedDate'] as num?)?.toInt()
+          : local?.deliveryReceivedDate,
+      dueDate: data.containsKey('dueDate') ? (data['dueDate'] as num?)?.toInt() : local?.dueDate,
+      isCreditLocked: data['isCreditLocked'] as bool? ?? local?.isCreditLocked ?? base.isCreditLocked,
+      tanggalKirim: data.containsKey('tanggalKirim')
+          ? data['tanggalKirim'] as String?
+          : (local?.tanggalKirim ?? (base.statusApproval == 'Disetujui' ? base.tanggal : null)),
+      accOwner: data['accOwner'] as bool? ?? local?.accOwner ?? (base.statusApproval == 'Disetujui'),
+    );
+  }
+}
+
+class InvoiceItemEntity {
+  final String id;
+  final String invoiceId;
+  final int no;
+  final String kodeBarang;
+  final String namaBarang;
+  final int qty;
+  final String unit;
+  final double hargaSatuan;
+  final double subtotal;
+  final String? printSablon;
+  final String? warnaSablon;
+  final String? warnaSablon2;
+  final String? warnaTutup;
+  final int qtyTutup;
+  final String? pairedKodeBarang;
+  final String itemType; // BODY, TUTUP, LAINNYA
+  final double modalCup;
+  final double modalTutup;
+  final double modalSablon;
+  final double feeMarketing;
+  final double ongkirKirim;
+  final double diskonItem;
+  final double totalModalPerPcs;
+  final double hppFifoPerPcs;
+  final String? ukuranLogo;
+
+  InvoiceItemEntity({
+    required this.id,
+    required this.invoiceId,
+    this.no = 1,
+    required this.kodeBarang,
+    required this.namaBarang,
+    this.qty = 1000,
+    this.unit = 'PCS',
+    this.hargaSatuan = 0.0,
+    this.subtotal = 0.0,
+    this.printSablon,
+    this.warnaSablon,
+    this.warnaSablon2,
+    this.warnaTutup,
+    this.qtyTutup = 0,
+    this.pairedKodeBarang,
+    this.itemType = 'BODY',
+    this.modalCup = 0.0,
+    this.modalTutup = 0.0,
+    this.modalSablon = 0.0,
+    this.feeMarketing = 0.0,
+    this.ongkirKirim = 0.0,
+    this.diskonItem = 0.0,
+    this.totalModalPerPcs = 0.0,
+    this.hppFifoPerPcs = 0.0,
+    this.ukuranLogo,
+  });
+
+  double modalAktualPerPcs() {
+    if (hppFifoPerPcs > 0.0 && totalModalPerPcs > 0.0) {
+      return totalModalPerPcs - modalCup + hppFifoPerPcs;
+    }
+    return totalModalPerPcs > 0.0 ? totalModalPerPcs : hppFifoPerPcs;
+  }
+
+  InvoiceItemEntity copyWith({
+    String? id,
+    String? invoiceId,
+    int? no,
+    String? kodeBarang,
+    String? namaBarang,
+    int? qty,
+    String? unit,
+    double? hargaSatuan,
+    double? subtotal,
+    Object? printSablon = _sentinel,
+    Object? warnaSablon = _sentinel,
+    Object? warnaSablon2 = _sentinel,
+    Object? warnaTutup = _sentinel,
+    int? qtyTutup,
+    Object? pairedKodeBarang = _sentinel,
+    String? itemType,
+    double? modalCup,
+    double? modalTutup,
+    double? modalSablon,
+    double? feeMarketing,
+    double? ongkirKirim,
+    double? diskonItem,
+    double? totalModalPerPcs,
+    double? hppFifoPerPcs,
+    Object? ukuranLogo = _sentinel,
+  }) =>
+      InvoiceItemEntity(
+        id: id ?? this.id,
+        invoiceId: invoiceId ?? this.invoiceId,
+        no: no ?? this.no,
+        kodeBarang: kodeBarang ?? this.kodeBarang,
+        namaBarang: namaBarang ?? this.namaBarang,
+        qty: qty ?? this.qty,
+        unit: unit ?? this.unit,
+        hargaSatuan: hargaSatuan ?? this.hargaSatuan,
+        subtotal: subtotal ?? this.subtotal,
+        printSablon: identical(printSablon, _sentinel) ? this.printSablon : printSablon as String?,
+        warnaSablon: identical(warnaSablon, _sentinel) ? this.warnaSablon : warnaSablon as String?,
+        warnaSablon2: identical(warnaSablon2, _sentinel) ? this.warnaSablon2 : warnaSablon2 as String?,
+        warnaTutup: identical(warnaTutup, _sentinel) ? this.warnaTutup : warnaTutup as String?,
+        qtyTutup: qtyTutup ?? this.qtyTutup,
+        pairedKodeBarang: identical(pairedKodeBarang, _sentinel) ? this.pairedKodeBarang : pairedKodeBarang as String?,
+        itemType: itemType ?? this.itemType,
+        modalCup: modalCup ?? this.modalCup,
+        modalTutup: modalTutup ?? this.modalTutup,
+        modalSablon: modalSablon ?? this.modalSablon,
+        feeMarketing: feeMarketing ?? this.feeMarketing,
+        ongkirKirim: ongkirKirim ?? this.ongkirKirim,
+        diskonItem: diskonItem ?? this.diskonItem,
+        totalModalPerPcs: totalModalPerPcs ?? this.totalModalPerPcs,
+        hppFifoPerPcs: hppFifoPerPcs ?? this.hppFifoPerPcs,
+        ukuranLogo: identical(ukuranLogo, _sentinel) ? this.ukuranLogo : ukuranLogo as String?,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'invoiceId': invoiceId,
+        'no': no,
+        'kodeBarang': kodeBarang,
+        'namaBarang': namaBarang,
+        'qty': qty,
+        'unit': unit,
+        'hargaSatuan': hargaSatuan,
+        'subtotal': subtotal,
+        'printSablon': printSablon,
+        'warnaSablon': warnaSablon,
+        'warnaSablon2': warnaSablon2,
+        'warnaTutup': warnaTutup,
+        'qtyTutup': qtyTutup,
+        'pairedKodeBarang': pairedKodeBarang,
+        'itemType': itemType,
+        'modalCup': modalCup,
+        'modalTutup': modalTutup,
+        'modalSablon': modalSablon,
+        'feeMarketing': feeMarketing,
+        'ongkirKirim': ongkirKirim,
+        'diskonItem': diskonItem,
+        'totalModalPerPcs': totalModalPerPcs,
+        'hppFifoPerPcs': hppFifoPerPcs,
+        'ukuranLogo': ukuranLogo,
+      };
+
+  factory InvoiceItemEntity.fromFirestore(String id, Map<String, dynamic> data, {InvoiceItemEntity? local}) {
+    double numVal(String key, double fallback) => (data[key] as num?)?.toDouble() ?? fallback;
+    return InvoiceItemEntity(
+      id: id,
+      invoiceId: data['invoiceId'] as String? ?? '',
+      no: (data['no'] as num?)?.toInt() ?? 1,
+      kodeBarang: data['kodeBarang'] as String? ?? '',
+      namaBarang: data['namaBarang'] as String? ?? '',
+      qty: (data['qty'] as num?)?.toInt() ?? 1000,
+      unit: data['unit'] as String? ?? 'PCS',
+      hargaSatuan: (data['hargaSatuan'] as num?)?.toDouble() ?? 0.0,
+      subtotal: (data['subtotal'] as num?)?.toDouble() ?? 0.0,
+      printSablon: data['printSablon'] as String?,
+      warnaSablon: data['warnaSablon'] as String?,
+      warnaSablon2: data['warnaSablon2'] as String?,
+      warnaTutup: data['warnaTutup'] as String?,
+      qtyTutup: (data['qtyTutup'] as num?)?.toInt() ?? 0,
+      pairedKodeBarang: data['pairedKodeBarang'] as String?,
+      itemType: data['itemType'] as String? ?? 'BODY',
+      modalCup: numVal('modalCup', local?.modalCup ?? 0.0),
+      modalTutup: numVal('modalTutup', local?.modalTutup ?? 0.0),
+      modalSablon: numVal('modalSablon', local?.modalSablon ?? 0.0),
+      feeMarketing: numVal('feeMarketing', local?.feeMarketing ?? 0.0),
+      ongkirKirim: numVal('ongkirKirim', local?.ongkirKirim ?? 0.0),
+      diskonItem: numVal('diskonItem', local?.diskonItem ?? 0.0),
+      totalModalPerPcs: numVal('totalModalPerPcs', local?.totalModalPerPcs ?? 0.0),
+      hppFifoPerPcs: numVal('hppFifoPerPcs', local?.hppFifoPerPcs ?? 0.0),
+      ukuranLogo: data['ukuranLogo'] as String? ?? local?.ukuranLogo,
+    );
+  }
+}
+
+class PaymentEntity {
+  final String id;
+  final String invoiceId;
+  final String tanggal;
+  final double jumlah;
+  final String metode;
+  final String? catatan;
+  final String? buktiPath;
+  final int createdAt;
+
+  PaymentEntity({
+    required this.id,
+    required this.invoiceId,
+    required this.tanggal,
+    required this.jumlah,
+    this.metode = 'Transfer Bank BCA',
+    this.catatan,
+    this.buktiPath,
+    int? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'invoiceId': invoiceId,
+        'tanggal': tanggal,
+        'jumlah': jumlah,
+        'metode': metode,
+        'catatan': catatan,
+        'buktiPath': buktiPath,
+        'createdAt': createdAt,
+      };
+
+  factory PaymentEntity.fromFirestore(String id, Map<String, dynamic> data) => PaymentEntity(
+        id: id,
+        invoiceId: data['invoiceId'] as String? ?? '',
+        tanggal: data['tanggal'] as String? ?? '',
+        jumlah: (data['jumlah'] as num?)?.toDouble() ?? 0.0,
+        metode: data['metode'] as String? ?? 'Transfer Bank BCA',
+        catatan: data['catatan'] as String?,
+        buktiPath: data['buktiPath'] as String?,
+        createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+}
+
+class SuratJalanEntity {
+  final String id;
+  final String nomorSuratJalan;
+  final String invoiceId;
+  final String tanggal;
+  final String? jamDatang;
+  final String? jamKeluar;
+  final String? namaKurir;
+  final String? catatan;
+  final String? namaPenerima;
+  final String? namaKepalaGudang;
+  final String status; // DRAFT, DALAM_PENGIRIMAN, DITERIMA, TERKIRIM
+  final String? buktiFotoPath;
+  final int? diterimaTanggal;
+  final int createdAt;
+
+  SuratJalanEntity({
+    required this.id,
+    required this.nomorSuratJalan,
+    required this.invoiceId,
+    required this.tanggal,
+    this.jamDatang,
+    this.jamKeluar,
+    this.namaKurir,
+    this.catatan = 'CLOSED',
+    this.namaPenerima,
+    this.namaKepalaGudang = 'Kepala Gudang Indopack',
+    this.status = 'TERKIRIM',
+    this.buktiFotoPath,
+    this.diterimaTanggal,
+    int? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  SuratJalanEntity copyWith({
+    String? id,
+    String? nomorSuratJalan,
+    String? invoiceId,
+    String? tanggal,
+    Object? jamDatang = _sentinel,
+    Object? jamKeluar = _sentinel,
+    Object? namaKurir = _sentinel,
+    Object? catatan = _sentinel,
+    Object? namaPenerima = _sentinel,
+    Object? namaKepalaGudang = _sentinel,
+    String? status,
+    Object? buktiFotoPath = _sentinel,
+    Object? diterimaTanggal = _sentinel,
+    int? createdAt,
+  }) =>
+      SuratJalanEntity(
+        id: id ?? this.id,
+        nomorSuratJalan: nomorSuratJalan ?? this.nomorSuratJalan,
+        invoiceId: invoiceId ?? this.invoiceId,
+        tanggal: tanggal ?? this.tanggal,
+        jamDatang: identical(jamDatang, _sentinel) ? this.jamDatang : jamDatang as String?,
+        jamKeluar: identical(jamKeluar, _sentinel) ? this.jamKeluar : jamKeluar as String?,
+        namaKurir: identical(namaKurir, _sentinel) ? this.namaKurir : namaKurir as String?,
+        catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
+        namaPenerima: identical(namaPenerima, _sentinel) ? this.namaPenerima : namaPenerima as String?,
+        namaKepalaGudang: identical(namaKepalaGudang, _sentinel) ? this.namaKepalaGudang : namaKepalaGudang as String?,
+        status: status ?? this.status,
+        buktiFotoPath: identical(buktiFotoPath, _sentinel) ? this.buktiFotoPath : buktiFotoPath as String?,
+        diterimaTanggal: identical(diterimaTanggal, _sentinel) ? this.diterimaTanggal : diterimaTanggal as int?,
+        createdAt: createdAt ?? this.createdAt,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'nomorSuratJalan': nomorSuratJalan,
+        'invoiceId': invoiceId,
+        'tanggal': tanggal,
+        'jamDatang': jamDatang,
+        'jamKeluar': jamKeluar,
+        'namaKurir': namaKurir,
+        'catatan': catatan,
+        'namaPenerima': namaPenerima,
+        'namaKepalaGudang': namaKepalaGudang,
+        'createdAt': createdAt,
+      };
+
+  factory SuratJalanEntity.fromFirestore(String id, Map<String, dynamic> data) => SuratJalanEntity(
+        id: id,
+        nomorSuratJalan: data['nomorSuratJalan'] as String? ?? '',
+        invoiceId: data['invoiceId'] as String? ?? '',
+        tanggal: data['tanggal'] as String? ?? '',
+        jamDatang: data['jamDatang'] as String?,
+        jamKeluar: data['jamKeluar'] as String?,
+        namaKurir: data['namaKurir'] as String?,
+        catatan: data['catatan'] as String? ?? 'CLOSED',
+        namaPenerima: data['namaPenerima'] as String?,
+        namaKepalaGudang: data['namaKepalaGudang'] as String? ?? 'Kepala Gudang Indopack',
+        createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+}
+
+class ExpenseEntity {
+  final String id;
+  final String tanggal;
+  final String kategori;
+  final double jumlah;
+  final String keterangan;
+  final int createdAt;
+
+  ExpenseEntity({
+    required this.id,
+    required this.tanggal,
+    required this.kategori,
+    required this.jumlah,
+    this.keterangan = '',
+    int? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+}
+
+class InitialBalanceEntity {
+  final int id;
+  final String tanggal;
+  final double jumlah;
+  final int updatedAt;
+
+  InitialBalanceEntity({
+    this.id = 1,
+    required this.tanggal,
+    this.jumlah = 0.0,
+    int? updatedAt,
+  }) : updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+}
+
+class CashflowTransactionEntity {
+  final String id;
+  final String tanggal;
+  final int timestamp;
+  final double nominal;
+  final String kategori;
+  final String tipe; // MASUK, KELUAR
+  final String metodePembayaran;
+  final String? sumberDana;
+  final String keterangan;
+  final String? buktiPath;
+  final String? invoiceId;
+  final String statusApproval; // Disetujui, Menunggu Persetujuan, Ditolak
+  final String? alasanPenolakan;
+  final String? referensiTransaksi;
+  final String? hutangPiutangId;
+  final int createdAt;
+
+  CashflowTransactionEntity({
+    required this.id,
+    required this.tanggal,
+    int? timestamp,
+    required this.nominal,
+    required this.kategori,
+    required this.tipe,
+    this.metodePembayaran = 'Transfer Bank',
+    this.sumberDana,
+    this.keterangan = '',
+    this.buktiPath,
+    this.invoiceId,
+    this.statusApproval = 'Disetujui',
+    this.alasanPenolakan,
+    this.referensiTransaksi,
+    this.hutangPiutangId,
+    int? createdAt,
+  })  : timestamp = timestamp ?? DateTime.now().millisecondsSinceEpoch,
+        createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  CashflowTransactionEntity copyWith({
+    String? id,
+    String? tanggal,
+    int? timestamp,
+    double? nominal,
+    String? kategori,
+    String? tipe,
+    String? metodePembayaran,
+    Object? sumberDana = _sentinel,
+    String? keterangan,
+    Object? buktiPath = _sentinel,
+    Object? invoiceId = _sentinel,
+    String? statusApproval,
+    Object? alasanPenolakan = _sentinel,
+    Object? referensiTransaksi = _sentinel,
+    Object? hutangPiutangId = _sentinel,
+    int? createdAt,
+  }) =>
+      CashflowTransactionEntity(
+        id: id ?? this.id,
+        tanggal: tanggal ?? this.tanggal,
+        timestamp: timestamp ?? this.timestamp,
+        nominal: nominal ?? this.nominal,
+        kategori: kategori ?? this.kategori,
+        tipe: tipe ?? this.tipe,
+        metodePembayaran: metodePembayaran ?? this.metodePembayaran,
+        sumberDana: identical(sumberDana, _sentinel) ? this.sumberDana : sumberDana as String?,
+        keterangan: keterangan ?? this.keterangan,
+        buktiPath: identical(buktiPath, _sentinel) ? this.buktiPath : buktiPath as String?,
+        invoiceId: identical(invoiceId, _sentinel) ? this.invoiceId : invoiceId as String?,
+        statusApproval: statusApproval ?? this.statusApproval,
+        alasanPenolakan: identical(alasanPenolakan, _sentinel) ? this.alasanPenolakan : alasanPenolakan as String?,
+        referensiTransaksi: identical(referensiTransaksi, _sentinel) ? this.referensiTransaksi : referensiTransaksi as String?,
+        hutangPiutangId: identical(hutangPiutangId, _sentinel) ? this.hutangPiutangId : hutangPiutangId as String?,
+        createdAt: createdAt ?? this.createdAt,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'tanggal': tanggal,
+        'timestamp': timestamp,
+        'nominal': nominal,
+        'kategori': kategori,
+        'tipe': tipe,
+        'metodePembayaran': metodePembayaran,
+        'sumberDana': sumberDana,
+        'keterangan': keterangan,
+        'buktiPath': buktiPath,
+        'invoiceId': invoiceId,
+        'statusApproval': statusApproval,
+        'alasanPenolakan': alasanPenolakan,
+        'referensiTransaksi': referensiTransaksi,
+        'hutangPiutangId': hutangPiutangId,
+        'createdAt': createdAt,
+      };
+
+  factory CashflowTransactionEntity.fromFirestore(String id, Map<String, dynamic> data) => CashflowTransactionEntity(
+        id: id,
+        tanggal: data['tanggal'] as String? ?? '',
+        timestamp: (data['timestamp'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        nominal: (data['nominal'] as num?)?.toDouble() ?? 0.0,
+        kategori: data['kategori'] as String? ?? '',
+        tipe: data['tipe'] as String? ?? 'MASUK',
+        metodePembayaran: data['metodePembayaran'] as String? ?? 'Transfer Bank',
+        sumberDana: data['sumberDana'] as String?,
+        keterangan: data['keterangan'] as String? ?? '',
+        buktiPath: data['buktiPath'] as String?,
+        invoiceId: data['invoiceId'] as String?,
+        statusApproval: data['statusApproval'] as String? ?? 'Disetujui',
+        alasanPenolakan: data['alasanPenolakan'] as String?,
+        referensiTransaksi: data['referensiTransaksi'] as String?,
+        hutangPiutangId: data['hutangPiutangId'] as String?,
+        createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+}
+
+class CashflowCategoryEntity {
+  final String id;
+  final String nama;
+  final String tipe;
+  final String iconName;
+
+  CashflowCategoryEntity({
+    required this.id,
+    required this.nama,
+    this.tipe = 'SEMUA',
+    this.iconName = 'category',
+  });
+}
+
+class HutangPiutangEntity {
+  final String id;
+  final String tipe; // HUTANG, PIUTANG
+  final String pihak;
+  final String keterangan;
+  final double nominal;
+  final String tanggal;
+  final String? jatuhTempo;
+  final String status; // Belum Lunas, Lunas
+  final String? statusFaktur; // MENUNGGU, TERBIT
+  final String? nomorFaktur;
+  final String? tanggalFaktur;
+  final String? poId;
+  final int createdAt;
+
+  HutangPiutangEntity({
+    required this.id,
+    required this.tipe,
+    required this.pihak,
+    this.keterangan = '',
+    required this.nominal,
+    required this.tanggal,
+    this.jatuhTempo,
+    this.status = 'Belum Lunas',
+    this.statusFaktur,
+    this.nomorFaktur,
+    this.tanggalFaktur,
+    this.poId,
+    int? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  HutangPiutangEntity copyWith({
+    String? id,
+    String? tipe,
+    String? pihak,
+    String? keterangan,
+    double? nominal,
+    String? tanggal,
+    Object? jatuhTempo = _sentinel,
+    String? status,
+    Object? statusFaktur = _sentinel,
+    Object? nomorFaktur = _sentinel,
+    Object? tanggalFaktur = _sentinel,
+    Object? poId = _sentinel,
+    int? createdAt,
+  }) =>
+      HutangPiutangEntity(
+        id: id ?? this.id,
+        tipe: tipe ?? this.tipe,
+        pihak: pihak ?? this.pihak,
+        keterangan: keterangan ?? this.keterangan,
+        nominal: nominal ?? this.nominal,
+        tanggal: tanggal ?? this.tanggal,
+        jatuhTempo: identical(jatuhTempo, _sentinel) ? this.jatuhTempo : jatuhTempo as String?,
+        status: status ?? this.status,
+        statusFaktur: identical(statusFaktur, _sentinel) ? this.statusFaktur : statusFaktur as String?,
+        nomorFaktur: identical(nomorFaktur, _sentinel) ? this.nomorFaktur : nomorFaktur as String?,
+        tanggalFaktur: identical(tanggalFaktur, _sentinel) ? this.tanggalFaktur : tanggalFaktur as String?,
+        poId: identical(poId, _sentinel) ? this.poId : poId as String?,
+        createdAt: createdAt ?? this.createdAt,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'tipe': tipe,
+        'pihak': pihak,
+        'keterangan': keterangan,
+        'nominal': nominal,
+        'tanggal': tanggal,
+        'jatuhTempo': jatuhTempo,
+        'status': status,
+        'statusFaktur': statusFaktur,
+        'nomorFaktur': nomorFaktur,
+        'tanggalFaktur': tanggalFaktur,
+        'poId': poId,
+        'createdAt': createdAt,
+      };
+
+  factory HutangPiutangEntity.fromFirestore(String id, Map<String, dynamic> data) => HutangPiutangEntity(
+        id: id,
+        tipe: data['tipe'] as String? ?? 'HUTANG',
+        pihak: data['pihak'] as String? ?? '',
+        keterangan: data['keterangan'] as String? ?? '',
+        nominal: (data['nominal'] as num?)?.toDouble() ?? 0.0,
+        tanggal: data['tanggal'] as String? ?? '',
+        jatuhTempo: data['jatuhTempo'] as String?,
+        status: data['status'] as String? ?? 'Belum Lunas',
+        statusFaktur: data['statusFaktur'] as String?,
+        nomorFaktur: data['nomorFaktur'] as String?,
+        tanggalFaktur: data['tanggalFaktur'] as String?,
+        poId: data['poId'] as String?,
+        createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+}
+
+class ProductionTaskEntity {
+  final String id;
+  final String nomorTask;
+  final String kodeBarang;
+  final String namaBarang;
+  final int qtyTarget;
+  final String deadlineTanggal;
+  final String deadlineJam;
+  final String urgency; // Urgent, Tinggi, Sedang, Rendah
+  final bool isAutoMTO;
+  final String status; // Menunggu, Proses, Selesai, Terkendala
+  final String? catatan;
+  final String? operator;
+  final int? selesaiTimestamp;
+  final String? alasanKendala;
+  final int orderIndex;
+  final String? buktiFotoSelesai;
+  final String? desainPath;
+  final int? mulaiTimestamp;
+  final int createdAt;
+  final bool logoBaru;
+  final String? alasanTelat;
+  final int qtyReject;
+  final String? alasanReject;
+  final int qtyLebih;
+  final int qtyPakaiSisa;
+
+  ProductionTaskEntity({
+    required this.id,
+    required this.nomorTask,
+    required this.kodeBarang,
+    required this.namaBarang,
+    required this.qtyTarget,
+    required this.deadlineTanggal,
+    this.deadlineJam = '17:00',
+    this.urgency = 'Sedang',
+    this.isAutoMTO = false,
+    this.status = 'Menunggu',
+    this.catatan,
+    this.operator,
+    this.selesaiTimestamp,
+    this.alasanKendala,
+    this.orderIndex = 0,
+    this.buktiFotoSelesai,
+    this.desainPath,
+    this.mulaiTimestamp,
+    int? createdAt,
+    this.logoBaru = true,
+    this.alasanTelat,
+    this.qtyReject = 0,
+    this.alasanReject,
+    this.qtyLebih = 0,
+    this.qtyPakaiSisa = 0,
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  ProductionTaskEntity copyWith({
+    String? id,
+    String? nomorTask,
+    String? kodeBarang,
+    String? namaBarang,
+    int? qtyTarget,
+    String? deadlineTanggal,
+    String? deadlineJam,
+    String? urgency,
+    bool? isAutoMTO,
+    String? status,
+    Object? catatan = _sentinel,
+    Object? operator = _sentinel,
+    Object? selesaiTimestamp = _sentinel,
+    Object? alasanKendala = _sentinel,
+    int? orderIndex,
+    Object? buktiFotoSelesai = _sentinel,
+    Object? desainPath = _sentinel,
+    Object? mulaiTimestamp = _sentinel,
+    int? createdAt,
+    bool? logoBaru,
+    Object? alasanTelat = _sentinel,
+    int? qtyReject,
+    Object? alasanReject = _sentinel,
+    int? qtyLebih,
+    int? qtyPakaiSisa,
+  }) =>
+      ProductionTaskEntity(
+        id: id ?? this.id,
+        nomorTask: nomorTask ?? this.nomorTask,
+        kodeBarang: kodeBarang ?? this.kodeBarang,
+        namaBarang: namaBarang ?? this.namaBarang,
+        qtyTarget: qtyTarget ?? this.qtyTarget,
+        deadlineTanggal: deadlineTanggal ?? this.deadlineTanggal,
+        deadlineJam: deadlineJam ?? this.deadlineJam,
+        urgency: urgency ?? this.urgency,
+        isAutoMTO: isAutoMTO ?? this.isAutoMTO,
+        status: status ?? this.status,
+        catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
+        operator: identical(operator, _sentinel) ? this.operator : operator as String?,
+        selesaiTimestamp: identical(selesaiTimestamp, _sentinel) ? this.selesaiTimestamp : selesaiTimestamp as int?,
+        alasanKendala: identical(alasanKendala, _sentinel) ? this.alasanKendala : alasanKendala as String?,
+        orderIndex: orderIndex ?? this.orderIndex,
+        buktiFotoSelesai: identical(buktiFotoSelesai, _sentinel) ? this.buktiFotoSelesai : buktiFotoSelesai as String?,
+        desainPath: identical(desainPath, _sentinel) ? this.desainPath : desainPath as String?,
+        mulaiTimestamp: identical(mulaiTimestamp, _sentinel) ? this.mulaiTimestamp : mulaiTimestamp as int?,
+        createdAt: createdAt ?? this.createdAt,
+        logoBaru: logoBaru ?? this.logoBaru,
+        alasanTelat: identical(alasanTelat, _sentinel) ? this.alasanTelat : alasanTelat as String?,
+        qtyReject: qtyReject ?? this.qtyReject,
+        alasanReject: identical(alasanReject, _sentinel) ? this.alasanReject : alasanReject as String?,
+        qtyLebih: qtyLebih ?? this.qtyLebih,
+        qtyPakaiSisa: qtyPakaiSisa ?? this.qtyPakaiSisa,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'nomorTask': nomorTask,
+        'kodeBarang': kodeBarang,
+        'namaBarang': namaBarang,
+        'qtyTarget': qtyTarget,
+        'deadlineTanggal': deadlineTanggal,
+        'deadlineJam': deadlineJam,
+        'urgency': urgency,
+        'isAutoMTO': isAutoMTO,
+        'status': status,
+        'catatan': catatan,
+        'operator': operator,
+        'selesaiTimestamp': selesaiTimestamp,
+        'alasanKendala': alasanKendala,
+        'orderIndex': orderIndex,
+        'buktiFotoSelesai': buktiFotoSelesai,
+        'desainPath': desainPath,
+        'mulaiTimestamp': mulaiTimestamp,
+        'createdAt': createdAt,
+        'logoBaru': logoBaru,
+        'alasanTelat': alasanTelat,
+        'qtyReject': qtyReject,
+        'alasanReject': alasanReject,
+        'qtyLebih': qtyLebih,
+        'qtyPakaiSisa': qtyPakaiSisa,
+      };
+
+  factory ProductionTaskEntity.fromFirestore(String id, Map<String, dynamic> data) => ProductionTaskEntity(
+        id: id,
+        nomorTask: data['nomorTask'] as String? ?? '',
+        kodeBarang: data['kodeBarang'] as String? ?? '',
+        namaBarang: data['namaBarang'] as String? ?? '',
+        qtyTarget: (data['qtyTarget'] as num?)?.toInt() ?? 0,
+        deadlineTanggal: data['deadlineTanggal'] as String? ?? '',
+        deadlineJam: data['deadlineJam'] as String? ?? '17:00',
+        urgency: data['urgency'] as String? ?? 'Sedang',
+        isAutoMTO: data['isAutoMTO'] as bool? ?? false,
+        status: data['status'] as String? ?? 'Menunggu',
+        catatan: data['catatan'] as String?,
+        operator: data['operator'] as String?,
+        selesaiTimestamp: (data['selesaiTimestamp'] as num?)?.toInt(),
+        alasanKendala: data['alasanKendala'] as String?,
+        orderIndex: (data['orderIndex'] as num?)?.toInt() ?? 0,
+        buktiFotoSelesai: data['buktiFotoSelesai'] as String?,
+        desainPath: data['desainPath'] as String?,
+        mulaiTimestamp: (data['mulaiTimestamp'] as num?)?.toInt(),
+        createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        logoBaru: data['logoBaru'] as bool? ?? true,
+        alasanTelat: data['alasanTelat'] as String?,
+        qtyReject: (data['qtyReject'] as num?)?.toInt() ?? 0,
+        alasanReject: data['alasanReject'] as String?,
+        qtyLebih: (data['qtyLebih'] as num?)?.toInt() ?? 0,
+        qtyPakaiSisa: (data['qtyPakaiSisa'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class ProductionTaskInvoiceCrossRef {
+  final String taskId;
+  final String invoiceId;
+  final int qtyDefisit;
+
+  ProductionTaskInvoiceCrossRef({
+    required this.taskId,
+    required this.invoiceId,
+    required this.qtyDefisit,
+  });
+}
+
+class SupplierEntity {
+  final String id;
+  final String nama;
+  final String? kontak;
+  final String alamat;
+  final String? pic;
+  final String? npwp;
+  final String? rekening;
+  final int terminHari;
+  final String? catatan;
+  final double tarifSablonPerPcs;
+  final bool isMarketing;
+  final int createdAt;
+
+  SupplierEntity({
+    required this.id,
+    required this.nama,
+    this.kontak,
+    this.alamat = '',
+    this.pic,
+    this.npwp,
+    this.rekening,
+    this.terminHari = 30,
+    this.catatan,
+    this.tarifSablonPerPcs = 0.0,
+    this.isMarketing = false,
+    int? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  SupplierEntity copyWith({
+    String? id,
+    String? nama,
+    Object? kontak = _sentinel,
+    String? alamat,
+    Object? pic = _sentinel,
+    Object? npwp = _sentinel,
+    Object? rekening = _sentinel,
+    int? terminHari,
+    Object? catatan = _sentinel,
+    double? tarifSablonPerPcs,
+    bool? isMarketing,
+    int? createdAt,
+  }) =>
+      SupplierEntity(
+        id: id ?? this.id,
+        nama: nama ?? this.nama,
+        kontak: identical(kontak, _sentinel) ? this.kontak : kontak as String?,
+        alamat: alamat ?? this.alamat,
+        pic: identical(pic, _sentinel) ? this.pic : pic as String?,
+        npwp: identical(npwp, _sentinel) ? this.npwp : npwp as String?,
+        rekening: identical(rekening, _sentinel) ? this.rekening : rekening as String?,
+        terminHari: terminHari ?? this.terminHari,
+        catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
+        tarifSablonPerPcs: tarifSablonPerPcs ?? this.tarifSablonPerPcs,
+        isMarketing: isMarketing ?? this.isMarketing,
+        createdAt: createdAt ?? this.createdAt,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'nama': nama,
+        'kontak': kontak,
+        'alamat': alamat,
+        'pic': pic,
+        'npwp': npwp,
+        'rekening': rekening,
+        'terminHari': terminHari,
+        'tarifSablonPerPcs': tarifSablonPerPcs,
+        'isMarketing': isMarketing,
+        'catatan': catatan,
+        'createdAt': createdAt,
+      };
+
+  factory SupplierEntity.fromFirestore(String id, Map<String, dynamic> data) => SupplierEntity(
+        id: id,
+        nama: data['nama'] as String? ?? '',
+        kontak: data['kontak'] as String?,
+        alamat: data['alamat'] as String? ?? '',
+        pic: data['pic'] as String?,
+        npwp: data['npwp'] as String?,
+        rekening: data['rekening'] as String?,
+        terminHari: (data['terminHari'] as num?)?.toInt() ?? 30,
+        tarifSablonPerPcs: (data['tarifSablonPerPcs'] as num?)?.toDouble() ?? 0.0,
+        isMarketing: data['isMarketing'] as bool? ?? false,
+        catatan: data['catatan'] as String?,
+        createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+}
+
+class PurchaseOrderEntity {
+  final String id;
+  final String nomorPO;
+  final String supplierId;
+  final String tanggalPesan;
+  final String? estimasiTerima;
+  final String status; // Dipesan, Dikirim Supplier, Diterima, Batal
+  final double totalHarga;
+  final String? catatan;
+  final String? diterimaTanggal;
+  final double ongkir;
+  final int createdAt;
+
+  PurchaseOrderEntity({
+    required this.id,
+    required this.nomorPO,
+    required this.supplierId,
+    required this.tanggalPesan,
+    this.estimasiTerima,
+    this.status = 'Dipesan',
+    this.totalHarga = 0.0,
+    this.catatan,
+    this.diterimaTanggal,
+    this.ongkir = 0.0,
+    int? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  PurchaseOrderEntity copyWith({
+    String? id,
+    String? nomorPO,
+    String? supplierId,
+    String? tanggalPesan,
+    Object? estimasiTerima = _sentinel,
+    String? status,
+    double? totalHarga,
+    Object? catatan = _sentinel,
+    Object? diterimaTanggal = _sentinel,
+    double? ongkir,
+    int? createdAt,
+  }) =>
+      PurchaseOrderEntity(
+        id: id ?? this.id,
+        nomorPO: nomorPO ?? this.nomorPO,
+        supplierId: supplierId ?? this.supplierId,
+        tanggalPesan: tanggalPesan ?? this.tanggalPesan,
+        estimasiTerima: identical(estimasiTerima, _sentinel) ? this.estimasiTerima : estimasiTerima as String?,
+        status: status ?? this.status,
+        totalHarga: totalHarga ?? this.totalHarga,
+        catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
+        diterimaTanggal: identical(diterimaTanggal, _sentinel) ? this.diterimaTanggal : diterimaTanggal as String?,
+        ongkir: ongkir ?? this.ongkir,
+        createdAt: createdAt ?? this.createdAt,
+      );
+
+  Map<String, dynamic> toFirestoreMap(List<PurchaseOrderItemEntity> items) => {
+        'id': id,
+        'nomorPO': nomorPO,
+        'supplierId': supplierId,
+        'tanggalPesan': tanggalPesan,
+        'estimasiTerima': estimasiTerima,
+        'status': status,
+        'totalHarga': totalHarga,
+        'catatan': catatan,
+        'diterimaTanggal': diterimaTanggal,
+        'ongkir': ongkir,
+        'createdAt': createdAt,
+        'items': items
+            .map((it) => {
+                  'id': it.id,
+                  'kodeBarang': it.kodeBarang,
+                  'namaBarang': it.namaBarang,
+                  'qty': it.qty,
+                  'hargaSatuan': it.hargaSatuan,
+                  'subtotal': it.subtotal,
+                })
+            .toList(),
+      };
+
+  factory PurchaseOrderEntity.fromFirestore(String id, Map<String, dynamic> data) => PurchaseOrderEntity(
+        id: id,
+        nomorPO: data['nomorPO'] as String? ?? '',
+        supplierId: data['supplierId'] as String? ?? '',
+        tanggalPesan: data['tanggalPesan'] as String? ?? '',
+        estimasiTerima: data['estimasiTerima'] as String?,
+        status: data['status'] as String? ?? 'Dipesan',
+        totalHarga: (data['totalHarga'] as num?)?.toDouble() ?? 0.0,
+        catatan: data['catatan'] as String?,
+        diterimaTanggal: data['diterimaTanggal'] as String?,
+        ongkir: (data['ongkir'] as num?)?.toDouble() ?? 0.0,
+        createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+}
+
+class PurchaseOrderItemEntity {
+  final String id;
+  final String poId;
+  final String kodeBarang;
+  final String namaBarang;
+  final int qty;
+  final double hargaSatuan;
+  final double subtotal;
+
+  PurchaseOrderItemEntity({
+    required this.id,
+    required this.poId,
+    required this.kodeBarang,
+    required this.namaBarang,
+    required this.qty,
+    this.hargaSatuan = 0.0,
+    this.subtotal = 0.0,
+  });
+
+  PurchaseOrderItemEntity copyWith({
+    String? id,
+    String? poId,
+    String? kodeBarang,
+    String? namaBarang,
+    int? qty,
+    double? hargaSatuan,
+    double? subtotal,
+  }) =>
+      PurchaseOrderItemEntity(
+        id: id ?? this.id,
+        poId: poId ?? this.poId,
+        kodeBarang: kodeBarang ?? this.kodeBarang,
+        namaBarang: namaBarang ?? this.namaBarang,
+        qty: qty ?? this.qty,
+        hargaSatuan: hargaSatuan ?? this.hargaSatuan,
+        subtotal: subtotal ?? this.subtotal,
+      );
+}
+
+class MasterLookupEntity {
+  final int id;
+  final String kategori;
+  final String nama;
+
+  MasterLookupEntity({
+    this.id = 0,
+    required this.kategori,
+    required this.nama,
+  });
+}
+
+class CompanyProfileEntity {
+  final int id;
+  final String namaPerusahaan;
+  final String tagline;
+  final String alamat;
+  final String telepon;
+  final String email;
+  final String namaBank;
+  final String atasNama;
+  final String nomorRekening;
+  final int thresholdPiutangHari;
+  final double thresholdApprovalNominal;
+  final double thresholdApprovalDiskonPersen;
+  final int kapasitasProduksiPerHari;
+  final String? logoPath;
+  final int updatedAt;
+  final double jamKerjaPerHari;
+  final String jamKerjaKhusus;
+  final double jamScreenBaru;
+  final double jamScreenAda;
+  final int pcsPerJamCup;
+  final int pcsPerJamBowl;
+  final String alasanTelat;
+  final String alasanReject;
+
+  CompanyProfileEntity({
+    this.id = 1,
+    this.namaPerusahaan = 'INDOPACK LESTARI',
+    this.tagline = 'Distributor Kemasan Minuman, Sablon Cup & Packaging Custom',
+    this.alamat = 'Jln Edelweis Blok KA No. 27 Bumi Indah Tahap 5, Sukamantri, Pasarkemis, Tangerang 15560',
+    this.telepon = '+62 812-8888-0000',
+    this.email = 'order@indopacklestari.com',
+    this.namaBank = 'BANK BCA',
+    this.atasNama = 'ANDRIANSYAH',
+    this.nomorRekening = '0450940534',
+    this.thresholdPiutangHari = 7,
+    this.thresholdApprovalNominal = 1000000.0,
+    this.thresholdApprovalDiskonPersen = 15.0,
+    this.kapasitasProduksiPerHari = 5,
+    this.logoPath,
+    int? updatedAt,
+    this.jamKerjaPerHari = 10.0,
+    this.jamKerjaKhusus = '',
+    this.jamScreenBaru = 2.0,
+    this.jamScreenAda = 1.0,
+    this.pcsPerJamCup = 1000,
+    this.pcsPerJamBowl = 500,
+    this.alasanTelat = '',
+    this.alasanReject = '',
+  }) : updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  double get thresholdApprovalPengeluaran => thresholdApprovalNominal;
+
+  CompanyProfileEntity copyWith({
+    int? id,
+    String? namaPerusahaan,
+    String? tagline,
+    String? alamat,
+    String? telepon,
+    String? email,
+    String? namaBank,
+    String? atasNama,
+    String? nomorRekening,
+    int? thresholdPiutangHari,
+    double? thresholdApprovalNominal,
+    double? thresholdApprovalDiskonPersen,
+    int? kapasitasProduksiPerHari,
+    Object? logoPath = _sentinel,
+    int? updatedAt,
+    double? jamKerjaPerHari,
+    String? jamKerjaKhusus,
+    double? jamScreenBaru,
+    double? jamScreenAda,
+    int? pcsPerJamCup,
+    int? pcsPerJamBowl,
+    String? alasanTelat,
+    String? alasanReject,
+  }) =>
+      CompanyProfileEntity(
+        id: id ?? this.id,
+        namaPerusahaan: namaPerusahaan ?? this.namaPerusahaan,
+        tagline: tagline ?? this.tagline,
+        alamat: alamat ?? this.alamat,
+        telepon: telepon ?? this.telepon,
+        email: email ?? this.email,
+        namaBank: namaBank ?? this.namaBank,
+        atasNama: atasNama ?? this.atasNama,
+        nomorRekening: nomorRekening ?? this.nomorRekening,
+        thresholdPiutangHari: thresholdPiutangHari ?? this.thresholdPiutangHari,
+        thresholdApprovalNominal: thresholdApprovalNominal ?? this.thresholdApprovalNominal,
+        thresholdApprovalDiskonPersen: thresholdApprovalDiskonPersen ?? this.thresholdApprovalDiskonPersen,
+        kapasitasProduksiPerHari: kapasitasProduksiPerHari ?? this.kapasitasProduksiPerHari,
+        logoPath: identical(logoPath, _sentinel) ? this.logoPath : logoPath as String?,
+        updatedAt: updatedAt ?? this.updatedAt,
+        jamKerjaPerHari: jamKerjaPerHari ?? this.jamKerjaPerHari,
+        jamKerjaKhusus: jamKerjaKhusus ?? this.jamKerjaKhusus,
+        jamScreenBaru: jamScreenBaru ?? this.jamScreenBaru,
+        jamScreenAda: jamScreenAda ?? this.jamScreenAda,
+        pcsPerJamCup: pcsPerJamCup ?? this.pcsPerJamCup,
+        pcsPerJamBowl: pcsPerJamBowl ?? this.pcsPerJamBowl,
+        alasanTelat: alasanTelat ?? this.alasanTelat,
+        alasanReject: alasanReject ?? this.alasanReject,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'namaPerusahaan': namaPerusahaan,
+        'tagline': tagline,
+        'alamat': alamat,
+        'telepon': telepon,
+        'email': email,
+        'namaBank': namaBank,
+        'atasNama': atasNama,
+        'nomorRekening': nomorRekening,
+        'thresholdPiutangHari': thresholdPiutangHari,
+        'thresholdApprovalNominal': thresholdApprovalNominal,
+        'thresholdApprovalDiskonPersen': thresholdApprovalDiskonPersen,
+        'kapasitasProduksiPerHari': kapasitasProduksiPerHari,
+        'logoPath': logoPath,
+        'jamKerjaPerHari': jamKerjaPerHari,
+        'jamKerjaKhusus': jamKerjaKhusus,
+        'jamScreenBaru': jamScreenBaru,
+        'jamScreenAda': jamScreenAda,
+        'pcsPerJamCup': pcsPerJamCup,
+        'pcsPerJamBowl': pcsPerJamBowl,
+        'alasanTelat': alasanTelat,
+        'alasanReject': alasanReject,
+        'updatedAt': updatedAt,
+      };
+
+  factory CompanyProfileEntity.fromFirestore(Map<String, dynamic> data) => CompanyProfileEntity(
+        id: 1,
+        namaPerusahaan: data['namaPerusahaan'] as String? ?? 'INDOPACK LESTARI',
+        tagline: data['tagline'] as String? ?? 'Distributor Kemasan Minuman, Sablon Cup & Packaging Custom',
+        alamat: data['alamat'] as String? ?? '',
+        telepon: data['telepon'] as String? ?? '',
+        email: data['email'] as String? ?? '',
+        namaBank: data['namaBank'] as String? ?? 'BANK BCA',
+        atasNama: data['atasNama'] as String? ?? 'ANDRIANSYAH',
+        nomorRekening: data['nomorRekening'] as String? ?? '0450940534',
+        thresholdPiutangHari: (data['thresholdPiutangHari'] as num?)?.toInt() ?? 7,
+        thresholdApprovalNominal: (data['thresholdApprovalNominal'] as num?)?.toDouble() ?? 1000000.0,
+        thresholdApprovalDiskonPersen: (data['thresholdApprovalDiskonPersen'] as num?)?.toDouble() ?? 15.0,
+        kapasitasProduksiPerHari: (data['kapasitasProduksiPerHari'] as num?)?.toInt() ?? 5,
+        logoPath: data['logoPath'] as String?,
+        updatedAt: (data['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        jamKerjaPerHari: (data['jamKerjaPerHari'] as num?)?.toDouble() ?? 10.0,
+        jamKerjaKhusus: data['jamKerjaKhusus'] as String? ?? '',
+        jamScreenBaru: (data['jamScreenBaru'] as num?)?.toDouble() ?? 2.0,
+        jamScreenAda: (data['jamScreenAda'] as num?)?.toDouble() ?? 1.0,
+        pcsPerJamCup: (data['pcsPerJamCup'] as num?)?.toInt() ?? 1000,
+        pcsPerJamBowl: (data['pcsPerJamBowl'] as num?)?.toInt() ?? 500,
+        alasanTelat: data['alasanTelat'] as String? ?? '',
+        alasanReject: data['alasanReject'] as String? ?? '',
+      );
+}
+
+class ActivityLogEntity {
+  final String id;
+  final int timestamp;
+  final String tanggal;
+  final String tipe;
+  final String judul;
+  final String deskripsi;
+  final String? referensiId;
+
+  ActivityLogEntity({
+    required this.id,
+    int? timestamp,
+    required this.tanggal,
+    required this.tipe,
+    required this.judul,
+    required this.deskripsi,
+    this.referensiId,
+  }) : timestamp = timestamp ?? DateTime.now().millisecondsSinceEpoch;
+}
+
+class ReturBarangEntity {
+  final String id;
+  final String kodeBarang;
+  final int qty;
+  final String tanggal;
+  final String alasan;
+  final String? invoiceIdAsal;
+  final String status; // Diproses, Selesai
+  final bool bisaDijual;
+  final int createdAt;
+
+  ReturBarangEntity({
+    required this.id,
+    required this.kodeBarang,
+    required this.qty,
+    required this.tanggal,
+    required this.alasan,
+    this.invoiceIdAsal,
+    this.status = 'Diproses',
+    this.bisaDijual = false,
+    int? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  ReturBarangEntity copyWith({
+    String? id,
+    String? kodeBarang,
+    int? qty,
+    String? tanggal,
+    String? alasan,
+    Object? invoiceIdAsal = _sentinel,
+    String? status,
+    bool? bisaDijual,
+    int? createdAt,
+  }) =>
+      ReturBarangEntity(
+        id: id ?? this.id,
+        kodeBarang: kodeBarang ?? this.kodeBarang,
+        qty: qty ?? this.qty,
+        tanggal: tanggal ?? this.tanggal,
+        alasan: alasan ?? this.alasan,
+        invoiceIdAsal: identical(invoiceIdAsal, _sentinel) ? this.invoiceIdAsal : invoiceIdAsal as String?,
+        status: status ?? this.status,
+        bisaDijual: bisaDijual ?? this.bisaDijual,
+        createdAt: createdAt ?? this.createdAt,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'kodeBarang': kodeBarang,
+        'qty': qty,
+        'tanggal': tanggal,
+        'alasan': alasan,
+        'invoiceIdAsal': invoiceIdAsal,
+        'status': status,
+        'bisaDijual': bisaDijual,
+        'createdAt': createdAt,
+      };
+
+  factory ReturBarangEntity.fromFirestore(String id, Map<String, dynamic> data) => ReturBarangEntity(
+        id: id,
+        kodeBarang: data['kodeBarang'] as String? ?? '',
+        qty: (data['qty'] as num?)?.toInt() ?? 0,
+        tanggal: data['tanggal'] as String? ?? '',
+        alasan: data['alasan'] as String? ?? '',
+        invoiceIdAsal: data['invoiceIdAsal'] as String?,
+        status: data['status'] as String? ?? 'Diproses',
+        bisaDijual: data['bisaDijual'] as bool? ?? true,
+        createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+}
+
+class BankMutationEntity {
+  final String id;
+  final String tanggal;
+  final double nominal;
+  final String keterangan;
+  final bool isMatched;
+  final String? matchedTransactionId;
+
+  BankMutationEntity({
+    required this.id,
+    required this.tanggal,
+    required this.nominal,
+    required this.keterangan,
+    this.isMatched = false,
+    this.matchedTransactionId,
+  });
+
+  BankMutationEntity copyWith({
+    String? id,
+    String? tanggal,
+    double? nominal,
+    String? keterangan,
+    bool? isMatched,
+    Object? matchedTransactionId = _sentinel,
+  }) =>
+      BankMutationEntity(
+        id: id ?? this.id,
+        tanggal: tanggal ?? this.tanggal,
+        nominal: nominal ?? this.nominal,
+        keterangan: keterangan ?? this.keterangan,
+        isMatched: isMatched ?? this.isMatched,
+        matchedTransactionId:
+            identical(matchedTransactionId, _sentinel) ? this.matchedTransactionId : matchedTransactionId as String?,
+      );
+}
+
+class JurnalEntity {
+  final String id;
+  final String kunci;
+  final int versi;
+  final String tanggal;
+  final String referensi;
+  final String keterangan;
+  final String? dibalikDari;
+  final String sidikJari;
+  final int createdAt;
+
+  JurnalEntity({
+    required this.id,
+    required this.kunci,
+    required this.versi,
+    required this.tanggal,
+    required this.referensi,
+    required this.keterangan,
+    this.dibalikDari,
+    required this.sidikJari,
+    int? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  Map<String, dynamic> toFirestoreMap(List<JurnalBarisEntity> baris) => {
+        'kunci': kunci,
+        'versi': versi,
+        'tanggal': tanggal,
+        'referensi': referensi,
+        'keterangan': keterangan,
+        'dibalikDari': dibalikDari,
+        'sidikJari': sidikJari,
+        'createdAt': createdAt,
+        'baris': baris
+            .map((b) => {
+                  'akun': b.akun,
+                  'debit': b.debit,
+                  'kredit': b.kredit,
+                  'pesanan': b.pesanan,
+                })
+            .toList(),
+      };
+}
+
+class JurnalBarisEntity {
+  final String id;
+  final String jurnalId;
+  final String akun;
+  final double debit;
+  final double kredit;
+  final String? pesanan;
+
+  JurnalBarisEntity({
+    required this.id,
+    required this.jurnalId,
+    required this.akun,
+    required this.debit,
+    required this.kredit,
+    this.pesanan,
+  });
+}
+
+class ProspekEntity {
+  final String id;
+  final String nama;
+  final String? wa;
+  final String? lokasi;
+  final String sumber;
+  final String tahap;
+  final String? catatan;
+  final String? followUp;
+  final String? customerId;
+  final int createdAt;
+  final int updatedAt;
+
+  ProspekEntity({
+    required this.id,
+    required this.nama,
+    this.wa,
+    this.lokasi,
+    this.sumber = 'WA',
+    this.tahap = 'Baru',
+    this.catatan,
+    this.followUp,
+    this.customerId,
+    int? createdAt,
+    int? updatedAt,
+  })  : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch,
+        updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  ProspekEntity copyWith({
+    String? id,
+    String? nama,
+    Object? wa = _sentinel,
+    Object? lokasi = _sentinel,
+    String? sumber,
+    String? tahap,
+    Object? catatan = _sentinel,
+    Object? followUp = _sentinel,
+    Object? customerId = _sentinel,
+    int? createdAt,
+    int? updatedAt,
+  }) =>
+      ProspekEntity(
+        id: id ?? this.id,
+        nama: nama ?? this.nama,
+        wa: identical(wa, _sentinel) ? this.wa : wa as String?,
+        lokasi: identical(lokasi, _sentinel) ? this.lokasi : lokasi as String?,
+        sumber: sumber ?? this.sumber,
+        tahap: tahap ?? this.tahap,
+        catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
+        followUp: identical(followUp, _sentinel) ? this.followUp : followUp as String?,
+        customerId: identical(customerId, _sentinel) ? this.customerId : customerId as String?,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'nama': nama,
+        'wa': wa,
+        'lokasi': lokasi,
+        'sumber': sumber,
+        'tahap': tahap,
+        'catatan': catatan,
+        'followUp': followUp,
+        'customerId': customerId,
+        'createdAt': createdAt,
+        'updatedAt': updatedAt,
+      };
+
+  factory ProspekEntity.fromFirestore(String id, Map<String, dynamic> d) => ProspekEntity(
+        id: id,
+        nama: d['nama'] as String? ?? '',
+        wa: d['wa'] as String?,
+        lokasi: d['lokasi'] as String?,
+        sumber: d['sumber'] as String? ?? 'WA',
+        tahap: d['tahap'] as String? ?? 'Baru',
+        catatan: d['catatan'] as String?,
+        followUp: d['followUp'] as String?,
+        customerId: d['customerId'] as String?,
+        createdAt: (d['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        updatedAt: (d['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+}
+
+class HppCustomerEntity {
+  final String id; // "<customerId>|<kodeBarang>"
+  final String customerId;
+  final String kodeBarang;
+  final String? kodeTutup;
+  final double modalSablon;
+  final double feeMarketing;
+  final double ongkirKirim;
+  final double diskon;
+  final double hargaJual;
+  final double targetMargin;
+  final String? catatan;
+  final int updatedAt;
+
+  HppCustomerEntity({
+    required this.id,
+    required this.customerId,
+    required this.kodeBarang,
+    this.kodeTutup,
+    this.modalSablon = 0.0,
+    this.feeMarketing = 0.0,
+    this.ongkirKirim = 0.0,
+    this.diskon = 0.0,
+    this.hargaJual = 0.0,
+    this.targetMargin = 0.0,
+    this.catatan,
+    int? updatedAt,
+  }) : updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  HppCustomerEntity copyWith({
+    String? id,
+    String? customerId,
+    String? kodeBarang,
+    Object? kodeTutup = _sentinel,
+    double? modalSablon,
+    double? feeMarketing,
+    double? ongkirKirim,
+    double? diskon,
+    double? hargaJual,
+    double? targetMargin,
+    Object? catatan = _sentinel,
+    int? updatedAt,
+  }) =>
+      HppCustomerEntity(
+        id: id ?? this.id,
+        customerId: customerId ?? this.customerId,
+        kodeBarang: kodeBarang ?? this.kodeBarang,
+        kodeTutup: identical(kodeTutup, _sentinel) ? this.kodeTutup : kodeTutup as String?,
+        modalSablon: modalSablon ?? this.modalSablon,
+        feeMarketing: feeMarketing ?? this.feeMarketing,
+        ongkirKirim: ongkirKirim ?? this.ongkirKirim,
+        diskon: diskon ?? this.diskon,
+        hargaJual: hargaJual ?? this.hargaJual,
+        targetMargin: targetMargin ?? this.targetMargin,
+        catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'customerId': customerId,
+        'kodeBarang': kodeBarang,
+        'kodeTutup': kodeTutup,
+        'modalSablon': modalSablon,
+        'feeMarketing': feeMarketing,
+        'ongkirKirim': ongkirKirim,
+        'diskon': diskon,
+        'hargaJual': hargaJual,
+        'targetMargin': targetMargin,
+        'catatan': catatan,
+        'updatedAt': updatedAt,
+      };
+
+  static HppCustomerEntity? fromFirestore(String id, Map<String, dynamic> d) {
+    final cid = d['customerId'] as String?;
+    final kb = d['kodeBarang'] as String?;
+    if (cid == null || kb == null) return null;
+    double numVal(String k) => (d[k] as num?)?.toDouble() ?? 0.0;
+    return HppCustomerEntity(
+      id: id,
+      customerId: cid,
+      kodeBarang: kb,
+      kodeTutup: d['kodeTutup'] as String?,
+      modalSablon: numVal('modalSablon'),
+      feeMarketing: numVal('feeMarketing'),
+      ongkirKirim: numVal('ongkirKirim'),
+      diskon: numVal('diskon'),
+      hargaJual: numVal('hargaJual'),
+      targetMargin: numVal('targetMargin'),
+      catatan: d['catatan'] as String?,
+      updatedAt: (d['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+}
+
+const Object _sentinel = Object();

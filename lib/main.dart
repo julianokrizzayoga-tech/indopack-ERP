@@ -1,6 +1,17 @@
 // GudangKu Admin (Flutter) — dipecah dari desain DartPad owner; satu library, file lain lewat `part`.
+import 'dart:async';
 import 'dart:math' as math;
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'core/auth_manager.dart';
+import 'core/entities.dart';
+import 'core/firebase_options.dart';
+import 'core/firestore_sync_manager.dart';
+
+export 'core/auth_manager.dart';
+export 'core/entities.dart';
+export 'core/firebase_options.dart';
+export 'core/firestore_sync_manager.dart';
 
 part 'core/format.dart';
 part 'core/theme.dart';
@@ -23,7 +34,18 @@ part 'screens/tambah_supplier_screen.dart';
 part 'screens/terima_barang_screen.dart';
 part 'screens/utang_screen.dart';
 
-void main() => runApp(const GudangKuApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (_) {
+    // Tetap jalan mulus secara Offline-First bila lingkungan lokal/test tanpa koneksi
+  }
+  await app.initFirebaseAndSync();
+  runApp(const GudangKuApp());
+}
 
 class GudangKuApp extends StatelessWidget {
   const GudangKuApp({super.key});

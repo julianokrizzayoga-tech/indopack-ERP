@@ -29,12 +29,80 @@ class LainnyaScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SoftPage(
-      title: 'Lainnya',
-      subtitle: 'Semua menu GudangKu',
-      bottomInset: 130,
-      children: [
-        const Entrance(index: 0, child: TitleView('Barang & supplier')),
+    return ListenableBuilder(
+      listenable: app,
+      builder: (context, _) => SoftPage(
+        title: 'Lainnya',
+        subtitle: 'Semua menu GudangKu',
+        bottomInset: 130,
+        children: [
+          Entrance(
+            index: 0,
+            child: Panel(
+              gradient: GK.inkGradient,
+              glowColor: GK.ink,
+              leaf: 40,
+              onTap: () => _showAuthAndSyncSheet(context),
+              child: Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: const BoxDecoration(
+                      color: Color(0x28FFFFFF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.cloud_sync_rounded, color: Colors.white),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              app.currentUserRole.displayName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            if (app.isOwnerAccount) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: GK.brand,
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: const Text(
+                                  'OWNER',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${app.currentUserEmail} · ${app.syncStatusLabel}',
+                          style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
+                ],
+              ),
+            ),
+          ),
+          const Entrance(index: 1, child: TitleView('Barang & supplier')),
         Entrance(
           index: 1,
           child: _ModuleGrid(
@@ -224,6 +292,134 @@ class LainnyaScreen extends StatelessWidget {
           ),
         ),
       ],
+    ),
+  );
+  }
+
+  void _showAuthAndSyncSheet(BuildContext context) {
+    final emailCtrl = TextEditingController(
+      text: app.currentUserEmail == 'Guest'
+          ? 'andrisyah484@gmail.com'
+          : app.currentUserEmail,
+    );
+    final passCtrl = TextEditingController();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheet) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              MediaQuery.of(sheetCtx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Akun & Sinkronisasi Cloud',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
+                  const Text(
+                    'Firebase Auth & Cloud Firestore (project: indopack-lestari)',
+                    style: TextStyle(fontSize: 13, color: GK.muted),
+                  ),
+                  const SizedBox(height: 14),
+                  Panel(
+                    color: GK.ground,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        KV('Akun aktif', app.currentUserEmail, strong: true),
+                        KV('Peran (Role)', app.currentUserRole.displayName),
+                        KV('Hak Owner (ACC)', app.isOwnerAccount ? 'Ya · Akun Owner' : 'Bukan Owner'),
+                        KV('Status Cloud', app.syncStatusLabel),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Ganti Peran Tampilan (Role)',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  ChipToggle<UserRole>(
+                    value: app.currentUserRole,
+                    onChanged: (r) async {
+                      await app.switchRole(r);
+                      setSheet(() {});
+                    },
+                    items: const [
+                      (UserRole.SUPER_ADMIN, 'Super Admin'),
+                      (UserRole.OPERATOR, 'Operator'),
+                      (UserRole.AKUNTAN, 'Akuntan'),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: emailCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Email akun (Owner / Staff)',
+                      hintText: 'andrisyah484@gmail.com / rafkazrul@gmail.com',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: passCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Password Firebase Auth',
+                      hintText: 'Kosongkan untuk simulasi sesi lokal',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            await app.signOutCloud();
+                            if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                            if (context.mounted) {
+                              toast(context, 'Keluar dari sesi akun');
+                            }
+                          },
+                          icon: const Icon(Icons.logout_rounded, size: 18),
+                          label: const Text('Logout'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton.icon(
+                          onPressed: () async {
+                            final msg = await app.signInCloud(
+                              emailCtrl.text,
+                              passCtrl.text,
+                            );
+                            if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                            if (context.mounted) toast(context, msg);
+                          },
+                          icon: const Icon(Icons.cloud_done_rounded, size: 18),
+                          label: const Text('Masuk & Sinkronkan'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

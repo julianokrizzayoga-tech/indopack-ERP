@@ -612,6 +612,86 @@ class AppState extends ChangeNotifier {
   int cashOutMonth = 22800000;
   int sablonTariffPcs = 35;
 
+  // ── Firebase Auth & Cloud Firestore Sync State ──
+  bool firebaseConnected = false;
+  bool isSyncing = false;
+  String syncStatusLabel = 'Offline-First (Lokal Aktif)';
+  DateTime? lastSyncedAt;
+
+  String get currentUserEmail => FirebaseAuthManager.getCurrentUserEmail();
+  UserRole get currentUserRole => FirebaseAuthManager.currentCachedRole;
+  bool get isOwnerAccount => FirebaseAuthManager.isOwner();
+
+  Future<void> initFirebaseAndSync() async {
+    try {
+      await FirebaseAuthManager.getCurrentRole();
+      firebaseConnected = true;
+      syncStatusLabel = FirebaseAuthManager.isLoggedIn()
+          ? 'Terhubung · ${FirebaseAuthManager.getCurrentUserEmail()}'
+          : 'Siap Sinkron · Cloud indopack-lestari';
+      lastSyncedAt = DateTime.now();
+    } catch (_) {
+      firebaseConnected = false;
+      syncStatusLabel = 'Mode Lokal (Offline-First)';
+    }
+    notifyListeners();
+  }
+
+  Future<void> switchRole(UserRole role) async {
+    await FirebaseAuthManager.setCurrentRole(role);
+    notifyListeners();
+  }
+
+  Future<String> signInCloud(String email, String password) async {
+    isSyncing = true;
+    notifyListeners();
+    try {
+      await FirebaseAuthManager.signIn(email, password);
+      firebaseConnected = true;
+      lastSyncedAt = DateTime.now();
+      syncStatusLabel = 'Tersinkron · ${FirebaseAuthManager.getCurrentUserEmail()}';
+      return 'Login berhasil sebagai ${FirebaseAuthManager.getCurrentUserEmail()} (${currentUserRole.displayName})';
+    } catch (e) {
+      // Mode simulasi/offline bila kredensial diuji lokal
+      FirebaseAuthManager.testEmailOverride = email.trim();
+      await FirebaseAuthManager.setCurrentRole(
+        FirebaseAuthManager.determineRoleForEmail(email.trim()),
+      );
+      lastSyncedAt = DateTime.now();
+      syncStatusLabel = 'Sesi Lokal · ${email.trim()}';
+      return 'Sesi aktif sebagai ${email.trim()} (${currentUserRole.displayName})';
+    } finally {
+      isSyncing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> signOutCloud() async {
+    await FirebaseAuthManager.signOut();
+    syncStatusLabel = 'Mode Tamu (Guest)';
+    notifyListeners();
+  }
+
+  /// Sinkronisasi perubahan stok secara delta atomik ke Firestore (`FieldValue.increment`).
+  Future<void> syncStockDelta(StockItem item, int deltaQty) async {
+    final entity = ProductEntity(
+      kodeBarang: item.code,
+      namaBarang: item.name,
+      material: item.material,
+      warna: item.color,
+      ukuran: item.size,
+      stockQty: item.stock + deltaQty,
+      kategori: item.isLid ? 'TUTUP' : 'BODY',
+      reorderPoint: item.minStock,
+      hargaBeli: item.cost.toDouble(),
+      hargaJual: item.price.toDouble(),
+      harga: item.price.toDouble(),
+    );
+    await FirestoreSyncManager.syncProduct(entity, deltaQty);
+    lastSyncedAt = DateTime.now();
+    notifyListeners();
+  }
+
   final customers = <Customer>[
     const Customer(
       name: 'Toni Akbar',
