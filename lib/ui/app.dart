@@ -1,0 +1,173 @@
+// Pengendali app: database lokal, repository, akun & peran, status sinkron.
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/auth_manager.dart';
+import '../core/firestore_sync_manager.dart';
+import '../core/indopack_repository.dart';
+import '../core/local_db.dart';
+import 'format.dart';
+import 'kit.dart';
+
+/// Satu objek untuk seluruh app; layar mendengarkan lewat `ListenableBuilder(listenable: gk, ...)`.
+final gk = Gk._();
+
+class Gk extends ChangeNotifier {
+  Gk._();
+
+  late final AppDatabase db;
+  late final IndopackRepository repo;
+  late final LocalDb local;
+  bool ready = false;
+
+  User? user;
+  UserRole role = UserRole.SUPER_ADMIN;
+
+  bool get loggedIn => user != null;
+  String get email => user?.email ?? '';
+  bool get isOwner => FirebaseAuthManager.isOwner(email);
+
+  /// Operator melihat tampilan produksi saja (bar 3 tab, tanpa harga & uang).
+  bool get isOperator => role == UserRole.OPERATOR && !isOwner;
+  String get namaPanggil {
+    final n = user?.displayName;
+    if (n != null && n.trim().isNotEmpty) return n.trim().split(' ').first;
+    final e = email.split('@').first.replaceAll(RegExp(r'[0-9._]+'), ' ').trim();
+    return e.isEmpty ? 'Admin' : '${e[0].toUpperCase()}${e.substring(1)}';
+  }
+
+  String get peranLabel => isOwner ? 'Owner' : role.displayName;
+
+  // ── Status sinkron ──
+  bool online = true;
+  bool pendingWrites = false;
+  DateTime? lastSync;
+  StreamSubscription<dynamic>? _meta;
+  StreamSubscription<User?>? _auth;
+
+  SyncState get syncState => !online ? SyncState.offline : (pendingWrites ? SyncState.running : SyncState.ok);
+  String get syncText => !online
+      ? 'Offline · disimpan di HP'
+      : pendingWrites
+          ? 'Menyinkron…'
+          : (lastSync == null ? 'Tersinkron' : 'Tersinkron ${jam(lastSync!)}');
+
+  Future<void> init() async {
+    db = AppDatabase();
+    local = await LocalDb.open(db);
+    repo = IndopackRepository(db);
+    local.onChanged = () {
+      lastSync = DateTime.now();
+      notifyListeners();
+    };
+    IndopackRepository.kodePerangkat = await _kodePerangkat();
+    try {
+      _auth = FirebaseAuth.instance.authStateChanges().listen(_onAuth);
+    } catch (_) {
+      // Firebase tidak tersedia (mis. tes): app tetap jalan dengan data di HP.
+    }
+    ready = true;
+    notifyListeners();
+  }
+
+  Future<void> _onAuth(User? u) async {
+    user = u;
+    if (u != null) {
+      role = await FirebaseAuthManager.getCurrentRole();
+      await FirestoreSyncManager.startRealtimeSync(db.store);
+      _watchConnection();
+    } else {
+      await FirestoreSyncManager.stopRealtimeSync();
+      await _meta?.cancel();
+    }
+    notifyListeners();
+  }
+
+  void _watchConnection() {
+    _meta?.cancel();
+    _meta = FirebaseFirestore.instance
+        .collection('system')
+        .doc('meta')
+        .snapshots(includeMetadataChanges: true)
+        .listen((s) {
+      online = !s.metadata.isFromCache;
+      pendingWrites = s.metadata.hasPendingWrites;
+      if (online) lastSync = DateTime.now();
+      notifyListeners();
+    }, onError: (_) {});
+  }
+
+  /// Masuk dengan akun yang sama dengan app Kotlin. Mengembalikan pesan galat, atau null bila berhasil.
+  Future<String?> signIn(String email, String password) async {
+    try {
+      await FirebaseAuthManager.signIn(email, password);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return switch (e.code) {
+        'invalid-credential' || 'wrong-password' || 'user-not-found' => 'Email atau kata sandi salah.',
+        'network-request-failed' => 'Tidak ada internet. Login pertama kali butuh koneksi.',
+        'too-many-requests' => 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.',
+        _ => 'Login gagal (${e.code}).',
+      };
+    } catch (e) {
+      return 'Login gagal: $e';
+    }
+  }
+
+  Future<void> signOut() async {
+    await local.flush();
+    await FirebaseAuthManager.signOut();
+  }
+
+  Future<void> setRole(UserRole r) async {
+    await FirebaseAuthManager.setCurrentRole(r);
+    role = r;
+    notifyListeners();
+  }
+
+  /// Jalankan aksi repository: tangani galat jadi pesan, simpan & sinkron, lalu gambar ulang.
+  Future<T?> act<T>(BuildContext context, Future<T> Function(IndopackRepository r) f, {String? done}) async {
+    try {
+      final r = await f(repo);
+      await local.flush();
+      if (done != null && context.mounted) toast(context, done);
+      return r;
+    } catch (e) {
+      if (context.mounted) toast(context, pesanGalat(e));
+      return null;
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  static Future<String> _kodePerangkat() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final ada = p.getString('kode_hp');
+      if (ada != null) return ada;
+      const huruf = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      final r = math.Random.secure();
+      final baru = String.fromCharCodes(List.generate(2, (_) => huruf.codeUnitAt(r.nextInt(huruf.length))));
+      await p.setString('kode_hp', baru);
+      return baru;
+    } catch (_) {
+      return 'XX';
+    }
+  }
+
+  @override
+  void dispose() {
+    _auth?.cancel();
+    _meta?.cancel();
+    super.dispose();
+  }
+}
+
+/// Pesan galat yang bisa dibaca admin (tanpa "Exception:" / "Bad state:").
+String pesanGalat(Object e) =>
+    e.toString().replaceFirst(RegExp(r'^(Exception|Bad state|StateError|ArgumentError|Invalid argument\(s\)):\s*'), '');

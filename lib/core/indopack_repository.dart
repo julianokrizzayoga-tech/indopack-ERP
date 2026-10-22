@@ -1,6 +1,7 @@
 // ignore_for_file: constant_identifier_names
 import 'dart:math' as math;
 import 'akuntansi.dart';
+import 'auth_manager.dart';
 import 'change_log.dart';
 import 'entities.dart';
 import 'firestore_sync_manager.dart';
@@ -1961,7 +1962,10 @@ class IndopackRepository {
 
       final taskId =
           'TASK-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}-${it.no}';
-      final taskNumber = 'PRD-${_nextSeq()}-${it.no}';
+      // Sama dengan app Kotlin: PRD-yyMMdd-HHmm-<no baris>, tidak terulang setelah app dibuka ulang.
+      final t = DateTime.now();
+      String two(int v) => v.toString().padLeft(2, '0');
+      final taskNumber = 'PRD-${two(t.year % 100)}${two(t.month)}${two(t.day)}-${two(t.hour)}${two(t.minute)}-${it.no}';
       final urgencyLevel = isDefisit
           ? 'Urgent'
           : (invoice.deadlineTanggal != null &&
@@ -4803,6 +4807,51 @@ class IndopackRepository {
         ) +
         1;
     return '$prefix${seq.toString().padLeft(3, '0')}';
+  }
+
+  String _prefixInvoice() {
+    final now = DateTime.now();
+    return 'INV/IPL/${now.month.toString().padLeft(2, '0')}/${(now.year % 100).toString().padLeft(2, '0')}/';
+  }
+
+  String _prefixPO() {
+    final now = DateTime.now();
+    return 'PO/IPL/${(now.year % 100).toString().padLeft(2, '0')}${now.month.toString().padLeft(2, '0')}/';
+  }
+
+  /// Perkiraan nomor invoice untuk tampilan form; nomor resmi diambil saat simpan ([ambilNomorInvoiceResmi]).
+  Future<String> generateNextInvoiceNumber() async {
+    final prefix = _prefixInvoice();
+    final seq = urutanTerbesar(db.store.invoices.values.map((i) => i.nomorInvoice).toList(), prefix) + 1;
+    return '$prefix${seq.toString().padLeft(4, '0')}';
+  }
+
+  Future<String> ambilNomorInvoiceResmi() async {
+    final prefix = _prefixInvoice();
+    return _nomorResmi(prefix, 4, urutanTerbesar(db.store.invoices.values.map((i) => i.nomorInvoice).toList(), prefix));
+  }
+
+  Future<String> ambilNomorPOResmi() async {
+    final prefix = _prefixPO();
+    return _nomorResmi(prefix, 3, urutanTerbesar(db.store.purchaseOrders.values.map((p) => p.nomorPO).toList(), prefix));
+  }
+
+  /// Online: urutan dari server, sama untuk semua HP. Offline: urutan lokal + inisial user + kode HP
+  /// (mis. "0015-JK7") supaya dua HP tidak bentrok. Nomor tidak pernah diganti (dipakai sebagai referensi di kas & stok).
+  Future<String> _nomorResmi(String prefix, int digit, int lokalMax) async {
+    final kunci = prefix.replaceAll('/', '_').replaceAll(RegExp(r'_+$'), '');
+    final server = await FirestoreSyncManager.ambilUrutanNomor(kunci, lokalMax);
+    final urut = (server ?? lokalMax + 1).toString().padLeft(digit, '0');
+    return server != null ? '$prefix$urut' : '$prefix$urut${await _kodeUserOffline()}';
+  }
+
+  /// Diisi app saat mulai (kode 2 karakter acak per instalasi, tersimpan di HP).
+  static String kodePerangkat = 'XX';
+
+  Future<String> _kodeUserOffline() async {
+    final email = FirebaseAuthManager.getCurrentUserEmail();
+    final inisial = email.contains('@') ? email[0].toUpperCase() : 'X';
+    return '-$inisial$kodePerangkat';
   }
 
   Future<void> createPurchaseOrder(

@@ -1,0 +1,1869 @@
+// Komponen GudangKu Pine Ledger. Nama widget = nama kelas di design/pine.css & artboard A-Komponen.
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+// ───────────────────────── Token ─────────────────────────
+
+abstract final class GK {
+  static const ink = Color(0xFF2C2C2A);
+  static const muted = Color(0xFF6B6A66);
+  static const ground = Color(0xFFF7F5F0);
+  static const line = Color(0xFFE9E6E0);
+  static const red = Color(0xFFB61722);
+  static const redDeep = Color(0xFF8E101A);
+  static const redSoft = Color(0xFFFDE4E2);
+  static const onRed = Color(0xFFFFDAD6);
+  static const ok = Color(0xFF047857);
+  static const okDeep = Color(0xFF065F46);
+  static const okSoft = Color(0xFFD7F3E6);
+  static const amber = Color(0xFF92400E);
+  static const amberMid = Color(0xFFB45309);
+  static const amberSoft = Color(0xFFFEF3C7);
+  static const sky = Color(0xFF1D4F91);
+  static const skySoft = Color(0xFFE3EBF7);
+  static const blue = Color(0xFF2A78D6);
+  static const hint = Color(0xFF8A8780);
+  static const segBg = Color(0xFFEFECE6);
+  static const grid = Color(0xFFEDEAE4);
+
+  static const font = 'PlusJakartaSans';
+  static const mono = 'JetBrainsMono';
+
+  static const soft = [BoxShadow(color: Color(0x1A2C2C2A), offset: Offset(1.1, 1.1), blurRadius: 12)];
+  static const leaf = BorderRadius.only(
+    topLeft: Radius.circular(10),
+    topRight: Radius.circular(48),
+    bottomLeft: Radius.circular(10),
+    bottomRight: Radius.circular(10),
+  );
+  static const leafL = BorderRadius.only(
+    topLeft: Radius.circular(10),
+    topRight: Radius.circular(68),
+    bottomLeft: Radius.circular(10),
+    bottomRight: Radius.circular(10),
+  );
+  static final card = BorderRadius.circular(16);
+}
+
+/// Warna kartu bergradien (.gRed .gAmber .gOk .gInk .gSky).
+enum Tone {
+  red(GK.redDeep, GK.red, Color(0x59B61722)),
+  amber(GK.amber, GK.amberMid, Color(0x59B45309)),
+  ok(GK.okDeep, GK.ok, Color(0x59047857)),
+  ink(GK.ink, Color(0xFF4A4741), Color(0x592C2C2A)),
+  sky(Color(0xFF163E73), GK.sky, Color(0x591D4F91));
+
+  const Tone(this.from, this.to, this.shadow);
+  final Color from, to, shadow;
+
+  LinearGradient get gradient =>
+      LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [from, to]);
+  List<BoxShadow> get shadows => [BoxShadow(color: shadow, offset: const Offset(4, 10), blurRadius: 18)];
+}
+
+/// Warna lembut untuk pill, ikon, banner (.pill.amber dst).
+enum Soft {
+  ok(GK.okSoft, GK.ok),
+  red(GK.redSoft, GK.redDeep),
+  amber(GK.amberSoft, GK.amber),
+  sky(GK.skySoft, GK.sky),
+  gray(GK.ground, GK.muted),
+  ink(GK.ink, Colors.white),
+  white(Colors.white, GK.red);
+
+  const Soft(this.bg, this.fg);
+  final Color bg, fg;
+}
+
+ThemeData gkTheme() {
+  final base = ThemeData(
+    useMaterial3: true,
+    fontFamily: GK.font,
+    colorScheme: ColorScheme.fromSeed(seedColor: GK.red, primary: GK.red, surface: GK.ground),
+    scaffoldBackgroundColor: GK.ground,
+  );
+  return base.copyWith(
+    textTheme: base.textTheme.apply(bodyColor: GK.ink, displayColor: GK.ink, fontFamily: GK.font),
+    snackBarTheme: const SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: GK.ink,
+      contentTextStyle: TextStyle(fontFamily: GK.font, fontWeight: FontWeight.w600, color: Colors.white),
+    ),
+    splashFactory: InkRipple.splashFactory,
+  );
+}
+
+const tMuted = TextStyle(color: GK.muted, fontSize: 13);
+const tSmall = TextStyle(color: GK.muted, fontSize: 12);
+const tB = TextStyle(fontWeight: FontWeight.w700, fontSize: 14);
+const tTitle = TextStyle(fontWeight: FontWeight.w800, fontSize: 16);
+
+void toast(BuildContext context, String msg) =>
+    ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(msg)));
+
+// ───────────────────────── Struktur halaman ─────────────────────────
+
+/// Halaman standar: GkAppBar (.bar) + isi bergulir + bar aksi menempel (.bb) opsional.
+class GkPage extends StatelessWidget {
+  const GkPage({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.under,
+    this.actions = const [],
+    this.back = false,
+    required this.children,
+    this.bottom,
+    this.padding = const EdgeInsets.fromLTRB(16, 0, 16, 24),
+    this.onRefresh,
+  });
+
+  final String title;
+  final String? subtitle;
+
+  /// Baris kecil di bawah subjudul (mis. SyncBadge, OwnerTag).
+  final Widget? under;
+  final List<Widget> actions;
+  final bool back;
+  final List<Widget> children;
+  final Widget? bottom;
+  final EdgeInsets padding;
+  final Future<void> Function()? onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = ListView(padding: padding, children: children);
+    return Scaffold(
+      backgroundColor: GK.ground,
+      body: SafeArea(
+        bottom: bottom == null,
+        child: Column(children: [
+          GkAppBar(title: title, subtitle: subtitle, under: under, actions: actions, back: back),
+          Expanded(child: onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list)),
+          ?bottom,
+        ]),
+      ),
+    );
+  }
+}
+
+class GkAppBar extends StatelessWidget {
+  const GkAppBar({super.key, required this.title, this.subtitle, this.under, this.actions = const [], this.back = false});
+
+  final String title;
+  final String? subtitle;
+  final Widget? under;
+  final List<Widget> actions;
+  final bool back;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 72),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(back ? 4 : 20, 14, 8, 12),
+        child: Row(children: [
+          if (back) GkIconButton(icon: Icons.arrow_back_rounded, label: 'Kembali', onTap: () => Navigator.maybePop(context)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
+              if (subtitle != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(subtitle!, style: const TextStyle(fontSize: 13, color: GK.muted, fontWeight: FontWeight.w500)),
+                ),
+              ?under == null ? null : Padding(padding: const EdgeInsets.only(top: 4), child: under),
+            ]),
+          ),
+          ...actions,
+        ]),
+      ),
+    );
+  }
+}
+
+/// Tombol ikon 44×44 (.ib), dengan badge angka opsional.
+class GkIconButton extends StatelessWidget {
+  const GkIconButton({super.key, required this.icon, required this.label, this.onTap, this.badge = 0, this.tonal = false});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final int badge;
+  final bool tonal;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: badge > 0 ? '$label, $badge' : label,
+      excludeSemantics: true,
+      child: Material(
+        color: tonal ? Colors.white : Colors.transparent,
+        shape: const CircleBorder(),
+        elevation: 0,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+              Icon(icon, color: GK.ink),
+              if (badge > 0) Positioned(top: 5, right: 5, child: CountBadge(badge)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CountBadge extends StatelessWidget {
+  const CountBadge(this.n, {super.key});
+  final int n;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5),
+        constraints: const BoxConstraints(minWidth: 16),
+        decoration: BoxDecoration(color: GK.red, borderRadius: BorderRadius.circular(99)),
+        child: Text(n > 99 ? '99+' : '$n',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, height: 1.4)),
+      );
+}
+
+/// Status sinkron kecil di bawah judul (.sync).
+enum SyncState { ok, offline, running }
+
+class SyncBadge extends StatelessWidget {
+  const SyncBadge(this.state, this.text, {super.key});
+  final SyncState state;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = switch (state) { SyncState.ok => GK.ok, SyncState.offline => GK.amberMid, SyncState.running => GK.sky };
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 7, height: 7, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+      const SizedBox(width: 5),
+      Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: state == SyncState.offline ? GK.amber : c)),
+    ]);
+  }
+}
+
+/// Penanda fitur khusus Owner (.own).
+class OwnerTag extends StatelessWidget {
+  const OwnerTag({super.key, this.small = false});
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: small ? 18 : 22,
+        padding: const EdgeInsets.fromLTRB(6, 0, 8, 0),
+        decoration: BoxDecoration(color: GK.ink, borderRadius: BorderRadius.circular(99)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.key_rounded, size: small ? 11 : 13, color: Colors.white),
+          const SizedBox(width: 3),
+          Text('Owner', style: TextStyle(color: Colors.white, fontSize: small ? 10 : 11, fontWeight: FontWeight.w800)),
+        ]),
+      );
+}
+
+/// Judul bagian + tautan di kanan (.tv).
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(this.title, {super.key, this.action, this.onAction, this.trailing});
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+      child: Row(children: [
+        Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+        if (trailing != null) ...[trailing!, const SizedBox(width: 8)],
+        if (action != null)
+          InkWell(
+            onTap: onAction,
+            borderRadius: BorderRadius.circular(8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(action!, style: const TextStyle(color: GK.red, fontWeight: FontWeight.w700, fontSize: 14)),
+                const SizedBox(width: 2),
+                const Icon(Icons.arrow_forward_rounded, size: 18, color: GK.red),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+// ───────────────────────── Kartu ─────────────────────────
+
+/// Kartu putih (.card / .leaf / .leafL) atau bergradien bila [tone] diisi.
+class GkCard extends StatelessWidget {
+  const GkCard({
+    super.key,
+    required this.child,
+    this.leaf = false,
+    this.leafL = false,
+    this.tone,
+    this.padding = const EdgeInsets.all(16),
+    this.onTap,
+    this.margin,
+  });
+
+  final Widget child;
+  final bool leaf, leafL;
+  final Tone? tone;
+  final EdgeInsets padding;
+  final VoidCallback? onTap;
+  final EdgeInsets? margin;
+
+  BorderRadius get radius => leafL ? GK.leafL : (leaf ? GK.leaf : GK.card);
+
+  @override
+  Widget build(BuildContext context) {
+    final deco = BoxDecoration(
+      color: tone == null ? Colors.white : null,
+      gradient: tone?.gradient,
+      borderRadius: radius,
+      boxShadow: tone?.shadows ?? GK.soft,
+    );
+    Widget content = Padding(padding: padding, child: child);
+    if (tone != null) {
+      content = DefaultTextStyle.merge(
+        style: const TextStyle(color: Colors.white),
+        child: IconTheme.merge(data: const IconThemeData(color: Colors.white), child: content),
+      );
+    }
+    return Container(
+      margin: margin,
+      decoration: deco,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(onTap: onTap, borderRadius: radius, child: content),
+      ),
+    );
+  }
+}
+
+/// Kartu tugas bergradien dengan ikon bulat (.task).
+class TaskCard extends StatelessWidget {
+  const TaskCard({super.key, required this.tone, required this.icon, required this.title, required this.sub, required this.amount, this.onTap});
+
+  final Tone tone;
+  final IconData icon;
+  final String title, sub, amount;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const r = BorderRadius.only(
+      topLeft: Radius.circular(10),
+      topRight: Radius.circular(54),
+      bottomLeft: Radius.circular(10),
+      bottomRight: Radius.circular(10),
+    );
+    return SizedBox(
+      width: 148,
+      height: 204,
+      child: Stack(children: [
+        Positioned(
+          top: 30,
+          left: 0,
+          right: 14,
+          bottom: 10,
+          child: Container(
+            decoration: BoxDecoration(gradient: tone.gradient, borderRadius: r, boxShadow: tone.shadows),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: r,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 42, 12, 14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, height: 1.2)),
+                    const SizedBox(height: 4),
+                    Text(sub,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 12, height: 1.3)),
+                    const Spacer(),
+                    Text(amount, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          child: IgnorePointer(
+            child: Container(width: 76, height: 76, decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle)),
+          ),
+        ),
+        Positioned(
+          top: 6,
+          left: 10,
+          child: IgnorePointer(
+            child: Container(
+              width: 52,
+              height: 52,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Color(0x332C2C2A), offset: Offset(2, 4), blurRadius: 8)],
+              ),
+              child: Icon(icon, color: tone.to),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Deretan TaskCard yang bisa digeser.
+class TaskStrip extends StatelessWidget {
+  const TaskStrip({super.key, required this.children, this.empty = 'Semua beres untuk saat ini.'});
+  final List<Widget> children;
+  final String empty;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) {
+      return GkCard(child: Row(children: [
+        const IconBox(Icons.check_circle_rounded, soft: Soft.ok),
+        const SizedBox(width: 12),
+        Expanded(child: Text(empty, style: tB)),
+      ]));
+    }
+    return SizedBox(
+      height: 204,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.only(right: 16),
+        children: children,
+      ),
+    );
+  }
+}
+
+/// Kartu angka kecil (.stat) dengan ikon, nilai, label dan isi bawah (pill / sparkline).
+class StatCard extends StatelessWidget {
+  const StatCard({super.key, required this.icon, required this.soft, required this.value, required this.label, this.footer, this.onTap});
+
+  final IconData icon;
+  final Soft soft;
+  final String value, label;
+  final Widget? footer;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GkCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        IconBox(icon, soft: soft, size: 36, radius: 12, iconSize: 20, tint: true),
+        const SizedBox(height: 10),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+        Text(label, style: const TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+        if (footer != null) Padding(padding: const EdgeInsets.only(top: 8), child: footer!),
+      ]),
+    );
+  }
+}
+
+/// Kotak ikon berwarna lembut (.si / .li .ic).
+class IconBox extends StatelessWidget {
+  const IconBox(this.icon, {super.key, this.soft = Soft.red, this.size = 40, this.radius = 12, this.iconSize = 22, this.tint = false});
+
+  final IconData icon;
+  final Soft soft;
+  final double size, radius, iconSize;
+
+  /// Latar transparan 12% dari warna (gaya .si) alih-alih warna lembut penuh.
+  final bool tint;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = soft == Soft.red ? GK.red : (soft == Soft.amber ? GK.amberMid : soft.fg);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: tint && soft != Soft.ink ? fg.withValues(alpha: 0.12) : soft.bg,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Icon(icon, size: iconSize, color: soft == Soft.ink ? Colors.white : fg),
+    );
+  }
+}
+
+/// Grafik garis kecil di StatCard.
+class Sparkline extends StatelessWidget {
+  const Sparkline(this.values, {super.key, this.color = GK.sky});
+  final List<double> values;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(height: 28, width: double.infinity, child: CustomPaint(painter: _SparkPainter(values, color)));
+}
+
+class _SparkPainter extends CustomPainter {
+  _SparkPainter(this.v, this.color);
+  final List<double> v;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    if (v.length < 2) return;
+    final mx = v.reduce(math.max), mn = v.reduce(math.min);
+    final span = mx - mn == 0 ? 1 : mx - mn;
+    final path = Path();
+    for (var i = 0; i < v.length; i++) {
+      final p = Offset(i / (v.length - 1) * s.width, 3 + (1 - (v[i] - mn) / span) * (s.height - 6));
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..strokeJoin = StrokeJoin.round..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparkPainter old) => old.v != v;
+}
+
+/// Ring progres (.ring / .ring.s).
+class GkRing extends StatelessWidget {
+  const GkRing({super.key, required this.value, this.size = 104, this.color = GK.red, this.track = GK.redSoft, this.center, this.fill = Colors.white});
+
+  final double value;
+  final double size;
+  final Color color, track, fill;
+  final Widget? center;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = size >= 80 ? 10.0 : 6.0;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _RingPainter(value.clamp(0, 1).toDouble(), color, track, fill, w),
+        child: Center(child: DefaultTextStyle.merge(textAlign: TextAlign.center, style: TextStyle(height: 1.15, fontSize: size >= 80 ? 14 : 12, fontWeight: size >= 80 ? null : FontWeight.w800), child: center ?? const SizedBox())),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.v, this.c, this.t, this.fill, this.w);
+  final double v, w;
+  final Color c, t, fill;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final r = s.width / 2;
+    final center = Offset(r, r);
+    canvas.drawCircle(center, r, Paint()..color = t);
+    canvas.drawArc(Rect.fromCircle(center: center, radius: r), -math.pi / 2, 2 * math.pi * v, true, Paint()..color = c);
+    canvas.drawCircle(center, r - w, Paint()..color = fill);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter o) => o.v != v || o.c != c || o.fill != fill;
+}
+
+// ───────────────────────── Label kecil ─────────────────────────
+
+/// Pill status (.pill).
+class Pill extends StatelessWidget {
+  const Pill(this.text, {super.key, this.soft = Soft.ok, this.icon});
+  final String text;
+  final Soft soft;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: soft.bg, borderRadius: BorderRadius.circular(99)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: 14, color: soft.fg), const SizedBox(width: 4)],
+          Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: soft.fg)),
+        ]),
+      );
+}
+
+/// Nomor dokumen merah monospace (.no).
+class DocNumber extends StatelessWidget {
+  const DocNumber(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(text,
+      style: const TextStyle(fontFamily: GK.mono, fontSize: 12, fontWeight: FontWeight.w600, color: GK.redDeep));
+}
+
+/// Kode barang abu (.code).
+class CodeTag extends StatelessWidget {
+  const CodeTag(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(color: GK.ground, borderRadius: BorderRadius.circular(8)),
+        child: Text(text, style: const TextStyle(fontFamily: GK.mono, fontSize: 12, fontWeight: FontWeight.w600, color: GK.muted)),
+      );
+}
+
+/// Badge margin 4 tingkat (.mrg.m1–m4): <10 perlu approval, 10–15 tipis, 15–25 normal, >25 bagus.
+class MarginBadge extends StatelessWidget {
+  const MarginBadge(this.persen, {super.key, this.label = false});
+  final double persen;
+  final bool label;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg, nama) = persen < 10
+        ? (GK.redDeep, Colors.white, 'perlu approval')
+        : persen < 15
+            ? (GK.amberSoft, GK.amber, 'tipis')
+            : persen <= 25
+                ? (GK.okSoft, GK.ok, 'normal')
+                : (GK.okDeep, Colors.white, 'bagus');
+    final angka = '${persen.toStringAsFixed(1).replaceAll('.', ',')}%';
+    return Container(
+      height: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (persen < 10) ...[Icon(Icons.error_rounded, size: 14, color: fg), const SizedBox(width: 4)],
+        Text(label ? 'Margin $angka · $nama' : angka, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: fg)),
+      ]),
+    );
+  }
+}
+
+/// Banner info (.banner).
+class GkBanner extends StatelessWidget {
+  const GkBanner({super.key, required this.text, this.icon = Icons.info_rounded, this.soft = Soft.amber, this.onTap, this.trailing});
+  final String text;
+  final IconData icon;
+  final Soft soft;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = soft == Soft.ink ? Colors.white : soft.fg;
+    return Material(
+      color: soft.bg,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(children: [
+            Icon(icon, size: 20, color: fg),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg))),
+            if (trailing != null) trailing! else if (onTap != null) Icon(Icons.chevron_right_rounded, color: fg),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Catatan abu dengan ikon (.note).
+class Note extends StatelessWidget {
+  const Note(this.text, {super.key, this.icon = Icons.info_outline_rounded});
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 18, color: GK.muted),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 13, color: GK.muted, height: 1.45))),
+      ]);
+}
+
+/// Avatar inisial bergradien (.mg).
+class Monogram extends StatelessWidget {
+  const Monogram(this.name, {super.key, this.tone = Tone.red, this.small = false});
+  final String name;
+  final Tone tone;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: small ? 36 : 44,
+        height: small ? 36 : 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(gradient: tone.gradient, borderRadius: BorderRadius.circular(small ? 12 : 14)),
+        child: Text(inisial(name),
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: small ? 13 : 15)),
+      );
+}
+
+String inisial(String name) {
+  final w = name
+      .replaceAll(RegExp(r'^(CV|PT|UD|Toko|Kedai)\s+', caseSensitive: false), '')
+      .split(RegExp(r'\s+'))
+      .where((s) => s.isNotEmpty)
+      .toList();
+  if (w.isEmpty) return '?';
+  return (w.length == 1 ? w.first.substring(0, math.min(2, w.first.length)) : '${w[0][0]}${w[1][0]}').toUpperCase();
+}
+
+/// Warna avatar tetap per nama (supaya customer yang sama selalu sama warnanya).
+Tone toneFor(String name) => const [Tone.red, Tone.ok, Tone.amber, Tone.ink, Tone.sky][name.hashCode.abs() % 5];
+
+// ───────────────────────── Baris & daftar ─────────────────────────
+
+/// Baris daftar (.li) dengan garis pemisah otomatis lewat [GkList].
+class GkTile extends StatelessWidget {
+  const GkTile({super.key, this.leading, required this.title, this.sub, this.trailing, this.onTap, this.subWidget});
+  final Widget? leading;
+  final String title;
+  final String? sub;
+  final Widget? subWidget;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 12)],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: tB, maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (sub != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub!, style: tSmall)),
+                if (subWidget != null) Padding(padding: const EdgeInsets.only(top: 2), child: subWidget!),
+              ]),
+            ),
+            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kartu berisi daftar GkTile dengan garis tipis di antaranya.
+class GkList extends StatelessWidget {
+  const GkList({super.key, required this.children, this.leaf = false});
+  final List<Widget> children;
+  final bool leaf;
+
+  @override
+  Widget build(BuildContext context) => GkCard(
+        leaf: leaf,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Column(children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(height: 1, thickness: 1, color: GK.line),
+            children[i],
+          ],
+        ]),
+      );
+}
+
+/// Pasangan label–nilai (.kv).
+class KV extends StatelessWidget {
+  const KV(this.k, this.v, {super.key, this.strong = false, this.color});
+  final String k, v;
+  final bool strong;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Expanded(child: Text(k, style: const TextStyle(color: GK.muted))),
+          const SizedBox(width: 16),
+          Text(v,
+              textAlign: TextAlign.right,
+              style: TextStyle(fontWeight: strong ? FontWeight.w800 : FontWeight.w700, fontSize: strong ? 18 : 14, color: color)),
+        ]),
+      );
+}
+
+const gkDivider = Divider(height: 1, thickness: 1, color: GK.line);
+
+/// Garis tepi bawah kartu bergradien merah (.ribbon).
+class Ribbon extends StatelessWidget {
+  const Ribbon({super.key, required this.label, required this.value, this.trailing});
+  final String label, value;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.fromLTRB(-16, 14, -16, -16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          gradient: Tone.red.gradient,
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(color: GK.onRed, fontSize: 12)),
+              Text(value, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+          ?trailing,
+        ]),
+      );
+}
+
+// ───────────────────────── Kontrol ─────────────────────────
+
+/// Chip filter bulat bergaris merah (.chip), bisa digeser horizontal.
+class FilterChips<T> extends StatelessWidget {
+  const FilterChips({super.key, required this.items, required this.value, required this.onChanged});
+  final List<(T, String, int?)> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final (v, label, n) = items[i];
+          final on = v == value;
+          return Semantics(
+            selected: on,
+            button: true,
+            child: Material(
+              color: on ? GK.red : Colors.white,
+              shape: StadiumBorder(side: BorderSide(color: GK.red, width: on ? 0 : 1.2)),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: () => onChanged(v),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(children: [
+                    Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: on ? Colors.white : GK.red)),
+                    if (n != null) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: on ? const Color(0x40FFFFFF) : GK.redSoft,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text('$n', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: on ? Colors.white : GK.redDeep)),
+                      ),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Pilihan kecil kotak (.mchip).
+class ChoiceTag extends StatelessWidget {
+  const ChoiceTag(this.label, {super.key, required this.selected, this.onTap, this.icon, this.enabled = true});
+  final String label;
+  final bool selected, enabled;
+  final VoidCallback? onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: Material(
+        color: selected ? GK.redSoft : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: selected ? GK.redSoft : const Color(0xFF807D77)),
+        ),
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(10),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 36),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (selected || icon != null) ...[
+                  Icon(selected ? Icons.check_rounded : icon, size: 16, color: selected ? GK.redDeep : GK.ink),
+                  const SizedBox(width: 4),
+                ],
+                Flexible(
+                  child: Text(label,
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: selected ? GK.redDeep : GK.ink)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tab bulat dalam satu pil (.segt).
+class SegmentedTabs<T> extends StatelessWidget {
+  const SegmentedTabs({super.key, required this.items, required this.value, required this.onChanged});
+  final List<(T, String)> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(99)),
+      child: Row(children: [
+        for (final (v, label) in items)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Material(
+                color: v == value ? Colors.white : Colors.transparent,
+                shape: const StadiumBorder(),
+                elevation: 0,
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => onChanged(v),
+                  child: SizedBox(
+                    height: 40,
+                    child: Center(
+                      child: Text(label,
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: v == value ? GK.red : GK.muted)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Tab bergaris bawah (.utabs) untuk layar detail dengan beberapa tab.
+class UnderlineTabs<T> extends StatelessWidget {
+  const UnderlineTabs({super.key, required this.items, required this.value, required this.onChanged});
+  final List<(T, String)> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: GK.line))),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final (v, label) in items)
+            InkWell(
+              onTap: () => onChanged(v),
+              child: Container(
+                height: 46,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: v == value ? GK.red : Colors.transparent, width: 3)),
+                ),
+                child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: v == value ? GK.red : GK.muted)),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Titik + garis tahapan (.stage / .stage.mini). [done] = jumlah tahap selesai; tahap berikutnya = sekarang.
+class StageTrack extends StatelessWidget {
+  const StageTrack({super.key, required this.labels, required this.done, this.mini = false});
+  final List<String> labels;
+  final int done;
+  final bool mini;
+
+  @override
+  Widget build(BuildContext context) {
+    final dot = mini ? 13.0 : 19.0;
+    return Semantics(
+      label: 'Tahap ${math.min(done + 1, labels.length)} dari ${labels.length}: ${labels[math.min(done, labels.length - 1)]}',
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < labels.length; i++)
+          Expanded(
+            child: Column(children: [
+              SizedBox(
+                height: dot,
+                child: Stack(alignment: Alignment.center, children: [
+                  Row(children: [
+                    Expanded(child: Container(height: mini ? 2 : 3, color: i == 0 ? Colors.transparent : (i <= done ? GK.ok : GK.line))),
+                    Expanded(child: Container(height: mini ? 2 : 3, color: i == labels.length - 1 ? Colors.transparent : (i < done ? GK.ok : GK.line))),
+                  ]),
+                  Container(
+                    width: dot,
+                    height: dot,
+                    decoration: BoxDecoration(
+                      color: i < done ? GK.ok : Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(width: mini ? 2 : 3, color: i < done ? GK.ok : (i == done ? GK.red : GK.line)),
+                      boxShadow: i == done && !mini ? const [BoxShadow(color: Color(0x26B61722), spreadRadius: 4)] : null,
+                    ),
+                  ),
+                ]),
+              ),
+              if (!mini) ...[
+                const SizedBox(height: 6),
+                Text(labels[i],
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: i < done ? GK.ok : (i == done ? GK.red : GK.muted),
+                    )),
+              ],
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Garis waktu vertikal (.vt).
+class VTimeline extends StatelessWidget {
+  const VTimeline({super.key, required this.items});
+
+  /// (judul, keterangan, status: 0 belum, 1 sekarang, 2 selesai)
+  final List<(String, String, int)> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      for (var i = 0; i < items.length; i++)
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(
+              width: 28,
+              child: Column(children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: items[i].$3 == 2 ? GK.ok : Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(width: 2, color: items[i].$3 == 2 ? GK.ok : (items[i].$3 == 1 ? GK.red : GK.line)),
+                  ),
+                  child: items[i].$3 == 2 ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
+                ),
+                if (i < items.length - 1)
+                  Expanded(child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 3), color: GK.line)),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(items[i].$1, style: TextStyle(fontWeight: FontWeight.w700, color: items[i].$3 == 1 ? GK.red : GK.ink)),
+                  if (items[i].$2.isNotEmpty) Text(items[i].$2, style: tSmall),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+    ]);
+  }
+}
+
+/// Penghitung −/+ (.counter .cbox).
+class GkCounter extends StatelessWidget {
+  const GkCounter({super.key, required this.label, required this.value, required this.onChanged, this.min = 0, this.max, this.step = 1, this.hot = false, this.white = false, this.format});
+
+  final String label;
+  final int value, min, step;
+  final int? max;
+  final ValueChanged<int> onChanged;
+  final bool hot, white;
+  final String Function(int)? format;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget btn(IconData ic, int next, String sem) {
+      final ok = next >= min && (max == null || next <= max!);
+      return Semantics(
+        button: true,
+        label: sem,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: ok ? () => onChanged(next) : null,
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Center(
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: white ? GK.ground : Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: white || !ok ? null : const [BoxShadow(color: Color(0x332C2C2A), blurRadius: 3, offset: Offset(0, 1))],
+                ),
+                child: Icon(ic, color: ok ? GK.red : GK.muted),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      Container(
+        height: 52,
+        decoration: BoxDecoration(
+          color: hot ? GK.redSoft : (white ? Colors.white : GK.ground),
+          borderRadius: BorderRadius.circular(26),
+          border: white ? Border.all(color: GK.line) : null,
+        ),
+        child: Row(children: [
+          btn(Icons.remove_rounded, value - step, 'Kurangi $label'),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(format?.call(value) ?? '$value',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: hot ? GK.red : GK.ink)),
+            ),
+          ),
+          btn(Icons.add_rounded, value + step, 'Tambah $label'),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// Isian teks bergaya .field (label kecil di atas, latar krem).
+class GkField extends StatelessWidget {
+  const GkField({
+    super.key,
+    required this.label,
+    this.controller,
+    this.initial,
+    this.onChanged,
+    this.hint,
+    this.prefix,
+    this.suffix,
+    this.keyboard,
+    this.lines = 1,
+    this.white = false,
+    this.error,
+    this.help,
+    this.readOnly = false,
+    this.onTap,
+    this.icon,
+    this.autofocus = false,
+    this.validator,
+  });
+
+  final String label;
+  final TextEditingController? controller;
+  final String? initial, hint, prefix, suffix, error, help;
+  final ValueChanged<String>? onChanged;
+  final TextInputType? keyboard;
+  final int lines;
+  final bool white, readOnly, autofocus;
+  final VoidCallback? onTap;
+  final IconData? icon;
+  final String? Function(String?)? validator;
+
+  @override
+  Widget build(BuildContext context) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: white ? const BorderSide(color: GK.line) : BorderSide.none,
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      TextFormField(
+        controller: controller,
+        initialValue: controller == null ? initial : null,
+        onChanged: onChanged,
+        keyboardType: keyboard,
+        minLines: lines,
+        maxLines: lines == 1 ? 1 : lines + 3,
+        readOnly: readOnly,
+        onTap: onTap,
+        autofocus: autofocus,
+        validator: validator,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: GK.ink),
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+          labelStyle: const TextStyle(fontSize: 13, color: GK.muted, fontWeight: FontWeight.w600),
+          hintStyle: const TextStyle(fontSize: 15, color: GK.hint, fontWeight: FontWeight.w500),
+          prefixText: prefix,
+          prefixStyle: const TextStyle(color: GK.muted, fontWeight: FontWeight.w600, fontSize: 15),
+          suffixText: suffix,
+          suffixIcon: icon == null ? null : Icon(icon, color: GK.muted),
+          filled: true,
+          fillColor: white ? Colors.white : GK.ground,
+          contentPadding: const EdgeInsets.fromLTRB(14, 18, 14, 10),
+          border: border,
+          enabledBorder: border,
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: GK.red, width: 1.5)),
+          errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: GK.red, width: 1.5)),
+          errorText: error,
+          errorStyle: const TextStyle(color: GK.redDeep, fontWeight: FontWeight.w600),
+        ),
+      ),
+      if (help != null && error == null) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(help!, style: tSmall)),
+    ]);
+  }
+}
+
+/// Kolom cari bulat (.search).
+class GkSearch extends StatelessWidget {
+  const GkSearch({super.key, required this.hint, required this.onChanged, this.trailing});
+  final String hint;
+  final ValueChanged<String> onChanged;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 52,
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26), boxShadow: GK.soft),
+      padding: const EdgeInsets.only(left: 16, right: 6),
+      child: Row(children: [
+        const Icon(Icons.search_rounded, color: GK.muted),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            onChanged: onChanged,
+            style: const TextStyle(fontSize: 15),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(color: GK.hint, fontSize: 15),
+              border: InputBorder.none,
+              isDense: true,
+            ),
+          ),
+        ),
+        ?trailing,
+      ]),
+    );
+  }
+}
+
+/// Saklar merah (.sw) dalam baris berlabel.
+class SwitchRow extends StatelessWidget {
+  const SwitchRow({super.key, required this.title, this.sub, required this.value, required this.onChanged, this.owner = false});
+  final String title;
+  final String? sub;
+  final bool value, owner;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [Flexible(child: Text(title, style: tB)), if (owner) ...[const SizedBox(width: 6), const OwnerTag(small: true)]]),
+              if (sub != null) Text(sub!, style: tSmall),
+            ]),
+          ),
+          Switch(
+            value: value,
+            onChanged: onChanged,
+            activeThumbColor: Colors.white,
+            activeTrackColor: GK.red,
+            inactiveThumbColor: Colors.white,
+            inactiveTrackColor: const Color(0xFFD9D5CD),
+            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Baris centang (.cb) atau radio (.rd).
+class CheckRow extends StatelessWidget {
+  const CheckRow({super.key, required this.title, this.sub, required this.value, required this.onChanged, this.radio = false, this.trailing});
+  final String title;
+  final String? sub;
+  final bool value, radio;
+  final ValueChanged<bool> onChanged;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(children: [
+              Semantics(
+                checked: value,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: !radio && value ? GK.red : Colors.white,
+                    borderRadius: BorderRadius.circular(radio ? 11 : 7),
+                    border: Border.all(color: value ? GK.red : GK.hint, width: 2),
+                  ),
+                  child: value
+                      ? (radio
+                          ? Center(child: Container(width: 10, height: 10, decoration: const BoxDecoration(color: GK.red, shape: BoxShape.circle)))
+                          : const Icon(Icons.check_rounded, size: 16, color: Colors.white))
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  if (sub != null) Text(sub!, style: tSmall),
+                ]),
+              ),
+              ?trailing,
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum BtnKind { filled, outline, tonal, ink, ok, text }
+
+/// Tombol (.btn .f .o .t .k .okf .txt), tinggi 54 (atau 44 bila [small]).
+class GkButton extends StatelessWidget {
+  const GkButton(this.label, {super.key, this.onTap, this.kind = BtnKind.filled, this.icon, this.small = false, this.wide = false, this.busy = false});
+
+  final String label;
+  final VoidCallback? onTap;
+  final BtnKind kind;
+  final IconData? icon;
+  final bool small, wide, busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (kind) {
+      BtnKind.filled => (GK.red, Colors.white),
+      BtnKind.outline => (Colors.white, GK.red),
+      BtnKind.tonal => (GK.redSoft, GK.redDeep),
+      BtnKind.ink => (GK.ink, Colors.white),
+      BtnKind.ok => (GK.ok, Colors.white),
+      BtnKind.text => (Colors.transparent, GK.red),
+    };
+    final h = kind == BtnKind.text || small ? 44.0 : 54.0;
+    final radius = BorderRadius.circular(small ? 12 : 14);
+    final enabled = onTap != null && !busy;
+    return Opacity(
+      opacity: enabled || busy ? 1 : 0.45,
+      child: SizedBox(
+        height: h,
+        width: wide ? double.infinity : null,
+        child: Material(
+          color: bg,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: kind == BtnKind.outline ? const BorderSide(color: GK.red, width: 1.4) : BorderSide.none,
+          ),
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: radius,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: kind == BtnKind.text ? 10 : (small ? 14 : 18)),
+              child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (busy)
+                  SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+                else if (icon != null)
+                  Icon(icon, size: 20, color: fg),
+                if (busy || icon != null) const SizedBox(width: 8),
+                Flexible(
+                  child: Text(label,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: small ? 14 : 15, color: fg)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bar aksi menempel di bawah layar form (.bb).
+class StickyBar extends StatelessWidget {
+  const StickyBar({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: [BoxShadow(color: Color(0x1F2C2C2A), blurRadius: 16, offset: Offset(0, -2))],
+      ),
+      padding: EdgeInsets.fromLTRB(16, 14, 16, 18 + MediaQuery.paddingOf(context).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 12), children[i]],
+      ]),
+    );
+  }
+}
+
+// ───────────────────────── Sheet & dialog ─────────────────────────
+
+/// Bottom sheet krem dengan pegangan dan judul (.sheet).
+Future<T?> showGkSheet<T>(BuildContext context, {required String title, required Widget Function(BuildContext) builder, Widget? trailing}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: GK.ground,
+    barrierColor: const Color(0x7A2C2C2A),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 32, height: 4, margin: const EdgeInsets.fromLTRB(0, 14, 0, 8), decoration: BoxDecoration(color: GK.hint, borderRadius: BorderRadius.circular(2))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 12, 10),
+          child: Row(children: [
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+            ?trailing,
+            GkIconButton(icon: Icons.close_rounded, label: 'Tutup', onTap: () => Navigator.pop(context)),
+          ]),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 22 + MediaQuery.paddingOf(context).bottom),
+            child: Builder(builder: builder),
+          ),
+        ),
+      ]),
+    ),
+  );
+}
+
+/// Dialog konfirmasi (.dlg). Mengembalikan true bila tombol utama ditekan.
+Future<bool> confirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String yes,
+  String no = 'Batal',
+  bool danger = false,
+  IconData? icon,
+}) async {
+  final r = await showDialog<bool>(
+    context: context,
+    barrierColor: const Color(0x7A2C2C2A),
+    builder: (context) => Dialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (icon != null) ...[IconBox(icon, soft: danger ? Soft.red : Soft.amber, size: 48, radius: 16), const SizedBox(height: 14)],
+          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text(message, style: const TextStyle(color: GK.muted, height: 1.45)),
+          const SizedBox(height: 20),
+          Row(children: [
+            Expanded(child: GkButton(no, kind: BtnKind.outline, onTap: () => Navigator.pop(context, false))),
+            const SizedBox(width: 12),
+            Expanded(child: GkButton(yes, kind: danger ? BtnKind.ink : BtnKind.filled, onTap: () => Navigator.pop(context, true))),
+          ]),
+        ]),
+      ),
+    ),
+  );
+  return r ?? false;
+}
+
+// ───────────────────────── State ─────────────────────────
+
+class EmptyState extends StatelessWidget {
+  const EmptyState({super.key, required this.icon, required this.title, required this.message, this.action});
+  final IconData icon;
+  final String title, message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      child: Column(children: [
+        Container(
+          width: 112,
+          height: 112,
+          decoration: const BoxDecoration(color: Colors.white, borderRadius: GK.leaf, boxShadow: GK.soft),
+          child: Icon(icon, size: 52, color: GK.red),
+        ),
+        const SizedBox(height: 16),
+        Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: Text(message, textAlign: TextAlign.center, style: const TextStyle(color: GK.muted, height: 1.5)),
+        ),
+        if (action case final a?) ...[const SizedBox(height: 16), a],
+      ]),
+    );
+  }
+}
+
+/// Kotak abu tempat isi sedang dimuat (.sk).
+class Skeleton extends StatelessWidget {
+  const Skeleton({super.key, this.height = 16, this.width, this.radius = 10});
+  final double height;
+  final double? width;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: height,
+        width: width,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          gradient: const LinearGradient(colors: [Color(0xFFECE9E3), Color(0xFFF4F2EE), Color(0xFFECE9E3)]),
+        ),
+      );
+}
+
+// ───────────────────────── Bar progres ─────────────────────────
+
+class ProgressBar extends StatelessWidget {
+  const ProgressBar(this.value, {super.key, this.color = GK.red, this.height = 8, this.track = GK.ground});
+  final double value;
+  final Color color, track;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(height / 2),
+        child: SizedBox(
+          height: height,
+          child: Stack(children: [
+            Container(color: track),
+            FractionallySizedBox(widthFactor: value.clamp(0, 1).toDouble(), child: Container(color: color)),
+          ]),
+        ),
+      );
+}
+
+/// Batang bertumpuk (.stk), mis. stok aman/menipis/habis.
+class StackedBar extends StatelessWidget {
+  const StackedBar(this.parts, {super.key});
+  final List<(int, Color)> parts;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: SizedBox(
+          height: 12,
+          child: Row(children: [
+            for (final (n, c) in parts.where((p) => p.$1 > 0)) Expanded(flex: n, child: Container(color: c, margin: const EdgeInsets.only(right: 2))),
+          ]),
+        ),
+      );
+}
+
+// ───────────────────────── Navigasi bawah ─────────────────────────
+
+class NavItem {
+  const NavItem(this.label, this.icon, this.iconOn, {this.badge = 0});
+  final String label;
+  final IconData icon, iconOn;
+  final int badge;
+}
+
+/// Bar bawah berlekuk dengan tombol + di tengah (.nav). [items] 2 kiri + 2 kanan, atau 3 tanpa tombol + (operator).
+class NotchedBottomBar extends StatelessWidget {
+  const NotchedBottomBar({super.key, required this.items, required this.index, required this.onTap, this.onAdd});
+  final List<NavItem> items;
+  final int index;
+  final ValueChanged<int> onTap;
+  final VoidCallback? onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    Widget tab(int i) {
+      final it = items[i];
+      final on = i == index;
+      return Expanded(
+        child: Semantics(
+          selected: on,
+          button: true,
+          label: it.badge > 0 ? '${it.label}, ${it.badge}' : it.label,
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: () => onTap(i),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Stack(clipBehavior: Clip.none, children: [
+                Icon(on ? it.iconOn : it.icon, color: on ? GK.red : GK.muted),
+                if (it.badge > 0) Positioned(top: -4, right: -12, child: CountBadge(it.badge)),
+              ]),
+              const SizedBox(height: 3),
+              Text(it.label, style: TextStyle(fontSize: 11, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? GK.red : GK.muted)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    final notch = onAdd != null;
+    return SizedBox(
+      height: (notch ? 97 : 66) + bottom,
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 66 + bottom,
+          child: CustomPaint(painter: _NotchPainter(notch)),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: bottom,
+          height: 66,
+          child: Row(children: [
+            if (notch) ...[tab(0), tab(1), const SizedBox(width: 84), tab(2), tab(3)] else
+              for (var i = 0; i < items.length; i++) tab(i),
+          ]),
+        ),
+        if (notch)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Semantics(
+                button: true,
+                label: 'Buat baru',
+                child: Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    gradient: Tone.red.gradient,
+                    shape: BoxShape.circle,
+                    boxShadow: const [BoxShadow(color: Color(0x66B61722), offset: Offset(4, 10), blurRadius: 18)],
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: onAdd,
+                      child: const Icon(Icons.add_rounded, size: 32, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+class _NotchPainter extends CustomPainter {
+  _NotchPainter(this.notch);
+  final bool notch;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width, h = s.height;
+    final c = w / 2;
+    final p = Path()..moveTo(0, 30)..quadraticBezierTo(0, 0, 30, 0);
+    if (notch) {
+      p
+        ..lineTo(c - 54, 0)
+        ..quadraticBezierTo(c - 42, 0, c - 36.6, 16.3)
+        ..arcToPoint(Offset(c + 36.6, 16.3), radius: const Radius.circular(40), clockwise: false)
+        ..quadraticBezierTo(c + 42, 0, c + 54, 0);
+    }
+    p
+      ..lineTo(w - 30, 0)
+      ..quadraticBezierTo(w, 0, w, 30)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawShadow(p, const Color(0x552C2C2A), 6, false);
+    canvas.drawPath(p, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _NotchPainter old) => old.notch != notch;
+}
+
+// ───────────────────────── Ubin menu & aksi cepat ─────────────────────────
+
+/// Ubin menu di Lainnya (.mod).
+class MenuTile extends StatelessWidget {
+  const MenuTile({super.key, required this.label, required this.icon, required this.tone, this.onTap, this.badge = 0, this.owner = false});
+  final String label;
+  final IconData icon;
+  final Tone tone;
+  final VoidCallback? onTap;
+  final int badge;
+  final bool owner;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(clipBehavior: Clip.none, children: [
+      GkCard(
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+        child: SizedBox(
+          height: 74,
+          width: double.infinity,
+          child: Column(children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(gradient: tone.gradient, borderRadius: BorderRadius.circular(14)),
+              child: Icon(icon, color: Colors.white),
+            ),
+            const SizedBox(height: 8),
+            Text(label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.2)),
+          ]),
+        ),
+      ),
+      if (badge > 0) Positioned(top: 8, right: 8, child: IgnorePointer(child: CountBadge(badge))),
+      if (owner) const Positioned(top: -6, left: 0, right: 0, child: IgnorePointer(child: Center(child: OwnerTag(small: true)))),
+    ]);
+  }
+}
+
+/// Grid 3 kolom untuk MenuTile.
+class MenuGrid extends StatelessWidget {
+  const MenuGrid({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => GridView.count(
+        crossAxisCount: 3,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 0.98,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        children: children,
+      );
+}
+
+/// Ubin aksi cepat bergradien di sheet + (.q).
+class QuickTile extends StatelessWidget {
+  const QuickTile({super.key, required this.tone, required this.icon, required this.title, required this.sub, this.onTap});
+  final Tone tone;
+  final IconData icon;
+  final String title, sub;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const r = BorderRadius.only(
+      topLeft: Radius.circular(10),
+      topRight: Radius.circular(40),
+      bottomLeft: Radius.circular(10),
+      bottomRight: Radius.circular(10),
+    );
+    return Container(
+      decoration: BoxDecoration(gradient: tone.gradient, borderRadius: r, boxShadow: tone.shadows),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: r,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle),
+                child: Icon(icon, color: Colors.white),
+              ),
+              const SizedBox(height: 12),
+              Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text(sub, style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 12, height: 1.3)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dua kolom sama lebar (.two).
+class Two extends StatelessWidget {
+  const Two(this.a, this.b, {super.key, this.gap = 12});
+  final Widget a, b;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) =>
+      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: a), SizedBox(width: gap), Expanded(child: b)]));
+}
+
+/// Jarak vertikal standar antar kartu.
+const gap14 = SizedBox(height: 14);
+const gap10 = SizedBox(height: 10);
