@@ -14,6 +14,7 @@ import 'package:gudangku/ui/screens/buat_invoice.dart';
 import 'package:gudangku/ui/screens/dashboard.dart';
 import 'package:gudangku/ui/screens/invoices.dart';
 import 'package:gudangku/ui/screens/order_detail.dart';
+import 'package:gudangku/ui/screens/produksi.dart';
 import 'package:gudangku/ui/screens/lainnya.dart';
 import 'package:gudangku/ui/screens/login.dart';
 import 'package:hive_ce/hive.dart';
@@ -80,5 +81,8 @@ void main() {
   testWidgets('invoices', (t) async => render(t, 'invoices', const InvoicesScreen(), h: 1400));
   testWidgets('order detail', (t) async => render(t, 'order_detail', const OrderDetailScreen('I-10'), h: 2400));
   testWidgets('buat invoice', (t) async => render(t, 'buat_invoice', const BuatInvoiceScreen(dariInvoice: 'I-11'), h: 2600));
+  testWidgets('produksi', (t) async => render(t, 'produksi', const ProduksiScreen(), h: 1500));
+  testWidgets('tugas saya', (t) async => render(t, 'tugas_saya', const TugasSayaScreen(), h: 1100));
+  testWidgets('tugas detail', (t) async => render(t, 'tugas_detail', TugasDetailScreen(gk.db.store.productionTasks.keys.first), h: 1600));
   testWidgets('lainnya', (t) async => render(t, 'lainnya', const LainnyaScreen(), h: 1060));
 }
