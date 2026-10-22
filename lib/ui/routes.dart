@@ -7,6 +7,7 @@ import 'screens/order_detail.dart';
 import 'screens/produksi.dart';
 import 'screens/restock.dart';
 import 'screens/stok.dart';
+import 'screens/laporan.dart';
 import 'screens/uang.dart';
 
 void daftarRute() {
@@ -32,6 +33,15 @@ void daftarRute() {
     'modal': () => const ModalDividenScreen(),
     'rekonsiliasi': () => const RekonsiliasiScreen(),
     'tagihan_lain': () => const TagihanLainScreen(),
+    'laporan': () => const LaporanScreen(),
+    'laba_rugi': () => const LabaRugiScreen(),
+    'neraca': () => const NeracaScreen(),
+    'jurnal': () => const JurnalScreen(),
+    'laba_pesanan': () => const LabaPesananScreen(),
+    'analisis_customer': () => const LabaPesananScreen(customer: true),
+    'laporan_produksi': () => const LaporanProduksiScreen(),
+    'stok_lambat': () => const StokLambatScreen(),
+    'kunci_periode': () => const KunciPeriodeScreen(),
   });
   aksiRute.addAll({
     'tugas_manual': tugasManualSheet,

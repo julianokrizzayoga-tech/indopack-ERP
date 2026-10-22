@@ -17,6 +17,7 @@ import 'package:gudangku/ui/screens/order_detail.dart';
 import 'package:gudangku/ui/screens/produksi.dart';
 import 'package:gudangku/ui/screens/restock.dart';
 import 'package:gudangku/ui/screens/stok.dart';
+import 'package:gudangku/ui/screens/laporan.dart';
 import 'package:gudangku/ui/screens/uang.dart';
 import 'package:gudangku/ui/screens/lainnya.dart';
 import 'package:gudangku/ui/screens/login.dart';
@@ -77,6 +78,8 @@ void main() {
     daftarRute();
     await gk.initUntukTes(dir.path);
     await isiContohData(gk.repo);
+    await gk.repo.keluarkanStokTerkirim();
+    await gk.repo.postingJurnal();
   });
 
   testWidgets('login', (t) async => render(t, 'login', const LoginScreen()));
@@ -98,4 +101,13 @@ void main() {
   testWidgets('modal', (t) async => render(t, 'modal', const ModalDividenScreen()));
   testWidgets('rekonsiliasi', (t) async => render(t, 'rekonsiliasi', const RekonsiliasiScreen()));
   testWidgets('tagihan lain', (t) async => render(t, 'tagihan_lain', const TagihanLainScreen(), h: 1300));
+  testWidgets('laporan staf', (t) async => render(t, 'laporan_staf', const LaporanScreen()));
+  testWidgets('laba rugi', (t) async => render(t, 'laba_rugi', const LabaRugiScreen(), h: 1500));
+  testWidgets('neraca', (t) async => render(t, 'neraca', const NeracaScreen(), h: 1300));
+  testWidgets('jurnal', (t) async => render(t, 'jurnal', const JurnalScreen(), h: 1800));
+  testWidgets('laba pesanan', (t) async => render(t, 'laba_pesanan', const LabaPesananScreen(), h: 1300));
+  testWidgets('analisis customer', (t) async => render(t, 'analisis_customer', const LabaPesananScreen(customer: true), h: 1100));
+  testWidgets('laporan produksi', (t) async => render(t, 'laporan_produksi', const LaporanProduksiScreen(), h: 1300));
+  testWidgets('stok lambat', (t) async => render(t, 'stok_lambat', const StokLambatScreen()));
+  testWidgets('kunci periode', (t) async => render(t, 'kunci_periode', const KunciPeriodeScreen()));
 }

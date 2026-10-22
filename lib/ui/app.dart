@@ -70,6 +70,7 @@ class Gk extends ChangeNotifier {
     local.onChanged = () {
       lastSync = DateTime.now();
       notifyListeners();
+      _jadwalJurnal();
     };
     IndopackRepository.kodePerangkat = await _kodePerangkat();
     try {
@@ -98,11 +99,34 @@ class Gk extends ChangeNotifier {
       await FirestoreSyncManager.startRealtimeSync(db.store);
       rekening.startSync();
       _watchConnection();
+      _jadwalJurnal();
     } else {
       await FirestoreSyncManager.stopRealtimeSync();
       await _meta?.cancel();
     }
     notifyListeners();
+  }
+
+  Timer? _jurnalTimer;
+  bool _posting = false;
+
+  /// Sama dengan PencatatJurnal.kt: hanya HP Owner yang punya riwayat mutasi stok yang membuat jurnal;
+  /// HP lain menerima jurnal hasil sinkron. Dikumpulkan 3 detik supaya tidak berulang.
+  void _jadwalJurnal() {
+    if (!isOwner || db.stockMovements.isEmpty) return;
+    _jurnalTimer?.cancel();
+    _jurnalTimer = Timer(const Duration(seconds: 3), () async {
+      if (_posting) return;
+      _posting = true;
+      try {
+        await repo.keluarkanStokTerkirim();
+        await repo.postingJurnal();
+      } catch (e) {
+        debugPrint('Posting jurnal gagal: $e');
+      } finally {
+        _posting = false;
+      }
+    });
   }
 
   void _watchConnection() {
