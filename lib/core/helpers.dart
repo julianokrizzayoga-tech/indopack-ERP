@@ -908,7 +908,8 @@ List<DesainCustomer> galeriDesain(
           i.desainPath!.trim().isNotEmpty &&
           i.statusPesanan.toLowerCase() != 'batal')
       .toList()
-    ..sort((a, b) => normalTanggal(b.tanggal).compareTo(normalTanggal(a.tanggal)));
+    // Terbaru dulu seperti GaleriDesain.kt (createdAt), tanggal sebagai cadangan untuk data lama tanpa createdAt.
+    ..sort((a, b) => b.createdAt != a.createdAt ? b.createdAt.compareTo(a.createdAt) : normalTanggal(b.tanggal).compareTo(normalTanggal(a.tanggal)));
 
   final out = <DesainCustomer>[];
   for (final inv in sorted) {

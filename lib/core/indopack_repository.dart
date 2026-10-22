@@ -1234,6 +1234,42 @@ class IndopackRepository {
         fotoLampiranPath: fotoLampiranPath,
       );
 
+  /// Restock / pembelian dari file Excel (processExcelRestockRows di Kotlin). Dengan [supplier], totalnya jadi hutang.
+  Future<RestockResult> processExcelRestockRows(String fileName, List<ProductEntity> rows, List<String> errorRows, {String? supplier}) async {
+    final pembelian = supplier?.trim().isNotEmpty == true ? supplier!.trim() : null;
+    final referensi = pembelian != null ? 'Pembelian Excel ($pembelian): $fileName' : 'Import Excel: $fileName';
+    var totalBeli = 0.0, updated = 0, created = 0;
+    final errors = [...errorRows];
+    for (final item in rows) {
+      try {
+        final existing = db.store.products[item.kodeBarang];
+        final cost = existing != null && item.hargaBeli <= 0 ? existing.hargaBeli : item.hargaBeli;
+        final saldo = (existing?.stockQty ?? 0) + item.stockQty;
+        db.store.products[item.kodeBarang] = existing != null ? existing.copyWith(stockQty: saldo) : item;
+        db.stockMovements.add(StockMovementEntity(
+          id: db.nextMovementId(),
+          tanggal: Formatters.getCurrentDateTimeStr(),
+          kodeBarang: item.kodeBarang,
+          tipe: 'MASUK',
+          qty: item.stockQty,
+          referensi: referensi,
+          saldoSetelah: saldo,
+          catatan: existing != null ? 'Restock otomatis via import excel' : 'Barang baru otomatis dibuat via import excel',
+          hargaSatuan: cost,
+        ));
+        await recordIncomingStockBatch(kodeBarang: item.kodeBarang, qty: item.stockQty, hppSatuan: cost, noPoOrRef: 'Import $fileName');
+        totalBeli += item.stockQty * cost;
+        existing != null ? updated++ : created++;
+      } catch (e) {
+        errors.add('Gagal memproses ${item.kodeBarang}: $e');
+      }
+    }
+    if (pembelian != null && totalBeli > 0) {
+      await recordSupplierDebtOnReceipt(pembelian, totalBeli, Formatters.getCurrentDateStr(), fileName);
+    }
+    return RestockResult(totalProcessed: rows.length, updatedCount: updated, createdCount: created, errorList: errors);
+  }
+
   Future<void> recordIncomingStockBatch({
     required String kodeBarang,
     required int qty,
@@ -2858,6 +2894,19 @@ class IndopackRepository {
       status: (newNominal - paid <= 0.5) ? 'Lunas' : 'Belum Lunas',
     );
     db.store.hutangPiutangs[hutangId] = updated;
+  }
+
+  /// Laba per pesanan dalam periode (tanggal invoice), hanya yang disetujui & tidak batal; laba terbesar dulu.
+  Future<List<(InvoiceEntity, LabaPesanan)>> labaPesananPeriode(String dari, String sampai) async {
+    final out = <(InvoiceEntity, LabaPesanan)>[];
+    for (final inv in db.store.invoices.values) {
+      final t = normalTanggal(inv.tanggal);
+      if (t.compareTo(dari) < 0 || t.compareTo(sampai) > 0) continue;
+      if (inv.statusApproval != 'Disetujui' || inv.statusPesanan.toLowerCase() == 'batal') continue;
+      final l = await labaPesanan(inv.id);
+      if (l != null) out.add((inv, l));
+    }
+    return out..sort((a, b) => b.$2.laba.compareTo(a.$2.laba));
   }
 
   Future<LabaPesanan?> labaPesanan(String invoiceId) async {

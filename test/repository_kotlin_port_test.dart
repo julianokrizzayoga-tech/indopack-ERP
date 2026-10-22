@@ -1,6 +1,11 @@
 // Port 1:1 dari app/src/test/.../RepositoryIntegrationTest.kt (app Kotlin). Nama tes = nama fungsi Kotlin.
 // Bila tes ini gagal, perbaiki kode Dart, bukan tesnya: perilaku Kotlin adalah acuan.
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/core/excel_service.dart';
 import 'package:gudangku/main.dart';
 
 late AppDatabase db;
@@ -521,5 +526,144 @@ void main() {
     final taskId = db.taskInvoiceRefs.singleWhere((r) => r.invoiceId == 'I1').taskId;
     await repo.updateProductionTaskStatus(taskId, 'Selesai', hasilQc: 'QC lulus (4/4)');
     expect(db.store.productionTasks[taskId]!.catatan, endsWith('QC lulus (4/4)'));
+  });
+
+  test('designGalleryKeepsNewestCopyOfEachFile', () {
+    final a = invoice('A').copyWith(desainPath: 'logo.png', createdAt: 1);
+    final b = invoice('B').copyWith(desainPath: 'logo.png', createdAt: 2);
+    final c = invoice('C').copyWith(desainPath: null, createdAt: 3);
+    expect(galeriDesain([a, b, c], const [], const {}).map((d) => d.invoiceId), ['B']);
+  });
+
+  test('logoBiggerThanPrintAreaIsFlagged', () {
+    expect(parseUkuranCm('6,5 x 4'), (6.5, 4.0));
+    expect(parseUkuranCm('besar'), isNull);
+    expect(cekAreaCetak('6x4', '8x6'), isNull);
+    expect(cekAreaCetak('9x4', '8x6'), contains('lebih besar'));
+    expect(cekAreaCetak('9x4', null), isNull); // area cup belum diisi
+  });
+
+  test('monthlyOrderProfitListSkipsCancelledOrders', () async {
+    await repo.createInvoiceAtomic(invoice('I1').copyWith(tanggal: '2026-10-05'), [item('I1', 1000)]);
+    await repo.createInvoiceAtomic(invoice('I2').copyWith(tanggal: '2026-10-06'), [item('I2', 500)]);
+    await repo.cancelInvoice('I2');
+    final daftar = await repo.labaPesananPeriode('2026-10-01', '2026-10-31');
+    expect(daftar.map((d) => d.$1.id), ['I1']);
+    expect(daftar.single.$2.laba, closeTo(900000, 0.01));
+  });
+
+  test('prospectBecomesCustomerAndShowsFollowUp', () async {
+    await repo.simpanProspek(const ProspekEntity(id: 'P1', nama: 'Kopi Senja', wa: '0812', lokasi: 'Bekasi', followUp: '2026-10-01'));
+    expect((await repo.perluTindakan('2026-10-02')).singleWhere((t) => t.judul == 'Follow-up prospek').jumlah, 1);
+    final custId = await repo.jadikanCustomer(db.store.prospeks.values.single);
+    expect(db.store.customers[custId]!.namaCustomer, 'Kopi Senja');
+    expect(db.store.prospeks.values.single.tahap, 'Deal');
+    expect((await repo.perluTindakan('2026-10-02')).where((t) => t.judul == 'Follow-up prospek'), isEmpty);
+  });
+
+  test('oldMasterListImportsOnlyNewCustomers', () async {
+    // Kotlin membaca .xlsx (Apache POI); di sini CSV dengan isi sama (bacaCustomer menerima keduanya).
+    const csv = 'Judul laporan\nNomor Order,Customer,Lokasi\nIN/1,Empat Coffee,Cilegon\nIN/2,empat coffee,Cilegon\nIN/3,Toko A,\n';
+    final daftar = ImporMasterList.bacaCustomer(Uint8List.fromList(csv.codeUnits));
+    expect(daftar.map((c) => c.nama), ['Empat Coffee', 'Toko A']);
+    expect(await repo.imporCustomerLama(daftar), 1); // Toko A sudah ada (C1)
+    expect(db.store.customers.values.singleWhere((c) => c.namaCustomer == 'Empat Coffee').lokasi, 'Cilegon');
+  });
+
+  test('countSessionAdjustsOnlyChangedProducts', () async {
+    expect(await repo.terapkanSesiOpname({'CUP': 4900, 'LID-BENING': 5000}, 'Sesi opname'), 1);
+    expect(stock('CUP'), 4900);
+    expect(stock('LID-BENING'), 5000);
+  });
+
+  test('bukuKasExportHasAccountantStatements', () async {
+    // Kotlin: ExcelReportExporter.exportBukuKas. Flutter: ExcelService.exportAkuntanWorkbook (sheet & angka laba sama).
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await kirim('I1');
+    await repo.recordPayment('I1', 400000, '05/10/2026', 'Kas Tunai', null);
+    await repo.postingJurnal('2026-10-06');
+    final bytes = await ExcelService.exportAkuntanWorkbook(repo: repo, dariIso: '2026-10-01', sampaiIso: '2026-10-31');
+    final arsip = ZipDecoder().decodeBytes(bytes);
+    final wb = utf8.decode(arsip.findFile('xl/workbook.xml')!.content as List<int>);
+    for (final s in ['Jurnal Umum', 'Buku Besar', 'Neraca Saldo', 'Laba Rugi &amp; Neraca']) {
+      expect(wb, contains('name="$s"'));
+    }
+    final semua = arsip.files.where((f) => f.name.startsWith('xl/worksheets/')).map((f) => utf8.decode(f.content as List<int>)).join();
+    expect(semua, contains('LABA BERSIH'));
+    expect(semua, contains('<v>900000.0</v>'));
+  });
+
+  test('cancelledOrderIsReversedNotDeleted', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await kirim('I1');
+    await repo.postingJurnal('2026-10-06');
+    final sebelum = db.store.jurnals.length;
+    await repo.cancelInvoice('I1');
+    await repo.postingJurnal('2026-10-07');
+    final jurnal = db.store.jurnals.values.toList();
+    expect(jurnal.length, greaterThan(sebelum)); // jurnal lama tetap ada, ditambah jurnal balik
+    expect(jurnal.any((j) => j.dibalikDari != null && j.tanggal == '2026-10-07'), isTrue);
+    final s = saldoJurnal();
+    expect(s[Akun.PIUTANG_USAHA] ?? 0, closeTo(0, 0.01));
+    expect(s[Akun.PENJUALAN] ?? 0, closeTo(0, 0.01));
+    expect(s[Akun.HPP] ?? 0, closeTo(0, 0.01));
+  });
+
+  test('changedSourcePostsReversalAndNewVersion', () {
+    final v1 = jurnalDua('KAS-1', '05/10/2026', 'R', 'k', Akun.KAS, Akun.PENDAPATAN_LAIN, 100)!;
+    final pertama = rencanaPosting([v1], const [], const {}, '2026-10-06');
+    expect(pertama.single.jurnal.tanggal, '2026-10-05');
+    final v2 = v1.copyWith(baris: jurnalDua('KAS-1', '05/10/2026', 'R', 'k', Akun.KAS, Akun.PENDAPATAN_LAIN, 150)!.baris);
+    final kedua = rencanaPosting([v2], pertama.map((j) => j.jurnal).toList(), {for (final j in pertama) j.jurnal.id: j.baris}, '2026-10-08');
+    expect(kedua.length, 2);
+    expect(kedua[0].jurnal.dibalikDari, pertama.single.jurnal.id);
+    expect(kedua.every((j) => j.jurnal.tanggal == '2026-10-08'), isTrue);
+    expect(kedua[1].jurnal.versi, 2);
+  });
+
+  test('deficitQtyUsesStockBeforeTheSale', () async {
+    // Stok 5000, pesan 7000 -> defisit 2000
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 7000)]);
+    final task = repo.getActiveProductionTasks().single;
+    expect(task.isAutoMTO, isTrue);
+    expect(db.taskInvoiceRefs.singleWhere((r) => r.taskId == task.id).qtyDefisit, 2000);
+  });
+
+  test('cancelTwiceRestoresStockOnceIncludingLid', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000, warnaTutup: 'BENING', qtyTutup: 1000)]);
+    await kirim('I1');
+    expect(stock('CUP'), 4000);
+    expect(stock('LID-BENING'), 4000);
+    await repo.cancelInvoice('I1');
+    await repo.cancelInvoice('I1');
+    expect(stock('CUP'), 5000);
+    expect(stock('LID-BENING'), 5000);
+    // Riwayat penjualan tetap ada + entri pembalik (audit trail)
+    expect(db.stockMovements.where((m) => m.invoiceId == 'I1').length, greaterThanOrEqualTo(2));
+  });
+
+  test('cancellingPendingInvoiceDoesNotCreatePhantomStock', () async {
+    await repo.saveCompanyProfile(const CompanyProfileEntity(id: 1, thresholdApprovalDiskonPersen: 15));
+    // Diskon >= 15% -> Menunggu Persetujuan -> stok belum dipotong
+    await repo.createInvoiceAtomic(invoice('I1', diskon: 20), [item('I1', 1000)]);
+    expect(stock('CUP'), 5000);
+    await repo.cancelInvoice('I1');
+    expect(stock('CUP'), 5000);
+  });
+
+  test('excelImportCanBeAPurchaseFromASupplier', () async {
+    const baris = [ProductEntity(kodeBarang: 'CUP', namaBarang: 'Cup 16oz', stockQty: 1000, hargaBeli: 120)];
+    await repo.processExcelRestockRows('restock.xlsx', baris, const [], supplier: 'Pabrik A');
+    await repo.processExcelRestockRows('awal.xlsx', baris, const []);
+    expect(stock('CUP'), 7000);
+    final utang = db.store.hutangPiutangs.values.where((h) => h.tipe == 'HUTANG' && h.status == 'Belum Lunas').single;
+    expect(utang.pihak, 'Pabrik A');
+    expect(utang.nominal, closeTo(120000, 0.01));
+    expect(utang.statusFaktur, 'MENUNGGU');
+    await repo.postingJurnal('2026-10-05');
+    final s = saldoJurnal();
+    expect(s[Akun.UTANG_USAHA] ?? 0, closeTo(-120000, 0.01)); // pembelian jadi utang supplier
+    expect(s[Akun.PEMBELIAN_BELUM_DITAGIH] ?? 0, closeTo(0, 0.01));
+    expect(s[Akun.EKUITAS_SALDO_AWAL] ?? 0, closeTo(-120000, 0.01)); // stok awal tetap ke ekuitas
   });
 }

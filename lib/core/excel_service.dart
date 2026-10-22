@@ -6,6 +6,7 @@ import 'package:xml/xml.dart';
 
 import 'akuntansi.dart' show Akun;
 import 'entities.dart';
+import 'helpers.dart' show CustomerLama;
 import 'indopack_repository.dart';
 
 /// ExcelStyleHelper
@@ -40,13 +41,61 @@ class ExcelStyleHelper {
 
 /// ImporMasterList
 /// Port dari ImporMasterList.kt
-class CustomerLama {
-  const CustomerLama({required this.nama, this.lokasi});
-  final String nama;
-  final String? lokasi;
+// CustomerLama ada di helpers.dart (satu kelas, dipakai juga oleh repo.imporCustomerLama).
 
-  @override
-  String toString() => 'CustomerLama($nama, $lokasi)';
+/// Baca file restock (.xlsx) seperti ExcelService.parseRestockExcel di Kotlin: kolom Kode & Qty wajib.
+({List<ProductEntity> valid, List<String> errors}) parseRestockExcel(List<int> bytes) {
+  final valid = <ProductEntity>[], errors = <String>[];
+  try {
+    final rows = xls.bacaBarisXlsx(bytes);
+    if (rows.isEmpty) throw ArgumentError('File Excel kosong!');
+    final h = rows.first.map((c) => c.trim().toLowerCase()).toList();
+    int kol(bool Function(String) f) {
+      for (var i = h.length - 1; i >= 0; i--) {
+        if (f(h[i])) return i; // kolom terakhir yang cocok menang, sama dengan perulangan `when` di Kotlin
+      }
+      return -1;
+    }
+
+    final cKode = kol((x) => x.contains('kode'));
+    final cQty = kol((x) => x.contains('quantity') || x.contains('qty') || x.contains('jumlah') || x.contains('stok'));
+    final cNama = kol((x) => x.contains('nama')), cMerk = kol((x) => x.contains('merk')), cMat = kol((x) => x.contains('material'));
+    final cBottom = kol((x) => x.contains('bottom')), cModel = kol((x) => x.contains('model')), cUkuran = kol((x) => x.contains('ukuran'));
+    final cWarna = kol((x) => x.contains('warna')), cHarga = kol((x) => x.contains('harga'));
+    if (cKode == -1 || cQty == -1) throw ArgumentError("Kolom 'Kode Barang' atau 'Qty' tidak ditemukan di header Excel!");
+    String sel(List<String> r, int c, String bawaan) => c == -1 || c >= r.length || r[c].trim().isEmpty ? bawaan : r[c].trim();
+    for (var i = 1; i < rows.length; i++) {
+      final r = rows[i];
+      final kode = sel(r, cKode, '');
+      if (kode.isEmpty) continue;
+      final qty = double.tryParse(sel(r, cQty, '0'))?.toInt() ?? 0;
+      if (qty <= 0) {
+        errors.add('Baris ${i + 1}: Kode $kode qty $qty tidak valid (harus > 0)');
+        continue;
+      }
+      final harga = double.tryParse(sel(r, cHarga, '0').replaceAll('Rp', '').replaceAll('.', '').trim()) ?? 0;
+      final tutup = kode.toUpperCase().startsWith('CAP-') || kode.toUpperCase().startsWith('LID-');
+      valid.add(ProductEntity(
+        kodeBarang: kode,
+        namaBarang: sel(r, cNama, kode),
+        merk: sel(r, cMerk, 'Indopack'),
+        material: sel(r, cMat, 'PP'),
+        bottomType: sel(r, cBottom, 'Flat'),
+        model: sel(r, cModel, '-'),
+        ukuran: sel(r, cUkuran, '-'),
+        warna: sel(r, cWarna, 'BENING'),
+        harga: harga,
+        hargaJual: harga,
+        hargaBeli: harga > 0 ? harga * 0.75 : 0,
+        isHargaBeliEstimasi: true,
+        stockQty: qty,
+        kategori: tutup ? 'TUTUP' : 'BODY',
+      ));
+    }
+  } catch (e) {
+    errors.add('Fatal Error Parser: $e');
+  }
+  return (valid: valid, errors: errors);
 }
 
 class ImporMasterList {
@@ -111,7 +160,7 @@ class ImporMasterList {
               final lokasi = kLokasi != null ? rowMap[kLokasi]?.trim() : null;
               final key = nama.toLowerCase();
               if (!hasil.containsKey(key)) {
-                hasil[key] = CustomerLama(nama: nama, lokasi: (lokasi?.isEmpty ?? true) ? null : lokasi);
+                hasil[key] = CustomerLama(nama, (lokasi?.isEmpty ?? true) ? null : lokasi);
               }
             }
           }
@@ -147,7 +196,7 @@ class ImporMasterList {
               final lokasi = (kLokasi != null && kLokasi < cols.length) ? cols[kLokasi] : null;
               final key = nama.toLowerCase();
               if (!hasil.containsKey(key)) {
-                hasil[key] = CustomerLama(nama: nama, lokasi: lokasi?.isEmpty ?? true ? null : lokasi);
+                hasil[key] = CustomerLama(nama, (lokasi?.isEmpty ?? true) ? null : lokasi);
               }
             }
           }

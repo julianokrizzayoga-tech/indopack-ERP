@@ -1,7 +1,10 @@
 // Layar Backup & data (artboard I-Backup): status backup otomatis, backup sekarang, pulihkan, impor & ekspor.
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+
 import '../../core/backup_service.dart';
+import '../../core/excel_service.dart';
 import '../app.dart';
 import '../kit.dart';
 import '../nav.dart';
@@ -84,40 +87,42 @@ class _BackupScreenState extends State<BackupScreen> {
     }
   }
 
-  void _sheetImpor(String tipe) {
+  /// Restock dari Excel (kolom Kode & Qty wajib). Isi supplier bila ini pembelian: totalnya jadi hutang (Kotlin RestockScreen).
+  void _imporBarang() {
+    final sup = TextEditingController();
     showGkSheet<void>(
       context,
-      title: 'Impor $tipe dari Excel',
-      builder: (ctx) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Pilih file .xlsx untuk menambahkan daftar data ke GudangKu secara otomatis.',
-            style: tMuted,
-          ),
-          const SizedBox(height: 16),
-          GkTile(
-            leading: const IconBox(Icons.description_outlined, soft: Soft.sky),
-            title: 'Unduh template Excel',
-            sub: 'Format kolom yang didukung',
-            onTap: () {
-              Navigator.pop(ctx);
-              toast(context, 'Template $tipe diunduh');
-            },
-          ),
-          const SizedBox(height: 16),
-          GkButton(
-            'Pilih file & impor',
-            icon: Icons.upload_file_rounded,
-            wide: true,
-            onTap: () {
-              Navigator.pop(ctx);
-              toast(context, 'Pilih file $tipe dari penyimpanan HP');
-            },
-          ),
-        ],
-      ),
+      title: 'Impor barang dari Excel',
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Kolom wajib: Kode Barang dan Qty. Opsional: Nama, Merk, Material, Bottom, Model, Ukuran, Warna, Harga. Barang yang sudah ada ditambah stoknya; kode baru dibuat.', style: tMuted),
+        gap10,
+        GkField(label: 'Supplier (isi bila ini pembelian → jadi hutang)', controller: sup, white: true),
+        const SizedBox(height: 16),
+        GkButton('Pilih file .xlsx & impor', icon: Icons.upload_file_rounded, wide: true, onTap: () async {
+          final f = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx']);
+          if (f.isEmpty) return;
+          final hasil = parseRestockExcel(await f.first.xFile.readAsBytes());
+          if (!ctx.mounted || !mounted) return;
+          Navigator.pop(ctx);
+          final r = await gk.act(context, (r) => r.processExcelRestockRows(f.first.name, hasil.valid, hasil.errors, supplier: sup.text));
+          if (r != null && mounted) {
+            toast(context, '${r.updatedCount} barang ditambah stok, ${r.createdCount} barang baru${r.errorList.isEmpty ? '' : ', ${r.errorList.length} baris gagal: ${r.errorList.first}'}');
+          }
+        }),
+      ]),
     );
+  }
+
+  /// Customer lama dari Master List (.xlsx/.csv): hanya customer baru yang ditambah (ImporMasterList.kt).
+  Future<void> _imporCustomer() async {
+    final f = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx', 'csv']);
+    if (f.isEmpty || !mounted) return;
+    final daftar = ImporMasterList.bacaCustomer(await f.first.xFile.readAsBytes());
+    if (!mounted) return;
+    if (daftar.isEmpty) return toast(context, 'Kolom "Customer" tidak ditemukan di file.');
+    await gk.act(context, (r) async => r.imporCustomerLama(daftar)).then((n) {
+      if (n != null && mounted) toast(context, '$n customer baru ditambahkan (${daftar.length - n} sudah ada).');
+    });
   }
 
   @override
@@ -281,9 +286,9 @@ class _BackupScreenState extends State<BackupScreen> {
               GkTile(
                 leading: const IconBox(Icons.upload_file_rounded, soft: Soft.sky),
                 title: 'Impor barang dari Excel',
-                sub: 'Unduh template dulu',
+                sub: 'Restock atau pembelian dari file',
                 trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
-                onTap: () => _sheetImpor('Barang'),
+                onTap: _imporBarang,
               ),
               const Divider(height: 1),
               GkTile(
@@ -291,7 +296,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 title: 'Impor customer / supplier',
                 sub: 'Daftar mitra dari Excel lama',
                 trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
-                onTap: () => _sheetImpor('Customer & Supplier'),
+                onTap: _imporCustomer,
               ),
               const Divider(height: 1),
               GkTile(
