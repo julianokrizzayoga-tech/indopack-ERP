@@ -131,6 +131,25 @@ class LocalDb {
     onChanged?.call();
   }
 
+  /// Muat ulang seluruh isi database lokal dari box Hive ke memori (dipakai saat restore backup).
+  Future<void> reload() async {
+    _timer?.cancel();
+    db.store.clear();
+    db.stockMovements.clear();
+    db.stockBatches.clear();
+    db.priceHistories.clear();
+    db.activityLogs.clear();
+    db.bankMutations.clear();
+    db.specialPrices.clear();
+    db.taskInvoiceRefs.clear();
+    db.masterLookups.clear();
+    db.initialBalances.clear();
+    db.expenses.clear();
+    db.cashflowCategories.clear();
+    _load();
+    onChanged?.call();
+  }
+
   /// Ubah data tanpa dianggap perubahan baru untuk dikirim (tetap disimpan ke HP).
   void _silent(String table, void Function() change) {
     final prev = db.log.fromRemote;

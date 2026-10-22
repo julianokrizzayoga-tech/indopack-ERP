@@ -191,7 +191,7 @@ class PengaturanScreen extends StatelessWidget {
             const SectionHeader('Aplikasi'),
             GkList(children: [
               m(Icons.history_rounded, 'Log aktivitas', 'Siapa mengubah apa', 'log'),
-              m(Icons.cloud_sync_rounded, 'Backup & impor/ekspor', 'Masih lewat app Kotlin', 'backup'),
+              m(Icons.cloud_sync_rounded, 'Backup & impor/ekspor', 'Cadangan cloud, pulihkan & Excel', 'backup'),
             ]),
             gap14,
             const Note('Data tersimpan di HP dan tersinkron ke cloud otomatis. Notifikasi & tema menyusul.'),
@@ -652,3 +652,4 @@ class _LogScreenState extends State<LogScreen> {
         );
       });
 }
+

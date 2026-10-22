@@ -484,6 +484,28 @@ class InMemorySyncStore implements LocalSyncStore {
     log.mark('companyProfile', 'profile', remove: false);
   }
 
+  void clear() {
+    products.clear();
+    customers.clear();
+    invoices.clear();
+    invoiceItems.clear();
+    payments.clear();
+    suratJalans.clear();
+    cashflowTransactions.clear();
+    hutangPiutangs.clear();
+    productionTasks.clear();
+    suppliers.clear();
+    purchaseOrders.clear();
+    purchaseOrderItems.clear();
+    returBarangs.clear();
+    jurnals.clear();
+    jurnalBaris.clear();
+    prospeks.clear();
+    hppCustomers.clear();
+    productBoms.clear();
+    _companyProfile = null;
+  }
+
   @override
   ProductEntity? getProductByKode(String kodeBarang) => products[kodeBarang];
 

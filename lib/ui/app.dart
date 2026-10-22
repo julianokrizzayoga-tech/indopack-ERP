@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/auth_manager.dart';
+import '../core/backup_service.dart';
 import '../core/firestore_sync_manager.dart';
 import '../core/indopack_repository.dart';
 import '../core/local_db.dart';
@@ -102,6 +103,7 @@ class Gk extends ChangeNotifier {
       rekening.startSync();
       _watchConnection();
       _jadwalJurnal();
+      _jadwalBackupOtomatis();
     } else {
       await FirestoreSyncManager.stopRealtimeSync();
       await _meta?.cancel();
@@ -129,6 +131,27 @@ class Gk extends ChangeNotifier {
         _posting = false;
       }
     });
+  }
+
+  void _jadwalBackupOtomatis() {
+    if (!isOwner) return;
+    final now = DateTime.now();
+    final today = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final lastRun = local.box.get('last_auto_backup_date') as String?;
+    if (lastRun == today) return;
+
+    if (setelan.autoBackupDaily && now.hour >= 22) {
+      Timer.run(() async {
+        try {
+          final zip = BackupData.buatZip(local);
+          if (setelan.backupCloudEnabled) {
+            final tanggal = await BackupCloud.unggah(zip);
+            await setelan.simpanLastBackup('Terakhir $tanggal · ${(zip.length / (1024 * 1024)).toStringAsFixed(1)} MB');
+          }
+          await local.box.put('last_auto_backup_date', today);
+        } catch (_) {}
+      });
+    }
   }
 
   void _watchConnection() {

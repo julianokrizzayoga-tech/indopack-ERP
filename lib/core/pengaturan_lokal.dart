@@ -63,4 +63,16 @@ class PengaturanLokal {
   }
 
   Future<void> simpanCatatan(List<String> l) => _box.put('invoice_notes', l);
+
+  /// Catatan waktu backup terakhir yang ditampilkan di menu Backup & Data.
+  String? get lastBackupTimestamp => _box.get('last_backup_timestamp') as String?;
+  Future<void> simpanLastBackup(String ts) => _box.put('last_backup_timestamp', ts);
+
+  /// Status saklar backup otomatis tiap malam.
+  bool get autoBackupDaily => (_box.get('auto_backup_daily') as bool?) ?? true;
+  Future<void> setAutoBackupDaily(bool v) => _box.put('auto_backup_daily', v);
+
+  /// Status saklar salin ke cloud / drive.
+  bool get backupCloudEnabled => (_box.get('backup_cloud_enabled') as bool?) ?? true;
+  Future<void> setBackupCloudEnabled(bool v) => _box.put('backup_cloud_enabled', v);
 }

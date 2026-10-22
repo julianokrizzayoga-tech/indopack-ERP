@@ -1,7 +1,6 @@
 // Daftar rute → layar. Rute dengan parameter memakai "nama:id" (mis. "order:INV-1").
 import '../core/jadwal_produksi.dart';
 import 'nav.dart';
-import 'widgets.dart';
 import 'screens/buat_invoice.dart';
 import 'screens/hpp.dart';
 import 'screens/invoices.dart';
@@ -14,6 +13,7 @@ import 'screens/surat_jalan.dart';
 import 'screens/kontak.dart';
 import 'screens/laporan.dart';
 import 'screens/ekspor.dart';
+import 'screens/backup.dart';
 import 'screens/uang.dart';
 
 void daftarRute() {
@@ -58,7 +58,7 @@ void daftarRute() {
     'aturan_produksi': () => const AturanProduksiScreen(),
     'staf': () => const StafScreen(),
     'log': () => const LogScreen(),
-    'backup': () => const Segera('Backup & data'),
+    'backup': () => const BackupScreen(),
     'hpp_customer': () => const HppCustomerScreen(),
     'customers': () => const CustomersScreen(),
     'customer_baru': () => const CustomerFormScreen(),
@@ -87,3 +87,5 @@ void daftarRute() {
     'supplier_edit': (id) => SupplierFormScreen(id: id),
   });
 }
+
+
