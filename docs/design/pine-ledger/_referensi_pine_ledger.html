@@ -1,0 +1,812 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>GudangKu Pine Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=block">
+<style>
+/* Layout: galeri layar HP v2, dikelompokkan per alur. Layar = tema app (terang, merah GudangKu); bingkai galeri ikut tema viewer. */
+:root{
+  --ink:#2C2C2A; --muted:#6B6A66; --ground:#F7F5F0; --line:#E9E6E0;
+  --red:#B61722; --redDeep:#8E101A; --redSoft:#FDE4E2; --onRed:#FFDAD6;
+  --ok:#047857; --okDeep:#065F46; --okSoft:#D7F3E6;
+  --amber:#92400E; --amberMid:#B45309; --amberSoft:#FEF3C7;
+  --sky:#1D4F91; --skySoft:#E3EBF7; --gold:#F5C77E;
+  --gRed:linear-gradient(135deg,var(--redDeep),var(--red));
+  --gAmber:linear-gradient(135deg,var(--amber),var(--amberMid));
+  --gOk:linear-gradient(135deg,var(--okDeep),var(--ok));
+  --gInk:linear-gradient(135deg,#2C2C2A,#4A4741);
+  --gSky:linear-gradient(135deg,#1D4F91,#2F6BB8);
+  --soft:1.1px 1.1px 12px rgba(44,44,42,.10);
+  --leaf:10px 48px 10px 10px; --leafL:10px 68px 10px 10px; --leafS:10px 40px 10px 10px;
+  --page:#ECE8E1; --pageFg:#2C2C2A; --pageMuted:#5C5A55; --frame:#22201E;
+  --sans:'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono:'JetBrains Mono', ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--page:#171513;--pageFg:#EDEAE5;--pageMuted:#AAA59D;--frame:#000000;color-scheme:dark}}
+:root[data-theme="dark"]{--page:#171513;--pageFg:#EDEAE5;--pageMuted:#AAA59D;--frame:#000000;color-scheme:dark}
+body{background:var(--page);color:var(--pageFg);font-family:var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 56px}
+.wrap{max-width:1760px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.top h1{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.top p{margin:6px 0 0;color:var(--pageMuted);max-width:72ch;line-height:1.5}
+.group{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--pageMuted);margin-top:18px}
+.row{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+figure{margin:0;display:flex;flex-direction:column;gap:10px;width:min(390px,100%)}
+figcaption{font-size:13px;color:var(--pageMuted);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+figcaption b{color:var(--pageFg);font-size:14px}
+figcaption code{font-family:var(--mono);font-size:11px}
+.phone{width:100%;border-radius:34px;padding:8px;background:var(--frame);box-shadow:0 18px 40px rgba(40,20,15,.18)}
+
+/* ── app ── */
+.scr{background:var(--ground);color:var(--ink);border-radius:27px;overflow:hidden;min-height:820px;display:flex;flex-direction:column;position:relative;font-size:14px}
+.ms{font-family:'Material Symbols Rounded';font-weight:400;font-size:22px;line-height:1;font-feature-settings:'liga';-webkit-font-smoothing:antialiased;display:inline-block;vertical-align:middle}
+.fill{font-variation-settings:'FILL' 1}
+.bar{display:flex;align-items:center;gap:2px;padding:16px 8px 12px 20px}
+.bar.lead{padding-left:4px}
+.bar.scrolled{background:#fff;border-bottom-left-radius:32px;box-shadow:1.1px 1.1px 10px rgba(44,44,42,.16);padding-top:10px;padding-bottom:8px}
+.bar h2{margin:0;font-size:26px;font-weight:800;letter-spacing:.01em}
+.bar.scrolled h2{font-size:20px}
+.bar p{margin:0;font-size:13px;color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grow{flex:1;min-width:0}
+.ib{width:44px;height:44px;border:0;background:transparent;border-radius:50%;display:grid;place-items:center;color:var(--ink);flex:none;cursor:pointer}
+.ib:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.body{padding:8px 16px 20px;display:flex;flex-direction:column;flex:1}
+.card{background:#fff;border-radius:16px;box-shadow:var(--soft);padding:16px;position:relative}
+.leaf{border-radius:var(--leaf)} .leafL{border-radius:var(--leafL)} .leafS{border-radius:var(--leafS)}
+.g{color:#fff;box-shadow:4px 10px 18px rgba(182,23,34,.35)}
+.gRed{background:var(--gRed)} .gAmber{background:var(--gAmber);box-shadow:4px 10px 18px rgba(180,83,9,.35)} .gOk{background:var(--gOk);box-shadow:4px 10px 18px rgba(4,120,87,.35)} .gInk{background:var(--gInk);box-shadow:4px 10px 18px rgba(44,44,42,.35)}
+.tv{display:flex;align-items:center;padding:20px 4px 10px}
+.tv b{flex:1;font-size:18px;font-weight:700;letter-spacing:.02em}
+.tv a{color:var(--red);font-weight:700;font-size:14px;text-decoration:none;display:flex;align-items:center;gap:2px;min-height:44px}
+.tv a .ms{font-size:18px}
+.acc{display:flex;gap:10px}
+.acc i{width:3px;border-radius:4px;background:rgba(182,23,34,.55);flex:none}
+.acc i.a{background:rgba(180,83,9,.55)} .acc i.o{background:rgba(4,120,87,.55)}
+.acc .l{font-size:13px;color:var(--muted);font-weight:600}
+.acc .v{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:4px}
+.acc .v .ms{font-size:18px;color:var(--red)} .acc .n{font-size:12px;color:var(--muted)}
+.ring{--p:50;--c:var(--red);--t:var(--redSoft);--s:112px;--w:10px;width:var(--s);height:var(--s);border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--t) 0);display:grid;place-items:center;flex:none;position:relative}
+.ring::before{content:"";position:absolute;inset:var(--w);border-radius:50%;background:var(--rb,#fff)}
+.ring>div{position:relative;text-align:center;line-height:1.15}
+.sdiv{height:2px;background:var(--ground);border-radius:4px}
+.meters{display:flex;justify-content:space-between;padding:12px 24px 18px}
+.mm b{font-size:15px;font-weight:800;display:block}
+.mm .t{width:72px;height:4px;border-radius:4px;background:rgba(182,23,34,.18);margin:6px 0;overflow:hidden}
+.mm .t i{display:block;height:100%;background:var(--red)}
+.mm.o .t{background:rgba(4,120,87,.18)} .mm.o .t i{background:var(--ok)}
+.mm.a .t{background:rgba(180,83,9,.18)} .mm.a .t i{background:var(--amberMid)}
+.mm span{font-size:12px;color:var(--muted);font-weight:600}
+.tasks{display:flex;gap:0;overflow:hidden;margin:0 -16px 0 0}
+.task{width:148px;height:212px;position:relative;flex:none}
+.task .c{position:absolute;top:30px;left:0;right:14px;bottom:14px;border-radius:10px 54px 10px 10px;padding:44px 12px 14px 14px;display:flex;flex-direction:column}
+.task .c b{font-size:16px;font-weight:800} .task .c small{font-size:12px;line-height:1.3;margin-top:4px}
+.task .c .amt{margin-top:auto;font-size:18px;font-weight:800}
+.task .halo{position:absolute;top:0;left:0;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.2);z-index:1}
+.task .ico{position:absolute;top:6px;left:10px;width:52px;height:52px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:2px 4px 8px rgba(44,44,42,.2);z-index:2}
+.srow{display:flex;justify-content:space-between;font-size:13px;font-weight:700;gap:8px}
+.srow span:last-child{font-size:12px;font-weight:800}
+.lbar{height:4px;border-radius:4px;overflow:hidden;margin-top:6px}
+.lbar i{display:block;height:100%}
+.glass{width:60px;height:150px;border-radius:30px;border:3px solid var(--line);background:var(--ground);position:relative;overflow:hidden;box-sizing:border-box}
+.glass::before,.glass::after{content:"";position:absolute;left:-50%;width:200%;height:200px;border-radius:42%}
+.glass::before{top:118px;background:rgba(180,83,9,.35);animation:wv 5s linear infinite}
+.glass::after{top:122px;background:var(--amberMid);border-radius:45%;animation:wv 3.6s linear infinite}
+@keyframes wv{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.glass::before,.glass::after{animation:none}}
+.circbtn{width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--red);box-shadow:4px 6px 10px rgba(0,0,0,.25);flex:none}
+.tile48{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;color:#fff;flex:none}
+.muted{color:var(--muted)} .sm{font-size:12px} .num{font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:99px;font-size:12px;font-weight:700;background:var(--okSoft);color:var(--ok);white-space:nowrap}
+.pill .ms{font-size:14px}
+.pill.red{background:var(--redSoft);color:var(--redDeep)} .pill.amber{background:var(--amberSoft);color:var(--amber)} .pill.sky{background:var(--skySoft);color:var(--sky)} .pill.gray{background:var(--ground);color:var(--muted)}
+.wr{display:flex;flex-wrap:wrap;gap:6px}
+.code{font-family:var(--mono);font-size:12px;font-weight:600;padding:4px 8px;border-radius:8px;background:var(--ground);display:inline-block}
+.mono{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--redDeep)}
+.mg{width:46px;height:46px;border-radius:15px;background:var(--gRed);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;flex:none}
+.mg.sky{background:var(--gSky)} .mg.s{width:44px;height:44px;border-radius:14px;font-size:15px}
+.search{display:flex;gap:12px;align-items:center}
+.search .f{flex:1;height:52px;border-radius:38px;background:#fff;box-shadow:var(--soft);display:flex;align-items:center;padding:0 20px;color:var(--muted);gap:8px}
+.search .f.on{outline:2px solid var(--red);color:var(--ink)}
+.search .go{width:52px;height:52px;border-radius:50%;background:var(--gRed);color:#fff;display:grid;place-items:center;box-shadow:4px 10px 18px rgba(182,23,34,.35);flex:none}
+.chips{display:flex;gap:10px;overflow:hidden}
+.chip{height:44px;padding:0 18px;border-radius:99px;border:1.2px solid var(--red);background:#fff;color:var(--red);font:700 14px var(--sans);white-space:nowrap;flex:none}
+.chip.on{background:var(--red);color:#fff}
+.track{display:grid;grid-template-columns:repeat(4,1fr)}
+.st{display:flex;flex-direction:column;align-items:center;gap:6px}
+.st .ln{display:flex;align-items:center;width:100%}
+.st .ln i{flex:1;height:3px;background:var(--line)} .st .ln i.on{background:var(--red)} .st .ln i.no{background:transparent}
+.dot{width:20px;height:20px;border-radius:50%;border:2.5px solid var(--line);background:#fff;display:grid;place-items:center;box-sizing:border-box}
+.dot.d{background:var(--red);border-color:var(--red);color:#fff} .dot.n{border-color:var(--red)} .dot .ms{font-size:12px}
+.st small{font-size:11px;font-weight:600;color:var(--muted)} .st small.d{color:var(--ink)} .st small.n{color:var(--red);font-weight:800}
+.btn{height:54px;border-radius:14px;border:0;font:700 15px var(--sans);padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.btn .ms{font-size:20px}
+.btn.f{background:var(--red);color:#fff} .btn.o{background:#fff;color:var(--red);border:1.4px solid var(--red)} .btn.sm{height:46px;padding:0 16px} .btn.am{background:var(--amberMid);color:#fff}
+.btn.txt{background:transparent;color:var(--red);height:44px;padding:0 10px}
+.bb{background:#fff;border-radius:24px 24px 0 0;box-shadow:0 -2px 16px rgba(44,44,42,.12);padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px;margin-top:auto}
+.bbr{display:flex;gap:12px;align-items:center}
+.big{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.nav{margin-top:auto;position:relative;height:97px}
+.nav svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:66px;filter:drop-shadow(0 -4px 10px rgba(44,44,42,.14))}
+.nav .tabs{position:absolute;left:0;right:0;bottom:0;height:66px;display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr}
+.nav .tabs div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted)}
+.nav .tabs .on{color:var(--red);font-weight:800}
+.nav .tabs .on .ms{transform:scale(1.1)}
+.nav .tabs .on::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--red)}
+.nav .add{position:absolute;top:0;left:50%;margin-left:-31px;width:62px;height:62px;border-radius:50%;background:var(--gRed);color:#fff;display:grid;place-items:center;box-shadow:4px 10px 18px rgba(182,23,34,.4)}
+.nav .add .ms{font-size:32px}
+.counter label{font-size:12px;color:var(--muted);font-weight:600;display:block;margin-bottom:6px}
+.cbox{height:52px;border-radius:26px;background:var(--ground);display:flex;align-items:center}
+.cbox.hot{background:var(--redSoft);color:var(--red)}
+.cbox b{flex:1;text-align:center;font-size:19px;font-weight:800}
+.rb{width:52px;height:52px;display:grid;place-items:center;flex:none}
+.rb span{width:38px;height:38px;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--red);box-shadow:0 1px 3px rgba(44,44,42,.2)}
+.rb.dis span{color:var(--muted);box-shadow:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.prog{height:6px;border-radius:4px;overflow:hidden;flex:1}
+.prog i{display:block;height:100%}
+.field{position:relative;border-radius:14px;background:var(--ground);min-height:54px;display:flex;align-items:center;gap:10px;padding:0 14px}
+.field.focus{outline:2px solid var(--red)}
+.field>.lab{position:absolute;top:6px;left:14px;font-size:11px;color:var(--muted)}
+.field.focus>.lab{color:var(--redDeep);font-weight:600}
+.field.lb{padding-top:14px}
+.field .v{flex:1;font-size:15px;min-width:0}
+.field .ms{color:var(--muted)} .field .pre{color:var(--muted)}
+.kv{display:flex;gap:16px;padding:7px 0;align-items:flex-start}
+.kv span:first-child{flex:1;color:var(--muted)} .kv b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.kv.s b{font-size:18px;font-weight:800}
+.kvi{display:flex;gap:12px;align-items:center;padding:7px 0}
+.kvi .ic{width:32px;height:32px;border-radius:10px;background:var(--redSoft);color:var(--red);display:grid;place-items:center;flex:none}
+.kvi .ic .ms{font-size:18px}
+.dash{border-top:1.5px dashed var(--line)}
+.wbtn{display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--red);font-weight:800;padding:12px 16px;border-radius:99px}
+.wbtn .ms{font-size:18px}
+.vhead{background:var(--gRed);color:#fff;height:250px;position:relative;overflow:hidden;padding:8px 8px 48px 4px;box-sizing:border-box;display:flex;flex-direction:column}
+.vhead .ghost{position:absolute;right:-6px;bottom:-40px;font-size:180px;font-weight:800;color:rgba(255,255,255,.12);line-height:1}
+.vhead .ib{color:#fff}
+.sheet{background:var(--ground);border-radius:32px 32px 0 0;margin-top:-32px;position:relative;padding:24px 16px 16px;flex:1}
+.ibox{flex:1;background:#fff;border-radius:16px;box-shadow:var(--soft);padding:14px 8px;text-align:center}
+.ibox b{display:block;color:var(--red);font-size:16px;font-weight:800} .ibox span{font-size:12px;color:var(--muted);font-weight:600}
+.vcard{background:#fff;border-radius:16px;box-shadow:var(--soft);overflow:hidden}
+.vcard .ph{height:120px;background:var(--gRed);position:relative;overflow:hidden;color:#fff;padding:16px;box-sizing:border-box;display:flex;flex-direction:column}
+.vcard .ph .ghost{position:absolute;right:-10px;bottom:-34px;font-size:120px;font-weight:800;color:rgba(255,255,255,.15);line-height:1}
+.vcard .ph .badge{position:absolute;top:12px;right:12px;background:rgba(255,255,255,.2);padding:6px 10px;border-radius:99px;font-size:12px;font-weight:700}
+.wsq{width:44px;height:44px;border-radius:14px;background:#fff;color:var(--red);display:grid;place-items:center;font-weight:800;font-size:16px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.steps div{height:46px;border-radius:23px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:800;background:#fff;color:var(--muted);box-shadow:var(--soft)}
+.steps .d{background:var(--redSoft);color:var(--redDeep)} .steps .d .ms{font-size:18px;color:var(--red)}
+.steps .a{background:var(--red);color:#fff;box-shadow:4px 10px 18px rgba(182,23,34,.35)}
+.lid{border:1.5px solid var(--line);border-radius:16px;padding:4px 8px 12px 12px}
+.sw{width:52px;height:32px;border-radius:16px;background:var(--red);position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff}
+.mchip{height:34px;padding:0 12px;border-radius:8px;border:1px solid #807D77;background:#fff;font:600 13px var(--sans);color:var(--ink);display:inline-flex;align-items:center;gap:4px}
+.mchip.on{background:var(--redSoft);border-color:var(--redSoft);color:var(--redDeep)}
+.mchip.dis{opacity:.45}
+.ribbon{background:var(--gRed);color:#fff;padding:14px 16px;display:flex;gap:12px;align-items:center;margin:14px -16px -16px;border-radius:0 0 10px 10px}
+.ribbon small{color:var(--onRed);font-size:12px;display:block}
+.tl{display:grid;grid-template-columns:32px 1fr;column-gap:12px}
+.tl .rail{display:flex;flex-direction:column;align-items:center}
+.tl .rail i{flex:1;width:3px;background:var(--ground);border-radius:2px;margin:4px 0}
+.tl .c{width:30px;height:30px;border-radius:50%;background:var(--ground);display:grid;place-items:center;font-size:13px;font-weight:800;color:var(--muted);flex:none}
+.tl .c.d{background:var(--gOk);color:#fff} .tl .c .ms{font-size:17px}
+.tl .x{display:flex;gap:10px;padding:4px 0 18px} .tl .x.last{padding-bottom:0}
+.cb{display:flex;gap:14px;align-items:flex-start;padding:10px 0}
+.box{width:18px;height:18px;border-radius:3px;background:var(--red);color:#fff;display:grid;place-items:center;flex:none;margin-top:1px}
+.box .ms{font-size:15px}
+.scrim{position:absolute;inset:0;background:rgba(44,44,42,.45)}
+.msheet{position:absolute;left:0;right:0;bottom:0;top:84px;background:var(--ground);border-radius:32px 32px 0 0;display:flex;flex-direction:column;padding:0 16px 16px}
+.handle{width:32px;height:4px;border-radius:2px;background:#8A8780;margin:16px auto 10px}
+.addc{width:40px;height:40px;border-radius:50%;background:var(--gRed);color:#fff;display:grid;place-items:center;margin-left:auto}
+.addc.dis{background:var(--line);color:var(--muted)}
+.qa{position:absolute;left:0;right:0;bottom:0;background:var(--ground);border-radius:28px 28px 0 0;padding:0 16px 20px}
+.qa .card{padding:16px}
+.qa .ci{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;margin-bottom:14px}
+.note{display:flex;gap:8px;font-size:13px;color:var(--muted);line-height:1.45}
+.note .ms{font-size:18px}
+
+/* ── dashboard ── */
+.stat{display:flex;flex-direction:column;padding:14px}
+.stat .sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;min-height:36px}
+.stat .si{width:36px;height:36px;border-radius:12px;display:grid;place-items:center}
+.stat .si .ms{font-size:20px}
+.stat b{font-size:20px;font-weight:800}
+.stat .sl{font-size:12px;color:var(--muted);font-weight:600}
+.stat .sd{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:800;margin-top:8px}
+.stat .sd .ms{font-size:14px}
+.cc{padding:12px 8px 16px 16px}
+.ch{display:flex;align-items:flex-start;gap:4px}
+.ch>.grow{padding-top:6px}
+.ch b{font-size:16px;font-weight:800}
+.tbtn{font-size:14px;gap:4px}
+.tbtn .ms{font-size:18px}
+.lg{display:flex;gap:14px;font-size:12px;font-weight:600;margin:6px 0 0}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.lg i{width:10px;height:10px;border-radius:3px}
+.vwrap{position:relative;margin:12px 8px 0 0}
+.viz{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+.viz .gl{stroke:#EDEAE4;stroke-width:1}
+.viz .tk{font:600 11px var(--sans);fill:var(--muted)}
+.viz .vl{font:800 11px var(--sans);fill:var(--ink)}
+.viz .grp{cursor:pointer;outline:none}
+.viz.sel .grp:not(.on) path{opacity:.35}
+.viz .grp:focus-visible rect{stroke:var(--red);stroke-width:2}
+.tip{position:absolute;top:-8px;background:var(--ink);color:#fff;border-radius:10px;padding:8px 12px 8px 10px;box-shadow:0 4px 10px rgba(44,44,42,.2);pointer-events:none;white-space:nowrap;font-size:11px;color:#D3D1CC}
+.tip b{color:#fff;font-size:13px;font-weight:800}
+.tip .k{display:inline-block;width:10px;height:2.5px;margin-right:6px;vertical-align:middle}
+.tip div{margin-top:4px;display:flex;align-items:center;gap:6px}
+.tbl{width:calc(100% - 8px);border-collapse:collapse;margin-top:12px;font-size:13px;font-variant-numeric:tabular-nums}
+.tbl th{color:var(--muted);font-weight:700;text-align:right;padding:8px 0}
+.tbl td{text-align:right;padding:8px 0;border-top:1px solid #EDEAE4;font-weight:700}
+.tbl th:first-child,.tbl td:first-child{text-align:left;font-weight:600}
+.hb{padding:7px 0}
+.hbt{display:flex;align-items:center;gap:8px;font-size:13px}
+.hbt b{flex:1;font-weight:700}
+.hbb{display:flex;align-items:center;gap:8px;margin-top:6px}
+.hbb i{height:12px;background:var(--red);border-radius:0 4px 4px 0;display:block;min-width:4px}
+.hbb span{font-size:12px;font-weight:800}
+.stk{display:flex;gap:2px;height:14px;border-radius:6px;overflow:hidden}
+.stk i{display:block}
+@media (max-width:440px){.phone{padding:5px;border-radius:30px}.scr{border-radius:25px}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>GudangKu Admin · redesign Flutter v2</h1>
+    <p>Bahasa visual diambil dari Best-Flutter-UI-Templates: kartu dengan sudut kanan atas besar, bayangan lembut, ring progres, kartu tugas bergradien, chip kategori, dan bottom bar berlekuk dengan tombol +. Warnanya tetap merah GudangKu. Layar pertama sekarang Dashboard: filter rentang, angka utama, tren, produk terlaris, arus kas, kesehatan stok, dan tugas. Grafiknya mengikuti skill dataviz (palet tervalidasi, satu sumbu, legenda + tabel, tooltip). Alur 4 berisi Buat PO, Utang, Bayar utang, dan Supplier baru. Ini preview statis dari kode di <code>lib/</code>; di app aslinya ada animasi masuk berurutan dan app bar yang menyusut saat di-scroll.</p>
+  </header>
+
+  <div class="group">Alur 1 · Dashboard, restock &amp; faktur</div>
+  <div class="row">
+
+  <!-- DASHBOARD -->
+  <figure class="wide">
+    <figcaption><b>Dashboard</b><code>dashboard_screen.dart</code><span>· layar panjang, ketuk grafik untuk tooltip</span></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="bar"><div class="grow"><h2>Dashboard</h2><p>Rabu, 21 Okt 2026</p></div><button class="ib" aria-label="Notifikasi, 3 tugas" style="position:relative"><span class="ms">notifications</span><span style="position:absolute;top:6px;right:6px;background:var(--red);color:#fff;font-size:10px;font-weight:800;border-radius:99px;padding:1px 5px">3</span></button></div>
+      <div class="body" style="padding-top:0;padding-bottom:0">
+        <div class="chips" id="rangeChips" role="group" aria-label="Rentang waktu"><button class="chip">7 hari</button><button class="chip">30 hari</button><button class="chip on" aria-pressed="true">Bulan ini</button><button class="chip">3 bulan</button></div>
+        <div class="sm muted" style="display:flex;gap:4px;align-items:center;margin:8px 0 14px"><span class="ms" style="font-size:14px">science</span>Data contoh · semua kartu ikut rentang ini</div>
+
+        <div class="card leafL gRed g" style="padding:18px 18px 16px">
+          <div style="color:var(--onRed);font-weight:600">Penjualan · Bulan ini</div>
+          <div style="font-size:40px;font-weight:800;letter-spacing:-1px;margin-top:4px;line-height:1.1">Rp 32.665.000</div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><span style="background:#fff;color:var(--red);border-radius:99px;padding:5px 10px;font-weight:800;font-size:13px;display:inline-flex;gap:4px;align-items:center"><span class="ms" style="font-size:16px">trending_down</span>−3,8%</span><span style="color:var(--onRed);font-size:12px">vs 21 hari sebelumnya</span></div>
+          <div style="height:1px;background:rgba(255,255,255,.2);margin:16px 0 12px"></div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr)"><div><b style="font-size:15px">23</b><div style="color:var(--onRed);font-size:12px">invoice</div></div><div><b style="font-size:15px">Rp 1,4 jt</b><div style="color:var(--onRed);font-size:12px">rata-rata</div></div><div><b style="font-size:15px">20,8%</b><div style="color:var(--onRed);font-size:12px">margin kotor</div></div></div>
+        </div>
+
+        <div class="two" style="margin-top:14px">
+          <div class="card stat"><div class="sh"><span class="si" style="background:rgba(4,120,87,.12);color:var(--ok)"><span class="ms fill">savings</span></span><svg width="60" height="26" aria-hidden="true"><polyline points="2.0,3.0 7.6,21.5 13.2,12.8 18.8,10.3 24.4,12.1 30.0,16.1 35.6,8.9 41.2,10.2 46.8,22.3 52.4,15.9 58.0,23.0" fill="none" stroke="#C9C5BD" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="58.0" cy="23.0" r="4.5" fill="#fff"/><circle cx="58.0" cy="23.0" r="3.5" fill="var(--ok)"/></svg></div><b>Rp 6,8 jt</b><span class="sl">Laba kotor</span><span class="sd" style="color:var(--red)"><span class="ms">arrow_downward</span>1,2%</span></div>
+          <div class="card stat"><div class="sh"><span class="si" style="background:rgba(42,120,214,.12);color:#2A78D6"><span class="ms fill">shopping_cart</span></span><svg width="60" height="26" aria-hidden="true"><polyline points="2.0,12.6 7.6,23.0 13.2,23.0 18.8,23.0 24.4,23.0 30.0,3.0 35.6,3.2 41.2,23.0 46.8,23.0 52.4,9.0 58.0,4.5" fill="none" stroke="#C9C5BD" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="58.0" cy="4.5" r="4.5" fill="#fff"/><circle cx="58.0" cy="4.5" r="3.5" fill="#2A78D6"/></svg></div><b>Rp 19,9 jt</b><span class="sl">Pembelian</span><span class="sd" style="color:var(--muted)"><span class="ms">arrow_downward</span>9,3%</span></div>
+          <div class="card stat"><div class="sh"><span class="si" style="background:rgba(180,83,9,.12);color:var(--amberMid)"><span class="ms">call_received</span></span></div><b>Rp 5,2 jt</b><span class="sl">Piutang customer</span><span class="pill amber" style="align-self:flex-start;margin-top:8px"><span class="ms">schedule</span>1 belum lunas</span></div>
+          <div class="card stat"><div class="sh"><span class="si" style="background:rgba(182,23,34,.12);color:var(--red)"><span class="ms">call_made</span></span></div><b>Rp 3,3 jt</b><span class="sl">Utang supplier</span><span class="pill red" style="align-self:flex-start;margin-top:8px"><span class="ms fill">error</span>1 lewat tempo</span></div>
+        </div>
+
+        <div class="tv"><b>Tren penjualan</b></div>
+        <div class="card leaf cc">
+          <div class="ch"><div class="grow"><b>Penjualan harian</b><div class="sm muted">Ketuk atau geser grafik untuk lihat per hari</div></div><button class="btn txt tbtn" data-t="t1"><span class="ms">table_rows</span>Tabel</button></div>
+          <div class="vwrap" data-c="t1"><svg class="viz" id="lineviz" viewBox="0 0 310 180" role="img" aria-label="Penjualan harian 1 sampai 21 Oktober, total Rp 32.665.000, tertinggi Rp 2.565.000 pada 2 Okt" data-v="2375000,2565000,1245000,495000,1580000,1500000,1475000,2110000,2120000,1595000,660000,2095000,1620000,2090000,1830000,1595000,1125000,475000,1350000,1155000,1610000" data-l="40" data-w="310" data-t="8" data-h="150" data-my="5000000"><line x1="40" x2="310" y1="158.0" y2="158.0" class="gl"/><text x="32" y="162.0" class="tk" text-anchor="end">0</text><line x1="40" x2="310" y1="83.0" y2="83.0" class="gl"/><text x="32" y="87.0" class="tk" text-anchor="end">2,5 jt</text><line x1="40" x2="310" y1="8.0" y2="8.0" class="gl"/><text x="32" y="12.0" class="tk" text-anchor="end">5 jt</text><text x="40.0" y="174" class="tk" text-anchor="start">1 Okt</text><text x="172.0" y="174" class="tk" text-anchor="middle">11 Okt</text><text x="304.0" y="174" class="tk" text-anchor="end">21 Okt</text><path d="M40.0,158.0 L40.0,86.8 L53.2,81.0 L66.4,120.7 L79.6,143.2 L92.8,110.6 L106.0,113.0 L119.2,113.8 L132.4,94.7 L145.6,94.4 L158.8,110.2 L172.0,138.2 L185.2,95.1 L198.4,109.4 L211.6,95.3 L224.8,103.1 L238.0,110.2 L251.2,124.2 L264.4,143.8 L277.6,117.5 L290.8,123.4 L304.0,109.7 L304.0,158.0Z" fill="var(--red)" fill-opacity=".10"/><polyline points="40.0,86.8 53.2,81.0 66.4,120.7 79.6,143.2 92.8,110.6 106.0,113.0 119.2,113.8 132.4,94.7 145.6,94.4 158.8,110.2 172.0,138.2 185.2,95.1 198.4,109.4 211.6,95.3 224.8,103.1 238.0,110.2 251.2,124.2 264.4,143.8 277.6,117.5 290.8,123.4 304.0,109.7" fill="none" stroke="var(--red)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><line class="xh" x1="0" x2="0" y1="8" y2="158.0" stroke="rgba(44,44,42,.35)" visibility="hidden"/><circle class="hd" r="6" fill="#fff" cx="304.0" cy="109.7"/><circle class="hdi" r="4" fill="var(--red)" cx="304.0" cy="109.7"/><rect x="40" y="0" width="270" height="180" fill="transparent" class="hit"/></svg><div class="tip" id="lineTip" hidden></div></div>
+          <table class="tbl" id="t1" hidden><tr><th>Periode</th><th>Penjualan</th></tr><tr><td>Mg 1</td><td>Rp 11.235.000</td></tr><tr><td>Mg 2</td><td>Rp 12.290.000</td></tr><tr><td>Mg 3</td><td>Rp 9.140.000</td></tr></table>
+        </div>
+        <div class="card cc" style="margin-top:14px">
+          <div class="ch"><div class="grow"><b>Penjualan vs pembelian</b><div class="sm muted">Rupiah, per minggu</div></div><button class="btn txt tbtn" data-t="t2"><span class="ms">table_rows</span>Tabel</button></div>
+          <div class="lg"><span><i style="background:var(--red)"></i>Penjualan</span><span><i style="background:#2A78D6"></i>Pembelian</span></div>
+          <div class="vwrap" data-c="t2"><svg class="viz" id="barviz" viewBox="0 0 310 190" role="img" aria-label="Penjualan vs pembelian per minggu"><line x1="40" x2="310" y1="168.0" y2="168.0" class="gl"/><text x="32" y="172.0" class="tk" text-anchor="end">0</text><line x1="40" x2="310" y1="93.0" y2="93.0" class="gl"/><text x="32" y="97.0" class="tk" text-anchor="end">10 jt</text><line x1="40" x2="310" y1="18.0" y2="18.0" class="gl"/><text x="32" y="22.0" class="tk" text-anchor="end">20 jt</text><g class="grp" tabindex="0" data-i="0" aria-label="Mg 1: penjualan Rp 11.235.000, pembelian Rp 2.510.000" data-a="11235000" data-b="2510000" data-lab="Mg 1"><path d="M60.0,168.0 V87.7 Q60.0,83.7 64.0,83.7 H80.0 Q84.0,83.7 84.0,87.7 V168.0Z" fill="var(--red)"/><path d="M86.0,168.0 V153.2 Q86.0,149.2 90.0,149.2 H106.0 Q110.0,149.2 110.0,153.2 V168.0Z" fill="#2A78D6"/><rect x="40.0" y="0" width="90.0" height="190" fill="transparent"/></g><text x="85.0" y="184" class="tk" text-anchor="middle">Mg 1</text><g class="grp" tabindex="0" data-i="1" aria-label="Mg 2: penjualan Rp 12.290.000, pembelian Rp 9.590.000" data-a="12290000" data-b="9590000" data-lab="Mg 2"><path d="M150.0,168.0 V79.8 Q150.0,75.8 154.0,75.8 H170.0 Q174.0,75.8 174.0,79.8 V168.0Z" fill="var(--red)"/><path d="M176.0,168.0 V100.1 Q176.0,96.1 180.0,96.1 H196.0 Q200.0,96.1 200.0,100.1 V168.0Z" fill="#2A78D6"/><rect x="130.0" y="0" width="90.0" height="190" fill="transparent"/></g><text x="175.0" y="184" class="tk" text-anchor="middle">Mg 2</text><g class="grp" tabindex="0" data-i="2" aria-label="Mg 3: penjualan Rp 9.140.000, pembelian Rp 7.835.000" data-a="9140000" data-b="7835000" data-lab="Mg 3"><path d="M240.0,168.0 V103.4 Q240.0,99.4 244.0,99.4 H260.0 Q264.0,99.4 264.0,103.4 V168.0Z" fill="var(--red)"/><path d="M266.0,168.0 V113.2 Q266.0,109.2 270.0,109.2 H286.0 Q290.0,109.2 290.0,113.2 V168.0Z" fill="#2A78D6"/><rect x="220.0" y="0" width="90.0" height="190" fill="transparent"/></g><text x="265.0" y="184" class="tk" text-anchor="middle">Mg 3</text><text x="162.0" y="70.8" class="vl" text-anchor="middle">12,3 jt</text></svg><div class="tip" id="barTip" hidden></div></div>
+          <table class="tbl" id="t2" hidden><tr><th>Periode</th><th>Jual</th><th>Beli</th></tr><tr><td>Mg 1</td><td>11,2 jt</td><td>2,5 jt</td></tr><tr><td>Mg 2</td><td>12,3 jt</td><td>9,6 jt</td></tr><tr><td>Mg 3</td><td>9,1 jt</td><td>7,8 jt</td></tr></table>
+        </div>
+
+        <div class="tv"><b>Produk terlaris</b><a href="#produk">Bulan ini<span class="ms">arrow_forward</span></a></div>
+        <div class="card leaf" style="padding:10px 16px 12px"><div class="hb"><div class="hbt"><b>PP Inject 12 oz</b><span class=pill>Margin 21,4%</span></div><div class="hbb"><i style="width:calc((100% - 56px) * 1.000)"></i><span>12,4 jt</span></div></div><div class="hb"><div class="hbt"><b>PP Inject 16 oz</b><span class=pill>Margin 19,8%</span></div><div class="hbb"><i style="width:calc((100% - 56px) * 0.579)"></i><span>7,2 jt</span></div></div><div class="hb"><div class="hbt"><b>Paper Bowl 500ml</b><span class=pill>Margin 23,1%</span></div><div class="hbb"><i style="width:calc((100% - 56px) * 0.474)"></i><span>5,9 jt</span></div></div><div class="hb"><div class="hbt"><b>PP Inject 12 oz Oval</b><span class=pill>Margin 18,2%</span></div><div class="hbb"><i style="width:calc((100% - 56px) * 0.316)"></i><span>3,9 jt</span></div></div><div class="hb"><div class="hbt"><b>PET 12 oz Datar</b><span class="pill amber"><span class=ms>warning</span>Margin 14,5%</span></div><div class="hbb"><i style="width:calc((100% - 56px) * 0.263)"></i><span>3,3 jt</span></div></div></div>
+
+        <div class="tv"><b>Arus kas 4 minggu ke depan</b></div>
+        <div class="card cc">
+          <div class="ch"><div class="grow"><b>Piutang masuk vs utang keluar</b><div class="sm muted">Dari jatuh tempo invoice &amp; faktur · angka bawah = selisih</div></div><button class="btn txt tbtn" data-t="t3"><span class="ms">table_rows</span>Tabel</button></div>
+          <div class="lg"><span><i style="background:#2A78D6"></i>Piutang masuk</span><span><i style="background:var(--red)"></i>Utang keluar</span></div>
+          <div class="vwrap" data-c="t3"><svg class="viz" viewBox="0 0 310 200" role="img" aria-label="Arus kas 4 minggu: masuk 5,15 jt keluar 1,4 jt; masuk 2,8 jt keluar 2,9 jt; masuk 1,5 jt keluar 2,2 jt; masuk 3,6 jt keluar 900 rb"><line x1="40" x2="310" y1="6.0" y2="6.0" class="gl"/><text x="32" y="10.0" class="tk" text-anchor="end">10 jt</text><line x1="40" x2="310" y1="86.0" y2="86.0" class="gl"/><text x="32" y="90.0" class="tk" text-anchor="end">0</text><line x1="40" x2="310" y1="166.0" y2="166.0" class="gl"/><text x="32" y="170.0" class="tk" text-anchor="end">-10 jt</text><line x1="40" x2="310" y1="86.0" y2="86.0" stroke="#A5A29C"/><path d="M62.75,85.0 V48.8 Q62.75,44.8 66.75,44.8 H80.75 Q84.75,44.8 84.75,48.8 V85.0Z" fill="#2A78D6"/><path d="M62.75,87.0 V93.4 Q62.75,97.4 66.75,97.4 H80.75 Q84.75,97.4 84.75,93.4 V87.0Z" fill="var(--red)"/><text x="73.8" y="180" class="tk" text-anchor="middle">21 Okt</text><text x="73.8" y="194" class="vl" text-anchor="middle">+3,7 jt</text><path d="M130.25,85.0 V67.6 Q130.25,63.6 134.25,63.6 H148.25 Q152.25,63.6 152.25,67.6 V85.0Z" fill="#2A78D6"/><path d="M130.25,87.0 V105.4 Q130.25,109.4 134.25,109.4 H148.25 Q152.25,109.4 152.25,105.4 V87.0Z" fill="var(--red)"/><text x="141.2" y="180" class="tk" text-anchor="middle">28 Okt</text><text x="141.2" y="194" class="vl" text-anchor="middle">−125 rb</text><path d="M197.75,85.0 V78.0 Q197.75,74.0 201.75,74.0 H215.75 Q219.75,74.0 219.75,78.0 V85.0Z" fill="#2A78D6"/><path d="M197.75,87.0 V99.6 Q197.75,103.6 201.75,103.6 H215.75 Q219.75,103.6 219.75,99.6 V87.0Z" fill="var(--red)"/><text x="208.8" y="180" class="tk" text-anchor="middle">4 Nov</text><text x="208.8" y="194" class="vl" text-anchor="middle">−700 rb</text><path d="M265.25,85.0 V61.2 Q265.25,57.2 269.25,57.2 H283.25 Q287.25,57.2 287.25,61.2 V85.0Z" fill="#2A78D6"/><path d="M265.25,87.0 V89.2 Q265.25,93.2 269.25,93.2 H283.25 Q287.25,93.2 287.25,89.2 V87.0Z" fill="var(--red)"/><text x="276.2" y="180" class="tk" text-anchor="middle">11 Nov</text><text x="276.2" y="194" class="vl" text-anchor="middle">+2,7 jt</text></svg></div>
+          <table class="tbl" id="t3" hidden><tr><th>Minggu</th><th>Masuk</th><th>Keluar</th><th>Selisih</th></tr><tr><td>21 Okt</td><td>5,2 jt</td><td>1,4 jt</td><td>3,7 jt</td></tr><tr><td>28 Okt</td><td>2,8 jt</td><td>2,9 jt</td><td>−125 rb</td></tr><tr><td>4 Nov</td><td>1,5 jt</td><td>2,2 jt</td><td>−700 rb</td></tr><tr><td>11 Nov</td><td>3,6 jt</td><td>900 rb</td><td>2,7 jt</td></tr></table>
+        </div>
+
+        <div class="tv"><b>Kesehatan stok</b><a href="#stok">5 SKU<span class="ms">arrow_forward</span></a></div>
+        <div class="card">
+          <div class="stk"><i style="flex:3;background:var(--ok)"></i><i style="flex:1;background:var(--amberMid)"></i><i style="flex:1;background:var(--redDeep)"></i></div>
+          <div class="wr" style="gap:16px;margin-top:12px;font-size:13px"><span style="display:inline-flex;gap:4px;align-items:center"><span class="ms fill" style="font-size:16px;color:var(--ok)">check_circle</span><b>3</b><span class="muted">aman</span></span><span style="display:inline-flex;gap:4px;align-items:center"><span class="ms fill" style="font-size:16px;color:var(--amberMid)">warning</span><b>1</b><span class="muted">menipis</span></span><span style="display:inline-flex;gap:4px;align-items:center"><span class="ms fill" style="font-size:16px;color:var(--redDeep)">error</span><b>1</b><span class="muted">habis</span></span></div>
+          <div class="sdiv" style="margin:12px 0 0"></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span class="ms fill" style="font-size:18px;color:var(--redDeep)">error</span><div class="grow"><b style="font-size:14px">PET 12 oz Datar</b><div class="sm muted">Habis</div></div><button class="btn txt">Buat PO</button></div>
+          <div style="display:flex;align-items:center;gap:8px"><span class="ms fill" style="font-size:18px;color:var(--amberMid)">warning</span><div class="grow"><b style="font-size:14px">PP Inject 12 oz Oval</b><div class="sm muted">Sisa 900 pcs</div></div><button class="btn txt">Buat PO</button></div>
+        </div>
+
+        <div class="tv"><b>Perlu tindakan</b><a href="#tugas">3 tugas<span class="ms">arrow_forward</span></a></div>
+        <div class="tasks" style="margin-bottom:20px">
+          <div class="task"><div class="c gRed g"><b>Terima barang</b><small>CV Plastik Jaya</small><span class="amt">Rp 3,0 jt</span></div><span class="halo"></span><span class="ico"><span class="ms fill" style="color:var(--red)">inventory</span></span></div>
+          <div class="task"><div class="c gAmber g"><b>Isi faktur</b><small>CV Plastik Jaya</small><span class="amt">Rp 1,9 jt</span></div><span class="halo"></span><span class="ico"><span class="ms fill" style="color:var(--amberMid)">receipt</span></span></div>
+          <div class="task"><div class="c gOk g"><b>Kirim PO</b><small>PT Kemas Prima</small><span class="amt">Rp 1,5 jt</span></div><span class="halo"></span><span class="ico"><span class="ms fill" style="color:var(--ok)">send</span></span></div>
+        </div>
+      </div>
+      <div class="nav">
+        <svg viewBox="0 0 374 66" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M0 30Q0 0 30 0H133Q145 0 150.4 16.3A40 40 0 0 0 223.6 16.3Q229 0 241 0H344Q374 0 374 30V66H0Z"/></svg>
+        <div class="tabs"><div class="on"><span class="ms fill">space_dashboard</span>Dashboard</div><div><span class="ms">inventory_2</span>Restock</div><span></span><div><span class="ms">receipt_long</span>Invoice</div><div><span class="ms">storefront</span>Supplier</div></div>
+        <span class="add" role="img" aria-label="Buat baru"><span class="ms">add</span></span>
+      </div>
+    </div></div>
+  </figure>
+
+  <!-- RESTOCK -->
+  <figure id="restock">
+    <figcaption><b>Restock</b><code>restock_screen.dart</code><span>· app bar sudah menyusut</span></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="bar scrolled"><div class="grow"><h2>Restock</h2><p>Purchase order &amp; barang masuk</p></div><button class="ib" aria-label="Riwayat PO"><span class="ms">history</span></button></div>
+      <div class="body" style="padding-bottom:0">
+        <div class="search"><div class="f">Cari nomor PO atau supplier</div><span class="go"><span class="ms">search</span></span></div>
+        <div class="chips" style="margin:18px 0 14px"><button class="chip on">Semua 3</button><button class="chip">Draft 1</button><button class="chip">Di vendor 1</button><button class="chip">Butuh faktur 1</button></div>
+        <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:20px">
+          <div class="card leaf" style="padding:0">
+            <div style="display:flex;align-items:center;gap:12px;padding:16px 4px 0 16px"><span class="mg">PJ</span><div class="grow"><b style="font-size:17px">CV Plastik Jaya</b><div class="mono">PO/IPL/2610/004</div></div><button class="ib" aria-label="Opsi PO"><span class="ms muted">more_vert</span></button></div>
+            <div class="wr" style="padding:10px 16px 0"><span class="pill gray"><span class="ms">inventory_2</span>2 barang · 30 dus</span><span class="pill gray"><span class="ms">event</span>Dibuat 13 Okt</span></div>
+            <div class="track" style="padding:18px 12px 16px">
+              <div class="st"><div class="ln"><i class="no"></i><span class="dot d"><span class="ms">check</span></span><i class="on"></i></div><small class="d">Dibuat</small></div>
+              <div class="st"><div class="ln"><i class="on"></i><span class="dot d"><span class="ms">check</span></span><i></i></div><small class="d">Dikirim</small></div>
+              <div class="st"><div class="ln"><i></i><span class="dot n"></span><i></i></div><small class="n">Diterima</small></div>
+              <div class="st"><div class="ln"><i></i><span class="dot"></span><i class="no"></i></div><small>Faktur</small></div>
+            </div>
+            <div style="padding:0 24px"><div class="sdiv"></div></div>
+            <div style="display:flex;align-items:center;gap:8px;padding:14px 16px 16px"><div class="acc grow"><i></i><div><div class="l">Total PO</div><div class="v">Rp 2.950.000</div><div class="n">Menunggu barang datang</div></div></div><button class="btn f sm">Terima</button></div>
+          </div>
+          <div class="card leaf" style="padding:0">
+            <div style="display:flex;align-items:center;gap:12px;padding:16px 4px 0 16px"><span class="mg">KP</span><div class="grow"><b style="font-size:17px">PT Kemas Prima</b><div class="mono">PO/IPL/2610/003</div></div><button class="ib" aria-label="Opsi PO"><span class="ms muted">more_vert</span></button></div>
+            <div class="wr" style="padding:10px 16px 0"><span class="pill gray"><span class="ms">inventory_2</span>1 barang · 10 dus</span><span class="pill gray"><span class="ms">event</span>Dibuat 14 Okt</span></div>
+            <div class="track" style="padding:18px 12px 16px">
+              <div class="st"><div class="ln"><i class="no"></i><span class="dot d"><span class="ms">check</span></span><i></i></div><small class="d">Dibuat</small></div>
+              <div class="st"><div class="ln"><i></i><span class="dot n"></span><i></i></div><small class="n">Dikirim</small></div>
+              <div class="st"><div class="ln"><i></i><span class="dot"></span><i></i></div><small>Diterima</small></div>
+              <div class="st"><div class="ln"><i></i><span class="dot"></span><i class="no"></i></div><small>Faktur</small></div>
+            </div>
+            <div style="padding:0 24px"><div class="sdiv"></div></div>
+            <div style="display:flex;align-items:center;gap:8px;padding:14px 16px 16px"><div class="acc grow"><i class="o"></i><div><div class="l">Total PO</div><div class="v">Rp 1.500.000</div><div class="n">Belum dikirim ke vendor</div></div></div><button class="btn f sm">Kirim WA</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="nav">
+        <svg viewBox="0 0 374 66" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M0 30Q0 0 30 0H133Q145 0 150.4 16.3A40 40 0 0 0 223.6 16.3Q229 0 241 0H344Q374 0 374 30V66H0Z"/></svg>
+        <div class="tabs"><div><span class="ms">space_dashboard</span>Dashboard</div><div class="on"><span class="ms fill">inventory_2</span>Restock</div><span></span><div><span class="ms">receipt_long</span>Invoice</div><div><span class="ms">storefront</span>Supplier</div></div>
+        <span class="add" role="img" aria-label="Buat baru"><span class="ms">add</span></span>
+      </div>
+    </div></div>
+  </figure>
+
+  <!-- TERIMA -->
+  <figure>
+    <figcaption><b>Terima barang</b><code>terima_barang_screen.dart</code></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="bar lead"><button class="ib" aria-label="Kembali"><span class="ms">arrow_back</span></button><div class="grow"><h2>Terima barang</h2><p>PO/IPL/2610/004 · CV Plastik Jaya</p></div></div>
+      <div class="body" style="padding-top:0">
+        <div class="card leafL gRed g" style="display:flex;align-items:center;gap:8px;padding:18px">
+          <div class="grow"><div style="color:var(--onRed);font-weight:600">Lolos QC</div><div style="font-size:26px;font-weight:800">29 / 30 dus</div><div style="color:var(--onRed);font-size:13px;margin-bottom:14px">Kurang 1 dus dari PO</div><span class="wbtn"><span class="ms">done_all</span>Isi sesuai PO</span></div>
+          <div class="ring" style="--p:97;--c:#fff;--t:rgba(255,255,255,.25);--s:104px;--rb:#A11420"><div><b style="font-size:22px">97%</b></div></div>
+        </div>
+        <div class="tv"><b>Barang di PO</b></div>
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="card leaf">
+            <b style="font-size:16px;font-weight:800;display:block;padding-right:24px">PP Inject Datar 14oz Bening</b>
+            <div class="sm muted" style="margin:4px 0 14px">Dipesan 20 dus · 1.000 pcs/dus</div>
+            <div class="two">
+              <div class="counter"><label>Diterima (dus)</label><div class="cbox"><span class="rb"><span class="ms">remove</span></span><b>20</b><span class="rb"><span class="ms">add</span></span></div></div>
+              <div class="counter"><label>Reject QC (dus)</label><div class="cbox hot"><span class="rb"><span class="ms">remove</span></span><b>1</b><span class="rb"><span class="ms">add</span></span></div></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;margin:16px 0 10px"><div class="prog" style="background:rgba(180,83,9,.18)"><i style="width:95%;background:var(--amberMid)"></i></div><b class="sm" style="color:var(--amber)">Kurang 1</b></div>
+            <div class="sdiv"></div>
+            <div style="display:flex;margin-top:10px;font-size:13px"><span class="grow muted">Masuk stok</span><b class="num">19.000 pcs × Rp 100</b></div>
+          </div>
+          <div class="card leaf">
+            <b style="font-size:16px;font-weight:800;display:block">Lid Flip 95mm Natural</b>
+            <div class="sm muted" style="margin:4px 0 14px">Dipesan 10 dus · 1.000 pcs/dus</div>
+            <div class="two">
+              <div class="counter"><label>Diterima (dus)</label><div class="cbox"><span class="rb"><span class="ms">remove</span></span><b>10</b><span class="rb"><span class="ms">add</span></span></div></div>
+              <div class="counter"><label>Reject QC (dus)</label><div class="cbox"><span class="rb dis"><span class="ms">remove</span></span><b>0</b><span class="rb"><span class="ms">add</span></span></div></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;margin:16px 0 0"><div class="prog" style="background:rgba(4,120,87,.18)"><i style="width:100%;background:var(--ok)"></i></div><b class="sm" style="color:var(--ok)">Lengkap</b></div>
+          </div>
+        </div>
+        <div class="tv"><b>Cara bayar ke supplier</b></div>
+        <div class="card"><div class="chips"><button class="chip on">Tempo 30 hari</button><button class="chip">Tunai</button></div><div class="note" style="margin-top:12px">Utang masuk daftar "Menunggu faktur". Lengkapi nomor faktur saat faktur supplier datang.</div></div>
+      </div>
+      <div class="bb"><div class="bbr"><div class="grow"><div class="sm muted">Utang baru</div><div class="num" style="font-size:21px;font-weight:800;color:var(--red)">Rp 2.850.000</div></div><button class="btn f">Konfirmasi masuk</button></div></div>
+    </div></div>
+  </figure>
+
+  <!-- FAKTUR -->
+  <figure>
+    <figcaption><b>Lengkapi faktur</b><code>lengkapi_faktur_screen.dart</code></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="bar lead"><button class="ib" aria-label="Kembali"><span class="ms">arrow_back</span></button><div class="grow"><h2>Lengkapi faktur</h2><p>PO/IPL/2610/004 · CV Plastik Jaya</p></div></div>
+      <div class="body" style="padding-top:0">
+        <div class="card" style="border-radius:10px 56px 10px 10px">
+          <div style="display:flex;gap:12px;align-items:center"><span class="mg s">PJ</span><div><b style="font-size:16px">CV Plastik Jaya</b><div class="sm muted">Barang diterima 21 Okt 2026</div></div></div>
+          <div class="dash" style="margin:14px 0 6px"></div>
+          <div class="kv"><span>19 dus · PP Inject Datar 14oz Bening</span><b>Rp 1.900.000</b></div>
+          <div class="kv"><span>10 dus · Lid Flip 95mm Natural</span><b>Rp 950.000</b></div>
+          <div class="dash" style="margin:6px 0 4px"></div>
+          <div class="kv s"><span>Nilai barang</span><b>Rp 2.850.000</b></div>
+        </div>
+        <div class="tv"><b>Data dari faktur supplier</b></div>
+        <div class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div class="field focus lb"><span class="lab">Nomor faktur</span><span class="ms">tag</span><span class="v">INV-PJ/2610/118</span></div>
+          <div class="field lb"><span class="lab">Tanggal faktur</span><span class="ms">event</span><span class="v">21 Okt 2026</span><span class="ms">expand_more</span></div>
+          <div class="two"><div class="field lb"><span class="lab">Ongkir / biaya</span><span class="pre">Rp</span><span class="v num">75.000</span></div><div class="field lb"><span class="lab">Diskon</span><span class="pre">Rp</span><span class="v">0</span></div></div>
+        </div>
+        <div class="card leafL gInk g" style="display:flex;align-items:center;gap:8px;margin-top:16px;padding:18px">
+          <div class="grow"><div style="color:#D3D1CC;font-size:13px">Total utang</div><div class="num" style="font-size:26px;font-weight:800">Rp 2.925.000</div><div style="color:var(--gold);font-weight:700;font-size:13px;margin-top:12px;display:flex;gap:6px;align-items:center"><span class="ms" style="font-size:18px">event_available</span>Jatuh tempo 20 Nov 2026</div></div>
+          <div class="ring" style="--p:100;--c:var(--gold);--t:rgba(255,255,255,.2);--s:84px;--w:8px;--rb:#3A3835"><div><b style="font-size:20px">30</b><br><span style="font-size:11px;color:#D3D1CC">hari</span></div></div>
+        </div>
+        <div class="note" style="margin-top:14px"><span class="ms">info</span><span>Kalau harga per pcs di faktur beda dari PO, modal barang yang masih di gudang ikut dikoreksi otomatis.</span></div>
+      </div>
+      <div class="bb"><div class="bbr"><button class="btn o" style="flex:1">Batal</button><button class="btn f" style="flex:2">Simpan faktur</button></div></div>
+    </div></div>
+  </figure>
+
+  <!-- QUICK ADD -->
+  <figure>
+    <figcaption><b>Tombol + · buat baru</b><code>main.dart</code></figcaption>
+    <div class="phone"><div class="scr" style="min-height:844px">
+      <div class="bar"><div class="grow"><h2>Dashboard</h2><p>Rabu, 21 Okt 2026</p></div></div>
+      <div class="scrim"></div>
+      <div class="qa">
+        <div class="handle"></div>
+        <b style="display:block;font-size:20px;font-weight:800;margin:0 4px 14px">Buat baru</b>
+        <div class="two">
+          <div class="card leafS gRed g"><span style="background:rgba(255,255,255,.2);border-radius:50%;width:44px;height:44px;display:grid;place-items:center;margin-bottom:14px"><span class="ms fill">receipt_long</span></span><b style="font-size:16px">Invoice</b><div class="sm">Jual ke customer</div></div>
+          <div class="card leafS gOk"><span style="background:rgba(255,255,255,.2);border-radius:50%;width:44px;height:44px;display:grid;place-items:center;margin-bottom:14px;color:#fff"><span class="ms fill">add_shopping_cart</span></span><b style="font-size:16px;color:#fff">PO</b><div class="sm" style="color:#fff">Beli ke supplier</div></div>
+          <div class="card leafS gAmber"><span style="background:rgba(255,255,255,.2);border-radius:50%;width:44px;height:44px;display:grid;place-items:center;margin-bottom:14px;color:#fff"><span class="ms fill">inventory</span></span><b style="font-size:16px;color:#fff">Terima barang</b><div class="sm" style="color:#fff">PO/IPL/2610/004</div></div>
+          <div class="card leafS gInk"><span style="background:rgba(255,255,255,.2);border-radius:50%;width:44px;height:44px;display:grid;place-items:center;margin-bottom:14px;color:#fff"><span class="ms fill">storefront</span></span><b style="font-size:16px;color:#fff">Supplier</b><div class="sm" style="color:#fff">Tambah vendor</div></div>
+        </div>
+      </div>
+    </div></div>
+  </figure>
+  </div>
+
+  <div class="group">Alur 2 · Supplier</div>
+  <div class="row">
+  <!-- SUPPLIER LIST -->
+  <figure>
+    <figcaption><b>Daftar supplier</b><code>supplier_screens.dart</code></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="bar"><div class="grow"><h2>Supplier</h2><p>2 vendor terdaftar</p></div><button class="ib" aria-label="Tambah supplier"><span class="ms">person_add</span></button></div>
+      <div class="body" style="gap:18px;padding-top:0">
+        <div class="vcard">
+          <div class="ph"><span class="ghost">PJ</span><span class="badge">1 PO aktif</span><span class="wsq">PJ</span><span style="margin-top:auto;font-weight:600;font-size:13px;position:relative">Supplier cup &amp; tutup</span></div>
+          <div style="display:flex;align-items:flex-end;gap:12px;padding:14px 16px 16px"><div class="grow"><b style="font-size:18px">CV Plastik Jaya</b><div class="wr" style="margin-top:6px"><span class="pill sky"><span class="ms">schedule</span>Tempo 30 hr</span><span class="pill gray"><span class="ms">inventory_2</span>2 barang</span></div></div><div style="text-align:right"><b style="font-size:20px;color:var(--red)">Rp 3,3 jt</b><div class="sm muted">utang</div></div></div>
+        </div>
+        <div class="vcard">
+          <div class="ph"><span class="ghost">KP</span><span class="badge">1 PO aktif</span><span class="wsq">KP</span><span style="margin-top:auto;font-weight:600;font-size:13px;position:relative">Supplier paper bowl &amp; box</span></div>
+          <div style="display:flex;align-items:flex-end;gap:12px;padding:14px 16px 16px"><div class="grow"><b style="font-size:18px">PT Kemas Prima</b><div class="wr" style="margin-top:6px"><span class="pill sky"><span class="ms">schedule</span>Tempo 14 hr</span><span class="pill gray"><span class="ms">inventory_2</span>1 barang</span></div></div><div style="text-align:right"><b style="font-size:20px">Rp 0</b><div class="sm muted">utang</div></div></div>
+        </div>
+      </div>
+      <div class="nav">
+        <svg viewBox="0 0 374 66" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M0 30Q0 0 30 0H133Q145 0 150.4 16.3A40 40 0 0 0 223.6 16.3Q229 0 241 0H344Q374 0 374 30V66H0Z"/></svg>
+        <div class="tabs"><div><span class="ms">space_dashboard</span>Dashboard</div><div><span class="ms">inventory_2</span>Restock</div><span></span><div><span class="ms">receipt_long</span>Invoice</div><div class="on"><span class="ms fill">storefront</span>Supplier</div></div>
+        <span class="add" role="img" aria-label="Buat baru"><span class="ms">add</span></span>
+      </div>
+    </div></div>
+  </figure>
+
+  <!-- VENDOR DETAIL -->
+  <figure>
+    <figcaption><b>Detail supplier</b><code>supplier_screens.dart</code></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="vhead"><span class="ghost">PJ</span><div style="display:flex;position:relative"><button class="ib" aria-label="Kembali"><span class="ms">arrow_back</span></button><span class="grow"></span><button class="ib" aria-label="Ubah data vendor"><span class="ms">edit</span></button></div><span class="wsq" style="width:64px;height:64px;border-radius:20px;font-size:24px;margin:auto 0 0 16px;position:relative">PJ</span></div>
+      <div class="sheet">
+        <div style="display:flex;gap:12px;padding:0 4px"><div class="grow"><b style="font-size:24px">CV Plastik Jaya</b><div class="muted">Supplier cup &amp; tutup</div></div><div style="text-align:right"><b style="font-size:20px;color:var(--red)">Rp 3,3 jt</b><div class="sm muted">utang</div></div></div>
+        <div style="display:flex;gap:10px;margin:16px 0 20px"><div class="ibox"><b>30 hari</b><span>Termin</span></div><div class="ibox"><b>3 hari</b><span>Kirim</span></div><div class="ibox"><b>1</b><span>PO aktif</span></div></div>
+        <div class="chips"><button class="chip">Kontak</button><button class="chip on">Harga</button><button class="chip">Riwayat</button></div>
+        <div style="display:flex;flex-direction:column;gap:12px;margin-top:16px">
+          <div class="card leafS"><div style="display:flex;gap:8px"><b class="grow" style="font-size:15px">PP Inject Datar 14oz Bening</b><span style="padding-right:12px"><b style="font-size:18px;color:var(--red)">Rp 100</b><span class="sm muted"> /pcs</span></span></div><div class="wr" style="margin-top:10px"><span class="pill sky"><span class="ms">inventory_2</span>Min. 10 dus</span><span class="pill sky"><span class="ms">local_shipping</span>Kirim 3 hari</span><span class="pill gray">Update 13 Okt</span></div></div>
+          <div class="card leafS"><div style="display:flex;gap:8px"><b class="grow" style="font-size:15px">Lid Flip 95mm Natural</b><span style="padding-right:12px"><b style="font-size:18px;color:var(--red)">Rp 95</b><span class="sm muted"> /pcs</span></span></div><div class="wr" style="margin-top:10px"><span class="pill sky"><span class="ms">inventory_2</span>Min. 5 dus</span><span class="pill sky"><span class="ms">local_shipping</span>Kirim 3 hari</span><span class="pill gray">Update 13 Okt</span></div></div>
+        </div>
+      </div>
+      <div class="bb"><div class="bbr"><button class="btn o" style="width:54px;padding:0" aria-label="Chat WhatsApp"><span class="ms">chat</span></button><button class="btn f grow"><span class="ms">add_shopping_cart</span>Buat PO</button></div></div>
+    </div></div>
+  </figure>
+  </div>
+
+  <div class="group">Alur 3 · Buat invoice</div>
+  <div class="row">
+  <!-- INVOICE BARANG -->
+  <figure>
+    <figcaption><b>Invoice · barang &amp; sablon</b><code>buat_invoice_screen.dart</code></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="bar lead"><button class="ib" aria-label="Kembali"><span class="ms">arrow_back</span></button><div class="grow"><h2>Invoice baru</h2><p>INV/IPL/10/26/0012</p></div><button class="btn txt">Draft</button></div>
+      <div class="body" style="padding-top:0">
+        <div class="steps"><div class="d"><span class="ms fill">check_circle</span>Customer</div><div class="a">2 Barang</div><div>3 Bayar</div></div>
+        <div class="card" style="margin-top:18px;padding:6px 4px 6px 14px;display:flex;align-items:center;gap:10px"><span class="ms fill" style="color:var(--red)">storefront</span><b class="grow">Toko Kopi Jowkowee · Tangerang</b><button class="btn txt">Ganti</button></div>
+        <div class="tv"><b>Barang · 2</b></div>
+        <div class="card leaf" style="padding:14px 16px 16px">
+          <div style="display:flex;gap:8px"><div class="grow"><span class="code">PP-PPI12-F-BNG</span><b style="display:block;font-size:17px;margin:8px 0 6px">PP INJECT 12 OZ</b><div class="wr"><span class="pill gray">PPI</span><span class="pill gray">Bening</span><span class="pill gray">12 oz</span><span class="pill"><span class="ms">inventory_2</span>Stok 18.000</span></div></div><button class="ib" aria-label="Hapus barang" style="margin-right:-8px"><span class="ms" style="color:var(--red)">delete</span></button></div>
+          <div style="display:grid;grid-template-columns:5fr 4fr;gap:10px;margin-top:16px">
+            <div class="field lb" style="padding:14px 0 0"><span class="lab">Jumlah pcs</span><span class="rb" style="width:44px"><span class="ms" style="color:var(--red);background:none;box-shadow:none">remove</span></span><b class="v num" style="text-align:center">3.000</b><span class="rb" style="width:44px"><span class="ms" style="color:var(--red);background:none;box-shadow:none">add</span></span></div>
+            <div class="field lb"><span class="lab">Harga body</span><span class="pre">Rp</span><b class="v num">1.300</b></div>
+          </div>
+          <div class="lid" style="margin-top:12px">
+            <div style="display:flex;align-items:center;gap:8px;min-height:48px"><span class="ms fill" style="font-size:20px;color:var(--red)">layers</span><b class="grow">Pakai tutup</b><span class="sw" role="img" aria-label="aktif"></span></div>
+            <div class="wr"><span class="mchip on"><span class="ms" style="font-size:16px">check</span>Cap Flip White</span><span class="mchip">Cap Dome Bening</span><span class="mchip dis">Cap Datar Bening · habis</span></div>
+            <div class="field lb" style="margin-top:10px;min-height:46px"><span class="lab">Harga tutup</span><span class="pre">Rp</span><span class="v">150</span></div>
+            <div class="sm muted" style="padding:4px 0 0 14px">Stok tutup 9.000</div>
+          </div>
+          <b style="display:block;margin:14px 0 8px">Sablon</b>
+          <div class="wr"><span class="mchip on"><span class="ms" style="font-size:16px">check</span>Hitam</span><span class="mchip">Putih</span><span class="mchip">Merah</span><span class="mchip">Emas</span></div>
+          <div class="ribbon"><div class="grow"><small>Body Rp 1.300 + tutup Rp 150</small><b style="font-size:15px">Rp 1.450 /pcs</b></div><div style="text-align:right"><small>Sablon Hitam</small><b class="num" style="font-size:18px">Rp 4.350.000</b></div></div>
+        </div>
+        <div class="card leaf" style="margin-top:14px;padding:14px 16px 16px">
+          <div style="display:flex;gap:8px"><div class="grow"><span class="code">PB-500-WHT</span><b style="display:block;font-size:17px;margin:8px 0 0">PAPER BOWL 500ML</b></div><button class="ib" aria-label="Hapus barang" style="margin-right:-8px"><span class="ms" style="color:var(--red)">delete</span></button></div>
+          <div class="ribbon"><div class="grow"><small>1.000 pcs × Body Rp 1.200</small><b style="font-size:15px">Rp 1.200 /pcs</b></div><div style="text-align:right"><small>Polos</small><b class="num" style="font-size:18px">Rp 1.200.000</b></div></div>
+        </div>
+        <button class="btn o" style="margin-top:14px"><span class="ms">add</span>Tambah barang dari stok</button>
+      </div>
+      <div class="bb">
+        <div class="bbr"><div class="grow"><div class="sm muted">Total invoice</div><div class="big num">Rp 5.550.000</div></div><span class="pill"><span class="ms">trending_up</span>Margin 20,7%</span></div>
+        <div class="bbr"><button class="btn o" style="flex:1">Kembali</button><button class="btn f" style="flex:2">Lanjut ke pembayaran</button></div>
+      </div>
+    </div></div>
+  </figure>
+
+  <!-- PILIH BARANG -->
+  <figure>
+    <figcaption><b>Pilih dari stok</b><code>pilih_barang_sheet.dart</code></figcaption>
+    <div class="phone"><div class="scr" style="min-height:844px">
+      <div class="scrim"></div>
+      <div class="msheet">
+        <div class="handle"></div>
+        <div style="display:flex;align-items:center"><b class="grow" style="font-size:22px;font-weight:800">Pilih dari stok</b><button class="ib" aria-label="Tutup"><span class="ms">close</span></button></div>
+        <div class="search" style="margin-top:10px"><div class="f on">12 oz<span class="grow"></span><span class="ms muted">cancel</span></div><span class="go"><span class="ms">search</span></span></div>
+        <div class="chips" style="margin-top:16px"><button class="chip">Semua</button><button class="chip on">PPI</button><button class="chip">PET</button><button class="chip">Paper</button></div>
+        <div class="sm muted" style="padding:16px 4px 10px;font-weight:600;font-size:13px">2 barang cocok untuk "12 oz"</div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="card leafS" style="display:flex;gap:12px;padding:14px 12px 14px 16px">
+            <div class="grow"><span class="code">PP-PPI12-F-BNG</span><b style="display:block;font-size:15px;margin-top:8px">PP INJECT 12 OZ</b><div class="muted" style="font-size:13px">PPI · Bening · 12 oz</div><div style="display:flex;align-items:center;gap:8px;margin-top:10px"><div class="lbar" style="width:72px;margin:0;background:rgba(4,120,87,.18)"><i style="width:90%;background:var(--ok)"></i></div><b class="sm" style="color:var(--ok)">Stok 18.000</b></div></div>
+            <div style="text-align:right;display:flex;flex-direction:column"><b style="font-size:17px">Rp 1.300</b><span class="sm muted">/pcs</span><span class="addc" style="margin-top:12px"><span class="ms">add</span></span></div>
+          </div>
+          <div class="card leafS" style="display:flex;gap:12px;padding:14px 12px 14px 16px">
+            <div class="grow"><span class="code">PP-PPI12-O-BNG</span><b style="display:block;font-size:15px;margin-top:8px">PP INJECT 12 OZ OVAL</b><div class="muted" style="font-size:13px">PPI · Bening · 12 oz</div><div style="display:flex;align-items:center;gap:8px;margin-top:10px"><div class="lbar" style="width:72px;margin:0;background:rgba(180,83,9,.18)"><i style="width:5%;background:var(--amberMid)"></i></div><b class="sm" style="color:var(--amber)">Menipis · 900</b></div></div>
+            <div style="text-align:right;display:flex;flex-direction:column"><b style="font-size:17px">Rp 1.350</b><span class="sm muted">/pcs</span><span class="addc" style="margin-top:12px"><span class="ms">add</span></span></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </figure>
+
+  <!-- INVOICE BAYAR -->
+  <figure>
+    <figcaption><b>Invoice · bayar &amp; catatan</b><code>buat_invoice_screen.dart</code></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="bar lead"><button class="ib" aria-label="Kembali"><span class="ms">arrow_back</span></button><div class="grow"><h2>Invoice baru</h2><p>INV/IPL/10/26/0012</p></div><button class="btn txt">Draft</button></div>
+      <div class="body" style="padding-top:0">
+        <div class="steps"><div class="d"><span class="ms fill">check_circle</span>Customer</div><div class="d"><span class="ms fill">check_circle</span>Barang</div><div class="a">3 Bayar</div></div>
+        <div class="tv"><b>Termin pembayaran</b></div>
+        <div class="chips"><button class="chip">Tunai</button><button class="chip on">DP 50%</button><button class="chip">Tempo 7 hari</button><button class="chip">Tempo 14 hari</button></div>
+        <div class="card leaf" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">
+          <div class="two" style="padding-right:24px"><div class="field lb"><span class="lab">DP disepakati</span><span class="pre">Rp</span><span class="v num">2.775.000</span></div><div class="field lb"><span class="lab">Deadline kirim</span><span class="v">25 Okt</span></div></div>
+          <div class="sm muted">DP 50% dan deadline +4 hari terisi otomatis, bisa diubah.</div>
+          <div class="sdiv"></div>
+          <div style="display:flex;align-items:center;min-height:52px"><b class="grow" style="font-size:15px">DP sudah diterima</b><span class="sw" role="img" aria-label="aktif"></span></div>
+          <div class="chips"><button class="chip on">Transfer</button><button class="chip">Tunai</button></div>
+          <button class="btn o" style="color:var(--ok);border-color:var(--ok)"><span class="ms fill">check_circle</span>Bukti transfer terlampir</button>
+        </div>
+        <div class="tv"><b>Jadwal pembayaran</b></div>
+        <div class="card">
+          <div class="tl"><div class="rail"><span class="c d"><span class="ms">check</span></span><i></i></div><div class="x"><div class="grow"><b style="font-size:15px">DP</b><div class="sm" style="color:var(--ok);font-weight:600">Diterima hari ini</div></div><b class="num">Rp 2.775.000</b></div></div>
+          <div class="tl"><div class="rail"><span class="c">2</span><i></i></div><div class="x"><div class="grow"><b style="font-size:15px">Cicilan</b><div class="sm muted" style="font-weight:600">Opsional</div></div><b>—</b></div></div>
+          <div class="tl"><div class="rail"><span class="c">3</span></div><div class="x last"><div class="grow"><b style="font-size:15px">Pelunasan</b><div class="sm muted" style="font-weight:600">Belum dibayar</div></div><b class="num">Rp 2.775.000</b></div></div>
+        </div>
+        <div class="tv"><b>Catatan di invoice</b></div>
+        <div class="card" style="padding:4px 16px 14px">
+          <div class="cb"><span class="box"><span class="ms">check</span></span><span>Pengerjaan dimulai setelah DP dikonfirmasi.</span></div>
+          <div class="cb"><span class="box"><span class="ms">check</span></span><span>Pengerjaan selesai dalam 3–4 hari kerja.</span></div>
+          <div class="cb"><span class="box"><span class="ms">check</span></span><span>Sisa tagihan dibayar setelah barang diterima.</span></div>
+          <div class="field" style="margin-top:6px"><span class="v muted">Catatan khusus (opsional)</span></div>
+        </div>
+        <div class="tv"><b>Ringkasan</b></div>
+        <div class="card" style="border-radius:10px 56px 10px 10px">
+          <div class="kv" style="padding-right:28px"><span>Subtotal</span><b>Rp 5.550.000</b></div>
+          <div class="field lb" style="min-height:46px;margin:4px 0"><span class="lab">Diskon</span><span class="pre">Rp</span><span class="v">0</span></div>
+          <div class="kv"><span>Modal barang</span><b>Rp 4.400.000</b></div>
+          <div class="sdiv"></div>
+          <div class="kv s"><span>Total invoice</span><b>Rp 5.550.000</b></div>
+        </div>
+        <button class="btn o" style="margin-top:16px"><span class="ms">chat</span>Kirim penawaran via WA</button>
+      </div>
+      <div class="bb">
+        <div class="bbr"><div class="grow"><div class="sm muted">Total invoice</div><div class="big num">Rp 5.550.000</div></div><span class="pill"><span class="ms">trending_up</span>Margin 20,7%</span></div>
+        <div class="bbr"><button class="btn o" style="flex:1">Kembali</button><button class="btn f" style="flex:2">Konfirmasi &amp; cetak</button></div>
+      </div>
+    </div></div>
+  </figure>
+  </div>
+
+  <div class="group">Alur 4 · Layar baru: PO, utang & supplier</div>
+  <div class="row">
+
+  <!-- BUAT PO -->
+  <figure>
+    <figcaption><b>PO baru</b><code>buat_po_screen.dart</code></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="bar lead"><button class="ib" aria-label="Kembali"><span class="ms">arrow_back</span></button><div class="grow"><h2>PO baru</h2><p>PO/IPL/2610/005</p></div></div>
+      <div class="body" style="padding-top:0">
+        <div class="tv"><b>Supplier</b></div>
+        <div style="display:flex;gap:12px;overflow:hidden;margin-right:-16px">
+          <div class="card leafS" style="width:168px;flex:none;height:150px;box-sizing:border-box;display:flex;flex-direction:column;outline:2px solid var(--red)"><div style="display:flex"><span class="mg s" style="width:40px;height:40px">PJ</span><span class="grow"></span><span class="ms fill" style="color:var(--red)">check_circle</span></div><b style="margin-top:auto">CV Plastik Jaya</b><span class="sm muted">Tempo 30 hr · 2 barang</span></div>
+          <div class="card leafS" style="width:168px;flex:none;height:150px;box-sizing:border-box;display:flex;flex-direction:column"><div style="display:flex"><span class="mg s" style="width:40px;height:40px">KP</span><span class="grow"></span><span class="ms" style="color:var(--line)">radio_button_unchecked</span></div><b style="margin-top:auto">PT Kemas Prima</b><span class="sm muted">Tempo 14 hr · 1 barang</span></div>
+        </div>
+        <div class="tv"><b>Barang dari CV Plastik Jaya</b><a href="#po">1 dipilih<span class="ms">arrow_forward</span></a></div>
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="card leaf" style="outline:2px solid var(--red)">
+            <div style="display:flex;gap:8px"><b class="grow" style="font-size:16px">PP Inject Datar 14oz Bening</b><span style="padding-right:14px"><b style="font-size:17px;color:var(--red)">Rp 100</b><span class="sm muted"> /pcs</span></span></div>
+            <div class="wr" style="margin-top:8px"><span class="pill sky"><span class="ms">inventory_2</span>Min. 10 dus</span><span class="pill sky"><span class="ms">local_shipping</span>Kirim 3 hari</span><span class="pill gray">Harga 13 Okt</span></div>
+            <div style="display:flex;align-items:flex-end;gap:14px;margin-top:14px"><div class="counter grow"><label>Jumlah (dus)</label><div class="cbox"><span class="rb"><span class="ms">remove</span></span><b>20</b><span class="rb"><span class="ms">add</span></span></div></div><div style="text-align:right"><div class="sm muted">20.000 pcs</div><b class="num" style="font-size:16px">Rp 2.000.000</b></div></div>
+          </div>
+          <div class="card leaf">
+            <div style="display:flex;gap:8px"><b class="grow" style="font-size:16px">Lid Flip 95mm Natural</b><span style="padding-right:14px"><b style="font-size:17px;color:var(--red)">Rp 95</b><span class="sm muted"> /pcs</span></span></div>
+            <div class="wr" style="margin-top:8px"><span class="pill sky"><span class="ms">inventory_2</span>Min. 5 dus</span><span class="pill sky"><span class="ms">local_shipping</span>Kirim 3 hari</span><span class="pill gray">Harga 13 Okt</span></div>
+            <div style="display:flex;align-items:flex-end;gap:14px;margin-top:14px"><div class="counter grow"><label>Jumlah (dus)</label><div class="cbox"><span class="rb"><span class="ms">remove</span></span><b>3</b><span class="rb"><span class="ms">add</span></span></div></div><div style="text-align:right"><div class="sm muted">3.000 pcs</div><b class="num" style="font-size:16px">Rp 285.000</b></div></div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:10px;color:var(--amber);font-size:12px;font-weight:700"><span class="ms" style="font-size:18px">warning</span><span class="grow">Minimal order 5 dus untuk supplier ini.</span><button class="btn txt" style="font-size:14px">Jadikan 5</button></div>
+          </div>
+        </div>
+        <div class="tv"><b>Pengiriman &amp; bayar</b></div>
+        <div class="card leaf" style="display:flex;flex-direction:column;gap:14px">
+          <div class="field lb" style="margin-right:24px"><span class="lab">Perkiraan tiba</span><span class="ms">local_shipping</span><span class="v">24 Okt 2026</span><span class="ms">expand_more</span></div>
+          <div class="chips"><button class="chip on">Tempo 30 hari</button><button class="chip">Tunai</button></div>
+          <div class="field" style="min-height:64px"><span class="v muted">Catatan untuk supplier (opsional)</span></div>
+        </div>
+        <div class="card gOk" style="border-radius:10px 56px 10px 10px;margin-top:16px;display:flex;gap:12px;align-items:center;color:#fff"><span style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;flex:none"><span class="ms fill">chat</span></span><span style="font-size:13px;line-height:1.4">Saat dikirim, PO dibuka di WhatsApp supplier sebagai pesan siap kirim beserta daftar barang &amp; totalnya.</span></div>
+      </div>
+      <div class="bb">
+        <div class="bbr"><div class="grow"><div class="sm muted">Total PO</div><div class="big num">Rp 2.285.000</div></div><span class="pill sky"><span class="ms">inventory_2</span>23 dus · 2 barang</span></div>
+        <div class="bbr"><button class="btn o" style="flex:1">Simpan draft</button><button class="btn f" style="flex:2"><span class="ms">send</span>Kirim via WA</button></div>
+      </div>
+    </div></div>
+  </figure>
+
+  <!-- UTANG -->
+  <figure>
+    <figcaption><b>Utang supplier</b><code>utang_screen.dart</code></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="bar lead"><button class="ib" aria-label="Kembali"><span class="ms">arrow_back</span></button><div class="grow"><h2>Utang supplier</h2><p>Faktur &amp; jatuh tempo</p></div></div>
+      <div class="body" style="padding-top:0">
+        <div class="card leafL" style="display:flex;align-items:center;gap:12px;padding:18px 16px">
+          <div class="grow" style="display:flex;flex-direction:column;gap:14px">
+            <div class="acc"><i></i><div><div class="l">Total utang terbuka</div><div class="v"><span class="ms fill">account_balance_wallet</span>Rp 3.325.000</div></div></div>
+            <div class="acc"><i class="a"></i><div><div class="l">Belum ada faktur</div><div class="v">Rp 1.900.000</div><div class="n">1 penerimaan</div></div></div>
+          </div>
+          <div class="ring" style="--p:43"><div><b style="font-size:22px;color:var(--red)">1/2</b><br><span style="font-size:11px;font-weight:600" class="muted">ada faktur</span></div></div>
+        </div>
+        <div class="tv"><b>Menunggu faktur · 1</b></div>
+        <div class="card leafS" style="display:flex;align-items:center;gap:12px"><span class="tile48" style="background:var(--gAmber)"><span class="ms">pending_actions</span></span><div class="grow"><b style="font-size:15px">CV Plastik Jaya</b><div class="mono" style="color:var(--muted);font-weight:500">PO/IPL/2610/002</div></div><div style="text-align:right;padding-right:12px"><b>Rp 1.900.000</b><div class="sm" style="color:var(--red);font-weight:800">Isi faktur</div></div></div>
+        <div class="tv"><b>Jatuh tempo · 1</b></div>
+        <div class="card" style="display:flex;align-items:center;gap:14px">
+          <div class="ring" style="--p:100;--s:60px;--w:6px;--c:var(--red)"><div><b style="font-size:17px;color:var(--red)">!</b></div></div>
+          <div class="grow"><b style="font-size:15px">CV Plastik Jaya</b><div class="mono" style="color:var(--muted);font-weight:500">INV-PJ/2609/087</div><div class="sm" style="color:var(--red);font-weight:700;margin-top:4px">Lewat 4 hari dari 17 Okt</div></div>
+          <div style="text-align:right"><b style="font-size:15px">Rp 1.425.000</b><br><button class="btn txt">Bayar</button></div>
+        </div>
+      </div>
+    </div></div>
+  </figure>
+
+  <!-- BAYAR UTANG -->
+  <figure>
+    <figcaption><b>Bayar utang</b><code>bayar_utang_screen.dart</code></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="bar lead"><button class="ib" aria-label="Kembali"><span class="ms">arrow_back</span></button><div class="grow"><h2>Bayar utang</h2><p>INV-PJ/2609/087 · CV Plastik Jaya</p></div></div>
+      <div class="body" style="padding-top:0">
+        <div class="card leafL gRed g" style="display:flex;align-items:center;gap:8px;padding:18px">
+          <div class="grow"><div style="font-size:13px">Sisa utang</div><div class="num" style="font-size:26px;font-weight:800">Rp 1.425.000</div><div style="font-size:12px;margin-top:4px">dari tagihan Rp 1.425.000</div><div style="display:flex;gap:6px;align-items:center;margin-top:12px;font-weight:700;font-size:13px"><span class="ms" style="font-size:18px">event</span>Lewat 4 hari dari 17 Okt</div></div>
+          <div class="ring" style="--p:100;--c:#fff;--t:rgba(255,255,255,.25);--s:90px;--w:8px;--rb:#A31420"><div><b style="font-size:22px">4</b><br><span style="font-size:11px">hari telat</span></div></div>
+        </div>
+        <div class="tv"><b>Jumlah dibayar</b></div>
+        <div class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div class="field focus lb"><span class="lab">Nominal</span><span class="pre" style="font-size:22px;font-weight:800">Rp</span><span class="v num" style="font-size:22px;font-weight:800">1.425.000</span></div>
+          <div class="chips"><button class="chip on">Lunas</button><button class="chip">Setengah</button></div>
+        </div>
+        <div class="tv"><b>Cara bayar</b></div>
+        <div class="card leaf" style="display:flex;flex-direction:column;gap:14px">
+          <div class="chips"><button class="chip on">Transfer</button><button class="chip">Tunai</button></div>
+          <div><div class="sm muted" style="font-weight:600;margin-bottom:8px">Dari</div><div class="wr" style="gap:8px"><span class="mchip on"><span class="ms" style="font-size:16px">check</span>Rekening usaha</span><span class="mchip">Kas toko</span><span class="mchip">Rekening pribadi</span></div></div>
+          <div style="background:var(--ground);border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px"><span class="ms fill" style="color:var(--red)">account_balance</span><div class="grow"><div class="sm muted">Ke rekening supplier</div><b>[BANK · NO. REK]</b></div><button class="ib" aria-label="Salin nomor rekening"><span class="ms" style="color:var(--red)">content_copy</span></button></div>
+          <div class="field lb"><span class="lab">Tanggal bayar</span><span class="ms">event</span><span class="v">21 Okt 2026</span></div>
+          <button class="btn o"><span class="ms">photo_camera</span>Foto bukti transfer (wajib)</button>
+        </div>
+        <div class="tv"><b>Rincian tagihan</b></div>
+        <div class="card"><div class="kv"><span>15 dus · Lid Flip 95mm Natural</span><b>Rp 1.425.000</b></div><div class="sdiv"></div><div class="kv s"><span>Sisa</span><b>Rp 1.425.000</b></div></div>
+      </div>
+      <div class="bb"><div class="bbr"><div class="grow"><div class="sm muted">Setelah ini</div><div style="font-size:21px;font-weight:800;color:var(--ok)">Lunas</div></div><button class="btn f">Catat pembayaran</button></div></div>
+    </div></div>
+  </figure>
+
+  <!-- TAMBAH SUPPLIER -->
+  <figure>
+    <figcaption><b>Supplier baru</b><code>tambah_supplier_screen.dart</code></figcaption>
+    <div class="phone"><div class="scr">
+      <div class="bar lead"><button class="ib" aria-label="Kembali"><span class="ms">arrow_back</span></button><div class="grow"><h2>Supplier baru</h2><p>Data vendor untuk PO &amp; utang</p></div></div>
+      <div class="body" style="padding-top:0">
+        <div class="card leafL gRed g" style="display:flex;align-items:center;gap:14px;padding:18px">
+          <span class="wsq" style="width:60px;height:60px;border-radius:20px;font-size:22px;flex:none">SM</span>
+          <div class="grow"><b style="font-size:19px">UD Sumber Makmur</b><div style="color:var(--onRed);font-size:13px">Supplier sedotan &amp; kantong</div><span style="display:inline-block;margin-top:8px;background:rgba(255,255,255,.2);padding:5px 10px;border-radius:99px;font-size:12px;font-weight:700">Tempo 14 hari</span></div>
+        </div>
+        <div class="tv"><b>Identitas</b></div>
+        <div class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div class="field lb"><span class="lab">Nama usaha</span><span class="ms">storefront</span><span class="v">UD Sumber Makmur</span></div>
+          <div class="field focus lb"><span class="lab">Kategori barang</span><span class="ms">category</span><span class="v">Supplier sedotan &amp; kantong</span></div>
+        </div>
+        <div class="tv"><b>Kontak</b></div>
+        <div class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div class="field"><span class="ms">person</span><span class="v muted">Nama PIC</span></div>
+          <div class="field" style="outline:1px solid var(--red)"><span class="ms">chat</span><span class="v muted">WhatsApp</span></div>
+          <div class="sm" style="color:var(--red);margin:-6px 0 0 14px">Nomor WhatsApp wajib, dipakai untuk kirim PO</div>
+          <div class="field" style="min-height:72px"><span class="ms">place</span><span class="v muted">Alamat</span></div>
+        </div>
+        <div class="tv"><b>Pembayaran</b></div>
+        <div class="card leaf" style="display:flex;flex-direction:column;gap:12px">
+          <div class="sm muted" style="font-weight:600">Termin default</div>
+          <div class="chips"><button class="chip">Tunai</button><button class="chip">7 hari</button><button class="chip on">14 hari</button><button class="chip">30 hari</button></div>
+          <div class="field" style="margin-top:4px"><span class="ms">badge</span><span class="v muted">NPWP (opsional)</span></div>
+          <div class="field"><span class="ms">account_balance</span><span class="v muted">Bank &amp; nomor rekening</span></div>
+        </div>
+        <div class="note" style="margin-top:14px"><span class="ms">info</span><span>Daftar harga barang bisa ditambahkan setelah supplier tersimpan, dari halaman detail supplier.</span></div>
+      </div>
+      <div class="bb"><div class="bbr"><button class="btn o" style="flex:1">Batal</button><button class="btn f" style="flex:2">Simpan supplier</button></div></div>
+    </div></div>
+  </figure>
+  </div>
+</div>
+
+<script>
+(function(){
+  function rp(v){return 'Rp '+String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
+  // tombol Tabel/Grafik
+  document.querySelectorAll('.tbtn').forEach(function(b){
+    b.addEventListener('click',function(){
+      var t=document.getElementById(b.dataset.t), c=document.querySelector('[data-c="'+b.dataset.t+'"]');
+      var show=t.hidden; t.hidden=!show; c.hidden=show;
+      b.lastChild.textContent=show?'Grafik':'Tabel'; b.firstChild.textContent=show?'show_chart':'table_rows';
+    });
+  });
+  // chip rentang (preview hanya menampilkan "Bulan ini")
+  document.querySelectorAll('#rangeChips .chip').forEach(function(c){
+    c.addEventListener('click',function(){
+      document.querySelectorAll('#rangeChips .chip').forEach(function(x){x.classList.remove('on');x.removeAttribute('aria-pressed')});
+      c.classList.add('on'); c.setAttribute('aria-pressed','true');
+    });
+  });
+  // crosshair grafik garis
+  var sv=document.getElementById('lineviz'); if(sv){
+    var v=sv.dataset.v.split(',').map(Number), L=+sv.dataset.l, W=+sv.dataset.w, T=+sv.dataset.t, H=+sv.dataset.h, my=+sv.dataset.my;
+    var xh=sv.querySelector('.xh'), hd=sv.querySelector('.hd'), hdi=sv.querySelector('.hdi'), tip=document.getElementById('lineTip');
+    var x=function(i){return L+i/(v.length-1)*(W-L-6)}, y=function(n){return T+(1-n/my)*H};
+    function pick(ev){
+      var r=sv.getBoundingClientRect(), px=(ev.clientX-r.left)/r.width*W;
+      var i=Math.max(0,Math.min(v.length-1,Math.round((px-L)/(W-L-6)*(v.length-1))));
+      xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.setAttribute('visibility','visible');
+      [hd,hdi].forEach(function(c){c.setAttribute('cx',x(i));c.setAttribute('cy',y(v[i]))});
+      tip.textContent=''; var t=document.createElement('span'); t.textContent=(i+1)+' Okt 2026'; tip.appendChild(t);
+      var row=document.createElement('div'), k=document.createElement('span'); k.className='k'; k.style.background='#FF8A8F';
+      var b=document.createElement('b'); b.textContent=rp(v[i]); var n=document.createElement('span'); n.textContent='Penjualan';
+      row.appendChild(k);row.appendChild(b);row.appendChild(n);tip.appendChild(row); tip.hidden=false;
+      var left=x(i)/W*r.width-70; tip.style.left=Math.max(0,Math.min(r.width-150,left))+'px';
+    }
+    sv.addEventListener('pointermove',pick); sv.addEventListener('pointerdown',pick);
+    sv.addEventListener('pointerleave',function(){tip.hidden=true;xh.setAttribute('visibility','hidden');hd.setAttribute('cx',x(v.length-1));hd.setAttribute('cy',y(v[v.length-1]));hdi.setAttribute('cx',x(v.length-1));hdi.setAttribute('cy',y(v[v.length-1]))});
+  }
+  // tooltip batang
+  var bv=document.getElementById('barviz'), bt=document.getElementById('barTip'); if(bv){
+    function show(g){
+      bv.classList.add('sel'); bv.querySelectorAll('.grp').forEach(function(x){x.classList.toggle('on',x===g)});
+      bt.textContent=''; var t=document.createElement('span'); t.textContent=g.dataset.lab; bt.appendChild(t);
+      [['#FF8A8F',g.dataset.a,'Penjualan'],['#8DBBF2',g.dataset.b,'Pembelian']].forEach(function(r){
+        var row=document.createElement('div'),k=document.createElement('span');k.className='k';k.style.background=r[0];
+        var b=document.createElement('b');b.textContent=rp(+r[1]);var n=document.createElement('span');n.textContent=r[2];
+        row.appendChild(k);row.appendChild(b);row.appendChild(n);bt.appendChild(row)});
+      var R=bv.getBoundingClientRect(), gr=g.getBoundingClientRect(); bt.hidden=false;
+      bt.style.left=Math.max(0,Math.min(R.width-160,gr.left-R.left+gr.width/2-75))+'px';
+    }
+    function hide(){bv.classList.remove('sel');bt.hidden=true;bv.querySelectorAll('.grp').forEach(function(x){x.classList.remove('on')})}
+    bv.querySelectorAll('.grp').forEach(function(g){g.addEventListener('pointerenter',function(){show(g)});g.addEventListener('focus',function(){show(g)});g.addEventListener('click',function(){show(g)})});
+    bv.addEventListener('pointerleave',hide); bv.addEventListener('focusout',hide);
+  }
+})();
+</script>
+
+</body></html>
