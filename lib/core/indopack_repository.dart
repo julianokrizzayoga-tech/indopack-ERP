@@ -1,5 +1,8 @@
 // ignore_for_file: constant_identifier_names
 import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show listEquals;
+
 import 'akuntansi.dart';
 import 'auth_manager.dart';
 import 'change_log.dart';
@@ -4884,6 +4887,40 @@ class IndopackRepository {
   }
 
   CompanyProfileEntity? getCompanyProfile() => db.store.companyProfile;
+
+  Future<void> simpanAturanProduksi({
+    required double jamKerjaPerHari,
+    required double jamScreenBaru,
+    required double jamScreenAda,
+    required int pcsPerJamCup,
+    required int pcsPerJamBowl,
+    required List<String> alasanTelat,
+    required List<String> alasanReject,
+  }) async {
+    if (jamKerjaPerHari < 0 || jamKerjaPerHari > 24 || pcsPerJamCup <= 0 || pcsPerJamBowl <= 0) {
+      throw ArgumentError('Isian jam kerja / kecepatan tidak valid');
+    }
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    // Daftar sama dengan bawaan disimpan kosong, supaya bawaan baru ikut terpakai.
+    String teks(List<String> daftar, List<String> bawaan) {
+      final bersih = <String>[];
+      for (final a in daftar.map((e) => e.trim())) {
+        if (a.isNotEmpty && !bersih.contains(a)) bersih.add(a);
+      }
+      return listEquals(bersih, bawaan) ? '' : bersih.join('\n');
+    }
+
+    await saveCompanyProfile(p.copyWith(
+      jamKerjaPerHari: jamKerjaPerHari,
+      jamScreenBaru: jamScreenBaru,
+      jamScreenAda: jamScreenAda,
+      pcsPerJamCup: pcsPerJamCup,
+      pcsPerJamBowl: pcsPerJamBowl,
+      alasanTelat: teks(alasanTelat, ALASAN_TELAT_BAWAAN),
+      alasanReject: teks(alasanReject, ALASAN_REJECT_BAWAAN),
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    ));
+  }
 
   // ----------------------------------------------------
   // 10. METRIK DASHBOARD & SURAT JALAN

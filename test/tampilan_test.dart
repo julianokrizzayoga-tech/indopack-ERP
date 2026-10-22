@@ -16,7 +16,9 @@ import 'package:gudangku/ui/screens/invoices.dart';
 import 'package:gudangku/ui/screens/order_detail.dart';
 import 'package:gudangku/ui/screens/produksi.dart';
 import 'package:gudangku/ui/screens/restock.dart';
+import 'package:gudangku/ui/screens/sistem.dart';
 import 'package:gudangku/ui/screens/stok.dart';
+import 'package:gudangku/ui/screens/surat_jalan.dart';
 import 'package:gudangku/ui/screens/kontak.dart';
 import 'package:gudangku/ui/screens/laporan.dart';
 import 'package:gudangku/ui/screens/uang.dart';
@@ -117,5 +119,19 @@ void main() {
   testWidgets('suppliers', (t) async => render(t, 'suppliers', const SuppliersScreen()));
   testWidgets('supplier detail', (t) async => render(t, 'supplier_detail', const SupplierDetailScreen('S-PJ'), h: 1400));
   testWidgets('supplier form', (t) async => render(t, 'supplier_form', const SupplierFormScreen(), h: 1300));
+  testWidgets('surat jalan', (t) async => render(t, 'surat_jalan', const SuratJalanListScreen(), h: 1100));
+  testWidgets('notifikasi', (t) async => render(t, 'notifikasi', const NotifikasiScreen()));
+  testWidgets('log', (t) async => render(t, 'log', const LogScreen(), h: 1300));
+  group('owner', () {
+    setUp(() => FirebaseAuthManager.testEmailOverride = 'julianokrizzayoga@gmail.com');
+    tearDown(() => FirebaseAuthManager.testEmailOverride = null);
+    testWidgets('laporan owner', (t) async => render(t, 'laporan_owner', const LaporanScreen(), h: 1400));
+    testWidgets('persetujuan', (t) async => render(t, 'persetujuan', const PersetujuanScreen(), h: 1300));
+    testWidgets('pengaturan', (t) async => render(t, 'pengaturan', const PengaturanScreen(), h: 1000));
+    testWidgets('profil usaha', (t) async => render(t, 'profil_usaha', const ProfilUsahaScreen(), h: 2000));
+    testWidgets('rekening', (t) async => render(t, 'rekening', const RekeningScreen()));
+    testWidgets('aturan produksi', (t) async => render(t, 'aturan_produksi', const AturanProduksiScreen(), h: 1900));
+    testWidgets('staf', (t) async => render(t, 'staf', const StafScreen()));
+  });
   testWidgets('kunci periode', (t) async => render(t, 'kunci_periode', const KunciPeriodeScreen()));
 }

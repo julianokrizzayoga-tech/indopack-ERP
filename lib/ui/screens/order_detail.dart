@@ -12,6 +12,7 @@ import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 import 'order_sheets.dart';
+import 'surat_jalan.dart' show sjDiterima, terimaSheet;
 
 class _Detail {
   _Detail(this.d);
@@ -369,6 +370,12 @@ class _Pengiriman extends StatelessWidget {
               child: GkButton('Isi kurir', kind: BtnKind.outline, small: true, icon: Icons.two_wheeler_rounded, onTap: () => suratJalanSheet(context, x.d)),
             ),
           if (sj != null && !terkirim) const SizedBox(width: 10),
+          if (terkirim && sj != null && !sjDiterima(sj)) ...[
+            Expanded(
+              child: GkButton('Diterima', kind: BtnKind.tonal, small: true, icon: Icons.check_rounded, onTap: () => terimaSheet(context, sj)),
+            ),
+            const SizedBox(width: 10),
+          ],
           if (terkirim)
             Expanded(
               child: GkButton('Retur', kind: BtnKind.outline, small: true, icon: Icons.assignment_return_outlined, onTap: () => returSheet(context, x.d)),

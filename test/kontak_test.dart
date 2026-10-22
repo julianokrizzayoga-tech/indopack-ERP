@@ -15,4 +15,26 @@ void main() {
     expect(p.customerId, id);
     expect(r.db.store.customers[id]!.namaCustomer, 'Kopi Senandika');
   });
+
+  test('aturan produksi: simpan angka, alasan sama bawaan disimpan kosong, isian salah ditolak', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.simpanAturanProduksi(
+      jamKerjaPerHari: 9,
+      jamScreenBaru: 2,
+      jamScreenAda: 1,
+      pcsPerJamCup: 900,
+      pcsPerJamBowl: 400,
+      alasanTelat: [...ALASAN_TELAT_BAWAAN],
+      alasanReject: [' Tinta luntur ', 'Tinta luntur', ''],
+    );
+    final p = r.db.store.companyProfile!;
+    expect(p.jamKerjaPerHari, 9);
+    expect(p.pcsPerJamCup, 900);
+    expect(p.alasanTelat, '');
+    expect(p.alasanReject, 'Tinta luntur');
+    expect(
+      () => r.simpanAturanProduksi(jamKerjaPerHari: 25, jamScreenBaru: 2, jamScreenAda: 1, pcsPerJamCup: 1, pcsPerJamBowl: 1, alasanTelat: const [], alasanReject: const []),
+      throwsArgumentError,
+    );
+  });
 }

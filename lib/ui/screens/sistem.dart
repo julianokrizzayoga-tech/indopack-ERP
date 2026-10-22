@@ -1,1 +1,653 @@
-// Belum dibuat.
+// Sistem (artboard I-*): persetujuan, pengaturan, profil usaha, rekening, aturan produksi, staf, log aktivitas.
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../../core/akuntansi.dart' show normalTanggal;
+import '../../core/auth_manager.dart';
+import '../../core/entities.dart';
+import '../../core/indopack_repository.dart';
+import '../../core/helpers.dart' show ALASAN_REJECT_BAWAAN, ALASAN_TELAT_BAWAAN, daftarAlasan;
+import '../../core/payment_methods.dart';
+import '../../core/pengaturan_lokal.dart';
+import '../app.dart';
+import '../data.dart';
+import '../format.dart';
+import '../kit.dart';
+import '../nav.dart';
+import '../widgets.dart';
+import 'invoices.dart' show marginInvoice;
+import 'lainnya.dart' show KartuAkun;
+
+Widget _hanyaOwner(String judul) => GkPage(
+      title: judul,
+      back: true,
+      children: const [EmptyState(icon: Icons.lock_outline_rounded, title: 'Khusus Owner', message: 'Halaman ini hanya bisa dibuka akun Owner.')],
+    );
+
+// ───────────────────────── Persetujuan ─────────────────────────
+
+class PersetujuanScreen extends StatefulWidget {
+  const PersetujuanScreen({super.key});
+
+  @override
+  State<PersetujuanScreen> createState() => _PersetujuanScreenState();
+}
+
+class _PersetujuanScreenState extends State<PersetujuanScreen> {
+  String _f = 'Semua';
+
+  Future<Map<String, List<String>>> _alasan() async => {
+        for (final i in gk.db.store.invoices.values.where((i) => i.statusApproval == 'Menunggu Persetujuan')) i.id: await gk.repo.alasanPerluApproval(i.id),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    if (!gk.isOwner) return _hanyaOwner('Persetujuan');
+    return LiveFuture<Map<String, List<String>>>(
+      load: _alasan,
+      builder: (context, alasan) {
+        final inv = gk.db.store.invoices.values.where((i) => i.statusApproval == 'Menunggu Persetujuan').toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final kas = gk.db.store.cashflowTransactions.values.where((t) => t.statusApproval == 'Menunggu Persetujuan' || t.statusApproval == 'PENDING').toList()
+          ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+        final total = inv.length + kas.length;
+        return GkPage(
+          title: 'Persetujuan',
+          under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [const OwnerTag(), Text('$total menunggu', style: tSmall)]),
+          back: true,
+          children: [
+            FilterChips<String>(
+              items: [('Semua', 'Semua', total), ('Invoice', 'Invoice', inv.length), ('Kas', 'Kas', kas.length)],
+              value: _f,
+              onChanged: (v) => setState(() => _f = v),
+            ),
+            gap10,
+            if (total == 0) const EmptyState(icon: Icons.verified_user_outlined, title: 'Tidak ada yang menunggu', message: 'Semua permintaan sudah diputuskan.'),
+            if (_f != 'Kas')
+              for (final i in inv) ...[_KartuApprovalInvoice(i, alasan[i.id] ?? const []), gap10],
+            if (_f != 'Invoice')
+              for (final t in kas) ...[_KartuApprovalKas(t), gap10],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _KartuApprovalInvoice extends StatelessWidget {
+  const _KartuApprovalInvoice(this.inv, this.alasan);
+  final InvoiceEntity inv;
+  final List<String> alasan;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = marginInvoice(inv);
+    final dibuat = inv.createdAt > 0 ? DateTime.fromMillisecondsSinceEpoch(inv.createdAt) : null;
+    return GkCard(
+      leaf: true,
+      onTap: () => bukaRute(context, 'order:${inv.id}'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const IconBox(Icons.error_outline_rounded, soft: Soft.red, size: 32),
+          const SizedBox(width: 10),
+          Expanded(child: Text(alasan.isEmpty ? 'Perlu persetujuan' : alasan.first, style: tB, maxLines: 2)),
+          if (dibuat != null) Text(lalu(dibuat), style: tSmall),
+        ]),
+        gap10,
+        Text(namaCustomer(inv.customerId), style: tTitle),
+        Row(children: [DocNumber(inv.nomorInvoice), Text(' · ${rp(inv.totalAkhir)}', style: tSmall)]),
+        if (alasan.length > 1) ...[const SizedBox(height: 6), for (final a in alasan.skip(1)) Text('• $a', style: tSmall)],
+        if (m != null && !alasan.any((a) => a.toLowerCase().contains('margin'))) ...[const SizedBox(height: 6), MarginBadge(m, label: true)],
+        if ((inv.catatan ?? '').trim().isNotEmpty) ...[const SizedBox(height: 6), Note(inv.catatan!.trim(), icon: Icons.format_quote_rounded)],
+        gap10,
+        Row(children: [
+          Expanded(flex: 10, child: GkButton('Tolak', kind: BtnKind.outline, small: true, onTap: () => _tolak(context, (r, a) => r.rejectInvoice(inv.id, a)))),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 13,
+            child: GkButton('Setujui', small: true, icon: Icons.check_rounded, onTap: () => gk.act(context, (r) => r.approveInvoice(inv.id), done: '${inv.nomorInvoice} disetujui')),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _KartuApprovalKas extends StatelessWidget {
+  const _KartuApprovalKas(this.t);
+  final CashflowTransactionEntity t;
+
+  @override
+  Widget build(BuildContext context) => GkCard(
+        leaf: true,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            IconBox(t.tipe == 'MASUK' ? Icons.south_west_rounded : Icons.north_east_rounded, soft: t.tipe == 'MASUK' ? Soft.ok : Soft.red, size: 32),
+            const SizedBox(width: 10),
+            Expanded(child: Text('Kas ${t.tipe == 'MASUK' ? 'masuk' : 'keluar'} · ${t.kategori}', style: tB)),
+            Text(tglDari(normalTanggal(t.tanggal)), style: tSmall),
+          ]),
+          gap10,
+          Text(rp(t.nominal), style: tTitle),
+          Text(t.keterangan, style: tMuted),
+          if ((t.buktiPath ?? '').isNotEmpty) const Text('Bukti terlampir', style: tSmall),
+          gap10,
+          Row(children: [
+            Expanded(flex: 10, child: GkButton('Tolak', kind: BtnKind.outline, small: true, onTap: () => _tolak(context, (r, a) => r.rejectCashflow(t.id, a)))),
+            const SizedBox(width: 10),
+            Expanded(flex: 13, child: GkButton('Setujui', small: true, icon: Icons.check_rounded, onTap: () => gk.act(context, (r) => r.approveCashflow(t.id), done: 'Disetujui'))),
+          ]),
+        ]),
+      );
+}
+
+Future<void> _tolak(BuildContext context, Future<void> Function(IndopackRepository r, String? alasan) f) {
+  final a = TextEditingController();
+  return showGkSheet<void>(
+    context,
+    title: 'Tolak',
+    builder: (context) => Column(children: [
+      GkField(label: 'Alasan untuk staf (opsional)', controller: a, white: true, lines: 2, autofocus: true),
+      const SizedBox(height: 16),
+      GkButton('Tolak', wide: true, onTap: () async {
+        final ok = await gk.act(context, (r) async {
+          await f(r, a.text.trim().isEmpty ? null : a.text.trim());
+          return true;
+        }, done: 'Ditolak');
+        if (ok == true && context.mounted) Navigator.pop(context);
+      }),
+    ]),
+  );
+}
+
+// ───────────────────────── Pengaturan ─────────────────────────
+
+class PengaturanScreen extends StatelessWidget {
+  const PengaturanScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        Widget m(IconData i, String t, String? s, String rute, {bool owner = false}) => GkTile(
+              leading: IconBox(i, soft: Soft.gray),
+              title: t,
+              sub: s,
+              trailing: owner ? const OwnerTag() : const Icon(Icons.chevron_right_rounded, color: GK.hint),
+              onTap: () => bukaRute(context, rute),
+            );
+        final rek = gk.rekening.all.where((r) => r.aktif).toList();
+        return GkPage(
+          title: 'Pengaturan',
+          back: true,
+          children: [
+            const KartuAkun(),
+            if (gk.isOwner) ...[
+              const SectionHeader('Usaha'),
+              GkList(children: [
+                m(Icons.storefront_rounded, 'Profil usaha & invoice', 'Identitas, catatan bawaan, pilihan sablon', 'profil_usaha', owner: true),
+                m(Icons.account_balance_rounded, 'Rekening', '${rek.length} rekening${gk.rekening.utama == null ? '' : ' · ${gk.rekening.utama!.nama} utama'}', 'rekening', owner: true),
+                m(Icons.precision_manufacturing_rounded, 'Aturan produksi', 'Jam kerja, kecepatan, alasan telat/reject', 'aturan_produksi', owner: true),
+                m(Icons.group_rounded, 'Staf & peran', 'Akun yang boleh masuk', 'staf', owner: true),
+              ]),
+            ],
+            const SectionHeader('Aplikasi'),
+            GkList(children: [
+              m(Icons.history_rounded, 'Log aktivitas', 'Siapa mengubah apa', 'log'),
+              m(Icons.cloud_sync_rounded, 'Backup & impor/ekspor', 'Masih lewat app Kotlin', 'backup'),
+            ]),
+            gap14,
+            const Note('Data tersimpan di HP dan tersinkron ke cloud otomatis. Notifikasi & tema menyusul.'),
+          ],
+        );
+      });
+}
+
+// ───────────────────────── Profil usaha ─────────────────────────
+
+class ProfilUsahaScreen extends StatefulWidget {
+  const ProfilUsahaScreen({super.key});
+
+  @override
+  State<ProfilUsahaScreen> createState() => _ProfilUsahaScreenState();
+}
+
+class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
+  late final CompanyProfileEntity _p = gk.db.store.companyProfile ?? const CompanyProfileEntity();
+  late final _nama = TextEditingController(text: _p.namaPerusahaan);
+  late final _tagline = TextEditingController(text: _p.tagline);
+  late final _alamat = TextEditingController(text: _p.alamat);
+  late final _telp = TextEditingController(text: _p.telepon);
+  late final _email = TextEditingController(text: _p.email);
+  late final _piutang = TextEditingController(text: '${_p.thresholdPiutangHari}');
+  late final _diskon = TextEditingController(text: desimal(_p.thresholdApprovalDiskonPersen));
+  late List<String> _catatan = [...gk.setelan.catatan];
+  late List<OpsiSablon> _cetak = [...gk.setelan.opsiCetak];
+  late List<OpsiSablon> _warna = [...gk.setelan.opsiWarna];
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!gk.isOwner) return _hanyaOwner('Profil usaha');
+    return GkPage(
+      title: 'Profil usaha & invoice',
+      back: true,
+      bottom: StickyBar(children: [GkButton('Simpan', wide: true, busy: _busy, onTap: _simpan)]),
+      children: [
+        const SectionHeader('Identitas'),
+        GkCard(
+          child: Column(children: [
+            GkField(label: 'Nama usaha', controller: _nama),
+            gap10,
+            GkField(label: 'Tagline', controller: _tagline),
+            gap10,
+            GkField(label: 'Alamat', controller: _alamat, lines: 2),
+            gap10,
+            Two(GkField(label: 'WhatsApp / telepon', controller: _telp, keyboard: TextInputType.phone), GkField(label: 'Email', controller: _email, keyboard: TextInputType.emailAddress)),
+          ]),
+        ),
+        const SectionHeader('Batas persetujuan Owner'),
+        GkCard(
+          child: Column(children: [
+            Two(
+              GkField(label: 'Piutang lewat (hari)', controller: _piutang, keyboard: TextInputType.number),
+              GkField(label: 'Diskon di atas', controller: _diskon, suffix: '%', keyboard: TextInputType.number),
+            ),
+            const Note('Margin < 10% dan di bawah MOQ selalu butuh persetujuan.'),
+          ]),
+        ),
+        SectionHeader('Catatan bawaan invoice', action: 'Tambah', onAction: () => _isiTeks(context, 'Catatan baru', (v) => setState(() => _catatan = [..._catatan, v]))),
+        GkList(children: [
+          for (final (i, c) in _catatan.indexed)
+            GkTile(
+              title: c,
+              trailing: GkIconButton(icon: Icons.close_rounded, label: 'Hapus', onTap: () => setState(() => _catatan = [..._catatan]..removeAt(i))),
+            ),
+          if (_catatan.isEmpty) const GkTile(title: 'Belum ada catatan'),
+        ]),
+        const SectionHeader('Pilihan cetak'),
+        GkCard(
+          child: Column(children: [
+            for (final (i, o) in _cetak.indexed)
+              SwitchRow(title: o.nama, value: o.aktif, onChanged: (v) => setState(() => _cetak = [..._cetak]..[i] = OpsiSablon(o.nama, aktif: v, hex: o.hex))),
+          ]),
+        ),
+        SectionHeader('Warna sablon', action: 'Warna', onAction: () => _isiTeks(context, 'Warna baru', (v) => setState(() => _warna = [..._warna, OpsiSablon(v)]))),
+        GkCard(
+          child: Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final (i, o) in _warna.indexed) ChoiceTag(o.nama, selected: o.aktif, onTap: () => setState(() => _warna = [..._warna]..[i] = OpsiSablon(o.nama, aktif: !o.aktif, hex: o.hex))),
+          ]),
+        ),
+        const SectionHeader('Nomor dokumen'),
+        const GkCard(
+          child: Column(children: [
+            KV('Invoice', 'IN/IPL/{MM}/{YY}/{0000}'),
+            KV('Purchase order', 'PO/IPL/{YYMM}/{000}'),
+            Note('Nomor diambil berurutan dari server; offline diberi akhiran kode HP.'),
+          ]),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _isiTeks(BuildContext context, String judul, ValueChanged<String> on) {
+    final c = TextEditingController();
+    return showGkSheet<void>(
+      context,
+      title: judul,
+      builder: (context) => Column(children: [
+        GkField(label: judul, controller: c, white: true, autofocus: true),
+        const SizedBox(height: 16),
+        GkButton('Tambah', wide: true, onTap: () {
+          if (c.text.trim().isNotEmpty) on(c.text.trim());
+          Navigator.pop(context);
+        }),
+      ]),
+    );
+  }
+
+  Future<void> _simpan() async {
+    setState(() => _busy = true);
+    final ok = await gk.act(context, (r) async {
+      await r.saveCompanyProfile(_p.copyWith(
+        namaPerusahaan: _nama.text.trim(),
+        tagline: _tagline.text.trim(),
+        alamat: _alamat.text.trim(),
+        telepon: _telp.text.trim(),
+        email: _email.text.trim(),
+        thresholdPiutangHari: parseAngka(_piutang.text),
+        thresholdApprovalDiskonPersen: double.tryParse(_diskon.text.replaceAll(',', '.')) ?? _p.thresholdApprovalDiskonPersen,
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      ));
+      await gk.setelan.simpanCatatan(_catatan);
+      await gk.setelan.simpanCetak(_cetak);
+      await gk.setelan.simpanWarna(_warna);
+      return true;
+    }, done: 'Profil disimpan');
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok == true) Navigator.pop(context);
+  }
+}
+
+// ───────────────────────── Rekening ─────────────────────────
+
+class RekeningScreen extends StatelessWidget {
+  const RekeningScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!gk.isOwner) return _hanyaOwner('Rekening');
+    return Live(builder: (context) {
+      final all = gk.rekening.all;
+      return GkPage(
+        title: 'Rekening',
+        subtitle: 'Satu rekening Utama tampil di invoice',
+        back: true,
+        bottom: StickyBar(children: [GkButton('Tambah rekening', icon: Icons.add_rounded, wide: true, onTap: () => _form(context, null))]),
+        children: [
+          for (final r in all) ...[
+            GkCard(
+              onTap: () => _form(context, r),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  IconBox(r.tunai ? Icons.payments_rounded : Icons.account_balance_rounded, soft: r.aktif ? Soft.sky : Soft.gray, size: 36),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(r.nama, style: tB),
+                      Text([if (r.nomorRekening.isNotEmpty) r.nomorRekening, if (r.atasNama.isNotEmpty) 'a.n. ${r.atasNama}', if (!r.aktif) 'nonaktif'].join(' · '), style: tSmall),
+                    ]),
+                  ),
+                  if (r.utama) const Pill('Utama', soft: Soft.sky, icon: Icons.star_rounded),
+                ]),
+                if (!r.utama && r.aktif && !r.tunai) ...[
+                  gap10,
+                  GkButton('Jadikan Utama', kind: BtnKind.text, small: true, onTap: () => _simpan(context, [for (final x in all) x.copyWith(utama: x.id == r.id)])),
+                ],
+              ]),
+            ),
+            gap10,
+          ],
+          const Note('Rekening Utama otomatis jadi tujuan bayar di invoice baru dan pesan WA.'),
+        ],
+      );
+    });
+  }
+
+  static Future<void> _simpan(BuildContext context, List<PaymentMethod> l) async {
+    await gk.act(context, (_) async {
+      await gk.rekening.save(l);
+      return true;
+    }, done: 'Rekening disimpan');
+  }
+
+  static Future<void> _form(BuildContext context, PaymentMethod? lama) {
+    final nama = TextEditingController(text: lama?.nama), no = TextEditingController(text: lama?.nomorRekening), an = TextEditingController(text: lama?.atasNama);
+    var jenis = lama?.jenis ?? 'BANK';
+    var tipe = lama?.tipe ?? 'SEMUA';
+    var aktif = lama?.aktif ?? true;
+    return showGkSheet<void>(
+      context,
+      title: lama == null ? 'Rekening baru' : 'Ubah rekening',
+      builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkField(label: 'Nama (mis. BCA Utama, Kas Tunai)', controller: nama, white: true, autofocus: lama == null),
+            gap10,
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final (v, l) in const [('BANK', 'Bank'), ('TUNAI', 'Tunai'), ('EWALLET', 'E-wallet'), ('QRIS', 'QRIS')]) ChoiceTag(l, selected: jenis == v, onTap: () => set(() => jenis = v)),
+            ]),
+            if (jenis != 'TUNAI') ...[
+              gap10,
+              Two(GkField(label: 'Nomor', controller: no, white: true, keyboard: TextInputType.number), GkField(label: 'Atas nama', controller: an, white: true)),
+            ],
+            const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Dipakai untuk', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+            Wrap(spacing: 6, children: [for (final (v, l) in const [('SEMUA', 'Masuk & keluar'), ('MASUK', 'Terima saja'), ('KELUAR', 'Bayar saja')]) ChoiceTag(l, selected: tipe == v, onTap: () => set(() => tipe = v))]),
+            gap10,
+            SwitchRow(title: 'Aktif', value: aktif, onChanged: (v) => set(() => aktif = v)),
+            const SizedBox(height: 16),
+            GkButton('Simpan', wide: true, onTap: () async {
+              if (nama.text.trim().isEmpty) return toast(context, 'Isi nama rekening.');
+              final all = gk.rekening.all;
+              final baru = (lama ?? PaymentMethod(id: 'PM-${DateTime.now().millisecondsSinceEpoch}', nama: '')).copyWith(
+                nama: nama.text.trim(),
+                jenis: jenis,
+                tipe: tipe,
+                nomorRekening: jenis == 'TUNAI' ? '' : no.text.trim(),
+                atasNama: jenis == 'TUNAI' ? '' : an.text.trim(),
+                aktif: aktif,
+                utama: (lama?.utama ?? false) && aktif,
+              );
+              await _simpan(context, lama == null ? [...all, baru] : [for (final x in all) x.id == lama.id ? baru : x]);
+              if (context.mounted) Navigator.pop(context);
+            }),
+          ])),
+    );
+  }
+}
+
+// ───────────────────────── Aturan produksi ─────────────────────────
+
+class AturanProduksiScreen extends StatefulWidget {
+  const AturanProduksiScreen({super.key});
+
+  @override
+  State<AturanProduksiScreen> createState() => _AturanProduksiScreenState();
+}
+
+class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
+  late final CompanyProfileEntity _p = gk.db.store.companyProfile ?? const CompanyProfileEntity();
+  late double _jam = _p.jamKerjaPerHari, _baru = _p.jamScreenBaru, _ada = _p.jamScreenAda;
+  late int _cup = _p.pcsPerJamCup, _bowl = _p.pcsPerJamBowl;
+  late List<String> _telat = daftarAlasan(_p.alasanTelat, ALASAN_TELAT_BAWAAN);
+  late List<String> _reject = daftarAlasan(_p.alasanReject, ALASAN_REJECT_BAWAAN);
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!gk.isOwner) return _hanyaOwner('Aturan produksi');
+    Widget daftar(String judul, List<String> l, ValueChanged<List<String>> on) => Column(children: [
+          SectionHeader(judul, action: 'Alasan', onAction: () => _tambah(context, (v) => on([...l, v]))),
+          GkList(children: [
+            for (final (i, a) in l.indexed) GkTile(title: a, trailing: GkIconButton(icon: Icons.close_rounded, label: 'Hapus', onTap: () => on([...l]..removeAt(i)))),
+          ]),
+        ]);
+    return GkPage(
+      title: 'Aturan produksi',
+      under: const Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [OwnerTag(), Text('dipakai menghitung jadwal', style: tSmall)]),
+      back: true,
+      bottom: StickyBar(children: [GkButton('Simpan', wide: true, busy: _busy, onTap: _simpan)]),
+      children: [
+        const SectionHeader('Jam kerja'),
+        GkCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkCounter(label: 'Jam kerja per hari', value: _jam.round(), min: 1, max: 24, onChanged: (v) => setState(() => _jam = v.toDouble()), format: (v) => '$v jam'),
+            const Note('Lembur, buka, atau libur per tanggal diatur dari Produksi → Atur jam.'),
+          ]),
+        ),
+        const SectionHeader('Screening'),
+        GkCard(
+          child: Column(children: [
+            GkCounter(label: 'Logo baru (bikin screen)', value: _baru.round(), min: 0, max: 12, onChanged: (v) => setState(() => _baru = v.toDouble()), format: (v) => '$v jam'),
+            gap10,
+            GkCounter(label: 'Screen sudah ada', value: _ada.round(), min: 0, max: 12, onChanged: (v) => setState(() => _ada = v.toDouble()), format: (v) => '$v jam'),
+          ]),
+        ),
+        const SectionHeader('Kecepatan cetak'),
+        GkCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkCounter(label: 'Cup (PP Inject, PET)', value: _cup, min: 50, step: 50, onChanged: (v) => setState(() => _cup = v), format: (v) => '${angka(v)} / jam'),
+            gap10,
+            GkCounter(label: 'Paper bowl', value: _bowl, min: 50, step: 50, onChanged: (v) => setState(() => _bowl = v), format: (v) => '${angka(v)} / jam'),
+            gap10,
+            Note('Jam tugas = screening + qty ÷ kecepatan. Contoh: logo baru, cup 5.000 → ${desimal(_baru)} + ${desimal(5000 / _cup)} = ${desimal(_baru + 5000 / _cup)} jam.'),
+          ]),
+        ),
+        daftar('Alasan telat', _telat, (l) => setState(() => _telat = l)),
+        daftar('Alasan reject', _reject, (l) => setState(() => _reject = l)),
+      ],
+    );
+  }
+
+  Future<void> _tambah(BuildContext context, ValueChanged<String> on) {
+    final c = TextEditingController();
+    return showGkSheet<void>(
+      context,
+      title: 'Alasan baru',
+      builder: (context) => Column(children: [
+        GkField(label: 'Alasan', controller: c, white: true, autofocus: true),
+        const SizedBox(height: 16),
+        GkButton('Tambah', wide: true, onTap: () {
+          if (c.text.trim().isNotEmpty) on(c.text.trim());
+          Navigator.pop(context);
+        }),
+      ]),
+    );
+  }
+
+  Future<void> _simpan() async {
+    setState(() => _busy = true);
+    final ok = await gk.act(context, (r) async {
+      await r.simpanAturanProduksi(
+        jamKerjaPerHari: _jam,
+        jamScreenBaru: _baru,
+        jamScreenAda: _ada,
+        pcsPerJamCup: _cup,
+        pcsPerJamBowl: _bowl,
+        alasanTelat: _telat,
+        alasanReject: _reject,
+      );
+      return true;
+    }, done: 'Aturan disimpan');
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok == true) Navigator.pop(context);
+  }
+}
+
+// ───────────────────────── Staf ─────────────────────────
+
+class StafScreen extends StatelessWidget {
+  const StafScreen({super.key});
+
+  Future<List<(String, UserRole)>> _muat() async {
+    try {
+      final q = await FirebaseFirestore.instance.collection('users').get();
+      return [for (final d in q.docs) (d.id, UserRole.fromString(d.data()['role'] as String?))]..sort((a, b) => a.$1.compareTo(b.$1));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!gk.isOwner) return _hanyaOwner('Staf & peran');
+    const ya = Icon(Icons.check_circle_rounded, color: GK.ok, size: 18), tidak = Icon(Icons.remove_rounded, color: GK.hint, size: 18);
+    const lihat = Icon(Icons.visibility_outlined, color: GK.muted, size: 18);
+    const hak = [
+      ('Invoice & bayar', ya, ya, tidak),
+      ('Lihat modal & laba', ya, tidak, tidak),
+      ('Jadwal produksi', ya, ya, lihat),
+      ('Mulai / selesai tugas', ya, ya, ya),
+      ('Persetujuan, kunci periode', ya, tidak, tidak),
+      ('Pengaturan usaha', ya, tidak, tidak),
+    ];
+    return LiveFuture<List<(String, UserRole)>>(
+      load: _muat,
+      builder: (context, users) => GkPage(
+        title: 'Staf & peran',
+        under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [const OwnerTag(), Text('${users.length} akun', style: tSmall)]),
+        back: true,
+        children: [
+          if (users.isEmpty) const GkCard(child: Text('Daftar akun dimuat dari cloud (butuh internet).', style: tMuted)),
+          if (users.isNotEmpty)
+            GkList(children: [
+              for (final (email, role) in users)
+                GkTile(
+                  leading: Monogram(email, tone: toneFor(email), small: true),
+                  title: email,
+                  sub: email == gk.email ? 'kamu' : null,
+                  trailing: FirebaseAuthManager.isOwner(email) ? const OwnerTag() : Pill(role.displayName, soft: Soft.gray),
+                ),
+            ]),
+          const SectionHeader('Hak tiap peran'),
+          GkCard(
+            child: Column(children: [
+              const Row(children: [
+                Expanded(child: Text('Fitur', style: tSmall)),
+                SizedBox(width: 56, child: Text('Owner', style: tSmall, textAlign: TextAlign.center)),
+                SizedBox(width: 56, child: Text('Admin', style: tSmall, textAlign: TextAlign.center)),
+                SizedBox(width: 64, child: Text('Operator', style: tSmall, textAlign: TextAlign.center)),
+              ]),
+              const Divider(),
+              for (final (f, o, a, op) in hak)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(children: [
+                    Expanded(child: Text(f, style: const TextStyle(fontSize: 13))),
+                    SizedBox(width: 56, child: Center(child: o)),
+                    SizedBox(width: 56, child: Center(child: a)),
+                    SizedBox(width: 64, child: Center(child: op)),
+                  ]),
+                ),
+            ]),
+          ),
+          gap10,
+          const Note('Akun baru boleh masuk setelah emailnya ditambahkan ke daftar akses server (minta ke pengembang).'),
+        ],
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Log aktivitas ─────────────────────────
+
+class LogScreen extends StatefulWidget {
+  const LogScreen({super.key});
+
+  @override
+  State<LogScreen> createState() => _LogScreenState();
+}
+
+class _LogScreenState extends State<LogScreen> {
+  String _f = 'Semua';
+
+  static IconData _ikon(String tipe) => switch (tipe.toUpperCase()) {
+        'PAYMENT' || 'PEMBAYARAN' => Icons.payments_outlined,
+        'DELIVERY' => Icons.local_shipping_outlined,
+        'PRODUCTION' || 'PRODUKSI' => Icons.precision_manufacturing_outlined,
+        'STOCK' || 'STOK' => Icons.inventory_2_outlined,
+        'APPROVAL' => Icons.verified_user_outlined,
+        'DELETE' => Icons.delete_outline_rounded,
+        _ => Icons.edit_outlined,
+      };
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        final semua = gk.db.activityLogs.toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+        final tipe = ['Semua', ...{for (final l in semua) l.tipe}];
+        final list = semua.where((l) => _f == 'Semua' || l.tipe == _f).take(200).toList();
+        final perHari = <String, List<ActivityLogEntity>>{};
+        for (final l in list) {
+          perHari.putIfAbsent(isoTgl(DateTime.fromMillisecondsSinceEpoch(l.timestamp)), () => []).add(l);
+        }
+        final hari = isoTgl(DateTime.now());
+        return GkPage(
+          title: 'Log aktivitas',
+          subtitle: 'Siapa mengubah apa',
+          back: true,
+          children: [
+            FilterChips<String>(items: [for (final t in tipe) (t, t, null)], value: _f, onChanged: (v) => setState(() => _f = v)),
+            if (list.isEmpty) const EmptyState(icon: Icons.history_rounded, title: 'Belum ada log', message: 'Perubahan data tercatat di sini.'),
+            for (final e in perHari.entries) ...[
+              SectionHeader(e.key == hari ? 'Hari ini' : tglDari(e.key)),
+              GkList(children: [
+                for (final l in e.value)
+                  GkTile(
+                    leading: IconBox(_ikon(l.tipe), soft: Soft.gray),
+                    title: l.judul,
+                    sub: '${l.deskripsi} · ${jam(DateTime.fromMillisecondsSinceEpoch(l.timestamp))}',
+                    onTap: l.referensiId != null && gk.db.store.invoices.containsKey(l.referensiId) ? () => bukaRute(context, 'order:${l.referensiId}') : null,
+                  ),
+              ]),
+            ],
+          ],
+        );
+      });
+}

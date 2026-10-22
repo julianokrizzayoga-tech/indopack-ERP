@@ -33,7 +33,7 @@ class Gk extends ChangeNotifier {
   UserRole role = UserRole.SUPER_ADMIN;
 
   bool get loggedIn => user != null;
-  String get email => user?.email ?? '';
+  String get email => user?.email ?? FirebaseAuthManager.testEmailOverride ?? '';
   bool get isOwner => FirebaseAuthManager.isOwner(email);
 
   /// Operator melihat tampilan produksi saja (bar 3 tab, tanpa harga & uang).

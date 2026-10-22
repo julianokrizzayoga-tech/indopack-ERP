@@ -1,12 +1,15 @@
 // Daftar rute → layar. Rute dengan parameter memakai "nama:id" (mis. "order:INV-1").
 import '../core/jadwal_produksi.dart';
 import 'nav.dart';
+import 'widgets.dart';
 import 'screens/buat_invoice.dart';
 import 'screens/invoices.dart';
 import 'screens/order_detail.dart';
 import 'screens/produksi.dart';
 import 'screens/restock.dart';
+import 'screens/sistem.dart';
 import 'screens/stok.dart';
+import 'screens/surat_jalan.dart';
 import 'screens/kontak.dart';
 import 'screens/laporan.dart';
 import 'screens/uang.dart';
@@ -43,6 +46,16 @@ void daftarRute() {
     'laporan_produksi': () => const LaporanProduksiScreen(),
     'stok_lambat': () => const StokLambatScreen(),
     'kunci_periode': () => const KunciPeriodeScreen(),
+    'surat_jalan': () => const SuratJalanListScreen(),
+    'notifikasi': () => const NotifikasiScreen(),
+    'approvals': () => const PersetujuanScreen(),
+    'pengaturan': () => const PengaturanScreen(),
+    'profil_usaha': () => const ProfilUsahaScreen(),
+    'rekening': () => const RekeningScreen(),
+    'aturan_produksi': () => const AturanProduksiScreen(),
+    'staf': () => const StafScreen(),
+    'log': () => const LogScreen(),
+    'backup': () => const Segera('Backup & data'),
     'customers': () => const CustomersScreen(),
     'customer_baru': () => const CustomerFormScreen(),
     'prospek': () => const ProspekScreen(),

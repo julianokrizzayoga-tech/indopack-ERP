@@ -35,7 +35,7 @@ class LainnyaScreen extends StatelessWidget {
           actions: [GkIconButton(icon: Icons.settings_outlined, label: 'Pengaturan', onTap: () => bukaRute(context, 'pengaturan'))],
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
           children: [
-            const _KartuAkun(),
+            const KartuAkun(),
             const SectionHeader('Penjualan'),
             MenuGrid(children: [
               t('Customer', Icons.groups_rounded, Tone.ok, 'customers'),
@@ -68,8 +68,8 @@ class LainnyaScreen extends StatelessWidget {
       });
 }
 
-class _KartuAkun extends StatelessWidget {
-  const _KartuAkun();
+class KartuAkun extends StatelessWidget {
+  const KartuAkun({super.key});
 
   @override
   Widget build(BuildContext context) => GkCard(
@@ -111,7 +111,7 @@ class AkunScreen extends StatelessWidget {
           subtitle: gk.peranLabel,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
           children: [
-            const _KartuAkun(),
+            const KartuAkun(),
             gap14,
             const Note('Operator melihat tugas & jadwal produksi saja. Harga dan uang hanya untuk Admin & Owner.'),
           ],

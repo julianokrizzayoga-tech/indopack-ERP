@@ -1,1 +1,180 @@
-// Belum dibuat.
+// Surat jalan (artboard C-SuratJalanList) & notifikasi (B-Notifikasi).
+import 'package:flutter/material.dart';
+
+import '../../core/akuntansi.dart' show normalTanggal;
+import '../../core/entities.dart';
+import '../../core/indopack_repository.dart';
+import '../app.dart';
+import '../bukti.dart';
+import '../data.dart';
+import '../format.dart';
+import '../kit.dart';
+import '../nav.dart';
+import '../widgets.dart';
+
+/// Status surat jalan disimpan di `catatan` (sama dengan Kotlin): Kurir Belum Diisi → Siap Muat → DITERIMA.
+bool sjDiterima(SuratJalanEntity s) => s.catatan == 'DITERIMA' || s.diterimaTanggal != null;
+bool sjJalan(SuratJalanEntity s) => !sjDiterima(s) && (s.namaKurir ?? '').trim().isNotEmpty;
+
+class SuratJalanListScreen extends StatelessWidget {
+  const SuratJalanListScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        final semua = gk.db.store.suratJalans.values.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final adaSj = {for (final s in semua) s.invoiceId};
+        final siap = [
+          ...gk.db.store.invoices.values.where((i) => i.statusPesanan == 'Siap Kirim' && !adaSj.contains(i.id)).map((i) => (i, null as SuratJalanEntity?)),
+          for (final s in semua.where((s) => !sjDiterima(s) && !sjJalan(s)))
+            if (gk.db.store.invoices[s.invoiceId] case final i?) (i, s),
+        ];
+        final jalan = semua.where(sjJalan).toList();
+        final minggu = DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch;
+        final selesai = semua.where((s) => sjDiterima(s) && (s.diterimaTanggal ?? s.createdAt) >= minggu).toList();
+        return GkPage(
+          title: 'Surat jalan',
+          subtitle: '${siap.length} siap kirim · ${jalan.length} jalan',
+          back: true,
+          children: [
+            SectionHeader('Siap kirim', trailing: Text('${siap.length}', style: tSmall)),
+            if (siap.isEmpty) const GkCard(child: Text('Tidak ada pesanan yang menunggu dikirim.', style: tMuted)),
+            for (final (inv, sj) in siap) ...[
+              GkCard(
+                leaf: true,
+                onTap: () => bukaRute(context, 'order:${inv.id}'),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [Expanded(child: DocNumber(inv.nomorInvoice)), const Pill('Produksi selesai', soft: Soft.ok)]),
+                  const SizedBox(height: 4),
+                  Text(namaCustomer(inv.customerId), style: tB),
+                  Text(ringkasBarang(inv.id, angka), style: tSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  gap10,
+                  GkButton(sj == null ? 'Buka pesanan' : 'Isi kurir · ${sj.nomorSuratJalan}', kind: BtnKind.tonal, small: true, icon: Icons.two_wheeler_rounded, onTap: () => bukaRute(context, 'order:${inv.id}')),
+                ]),
+              ),
+              gap10,
+            ],
+            const SectionHeader('Dalam perjalanan'),
+            if (jalan.isEmpty) const GkCard(child: Text('Tidak ada pengiriman berjalan.', style: tMuted)),
+            if (jalan.isNotEmpty)
+              GkList(children: [
+                for (final s in jalan)
+                  GkTile(
+                    leading: const IconBox(Icons.two_wheeler_rounded, soft: Soft.sky),
+                    title: namaCustomer(gk.db.store.invoices[s.invoiceId]?.customerId ?? ''),
+                    subWidget: Row(children: [DocNumber(s.nomorSuratJalan), Flexible(child: Text(' · ${s.namaKurir}', style: tSmall, overflow: TextOverflow.ellipsis))]),
+                    onTap: () => bukaRute(context, 'order:${s.invoiceId}'),
+                    trailing: GkButton('Diterima', kind: BtnKind.tonal, small: true, onTap: () => terimaSheet(context, s)),
+                  ),
+              ]),
+            const SectionHeader('Diterima 7 hari terakhir'),
+            if (selesai.isEmpty) const GkCard(child: Text('Belum ada.', style: tMuted)),
+            if (selesai.isNotEmpty)
+              GkList(children: [
+                for (final s in selesai)
+                  GkTile(
+                    leading: const IconBox(Icons.check_rounded, soft: Soft.ok),
+                    title: namaCustomer(gk.db.store.invoices[s.invoiceId]?.customerId ?? ''),
+                    subWidget: Row(children: [
+                      DocNumber(s.nomorSuratJalan),
+                      Flexible(
+                        child: Text(
+                          ' · ${s.namaPenerima ?? ''}${s.diterimaTanggal == null ? '' : ' · ${tglPendek(DateTime.fromMillisecondsSinceEpoch(s.diterimaTanggal!))}'}',
+                          style: tSmall,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ]),
+                    onTap: () => bukaRute(context, 'order:${s.invoiceId}'),
+                  ),
+              ]),
+          ],
+        );
+      });
+}
+
+/// Konfirmasi barang sampai: nama penerima + foto surat jalan bertanda tangan.
+Future<void> terimaSheet(BuildContext context, SuratJalanEntity sj) {
+  final penerima = TextEditingController(text: sj.namaPenerima);
+  final inv = gk.db.store.invoices[sj.invoiceId];
+  final cod = inv?.paymentTerms == 'DP_COD';
+  var lunasCod = false;
+  String? foto;
+  return showGkSheet<void>(
+    context,
+    title: 'Barang diterima',
+    trailing: DocNumber(sj.nomorSuratJalan),
+    builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          GkField(label: 'Nama penerima', controller: penerima, white: true, autofocus: true),
+          gap10,
+          GkButton(foto == null ? 'Foto surat jalan bertanda tangan' : 'Foto terlampir', kind: foto == null ? BtnKind.outline : BtnKind.tonal, icon: Icons.photo_camera_outlined, wide: true, onTap: () async {
+            final f = await ambilFotoBukti(context, judul: 'Foto surat jalan');
+            if (f != null) set(() => foto = f);
+          }),
+          if (cod && (inv?.remainingAmount ?? 0) > 0) ...[
+            gap10,
+            SwitchRow(title: 'COD sudah dibayar', sub: 'Sisa ${rp(inv!.remainingAmount)} lunas di tempat', value: lunasCod, onChanged: (v) => set(() => lunasCod = v)),
+          ],
+          const SizedBox(height: 16),
+          GkButton('Simpan', wide: true, onTap: () async {
+            if (penerima.text.trim().isEmpty) return toast(context, 'Isi nama penerima.');
+            final ok = await gk.act(context, (r) async {
+              await r.confirmDeliveryReceipt(suratJalanId: sj.id, namaPenerima: penerima.text.trim(), buktiFotoPath: foto, isCodPaid: lunasCod);
+              return true;
+            }, done: 'Diterima');
+            if (ok == true && context.mounted) Navigator.pop(context);
+          }),
+        ])),
+  );
+}
+
+// ───────────────────────── Notifikasi ─────────────────────────
+
+class NotifikasiScreen extends StatelessWidget {
+  const NotifikasiScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => LiveFuture<List<Tindakan>>(
+        load: () => gk.repo.perluTindakan(),
+        builder: (context, list) {
+          final hari = isoTgl(DateTime.now());
+          final besok = isoTgl(DateTime.now().add(const Duration(days: 1)));
+          final hutang = gk.db.store.hutangPiutangs.values
+              .where((h) => h.tipe == 'HUTANG' && h.status == 'Belum Lunas' && (h.jatuhTempo ?? '').isNotEmpty && normalTanggal(h.jatuhTempo!).compareTo(besok) <= 0)
+              .toList();
+          final isi = list.where((t) => !(gk.isOperator && t.rute != 'production' && t.rute != 'tugas_saya')).toList();
+          return GkPage(
+            title: 'Notifikasi',
+            subtitle: '${isi.length + hutang.length} perlu ditindak',
+            back: true,
+            children: [
+              if (isi.isEmpty && hutang.isEmpty) const EmptyState(icon: Icons.notifications_none_rounded, title: 'Semua beres', message: 'Tidak ada yang perlu ditindak sekarang.'),
+              if (hutang.isNotEmpty && !gk.isOperator) ...[
+                const SectionHeader('Jatuh tempo'),
+                GkList(children: [
+                  for (final h in hutang)
+                    GkTile(
+                      leading: const IconBox(Icons.event_busy_rounded, soft: Soft.red),
+                      title: normalTanggal(h.jatuhTempo!).compareTo(hari) < 0 ? 'Hutang lewat tempo' : 'Hutang jatuh tempo ${normalTanggal(h.jatuhTempo!) == hari ? 'hari ini' : 'besok'}',
+                      sub: '${h.pihak} · ${rp(h.nominal)}',
+                      onTap: () => bukaRute(context, 'hutang_piutang'),
+                    ),
+                ]),
+              ],
+              if (isi.isNotEmpty) ...[
+                const SectionHeader('Perlu ditindak'),
+                GkList(children: [
+                  for (final t in isi)
+                    GkTile(
+                      leading: IconBox(Icons.notifications_active_outlined, soft: t.rute == 'approvals' ? Soft.ink : Soft.amber),
+                      title: t.judul,
+                      sub: t.keterangan,
+                      trailing: CountBadge(t.jumlah),
+                      onTap: () => bukaRute(context, t.rute),
+                    ),
+                ]),
+              ],
+            ],
+          );
+        },
+      );
+}
