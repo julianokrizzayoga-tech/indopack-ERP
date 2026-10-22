@@ -761,6 +761,136 @@ void main() {
     expect(db.store.cashflowTransactions, isEmpty);
   });
 
+  Future<void> hutang(String id, double nominal) =>
+      repo.saveHutangPiutang(HutangPiutangEntity(id: id, tipe: 'HUTANG', pihak: 'PT Plastik', nominal: nominal, tanggal: '2026-10-01'));
+
+  test('payingDebtInInstallmentsRecordsCashAndClosesIt', () async {
+    await hutang('H1', 1000000);
+    await repo.recordHutangPiutangPayment(id: 'H1', jumlah: 400000, tanggal: '2026-10-02', metode: 'Transfer Bank BCA', sumberDana: 'BCA');
+    expect(db.store.hutangPiutangs['H1']!.status, 'Belum Lunas');
+    final keluar = db.store.cashflowTransactions.values.single;
+    expect(keluar.tipe, 'KELUAR');
+    expect(keluar.hutangPiutangId, 'H1');
+    await expectLater(repo.recordHutangPiutangPayment(id: 'H1', jumlah: 700000, tanggal: '2026-10-03', metode: 'Transfer Bank BCA', sumberDana: 'BCA'), throwsArgumentError);
+    await repo.recordHutangPiutangPayment(id: 'H1', jumlah: 600000, tanggal: '2026-10-03', metode: 'Kas Tunai');
+    expect(db.store.hutangPiutangs['H1']!.status, 'Lunas');
+    final dibayar = db.store.cashflowTransactions.values.where((t) => t.hutangPiutangId == 'H1').fold(0.0, (a, t) => a + t.nominal);
+    expect(dibayar, closeTo(1000000, 0.01));
+  });
+
+  test('debtCannotBeMarkedPaidOrDeletedWithoutCashTrail', () async {
+    await hutang('H1', 500000);
+    await expectLater(repo.setHutangPiutangLunas('H1', true), throwsA(isA<StateError>()));
+    await repo.recordHutangPiutangPayment(id: 'H1', jumlah: 100000, tanggal: '2026-10-02', metode: 'Kas Tunai');
+    await expectLater(repo.deleteHutangPiutang('H1'), throwsA(isA<StateError>()));
+    // Menghapus transaksi pembayarannya membuka kembali sisa utang
+    await repo.recordHutangPiutangPayment(id: 'H1', jumlah: 400000, tanggal: '2026-10-03', metode: 'Kas Tunai');
+    expect(db.store.hutangPiutangs['H1']!.status, 'Lunas');
+    await repo.deleteManualCashflow(db.store.cashflowTransactions.values.firstWhere((t) => t.nominal == 400000));
+    expect(db.store.hutangPiutangs['H1']!.status, 'Belum Lunas');
+  });
+
+  test('internalTransferMovesBalanceWithoutCountingAsExpense', () async {
+    await repo.recordInternalTransfer('BCA', 'Mandiri', 2000000, '2026-10-05');
+    final txs = db.store.cashflowTransactions.values.toList();
+    expect(txs.length, 2);
+    expect(txs.singleWhere((t) => t.tipe == 'KELUAR').sumberDana, 'BCA');
+    expect(txs.singleWhere((t) => t.tipe == 'MASUK').sumberDana, 'Mandiri');
+    expect((await repo.getDashboardMetrics()).totalUangKeluar, closeTo(0, 0.01));
+  });
+
+  test('dashboardIgnoresCancelledAndDraftOrders', () async {
+    await repo.createInvoiceAtomic(invoice('I1', total: 1000000), [item('I1', 1000)]);
+    await repo.cancelInvoice('I1');
+    await repo.saveDraftInvoice(invoice('D1', total: 2000000), [item('D1', 1000)]);
+    await repo.createInvoiceAtomic(invoice('I3', total: 3000000), [item('I3', 1000)]);
+    final m = await repo.getDashboardMetrics();
+    expect(m.totalOmset, closeTo(3000000, 0.01));
+    expect(m.totalPiutang, closeTo(3000000, 0.01));
+  });
+
+  test('editingProductCannotChangeStock', () async {
+    final cup = db.store.products['CUP']!;
+    await repo.saveProduct(cup.copyWith(namaBarang: 'Cup 16oz Baru', stockQty: 99999), isNew: false);
+    final after = db.store.products['CUP']!;
+    expect(after.namaBarang, 'Cup 16oz Baru');
+    expect(after.stockQty, 5000);
+  });
+
+  test('newProductWithUsedCodeIsRejected', () async {
+    await expectLater(repo.saveProduct(const ProductEntity(kodeBarang: 'CUP', namaBarang: 'Barang lain', stockQty: 1), isNew: true),
+        throwsA(isA<StateError>().having((e) => e.message, 'pesan', contains('sudah dipakai'))));
+    expect(db.store.products['CUP']!.namaBarang, 'Cup 16oz');
+    expect(stock('CUP'), 5000);
+  });
+
+  test('newProductOpeningStockGetsFifoBatchAndOwnType', () async {
+    await repo.saveProduct(const ProductEntity(kodeBarang: 'NEW', namaBarang: 'Cup 22oz', stockQty: 2000, hargaBeli: 120), isNew: true);
+    expect(repo.getStockMovementsByProduct('NEW').single.tipe, 'STOK_AWAL');
+    final batch = repo.getBatchesForProduct('NEW').single;
+    expect(batch.qtyTersisa, 2000);
+    expect(batch.hargaBeliPabrik, closeTo(120, 0.001));
+  });
+
+  test('productWithHistoryIsArchivedNotDeleted', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000, kode: 'LID-BENING')]);
+    await kirim('I1');
+    // stok masih ada -> harus dinolkan dulu
+    await expectLater(repo.deleteProduct(db.store.products['LID-BENING']!), throwsA(isA<StateError>()));
+    await repo.performStockOpname('LID-BENING', 0);
+    expect(await repo.deleteProduct(db.store.products['LID-BENING']!), isTrue);
+    expect(db.store.products['LID-BENING']!.isArchived, isTrue);
+    expect(db.stockMovements.where((m) => m.invoiceId == 'I1'), isNotEmpty);
+    expect(repo.getAllProducts().any((p) => p.kodeBarang == 'LID-BENING'), isFalse);
+    await repo.restoreProduct('LID-BENING');
+    expect(db.store.products['LID-BENING']!.isArchived, isFalse);
+  });
+
+  test('productWithoutHistoryIsReallyDeleted', () async {
+    await repo.saveProduct(const ProductEntity(kodeBarang: 'TYPO', namaBarang: 'Salah input'), isNew: true);
+    expect(await repo.deleteProduct(db.store.products['TYPO']!), isFalse);
+    expect(db.store.products['TYPO'], isNull);
+  });
+
+  test('customerReturnOnPaidOrderBecomesCustomerCredit', () async {
+    // Pesanan 1000 pcs x Rp1000 diskon 10% = Rp900.000, lunas
+    await repo.createInvoiceAtomic(invoice('I1', total: 900000, diskon: 10), [item('I1', 1000)]);
+    await kirim('I1');
+    await repo.recordInvoicePaymentWithProof(invoiceId: 'I1', jumlah: 900000, tanggal: '2026-10-02', metode: 'Transfer Bank BCA', buktiPath: 'bukti.jpg');
+    await repo.saveReturBarang(const ReturBarangEntity(id: 'R1', kodeBarang: 'CUP', qty: 100, tanggal: '2026-10-03', alasan: 'Penyok', invoiceIdAsal: 'I1', status: 'Selesai', bisaDijual: true));
+    expect(stock('CUP'), 4100);
+    expect(repo.getStockMovementsByProduct('CUP').firstWhere((m) => m.referensi.startsWith('Retur')).tipe, 'RETUR_MASUK');
+    // Kredit = 100 x 1000 x 90% = 90.000 -> tagihan turun, kelebihan bayar jadi utang ke customer
+    expect(db.store.invoices['I1']!.totalAkhir, closeTo(810000, 0.01));
+    final kredit = db.store.hutangPiutangs['HTG-RETUR-R1']!;
+    expect(kredit.tipe, 'HUTANG');
+    expect(kredit.nominal, closeTo(90000, 0.01));
+  });
+
+  test('returnFinishedLaterHasSameEffectAndIsFinal', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await kirim('I1');
+    await repo.saveReturBarang(const ReturBarangEntity(id: 'R1', kodeBarang: 'CUP', qty: 100, tanggal: '2026-10-03', alasan: 'Salah warna', invoiceIdAsal: 'I1', status: 'Diproses', bisaDijual: true));
+    expect(stock('CUP'), 4000);
+    await repo.updateReturStatus('R1', 'Selesai');
+    expect(stock('CUP'), 4100);
+    expect(db.store.invoices['I1']!.totalAkhir, closeTo(900000, 0.01));
+    await expectLater(repo.updateReturStatus('R1', 'Diproses'), throwsA(isA<StateError>()));
+    await expectLater(repo.deleteReturBarang(db.store.returBarangs['R1']!), throwsA(isA<StateError>()));
+  });
+
+  test('receivingGoodsFromPoCountsStockAndDebtOnce', () async {
+    const po = PurchaseOrderEntity(id: 'PO1', nomorPO: 'PO/IPL/2610/001', supplierId: 'SUP1', tanggalPesan: '2026-10-01', totalHarga: 1000000);
+    await repo.createPurchaseOrder(po, const [PurchaseOrderItemEntity(id: 'POI1', poId: 'PO1', kodeBarang: 'CUP', namaBarang: 'Cup', qty: 10000, hargaSatuan: 100, subtotal: 1000000)]);
+    // PO saja belum boleh membuat utang
+    expect(db.store.hutangPiutangs, isEmpty);
+    // Barang Masuk menarik PO: stok +9.500 (500 reject QC), lalu PO ditutup
+    await repo.restockManual(kodeBarang: 'CUP', qty: 9500, tanggal: '2026-10-05', catatan: 'Tarik PO', hargaSatuan: 100);
+    await repo.markPOReceived('PO1');
+    expect(stock('CUP'), 5000 + 9500);
+    expect(db.store.purchaseOrders['PO1']!.status, 'Diterima');
+  });
+
   test('excelImportCanBeAPurchaseFromASupplier', () async {
     const baris = [ProductEntity(kodeBarang: 'CUP', namaBarang: 'Cup 16oz', stockQty: 1000, hargaBeli: 120)];
     await repo.processExcelRestockRows('restock.xlsx', baris, const [], supplier: 'Pabrik A');
