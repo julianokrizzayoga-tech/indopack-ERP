@@ -1,0 +1,128 @@
+# Task for agy: finish the GudangKu Flutter app so it can replace the Kotlin app
+
+Read `docs/HANDOFF.md` first ("Business rules" and the 2026-10-22 status). This file is your task list. Do the steps in order. Do not skip the checks.
+
+## Where things are
+
+- Flutter app: `C:\src\gudangku_flutter`. All work happens here.
+- Kotlin app: this repo (`gudang-admin-native-kotlin`). It is the reference. Read it; do not change it.
+- Flutter SDK: run `cmd //c "C:\Users\JULIAN~1\.tools\flutter\bin\flutter.bat <command>"` from `C:\src\gudangku_flutter`. Use the 8.3 short paths: paths with spaces break the tooling.
+- Design: `C:\src\gudangku_flutter\design\*.dc.html` + `design/pine.css`. These are copies of the owner's Claude Design canvas https://claude.ai/artifact/DTbTzDaSmvcUA6zsihJPiH.
+- UI kit: `lib/ui/kit.dart`. It matches `pine.css` 1:1. Build every screen from these components. Do not add new colours, fonts or one-off styles.
+- Routes: `lib/ui/routes.dart`. Every new screen must be registered here.
+- Repository: `lib/core/indopack_repository.dart`. It is a port of `IndopackRepository.kt`.
+
+## Hard rules
+
+1. Only you edit the Flutter repo while you work. Claude does not touch it at the same time.
+2. Never change Firestore collection names or field names. Both apps share project `indopack-lestari` and must be able to run at the same time without corrupting each other's data. Stock syncs as deltas. Journals are create-only.
+3. Follow every business rule in HANDOFF. In particular:
+   - Margin below 10% or below MOQ needs Owner approval.
+   - Max 3 payments. Transfer proof is mandatory; cash is exempt.
+   - No PPN.
+   - No credit limit (it was removed).
+   - No unprinted sales.
+   - Lids are their own line.
+   - Stock leaves when the courier is filled in.
+   - Equity stays out of profit.
+4. Do not invent features. Do not add options nobody asked for.
+5. Never publish to the Play Store.
+6. Ask the owner before deploying Firebase Hosting.
+7. Never commit or show `~/.gemini/config/mcp_config.json`. Do not touch `~/.claude.json`.
+8. No leaked or pirated code.
+9. Port the Kotlin behaviour faithfully. When Kotlin and the design disagree on behaviour, Kotlin wins. When they disagree on looks, the design wins.
+
+## Check after EVERY step (no exceptions)
+
+1. `flutter analyze` must say "No issues found!".
+2. `flutter test` must show all tests passing. Write the real numbers in the commit message.
+3. For a screen: add it to `test/tampilan_test.dart`, run it, open `build/tampilan/<name>.png`, and compare it with the matching `design/*.dc.html` artboard. Fix every visible difference: overflow, wrong spacing, wrong component, missing element.
+4. Commit one step at a time with a clear message.
+5. Never write "done" unless you ran the checks and saw them pass. If something fails, report the failure output.
+
+## Steps
+
+### 1. Missing repository functions (with tests)
+
+Port these from `IndopackRepository.kt` with the same behaviour:
+
+- `recordReturBarang`, `recordExpense`, `updateOrderStatus`, `updateSuratJalanStatus`, `updateInvoiceDeadline`, `reorderProductionTasks`, `updateProductionTaskUrgency`, `deleteCompletedInvoice`, `ensureDefaultCategories`, `setInitialBalance`.
+- Add the tables they need: InitialBalance, Expense, CashflowCategory. They must be stored in `LocalDb` and synced with the same Firestore names as `sync/FirestoreSyncManager.kt`.
+- Wire each function to the UI place the Kotlin app uses. For example: retur from Detail order, saldo awal from Cashflow, reorder and urgent in Produksi.
+
+### 2. Port the remaining Kotlin tests
+
+The Kotlin tests are in `app/src/test/java/com/gudangku/admin/` (23 files). Port every test that tests logic to Dart:
+
+- BusinessLogicAndValidation, ComprehensiveScenarioAudit, DashboardMetrics, CashflowFinancial, SuratJalanWorkflow, MakeToOrderDeficit, PaymentTermsAndCreditLock, FifoAndBom, JadwalProduksi, PenawaranHarga, SablonColorOption, AutoIncrementModel.
+- Port the remaining ones together with the feature they cover (Excel, PDF data, ImporMutasiBank, Backup, OCR parser).
+- Skip MigrationTest (Room only) and TampilanSnapshotTest (Robolectric UI).
+
+If a ported test fails, fix the Dart code, not the test. The Kotlin behaviour is the truth.
+
+### 3. Photo upload
+
+Port `utils/CloudinaryHelper.kt` and `UnifiedStorageManager.kt`. Today, transfer proofs, delivery photos and PO photos are saved as local file paths only (`lib/ui/bukti.dart`). Upload them and store the same URL fields Kotlin stores, so the other phones can see them. Upload must work offline-first: queue the upload and retry.
+
+### 4. PDF
+
+- Port `PdfService.kt` (invoice PDF), `pdf/SuratJalanPdfGenerator.kt`, `HpInvoicePdfGenerator.kt` (Tagihan lain) and `InvoiceTemplateSettings.kt`.
+- Use the `pdf` + `printing` packages.
+- The layout must match the Kotlin PDFs: company profile, logo, terbilang, bank account = Rekening Utama, default notes.
+- Add Share/Print buttons where Kotlin has them: Detail order, Surat jalan list, Tagihan lain.
+
+### 5. Excel
+
+Port `ExcelService.kt` + `ExcelStyleHelper.kt` (accountant-style statements, Buku Kas, Kinerja Operator, invoice recap). Build the `G-Ekspor` screen (route `ekspor`, from Laporan) per the design. Import: port `ImporMasterList.kt` (barang/customer/supplier from Excel).
+
+### 6. Backup
+
+- Port `BackupData.kt` + `BackupHelper.kt`. Use the SAME format and encryption (AES-GCM, key in Firestore `system/kunci_backup`, list in `backup/*`, Cloudinary), so a backup made by either app can be restored by the other.
+- Build the `I-Backup` screen (route `backup`, now a `Segera` placeholder).
+- Daily automatic backup runs on the Owner phone only.
+
+### 7. Bank statement import + OCR
+
+- Port `ImporMutasiBank.kt` and add the import button to `RekonsiliasiScreen` in `lib/ui/screens/uang.dart`.
+- Port `OcrReceiptHelper.kt` (transfer proof amount in the payment sheets) and `OcrSuratJalanHelper.kt`, as Kotlin has them. Do NOT add OCR for supplier invoices: the owner said no.
+
+### 8. Remaining utils and screens
+
+Port:
+
+- `MitraRekeningStore.kt`.
+- `PenawaranHarga.kt` (quotation via WA from a draft), if it is not already in `order_sheets.dart`.
+- `IndopackAlertWorker.kt`, as local notifications for: due dates, DP in, approval requests (Owner only), low stock, late tasks.
+
+Build these screens per the design:
+
+- `I-NotifTema`: notification toggles + theme + large text.
+- `I-Onboarding`.
+- `I-Error`.
+- `G-LaporanStaf`: check against `_LaporanStaf` in `laporan.dart`.
+- The approval detail sheet `I-PersetujuanSheet`: show cost, profit and customer history. Skip "approve at a different price": Kotlin does not have it (price change = cancel and recreate).
+
+### 9. Design check of EVERY screen
+
+Render all screens (`flutter test test/tampilan_test.dart`). Compare each PNG with its artboard in `design/`. Write a table in `docs/CEK_DESAIN.md`: screen | artboard | same / fixed / intentional difference + reason.
+
+Allowed differences:
+- Login is email + password (not Google).
+- No PPN.
+- No OCR for supplier invoices.
+- Reports are calculated on the phone.
+- No credit limit.
+
+Everything else must look like the design.
+
+### 10. Real run
+
+1. `flutter build apk --debug` and `flutter build web`.
+2. Run the APK on the emulator (AVD `Medium_Phone_API_36.1`). Log in with the test account the owner gives you; ask the owner for it, never guess passwords.
+3. Click through every route in `routes.dart`. Note crashes and fix them.
+4. Check that a change made in Flutter (new customer, payment) appears in the Kotlin app, and the other way round.
+
+### 11. Report
+
+- Update `docs/HANDOFF.md`: what is done, what is not, with commit hashes.
+- Give the owner ONE short Indonesian summary + a test list as an HTML page, not Markdown.
