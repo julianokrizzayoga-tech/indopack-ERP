@@ -798,9 +798,9 @@ void main() {
         expect(c.cocok, isTrue, reason: '${c.nama} selisih ${c.selisih}');
       }
       expect(hasil.laporan.penjualanBersih, closeTo(500000.0, 0.01));
-      // HPP = 1000*300 (300rb) + sablon 1000*40 (40rb) = 340rb -> laba kotor 160rb - fee 5% (25rb) = 135rb
+      // HPP = 1000*300 (300rb) + sablon 1000*40 (40rb) = 340rb -> laba kotor 160rb - fee 6% (< 2,5 jt: 30rb) = 130rb
       expect(hasil.laporan.labaKotor, closeTo(160000.0, 0.01));
-      expect(hasil.laporan.labaBersih, closeTo(135000.0, 0.01));
+      expect(hasil.laporan.labaBersih, closeTo(130000.0, 0.01));
       expect((hasil.laporan.totalAset - (hasil.laporan.totalKewajiban + hasil.laporan.totalEkuitas)).abs(), lessThan(1.0));
     });
 
