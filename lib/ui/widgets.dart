@@ -211,9 +211,17 @@ class _LinePainter extends CustomPainter {
     if (showTip) canvas.drawLine(Offset(p(sel).dx, top), Offset(p(sel).dx, top + h), Paint()..color = GK.ink.withValues(alpha: 0.35));
     canvas.drawCircle(p(sel), 6, Paint()..color = Colors.white);
     canvas.drawCircle(p(sel), 4, Paint()..color = GK.red);
+    // Label nilai di kotak gelap di atas titik, supaya tidak tertimpa garis.
     final tip = '${labels.isEmpty ? '' : '${labels[sel]} · '}${ringkas(v[sel])}';
-    final tx = (p(sel).dx).clamp(left + 30, s.width - 30).toDouble();
-    _text(canvas, tip, Offset(tx, math.max(p(sel).dy - 14, 8)), align: TextAlign.center, bold: true, color: GK.ink);
+    final tp = TextPainter(
+      text: TextSpan(text: tip, style: const TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final w = tp.width + 16, hh = tp.height + 8;
+    final x = (p(sel).dx - w / 2).clamp(left, s.width - w).toDouble();
+    final y = math.max(0.0, p(sel).dy - hh - 10);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, hh), const Radius.circular(8)), Paint()..color = GK.ink);
+    tp.paint(canvas, Offset(x + 8, y + 4));
   }
 
   @override

@@ -394,7 +394,10 @@ class TaskCard extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 42, 12, 14),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, height: 1.2)),
+                    Text(title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, height: 1.2)),
                     const SizedBox(height: 4),
                     Text(sub,
                         maxLines: 2,
@@ -1767,7 +1770,7 @@ class MenuTile extends StatelessWidget {
         onTap: onTap,
         padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
         child: SizedBox(
-          height: 74,
+          height: 86,
           width: double.infinity,
           child: Column(children: [
             Container(
@@ -1801,7 +1804,7 @@ class MenuGrid extends StatelessWidget {
         crossAxisCount: 3,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: 0.98,
+        childAspectRatio: 0.86,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.zero,

@@ -75,6 +75,14 @@ class Gk extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Untuk tes tampilan: database di folder sementara, tanpa Firebase.
+  Future<void> initUntukTes(String path) async {
+    db = AppDatabase();
+    local = await LocalDb.open(db, path: path);
+    repo = IndopackRepository(db);
+    ready = true;
+  }
+
   Future<void> _onAuth(User? u) async {
     user = u;
     if (u != null) {

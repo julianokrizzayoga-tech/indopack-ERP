@@ -1,0 +1,78 @@
+// Bukan tes perilaku: merender layar ke PNG (build/tampilan) supaya tampilan bisa dicek tanpa HP & login.
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/main.dart';
+import 'package:gudangku/ui/app.dart';
+import 'package:gudangku/ui/kit.dart';
+import 'package:gudangku/ui/routes.dart';
+import 'package:gudangku/ui/screens/dashboard.dart';
+import 'package:gudangku/ui/screens/lainnya.dart';
+import 'package:gudangku/ui/screens/login.dart';
+import 'package:hive_ce/hive.dart';
+
+import 'contoh_data.dart';
+
+Future<void> _font(String family, List<String> files) async {
+  final loader = FontLoader(family);
+  for (final f in files) {
+    loader.addFont(File(f).readAsBytes().then((b) => ByteData.view(b.buffer)));
+  }
+  await loader.load();
+}
+
+Future<void> _icons() async {
+  // Font ikon Material dari SDK Flutter, supaya ikon tampil di PNG (bukan kotak).
+  final sdk = Platform.environment['FLUTTER_ROOT'] ?? r'C:\Users\JULIAN~1\.tools\flutter';
+  final f = File('$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  if (f.existsSync()) await _font('MaterialIcons', [f.path]);
+}
+
+Future<void> render(WidgetTester t, String nama, Widget w, {double h = 844}) async {
+  t.view.physicalSize = Size(390 * 2, h * 2);
+  t.view.devicePixelRatio = 2;
+  final key = GlobalKey();
+  await t.pumpWidget(MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: gkTheme(),
+    home: RepaintBoundary(key: key, child: w),
+  ));
+  await t.pump(const Duration(milliseconds: 600));
+  await t.runAsync(() async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+  });
+  await t.pump(const Duration(milliseconds: 600));
+  final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  final img = await t.runAsync(() => boundary.toImage(pixelRatio: 2));
+  final png = await t.runAsync(() => img!.toByteData(format: ui.ImageByteFormat.png));
+  Directory('build/tampilan').createSync(recursive: true);
+  File('build/tampilan/$nama.png').writeAsBytesSync(png!.buffer.asUint8List());
+}
+
+void main() {
+  setUpAll(() async {
+    FirestoreSyncManager.disableCloudForTesting = true;
+    await _font('PlusJakartaSans', [
+      'assets/fonts/jakarta_regular.ttf',
+      'assets/fonts/jakarta_medium.ttf',
+      'assets/fonts/jakarta_semibold.ttf',
+      'assets/fonts/jakarta_bold.ttf',
+      'assets/fonts/jakarta_extrabold.ttf',
+    ]);
+    await _font('JetBrainsMono', ['assets/fonts/jetbrains_mono_semibold.ttf']);
+    await _icons();
+    final dir = await Directory.systemTemp.createTemp('gk_tampilan');
+    Hive.init(dir.path);
+    daftarRute();
+    await gk.initUntukTes(dir.path);
+    await isiContohData(gk.repo);
+  });
+
+  testWidgets('login', (t) async => render(t, 'login', const LoginScreen()));
+  testWidgets('dashboard admin', (t) async => render(t, 'dashboard_admin', const DashboardScreen(), h: 2300));
+  testWidgets('lainnya', (t) async => render(t, 'lainnya', const LainnyaScreen(), h: 1060));
+}
