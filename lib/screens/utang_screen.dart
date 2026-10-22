@@ -132,7 +132,7 @@ class _DueTile extends StatelessWidget {
             size: 60,
             stroke: 6,
             color: color,
-            track: color.withOpacity(0.15),
+            track: color.withValues(alpha: 0.15),
             child: Text(overdue ? '!' : '$days', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: color)),
           ),
           const SizedBox(width: 14),

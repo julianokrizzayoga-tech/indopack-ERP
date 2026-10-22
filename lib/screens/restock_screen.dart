@@ -11,6 +11,49 @@ class _RestockScreenState extends State<RestockScreen> {
   PoStage? _filter;
   String _q = '';
 
+  void _showComparePrices(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: [
+            const Text('Perbandingan Harga Supplier', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const Text('Harga per pcs & lead time pengiriman', style: TextStyle(fontSize: 13, color: GK.muted)),
+            const SizedBox(height: 12),
+            for (final v in app.vendors)
+              for (final p in v.prices)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Panel(
+                    child: Row(
+                      children: [
+                        Monogram(v.initials, size: 40),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                              Text('${v.name} · Min. ${p.minOrderDus} dus · Lead ${p.leadDays} hr',
+                                  style: const TextStyle(fontSize: 12, color: GK.muted)),
+                            ],
+                          ),
+                        ),
+                        Text('${rp(p.pricePcs)}/pcs', style: const TextStyle(fontWeight: FontWeight.w800, color: GK.brand)),
+                      ],
+                    ),
+                  ),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -27,9 +70,19 @@ class _RestockScreenState extends State<RestockScreen> {
         return SoftPage(
           title: 'Restock',
           subtitle: 'Purchase order & barang masuk',
+          leading: Navigator.canPop(context) ? const BackBtn() : null,
           bottomInset: 130,
           actions: [
-            IconButton(tooltip: 'Riwayat PO', icon: const Icon(Icons.history_rounded), onPressed: () => _showHistory(context)),
+            IconButton(
+              tooltip: 'Bandingkan harga supplier',
+              icon: const Icon(Icons.compare_arrows_rounded),
+              onPressed: () => _showComparePrices(context),
+            ),
+            IconButton(
+              tooltip: 'Riwayat PO',
+              icon: const Icon(Icons.history_rounded),
+              onPressed: () => _showHistory(context),
+            ),
           ],
           children: [
             Entrance(index: 0, child: _SearchBar(onChanged: (v) => setState(() => _q = v))),
@@ -43,7 +96,7 @@ class _RestockScreenState extends State<RestockScreen> {
                   (null, 'Semua ${active.length}'),
                   (PoStage.draft, 'Draft ${count(PoStage.draft)}'),
                   (PoStage.sent, 'Di vendor ${count(PoStage.sent)}'),
-                  (PoStage.received, 'Butuh faktur ${count(PoStage.received)}'),
+                  (PoStage.received, 'Menunggu faktur ${count(PoStage.received)}'),
                 ],
               ),
             ),
@@ -154,7 +207,7 @@ class _PoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isReceived = po.stage == PoStage.received;
     return Panel(
-      leaf: 44,
+      leaf: 48,
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -192,7 +245,12 @@ class _PoCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: Wrap(spacing: 6, runSpacing: 6, children: [
               Pill.gray('${po.items.length} barang · ${po.totalDus} dus', icon: Icons.inventory_2_outlined),
-              Pill.gray('Dibuat ${tglPendek(po.created)}', icon: Icons.event_outlined),
+              if (po.extraCost > 0)
+                Pill.gray('Ongkir pabrik ${rp(po.extraCost)}', icon: Icons.local_shipping_outlined)
+              else
+                Pill.gray('Dibuat ${tglPendek(po.created)}', icon: Icons.event_outlined),
+              if (po.leadDaysLabel != null)
+                Pill.gray(po.leadDaysLabel!, icon: Icons.schedule_rounded),
             ]),
           ),
           Padding(padding: const EdgeInsets.fromLTRB(12, 18, 12, 16), child: StageTrack(po.stage)),
@@ -227,14 +285,15 @@ class _PoCard extends StatelessWidget {
     final style = FilledButton.styleFrom(minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 16));
     switch (po.stage) {
       case PoStage.draft:
-        return FilledButton(
+        return FilledButton.icon(
           style: style,
           onPressed: () {
             po.stage = PoStage.sent;
             app.touch();
             toast(context, '${po.code} terkirim ke ${po.vendor.name}');
           },
-          child: const Text('Kirim WA'),
+          icon: const Icon(Icons.chat_outlined, size: 18),
+          label: const Text('Kirim WA'),
         );
       case PoStage.sent:
         return FilledButton(

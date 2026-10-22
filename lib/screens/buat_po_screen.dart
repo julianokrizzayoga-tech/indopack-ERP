@@ -120,7 +120,7 @@ class _BuatPoScreenState extends State<BuatPoScreen> {
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,
               itemCount: app.vendors.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, i) {
                 final v = app.vendors[i];
                 final on = v == _vendor;

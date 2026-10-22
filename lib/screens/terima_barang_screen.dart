@@ -218,7 +218,7 @@ class _ItemCard extends StatelessWidget {
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(value: ratio, minHeight: 6, backgroundColor: color.withOpacity(0.18), color: color),
+                  child: LinearProgressIndicator(value: ratio, minHeight: 6, backgroundColor: color.withValues(alpha: 0.18), color: color),
                 ),
               ),
               const SizedBox(width: 10),
