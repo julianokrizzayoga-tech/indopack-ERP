@@ -111,7 +111,7 @@ Future<void> catatBayarSheet(BuildContext context, InvoiceWithDetails d) {
         ],
         const SizedBox(height: 18),
         Row(children: [
-          Expanded(child: GkButton('Batal', kind: BtnKind.outline, onTap: () => Navigator.pop(context))),
+          Expanded(flex: 10, child: GkButton('Batal', kind: BtnKind.outline, onTap: () => Navigator.pop(context))),
           const SizedBox(width: 12),
           Expanded(
             flex: 14,

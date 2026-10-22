@@ -329,9 +329,13 @@ class GkCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.onTap,
     this.margin,
+    this.footer,
   });
 
   final Widget child;
+
+  /// Bagian bawah selebar kartu tanpa padding (mis. Ribbon).
+  final Widget? footer;
   final bool leaf, leafL;
   final Tone? tone;
   final EdgeInsets padding;
@@ -349,6 +353,12 @@ class GkCard extends StatelessWidget {
       boxShadow: tone?.shadows ?? GK.soft,
     );
     Widget content = Padding(padding: padding, child: child);
+    if (footer != null) {
+      content = ClipRRect(
+        borderRadius: radius,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [content, footer!]),
+      );
+    }
     if (tone != null) {
       content = DefaultTextStyle.merge(
         style: const TextStyle(color: Colors.white),
@@ -826,7 +836,7 @@ class KV extends StatelessWidget {
 
 const gkDivider = Divider(height: 1, thickness: 1, color: GK.line);
 
-/// Garis tepi bawah kartu bergradien merah (.ribbon).
+/// Pita bawah kartu bergradien merah (.ribbon); pasang lewat GkCard(footer: Ribbon(...)).
 class Ribbon extends StatelessWidget {
   const Ribbon({super.key, required this.label, required this.value, this.trailing});
   final String label, value;
@@ -834,12 +844,8 @@ class Ribbon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.fromLTRB(-16, 14, -16, -16),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          gradient: Tone.red.gradient,
-          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
-        ),
+        decoration: BoxDecoration(gradient: Tone.red.gradient),
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -12,6 +12,7 @@ import '../core/firestore_sync_manager.dart';
 import '../core/indopack_repository.dart';
 import '../core/local_db.dart';
 import '../core/payment_methods.dart';
+import '../core/pengaturan_lokal.dart';
 import 'format.dart';
 import 'kit.dart';
 
@@ -25,6 +26,7 @@ class Gk extends ChangeNotifier {
   late final IndopackRepository repo;
   late final LocalDb local;
   late final PaymentMethodStore rekening;
+  late final PengaturanLokal setelan;
   bool ready = false;
 
   User? user;
@@ -64,6 +66,7 @@ class Gk extends ChangeNotifier {
     local = await LocalDb.open(db);
     repo = IndopackRepository(db);
     rekening = PaymentMethodStore(local.box)..onChanged = notifyListeners;
+    setelan = PengaturanLokal(local.box);
     local.onChanged = () {
       lastSync = DateTime.now();
       notifyListeners();
@@ -84,6 +87,7 @@ class Gk extends ChangeNotifier {
     local = await LocalDb.open(db, path: path);
     repo = IndopackRepository(db);
     rekening = PaymentMethodStore(local.box);
+    setelan = PengaturanLokal(local.box);
     ready = true;
   }
 

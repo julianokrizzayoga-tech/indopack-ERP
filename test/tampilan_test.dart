@@ -10,6 +10,7 @@ import 'package:gudangku/main.dart';
 import 'package:gudangku/ui/app.dart';
 import 'package:gudangku/ui/kit.dart';
 import 'package:gudangku/ui/routes.dart';
+import 'package:gudangku/ui/screens/buat_invoice.dart';
 import 'package:gudangku/ui/screens/dashboard.dart';
 import 'package:gudangku/ui/screens/invoices.dart';
 import 'package:gudangku/ui/screens/order_detail.dart';
@@ -78,5 +79,6 @@ void main() {
   testWidgets('dashboard admin', (t) async => render(t, 'dashboard_admin', const DashboardScreen(), h: 2300));
   testWidgets('invoices', (t) async => render(t, 'invoices', const InvoicesScreen(), h: 1400));
   testWidgets('order detail', (t) async => render(t, 'order_detail', const OrderDetailScreen('I-10'), h: 2400));
+  testWidgets('buat invoice', (t) async => render(t, 'buat_invoice', const BuatInvoiceScreen(dariInvoice: 'I-11'), h: 2600));
   testWidgets('lainnya', (t) async => render(t, 'lainnya', const LainnyaScreen(), h: 1060));
 }

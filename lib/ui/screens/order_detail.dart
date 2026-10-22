@@ -425,6 +425,7 @@ class _BarKhusus extends StatelessWidget {
       return StickyBar(children: [
         Row(children: [
           Expanded(
+            flex: 10,
             child: GkButton('Tolak', kind: BtnKind.outline, onTap: () async {
               final ok = await confirmDialog(context, title: 'Tolak pesanan?', message: 'Stok yang direservasi dilepas.', yes: 'Tolak', danger: true);
               if (ok && context.mounted) await gk.act(context, (r) => r.rejectInvoice(inv.id), done: 'Pesanan ditolak');
@@ -442,6 +443,7 @@ class _BarKhusus extends StatelessWidget {
     return StickyBar(children: [
       Row(children: [
         Expanded(
+          flex: 10,
           child: GkButton('Hapus draft', kind: BtnKind.outline, onTap: () async {
             final ok = await confirmDialog(context, title: 'Hapus draft?', message: 'Draft ini dihapus dari semua HP.', yes: 'Hapus', danger: true);
             if (ok && context.mounted) {
