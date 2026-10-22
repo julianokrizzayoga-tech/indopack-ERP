@@ -72,6 +72,7 @@ class LocalDb {
     'specialPrices': _map(db.specialPrices, (e) => e.toJson(), customerSpecialPriceEntityFromJson, (e) => e.id),
     'taskInvoiceRefs': _list(db.taskInvoiceRefs, (e) => e.toJson(), productionTaskInvoiceCrossRefFromJson),
     'masterLookups': _list(db.masterLookups, (e) => e.toJson(), masterLookupEntityFromJson),
+    // Tiga tabel ini hanya di HP, sama dengan app Kotlin (tidak ada koleksi Firestore-nya).
     'initialBalances': _map(db.initialBalances, (e) => e.toJson(), initialBalanceEntityFromJson, (e) => e.id.toString()),
     'expenses': _map(db.expenses, (e) => e.toJson(), expenseEntityFromJson, (e) => e.id),
     'cashflowCategories': _map(db.cashflowCategories, (e) => e.toJson(), cashflowCategoryEntityFromJson, (e) => e.id),
@@ -232,15 +233,6 @@ class LocalDb {
           case 'companyProfile':
             final v = s.companyProfile;
             if (v != null) FirestoreSyncManager.syncCompanyProfile(v);
-          case 'expenses':
-            final v = db.expenses[k];
-            if (v != null) FirestoreSyncManager.syncExpense(v);
-          case 'initialBalances':
-            final v = db.initialBalances[k];
-            if (v != null) FirestoreSyncManager.syncInitialBalance(v);
-          case 'cashflowCategories':
-            final v = db.cashflowCategories[k];
-            if (v != null) FirestoreSyncManager.syncCashflowCategory(v);
         }
       }
     }
@@ -274,10 +266,6 @@ class LocalDb {
             FirestoreSyncManager.deleteHppCustomerFromCloud(k);
           case 'productBoms':
             FirestoreSyncManager.deleteHppStandarFromCloud(k);
-          case 'expenses':
-            FirestoreSyncManager.deleteDocFromCloud('expenses', k);
-          case 'cashflowCategories':
-            FirestoreSyncManager.deleteDocFromCloud('cashflow_categories', k);
           // Pembayaran, kas, surat jalan dan jurnal tidak pernah dihapus dari cloud (koreksi lewat transaksi balik).
         }
       }

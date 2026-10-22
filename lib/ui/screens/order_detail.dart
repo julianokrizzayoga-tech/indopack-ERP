@@ -492,7 +492,7 @@ class _Menu extends StatelessWidget {
         if (v == 'batal') batalDialog(context, x.d);
         if (v == 'wa') kirimWaSheet(context, x.d);
         if (v == 'deadline') _ubahDeadline(context, inv);
-        if (v == 'retur') _returSheet(context, x);
+        if (v == 'retur') returSheet(context, x.d);
         if (v == 'hapus_selesai') {
           final ok = await confirmDialog(
             context,
@@ -521,73 +521,27 @@ class _Menu extends StatelessWidget {
     );
   }
 
+  /// Tanggal awal pemilih tidak boleh sebelum firstDate (30 hari lalu), kalau tidak showDatePicker gagal.
+  static DateTime _awal(DateTime? d, DateTime now) {
+    final min = now.subtract(const Duration(days: 30));
+    return d == null || d.isBefore(min) ? now : d;
+  }
+
   static Future<void> _ubahDeadline(BuildContext context, InvoiceEntity inv) async {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: inv.dueDate != null ? DateTime.fromMillisecondsSinceEpoch(inv.dueDate!) : now,
+      initialDate: _awal(parseTgl(normalTanggal(inv.deadlineTanggal ?? '')), now),
       firstDate: now.subtract(const Duration(days: 30)),
       lastDate: now.add(const Duration(days: 365)),
     );
     if (picked != null && context.mounted) {
-      final dateStr = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+      // Format sama dengan Buat invoice & app Kotlin: dd/MM/yyyy.
+      final dateStr = '${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}';
       await gk.act(context, (r) => r.updateInvoiceDeadline(inv.id, dateStr), done: 'Deadline diperbarui');
     }
   }
 
-  static Future<void> _returSheet(BuildContext context, _Detail x) async {
-    if (x.d.items.isEmpty) {
-      toast(context, 'Tidak ada item dalam pesanan ini.');
-      return;
-    }
-    var item = x.d.items.first;
-    final qtyCtrl = TextEditingController(text: '${item.qty}');
-    final alasanCtrl = TextEditingController(text: 'Barang cacat/rusak');
-    await showGkSheet<void>(
-      context,
-      title: 'Retur barang customer',
-      trailing: DocNumber(x.d.invoice.nomorInvoice),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DropdownButtonFormField<InvoiceItemEntity>(
-              initialValue: item,
-              decoration: const InputDecoration(labelText: 'Pilih item'),
-              items: [
-                for (final it in x.d.items)
-                  DropdownMenuItem(value: it, child: Text('${it.namaBarang} (${it.qty} pcs)')),
-              ],
-              onChanged: (v) {
-                if (v != null) set(() => item = v);
-              },
-            ),
-            gap10,
-            GkField(label: 'Jumlah retur (PCS)', controller: qtyCtrl, keyboard: TextInputType.number, white: true),
-            gap10,
-            GkField(label: 'Alasan retur', controller: alasanCtrl, white: true),
-            const SizedBox(height: 16),
-            GkButton('Simpan retur', wide: true, onTap: () async {
-              final q = int.tryParse(qtyCtrl.text.trim()) ?? 0;
-              if (q <= 0) return toast(ctx, 'Isi jumlah retur yang valid.');
-              await gk.act(
-                context,
-                (r) => r.recordReturBarang(
-                  kodeBarang: item.kodeBarang,
-                  qty: q,
-                  isCustomerRetur: true,
-                  alasan: alasanCtrl.text.trim(),
-                  referensiDoc: x.d.invoice.nomorInvoice,
-                ),
-                done: 'Retur barang berhasil dicatat',
-              );
-              if (ctx.mounted) Navigator.pop(ctx);
-            }),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 void _opsiPdf(BuildContext context, InvoiceWithDetails d, IndopackRepository r) {

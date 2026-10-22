@@ -313,14 +313,6 @@ Future<void> catatKasSheet(BuildContext context) {
           final kategori = kat == 'Lainnya' && katLain.text.trim().isNotEmpty ? katLain.text.trim() : kat;
           final now = DateTime.now().millisecondsSinceEpoch;
           final ok = await gk.act(context, (r) async {
-            if (!masuk) {
-              await r.recordExpense(
-                tanggal: tanggal,
-                kategori: kategori,
-                jumlah: n.toDouble(),
-                keterangan: ket.text.trim().isEmpty ? kategori : ket.text.trim(),
-              );
-            }
             await r.recordManualCashflow(CashflowTransactionEntity(
               id: 'CSH-$now',
               tanggal: tanggal,

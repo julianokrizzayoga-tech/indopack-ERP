@@ -852,42 +852,6 @@ class FirestoreSyncManager {
     } catch (_) {}
   }
 
-  static Future<void> syncExpense(ExpenseEntity expense) async {
-    if (isApplyingRemoteChanges) return;
-    final fs = _tryFirestore();
-    if (fs == null) return;
-    try {
-      await fs
-          .collection('expenses')
-          .doc(expense.id)
-          .set(expense.toJson(), SetOptions(merge: true));
-    } catch (_) {}
-  }
-
-  static Future<void> syncInitialBalance(InitialBalanceEntity balance) async {
-    if (isApplyingRemoteChanges) return;
-    final fs = _tryFirestore();
-    if (fs == null) return;
-    try {
-      await fs
-          .collection('initial_balance')
-          .doc(balance.id.toString())
-          .set(balance.toJson(), SetOptions(merge: true));
-    } catch (_) {}
-  }
-
-  static Future<void> syncCashflowCategory(CashflowCategoryEntity cat) async {
-    if (isApplyingRemoteChanges) return;
-    final fs = _tryFirestore();
-    if (fs == null) return;
-    try {
-      await fs
-          .collection('cashflow_categories')
-          .doc(cat.id)
-          .set(cat.toJson(), SetOptions(merge: true));
-    } catch (_) {}
-  }
-
   static Future<void> syncPurchaseOrder(
     PurchaseOrderEntity po,
     List<PurchaseOrderItemEntity> items,
