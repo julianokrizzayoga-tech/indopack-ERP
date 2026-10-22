@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/firebase_options.dart';
 import 'ui/app.dart';
 import 'ui/kit.dart';
+import 'ui/nav.dart';
 import 'ui/routes.dart';
 import 'ui/shell.dart';
 
@@ -41,6 +42,7 @@ class GudangKuApp extends StatelessWidget {
         locale: const Locale('id'),
         supportedLocales: const [Locale('id'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        navigatorKey: kunciNavigasi,
         home: const Gate(),
         builder: (context, child) => ListenableBuilder(
           listenable: gk,

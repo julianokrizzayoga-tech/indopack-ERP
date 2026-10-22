@@ -56,9 +56,6 @@ class _NotifTemaScreenState extends State<NotifTemaScreen> {
       back: true,
       children: [
         const SectionHeader('Kirim notifikasi untuk'),
-        // shortcut: notifikasi HP (local notification + jadwal latar) belum dibuat; pilihan ini baru disimpan.
-        const GkBanner(icon: Icons.info_outline_rounded, soft: Soft.amber, text: 'Notifikasi ke HP belum aktif di versi Flutter. Untuk sekarang lihat menu Notifikasi di dalam app.'),
-        gap10,
         GkCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: Column(

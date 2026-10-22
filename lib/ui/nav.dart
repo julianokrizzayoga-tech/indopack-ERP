@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 
 import 'widgets.dart';
 
+/// Navigator utama (dipakai ketukan notifikasi HP yang datang tanpa BuildContext).
+final kunciNavigasi = GlobalKey<NavigatorState>();
+
 /// Diisi oleh shell: pindah tab bawah (0 Dashboard, 1 Invoices, 2 Produksi, 3 Lainnya).
 void Function(int tab)? pindahTab;
 

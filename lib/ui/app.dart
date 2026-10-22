@@ -19,6 +19,7 @@ import '../core/pengaturan_lokal.dart';
 import '../core/unified_storage_manager.dart';
 import 'format.dart';
 import 'kit.dart';
+import 'notif_hp.dart';
 
 /// Satu objek untuk seluruh app; layar mendengarkan lewat `ListenableBuilder(listenable: gk, ...)`.
 final gk = Gk._();
@@ -84,9 +85,10 @@ class Gk extends ChangeNotifier {
       lastSync = DateTime.now();
       notifyListeners();
       _jadwalJurnal();
-      alerts.scanAlerts(isOwner: isOwner);
+      _cekNotif();
     };
     IndopackRepository.kodePerangkat = await _kodePerangkat();
+    await NotifHp.init();
     try {
       _auth = FirebaseAuth.instance.authStateChanges().listen(_onAuth);
     } catch (_) {
@@ -120,12 +122,29 @@ class Gk extends ChangeNotifier {
       _jadwalJurnal();
       _unggahTertunda();
       _jadwalBackupOtomatis();
-      alerts.scanAlerts(isOwner: isOwner);
+      _cekNotif();
     } else {
       await FirestoreSyncManager.stopRealtimeSync();
       await _meta?.cancel();
     }
     notifyListeners();
+  }
+
+  Timer? _notifTimer;
+
+  /// Cek peringatan setelah data berubah (dikumpulkan 5 detik), kirim ke HP, susun ulang pengingat terjadwal.
+  void _cekNotif() {
+    if (!loggedIn) return;
+    _notifTimer?.cancel();
+    _notifTimer = Timer(const Duration(seconds: 5), () async {
+      try {
+        await alerts.scanAlerts(isOwner: isOwner);
+        await NotifHp.kirim(alerts.alerts, local.box);
+        await NotifHp.jadwalkan(repo, local.box);
+      } catch (e) {
+        debugPrint('Cek notifikasi gagal: $e');
+      }
+    });
   }
 
   Timer? _jurnalTimer;

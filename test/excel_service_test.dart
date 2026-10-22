@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:archive/archive.dart';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -79,6 +80,8 @@ void main() {
       );
 
       expect(bytes.isNotEmpty, isTrue);
+      Directory("build").createSync(recursive: true);
+      File("build/cek_akuntan.xlsx").writeAsBytesSync(bytes);
       expect(bytes[0], equals(0x50));
       expect(bytes[1], equals(0x4B));
       // Setiap sheet yang dicentang harus benar-benar ada (dulu "Buku besar" diam-diam tidak dibuat).

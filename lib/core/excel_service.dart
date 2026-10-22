@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
-import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xls;
+import 'xlsx.dart' as xls;
 import 'package:xml/xml.dart';
 
 import 'akuntansi.dart' show Akun;
