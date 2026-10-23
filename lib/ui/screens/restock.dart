@@ -10,6 +10,7 @@ import '../../core/helpers.dart' show Formatters;
 import '../../core/indopack_repository.dart';
 import '../../core/payment_methods.dart';
 import '../../core/pembelian.dart';
+import '../../core/pdf_service.dart';
 import '../app.dart';
 import '../bukti.dart';
 import '../format.dart';
@@ -512,7 +513,29 @@ class PODetailScreen extends StatelessWidget {
             subtitle: 'Dibuat ${tglDari(normalTanggal(po.tanggalPesan))}',
             back: true,
             actions: [
-              if (po.status != 'Batal') GkIconButton(icon: Icons.chat_outlined, label: 'Kirim via WA', onTap: () => kirimPoWa(context, po)),
+              if (po.status != 'Batal') ...[
+                GkIconButton(
+                  icon: Icons.print_outlined,
+                  label: 'Cetak PO',
+                  onTap: () => PdfService.printPurchaseOrderPdf(
+                    po: po,
+                    items: items,
+                    supplier: s,
+                    profile: gk.repo.getCompanyProfile(),
+                  ),
+                ),
+                GkIconButton(
+                  icon: Icons.share_outlined,
+                  label: 'Bagikan PO',
+                  onTap: () => PdfService.sharePurchaseOrderPdf(
+                    po: po,
+                    items: items,
+                    supplier: s,
+                    profile: gk.repo.getCompanyProfile(),
+                  ),
+                ),
+                GkIconButton(icon: Icons.chat_outlined, label: 'Kirim via WA', onTap: () => kirimPoWa(context, po)),
+              ],
               if (po.status == 'Dipesan' || po.status == 'Dikirim Supplier')
                 PopupMenuButton<String>(
                   tooltip: 'Menu lainnya',
@@ -613,6 +636,40 @@ class PODetailScreen extends StatelessWidget {
               gap14,
               if (po.status != 'Batal')
                 GkCard(padding: const EdgeInsets.fromLTRB(8, 16, 8, 14), child: StageTrack(labels: const ['Dibuat', 'Dikirim', 'Diterima', 'Faktur'], done: t)),
+              if (po.status != 'Batal') ...[
+                gap14,
+                GkCard(
+                  leaf: true,
+                  child: Row(
+                    children: [
+                      const IconBox(Icons.picture_as_pdf_rounded, soft: Soft.red, size: 36, tint: true),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Surat Pesanan (PO)', style: TextStyle(fontWeight: FontWeight.w700)),
+                            Text('Cetak atau bagikan dokumen resmi ke supplier', style: TextStyle(fontSize: 12, color: GK.muted)),
+                          ],
+                        ),
+                      ),
+                      GkButton('Cetak', kind: BtnKind.outline, small: true, icon: Icons.print_outlined, onTap: () => PdfService.printPurchaseOrderPdf(
+                        po: po,
+                        items: items,
+                        supplier: s,
+                        profile: gk.repo.getCompanyProfile(),
+                      )),
+                      const SizedBox(width: 6),
+                      GkButton('Bagikan', kind: BtnKind.tonal, small: true, icon: Icons.share_outlined, onTap: () => PdfService.sharePurchaseOrderPdf(
+                        po: po,
+                        items: items,
+                        supplier: s,
+                        profile: gk.repo.getCompanyProfile(),
+                      )),
+                    ],
+                  ),
+                ),
+              ],
               const SectionHeader('Barang'),
               GkCard(
                 leaf: true,

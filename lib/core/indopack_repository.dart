@@ -1286,6 +1286,52 @@ class IndopackRepository {
     return RestockResult(totalProcessed: rows.length, updatedCount: updated, createdCount: created, errorList: errors);
   }
 
+  /// Impor Master Barang dari Excel
+  /// Menyimpan produk baru atau memperbarui produk yang sudah ada, serta mencatat batch FIFO jika stok awal > 0.
+  Future<({int created, int updated})> importMasterBarang(
+    List<ProductEntity> products, {
+    bool recordStockMovements = true,
+  }) async {
+    var created = 0;
+    var updated = 0;
+    final nowStr = Formatters.getCurrentDateTimeStr();
+
+    for (final p in products) {
+      final existing = db.store.products[p.kodeBarang];
+      if (existing != null) {
+        db.store.products[p.kodeBarang] = p;
+        updated++;
+      } else {
+        db.store.products[p.kodeBarang] = p;
+        created++;
+      }
+
+      if (recordStockMovements && p.stockQty > 0) {
+        final diff = p.stockQty - (existing?.stockQty ?? 0);
+        if (diff > 0) {
+          db.stockMovements.add(StockMovementEntity(
+            id: db.nextMovementId(),
+            tanggal: nowStr,
+            kodeBarang: p.kodeBarang,
+            tipe: 'MASUK',
+            qty: diff,
+            referensi: 'Impor Master Barang',
+            saldoSetelah: p.stockQty,
+            catatan: existing != null ? 'Penyesuaian stok via impor master barang' : 'Stok awal master barang via impor Excel',
+            hargaSatuan: p.hargaBeli,
+          ));
+          await recordIncomingStockBatch(
+            kodeBarang: p.kodeBarang,
+            qty: diff,
+            hppSatuan: p.hargaBeli,
+            noPoOrRef: 'Impor Master Barang',
+          );
+        }
+      }
+    }
+    return (created: created, updated: updated);
+  }
+
   Future<void> recordIncomingStockBatch({
     required String kodeBarang,
     required int qty,

@@ -510,11 +510,22 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
                   if (menunggu) 'Menunggu Faktur',
                   if (po != null) po.nomorPO else if (h.keterangan.isNotEmpty) h.keterangan,
                 ].join(' · '),
-                onTap: po == null ? null : () => bukaRute(context, 'po:${po.id}'),
-                trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(rp(h.nominal), style: tB),
-                  GkButton('Bayar', kind: BtnKind.tonal, small: true, onTap: () => bayarHutangSheet(context, h)),
-                ]),
+                onTap: () => _detailHutangSheet(context, h),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.print_outlined, size: 20, color: GK.muted),
+                      tooltip: 'Cetak / Bagikan Faktur Hutang',
+                      onPressed: () => _cetakFakturHutangSheet(context, h),
+                    ),
+                    const SizedBox(width: 4),
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Text(rp(h.nominal), style: tB),
+                      GkButton('Bayar', kind: BtnKind.tonal, small: true, onTap: () => bayarHutangSheet(context, h)),
+                    ]),
+                  ],
+                ),
               );
             }),
         ]),
@@ -581,6 +592,155 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
         gap10,
       ],
     ];
+  }
+
+  void _cetakFakturHutangSheet(BuildContext context, HutangPiutangEntity h) {
+    final sup = gk.db.store.suppliers.values.where((s) => s.nama == h.pihak || s.id == h.pihak).firstOrNull;
+    final po = h.poId != null ? gk.db.store.purchaseOrders[h.poId] : null;
+    final deskripsi = h.keterangan.isNotEmpty
+        ? h.keterangan
+        : po != null
+            ? 'Kewajiban Pembelian PO ${po.nomorPO}'
+            : 'Hutang Usaha / Kewajiban ke ${h.pihak}';
+
+    final hp = HpInvoiceData(
+      nomorInvoice: h.id,
+      tipe: 'HUTANG',
+      pihak: h.pihak,
+      pihakKontak: sup?.kontak ?? '',
+      pihakAlamat: sup?.alamat ?? '',
+      tanggal: h.tanggal.isNotEmpty ? h.tanggal : Formatters.getCurrentDateStr(),
+      jatuhTempo: (h.jatuhTempo ?? '').isNotEmpty ? h.jatuhTempo : null,
+      items: [
+        HpInvoiceItem(
+          deskripsi: deskripsi,
+          qty: 1.0,
+          hargaSatuan: h.nominal,
+          isLumpSum: true,
+          totalNominal: h.nominal,
+        ),
+      ],
+      catatan: 'Faktur Pengakuan Hutang / Kewajiban ke Supplier',
+      status: h.status,
+    );
+
+    showGkSheet<void>(
+      context,
+      title: 'Faktur Hutang (PDF)',
+      trailing: Text(rp(h.nominal), style: tSmall),
+      builder: (ctx) => GkList(children: [
+        GkTile(
+          leading: const IconBox(Icons.print_rounded, soft: Soft.amber),
+          title: 'Cetak / Preview Faktur Hutang',
+          sub: 'Dokumen pengakuan hutang resmi format A4',
+          onTap: () {
+            Navigator.pop(ctx);
+            PdfService.printHpInvoicePdf(
+              data: hp,
+              profile: gk.repo.getCompanyProfile(),
+              rekeningUtama: gk.rekening.utama,
+            );
+          },
+        ),
+        GkTile(
+          leading: const IconBox(Icons.share_rounded, soft: Soft.sky),
+          title: 'Bagikan PDF Faktur Hutang',
+          sub: 'Kirim via WhatsApp atau simpan dokumen PDF',
+          onTap: () {
+            Navigator.pop(ctx);
+            PdfService.shareHpInvoicePdf(
+              data: hp,
+              profile: gk.repo.getCompanyProfile(),
+              rekeningUtama: gk.rekening.utama,
+            );
+          },
+        ),
+      ]),
+    );
+  }
+
+  void _detailHutangSheet(BuildContext context, HutangPiutangEntity h) {
+    final sup = gk.db.store.suppliers.values.where((s) => s.nama == h.pihak || s.id == h.pihak).firstOrNull;
+    final po = h.poId != null ? gk.db.store.purchaseOrders[h.poId] : null;
+
+    showGkSheet<void>(
+      context,
+      title: 'Detail Hutang Usaha',
+      trailing: Text(h.id, style: tSmall),
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GkCard(
+            leaf: true,
+            tone: Tone.amber,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(h.pihak, style: const TextStyle(color: GK.amberSoft, fontWeight: FontWeight.w600)),
+                Text(rp(h.nominal), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+                if (h.jatuhTempo != null && h.jatuhTempo!.isNotEmpty)
+                  Text('Jatuh tempo: ${Formatters.formatDateIndo(h.jatuhTempo!)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ],
+            ),
+          ),
+          gap14,
+          GkCard(
+            child: Column(
+              children: [
+                KV('Pihak / Supplier', h.pihak),
+                if ((sup?.kontak ?? '').isNotEmpty) KV('Kontak / Telp', sup!.kontak!),
+                if (h.keterangan.isNotEmpty) KV('Keterangan', h.keterangan),
+                KV('Tanggal Lahir', h.tanggal.isNotEmpty ? Formatters.formatDateIndo(h.tanggal) : '-'),
+                if (h.jatuhTempo != null && h.jatuhTempo!.isNotEmpty) KV('Jatuh Tempo', Formatters.formatDateIndo(h.jatuhTempo!)),
+                KV('Status Faktur', h.statusFaktur ?? '-'),
+                KV('Status Pelunasan', h.status),
+                if (po != null) KV('Referensi PO', po.nomorPO),
+              ],
+            ),
+          ),
+          gap14,
+          Row(
+            children: [
+              Expanded(
+                child: GkButton(
+                  'Cetak Faktur (PDF)',
+                  kind: BtnKind.outline,
+                  icon: Icons.print_outlined,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _cetakFakturHutangSheet(context, h);
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GkButton(
+                  'Bayar Hutang',
+                  icon: Icons.payments_outlined,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    bayarHutangSheet(context, h);
+                  },
+                ),
+              ),
+            ],
+          ),
+          if (po != null) ...[
+            const SizedBox(height: 8),
+            GkButton(
+              'Buka PO ${po.nomorPO}',
+              kind: BtnKind.tonal,
+              wide: true,
+              icon: Icons.receipt_long_rounded,
+              onTap: () {
+                Navigator.pop(ctx);
+                bukaRute(context, 'po:${po.id}');
+              },
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

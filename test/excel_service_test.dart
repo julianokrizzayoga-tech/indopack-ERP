@@ -136,4 +136,158 @@ No,Customer,Lokasi,Telepon
     expect(baris[1].masuk, isFalse);
     expect(baris[1].tanggal, '2026-10-22');
   });
+
+  group('Master Barang Excel Template & Import Tests', () {
+    test('generateTemplateMasterBarang creates valid xlsx with sample rows', () async {
+      final bytes = await ExcelService.generateTemplateMasterBarang();
+      expect(bytes.isNotEmpty, isTrue);
+      expect(bytes[0], equals(0x50));
+      expect(bytes[1], equals(0x4B));
+
+      final rows = xls.bacaBarisXlsx(bytes);
+      expect(rows.length, greaterThanOrEqualTo(3));
+      expect(rows[0][0], contains('Kode Barang'));
+      expect(rows[0][1], contains('Nama Barang'));
+      expect(rows[0][9], contains('Harga Beli'));
+      expect(rows[0][10], contains('Harga Jual'));
+
+      // Check sample rows
+      expect(rows[1][0], equals('CUP-16-OVAL-7G'));
+      expect(rows[2][0], equals('LID-DOME-95MM'));
+    });
+
+    test('parseImportMasterBarangExcel correctly parses rows and categorizes new vs updated', () async {
+      final wb = xls.Workbook();
+      final sh = wb.worksheets[0];
+      final headers = [
+        'Kode Barang (*)',
+        'Nama Barang (*)',
+        'Kategori (BODY/TUTUP)',
+        'Merk',
+        'Material',
+        'Bottom Type',
+        'Model',
+        'Ukuran',
+        'Warna',
+        'Harga Beli (Rp)',
+        'Harga Jual (Rp)',
+        'Stok Awal (Pcs)',
+        'Reorder Point (Pcs)',
+      ];
+      for (var c = 0; c < headers.length; c++) {
+        sh.getRangeByIndex(1, c + 1).setText(headers[c]);
+      }
+
+      // Existing product
+      final row1 = [
+        'CUP-EXISTING-01',
+        'Cup Existing',
+        'BODY',
+        'Indopack',
+        'PP',
+        'Flat',
+        'Standard',
+        '14oz',
+        'BENING',
+      ];
+      for (var c = 0; c < row1.length; c++) {
+        sh.getRangeByIndex(2, c + 1).setText(row1[c]);
+      }
+      sh.getRangeByIndex(2, 10).setNumber(400);
+      sh.getRangeByIndex(2, 11).setNumber(800);
+      sh.getRangeByIndex(2, 12).setNumber(2500);
+      sh.getRangeByIndex(2, 13).setNumber(500);
+
+      // Brand new product
+      final row2 = [
+        'LID-NEW-90MM',
+        'Lid Dome 90mm',
+        'TUTUP',
+        'Indopack',
+        'PET',
+        'Dome',
+        'Standard',
+        '90mm',
+        'BENING',
+      ];
+      for (var c = 0; c < row2.length; c++) {
+        sh.getRangeByIndex(3, c + 1).setText(row2[c]);
+      }
+      sh.getRangeByIndex(3, 10).setNumber(250);
+      sh.getRangeByIndex(3, 11).setNumber(450);
+      sh.getRangeByIndex(3, 12).setNumber(1000);
+      sh.getRangeByIndex(3, 13).setNumber(200);
+
+      final bytes = wb.saveAsStream();
+      final existingProducts = [
+        const ProductEntity(
+          kodeBarang: 'CUP-EXISTING-01',
+          namaBarang: 'Cup Existing Old',
+          kategori: 'BODY',
+          harga: 750,
+          hargaJual: 750,
+          hargaBeli: 350,
+          stockQty: 500,
+        ),
+      ];
+
+      final res = ExcelService.parseImportMasterBarangExcel(bytes, existingProducts);
+      expect(res.errors, isEmpty);
+      expect(res.totalProcessed, equals(2));
+      expect(res.updatedProducts.length, equals(1));
+      expect(res.newProducts.length, equals(1));
+
+      final updated = res.updatedProducts.first;
+      expect(updated.kodeBarang, equals('CUP-EXISTING-01'));
+      expect(updated.namaBarang, equals('Cup Existing'));
+      expect(updated.hargaJual, equals(800));
+      expect(updated.stockQty, equals(2500));
+
+      final baru = res.newProducts.first;
+      expect(baru.kodeBarang, equals('LID-NEW-90MM'));
+      expect(baru.namaBarang, equals('Lid Dome 90mm'));
+      expect(baru.kategori, equals('TUTUP'));
+      expect(baru.hargaBeli, equals(250));
+      expect(baru.hargaJual, equals(450));
+      expect(baru.stockQty, equals(1000));
+    });
+
+    test('importMasterBarang saves products, stock movements, and FIFO batches', () async {
+      final db = AppDatabase();
+      final repo = IndopackRepository(db);
+
+      final productsToImport = [
+        const ProductEntity(
+          kodeBarang: 'ITEM-TEST-01',
+          namaBarang: 'Item Test 01',
+          kategori: 'BODY',
+          harga: 1000,
+          hargaJual: 1000,
+          hargaBeli: 600,
+          stockQty: 3000,
+        ),
+      ];
+
+      final res = await repo.importMasterBarang(productsToImport);
+      expect(res.created, equals(1));
+      expect(res.updated, equals(0));
+
+      // Product in db
+      final saved = repo.getProductByKode('ITEM-TEST-01');
+      expect(saved, isNotNull);
+      expect(saved!.stockQty, equals(3000));
+
+      // Stock batch FIFO created
+      final batches = db.stockBatches.where((b) => b.kodeBarang == 'ITEM-TEST-01').toList();
+      expect(batches.length, equals(1));
+      expect(batches.first.qtyMasuk, equals(3000));
+      expect(batches.first.hargaBeliPabrik, equals(600));
+
+      // Stock movement created
+      final movements = db.stockMovements.where((m) => m.kodeBarang == 'ITEM-TEST-01').toList();
+      expect(movements.length, equals(1));
+      expect(movements.first.tipe, equals('MASUK'));
+      expect(movements.first.qty, equals(3000));
+    });
+  });
 }

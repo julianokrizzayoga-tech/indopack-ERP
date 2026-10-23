@@ -650,8 +650,9 @@ class PdfService {
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
-                      pw.Text('INVOICE TAGIHAN LAIN',
-                          style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                      pw.Text(
+                          data.tipe == 'HUTANG' ? 'FAKTUR PENGAKUAN HUTANG' : 'INVOICE TAGIHAN LAIN',
+                          style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
                       pw.SizedBox(height: 4),
                       pw.Text('Tanggal : ${Formatters.formatDateIndo(data.tanggal)}',
                           style: const pw.TextStyle(fontSize: 8)),
@@ -670,7 +671,8 @@ class PdfService {
               // Pihak
               pw.Row(
                 children: [
-                  pw.Text('Kepada : ', style: const pw.TextStyle(fontSize: 9)),
+                  pw.Text(data.tipe == 'HUTANG' ? 'Supplier / Kreditur : ' : 'Kepada : ',
+                      style: const pw.TextStyle(fontSize: 9)),
                   pw.Text(data.pihak, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
                 ],
               ),
@@ -880,6 +882,247 @@ class PdfService {
       data: data,
       profile: profile,
       rekeningUtama: rekeningUtama,
+    );
+    await Printing.layoutPdf(onLayout: (_) => bytes);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. PURCHASE ORDER (PO) PDF GENERATOR
+  // ---------------------------------------------------------------------------
+  static Future<Uint8List> generatePurchaseOrderPdfBytes({
+    required PurchaseOrderEntity po,
+    required List<PurchaseOrderItemEntity> items,
+    SupplierEntity? supplier,
+    CompanyProfileEntity? profile,
+    Uint8List? logo,
+  }) async {
+    logo ??= await logoBawaan();
+    final pdf = pw.Document();
+
+    final supplierNama = supplier?.nama ?? po.supplierId;
+    final supplierKontak = supplier?.kontak ?? '-';
+    final supplierAlamat = (supplier?.alamat.isNotEmpty ?? false) ? supplier!.alamat : '-';
+    final supplierPic = supplier?.pic ?? '-';
+
+    pdf.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              // Header
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      if (logo != null && logo.isNotEmpty)
+                        pw.Image(pw.MemoryImage(logo), width: 180)
+                      else
+                        pw.Text(
+                          profile?.namaPerusahaan ?? 'PT INDOPACK LESTARI',
+                          style: pw.TextStyle(
+                            fontSize: 16,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColor.fromHex('#8B1A1A'),
+                          ),
+                        ),
+                      pw.SizedBox(height: 4),
+                      pw.Text('Jln Edelweis Blok KA No. 27 Bumi Indah Tahap 5',
+                          style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('Kelurahan Sukamantri, Pasarkemis, Kab. Tangerang 15560',
+                          style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('Telp/WA: 0812-8888-2831', style: const pw.TextStyle(fontSize: 8)),
+                    ],
+                  ),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Text('SURAT PESANAN PEMBELIAN',
+                          style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+                      pw.Text('PURCHASE ORDER',
+                          style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
+                      pw.SizedBox(height: 4),
+                      pw.Text('No. PO : ${po.nomorPO}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+                      pw.Text('Tanggal Pesan : ${Formatters.formatDateIndo(po.tanggalPesan)}',
+                          style: const pw.TextStyle(fontSize: 8)),
+                      if (po.estimasiTerima != null && po.estimasiTerima!.isNotEmpty)
+                        pw.Text('Estimasi Kirim : ${Formatters.formatDateIndo(po.estimasiTerima!)}',
+                            style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('Status : ${po.status.toUpperCase()}',
+                          style: const pw.TextStyle(fontSize: 8)),
+                    ],
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 8),
+              pw.Divider(thickness: 0.8),
+              pw.SizedBox(height: 6),
+
+              // Info Supplier
+              pw.Container(
+                padding: const pw.EdgeInsets.all(8),
+                decoration: pw.BoxDecoration(
+                  border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
+                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+                ),
+                child: pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Expanded(
+                      flex: 6,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Text('KEPADA SUPPLIER / PABRIK:',
+                              style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
+                          pw.SizedBox(height: 2),
+                          pw.Text(supplierNama, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                          pw.Text(supplierAlamat, style: const pw.TextStyle(fontSize: 8)),
+                        ],
+                      ),
+                    ),
+                    pw.Expanded(
+                      flex: 4,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Text('KONTAK / PIC:',
+                              style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
+                          pw.SizedBox(height: 2),
+                          pw.Text('PIC: $supplierPic', style: const pw.TextStyle(fontSize: 8)),
+                          pw.Text('Telp/WA: $supplierKontak', style: const pw.TextStyle(fontSize: 8)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 10),
+
+              // Tabel Item
+              pw.Table(
+                border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                children: [
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(color: yellowHeader),
+                    children: [
+                      _th('No.', width: 25, align: pw.TextAlign.center),
+                      _th('Kode Barang', width: 90),
+                      _th('Deskripsi / Nama Barang'),
+                      _th('Qty (Pcs)', width: 60, align: pw.TextAlign.right),
+                      _th('Harga Satuan', width: 75, align: pw.TextAlign.right),
+                      _th('Total (Rp)', width: 85, align: pw.TextAlign.right),
+                    ],
+                  ),
+                  ...items.asMap().entries.map((entry) {
+                    final idx = entry.key + 1;
+                    final it = entry.value;
+                    return pw.TableRow(
+                      children: [
+                        _td('$idx.', align: pw.TextAlign.center),
+                        _td(it.kodeBarang),
+                        _td(it.namaBarang),
+                        _td(Formatters.formatNumber(it.qty), align: pw.TextAlign.right),
+                        _td(Formatters.formatRupiah(it.hargaSatuan), align: pw.TextAlign.right),
+                        _td(Formatters.formatRupiah(it.subtotal), align: pw.TextAlign.right),
+                      ],
+                    );
+                  }),
+                ],
+              ),
+              pw.SizedBox(height: 8),
+
+              // Summary & Catatan
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Expanded(
+                    flex: 6,
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        if (po.catatan != null && po.catatan!.trim().isNotEmpty) ...[
+                          pw.Text('Catatan Pesanan:', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                          pw.Text(po.catatan!.trim(), style: const pw.TextStyle(fontSize: 8)),
+                          pw.SizedBox(height: 4),
+                        ],
+                        pw.Text('Instruksi Pengiriman & Penerimaan:',
+                            style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                        pw.Text(
+                          '1. Sertakan Surat Jalan resmi pabrik dengan mencantumkan Nomor PO ini.\n'
+                          '2. Fisik barang akan dihitung dan diinspeksi saat serah terima di gudang Indopack.\n'
+                          '3. Faktur / Invoice penagihan harap dilampirkan bersama surat jalan yang telah ditandatangani.',
+                          style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  pw.SizedBox(width: 16),
+                  pw.Expanded(
+                    flex: 4,
+                    child: pw.Column(
+                      children: [
+                        _kv('Subtotal :', Formatters.formatRupiah(items.fold(0.0, (a, b) => a + b.subtotal))),
+                        if (po.ongkir > 0)
+                          _kv('Ongkir Pabrik :', Formatters.formatRupiah(po.ongkir)),
+                        pw.Divider(thickness: 0.5),
+                        _kv('Total PO :', Formatters.formatRupiah(po.totalHarga), bold: true),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              pw.Spacer(),
+
+              // Tanda Tangan
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  _signatureBlock('Dipesan Oleh (Purchasing)', '( ${profile?.atasNama ?? "PT Indopack Lestari"} )'),
+                  _signatureBlock('Disetujui Oleh (Supplier)', '( $supplierNama )'),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    return pdf.save();
+  }
+
+  static Future<void> sharePurchaseOrderPdf({
+    required PurchaseOrderEntity po,
+    required List<PurchaseOrderItemEntity> items,
+    SupplierEntity? supplier,
+    CompanyProfileEntity? profile,
+  }) async {
+    final bytes = await generatePurchaseOrderPdfBytes(
+      po: po,
+      items: items,
+      supplier: supplier,
+      profile: profile,
+    );
+    final safeNomor = po.nomorPO.replaceAll('/', '_').replaceAll('\\', '_');
+    await Printing.sharePdf(bytes: bytes, filename: 'PO_$safeNomor.pdf');
+  }
+
+  static Future<void> printPurchaseOrderPdf({
+    required PurchaseOrderEntity po,
+    required List<PurchaseOrderItemEntity> items,
+    SupplierEntity? supplier,
+    CompanyProfileEntity? profile,
+  }) async {
+    final bytes = await generatePurchaseOrderPdfBytes(
+      po: po,
+      items: items,
+      supplier: supplier,
+      profile: profile,
     );
     await Printing.layoutPdf(onLayout: (_) => bytes);
   }

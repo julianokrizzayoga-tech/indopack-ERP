@@ -1,8 +1,11 @@
 // Stok (artboard E-Stok, E-ProdukDetail, E-ProdukForm, E-StokOpname, E-MasterList).
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
+import '../../core/excel_service.dart';
 import '../../core/helpers.dart' show Formatters, KATEGORI_BAHAN;
 import '../../core/indopack_repository.dart';
 import '../app.dart';
@@ -68,6 +71,7 @@ class _StokScreenState extends State<StokScreen> {
             subtitle: '${semua.length} SKU${gk.isOperator ? '' : ' · nilai modal ${rpRingkas(nilai)}'}',
             back: true,
             actions: [
+              GkIconButton(icon: Icons.table_chart_outlined, label: 'Excel & Stok', onTap: () => _menuExcel(context)),
               GkIconButton(icon: Icons.fact_check_outlined, label: 'Stok opname', onTap: () => bukaRute(context, 'opname')),
               if (!gk.isOperator) GkIconButton(icon: Icons.add_rounded, label: 'Barang baru', onTap: () => go(context, const ProdukFormScreen())),
             ],
@@ -129,6 +133,180 @@ class _StokScreenState extends State<StokScreen> {
     if (m.contains('PAPER')) return 'Paper';
     if (m.contains('PP')) return 'Cup PP';
     return p.material;
+  }
+
+  void _menuExcel(BuildContext context) {
+    showGkSheet<void>(
+      context,
+      title: 'Kelola Excel Master & Stok',
+      builder: (ctx) => GkList(children: [
+        GkTile(
+          leading: const IconBox(Icons.download_rounded, soft: Soft.sky),
+          title: 'Unduh Template Excel',
+          sub: 'Format resmi untuk input SKU dan stok awal massal',
+          onTap: () async {
+            Navigator.pop(ctx);
+            try {
+              final bytes = await ExcelService.generateTemplateMasterBarang();
+              final filename = 'Template_Master_Barang_Indopack.xlsx';
+              await SharePlus.instance.share(ShareParams(
+                files: [
+                  XFile.fromData(
+                    bytes,
+                    name: filename,
+                    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                  ),
+                ],
+                fileNameOverrides: [filename],
+              ));
+              if (context.mounted) toast(context, 'Template Excel siap diunduh/dibagikan.');
+            } catch (e) {
+              if (context.mounted) toast(context, 'Gagal membuat template: $e');
+            }
+          },
+        ),
+        GkTile(
+          leading: const IconBox(Icons.upload_file_rounded, soft: Soft.ok),
+          title: 'Impor Master & Stok (.xlsx)',
+          sub: 'Tambah produk baru atau perbarui stok dari file Excel',
+          onTap: () async {
+            Navigator.pop(ctx);
+            try {
+              final f = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx']);
+              if (f.isEmpty || !context.mounted) return;
+              final bytes = await f.first.xFile.readAsBytes();
+              final hasil = ExcelService.parseImportMasterBarangExcel(bytes, gk.repo.getAllProducts());
+              if (hasil.errors.isNotEmpty && hasil.totalProcessed == 0) {
+                if (context.mounted) {
+                  showDialog<void>(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      title: const Text('Gagal Membaca Excel'),
+                      content: Text(hasil.errors.join('\n')),
+                      actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Tutup'))],
+                    ),
+                  );
+                }
+                return;
+              }
+              if (hasil.totalProcessed == 0) {
+                if (context.mounted) toast(context, 'Tidak ada baris data barang yang valid ditemukan.');
+                return;
+              }
+              if (context.mounted) {
+                _konfirmasiImporSheet(context, hasil);
+              }
+            } catch (e) {
+              if (context.mounted) toast(context, 'Gagal membaca berkas Excel: $e');
+            }
+          },
+        ),
+        GkTile(
+          leading: const IconBox(Icons.ios_share_rounded, soft: Soft.amber),
+          title: 'Ekspor Katalog Barang (.xlsx)',
+          sub: 'Unduh seluruh master data barang dan posisi stok saat ini',
+          onTap: () async {
+            Navigator.pop(ctx);
+            try {
+              final bytes = await ExcelService.exportMasterKatalogBarang(gk.repo.getAllProducts());
+              final filename = 'Katalog_Master_Barang_${Formatters.getCurrentDateStr()}.xlsx';
+              await SharePlus.instance.share(ShareParams(
+                files: [
+                  XFile.fromData(
+                    bytes,
+                    name: filename,
+                    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                  ),
+                ],
+                fileNameOverrides: [filename],
+              ));
+              if (context.mounted) toast(context, 'Katalog barang berhasil diekspor.');
+            } catch (e) {
+              if (context.mounted) toast(context, 'Gagal ekspor katalog: $e');
+            }
+          },
+        ),
+      ]),
+    );
+  }
+
+  void _konfirmasiImporSheet(BuildContext context, ParsedImportMasterBarang hasil) {
+    showGkSheet<void>(
+      context,
+      title: 'Konfirmasi Impor Barang',
+      trailing: Text('${hasil.totalProcessed} barang', style: tSmall),
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GkCard(
+            child: Row(
+              children: [
+                const IconBox(Icons.inventory_2_rounded, soft: Soft.ok, size: 36, tint: true),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${hasil.newProducts.length} SKU Baru · ${hasil.updatedProducts.length} SKU Diperbarui',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Stok awal dan HPP otomatis dicatat ke batch FIFO & mutasi stok.',
+                        style: TextStyle(fontSize: 12, color: GK.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (hasil.errors.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Note('Catatan: ${hasil.errors.join("; ")}'),
+          ],
+          const SizedBox(height: 12),
+          const SectionHeader('Contoh Data yang Diimpor'),
+          GkList(
+            children: [
+              for (final p in [...hasil.newProducts, ...hasil.updatedProducts].take(5))
+                GkTile(
+                  title: p.namaBarang,
+                  sub: '${p.kodeBarang} · ${p.kategori} · Stok: ${angka(p.stockQty)} pcs',
+                  trailing: Text(rp(p.hargaJual), style: tB),
+                ),
+              if (hasil.totalProcessed > 5)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Center(
+                    child: Text(
+                      '+ ${hasil.totalProcessed - 5} barang lainnya',
+                      style: const TextStyle(fontSize: 12, color: GK.muted),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          GkButton(
+            'Impor ${hasil.totalProcessed} Barang Sekarang',
+            wide: true,
+            onTap: () async {
+              Navigator.pop(ctx);
+              final ok = await gk.act(context, (r) async {
+                await r.importMasterBarang([...hasil.newProducts, ...hasil.updatedProducts]);
+                return true;
+              }, done: 'Berhasil mengimpor ${hasil.totalProcessed} barang!');
+              if (ok == true && context.mounted) {
+                toast(context, 'Data master barang dan stok berhasil diperbarui.');
+                setState(() {});
+              }
+            },
+          ),
+        ],
+      ),
+    );
   }
 }
 

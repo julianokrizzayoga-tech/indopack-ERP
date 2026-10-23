@@ -39,6 +39,20 @@ class ExcelStyleHelper {
   }
 }
 
+class ParsedImportMasterBarang {
+  final List<ProductEntity> newProducts;
+  final List<ProductEntity> updatedProducts;
+  final int totalProcessed;
+  final List<String> errors;
+
+  const ParsedImportMasterBarang({
+    required this.newProducts,
+    required this.updatedProducts,
+    required this.totalProcessed,
+    required this.errors,
+  });
+}
+
 /// ImporMasterList
 /// Port dari ImporMasterList.kt
 // CustomerLama ada di helpers.dart (satu kelas, dipakai juga oleh repo.imporCustomerLama).
@@ -471,6 +485,243 @@ class ExcelService {
     final bytes = workbook.saveAsStream();
     workbook.dispose();
     return Uint8List.fromList(bytes);
+  }
+
+  /// Buat template Excel (.xlsx) resmi untuk pengisian Master Data Barang secara massal.
+  /// Dilengkapi 2 baris contoh format pengisian yang valid.
+  static Future<Uint8List> generateTemplateMasterBarang() async {
+    final workbook = xls.Workbook();
+    final sheet = workbook.worksheets[0];
+    sheet.name = 'Template Master Barang';
+
+    final headers = [
+      'Kode Barang (*)',
+      'Nama Barang (*)',
+      'Kategori (BODY/TUTUP)',
+      'Merk',
+      'Material',
+      'Bottom Type',
+      'Model',
+      'Ukuran',
+      'Warna',
+      'Harga Beli (Rp)',
+      'Harga Jual (Rp)',
+      'Stok Awal (Pcs)',
+      'Reorder Point (Pcs)',
+    ];
+
+    for (int i = 0; i < headers.length; i++) {
+      sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+      ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
+    }
+
+    // Baris Contoh 1: Cup Oval
+    final row1 = [
+      'CUP-16-OVAL-7G',
+      'Cup Oval 16oz (7gr)',
+      'BODY',
+      'Indopack',
+      'PP',
+      'Oval',
+      'Cup Oval',
+      '16oz (7gr)',
+      'BENING',
+    ];
+    for (int i = 0; i < row1.length; i++) {
+      sheet.getRangeByIndex(2, i + 1).setText(row1[i]);
+      ExcelStyleHelper.styleData(sheet.getRangeByIndex(2, i + 1));
+    }
+    sheet.getRangeByIndex(2, 10).setNumber(539.0);
+    sheet.getRangeByIndex(2, 11).setNumber(1250.0);
+    sheet.getRangeByIndex(2, 12).setNumber(5000.0);
+    sheet.getRangeByIndex(2, 13).setNumber(1000.0);
+    ExcelStyleHelper.styleData(sheet.getRangeByIndex(2, 10), align: xls.HAlignType.right, numberFormat: '#,##0');
+    ExcelStyleHelper.styleData(sheet.getRangeByIndex(2, 11), align: xls.HAlignType.right, numberFormat: '#,##0');
+    ExcelStyleHelper.styleData(sheet.getRangeByIndex(2, 12), align: xls.HAlignType.right, numberFormat: '#,##0');
+    ExcelStyleHelper.styleData(sheet.getRangeByIndex(2, 13), align: xls.HAlignType.right, numberFormat: '#,##0');
+
+    // Baris Contoh 2: Tutup Dome
+    final row2 = [
+      'LID-DOME-95MM',
+      'Tutup Dome 95mm (3gr)',
+      'TUTUP',
+      'Indopack',
+      'PET',
+      'Dome',
+      'Lid Dome',
+      '95mm',
+      'BENING',
+    ];
+    for (int i = 0; i < row2.length; i++) {
+      sheet.getRangeByIndex(3, i + 1).setText(row2[i]);
+      ExcelStyleHelper.styleData(sheet.getRangeByIndex(3, i + 1));
+    }
+    sheet.getRangeByIndex(3, 10).setNumber(325.0);
+    sheet.getRangeByIndex(3, 11).setNumber(450.0);
+    sheet.getRangeByIndex(3, 12).setNumber(5000.0);
+    sheet.getRangeByIndex(3, 13).setNumber(1000.0);
+    ExcelStyleHelper.styleData(sheet.getRangeByIndex(3, 10), align: xls.HAlignType.right, numberFormat: '#,##0');
+    ExcelStyleHelper.styleData(sheet.getRangeByIndex(3, 11), align: xls.HAlignType.right, numberFormat: '#,##0');
+    ExcelStyleHelper.styleData(sheet.getRangeByIndex(3, 12), align: xls.HAlignType.right, numberFormat: '#,##0');
+    ExcelStyleHelper.styleData(sheet.getRangeByIndex(3, 13), align: xls.HAlignType.right, numberFormat: '#,##0');
+
+    for (int col = 1; col <= headers.length; col++) {
+      sheet.autoFitColumn(col);
+    }
+
+    final bytes = workbook.saveAsStream();
+    workbook.dispose();
+    return Uint8List.fromList(bytes);
+  }
+
+  /// Membaca file Excel import master barang dari pengguna.
+  /// Mengelompokkan produk menjadi produk baru dan produk yang diperbarui (jika kode sudah ada).
+  static ParsedImportMasterBarang parseImportMasterBarangExcel(
+    List<int> bytes,
+    List<ProductEntity> existingProducts,
+  ) {
+    final newProducts = <ProductEntity>[];
+    final updatedProducts = <ProductEntity>[];
+    final errors = <String>[];
+    final existingMap = {for (final p in existingProducts) p.kodeBarang.toLowerCase(): p};
+
+    try {
+      final rows = xls.bacaBarisXlsx(bytes);
+      if (rows.isEmpty) {
+        return const ParsedImportMasterBarang(
+          newProducts: [],
+          updatedProducts: [],
+          totalProcessed: 0,
+          errors: ['File Excel kosong atau tidak terbaca!'],
+        );
+      }
+
+      int headerRowIdx = -1;
+      int colKode = -1;
+      int colNama = -1;
+      int colKategori = -1;
+      int colMerk = -1;
+      int colMaterial = -1;
+      int colBottom = -1;
+      int colModel = -1;
+      int colUkuran = -1;
+      int colWarna = -1;
+      int colHargaBeli = -1;
+      int colHargaJual = -1;
+      int colStok = -1;
+      int colRop = -1;
+
+      for (int r = 0; r < rows.length && r < 5; r++) {
+        final row = rows[r];
+        for (int c = 0; c < row.length; c++) {
+          final h = row[c].trim().toLowerCase();
+          if (h.contains('kode')) colKode = c;
+          if (h.contains('nama')) colNama = c;
+          if (h.contains('kategori')) colKategori = c;
+          if (h.contains('merk') || h.contains('brand')) colMerk = c;
+          if (h.contains('material') || h.contains('bahan')) colMaterial = c;
+          if (h.contains('bottom')) colBottom = c;
+          if (h.contains('model')) colModel = c;
+          if (h.contains('ukuran') || h.contains('size')) colUkuran = c;
+          if (h.contains('warna')) colWarna = c;
+          if (h.contains('beli') || h.contains('modal') || h.contains('hpp')) {
+            colHargaBeli = c;
+          } else if (h.contains('jual') || h.contains('harga')) {
+            if (colHargaJual == -1) colHargaJual = c;
+          }
+          if (h.contains('stok') || h.contains('qty') || h.contains('jumlah')) colStok = c;
+          if (h.contains('reorder') || h.contains('rop') || h.contains('point')) colRop = c;
+        }
+        if (colKode != -1) {
+          headerRowIdx = r;
+          break;
+        }
+      }
+
+      if (colKode == -1) {
+        return const ParsedImportMasterBarang(
+          newProducts: [],
+          updatedProducts: [],
+          totalProcessed: 0,
+          errors: ["Kolom 'Kode Barang' tidak ditemukan di header!"],
+        );
+      }
+
+      String sel(List<String> r, int c, String def) =>
+          c == -1 || c >= r.length || r[c].trim().isEmpty ? def : r[c].trim();
+
+      double parseNum(List<String> r, int c) {
+        if (c == -1 || c >= r.length) return 0.0;
+        final clean = r[c].replaceAll('Rp', '').trim();
+        final direct = double.tryParse(clean);
+        if (direct != null) return direct;
+        final normalized = clean.replaceAll('.', '').replaceAll(',', '.');
+        return double.tryParse(normalized) ?? 0.0;
+      }
+
+      for (int r = headerRowIdx + 1; r < rows.length; r++) {
+        final row = rows[r];
+        if (row.isEmpty) continue;
+        final rawKode = sel(row, colKode, '');
+        if (rawKode.isEmpty || rawKode.toLowerCase().startsWith('contoh')) continue;
+
+        final rawNama = sel(row, colNama, rawKode);
+        final rawKategoriCell = sel(row, colKategori, '').toUpperCase();
+        final kategori = rawKategoriCell.isNotEmpty
+            ? rawKategoriCell
+            : (rawKode.toUpperCase().startsWith('CAP-') || rawKode.toUpperCase().startsWith('LID-'))
+                ? 'TUTUP'
+                : 'BODY';
+
+        final rawMerk = sel(row, colMerk, 'Indopack');
+        final rawMaterial = sel(row, colMaterial, 'PP');
+        final rawBottom = sel(row, colBottom, 'Flat');
+        final rawModel = sel(row, colModel, '-');
+        final rawUkuran = sel(row, colUkuran, '-');
+        final rawWarna = sel(row, colWarna, 'BENING');
+
+        final hBeli = parseNum(row, colHargaBeli);
+        final hJual = parseNum(row, colHargaJual);
+        final stok = parseNum(row, colStok).toInt();
+        final rawRop = parseNum(row, colRop).toInt();
+        final rop = rawRop > 0 ? rawRop : 1000;
+
+        final existing = existingMap[rawKode.toLowerCase()];
+        final product = ProductEntity(
+          kodeBarang: rawKode,
+          namaBarang: rawNama,
+          merk: rawMerk,
+          material: rawMaterial,
+          bottomType: rawBottom,
+          model: rawModel,
+          ukuran: rawUkuran,
+          warna: rawWarna,
+          harga: hJual > 0 ? hJual : (existing?.harga ?? 0.0),
+          hargaJual: hJual > 0 ? hJual : (existing?.hargaJual ?? 0.0),
+          hargaBeli: hBeli > 0 ? hBeli : (existing?.hargaBeli ?? 0.0),
+          isHargaBeliEstimasi: false,
+          stockQty: colStok != -1 ? stok : (existing?.stockQty ?? 0),
+          kategori: kategori,
+          reorderPoint: rop,
+          updatedAt: DateTime.now().millisecondsSinceEpoch,
+        );
+
+        if (existing != null) {
+          updatedProducts.add(product);
+        } else {
+          newProducts.add(product);
+        }
+      }
+    } catch (e) {
+      errors.add('Error membaca file Excel: $e');
+    }
+
+    return ParsedImportMasterBarang(
+      newProducts: newProducts,
+      updatedProducts: updatedProducts,
+      totalProcessed: newProducts.length + updatedProducts.length,
+      errors: errors,
+    );
   }
 
   /// Ekspor Master Katalog Barang

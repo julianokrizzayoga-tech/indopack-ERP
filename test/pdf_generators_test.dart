@@ -165,5 +165,66 @@ void main() {
       final header = utf8.decode(bytes.sublist(0, 5), allowMalformed: true);
       expect(header, equals('%PDF-'));
     });
+
+    test('generateHpInvoicePdfBytes with HUTANG generates valid PDF', () async {
+      final hutangData = HpInvoiceData(
+        nomorInvoice: 'HTG-SUP-001',
+        tipe: 'HUTANG',
+        pihak: 'Polipack Jaya',
+        tanggal: '2026-10-22',
+        jatuhTempo: '2026-11-22',
+        items: const [
+          HpInvoiceItem(deskripsi: 'Faktur Hutang Bahan Baku Cup 16oz', totalNominal: 12500000, isLumpSum: true),
+        ],
+      );
+
+      final bytes = await PdfService.generateHpInvoicePdfBytes(data: hutangData);
+      expect(bytes.isNotEmpty, isTrue);
+      final header = utf8.decode(bytes.sublist(0, 5), allowMalformed: true);
+      expect(header, equals('%PDF-'));
+    });
+
+    test('generatePurchaseOrderPdfBytes generates valid Purchase Order PDF', () async {
+      const po = PurchaseOrderEntity(
+        id: 'PO-202610-001',
+        nomorPO: 'PO/IPL/10/26/001',
+        supplierId: 'SUP-01',
+        tanggalPesan: '2026-10-23',
+        estimasiTerima: '2026-10-26',
+        status: 'Dipesan',
+        totalHarga: 4500000,
+        ongkir: 150000,
+        catatan: 'Kirim via ekspedisi pabrik',
+      );
+      const supplier = SupplierEntity(
+        id: 'SUP-01',
+        nama: 'Polipack Pabrik',
+        kontak: '081234567890',
+        alamat: 'Kawasan Industri Jatake, Tangerang',
+        pic: 'Pak Hendra',
+        terminHari: 30,
+      );
+      final items = [
+        const PurchaseOrderItemEntity(
+          id: 'POI-1',
+          poId: 'PO-202610-001',
+          kodeBarang: 'CUP-16-OVAL-7G',
+          namaBarang: 'Cup Oval 16oz (7gr)',
+          qty: 10000,
+          hargaSatuan: 435,
+          subtotal: 4350000,
+        ),
+      ];
+
+      final bytes = await PdfService.generatePurchaseOrderPdfBytes(
+        po: po,
+        items: items,
+        supplier: supplier,
+      );
+
+      expect(bytes.isNotEmpty, isTrue);
+      final header = utf8.decode(bytes.sublist(0, 5), allowMalformed: true);
+      expect(header, equals('%PDF-'));
+    });
   });
 }
