@@ -905,15 +905,15 @@ class _CustomerCepatState extends State<_CustomerCepat> {
   Widget build(BuildContext context) {
     final kota = gk.repo.getAllCustomers().map((c) => c.lokasi?.trim() ?? '').where((k) => k.isNotEmpty).toSet().take(6).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      GkField(label: 'Nama usaha', controller: _usaha, autofocus: true),
+      GkField(label: 'Nama usaha', controller: _usaha, autofocus: true, white: true),
       gap10,
-      GkField(label: 'Nama kontak', controller: _nama),
+      GkField(label: 'Nama kontak', controller: _nama, white: true),
       gap10,
-      GkField(label: 'No. WA', controller: _wa, keyboard: TextInputType.phone),
+      GkField(label: 'No. WA', controller: _wa, keyboard: TextInputType.phone, white: true),
       gap10,
-      GkField(label: 'Alamat', controller: _alamat, lines: 2),
+      GkField(label: 'Alamat', controller: _alamat, lines: 2, white: true),
       gap10,
-      GkField(label: 'Kota', controller: _kota, onChanged: (_) => setState(() {})),
+      GkField(label: 'Kota', controller: _kota, white: true, onChanged: (_) => setState(() {})),
       if (kota.isNotEmpty) ...[
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [for (final k in kota) ChoiceTag(k, selected: _kota.text == k, onTap: () => setState(() => _kota.text = k))]),

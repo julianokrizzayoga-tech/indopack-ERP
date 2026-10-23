@@ -256,6 +256,8 @@ class LocalDb {
             FirestoreSyncManager.deleteHutangPiutangFromCloud(k);
           case 'suppliers':
             FirestoreSyncManager.deleteSupplierFromCloud(k);
+          case 'purchaseOrders':
+            FirestoreSyncManager.deleteDocFromCloud('purchase_orders', k);
           case 'productionTasks':
             FirestoreSyncManager.deleteProductionTaskFromCloud(k);
           case 'returBarangs':

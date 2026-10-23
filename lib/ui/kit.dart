@@ -1236,7 +1236,7 @@ class GkField extends StatelessWidget {
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: white ? const BorderSide(color: GK.line) : BorderSide.none,
+      borderSide: const BorderSide(color: GK.line, width: 1),
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       TextFormField(

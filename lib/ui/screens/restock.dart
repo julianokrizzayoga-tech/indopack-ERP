@@ -527,14 +527,69 @@ class PODetailScreen extends StatelessWidget {
                   },
                   itemBuilder: (_) => const [PopupMenuItem(value: 'batal', child: Text('Batalkan PO', style: TextStyle(color: GK.redDeep)))],
                 ),
+              if (po.status == 'Batal')
+                GkIconButton(
+                  icon: Icons.delete_outline_rounded,
+                  label: 'Hapus PO',
+                  onTap: () async {
+                    final ok = await confirmDialog(
+                      context,
+                      title: 'Hapus PO dibatalkan?',
+                      message: 'PO ${po.nomorPO} akan dihapus permanen dari daftar.',
+                      yes: 'Hapus',
+                      danger: true,
+                    );
+                    if (ok && context.mounted) {
+                      await gk.act(context, (r) async {
+                        final items = gk.db.store.purchaseOrderItems.values.where((i) => i.poId == po.id).toList();
+                        for (final i in items) {
+                          gk.db.store.purchaseOrderItems.remove(i.id);
+                        }
+                        gk.db.store.purchaseOrders.remove(po.id);
+                        return true;
+                      }, done: 'PO berhasil dihapus');
+                      if (context.mounted) Navigator.pop(context);
+                    }
+                  },
+                ),
             ],
-            bottom: switch (t) {
-              1 || 2 when po.status != 'Batal' => StickyBar(children: [
-                  GkButton('Terima barang', kind: BtnKind.ok, icon: Icons.inventory_rounded, wide: true, onTap: () => go(context, TerimaBarangScreen(poId: po.id))),
-                ]),
-              3 => StickyBar(children: [GkButton('Lengkapi faktur supplier', icon: Icons.receipt_rounded, wide: true, onTap: () => fakturSheet(context, po))]),
-              _ => null,
-            },
+            bottom: po.status == 'Batal'
+                ? StickyBar(children: [
+                    GkButton(
+                      'Hapus PO dibatalkan',
+                      kind: BtnKind.outline,
+                      icon: Icons.delete_outline_rounded,
+                      
+                      wide: true,
+                      onTap: () async {
+                        final ok = await confirmDialog(
+                          context,
+                          title: 'Hapus PO dibatalkan?',
+                          message: 'PO ${po.nomorPO} akan dihapus permanen dari daftar.',
+                          yes: 'Hapus',
+                          danger: true,
+                        );
+                        if (ok && context.mounted) {
+                          await gk.act(context, (r) async {
+                            final items = gk.db.store.purchaseOrderItems.values.where((i) => i.poId == po.id).toList();
+                            for (final i in items) {
+                              gk.db.store.purchaseOrderItems.remove(i.id);
+                            }
+                            gk.db.store.purchaseOrders.remove(po.id);
+                            return true;
+                          }, done: 'PO berhasil dihapus');
+                          if (context.mounted) Navigator.pop(context);
+                        }
+                      },
+                    ),
+                  ])
+                : switch (t) {
+                    1 || 2 => StickyBar(children: [
+                        GkButton('Terima barang', kind: BtnKind.ok, icon: Icons.inventory_rounded, wide: true, onTap: () => go(context, TerimaBarangScreen(poId: po.id))),
+                      ]),
+                    3 => StickyBar(children: [GkButton('Lengkapi faktur supplier', icon: Icons.receipt_rounded, wide: true, onTap: () => fakturSheet(context, po))]),
+                    _ => null,
+                  },
             children: [
               GkCard(
                 leafL: true,
