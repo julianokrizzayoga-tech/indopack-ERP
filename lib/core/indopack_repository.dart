@@ -2651,6 +2651,63 @@ class IndopackRepository {
     db.store.cashflowTransactions[finalTx.id] = finalTx;
   }
 
+  static String idSaldoAwal(String rekening) =>
+      'SALDO-AWAL-${rekening.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]+'), '-')}';
+
+  /// Saldo awal per rekening, cara Odoo (jurnal pembuka: Kas lawan Ekuitas Saldo Awal).
+  /// Disimpan sebagai transaksi kas ber-id tetap per rekening, jadi tersinkron ke cloud dan sama di semua HP.
+  /// Nominal 0 menghapusnya.
+  Future<void> setSaldoAwalRekening(
+    String rekening,
+    double nominal,
+    String tanggal, {
+    bool tunai = false,
+  }) async {
+    final id = idSaldoAwal(rekening);
+    if (nominal <= 0) {
+      final lama = db.store.cashflowTransactions[id];
+      if (lama != null) await deleteManualCashflow(lama);
+      return;
+    }
+    await recordManualCashflow(CashflowTransactionEntity(
+      id: id,
+      tanggal: tanggal,
+      timestamp: DateTime.now().millisecondsSinceEpoch,
+      nominal: nominal,
+      kategori: KATEGORI_SALDO_AWAL,
+      tipe: 'MASUK',
+      metodePembayaran: tunai ? 'Tunai' : 'Transfer Bank',
+      sumberDana: rekening,
+      keterangan: 'Saldo awal $rekening',
+      statusApproval: 'Disetujui',
+      createdAt: DateTime.now().millisecondsSinceEpoch,
+    ));
+  }
+
+  /// Saldo awal yang sudah dicatat, per nama rekening.
+  Map<String, CashflowTransactionEntity> saldoAwalPerRekening() => {
+        for (final t in db.store.cashflowTransactions.values
+            .where((t) => t.kategori == KATEGORI_SALDO_AWAL))
+          (t.sumberDana ?? 'Kas Tunai'): t,
+      };
+
+  /// Kategori kas yang pernah dipakai (dari data cloud), di luar kategori sistem.
+  /// Ganti tabel kategori lokal Kotlin: kategori buatan sendiri ikut muncul di semua HP.
+  List<String> kategoriKasTerpakai(bool masuk) {
+    final out = <String>{};
+    for (final t in db.store.cashflowTransactions.values) {
+      if ((t.tipe == 'MASUK') != masuk) continue;
+      if (t.invoiceId != null || t.hutangPiutangId != null) continue;
+      if (t.kategori == KATEGORI_TRANSFER_INTERNAL ||
+          t.kategori == KATEGORI_SALDO_AWAL ||
+          KATEGORI_EKUITAS.contains(t.kategori)) {
+        continue;
+      }
+      if (t.kategori.trim().isNotEmpty) out.add(t.kategori.trim());
+    }
+    return out.toList()..sort();
+  }
+
   Future<void> recordInternalTransfer(
     String dariRekening,
     String keRekening,
@@ -3430,8 +3487,9 @@ class IndopackRepository {
       persediaan: db.stockBatches.fold<double>(
           0.0, (s, b) => s + b.qtyTersisa * b.hargaBeliPabrik),
       utang: utang,
+      // Saldo awal rekening = modal pembuka (Ekuitas Saldo Awal), bukan laba ditahan.
       modalDisetor: transaksi
-              .where((t) => t.kategori == 'Setoran Modal')
+              .where((t) => t.kategori == 'Setoran Modal' || t.kategori == KATEGORI_SALDO_AWAL)
               .fold<double>(0.0, (s, t) => s + t.nominal) -
           transaksi
               .where((t) => t.kategori == 'Pengembalian Modal / Dividen')

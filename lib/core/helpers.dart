@@ -801,8 +801,12 @@ List<HargaBarangVendor> hargaTerakhirPerBarang(
 
 const String KATEGORI_TRANSFER_INTERNAL = 'Transfer Internal';
 const Set<String> KATEGORI_EKUITAS = {'Setoran Modal', 'Pengembalian Modal / Dividen'};
+/// Saldo pembuka per rekening (jurnal pembuka Odoo: Kas lawan Ekuitas Saldo Awal). Bukan pendapatan.
+const String KATEGORI_SALDO_AWAL = 'Saldo Awal';
 bool dihitungDiLaba(String kategori) =>
-    kategori != KATEGORI_TRANSFER_INTERNAL && !KATEGORI_EKUITAS.contains(kategori);
+    kategori != KATEGORI_TRANSFER_INTERNAL &&
+    kategori != KATEGORI_SALDO_AWAL &&
+    !KATEGORI_EKUITAS.contains(kategori);
 
 const String KATEGORI_ONGKIR_KIRIM = 'Ongkir Pengiriman';
 const String REF_TUTUP_BUNDLING = '(Bundling Tutup)';

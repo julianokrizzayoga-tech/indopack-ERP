@@ -6,6 +6,7 @@ import 'entities.dart';
 import 'jadwal_produksi.dart';
 
 const String kategoriTransferInternal = 'Transfer Internal';
+const String kategoriSaldoAwal = 'Saldo Awal';
 const String kategoriOngkirKirim = 'Ongkir Pengiriman';
 const List<String> prefixKreditCustomer = [
   'HTG-RETUR-',
@@ -271,6 +272,8 @@ RencanaJurnal? jurnalKas(
         : Akun.PIUTANG_LAIN;
   } else if (tx.invoiceId != null) {
     lawan = Akun.PIUTANG_USAHA;
+  } else if (tx.kategori == kategoriSaldoAwal) {
+    lawan = Akun.EKUITAS_SALDO_AWAL;
   } else if (tx.kategori == 'Setoran Modal') {
     lawan = Akun.MODAL_DISETOR;
   } else if (tx.kategori == 'Pengembalian Modal / Dividen') {

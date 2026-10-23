@@ -1206,6 +1206,31 @@ void main() {
     expect(lap.reject, {'Salah cetak': 5});
   });
 
+  test('openingBalancePerAccountIsCloudEquityNotProfit', () async {
+    await repo.setSaldoAwalRekening('BCA', 10000000, '2026-10-01');
+    await repo.setSaldoAwalRekening('Kas Tunai', 500000, '2026-10-01', tunai: true);
+    await repo.setSaldoAwalRekening('BCA', 12000000, '2026-10-01'); // edit: id tetap, tidak dobel
+    final sa = repo.saldoAwalPerRekening();
+    expect(sa.keys.toSet(), {'BCA', 'Kas Tunai'});
+    expect(sa['BCA']!.nominal, 12000000);
+    expect(sa['BCA']!.id, 'SALDO-AWAL-BCA');
+    expect(dihitungDiLaba(KATEGORI_SALDO_AWAL), isFalse);
+    final j = jurnalKas(sa['BCA']!, null)!;
+    expect(j.baris.map((b) => (b.akun, b.debit, b.kredit)), [(Akun.KAS, 12000000.0, 0.0), (Akun.EKUITAS_SALDO_AWAL, 0.0, 12000000.0)]);
+    final n = await repo.neraca();
+    expect(n.kas, 12500000);
+    expect(n.labaDitahan, 0); // modal pembuka, bukan laba
+    await repo.setSaldoAwalRekening('Kas Tunai', 0, '2026-10-01');
+    expect(repo.saldoAwalPerRekening().keys, ['BCA']);
+  });
+
+  test('cashCategoriesComeFromCloudTransactions', () async {
+    await repo.recordManualCashflow(const CashflowTransactionEntity(id: 'K1', tanggal: '2026-10-02', nominal: 50000, kategori: 'Sewa Gudang', tipe: 'KELUAR'));
+    await repo.setSaldoAwalRekening('BCA', 1000, '2026-10-01');
+    expect(repo.kategoriKasTerpakai(false), ['Sewa Gudang']);
+    expect(repo.kategoriKasTerpakai(true), isEmpty);
+  });
+
   test('rejectIsGroupedBySupplierOfLastIncomingStock', () async {
     db.store.suppliers['S1'] = const SupplierEntity(id: 'S1', nama: 'Pabrik A');
     await repo.recordManualStockMovement(kodeBarang: 'CUP', qty: 1000, tipe: 'MASUK', referensi: 'PO-1', supplierId: 'S1', hargaSatuan: 120);

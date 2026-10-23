@@ -7,7 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
-import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK, KATEGORI_EKUITAS, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
+import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK, KATEGORI_EKUITAS, KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
 import '../../core/indopack_repository.dart';
 import '../../core/payment_methods.dart';
 import '../../core/xlsx.dart' show bacaBarisXlsx;
@@ -62,7 +62,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
         final bulan = '${now.year}-${now.month.toString().padLeft(2, '0')}';
         final semua = gk.db.store.cashflowTransactions.values.where(_sah).toList()
           ..sort((a, b) => normalTanggal(b.tanggal).compareTo(normalTanggal(a.tanggal)) != 0 ? normalTanggal(b.tanggal).compareTo(normalTanggal(a.tanggal)) : b.timestamp.compareTo(a.timestamp));
-        final bulanIni = semua.where((t) => normalTanggal(t.tanggal).startsWith(bulan) && t.kategori != KATEGORI_TRANSFER_INTERNAL).toList();
+        final bulanIni = semua.where((t) => normalTanggal(t.tanggal).startsWith(bulan) && t.kategori != KATEGORI_TRANSFER_INTERNAL && t.kategori != KATEGORI_SALDO_AWAL).toList();
         final masuk = bulanIni.where((t) => t.tipe == 'MASUK').fold(0.0, (a, t) => a + t.nominal);
         final keluar = bulanIni.where((t) => t.tipe == 'KELUAR').fold(0.0, (a, t) => a + t.nominal);
         final saldo = saldoPerRekening();
@@ -203,26 +203,41 @@ class _CashflowScreenState extends State<CashflowScreen> {
     return '${v >= 0 ? '+' : '−'} ${rpRingkas(v.abs())}';
   }
 
+  /// Saldo awal per rekening (cara Odoo: jurnal pembuka Kas lawan Ekuitas Saldo Awal), tersimpan di cloud.
   static Future<void> _saldoAwalDialog(BuildContext context) async {
-    final cur = gk.repo.getInitialBalance();
-    final ctrl = TextEditingController(text: cur != null ? '${cur.jumlah.toInt()}' : '0');
-    final tglCtrl = TextEditingController(text: cur?.tanggal ?? Formatters.getCurrentDateStr());
+    final sudah = gk.repo.saldoAwalPerRekening();
+    final rekening = <String, bool>{
+      for (final m in gk.rekening.all.where((m) => m.aktif)) m.nama: m.tunai,
+      for (final n in sudah.keys) n: sudah[n]!.metodePembayaran.toLowerCase().contains('tunai'),
+    };
+    final ctrl = {
+      for (final n in rekening.keys) n: TextEditingController(text: sudah[n] == null ? '' : angka(sudah[n]!.nominal.round())),
+    };
+    final tglCtrl = TextEditingController(text: sudah.values.firstOrNull?.tanggal ?? Formatters.getCurrentDateStr());
     await showGkSheet<void>(
       context,
-      title: 'Setel Saldo Awal',
+      title: 'Saldo awal rekening',
       builder: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GkField(label: 'Nominal saldo awal', controller: ctrl, prefix: 'Rp ', keyboard: TextInputType.number, white: true, autofocus: true),
+          const Note('Isi uang yang ada di tiap rekening saat mulai pakai app. Tersimpan di cloud, sama di semua HP, dan tidak dihitung sebagai laba.'),
           gap10,
-          GkField(label: 'Tanggal berlaku', controller: tglCtrl, white: true),
+          if (rekening.isEmpty) const Text('Tambah rekening dulu di Pengaturan > Rekening.', style: tMuted),
+          for (final n in rekening.keys) ...[
+            GkField(label: n, controller: ctrl[n]!, prefix: 'Rp ', keyboard: TextInputType.number, white: true),
+            gap10,
+          ],
+          GkField(label: 'Tanggal mulai (yyyy-MM-dd)', controller: tglCtrl, white: true),
           const SizedBox(height: 16),
-          GkButton('Simpan Saldo Awal', wide: true, onTap: () async {
-            final nom = parseAngka(ctrl.text);
+          GkButton('Simpan saldo awal', wide: true, onTap: () async {
             await gk.act(
               context,
-              (r) => r.setInitialBalance(nom.toDouble(), tglCtrl.text.trim()),
-              done: 'Saldo awal kas diperbarui',
+              (r) async {
+                for (final n in rekening.keys) {
+                  await r.setSaldoAwalRekening(n, parseAngka(ctrl[n]!.text).toDouble(), tglCtrl.text.trim(), tunai: rekening[n]!);
+                }
+              },
+              done: 'Saldo awal disimpan',
             );
             if (ctx.mounted) Navigator.pop(ctx);
           }),
@@ -273,7 +288,13 @@ const _katMasuk = ['Penjualan tunai lain', 'Jual scrap', 'Bunga bank', 'Pendapat
 /// Isian awal ([masukAwal], [jumlahAwal], ...) dipakai Rekonsiliasi untuk mencatat mutasi bank yang belum ada di buku kas.
 Future<void> catatKasSheet(BuildContext context, {bool masukAwal = false, double? jumlahAwal, String? tanggalAwal, String? keteranganAwal, String? kategoriAwal, bool rekeningBank = false}) {
   var masuk = masukAwal;
-  final daftarAwal = masuk ? _katMasuk : _katKeluar;
+  // Kategori bawaan + kategori yang pernah dipakai di data cloud (pengganti tabel kategori lokal Kotlin).
+  List<String> kategori(bool m) {
+    final dasar = m ? _katMasuk : _katKeluar;
+    final extra = gk.repo.kategoriKasTerpakai(m).where((k) => !dasar.contains(k));
+    return [...dasar.where((k) => k != 'Lainnya'), ...extra, 'Lainnya'];
+  }
+  final daftarAwal = kategori(masuk);
   var kat = kategoriAwal != null && daftarAwal.contains(kategoriAwal) ? kategoriAwal : (kategoriAwal != null ? 'Lainnya' : daftarAwal.first);
   final jumlah = TextEditingController(text: jumlahAwal == null ? '' : angka(jumlahAwal.round())), ket = TextEditingController(text: keteranganAwal);
   final katLain = TextEditingController(text: kategoriAwal != null && !daftarAwal.contains(kategoriAwal) ? kategoriAwal : null);
@@ -287,11 +308,11 @@ Future<void> catatKasSheet(BuildContext context, {bool masukAwal = false, double
     context,
     title: 'Catat kas',
     builder: (context) => StatefulBuilder(builder: (context, set) {
-      final daftar = masuk ? _katMasuk : _katKeluar;
+      final daftar = kategori(masuk);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SegmentedTabs<bool>(items: const [(true, 'Uang masuk'), (false, 'Uang keluar')], value: masuk, onChanged: (v) => set(() {
               masuk = v;
-              kat = (v ? _katMasuk : _katKeluar).first;
+              kat = kategori(v).first;
             })),
         gap14,
         GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true, autofocus: true),
