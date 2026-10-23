@@ -53,7 +53,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context) {
-      final owner = gk.isOwner;
+      final owner = gk.lihatSemua;
       final r = _r ?? (owner ? Rentang.bulan : Rentang.hari);
       return LiveFuture<_Dash>(
         load: () => _Dash.load(r),
@@ -62,11 +62,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: 'Halo, ${gk.namaPanggil}',
           subtitle: owner ? tglHari(DateTime.now()) : '${tglHari(DateTime.now())} · ${gk.peranLabel}',
           under: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (owner) const OwnerTag(),
+            if (gk.isOwner) const OwnerTag(),
             SyncBadge(gk.syncState, gk.syncText),
           ]),
           actions: [
-            if (owner)
+            if (gk.isOwner)
               GkIconButton(
                 icon: Icons.verified_user_outlined,
                 label: 'Persetujuan',
@@ -90,7 +90,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               gap14,
             ],
-            if (owner && d.approval > 0) ...[_ApprovalCard(d), const SizedBox(height: 16)],
+            if (gk.isOwner && d.approval > 0) ...[_ApprovalCard(d), const SizedBox(height: 16)],
             FilterChips<Rentang>(
               items: [for (final x in Rentang.values) (x, x.label, null)],
               value: r,
@@ -335,7 +335,7 @@ class _Dash {
       d.harianLabel.add(tglPendek(t));
     }
 
-    if (gk.isOwner) {
+    if (gk.lihatSemua) {
       d.neraca = await repo.neraca();
       for (final inv in dalam.take(3)) {
         final l = await repo.labaPesanan(inv.id);

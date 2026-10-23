@@ -6,13 +6,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 enum UserRole {
   // ignore: constant_identifier_names
   SUPER_ADMIN(
-    'Super Admin',
-    'Akses penuh seluruh sistem: omset, kas, stok, SPK, approval, dan invoice',
+    'Admin',
+    'Akses penuh: pesanan, produksi, stok, uang, laporan, dan pengaturan. ACC tetap Owner.',
   ),
   // ignore: constant_identifier_names
   OPERATOR(
     'Operator',
-    'Akses operasional stok gudang, schedule SPK produksi, dan invoice',
+    'Jadwal dan tugas produksi saja, tanpa harga dan uang',
   ),
   // ignore: constant_identifier_names
   AKUNTAN(
@@ -79,23 +79,13 @@ class FirebaseAuthManager {
     return ownerEmails.contains(email);
   }
 
-  static UserRole determineRoleForEmail(String email) {
-    final clean = email.trim().toLowerCase();
-    if (clean.contains('operator') ||
-        clean.contains('gudang') ||
-        clean.contains('staff') ||
-        clean.contains('produksi')) {
-      return UserRole.OPERATOR;
-    }
-    if (clean.contains('akuntan') ||
-        clean.contains('finance') ||
-        clean.contains('keuangan') ||
-        clean.contains('kasir') ||
-        clean.contains('accounting')) {
-      return UserRole.AKUNTAN;
-    }
-    return UserRole.SUPER_ADMIN;
-  }
+  /// Operator: hanya jadwal & tugas produksi (tanpa harga dan uang). Cara B: daftar tetap di kode,
+  /// samakan dengan isStaff() di firestore.rules. Email lain yang terdaftar = Admin (akses penuh).
+  static const Set<String> operatorEmails = {};
+
+  /// Peran dari daftar email, bukan tebakan kata di email dan bukan dokumen `users` (bisa diubah sendiri oleh staf).
+  static UserRole determineRoleForEmail(String email) =>
+      operatorEmails.contains(email.trim().toLowerCase()) ? UserRole.OPERATOR : UserRole.SUPER_ADMIN;
 
   static Future<UserRole> getCurrentRole() async {
     try {
@@ -170,8 +160,7 @@ class FirebaseAuthManager {
     if (user == null) {
       throw Exception('Login gagal: Pengguna tidak ditemukan');
     }
-    final remoteRole = await fetchRoleFromFirestore(email.trim());
-    await setCurrentRole(remoteRole ?? determineRoleForEmail(email.trim()));
+    await setCurrentRole(determineRoleForEmail(email.trim()));
     return user;
   }
 

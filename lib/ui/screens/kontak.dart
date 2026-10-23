@@ -12,6 +12,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'buat_invoice.dart' show Termin, TerminX, namaMarketing;
 import 'invoices.dart' show KartuInvoice;
 import 'uang.dart' show nomorWa;
 
@@ -225,7 +226,14 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                 ]),
                 if ((c.lokasi ?? '').isNotEmpty || (c.phone ?? '').isNotEmpty) ...[
                   const SectionHeader('Kontak'),
-                  GkCard(child: Column(children: [KV('PIC', c.namaCustomer), if ((c.phone ?? '').isNotEmpty) KV('WhatsApp', c.phone!), if ((c.lokasi ?? '').isNotEmpty) KV('Kota', c.lokasi!)])),
+                  GkCard(child: Column(children: [
+                    KV('PIC', c.namaCustomer),
+                    if ((c.phone ?? '').isNotEmpty) KV('WhatsApp', c.phone!),
+                    if ((c.lokasi ?? '').isNotEmpty) KV('Kota', c.lokasi!),
+                    if ((c.jenisUsaha ?? '').isNotEmpty) KV('Jenis usaha', c.jenisUsaha!),
+                    if (Termin.values.any((t) => t.name == c.terminDefault)) KV('Default pembayaran', Termin.values.firstWhere((t) => t.name == c.terminDefault).label),
+                    if ((c.marketing ?? '').isNotEmpty) KV('Marketing', c.marketing!),
+                  ])),
                 ],
               ],
               if (_tab == 'Pesanan') ...[
@@ -301,6 +309,10 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
   late final _alamat = TextEditingController(text: _lama?.alamat);
   final _cabang = TextEditingController();
   late bool _tanpaDp = _lama?.bolehTanpaDp ?? false;
+  late String? _jenis = _lama?.jenisUsaha;
+  late final _jenisLain = TextEditingController(text: _jenis != null && !jenisUsahaPilihan.contains(_jenis) ? _jenis : null);
+  late Termin? _termin = Termin.values.where((t) => t.name == _lama?.terminDefault).firstOrNull;
+  late String? _marketing = _lama?.marketing;
   bool _busy = false;
 
   @override
@@ -336,6 +348,14 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
               gap10,
               GkField(label: 'Kota / area', controller: _kota),
               const Note('Nomor WA wajib untuk kirim invoice & pengingat.'),
+              gap10,
+              const _Label('Jenis usaha'),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final j in [...jenisUsahaPilihan, 'Lainnya'])
+                  ChoiceTag(j, selected: j == 'Lainnya' ? (_jenis != null && !jenisUsahaPilihan.contains(_jenis)) : _jenis == j,
+                      onTap: () => setState(() => _jenis = _jenis == j ? null : (j == 'Lainnya' ? _jenisLain.text : j))),
+              ]),
+              if (_jenis != null && !jenisUsahaPilihan.contains(_jenis)) ...[gap10, GkField(label: 'Jenis usaha lain', controller: _jenisLain)],
             ]),
           ),
           SectionHeader(_lama == null ? 'Cabang pertama' : 'Alamat kirim utama'),
@@ -348,7 +368,22 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
           ),
           const SectionHeader('Pembayaran'),
           GkCard(
-            child: SwitchRow(title: 'Boleh tanpa DP', sub: 'Pesanan langsung diproses tanpa menunggu DP', value: _tanpaDp, onChanged: (v) => setState(() => _tanpaDp = v), owner: true),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const _Label('Default pembayaran (terisi otomatis di invoice)'),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final t in Termin.values) ChoiceTag(t.label, selected: _termin == t, onTap: () => setState(() => _termin = _termin == t ? null : t)),
+              ]),
+              if (namaMarketing().isNotEmpty) ...[
+                gap14,
+                const _Label('Marketing (fee otomatis saat invoice lunas)'),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final m in <String?>[null, ...namaMarketing()])
+                    ChoiceTag(m ?? 'Tanpa marketing', selected: _marketing == m, onTap: () => setState(() => _marketing = m)),
+                ]),
+              ],
+              gkDivider,
+              SwitchRow(title: 'Boleh tanpa DP', sub: 'Pesanan langsung diproses tanpa menunggu DP', value: _tanpaDp, onChanged: (v) => setState(() => _tanpaDp = v), owner: true),
+            ]),
           ),
         ],
       );
@@ -391,6 +426,9 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
       bolehTanpaDp: _tanpaDp,
       batasKredit: _lama?.batasKredit ?? 0, // kolom lama, tidak dipakai lagi (batas kredit dihapus owner 2026-10-20)
       createdAt: _lama?.createdAt ?? DateTime.now().millisecondsSinceEpoch,
+      jenisUsaha: _jenis == null ? null : (jenisUsahaPilihan.contains(_jenis) ? _jenis : (_jenisLain.text.trim().isEmpty ? null : _jenisLain.text.trim())),
+      terminDefault: _termin?.name,
+      marketing: _marketing,
     );
     final ok = await gk.act(context, (r) async {
       await r.saveCustomer(c);
@@ -836,4 +874,18 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
     setState(() => _busy = false);
     if (ok == true) Navigator.pop(context);
   }
+}
+
+/// Pilihan jenis usaha customer (Industry di Odoo), untuk laporan omzet per jenis usaha.
+const jenisUsahaPilihan = ['Kedai kopi', 'Resto & kafe', 'Minuman (boba, jus, teh)', 'Bakery & dessert', 'Katering', 'Reseller kemasan'];
+
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(text, style: const TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+      );
 }

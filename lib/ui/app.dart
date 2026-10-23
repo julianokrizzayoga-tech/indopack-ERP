@@ -45,6 +45,8 @@ class Gk extends ChangeNotifier {
 
   /// Operator melihat tampilan produksi saja (bar 3 tab, tanpa harga & uang).
   bool get isOperator => role == UserRole.OPERATOR && !isOwner;
+  /// Owner & Admin melihat semua data dan laporan; keputusan (ACC, izin tanpa DP, tutup buku, staf) tetap Owner.
+  bool get lihatSemua => !isOperator;
   String get namaPanggil {
     final n = user?.displayName;
     if (n != null && n.trim().isNotEmpty) return n.trim().split(' ').first;
@@ -114,7 +116,8 @@ class Gk extends ChangeNotifier {
   Future<void> _onAuth(User? u) async {
     user = u;
     if (u != null) {
-      role = await FirebaseAuthManager.getCurrentRole();
+      // Peran selalu dari daftar email (bukan cache HP), jadi ganti peran cukup ubah daftar.
+      role = FirebaseAuthManager.determineRoleForEmail(u.email ?? '');
       await FirestoreSyncManager.startRealtimeSync(db.store);
       rekening.startSync();
       mitraRekening.startSync();
@@ -239,11 +242,6 @@ class Gk extends ChangeNotifier {
     await FirebaseAuthManager.signOut();
   }
 
-  Future<void> setRole(UserRole r) async {
-    await FirebaseAuthManager.setCurrentRole(r);
-    role = r;
-    notifyListeners();
-  }
 
   /// Jalankan aksi repository: tangani galat jadi pesan, simpan & sinkron, lalu gambar ulang.
   Future<T?> act<T>(BuildContext context, Future<T> Function(IndopackRepository r) f, {String? done}) async {

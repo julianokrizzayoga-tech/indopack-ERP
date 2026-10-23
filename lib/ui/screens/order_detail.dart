@@ -29,7 +29,7 @@ class _Detail {
     final d = await r.getInvoiceWithDetails(id);
     if (d == null) return null;
     final x = _Detail(d);
-    if (gk.isOwner) x.laba = await r.labaPesanan(id);
+    if (gk.lihatSemua) x.laba = await r.labaPesanan(id);
     final ids = gk.db.taskInvoiceRefs.where((t) => t.invoiceId == id).map((t) => t.taskId).toSet();
     x.tugas = gk.db.store.productionTasks.values.where((t) => ids.contains(t.id)).toList();
     final aktif = x.tugas.where((t) => t.status.toLowerCase() != 'selesai').toList();
@@ -169,7 +169,7 @@ class OrderDetailScreen extends StatelessWidget {
               _Rekening(),
               const SectionHeader('Pengiriman'),
               _Pengiriman(x),
-              if (gk.isOwner && x.laba != null) ...[
+              if (gk.lihatSemua && x.laba != null) ...[
                 const SectionHeader('Laba pesanan', trailing: OwnerTag()),
                 _Laba(x.laba!),
               ],

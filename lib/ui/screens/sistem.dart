@@ -279,13 +279,13 @@ class PengaturanScreen extends StatelessWidget {
           back: true,
           children: [
             const KartuAkun(),
-            if (gk.isOwner) ...[
+            if (gk.lihatSemua) ...[
               const SectionHeader('Usaha'),
               GkList(children: [
-                m(Icons.storefront_rounded, 'Profil usaha & invoice', 'Identitas, catatan bawaan, pilihan sablon', 'profil_usaha', owner: true),
-                m(Icons.account_balance_rounded, 'Rekening', '${rek.length} rekening${gk.rekening.utama == null ? '' : ' · ${gk.rekening.utama!.nama} utama'}', 'rekening', owner: true),
-                m(Icons.precision_manufacturing_rounded, 'Aturan produksi', 'Jam kerja, kecepatan, alasan telat/reject', 'aturan_produksi', owner: true),
-                m(Icons.group_rounded, 'Staf & peran', 'Akun yang boleh masuk', 'staf', owner: true),
+                m(Icons.storefront_rounded, 'Profil usaha & invoice', 'Identitas, catatan bawaan, pilihan sablon', 'profil_usaha'),
+                m(Icons.account_balance_rounded, 'Rekening', '${rek.length} rekening${gk.rekening.utama == null ? '' : ' · ${gk.rekening.utama!.nama} utama'}', 'rekening'),
+                m(Icons.precision_manufacturing_rounded, 'Aturan produksi', 'Jam kerja, kecepatan, alasan telat/reject', 'aturan_produksi'),
+                if (gk.isOwner) m(Icons.group_rounded, 'Staf & peran', 'Akun yang boleh masuk', 'staf', owner: true),
               ]),
             ],
             const SectionHeader('Aplikasi'),
@@ -330,7 +330,7 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!gk.isOwner) return _hanyaOwner('Profil usaha');
+    if (!gk.lihatSemua) return _hanyaOwner('Profil usaha');
     return GkPage(
       title: 'Profil usaha & invoice',
       back: true,
@@ -487,7 +487,7 @@ class RekeningScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!gk.isOwner) return _hanyaOwner('Rekening');
+    if (!gk.lihatSemua) return _hanyaOwner('Rekening');
     return Live(builder: (context) {
       final all = gk.rekening.all;
       return GkPage(
@@ -594,7 +594,7 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!gk.isOwner) return _hanyaOwner('Aturan produksi');
+    if (!gk.lihatSemua) return _hanyaOwner('Aturan produksi');
     Widget daftar(String judul, List<String> l, ValueChanged<List<String>> on) => Column(children: [
           SectionHeader(judul, action: 'Alasan', onAction: () => _tambah(context, (v) => on([...l, v]))),
           GkList(children: [

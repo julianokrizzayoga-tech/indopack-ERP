@@ -42,33 +42,34 @@ class _Baris {
   int get maksWarna => cetak.toLowerCase().contains('2 warna') ? 2 : (cetak == 'Polos' ? 0 : 1);
 }
 
-enum _Termin { dp50, dp30, lunas, tempo7, tempo14, tempo30 }
+/// Termin pembayaran; nama enum juga disimpan sebagai termin bawaan customer.
+enum Termin { dp50, dp30, lunas, tempo7, tempo14, tempo30 }
 
-extension on _Termin {
+extension TerminX on Termin {
   String get label => switch (this) {
-        _Termin.dp50 => 'DP 50%',
-        _Termin.dp30 => 'DP 30%',
-        _Termin.lunas => 'Lunas di depan',
-        _Termin.tempo7 => 'Tempo 7 hari',
-        _Termin.tempo14 => 'Tempo 14 hari',
-        _Termin.tempo30 => 'Tempo 30 hari',
+        Termin.dp50 => 'DP 50%',
+        Termin.dp30 => 'DP 30%',
+        Termin.lunas => 'Lunas di depan',
+        Termin.tempo7 => 'Tempo 7 hari',
+        Termin.tempo14 => 'Tempo 14 hari',
+        Termin.tempo30 => 'Tempo 30 hari',
       };
   String get kode => switch (this) {
-        _Termin.dp50 || _Termin.dp30 => 'DP_COD',
-        _Termin.lunas => 'CASH',
-        _Termin.tempo7 => 'TEMPO_7',
-        _Termin.tempo14 => 'TEMPO_14',
-        _Termin.tempo30 => 'TEMPO_30',
+        Termin.dp50 || Termin.dp30 => 'DP_COD',
+        Termin.lunas => 'CASH',
+        Termin.tempo7 => 'TEMPO_7',
+        Termin.tempo14 => 'TEMPO_14',
+        Termin.tempo30 => 'TEMPO_30',
       };
-  int get dpPersen => switch (this) { _Termin.dp50 => 50, _Termin.dp30 => 30, _ => 0 };
+  int get dpPersen => switch (this) { Termin.dp50 => 50, Termin.dp30 => 30, _ => 0 };
 }
 
-_Termin _terminDari(String kode) => switch (kode) {
-      'CASH' => _Termin.lunas,
-      'TEMPO_7' => _Termin.tempo7,
-      'TEMPO_14' => _Termin.tempo14,
-      'TEMPO_30' => _Termin.tempo30,
-      _ => _Termin.dp50,
+Termin terminDari(String kode) => switch (kode) {
+      'CASH' => Termin.lunas,
+      'TEMPO_7' => Termin.tempo7,
+      'TEMPO_14' => Termin.tempo14,
+      'TEMPO_30' => Termin.tempo30,
+      _ => Termin.dp50,
     };
 
 class BuatInvoiceScreen extends StatefulWidget {
@@ -88,7 +89,8 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   String? _sumberKebiasaan;
   String? _alamat;
   final List<_Baris> _baris = [];
-  var _termin = _Termin.dp50;
+  var _termin = Termin.dp50;
+  String? _marketing;
   int? _dpManual;
   late DateTime _deadline = DateTime.now().add(const Duration(days: _deadlineBawaanHari));
   late final Set<String> _catatan = gk.setelan.catatan.toSet();
@@ -136,7 +138,14 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
     setState(() {
       _kebiasaan = k;
       _sumberKebiasaan = terakhir?.nomorInvoice;
-      if (terakhir != null) _termin = _terminDari(terakhir.paymentTerms);
+      // Seperti Odoo: termin & marketing bawaan customer dulu, lalu kebiasaan invoice terakhir.
+      final bawaan = Termin.values.where((t) => t.name == c.terminDefault).firstOrNull;
+      if (bawaan != null) {
+        _termin = bawaan;
+      } else if (terakhir != null) {
+        _termin = terminDari(terakhir.paymentTerms);
+      }
+      _marketing = c.marketing ?? terakhir?.marketing;
     });
     for (final b in _baris) {
       await _hitungModal(b);
@@ -291,6 +300,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         desainPath: _desain,
         alamatKirim: (_alamat == null || _alamat == c.alamat.trim()) ? null : _alamat,
         paymentTerms: _termin.kode,
+        marketing: _marketing,
         createdAt: DateTime.now().millisecondsSinceEpoch,
       );
       if (draft) {
@@ -609,7 +619,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         const Text('Termin', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final t in _Termin.values)
+          for (final t in Termin.values)
             ChoiceTag(t.label, selected: _termin == t, onTap: () => setState(() {
                   _termin = t;
                   _dpManual = null;
@@ -621,7 +631,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
           KV('Pelunasan saat terima', rp(_total - _dp)),
           Align(alignment: Alignment.centerRight, child: GkButton('Ubah DP', kind: BtnKind.text, onTap: _ubahDp)),
         ] else
-          KV(_termin == _Termin.lunas ? 'Dibayar di depan' : 'Ditagih setelah kirim', rp(_total)),
+          KV(_termin == Termin.lunas ? 'Dibayar di depan' : 'Ditagih setelah kirim', rp(_total)),
         GkTile(
           title: 'Deadline',
           sub: 'Otomatis +$_deadlineBawaanHari hari, ketuk untuk ubah',
@@ -635,10 +645,19 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
           },
         ),
         KV('Rekening tujuan', rekUtama == null ? 'Belum diatur' : '${rekUtama.nama} · Utama'),
-        if (_termin.dpPersen > 0 || _termin == _Termin.lunas) ...[
+        if (namaMarketing().isNotEmpty) ...[
+          gkDivider,
+          const Padding(padding: EdgeInsets.only(top: 10, bottom: 6), child: Text('Marketing (fee otomatis saat lunas)', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final m in <String?>[null, ...namaMarketing()])
+              ChoiceTag(m ?? 'Tanpa marketing', selected: _marketing == m, onTap: () => setState(() => _marketing = m)),
+          ]),
+          gap10,
+        ],
+        if (_termin.dpPersen > 0 || _termin == Termin.lunas) ...[
           gkDivider,
           SwitchRow(
-            title: _termin == _Termin.lunas ? 'Sudah dibayar sekarang' : 'DP sudah diterima sekarang',
+            title: _termin == Termin.lunas ? 'Sudah dibayar sekarang' : 'DP sudah diterima sekarang',
             sub: 'Kalau belum, catat nanti dari detail pesanan',
             value: _dpSekarang,
             onChanged: (v) => setState(() => _dpSekarang = v),
@@ -987,3 +1006,6 @@ class _PilihBarangState extends State<_PilihBarang> {
     return '$kata ${angka(tersedia)}${pesan > 0 ? ' · dipesan ${angka(pesan)}' : ''}${p.moq > 0 ? ' · MOQ ${angka(p.moq)}' : ''}';
   }
 }
+
+/// Nama kontak bertanda Marketing (penerima fee), seperti marketingList di Kotlin.
+List<String> namaMarketing() => (gk.db.store.suppliers.values.where((s) => s.isMarketing).map((s) => s.nama).toList()..sort());

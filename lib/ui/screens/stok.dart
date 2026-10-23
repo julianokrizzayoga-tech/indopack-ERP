@@ -228,7 +228,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
               .where((m) => m.tipe == 'KELUAR' && DateTime.now().difference(parseTgl(normalTanggal(m.tanggal)) ?? DateTime(2000)).inDays <= 30)
               .fold(0, (a, m) => a + m.qty);
           final habisDalam = keluar30 <= 0 ? null : (tersedia / (keluar30 / 30)).floor();
-          final owner = gk.isOwner;
+          final owner = gk.lihatSemua;
           return GkPage(
             title: p.namaBarang,
             under: CodeTag(p.kodeBarang),

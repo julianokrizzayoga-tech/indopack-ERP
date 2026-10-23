@@ -81,7 +81,7 @@ class _LaporanScreenState extends State<LaporanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!gk.isOwner) return const _LaporanStaf();
+    if (!gk.lihatSemua) return const _LaporanStaf();
     return LiveFuture<(LaporanJurnal?, String?)>(
       load: () async => (await gk.repo.laporanJurnal(_p.dariIso, _p.sampaiIso), await gk.repo.tanggalTutupBuku()),
       builder: (context, d) {
@@ -670,6 +670,26 @@ class _LabaPesananScreenState extends State<LabaPesananScreen> {
               ],
               if (_cust) ...[
                 if (cust.isEmpty) const GkCard(child: Text('Belum ada pesanan.', style: tMuted)),
+                // Seperti laporan penjualan per Industry di Odoo: jenis usaha mana yang paling banyak beli.
+                if (cust.any((c) => (gk.db.store.customers[c.customerId]?.jenisUsaha ?? '').isNotEmpty)) ...[
+                  GkCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Omzet per jenis usaha', style: tB),
+                      const SizedBox(height: 6),
+                      for (final e in () {
+                        final m = <String, double>{};
+                        for (final c in cust) {
+                          final j = gk.db.store.customers[c.customerId]?.jenisUsaha;
+                          final k = (j == null || j.isEmpty) ? 'Belum diisi' : j;
+                          m[k] = (m[k] ?? 0) + c.omzet;
+                        }
+                        return m.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+                      }())
+                        KV(e.key, rpRingkas(e.value)),
+                    ]),
+                  ),
+                  const SectionHeader('Per customer'),
+                ],
                 for (final c in cust) ...[
                   GkCard(
                     onTap: () => bukaRute(context, 'customer:${c.customerId}'),

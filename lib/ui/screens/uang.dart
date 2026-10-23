@@ -170,7 +170,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
             if (perHari.isEmpty) const EmptyState(icon: Icons.account_balance_wallet_outlined, title: 'Belum ada transaksi', message: 'Pembayaran invoice, hutang dan catat kas manual muncul di sini.'),
             const SizedBox(height: 16),
             GkList(children: [
-              if (gk.isOwner)
+              if (gk.lihatSemua)
                 GkTile(
                   leading: const IconBox(Icons.account_balance_wallet_rounded, soft: Soft.ink),
                   title: 'Modal & dividen',

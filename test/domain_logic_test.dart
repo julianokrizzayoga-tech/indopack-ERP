@@ -344,4 +344,19 @@ void main() {
       expect(data.namaKepalaGudang, 'Kepala Gudang Indopack');
     });
   });
+
+  test('customerOdooFieldsSurviveCloudAndLocalRoundTrip', () {
+    const c = CustomerEntity(id: 'C9', namaCustomer: 'Raka', jenisUsaha: 'Kedai kopi', terminDefault: 'dp30', marketing: 'Muslim');
+    final cloud = CustomerEntity.fromFirestore('C9', c.toFirestoreMap());
+    final lokal = customerEntityFromJson(Map<String, dynamic>.from(c.toJson()));
+    for (final x in [cloud, lokal]) {
+      expect((x.jenisUsaha, x.terminDefault, x.marketing), ('Kedai kopi', 'dp30', 'Muslim'));
+    }
+    // Dokumen lama dari Kotlin tanpa field baru tetap terbaca
+    expect(CustomerEntity.fromFirestore('C1', {'namaCustomer': 'Toko A'}).marketing, isNull);
+  });
+
+  test('roleComesFromEmailListNotWordsInEmail', () {
+    expect(FirebaseAuthManager.determineRoleForEmail('gudang.produksi@gmail.com'), UserRole.SUPER_ADMIN);
+  });
 }

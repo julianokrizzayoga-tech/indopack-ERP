@@ -77,6 +77,7 @@ Future<void> isiContohData(IndopackRepository r) async {
   await invoice('I-12', 'INV/IPL/10/26/0012', 'C-SEN', 0, 'PB-500-WHT', 'Paper Bowl 500ml', 1000, 1500, dp: 750000);
 
   await r.saveSupplier(const SupplierEntity(id: 'S-PJ', nama: 'CV Plastik Jaya', alamat: 'Tangerang', terminHari: 30));
+  await r.saveSupplier(const SupplierEntity(id: 'S-MKT', nama: 'Dimas', alamat: '', isMarketing: true));
   await r.createPurchaseOrder(
     PurchaseOrderEntity(id: 'PO-1', nomorPO: 'PO/IPL/2610/001', supplierId: 'S-PJ', tanggalPesan: _tgl(2), status: 'Dikirim Supplier', totalHarga: 5250000, createdAt: DateTime.now().millisecondsSinceEpoch),
     const [PurchaseOrderItemEntity(id: 'PO-1-0', poId: 'PO-1', kodeBarang: 'PP-PPI12-F-BNG', namaBarang: 'PP Inject 12 oz', qty: 5000, hargaSatuan: 1050, subtotal: 5250000)],

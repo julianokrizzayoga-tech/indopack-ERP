@@ -360,6 +360,16 @@ class CustomerEntity {
   final double batasKredit;
   final int createdAt;
 
+  /// Seperti Odoo: Industry, Customer Payment Terms, Salesperson. Hanya Flutter; Kotlin menyimpan
+  /// customer dengan merge sehingga field ini tidak terhapus bila customer diedit dari Kotlin.
+  final String? jenisUsaha;
+
+  /// Termin bawaan untuk invoice baru (nama enum Termin: dp30, dp50, lunas, tempo7, tempo14, tempo30).
+  final String? terminDefault;
+
+  /// Marketing yang membawa customer (kontak bertanda Marketing); otomatis terisi di invoice → fee marketing.
+  final String? marketing;
+
   const CustomerEntity({
     required this.id,
     required this.namaCustomer,
@@ -371,6 +381,9 @@ class CustomerEntity {
     this.bolehTanpaDp = false,
     this.batasKredit = 0.0,
     int? createdAt,
+    this.jenisUsaha,
+    this.terminDefault,
+    this.marketing,
   }) : createdAt = createdAt ?? 0;
 
   List<String> semuaAlamat() {
@@ -393,8 +406,14 @@ class CustomerEntity {
     bool? bolehTanpaDp,
     double? batasKredit,
     int? createdAt,
+    Object? jenisUsaha = _sentinel,
+    Object? terminDefault = _sentinel,
+    Object? marketing = _sentinel,
   }) =>
       CustomerEntity(
+        jenisUsaha: identical(jenisUsaha, _sentinel) ? this.jenisUsaha : jenisUsaha as String?,
+        terminDefault: identical(terminDefault, _sentinel) ? this.terminDefault : terminDefault as String?,
+        marketing: identical(marketing, _sentinel) ? this.marketing : marketing as String?,
         id: id ?? this.id,
         namaCustomer: namaCustomer ?? this.namaCustomer,
         namaBisnis: identical(namaBisnis, _sentinel) ? this.namaBisnis : namaBisnis as String?,
@@ -417,6 +436,9 @@ class CustomerEntity {
         'alamatLain': alamatLain,
         'bolehTanpaDp': bolehTanpaDp,
         'createdAt': createdAt,
+        'jenisUsaha': jenisUsaha,
+        'terminDefault': terminDefault,
+        'marketing': marketing,
       };
 
   factory CustomerEntity.fromFirestore(String id, Map<String, dynamic> data) => CustomerEntity(
@@ -429,6 +451,9 @@ class CustomerEntity {
         alamatLain: data['alamatLain'] as String?,
         bolehTanpaDp: data['bolehTanpaDp'] as bool? ?? false,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        jenisUsaha: data['jenisUsaha'] as String?,
+        terminDefault: data['terminDefault'] as String?,
+        marketing: data['marketing'] as String?,
       );
 }
 

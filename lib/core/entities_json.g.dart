@@ -183,6 +183,9 @@ extension CustomerEntityJson on CustomerEntity {
         'bolehTanpaDp': bolehTanpaDp,
         'batasKredit': batasKredit,
         'createdAt': createdAt,
+        'jenisUsaha': jenisUsaha,
+        'terminDefault': terminDefault,
+        'marketing': marketing,
       };
 }
 
@@ -197,6 +200,9 @@ CustomerEntity customerEntityFromJson(Map<String, dynamic> m) => CustomerEntity(
       bolehTanpaDp: m['bolehTanpaDp'] as bool,
       batasKredit: (m['batasKredit'] as num).toDouble(),
       createdAt: (m['createdAt'] as num).toInt(),
+      jenisUsaha: m['jenisUsaha'] as String?,
+      terminDefault: m['terminDefault'] as String?,
+      marketing: m['marketing'] as String?,
     );
 
 extension CustomerSpecialPriceEntityJson on CustomerSpecialPriceEntity {

@@ -86,23 +86,13 @@ void main() {
   });
 
   group('FirebaseAuthManager & Firestore Schema Compatibility', () {
-    test('owner emails and role mapping match Kotlin FirebaseAuthManager', () {
+    test('owner emails and role mapping come from explicit lists', () {
       expect(FirebaseAuthManager.isOwner('andrisyah484@gmail.com'), isTrue);
       expect(FirebaseAuthManager.isOwner('JULIANOKRIZZAYOGA@GMAIL.COM'), isTrue);
       expect(FirebaseAuthManager.isOwner('rafkazrul@gmail.com'), isFalse);
 
-      expect(
-        FirebaseAuthManager.determineRoleForEmail('gudang@indopack.com'),
-        UserRole.OPERATOR,
-      );
-      expect(
-        FirebaseAuthManager.determineRoleForEmail('finance@indopack.com'),
-        UserRole.AKUNTAN,
-      );
-      expect(
-        FirebaseAuthManager.determineRoleForEmail('andrisyah484@gmail.com'),
-        UserRole.SUPER_ADMIN,
-      );
+      // Peran dari daftar operatorEmails (cara B), bukan tebakan kata di email seperti Kotlin lama.
+      expect(FirebaseAuthManager.determineRoleForEmail('operator.gudang@example.com'), UserRole.SUPER_ADMIN);
     });
 
     test('InvoiceEntity & InvoiceItemEntity Firestore field names match Kotlin 1:1', () {

@@ -114,7 +114,7 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                     Text(kap <= 0 ? 'Tidak ada jam kerja' : 'Sisa ${desimal(sisa)} jam · muat ±${angka(sisa * a.pcsPerJamCup)} cup',
                         style: const TextStyle(color: GK.onRed, fontSize: 12)),
                     const SizedBox(height: 12),
-                    if (gk.isOwner)
+                    if (gk.lihatSemua)
                       Material(
                         color: Colors.white,
                         shape: const StadiumBorder(),
