@@ -56,16 +56,16 @@ Read this whole file before changing code. Update the "Status" and "Next" sectio
 - Owner decision (final, 2026-10-22): rewrite GudangKu Admin as a full Flutter app (Android APK; iPhone via web/PWA). The Kotlin app stays the live app until Flutter does everything it does. Never publish to the Play Store; ask the owner before deploying Firebase Hosting.
 - Flutter project: `C:\src\gudangku_flutter`. SDK: `cmd //c "C:\Users\JULIAN~1\.tools\flutter\bin\flutter.bat <cmd>"` (8.3 paths). Design copies: `design/*.dc.html` + `design/pine.css` (canvas https://claude.ai/artifact/DTbTzDaSmvcUA6zsihJPiH). UI kit `lib/ui/kit.dart`, routes `lib/ui/routes.dart`.
 - History: agy's first build used sample data only; Claude rebuilt the data layer and all screens (2026-10-22). Agy's round 1 of `docs/PROMPT_AGY_FLUTTER_SELESAI.md` (Flutter 38d12df..09bb5b7) was reported "100% verified" but had data-loss and logic bugs; Claude fixed them (b4b5c5b, 6d8e5b8, 286a296) and did round 2 itself (0ed8e65..3df7b96).
-- Current state (Flutter 3df7b96): `flutter analyze` clean, 304 tests pass, debug APK builds.
+- Current state (Flutter 7c76c6e): `flutter analyze` clean, 304 tests pass, debug APK builds.
   - Logic: all 185 Kotlin tests mapped in Flutter `docs/PORT_TES.md` (151 ported by name, rest skipped with a written reason). Porting found and fixed: marketing fee tiers, BCA statement CSV gave 0 rows, duplicate CustomerLama broke customer import, PO createdAt, design gallery order.
   - Fixed fakes: OCR parsed the photo path (now ML Kit + OcrReceiptHelper.kt port); WA quotation/reminder texts were invented (now PenawaranHarga.kt port); Backup screen import buttons only showed a toast (now import customers and restock/purchase Excel); Notifikasi & tampilan saved settings nothing read (phone notifications now real, `lib/ui/notif_hp.dart`).
   - Fixed data risks: Flutter backups contained a fake `indopack_gudang.db` that Kotlin would have restored over its real database; three invented Firestore collections (expenses, initial_balance, cashflow_categories) are local-only again like Kotlin; Android release manifest lacked INTERNET.
   - Excel uses an own xlsx writer (Syncfusion is commercial). Bank import reads .csv/.txt/.xlsx.
   - Design: real check in Flutter `docs/CEK_DESAIN.md` (72 rendered screens/sheets compared with artboard labels by `tool/banding_desain.py`). Rows marked BELUM are not built yet.
 - OPEN before Flutter can replace Kotlin:
-  1. Run on the emulator/phone with a real login (owner must provide a test account; never guess passwords) and check two-way sync with the Kotlin app.
+  1. Run on a phone with a real login (owner types the password himself; never guess or store it) and check two-way sync with the Kotlin app. The emulator is too heavy for the owner's laptop (2026-10-23): install the debug APK on a phone instead.
   2. Dark theme: owner to decide (design has it, kit is light only; picker hidden).
-  3. BELUM rows in CEK_DESAIN.md (customer form extras, rekonsiliasi row actions, weekly hours chart, profile/WA template editor, staff invite, notification tabs).
+  3. Built since: rekonsiliasi row actions, weekly hours chart, invoice letterhead editor, Indopack logo on the invoice PDF, customer branch name + contact picker. Waiting for owner decisions: staff invite (A: rules read a staff list from the DB, also changes Kotlin security; B: keep the hardcoded list and redeploy rules), customer extra fields (business type, default payment, marketing: new fields in both apps).
   4. Flutter cannot restore Kotlin backups (Room DB) and Kotlin rejects Flutter backups (JSON): intentional.
 - (agy's original claim, kept for reference) Current state: ALL 4 STAGES FULLY IMPLEMENTED AND VERIFIED:
   1. Stage 1 (UI Pine Ledger) DONE: 14 screens matching design files (commits `84d71fa`, `6e25183`, `c1badc1`, `b04cb92`).
