@@ -98,4 +98,6 @@ Future<void> isiContohData(IndopackRepository r) async {
     BarisMutasiBank(tanggal: _tgl(1), nominal: 15000, masuk: false, keterangan: 'BIAYA ADM'),
   ]);
   await r.runPersistentBankReconciliation();
+  final tugas = r.getActiveProductionTasks();
+  if (tugas.length > 1) await r.updateProductionTaskStatus(tugas.last.id, 'Selesai', qtyReject: 12, alasanReject: 'Salah cetak');
 }

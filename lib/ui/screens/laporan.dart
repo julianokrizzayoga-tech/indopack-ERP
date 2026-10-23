@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/akuntansi.dart';
 import '../../core/entities.dart';
 import '../../core/indopack_repository.dart';
-import '../../core/jadwal_produksi.dart' show LocalDate;
+import '../../core/jadwal_produksi.dart' show JadwalAturan, LocalDate;
 import '../app.dart';
 import '../data.dart' show namaCustomer;
 import '../format.dart';
@@ -309,6 +309,67 @@ class _Batang extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Container(width: 12, height: h < 2 ? 2 : h, decoration: BoxDecoration(color: c, borderRadius: const BorderRadius.vertical(top: Radius.circular(4))));
+}
+
+/// Jam produksi per minggu (Senin) dari tugas selesai: screening vs cetak, dibandingkan kapasitas jam kerja.
+class _JamMingguan extends StatelessWidget {
+  const _JamMingguan(this.selesai, this.aturan);
+  final List<BarisLaporanProduksi> selesai;
+  final JadwalAturan aturan;
+
+  @override
+  Widget build(BuildContext context) {
+    final minggu = <DateTime, (double, double)>{};
+    for (final b in selesai) {
+      final ms = b.task.selesaiTimestamp ?? b.task.mulaiTimestamp;
+      if (ms == null) continue;
+      final t = DateTime.fromMillisecondsSinceEpoch(ms);
+      final senin = DateTime(t.year, t.month, t.day - (t.weekday - 1));
+      final screen = b.task.logoBaru ? aturan.jamScreenBaru : aturan.jamScreenAda;
+      final total = b.jamNyata ?? b.jamRencana;
+      final (s, c) = minggu[senin] ?? (0.0, 0.0);
+      minggu[senin] = (s + screen.clamp(0, total), c + (total - screen).clamp(0, double.infinity));
+    }
+    if (minggu.isEmpty) return const Text('Belum ada tugas selesai di periode ini.', style: tMuted);
+    final kunci = minggu.keys.toList()..sort();
+    final kapasitas = aturan.jamKerjaPerHari * 5;
+    var maks = kapasitas;
+    for (final v in minggu.values) {
+      if (v.$1 + v.$2 > maks) maks = v.$1 + v.$2;
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 14, children: [
+        const _Legenda(GK.amberMid, 'Screening'),
+        const _Legenda(GK.sky, 'Cetak'),
+        _Legenda(GK.hint, 'Kapasitas ${kapasitas.round()} j'),
+      ]),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 150,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (final k in kunci)
+            Expanded(
+              child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                Text('${(minggu[k]!.$1 + minggu[k]!.$2).round()} j', style: const TextStyle(fontSize: 10, color: GK.muted)),
+                const SizedBox(height: 2),
+                SizedBox(
+                  height: 110,
+                  child: Stack(alignment: Alignment.bottomCenter, children: [
+                    Positioned(left: 0, right: 0, bottom: kapasitas / maks * 110, child: Container(height: 1, color: GK.hint)),
+                    Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      _Batang(minggu[k]!.$2 / maks * 110, GK.sky),
+                      _Batang(minggu[k]!.$1 / maks * 110, GK.amberMid),
+                    ]),
+                  ]),
+                ),
+                const SizedBox(height: 4),
+                Text(tglPendek(k), style: tSmall),
+              ]),
+            ),
+        ]),
+      ),
+    ]);
+  }
 }
 
 class _Legenda extends StatelessWidget {
@@ -681,6 +742,8 @@ class _LaporanProduksiScreenState extends State<LaporanProduksiScreen> {
                 StatCard(icon: Icons.verified_rounded, soft: Soft.ok, value: cup + reject == 0 ? '0%' : persen(reject / (cup + reject)), label: 'Reject rata-rata'),
                 StatCard(icon: Icons.alarm_rounded, soft: telat > 0 ? Soft.red : Soft.gray, value: '$telat tugas', label: 'Telat'),
               ),
+              const SectionHeader('Jam terpakai per minggu'),
+              GkCard(child: _JamMingguan(selesai, gk.repo.aturanJadwal(gk.db.store.companyProfile))),
               const SectionHeader('Kinerja operator'),
               if (op.isEmpty) const GkCard(child: Text('Belum ada tugas selesai.', style: tMuted)),
               if (op.isNotEmpty)
