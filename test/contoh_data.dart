@@ -93,4 +93,9 @@ Future<void> isiContohData(IndopackRepository r) async {
   ));
   await r.simpanProspek(ProspekEntity(id: 'PRS-1', nama: 'Kopi Senandika', wa: '081200001111', lokasi: 'Pamulang', produkMinat: 'PP 16 oz · ±3.000/bulan', sumber: 'Instagram', tahap: 'Dihubungi', followUp: _tgl(0), createdAt: DateTime.now().millisecondsSinceEpoch));
   await r.simpanProspek(ProspekEntity(id: 'PRS-2', nama: 'Mie Ciputat', wa: '081200002222', produkMinat: 'Paper bowl 500 ml', sumber: 'Referensi', tahap: 'Penawaran', createdAt: DateTime.now().millisecondsSinceEpoch));
+  await r.imporMutasiBank([
+    BarisMutasiBank(tanggal: _tgl(1), nominal: 750000, masuk: true, keterangan: 'TRSF E-BANKING CR KEDAI TEH SENJA'),
+    BarisMutasiBank(tanggal: _tgl(1), nominal: 15000, masuk: false, keterangan: 'BIAYA ADM'),
+  ]);
+  await r.runPersistentBankReconciliation();
 }
