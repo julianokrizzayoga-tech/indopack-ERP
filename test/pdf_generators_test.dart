@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:gudangku/core/entities.dart';
@@ -7,6 +8,7 @@ import 'package:gudangku/core/indopack_repository.dart';
 import 'package:gudangku/core/pdf_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('SuratJalan Data & Courier Plat Parsing (Port dari SuratJalanPdfDataTest.kt)', () {
     test('testCourierPlatParsingLogic', () {
       const rawKurirWithPlat = 'Dedi Supriyadi - Plat: B 9281 TQV';
@@ -94,6 +96,10 @@ void main() {
       expect(bytes.isNotEmpty, isTrue);
       final header = utf8.decode(bytes.sublist(0, 5), allowMalformed: true);
       expect(header, equals('%PDF-'));
+      // Logo Indopack (assets/logo_ipl.png) ikut di kop seperti PDF Kotlin.
+      expect(await PdfService.logoBawaan(), isNotNull);
+      final tanpaLogo = await PdfService.generateInvoicePdfBytes(details: details, logo: Uint8List(0));
+      expect(bytes.length, greaterThan(tanpaLogo.length + 10000));
     });
 
     test('generateSuratJalanPdfBytes generates valid PDF document', () async {

@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -155,6 +157,15 @@ class HpInvoiceData {
 /// PdfService
 /// Port dari PdfService.kt, SuratJalanPdfGenerator.kt, dan HpInvoicePdfGenerator.kt
 class PdfService {
+  /// Logo bawaan (salinan res/drawable/logo_ipl.png app Kotlin). Null bila aset tidak tersedia.
+  static Future<Uint8List?> logoBawaan() async {
+    try {
+      return (await rootBundle.load('assets/logo_ipl.png')).buffer.asUint8List();
+    } catch (_) {
+      return null;
+    }
+  }
+
   static final PdfColor yellowHeader = PdfColor.fromHex('#F2C230');
 
   // ---------------------------------------------------------------------------
@@ -164,9 +175,11 @@ class PdfService {
     required InvoiceWithDetails details,
     InvoiceTemplate? template,
     CompanyProfileEntity? profile,
+    Uint8List? logo,
   }) async {
     final pdf = pw.Document();
     final tpl = template ?? InvoiceTemplate.defaults(profile);
+    logo ??= await logoBawaan();
     final inv = details.invoice;
     final cust = details.customer;
 
@@ -194,14 +207,18 @@ class PdfService {
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
-                      pw.Text(
-                        tpl.companyName,
-                        style: pw.TextStyle(
-                          fontSize: 16,
-                          fontWeight: pw.FontWeight.bold,
-                          color: PdfColor.fromHex('#8B1A1A'),
+                      // Logo Indopack di kiri atas, lebar 200pt seperti PdfService.kt; teks nama usaha bila logo tidak ada.
+                      if (logo != null && logo.isNotEmpty)
+                        pw.Image(pw.MemoryImage(logo), width: 200)
+                      else
+                        pw.Text(
+                          tpl.companyName,
+                          style: pw.TextStyle(
+                            fontSize: 16,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColor.fromHex('#8B1A1A'),
+                          ),
                         ),
-                      ),
                       pw.SizedBox(height: 4),
                       pw.Text(tpl.street, style: const pw.TextStyle(fontSize: 8)),
                       pw.Text(tpl.cityPostal, style: const pw.TextStyle(fontSize: 8)),
