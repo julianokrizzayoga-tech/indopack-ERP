@@ -8,6 +8,7 @@ import '../../core/entities.dart';
 import '../../core/indopack_repository.dart';
 import '../../core/helpers.dart' show ALASAN_REJECT_BAWAAN, ALASAN_TELAT_BAWAAN, daftarAlasan;
 import '../../core/payment_methods.dart';
+import '../../core/pdf_service.dart' show InvoiceTemplate;
 import '../../core/pengaturan_lokal.dart';
 import '../app.dart';
 import '../data.dart';
@@ -318,6 +319,10 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
   late final _email = TextEditingController(text: _p.email);
   late final _piutang = TextEditingController(text: '${_p.thresholdPiutangHari}');
   late final _diskon = TextEditingController(text: desimal(_p.thresholdApprovalDiskonPersen));
+  late final InvoiceTemplate _tpl = InvoiceTemplate.load(localDb: gk.local, profile: _p, utama: gk.rekening.utama);
+  late final _tplJudul = TextEditingController(text: _tpl.invoiceTitle);
+  late final _tplJalan = TextEditingController(text: _tpl.street);
+  late final _tplKota = TextEditingController(text: _tpl.cityPostal);
   late List<String> _catatan = [...gk.setelan.catatan];
   late List<OpsiSablon> _cetak = [...gk.setelan.opsiCetak];
   late List<OpsiSablon> _warna = [...gk.setelan.opsiWarna];
@@ -350,7 +355,22 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
               GkField(label: 'Piutang lewat (hari)', controller: _piutang, keyboard: TextInputType.number),
               GkField(label: 'Diskon di atas', controller: _diskon, suffix: '%', keyboard: TextInputType.number),
             ),
-            const Note('Margin < 10% dan di bawah MOQ selalu butuh persetujuan.'),
+            gap10,
+            const KV('Margin di bawah', '10% → selalu ACC Owner'),
+            const KV('Qty di bawah MOQ barang', 'selalu ACC Owner'),
+            const KV('Produksi tanpa DP', 'izin Owner per customer'),
+            const Note('Batas margin & MOQ tetap (keputusan owner); MOQ diatur per barang di Stok.'),
+          ]),
+        ),
+        const SectionHeader('Kop invoice PDF'),
+        GkCard(
+          child: Column(children: [
+            GkField(label: 'Judul dokumen', controller: _tplJudul),
+            gap10,
+            GkField(label: 'Alamat baris 1', controller: _tplJalan),
+            gap10,
+            GkField(label: 'Alamat baris 2 (kota, kode pos)', controller: _tplKota),
+            const Note('Nama usaha dari Identitas, rekening dari Rekening Utama, catatan dari Catatan bawaan.'),
           ]),
         ),
         SectionHeader('Catatan bawaan invoice', action: 'Tambah', onAction: () => _isiTeks(context, 'Catatan baru', (v) => setState(() => _catatan = [..._catatan, v]))),
@@ -417,6 +437,19 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
         updatedAt: DateTime.now().millisecondsSinceEpoch,
       ));
       await gk.setelan.simpanCatatan(_catatan);
+      await InvoiceTemplate.save(
+        gk.local,
+        InvoiceTemplate(
+          companyName: _nama.text.trim(),
+          invoiceTitle: _tplJudul.text,
+          street: _tplJalan.text,
+          cityPostal: _tplKota.text,
+          bankName: _tpl.bankName,
+          accountHolder: _tpl.accountHolder,
+          accountNumber: _tpl.accountNumber,
+          notes: _catatan.join('\n'),
+        ),
+      );
       await gk.setelan.simpanCetak(_cetak);
       await gk.setelan.simpanWarna(_warna);
       return true;
