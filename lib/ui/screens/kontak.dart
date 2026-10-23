@@ -1,5 +1,6 @@
 // Kontak (artboard H-*): customer, prospek, supplier — daftar, detail, form.
 import 'package:flutter/material.dart';
+import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
@@ -298,6 +299,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
   late final _wa = TextEditingController(text: _lama?.phone ?? widget.dariProspek?.wa);
   late final _kota = TextEditingController(text: _lama?.lokasi ?? widget.dariProspek?.lokasi);
   late final _alamat = TextEditingController(text: _lama?.alamat);
+  final _cabang = TextEditingController();
   late bool _tanpaDp = _lama?.bolehTanpaDp ?? false;
   bool _busy = false;
 
@@ -313,6 +315,18 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
           ]),
         ]),
         children: [
+          if (_lama == null) ...[
+            gap10,
+            GkList(children: [
+              GkTile(
+                leading: const IconBox(Icons.contacts_rounded, soft: Soft.sky),
+                title: 'Ambil dari kontak HP',
+                sub: 'Isi nama & nomor otomatis',
+                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                onTap: _dariKontak,
+              ),
+            ]),
+          ],
           const SectionHeader('Usaha'),
           GkCard(
             child: Column(children: [
@@ -324,14 +338,38 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
               const Note('Nomor WA wajib untuk kirim invoice & pengingat.'),
             ]),
           ),
-          const SectionHeader('Alamat kirim utama'),
-          GkCard(child: GkField(label: 'Alamat', controller: _alamat, lines: 3)),
+          SectionHeader(_lama == null ? 'Cabang pertama' : 'Alamat kirim utama'),
+          GkCard(
+            child: Column(children: [
+              if (_lama == null) ...[GkField(label: 'Nama cabang (opsional)', controller: _cabang, hint: 'mis. Pamulang'), gap10],
+              GkField(label: 'Alamat kirim', controller: _alamat, lines: 3),
+              if (_lama == null) const Note('Cabang lain bisa ditambah dari detail customer → Alamat.'),
+            ]),
+          ),
           const SectionHeader('Pembayaran'),
           GkCard(
             child: SwitchRow(title: 'Boleh tanpa DP', sub: 'Pesanan langsung diproses tanpa menunggu DP', value: _tanpaDp, onChanged: (v) => setState(() => _tanpaDp = v), owner: true),
           ),
         ],
       );
+
+  /// Pemilih kontak bawaan HP (tanpa izin baca semua kontak).
+  Future<void> _dariKontak() async {
+    try {
+      final k = await FlutterNativeContactPicker().selectPhoneNumber();
+      if (k == null || !mounted) return;
+      setState(() {
+        if ((k.fullName ?? '').trim().isNotEmpty) {
+          _pic.text = k.fullName!.trim();
+          if (_usaha.text.trim().isEmpty) _usaha.text = k.fullName!.trim();
+        }
+        final no = k.selectedPhoneNumber ?? k.phoneNumbers?.firstOrNull;
+        if (no != null) _wa.text = no;
+      });
+    } catch (e) {
+      if (mounted) toast(context, 'Kontak tidak bisa dibuka: $e');
+    }
+  }
 
   Future<void> _simpan(bool lanjutInvoice) async {
     final usaha = _usaha.text.trim(), pic = _pic.text.trim();
@@ -346,7 +384,8 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
       namaCustomer: pic.isEmpty ? usaha : pic,
       namaBisnis: usaha.isEmpty ? null : usaha,
       phone: _wa.text.trim(),
-      alamat: _alamat.text.trim(),
+      // Alamat tetap satu teks (sama dengan Kotlin); nama cabang ditulis di depannya.
+      alamat: _cabang.text.trim().isEmpty ? _alamat.text.trim() : '${_cabang.text.trim()} — ${_alamat.text.trim()}',
       lokasi: _kota.text.trim().isEmpty ? null : _kota.text.trim(),
       alamatLain: _lama?.alamatLain,
       bolehTanpaDp: _tanpaDp,
