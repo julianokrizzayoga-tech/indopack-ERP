@@ -26,6 +26,8 @@ object FirebaseAuthManager {
     fun isLoggedIn(): Boolean = auth.currentUser != null
 
     /** Owner: satu-satunya akun yang boleh ACC (margin, MOQ, diskon, pengeluaran) & memberi izin produksi tanpa DP. */
+    // Operator tetap dari daftar (samakan dengan operatorEmails Flutter & isStaff() firestore.rules)
+    private val OPERATOR_EMAILS = setOf("indopacklestari56@gmail.com")
     private val OWNER_EMAILS = setOf("andrisyah484@gmail.com", "julianokrizzayoga@gmail.com") // samakan dengan isOwner() di firestore.rules
 
     fun isOwner(): Boolean = auth.currentUser?.email?.trim()?.lowercase() in OWNER_EMAILS
@@ -35,8 +37,9 @@ object FirebaseAuthManager {
     }
 
     fun determineRoleForEmail(email: String): UserRole {
-        val clean = email.lowercase()
+        val clean = email.trim().lowercase()
         return when {
+            clean in OPERATOR_EMAILS -> UserRole.OPERATOR
             clean.contains("operator") || clean.contains("gudang") || clean.contains("staff") || clean.contains("produksi") -> UserRole.OPERATOR
             clean.contains("akuntan") || clean.contains("finance") || clean.contains("keuangan") || clean.contains("kasir") || clean.contains("accounting") -> UserRole.AKUNTAN
             else -> UserRole.SUPER_ADMIN

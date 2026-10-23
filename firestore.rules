@@ -11,7 +11,9 @@ service cloud.firestore {
         && request.auth.token.email.lower() in [
           'andrisyah484@gmail.com',
           'julianokrizzayoga@gmail.com',
-          'rafkazrul@gmail.com'
+          'rafkazrul@gmail.com',
+          // Operator (hanya jadwal produksi di app); samakan dengan operatorEmails di app Flutter
+          'indopacklestari56@gmail.com'
         ];
     }
 
