@@ -358,5 +358,7 @@ void main() {
 
   test('roleComesFromEmailListNotWordsInEmail', () {
     expect(FirebaseAuthManager.determineRoleForEmail('gudang.produksi@gmail.com'), UserRole.SUPER_ADMIN);
+    expect(FirebaseAuthManager.determineRoleForEmail(' IndopackLestari56@gmail.com '), UserRole.OPERATOR);
+    expect(FirebaseAuthManager.determineRoleForEmail('rafkazrul@gmail.com'), UserRole.SUPER_ADMIN);
   });
 }

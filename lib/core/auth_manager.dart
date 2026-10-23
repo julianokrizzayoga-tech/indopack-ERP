@@ -81,7 +81,7 @@ class FirebaseAuthManager {
 
   /// Operator: hanya jadwal & tugas produksi (tanpa harga dan uang). Cara B: daftar tetap di kode,
   /// samakan dengan isStaff() di firestore.rules. Email lain yang terdaftar = Admin (akses penuh).
-  static const Set<String> operatorEmails = {};
+  static const Set<String> operatorEmails = {'indopacklestari56@gmail.com'};
 
   /// Peran dari daftar email, bukan tebakan kata di email dan bukan dokumen `users` (bisa diubah sendiri oleh staf).
   static UserRole determineRoleForEmail(String email) =>
