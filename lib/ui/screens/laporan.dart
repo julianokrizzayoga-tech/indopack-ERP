@@ -772,6 +772,22 @@ class _LaporanProduksiScreenState extends State<LaporanProduksiScreen> {
                 const SectionHeader('Penyebab reject'),
                 GkList(children: [for (final a in rej) GkTile(title: a.key, trailing: Text(angka(a.value), style: tB))]),
               ],
+              if (l.rejectSupplier.isNotEmpty) ...[
+                const SectionHeader('Reject per supplier cup'),
+                const Note('Bahan klaim ke supplier. Supplier = barang masuk terakhir sebelum tugas selesai; cek alasannya, reject karena sablon bukan salah supplier.'),
+                gap10,
+                GkList(children: [
+                  for (final r in l.rejectSupplier)
+                    GkTile(
+                      title: r.supplier,
+                      sub: [for (final a in r.alasan.entries) '${a.key} ${angka(a.value)}'].join(' · '),
+                      trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                        Text('${angka(r.qty)} pcs', style: tB),
+                        Text(rp(r.nilai), style: tSmall),
+                      ]),
+                    ),
+                ]),
+              ],
             ],
           );
         },

@@ -31,7 +31,7 @@ class NotifHp {
       // shortcut: zona tetap WIB (gudang di Tangerang); pakai zona HP bila ada staf di WITA/WIT.
       tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
       await _p.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+        settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_notif')),
         onDidReceiveNotificationResponse: (r) {
           final ctx = kunciNavigasi.currentContext;
           if (ctx != null && (r.payload ?? '').isNotEmpty) bukaRute(ctx, r.payload!);

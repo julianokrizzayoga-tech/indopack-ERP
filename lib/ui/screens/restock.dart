@@ -189,6 +189,7 @@ class _POBaruScreenState extends State<POBaruScreen> {
   SupplierEntity? _sup;
   final List<_BarisPo> _baris = [];
   DateTime? _datang;
+  double? _lead;
   bool _dariSaran = false, _busy = false;
   String _nomor = '';
 
@@ -204,8 +205,9 @@ class _POBaruScreenState extends State<POBaruScreen> {
   void _pakaiSupplier(SupplierEntity s) {
     setState(() {
       _sup = s;
-      final lead = gk.db.store.purchaseOrders.values.where((p) => p.supplierId == s.id).isEmpty ? 3 : 3;
-      _datang = DateTime.now().add(Duration(days: lead));
+      // Lead time nyata dari PO yang sudah diterima; 3 hari bila supplier belum punya riwayat.
+      _lead = gk.repo.leadTimeSupplier()[s.nama];
+      _datang = DateTime.now().add(Duration(days: _lead?.ceil() ?? 3));
     });
   }
 
@@ -336,6 +338,11 @@ class _POBaruScreenState extends State<POBaruScreen> {
           child: Column(children: [
             GkTile(
               title: 'Perkiraan datang',
+              sub: _sup == null
+                  ? null
+                  : _lead == null
+                      ? 'Belum ada riwayat PO diterima, kira-kira 3 hari'
+                      : 'Biasanya ${desimal(_lead!)} hari sejak pesan (riwayat PO)',
               trailing: Text(_datang == null ? 'Pilih' : tglHari(_datang!), style: tB),
               onTap: () async {
                 final t = await pilihTanggal(context, isoTgl(_datang ?? DateTime.now()));

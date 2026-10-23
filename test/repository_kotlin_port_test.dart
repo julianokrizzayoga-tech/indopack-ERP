@@ -1206,6 +1206,28 @@ void main() {
     expect(lap.reject, {'Salah cetak': 5});
   });
 
+  test('rejectIsGroupedBySupplierOfLastIncomingStock', () async {
+    db.store.suppliers['S1'] = const SupplierEntity(id: 'S1', nama: 'Pabrik A');
+    await repo.recordManualStockMovement(kodeBarang: 'CUP', qty: 1000, tipe: 'MASUK', referensi: 'PO-1', supplierId: 'S1', hargaSatuan: 120);
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    final t = repo.getActiveProductionTasks().single;
+    await repo.updateProductionTaskStatus(t.id, 'Selesai', qtyReject: 5, alasanReject: 'Cup sobek', alasanTelat: 'Tinta habis');
+    final hariIni = LocalDate.now();
+    final r = (await repo.laporanProduksi(hariIni, hariIni)).rejectSupplier.single;
+    expect(r.supplier, 'Pabrik A');
+    expect(r.qty, 5);
+    expect(r.nilai, 600);
+    expect(r.alasan, {'Cup sobek': 5});
+  });
+
+  test('leadTimeIsAverageDaysFromOrderToReceipt', () {
+    db.store.suppliers['S1'] = const SupplierEntity(id: 'S1', nama: 'Pabrik A');
+    db.store.purchaseOrders['A'] = const PurchaseOrderEntity(id: 'A', nomorPO: 'A', supplierId: 'S1', tanggalPesan: '2026-10-01', status: 'Diterima', diterimaTanggal: '2026-10-04');
+    db.store.purchaseOrders['B'] = const PurchaseOrderEntity(id: 'B', nomorPO: 'B', supplierId: 'Pabrik A', tanggalPesan: '2026-10-05', status: 'Diterima', diterimaTanggal: '2026-10-10');
+    db.store.purchaseOrders['C'] = const PurchaseOrderEntity(id: 'C', nomorPO: 'C', supplierId: 'S1', tanggalPesan: '2026-10-11', status: 'Dipesan');
+    expect(repo.leadTimeSupplier(), {'Pabrik A': 4.0});
+  });
+
   test('realSpeedComesFromRecentFinishedTasks', () async {
     final n = DateTime.now();
     final mulai = DateTime(n.year, n.month, n.day, 8).millisecondsSinceEpoch;

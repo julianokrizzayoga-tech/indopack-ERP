@@ -267,6 +267,9 @@ class SaranRestock {
   final String kodeBeli;
   final double hargaBeli;
 
+  /// Rata-rata hari pesan sampai diterima dari supplier ini (null bila belum ada PO diterima).
+  final double? leadTimeHari;
+
   const SaranRestock({
     required this.kodeBarang,
     required this.namaBarang,
@@ -278,7 +281,18 @@ class SaranRestock {
     this.supplier,
     required this.kodeBeli,
     required this.hargaBeli,
+    this.leadTimeHari,
   });
+}
+
+/// Cup reject produksi yang dibeli dari satu supplier (bahan klaim).
+class RejectSupplier {
+  final String supplier;
+  int qty = 0;
+  double nilai = 0.0;
+  final Map<String, int> alasan = {};
+
+  RejectSupplier(this.supplier);
 }
 
 class JatuhTempoRingkas {
@@ -445,8 +459,10 @@ class LaporanProduksi {
   final List<BarisLaporanProduksi> baris;
   final Map<String, int> alasanTelat;
   final Map<String, int> reject;
+  final List<RejectSupplier> rejectSupplier;
 
-  const LaporanProduksi(this.baris, this.alasanTelat, this.reject);
+  const LaporanProduksi(this.baris, this.alasanTelat, this.reject,
+      [this.rejectSupplier = const []]);
 }
 
 // ----------------------------------------------------
@@ -3435,6 +3451,7 @@ class IndopackRepository {
       }
     }
     final dipesan = await stokDipesan();
+    final lead = leadTimeSupplier();
     final out = <SaranRestock>[];
     for (final p in db.store.products.values.where((p) => !p.isArchived)) {
       final masuk = masukPo[p.kodeBarang] ?? 0;
@@ -3459,9 +3476,34 @@ class IndopackRepository {
         supplier: termurah?.supplier,
         kodeBeli: termurah?.kodeBarang ?? p.kodeBarang,
         hargaBeli: termurah?.hargaBeli ?? p.hargaBeli,
+        leadTimeHari: termurah == null ? null : lead[termurah.supplier],
       ));
     }
     return out;
+  }
+
+  /// Rata-rata hari dari tanggal pesan sampai diterima, per supplier, dari 5 PO diterima terakhir
+  /// (seperti lead time Odoo yang dihitung dari riwayat, tanpa field baru di data supplier).
+  Map<String, double> leadTimeSupplier() {
+    final per = <String, List<(LocalDate, int)>>{};
+    for (final po in db.store.purchaseOrders.values) {
+      if (po.status != 'Diterima' || po.diterimaTanggal == null) continue;
+      final a = tanggalLokal(po.tanggalPesan), b = tanggalLokal(po.diterimaTanggal!);
+      if (a == null || b == null) continue;
+      final hari = b.toDateTimeUtc().difference(a.toDateTimeUtc()).inDays;
+      if (hari < 0) continue;
+      // PO dari saran restock menyimpan nama supplier, PO manual menyimpan id: samakan ke nama.
+      final nama = db.store.suppliers[po.supplierId]?.nama ?? po.supplierId;
+      per.putIfAbsent(nama, () => []).add((a, hari));
+    }
+    return {
+      for (final e in per.entries)
+        e.key: () {
+          final l = e.value..sort((x, y) => y.$1.compareTo(x.$1));
+          final ambil = l.take(5).toList();
+          return ambil.fold<int>(0, (s, x) => s + x.$2) / ambil.length;
+        }(),
+    };
   }
 
   Future<String> buatPoDariSaran(
@@ -4748,7 +4790,35 @@ class IndopackRepository {
           : 'Tanpa alasan';
       reject[k] = (reject[k] ?? 0) + b.task.qtyReject;
     }
-    return LaporanProduksi(baris, alasanTelat, reject);
+    // Supplier cup = barang masuk terakhir (dengan supplier) sebelum tugas selesai.
+    final masuk = db.stockMovements
+        .where((m) => m.tipe == 'MASUK' && (m.supplierId ?? '').isNotEmpty)
+        .toList()
+      ..sort((x, y) => y.id.compareTo(x.id)); // id naik sesuai urutan catat
+    final rejectSupplier = <String, RejectSupplier>{};
+    for (final b in baris.where((b) => b.task.qtyReject > 0)) {
+      final selesai = tgl(b.task.selesaiTimestamp!);
+      final m = masuk.where((m) {
+        final t = tanggalLokal(m.tanggal);
+        return m.kodeBarang == b.task.kodeBarang && t != null && t <= selesai;
+      }).firstOrNull;
+      final id = m?.supplierId;
+      final nama = id == null
+          ? 'Supplier tidak diketahui'
+          : (db.store.suppliers[id]?.nama ?? id);
+      final r = rejectSupplier.putIfAbsent(nama, () => RejectSupplier(nama));
+      r.qty += b.task.qtyReject;
+      r.nilai += b.task.qtyReject *
+          (m?.hargaSatuan ??
+              db.store.products[b.task.kodeBarang]?.hargaBeli ??
+              0.0);
+      final k = (b.task.alasanReject ?? '').trim().isEmpty
+          ? 'Tanpa alasan'
+          : b.task.alasanReject!;
+      r.alasan[k] = (r.alasan[k] ?? 0) + b.task.qtyReject;
+    }
+    return LaporanProduksi(baris, alasanTelat, reject,
+        rejectSupplier.values.toList()..sort((x, y) => y.qty.compareTo(x.qty)));
   }
 
   // ----------------------------------------------------

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
+import '../../core/helpers.dart' show dihitungDiLaba;
 import '../../core/indopack_repository.dart';
 import '../../core/jadwal_produksi.dart';
 import '../app.dart';
@@ -98,7 +99,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             gap14,
             if (d.kosong) const _HariPertama() else ...[
               owner ? _HeroOwner(d, r) : _HeroAdmin(d, r),
-              if (owner) ...[gap14, _StatOwner(d), if (d.neraca != null) ...[gap14, _Kekayaan(d.neraca!)]],
+              if (owner) ...[gap14, _StatOwner(d), gap14, _LabaTunai(d, r), if (d.neraca != null) ...[gap14, _Kekayaan(d.neraca!, d.potensiJual)]],
               if (!owner) ...[
                 const SectionHeader('Perlu tindakan'),
                 _Tindakan(d.tindakan),
@@ -220,6 +221,7 @@ class _Dash {
   List<(InvoiceEntity, double, double)> labaPesanan = [];
   String? tutupBuku;
   Neraca? neraca;
+  double dpMasuk = 0, uangKeluar = 0, potensiJual = 0;
 
   static bool _di(String tgl, (String, String) r) {
     final t = normalTanggal(tgl);
@@ -270,10 +272,15 @@ class _Dash {
         .where((t) => normalTanggal(t.deadlineTanggal).compareTo(isoTgl(now)) < 0 && (t.alasanTelat ?? '').isEmpty)
         .length;
 
-    // Uang
+    // Uang. Sisa tagihan dihitung dari pembayaran (sama dengan Neraca), bukan field remainingAmount.
+    final dibayar = <String, double>{};
+    for (final p in s.payments.values) {
+      dibayar[p.invoiceId] = (dibayar[p.invoiceId] ?? 0) + p.jumlah;
+    }
+    double sisa(InvoiceEntity i) => math.max(0.0, i.totalAkhir - (dibayar[i.id] ?? 0));
     for (final i in sah) {
-      if (i.remainingAmount > 0.5) {
-        d.piutang += i.remainingAmount;
+      if (sisa(i) > 0.5) {
+        d.piutang += sisa(i);
         d.piutangN++;
         final umur = now.difference(parseTgl(normalTanggal(i.tanggal)) ?? now).inDays;
         if (umur > 30) d.piutangLama++;
@@ -294,12 +301,17 @@ class _Dash {
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
     for (final t in kas) {
       d.saldo += t.tipe == 'MASUK' ? t.nominal : -t.nominal;
+      // Laba tunai seperti dashboard Owner lama: uang masuk pesanan - biaya (transfer antar rekening tidak dihitung).
+      if (_di(t.tanggal, cur)) {
+        if (t.tipe == 'MASUK' && (t.invoiceId ?? '').isNotEmpty) d.dpMasuk += t.nominal;
+        if (t.tipe == 'KELUAR' && dihitungDiLaba(t.kategori)) d.uangKeluar += t.nominal;
+      }
     }
     for (var w = 0; w < 4; w++) {
       final a = now.add(Duration(days: 7 * w)), b = a.add(const Duration(days: 6));
       final r = (isoTgl(a), isoTgl(b));
       d.arusLabel.add(tglPendek(a));
-      d.arusMasuk.add(sah.where((i) => i.remainingAmount > 0.5 && i.dueDate != null && _di(isoTgl(DateTime.fromMillisecondsSinceEpoch(i.dueDate!)), r)).fold(0.0, (x, i) => x + i.remainingAmount));
+      d.arusMasuk.add(sah.where((i) => sisa(i) > 0.5 && i.dueDate != null && _di(isoTgl(DateTime.fromMillisecondsSinceEpoch(i.dueDate!)), r)).fold(0.0, (x, i) => x + sisa(i)));
       d.arusKeluar.add(s.hutangPiutangs.values
           .where((x) => x.tipe == 'HUTANG' && x.status == 'Belum Lunas' && (x.jatuhTempo ?? '').isNotEmpty && _di(x.jatuhTempo!, r))
           .fold(0.0, (x, hp) => x + repo.sisaHutangPiutang(hp)));
@@ -312,6 +324,7 @@ class _Dash {
     d.tipis = produk.where((p) => p.stockQty > 0 && p.stockQty < p.reorderPoint).toList()
       ..sort((a, b) => (a.stockQty / math.max(1, a.reorderPoint)).compareTo(b.stockQty / math.max(1, b.reorderPoint)));
     d.aman = d.sku - d.habis.length - d.tipis.length;
+    d.potensiJual = produk.where((p) => p.stockQty > 0).fold(0.0, (a, p) => a + p.stockQty * p.hargaJual);
 
     d.terbaru = invoicesTerbaru().take(4).toList();
 
@@ -455,9 +468,34 @@ class _StatOwner extends StatelessWidget {
 }
 
 /// Total kekayaan: uang (kas + bank) + nilai stok (harga beli) + piutang - hutang.
+/// Laba tunai periode: uang masuk dari pesanan dikurangi biaya, seperti metrik 2-4 dashboard Owner lama.
+class _LabaTunai extends StatelessWidget {
+  const _LabaTunai(this.d, this.r);
+  final _Dash d;
+  final Rentang r;
+
+  @override
+  Widget build(BuildContext context) {
+    final laba = d.dpMasuk - d.uangKeluar;
+    return GkCard(
+      onTap: () => bukaRute(context, 'cashflow'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Laba tunai · ${r.label}', style: tB),
+        const SizedBox(height: 4),
+        const Text('Uang yang benar-benar masuk dari pesanan dikurangi biaya yang dibayar.', style: tSmall),
+        const SizedBox(height: 8),
+        KV('Uang masuk dari pesanan', rp(d.dpMasuk)),
+        KV('Biaya dibayar', '− ${rp(d.uangKeluar)}', color: GK.red),
+        KV('Laba tunai', rp(laba), strong: true, color: laba < 0 ? GK.red : GK.ok),
+      ]),
+    );
+  }
+}
+
 class _Kekayaan extends StatelessWidget {
-  const _Kekayaan(this.n);
+  const _Kekayaan(this.n, this.potensiJual);
   final Neraca n;
+  final double potensiJual;
 
   @override
   Widget build(BuildContext context) {
@@ -473,6 +511,9 @@ class _Kekayaan extends StatelessWidget {
         KV('Nilai stok cup (harga beli)', rp(n.persediaan)),
         KV('Piutang customer', rp(n.piutang)),
         KV('Hutang', '− ${rp(n.utang)}', color: GK.red),
+        const SizedBox(height: 6),
+        // Harga jual hanya info: untungnya belum terjadi sampai stok terjual.
+        Note('Kalau semua stok dijual di harga jual: ${rp(potensiJual)}. Hanya info, tidak ikut dijumlah.'),
       ]),
     );
   }
