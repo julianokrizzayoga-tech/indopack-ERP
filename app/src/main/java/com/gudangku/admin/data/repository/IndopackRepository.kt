@@ -258,7 +258,10 @@ fun hargaTerakhirPerBarang(posTerbaruDulu: List<Pair<PurchaseOrderEntity, List<P
 val KATEGORI_EKUITAS = setOf("Setoran Modal", "Pengembalian Modal / Dividen")
 
 /** Laba kas: tanpa pindah dana antar rekening sendiri dan tanpa transaksi modal. */
-fun dihitungDiLaba(kategori: String) = kategori != KATEGORI_TRANSFER_INTERNAL && kategori !in KATEGORI_EKUITAS
+/** Saldo pembuka per rekening (jurnal pembuka Odoo: Kas lawan Ekuitas Saldo Awal), disimpan di cloud. Bukan pendapatan. */
+const val KATEGORI_SALDO_AWAL = "Saldo Awal"
+const val ID_SALDO_AWAL_KAS_TUNAI = "SALDO-AWAL-KAS-TUNAI"
+fun dihitungDiLaba(kategori: String) = kategori != KATEGORI_TRANSFER_INTERNAL && kategori != KATEGORI_SALDO_AWAL && kategori !in KATEGORI_EKUITAS
 
 /** Kategori kas keluar untuk ongkir kirim per pesanan (ditautkan lewat nomor invoice). */
 const val KATEGORI_ONGKIR_KIRIM = "Ongkir Pengiriman"
@@ -2729,7 +2732,8 @@ class IndopackRepository(private val db: AppDatabase) {
             piutang = piutangPesanan + piutangManual,
             persediaan = stockBatchDao.getAllBatchesFlow().first().sumOf { it.qtyTersisa * it.hargaBeliPabrik },
             utang = utang,
-            modalDisetor = transaksi.filter { it.kategori == "Setoran Modal" }.sumOf { it.nominal } -
+            // Saldo awal rekening = modal pembuka, bukan laba ditahan
+            modalDisetor = transaksi.filter { it.kategori == "Setoran Modal" || it.kategori == KATEGORI_SALDO_AWAL }.sumOf { it.nominal } -
                 transaksi.filter { it.kategori == "Pengembalian Modal / Dividen" }.sumOf { it.nominal }
         )
     }
@@ -4203,21 +4207,38 @@ class IndopackRepository(private val db: AppDatabase) {
     fun getInitialBalanceFlow(): Flow<InitialBalanceEntity?> = initialBalanceDao.getInitialBalanceFlow()
     fun getAllExpensesFlow(): Flow<List<ExpenseEntity>> = expenseDao.getAllExpensesFlow()
 
+    /**
+     * Modal awal kas tunai. Dulu hanya di Room HP ini (tiap HP beda); sekarang transaksi kas "Saldo Awal"
+     * ber-id tetap yang tersinkron ke cloud, sama dengan app Flutter. Nilai lokal dikosongkan supaya tidak dobel.
+     */
     suspend fun setInitialBalance(amount: Double, tanggal: String) = withContext(Dispatchers.IO) {
-        initialBalanceDao.setInitialBalance(
-            InitialBalanceEntity(
-                id = 1,
-                tanggal = tanggal.ifEmpty { Formatters.getCurrentDateStr() },
-                jumlah = amount,
-                updatedAt = System.currentTimeMillis()
+        val tgl = tanggal.ifEmpty { Formatters.getCurrentDateStr() }
+        // Nominal 0 tetap disimpan (Kotlin belum punya hapus kas di cloud); jumlahnya tidak berpengaruh.
+        recordManualCashflow(
+            CashflowTransactionEntity(
+                id = ID_SALDO_AWAL_KAS_TUNAI,
+                tanggal = tgl,
+                nominal = amount.coerceAtLeast(0.0),
+                kategori = KATEGORI_SALDO_AWAL,
+                tipe = "MASUK",
+                metodePembayaran = "Tunai",
+                sumberDana = "Kas Tunai",
+                keterangan = "Saldo awal Kas Tunai"
             )
         )
+        initialBalanceDao.setInitialBalance(InitialBalanceEntity(id = 1, tanggal = tgl, jumlah = 0.0, updatedAt = System.currentTimeMillis()))
         logActivity(
             tipe = "CASHFLOW",
             judul = "Saldo Awal Diperbarui",
-            deskripsi = "Saldo awal kas disetel menjadi ${Formatters.formatRupiah(amount)}",
-            refId = "initial_balance"
+            deskripsi = "Saldo awal Kas Tunai disetel menjadi ${Formatters.formatRupiah(amount)}",
+            refId = ID_SALDO_AWAL_KAS_TUNAI
         )
+    }
+
+    /** Sekali jalan: saldo awal lama yang masih di Room HP ini dipindah ke cloud. */
+    suspend fun pindahkanSaldoAwalKeCloud() = withContext(Dispatchers.IO) {
+        val lama = initialBalanceDao.getInitialBalance() ?: return@withContext
+        if (lama.jumlah > 0.0) setInitialBalance(lama.jumlah, lama.tanggal)
     }
 
     suspend fun recordExpense(

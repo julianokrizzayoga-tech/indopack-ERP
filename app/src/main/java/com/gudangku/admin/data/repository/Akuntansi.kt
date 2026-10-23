@@ -143,6 +143,7 @@ fun jurnalKas(tx: CashflowTransactionEntity, hp: HutangPiutangEntity?, pesanan: 
         hp != null -> akunHutangPiutang(hp)
         tx.hutangPiutangId != null -> if (tx.kategori == "Pembayaran Supplier") Akun.UTANG_USAHA else Akun.PIUTANG_LAIN
         tx.invoiceId != null -> Akun.PIUTANG_USAHA
+        tx.kategori == KATEGORI_SALDO_AWAL -> Akun.EKUITAS_SALDO_AWAL
         tx.kategori == "Setoran Modal" -> Akun.MODAL_DISETOR
         tx.kategori == "Pengembalian Modal / Dividen" -> Akun.PRIVE
         tx.kategori == "Ongkir Pembelian" -> Akun.PERSEDIAAN // ongkir pabrik ikut modal per pcs

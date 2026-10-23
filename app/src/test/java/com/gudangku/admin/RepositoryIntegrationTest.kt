@@ -471,6 +471,25 @@ class RepositoryIntegrationTest {
         assertEquals(n.totalAset, n.utang + n.modalDisetor + n.labaDitahan, 0.01)
     }
 
+    @Test
+    fun openingBalanceMovesToCloudTransactionAsEquity() = runBlocking {
+        // Data lama: saldo awal hanya di Room HP ini
+        db.initialBalanceDao().setInitialBalance(InitialBalanceEntity(id = 1, tanggal = "2026-10-01", jumlah = 2_000_000.0))
+        repo.pindahkanSaldoAwalKeCloud()
+        repo.pindahkanSaldoAwalKeCloud() // jalan lagi: tidak dobel
+        val tx = db.cashflowTransactionDao().getAllTransactions().filter { it.kategori == com.gudangku.admin.data.repository.KATEGORI_SALDO_AWAL }
+        assertEquals(1, tx.size)
+        assertEquals(com.gudangku.admin.data.repository.ID_SALDO_AWAL_KAS_TUNAI, tx.single().id)
+        assertEquals(2_000_000.0, tx.single().nominal, 0.01)
+        assertEquals(0.0, db.initialBalanceDao().getInitialBalance()!!.jumlah, 0.01)
+        assertFalse(com.gudangku.admin.data.repository.dihitungDiLaba(com.gudangku.admin.data.repository.KATEGORI_SALDO_AWAL))
+        val j = com.gudangku.admin.data.repository.jurnalKas(tx.single(), null)!!
+        assertEquals(Akun.EKUITAS_SALDO_AWAL, j.baris.single { it.kredit > 0 }.akun)
+        val n = repo.neraca()
+        assertEquals(2_000_000.0, n.kas, 0.01)
+        assertEquals(0.0, n.labaDitahan, 0.01)
+    }
+
     private suspend fun saldoJurnal(): Map<String, Double> =
         db.jurnalDao().getAllBaris().groupBy { it.akun }.mapValues { e -> e.value.sumOf { it.debit - it.kredit } }
 

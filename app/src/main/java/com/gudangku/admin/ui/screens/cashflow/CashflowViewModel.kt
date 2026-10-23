@@ -44,6 +44,11 @@ const val INVOICE_PIUTANG_PREFIX = "INV-PIUTANG-"
 class CashflowViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as GudangKuApp).repository
 
+    init {
+        // Saldo awal lama di Room HP ini dipindah sekali ke cloud (transaksi kas "Saldo Awal").
+        viewModelScope.launch { repository.pindahkanSaldoAwalKeCloud() }
+    }
+
     // 0. Chart Granularity State
     private val _chartGranularity = MutableStateFlow(CashflowGranularity.DAILY_7)
     val chartGranularity: StateFlow<CashflowGranularity> = _chartGranularity.asStateFlow()

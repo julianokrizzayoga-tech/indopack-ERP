@@ -96,6 +96,8 @@ fun CashflowScreen(
         }
     }
     val saldoAwal = initialBalance?.jumlah ?: 0.0
+    // Saldo awal kini transaksi kas di cloud (sudah ikut di daftar transaksi); angka lokal hanya sisa data lama.
+    val saldoAwalTampil = saldoAwal + allTransactions.filter { it.id == com.gudangku.admin.data.repository.ID_SALDO_AWAL_KAS_TUNAI }.sumOf { it.nominal }
 
     // Hitung running balance & totals
     var runningTotal = saldoAwal
@@ -543,7 +545,7 @@ fun CashflowScreen(
                                     Icon(Icons.Default.LockClock, contentDescription = null, tint = textSecondary, modifier = Modifier.size(13.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "Modal Kas Awal: " + Formatters.formatRupiah(saldoAwal) + " (Tutup Buku)",
+                                        text = "Modal Kas Awal: " + Formatters.formatRupiah(saldoAwalTampil) + " (Tutup Buku)",
                                         fontSize = 11.sp,
                                         fontFamily = JetBrainsMono,
                                         color = textSecondary
@@ -1125,9 +1127,9 @@ fun CashflowScreen(
 
     // Dialog Ubah Saldo Awal (Modal Awal Kas)
     if (showInitialBalanceDialog) {
-        var newSaldoStr by remember { mutableStateOf(if (saldoAwal > 0) Formatters.formatInputRibuan(saldoAwal.toLong().toString()) else "") }
+        var newSaldoStr by remember { mutableStateOf(if (saldoAwalTampil > 0) Formatters.formatInputRibuan(saldoAwalTampil.toLong().toString()) else "") }
         val newSaldo = Formatters.parseInputRibuan(newSaldoStr)
-        val selisih = newSaldo - saldoAwal
+        val selisih = newSaldo - saldoAwalTampil
 
         Dialog(onDismissRequest = { showInitialBalanceDialog = false }) {
             Surface(
@@ -1171,7 +1173,7 @@ fun CashflowScreen(
                             Icon(Icons.Default.LockClock, contentDescription = null, tint = textSecondary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Modal saat ini", fontSize = 12.sp, color = textSecondary, modifier = Modifier.weight(1f))
-                            Text(Formatters.formatRupiah(saldoAwal), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+                            Text(Formatters.formatRupiah(saldoAwalTampil), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = textPrimary)
                         }
                     }
 
