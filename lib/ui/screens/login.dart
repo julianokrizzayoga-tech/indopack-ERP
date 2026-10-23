@@ -69,14 +69,13 @@ class _LoginScreenState extends State<LoginScreen> {
             borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(96), bottomRight: Radius.circular(10)),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // Logo Indopack seperti LoginScreen.kt (logo_cupprint dalam lingkaran putih).
             Container(
-              width: 64,
-              height: 64,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.only(topLeft: Radius.circular(10), topRight: Radius.circular(28), bottomLeft: Radius.circular(10), bottomRight: Radius.circular(10)),
-              ),
-              child: const Icon(Icons.inventory_2_rounded, size: 34, color: GK.red),
+              width: 88,
+              height: 88,
+              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset('assets/logo_cupprint.png', fit: BoxFit.cover, semanticLabel: 'Logo Indopack Lestari'),
             ),
             const SizedBox(height: 24),
             const Text('GudangKu\nAdmin', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, height: 1.1)),

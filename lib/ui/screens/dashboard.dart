@@ -98,7 +98,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             gap14,
             if (d.kosong) const _HariPertama() else ...[
               owner ? _HeroOwner(d, r) : _HeroAdmin(d, r),
-              if (owner) ...[gap14, _StatOwner(d)],
+              if (owner) ...[gap14, _StatOwner(d), if (d.neraca != null) ...[gap14, _Kekayaan(d.neraca!)]],
               if (!owner) ...[
                 const SectionHeader('Perlu tindakan'),
                 _Tindakan(d.tindakan),
@@ -219,6 +219,7 @@ class _Dash {
   List<String> harianLabel = [], arusLabel = [];
   List<(InvoiceEntity, double, double)> labaPesanan = [];
   String? tutupBuku;
+  Neraca? neraca;
 
   static bool _di(String tgl, (String, String) r) {
     final t = normalTanggal(tgl);
@@ -317,6 +318,7 @@ class _Dash {
     }
 
     if (gk.isOwner) {
+      d.neraca = await repo.neraca();
       for (final inv in dalam.take(3)) {
         final l = await repo.labaPesanan(inv.id);
         if (l != null) d.labaPesanan.add((inv, l.laba, l.marginPersen));
@@ -444,6 +446,30 @@ class _StatOwner extends StatelessWidget {
         ),
       ),
     ]);
+  }
+}
+
+/// Total kekayaan: uang (kas + bank) + nilai stok (harga beli) + piutang - hutang.
+class _Kekayaan extends StatelessWidget {
+  const _Kekayaan(this.n);
+  final Neraca n;
+
+  @override
+  Widget build(BuildContext context) {
+    return GkCard(
+      onTap: () => bukaRute(context, 'neraca'),
+      footer: Ribbon(label: 'Total kekayaan bersih', value: rp(n.ekuitas)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Total duit yang dimiliki', style: tB),
+        const SizedBox(height: 4),
+        const Text('Kalau semua stok terjual di harga beli, semua piutang tertagih, dan semua hutang dibayar.', style: tSmall),
+        const SizedBox(height: 8),
+        KV('Uang (kas + bank)', rp(n.kas)),
+        KV('Nilai stok cup (harga beli)', rp(n.persediaan)),
+        KV('Piutang customer', rp(n.piutang)),
+        KV('Hutang', '− ${rp(n.utang)}', color: GK.red),
+      ]),
+    );
   }
 }
 
