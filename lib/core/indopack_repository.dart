@@ -2816,6 +2816,10 @@ class IndopackRepository {
         .fold<double>(0.0, (s, tx) => s + tx.nominal);
   }
 
+  /// Sisa hutang/piutang setelah cicilan yang sah.
+  double sisaHutangPiutang(HutangPiutangEntity hp) =>
+      math.max(0.0, hp.nominal - _getPaidForHutangPiutang(hp.id));
+
   Future<void> saveHutangPiutang(HutangPiutangEntity item) async {
     db.store.hutangPiutangs[item.id] = item;
     try {

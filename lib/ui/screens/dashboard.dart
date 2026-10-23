@@ -279,9 +279,14 @@ class _Dash {
         if (umur > 30) d.piutangLama++;
       }
     }
+    // Sisa setelah cicilan, piutang manual ikut: sama dengan Neraca.
     for (final hp in s.hutangPiutangs.values.where((x) => x.status == 'Belum Lunas')) {
+      if (hp.tipe == 'PIUTANG') {
+        d.piutang += repo.sisaHutangPiutang(hp);
+        d.piutangN++;
+      }
       if (hp.tipe == 'HUTANG') {
-        d.hutang += hp.nominal;
+        d.hutang += repo.sisaHutangPiutang(hp);
         if ((hp.jatuhTempo ?? '').isNotEmpty && normalTanggal(hp.jatuhTempo!).compareTo(isoTgl(now)) < 0) d.hutangLewat++;
       }
     }
@@ -297,7 +302,7 @@ class _Dash {
       d.arusMasuk.add(sah.where((i) => i.remainingAmount > 0.5 && i.dueDate != null && _di(isoTgl(DateTime.fromMillisecondsSinceEpoch(i.dueDate!)), r)).fold(0.0, (x, i) => x + i.remainingAmount));
       d.arusKeluar.add(s.hutangPiutangs.values
           .where((x) => x.tipe == 'HUTANG' && x.status == 'Belum Lunas' && (x.jatuhTempo ?? '').isNotEmpty && _di(x.jatuhTempo!, r))
-          .fold(0.0, (x, hp) => x + hp.nominal));
+          .fold(0.0, (x, hp) => x + repo.sisaHutangPiutang(hp)));
     }
 
     // Stok

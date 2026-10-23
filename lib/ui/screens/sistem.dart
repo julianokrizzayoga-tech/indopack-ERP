@@ -336,6 +336,26 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
       back: true,
       bottom: StickyBar(children: [GkButton('Simpan', wide: true, busy: _busy, onTap: _simpan)]),
       children: [
+        // Artboard I-Profil: kartu logo. Logo tetap (sama dengan app Kotlin), jadi tanpa tombol ganti.
+        GkCard(
+          child: Row(children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset('assets/logo_cupprint.png', fit: BoxFit.cover, semanticLabel: 'Logo Indopack Lestari'),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Logo di invoice & PDF', style: tB),
+                SizedBox(height: 2),
+                Text('Dipakai di login, invoice, surat jalan, dan tagihan lain.', style: tSmall),
+              ]),
+            ),
+          ]),
+        ),
         const SectionHeader('Identitas'),
         GkCard(
           child: Column(children: [

@@ -418,7 +418,9 @@ class PdfService {
     required CustomerEntity? customer,
     required List<InvoiceItemEntity> items,
     CompanyProfileEntity? profile,
+    Uint8List? logo,
   }) async {
+    logo ??= await logoBawaan();
     final pdf = pw.Document();
     final customerName = customer == null
         ? 'Pelanggan Umum'
@@ -444,14 +446,18 @@ class PdfService {
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
-                      pw.Text(
-                        profile?.namaPerusahaan ?? 'INDOPACK LESTARI',
-                        style: pw.TextStyle(
-                          fontSize: 16,
-                          fontWeight: pw.FontWeight.bold,
-                          color: PdfColor.fromHex('#8B1A1A'),
+                      // Logo Indopack lebar 180pt seperti SuratJalanPdfGenerator.kt; nama usaha bila logo tidak ada.
+                      if (logo != null && logo.isNotEmpty)
+                        pw.Image(pw.MemoryImage(logo), width: 180)
+                      else
+                        pw.Text(
+                          profile?.namaPerusahaan ?? 'INDOPACK LESTARI',
+                          style: pw.TextStyle(
+                            fontSize: 16,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColor.fromHex('#8B1A1A'),
+                          ),
                         ),
-                      ),
                       pw.SizedBox(height: 4),
                       pw.Text('Jln Edelweis Blok KA No. 27 Bumi Indah Tahap 5',
                           style: const pw.TextStyle(fontSize: 8)),
@@ -598,7 +604,9 @@ class PdfService {
     required HpInvoiceData data,
     CompanyProfileEntity? profile,
     PaymentMethod? rekeningUtama,
+    Uint8List? logo,
   }) async {
+    logo ??= await logoBawaan();
     final pdf = pw.Document();
     final bankName = rekeningUtama?.nama ?? profile?.namaBank ?? 'BANK BCA';
     final accountHolder = rekeningUtama?.atasNama ?? profile?.atasNama ?? 'ANDRIANSYAH';
@@ -620,14 +628,18 @@ class PdfService {
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
-                      pw.Text(
-                        profile?.namaPerusahaan ?? 'INDOPACK LESTARI',
-                        style: pw.TextStyle(
-                          fontSize: 16,
-                          fontWeight: pw.FontWeight.bold,
-                          color: PdfColor.fromHex('#8B1A1A'),
+                      // Logo Indopack lebar 180pt seperti SuratJalanPdfGenerator.kt; nama usaha bila logo tidak ada.
+                      if (logo != null && logo.isNotEmpty)
+                        pw.Image(pw.MemoryImage(logo), width: 180)
+                      else
+                        pw.Text(
+                          profile?.namaPerusahaan ?? 'INDOPACK LESTARI',
+                          style: pw.TextStyle(
+                            fontSize: 16,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColor.fromHex('#8B1A1A'),
+                          ),
                         ),
-                      ),
                       pw.SizedBox(height: 4),
                       pw.Text('Jln Edelweis Blok KA No. 27 Bumi Indah Tahap 5',
                           style: const pw.TextStyle(fontSize: 8)),
