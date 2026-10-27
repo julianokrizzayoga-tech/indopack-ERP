@@ -118,7 +118,7 @@ class _LaporanScreenState extends State<LaporanScreen> {
             if (lap == null) ...[gap10, const GkBanner(icon: Icons.info_outline_rounded, soft: Soft.sky, text: 'Jurnal belum ada. Jurnal dibuat otomatis di HP Owner yang mencatat stok.')],
             const SectionHeader('Keuangan'),
             GkList(children: [
-              _menu(context, Icons.file_download_outlined, 'Ekspor untuk akuntan', 'Jurnal, buku besar, laba rugi, neraca', 'ekspor'),
+              _menu(context, Icons.file_download_outlined, 'Ekspor Excel', '8 laporan: katalog, mutasi, kartu stok, buku kas, masterlist, restock, opname, operator', 'ekspor'),
               _menu(context, Icons.insights_rounded, 'Laba rugi bulanan', 'Omset, HPP, biaya, laba', 'laba_rugi'),
               _menu(context, Icons.balance_rounded, 'Neraca & neraca saldo', 'Aset, kewajiban, modal', 'neraca'),
               _menu(context, Icons.menu_book_rounded, 'Jurnal umum & buku besar', 'Otomatis dari transaksi', 'jurnal'),

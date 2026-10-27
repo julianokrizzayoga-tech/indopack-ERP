@@ -1,5 +1,7 @@
-// Penulis .xlsx kecil (pengganti syncfusion_flutter_xlsio yang berlisensi komersial). Hanya bagian API yang dipakai
-// excel_service.dart: teks, angka, tebal, warna latar, rata, garis tipis, format angka, lebar kolom otomatis.
+// Penulis .xlsx kecil (pengganti syncfusion_flutter_xlsio yang berlisensi komersial). Mendukung yang dipakai
+// laporan (setara Apache POI di app Kotlin): teks, angka, tebal/miring, ukuran & warna huruf, warna latar, rata,
+// indentasi, garis tipis keliling atau garis atas/bawah (tipis/ganda), format angka, lebar kolom, gabung sel,
+// kunci baris judul, filter, tanpa garis grid, dan cetak A4.
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
@@ -9,7 +11,7 @@ enum HAlignType { left, center, right }
 
 enum VAlignType { center }
 
-enum LineStyle { none, thin }
+enum LineStyle { none, thin, double }
 
 class _Garis {
   LineStyle lineStyle = LineStyle.none;
@@ -21,13 +23,28 @@ class _Borders {
 
 class CellStyle {
   bool bold = false;
+  bool italic = false;
+  double fontSize = 11;
+  String? fontColor;
   String? backColor;
   HAlignType? hAlign;
   VAlignType? vAlign;
   String? numberFormat;
+  int indent = 0;
+  bool wrap = false;
+  LineStyle borderTop = LineStyle.none;
+  LineStyle borderBottom = LineStyle.none;
   final borders = _Borders();
 
-  String get _kunci => '$bold|$backColor|$hAlign|$vAlign|$numberFormat|${borders.all.lineStyle}';
+  String get _font => '$bold|$italic|$fontSize|$fontColor';
+  String get _border => '${borders.all.lineStyle}|$borderTop|$borderBottom';
+  String get _kunci => '$_font|$backColor|$hAlign|$vAlign|$numberFormat|$indent|$wrap|$_border';
+}
+
+class _Rumus {
+  const _Rumus(this.rumus, this.hasil);
+  final String rumus;
+  final double hasil;
 }
 
 class _Sel {
@@ -48,6 +65,13 @@ class Range {
   void setNumber(double v) {
     for (final s in _sel) {
       s.nilai = v;
+    }
+  }
+
+  /// Rumus Excel (tanpa '='), mis. SUM(E3:E9). [hasil] disimpan sebagai nilai tampil sebelum Excel menghitung ulang.
+  void setFormula(String rumus, double hasil) {
+    for (final s in _sel) {
+      s.nilai = _Rumus(rumus, hasil);
     }
   }
 
@@ -72,6 +96,26 @@ class Worksheet {
   String name;
   final Map<int, Map<int, _Sel>> _baris = {};
   final Map<int, double> _lebar = {};
+  final List<String> _gabung = [];
+  int? _bekuBaris, _bekuKolom;
+  String? _filter;
+  bool showGridlines = true;
+  bool landscape = false;
+  bool fitToWidth = false;
+
+  /// Lebar kolom (1-based) dalam satuan karakter, seperti setColumnWidth(i, w * 256) di POI.
+  void setColumnWidth(int c, double lebar) => _lebar[c] = lebar;
+
+  /// Gabung sel (1-based, inklusif).
+  void merge(int r1, int c1, int r2, int c2) => _gabung.add('${_ref(r1, c1)}:${_ref(r2, c2)}');
+
+  /// Kunci baris di atas [baris] dan kolom di kiri [kolom] (1-based; POI createFreezePane(kolom - 1, baris - 1)).
+  void freeze(int baris, [int kolom = 1]) {
+    _bekuBaris = baris;
+    _bekuKolom = kolom;
+  }
+
+  void autoFilter(int r, int c1, int c2) => _filter = '${_ref(r, c1)}:${_ref(r, c2)}';
 
   _Sel _ambil(int r, int c) => _baris.putIfAbsent(r, () => {}).putIfAbsent(c, _Sel.new);
 
@@ -133,6 +177,18 @@ class Workbook {
     for (final w in worksheets._l) {
       final sb = StringBuffer('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">');
+      if (w.fitToWidth) sb.write('<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+      final beku = (w._bekuBaris ?? 1) > 1 || (w._bekuKolom ?? 1) > 1;
+      if (!w.showGridlines || beku) {
+        sb.write('<sheetViews><sheetView workbookViewId="0"${w.showGridlines ? '' : ' showGridLines="0"'}>');
+        if (beku) {
+          final xs = (w._bekuKolom ?? 1) - 1, ys = (w._bekuBaris ?? 1) - 1;
+          final pane = xs > 0 && ys > 0 ? 'bottomRight' : (ys > 0 ? 'bottomLeft' : 'topRight');
+          sb.write('<pane${xs > 0 ? ' xSplit="$xs"' : ''}${ys > 0 ? ' ySplit="$ys"' : ''} '
+              'topLeftCell="${_ref(w._bekuBaris ?? 1, w._bekuKolom ?? 1)}" activePane="$pane" state="frozen"/>');
+        }
+        sb.write('</sheetView></sheetViews>');
+      }
       if (w._lebar.isNotEmpty) {
         sb.write('<cols>');
         for (final e in (w._lebar.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))) {
@@ -150,6 +206,8 @@ class Workbook {
           final v = x.nilai;
           if (v is double) {
             sb.write('<c r="$ref" s="$s"><v>$v</v></c>');
+          } else if (v is _Rumus) {
+            sb.write('<c r="$ref" s="$s"><f>${esc(v.rumus)}</f><v>${v.hasil}</v></c>');
           } else if (v is String) {
             sb.write('<c r="$ref" s="$s" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>');
           } else {
@@ -158,12 +216,36 @@ class Workbook {
         }
         sb.write('</row>');
       }
-      sb.write('</sheetData></worksheet>');
+      sb.write('</sheetData>');
+      if (w._filter != null) sb.write('<autoFilter ref="${w._filter}"/>');
+      if (w._gabung.isNotEmpty) {
+        sb.write('<mergeCells count="${w._gabung.length}">${w._gabung.map((g) => '<mergeCell ref="$g"/>').join()}</mergeCells>');
+      }
+      if (w.landscape || w.fitToWidth) {
+        sb.write('<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>');
+        sb.write('<pageSetup paperSize="9" orientation="${w.landscape ? 'landscape' : 'portrait'}"'
+            '${w.fitToWidth ? ' fitToWidth="1" fitToHeight="0"' : ''}/>');
+      }
+      sb.write('</worksheet>');
       sheetXml.add(sb.toString());
     }
 
     // styles.xml: font 0 biasa / 1 tebal; fill 0-1 wajib, 2+ warna latar; border 0 kosong / 1 tipis; numFmt 164+.
     final fills = <String>[], fmts = <String>[];
+    final fonts = <String>[], borders = <String>[];
+    String fontXml(CellStyle s) => '<font>${s.bold ? '<b/>' : ''}${s.italic ? '<i/>' : ''}<sz val="${s.fontSize}"/>'
+        '${s.fontColor == null ? '' : '<color rgb="FF${s.fontColor!.replaceAll('#', '').toUpperCase()}"/>'}<name val="Calibri"/></font>';
+    String garis(String sisi, LineStyle l) =>
+        l == LineStyle.none ? '<$sisi/>' : '<$sisi style="${l == LineStyle.double ? 'double' : 'thin'}"><color auto="1"/></$sisi>';
+    String borderXml(CellStyle s) {
+      final semua = s.borders.all.lineStyle;
+      final atas = s.borderTop != LineStyle.none ? s.borderTop : semua;
+      final bawah = s.borderBottom != LineStyle.none ? s.borderBottom : semua;
+      return '<border>${garis('left', semua)}${garis('right', semua)}${garis('top', atas)}${garis('bottom', bawah)}<diagonal/></border>';
+    }
+
+    fonts.add(fontXml(CellStyle()));
+    borders.add(borderXml(CellStyle()));
     final xfs = StringBuffer();
     for (final s in daftarGaya) {
       if (s == null) {
@@ -181,22 +263,25 @@ class Workbook {
         if (!fmts.contains(s.numberFormat)) fmts.add(s.numberFormat!);
         fmt = 164 + fmts.indexOf(s.numberFormat!);
       }
-      final border = s.borders.all.lineStyle == LineStyle.thin ? 1 : 0;
-      final h = s.hAlign == null ? '' : ' horizontal="${s.hAlign!.name}"';
+      final fx = fontXml(s), bx = borderXml(s);
+      if (!fonts.contains(fx)) fonts.add(fx);
+      if (!borders.contains(bx)) borders.add(bx);
+      final h = s.hAlign == null ? (s.indent > 0 ? ' horizontal="left"' : '') : ' horizontal="${s.hAlign!.name}"';
       final v = s.vAlign == null ? '' : ' vertical="center"';
-      xfs.write('<xf numFmtId="$fmt" fontId="${s.bold ? 1 : 0}" fillId="$fill" borderId="$border" xfId="0"'
-          ' applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment$h$v/></xf>');
+      final ind = s.indent > 0 ? ' indent="${s.indent}"' : '';
+      final wr = s.wrap ? ' wrapText="1"' : '';
+      xfs.write('<xf numFmtId="$fmt" fontId="${fonts.indexOf(fx)}" fillId="$fill" borderId="${borders.indexOf(bx)}" xfId="0"'
+          ' applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment$h$v$ind$wr/></xf>');
     }
-    const tipis = '<left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/>';
     final numFmts = fmts.isEmpty
         ? ''
         : '<numFmts count="${fmts.length}">${[for (var i = 0; i < fmts.length; i++) '<numFmt numFmtId="${164 + i}" formatCode="${esc(fmts[i])}"/>'].join()}</numFmts>';
     final styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">$numFmts'
-        '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+        '<fonts count="${fonts.length}">${fonts.join()}</fonts>'
         '<fills count="${2 + fills.length}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
         '${fills.map((h) => '<fill><patternFill patternType="solid"><fgColor rgb="FF$h"/><bgColor indexed="64"/></patternFill></fill>').join()}</fills>'
-        '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>$tipis</border></borders>'
+        '<borders count="${borders.length}">${borders.join()}</borders>'
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
         '<cellXfs count="${daftarGaya.length}">$xfs</cellXfs>'
         '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
@@ -224,7 +309,7 @@ class Workbook {
       'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
           '${[for (var i = 0; i < n; i++) '<sheet name="${esc(namaSheet(worksheets._l[i].name))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>'].join()}'
-          '</sheets></workbook>',
+          '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>',
       'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
           '${[for (var i = 1; i <= n; i++) '<Relationship Id="rId$i" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet$i.xml"/>'].join()}'
@@ -278,3 +363,13 @@ List<List<String>> bacaBarisXlsx(List<int> bytes) {
   }
   return hasil;
 }
+
+String _kolomHuruf(int c) {
+  var s = '';
+  for (var n = c; n > 0; n = (n - 1) ~/ 26) {
+    s = String.fromCharCode(65 + (n - 1) % 26) + s;
+  }
+  return s;
+}
+
+String _ref(int r, int c) => '${_kolomHuruf(c)}$r';

@@ -1,9 +1,9 @@
-// Layar ekspor Excel untuk akuntan (artboard G-Ekspor).
+// Layar ekspor Excel: 8 modul laporan + preset periode, sama dengan ExportReportsScreen Kotlin.
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
-import '../../core/excel_service.dart';
+import '../../core/laporan_excel.dart';
 import '../../core/helpers.dart';
 import '../app.dart';
 import '../format.dart';
@@ -22,47 +22,29 @@ class _EksporScreenState extends State<EksporScreen> {
   late String _dari;
   late String _sampai;
   bool _busy = false;
-
-  final Set<String> _sheets = {
-    'jurnal',
-    'buku_besar',
-    'neraca_saldo',
-    'laba_rugi_neraca',
-  };
+  String _preset = 'Bulan Ini';
+  ModulLaporan _modul = ModulLaporan.bukuKas;
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _dari = isoTgl(DateTime(now.year, now.month, 1));
-    _sampai = isoTgl(DateTime(now.year, now.month + 1, 0));
+    final (d, t) = periodePreset(_preset);
+    _dari = d;
+    _sampai = t;
   }
 
-  void _toggle(String key) {
-    setState(() {
-      if (_sheets.contains(key)) {
-        _sheets.remove(key);
-      } else {
-        _sheets.add(key);
-      }
-    });
-  }
+  void _pakaiPreset(String p) => setState(() {
+        _preset = p;
+        final (d, t) = periodePreset(p);
+        _dari = d;
+        _sampai = t;
+      });
 
   Future<void> _ekspor({required bool share}) async {
-    if (_sheets.isEmpty) {
-      toast(context, 'Pilih minimal satu laporan untuk diekspor.');
-      return;
-    }
     setState(() => _busy = true);
     try {
-      final bytes = await ExcelService.exportAkuntanWorkbook(
-        repo: gk.repo,
-        dariIso: _dari,
-        sampaiIso: _sampai,
-        sheets: _sheets,
-      );
-
-      final filename = 'Laporan_Akuntan_Indopack_${_dari}_$_sampai.xlsx';
+      final bytes = await LaporanExcel.buat(gk.repo, _modul, _dari, _sampai);
+      final filename = '${_modul.awalanFile}_${_dari}_$_sampai.xlsx';
       await SharePlus.instance.share(ShareParams(files: [XFile.fromData(bytes, name: filename, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')], fileNameOverrides: [filename]));
       if (mounted) toast(context, 'Berkas Excel berhasil dibuat.');
     } catch (e) {
@@ -81,7 +63,7 @@ class _EksporScreenState extends State<EksporScreen> {
 
         return GkPage(
           title: 'Ekspor Excel',
-          subtitle: 'untuk akuntan',
+          subtitle: 'laporan sesuai template',
           back: true,
           bottom: StickyBar(children: [
             Row(children: [
@@ -106,13 +88,23 @@ class _EksporScreenState extends State<EksporScreen> {
             ]),
           ]),
           children: [
-            // Rentang tanggal Dari & Sampai
+            const SectionHeader('Periode'),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final p in const ['Bulan Ini', '7 Hari Terakhir', 'Bulan Lalu', 'Semua'])
+                ChoiceTag(p, selected: _preset == p, onTap: () => _pakaiPreset(p)),
+            ]),
+            gap14,
+            // Rentang tanggal Dari & Sampai (custom)
             Row(children: [
               Expanded(
                 child: InkWell(
                   onTap: () async {
                     final d = await pilihTanggal(context, _dari);
-                    if (d != null) setState(() => _dari = d);
+                    if (d == null) return;
+                    setState(() {
+                      _dari = d;
+                      _preset = 'Custom';
+                    });
                   },
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
@@ -135,7 +127,11 @@ class _EksporScreenState extends State<EksporScreen> {
                 child: InkWell(
                   onTap: () async {
                     final d = await pilihTanggal(context, _sampai);
-                    if (d != null) setState(() => _sampai = d);
+                    if (d == null) return;
+                    setState(() {
+                      _sampai = d;
+                      _preset = 'Custom';
+                    });
                   },
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
@@ -156,21 +152,14 @@ class _EksporScreenState extends State<EksporScreen> {
             ]),
             gap14,
 
-            const SectionHeader('Isi file (1 sheet per laporan)'),
+            const SectionHeader('Jenis laporan'),
             GkCard(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               child: Column(children: [
-                _checkRow('Jurnal umum', _sheets.contains('jurnal'), () => _toggle('jurnal')),
-                const Divider(height: 1),
-                _checkRow('Buku besar', _sheets.contains('buku_besar'), () => _toggle('buku_besar')),
-                const Divider(height: 1),
-                _checkRow('Neraca saldo', _sheets.contains('neraca_saldo'), () => _toggle('neraca_saldo')),
-                const Divider(height: 1),
-                _checkRow('Laba rugi & neraca', _sheets.contains('laba_rugi_neraca'), () => _toggle('laba_rugi_neraca')),
-                const Divider(height: 1),
-                _checkRow('Buku kas per rekening', _sheets.contains('buku_kas'), () => _toggle('buku_kas')),
-                const Divider(height: 1),
-                _checkRow('Persediaan FIFO per batch', _sheets.contains('fifo'), () => _toggle('fifo')),
+                for (final m in ModulLaporan.values) ...[
+                  if (m.index > 0) const Divider(height: 1),
+                  CheckRow(title: m.judul, value: _modul == m, radio: true, onChanged: (_) => setState(() => _modul = m)),
+                ],
               ]),
             ),
             gap14,
@@ -190,31 +179,6 @@ class _EksporScreenState extends State<EksporScreen> {
           ],
         );
       },
-    );
-  }
-
-  Widget _checkRow(String title, bool checked, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(children: [
-          Container(
-            width: 20,
-            height: 20,
-            decoration: BoxDecoration(
-              color: checked ? GK.red : Colors.transparent,
-              border: Border.all(color: checked ? GK.red : GK.muted, width: 1.5),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: checked
-                ? const Icon(Icons.check, size: 14, color: Colors.white)
-                : null,
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-        ]),
-      ),
     );
   }
 }

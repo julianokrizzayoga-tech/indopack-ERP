@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/core/excel_service.dart';
+import 'package:gudangku/core/laporan_excel.dart';
 import 'package:gudangku/main.dart';
 
 late AppDatabase db;
@@ -591,6 +592,34 @@ void main() {
     final semua = arsip.files.where((f) => f.name.startsWith('xl/worksheets/')).map((f) => utf8.decode(f.content as List<int>)).join();
     expect(semua, contains('LABA BERSIH'));
     expect(semua, contains('<v>900000.0</v>'));
+  });
+
+  test('laporanExcelAllModulesMatchKotlinTemplate', () async {
+    // Kotlin: ReportsViewModel.exportReport (8 modul). Nama sheet & header baris 2 sama dengan template Kotlin.
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await kirim('I1');
+    await repo.recordPayment('I1', 400000, '05/10/2026', 'Kas Tunai', null);
+    await repo.postingJurnal('2026-10-06');
+    final harap = {
+      ModulLaporan.masterKatalog: (['Master Katalog Barang'], 'Rasio UOM (Dus:Pcs)'),
+      ModulLaporan.rekapMutasi: (['Rekap Mutasi Stok'], 'Potensi Margin'),
+      ModulLaporan.kartuStok: (['Kartu Stok'], 'Saldo Berjalan'),
+      ModulLaporan.bukuKas: (['Laba Rugi', 'Neraca', 'Neraca Saldo', 'Jurnal Umum', 'Buku Besar', 'Cek Konsistensi', 'Ringkasan', 'Oktober 2026'], 'Akun Kas'),
+      ModulLaporan.masterlist: (['Ringkasan Bisnis &amp; Piutang', 'Master List of Customer', 'Audit &amp; Kontrol Margin Kritis'], 'Pembayaran 1 (DP)'),
+      ModulLaporan.restockMasuk: (['Restock Barang Masuk'], 'Sumber Dana Kas'),
+      ModulLaporan.stockOpname: (['Stock Opname'], 'Dampak Finansial (Rp)'),
+      ModulLaporan.kinerjaOperator: (['Kinerja Operator'], 'Alasan Telat'),
+    };
+    for (final e in harap.entries) {
+      final bytes = await LaporanExcel.buat(repo, e.key, '2026-10-01', '2026-10-31');
+      final arsip = ZipDecoder().decodeBytes(bytes);
+      final wb = utf8.decode(arsip.findFile('xl/workbook.xml')!.content as List<int>);
+      for (final s in e.value.$1) {
+        expect(wb, contains('name="$s"'), reason: '${e.key} sheet $s');
+      }
+      final teks = arsip.files.where((f) => f.name.contains('sharedStrings') || f.name.startsWith('xl/worksheets/')).map((f) => utf8.decode(f.content as List<int>)).join();
+      expect(teks, contains(e.value.$2), reason: '${e.key} header');
+    }
   });
 
   test('cancelledOrderIsReversedNotDeleted', () async {
