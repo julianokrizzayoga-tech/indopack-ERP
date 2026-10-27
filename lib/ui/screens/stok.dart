@@ -777,6 +777,12 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
             Two(GkField(label: 'Bentuk', controller: _bentuk, onChanged: (_) => setState(() {})), GkField(label: 'Warna', controller: _warna, onChanged: (_) => setState(() {}))),
             gap10,
             GkField(label: 'Merk / supplier', controller: _merk),
+            // Pilihan dari nilai yang sudah dipakai (lookup master di Kotlin) supaya penulisan seragam.
+            _Saran('Material', _material, (p) => p.material, () => setState(() {})),
+            _Saran('Ukuran', _ukuran, (p) => p.ukuran, () => setState(() {})),
+            _Saran('Bentuk', _bentuk, (p) => p.bottomType, () => setState(() {})),
+            _Saran('Warna', _warna, (p) => p.warna, () => setState(() {})),
+            _Saran('Merk', _merk, (p) => p.merk, () => setState(() {})),
             gap10,
             GkField(
               label: 'Kode barang',
@@ -1144,4 +1150,33 @@ class MasterListScreen extends StatelessWidget {
           ],
         );
       });
+}
+
+/// Chip nilai yang sudah pernah dipakai di master barang; ketuk untuk mengisi kolom.
+class _Saran extends StatelessWidget {
+  const _Saran(this.label, this.c, this.ambil, this.ubah);
+  final String label;
+  final TextEditingController c;
+  final String Function(ProductEntity) ambil;
+  final VoidCallback ubah;
+
+  @override
+  Widget build(BuildContext context) {
+    final nilai = {for (final p in gk.repo.getAllProducts()) ambil(p).trim()}..removeWhere((v) => v.isEmpty || v == c.text.trim());
+    if (nilai.isEmpty) return const SizedBox.shrink();
+    final list = nilai.toList()..sort();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          Text('$label: ', style: tSmall),
+          for (final v in list.take(12)) Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceTag(v, selected: false, onTap: () {
+            c.text = v;
+            ubah();
+          })),
+        ]),
+      ),
+    );
+  }
 }
