@@ -850,10 +850,22 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
             ]),
           ),
           gap10,
-          GkButton(_foto == null ? 'Foto surat jalan supplier (opsional)' : 'Foto terlampir · ganti', kind: BtnKind.text, icon: Icons.photo_camera_outlined, onTap: () async {
-            final f = await ambilFotoBukti(context, judul: 'Foto surat jalan supplier');
-            if (f != null) setState(() => _foto = f);
-          }),
+          if (_foto == null)
+            GkButton('Foto faktur / invoice supplier (lampiran)', kind: BtnKind.text, icon: Icons.receipt_long_outlined, onTap: () async {
+              final f = await ambilFotoBukti(context, judul: 'Foto faktur/invoice supplier');
+              if (f != null) setState(() => _foto = f);
+            })
+          else
+            Row(
+              children: [
+                GkButton('Lihat Faktur/Invoice', kind: BtnKind.tonal, icon: Icons.zoom_in_rounded, small: true, onTap: () => lihatFotoBukti(context, _foto!, judul: 'Faktur / Invoice Supplier')),
+                const SizedBox(width: 8),
+                GkButton('Ganti', kind: BtnKind.outline, small: true, icon: Icons.photo_camera_outlined, onTap: () async {
+                  final f = await ambilFotoBukti(context, judul: 'Foto faktur/invoice supplier');
+                  if (f != null) setState(() => _foto = f);
+                }),
+              ],
+            ),
           GkBanner(icon: Icons.inventory_rounded, soft: Soft.ok, text: '+${angka(_totalBaik)} pcs ke stok sebagai batch ${tglPendek(DateTime.now())} · nilai ${rp(_nilai)}'),
         ],
       ],
@@ -911,10 +923,24 @@ Future<void> fakturSheet(BuildContext context, PurchaseOrderEntity po) {
       final s = _supplier(po.supplierId);
       final tempo = DateTime.now().add(Duration(days: s?.terminHari ?? 0));
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        GkButton(foto == null ? 'Foto faktur (lampiran)' : 'Faktur terlampir · ganti', kind: BtnKind.outline, icon: Icons.document_scanner_outlined, wide: true, onTap: () async {
-          final f = await ambilFotoBukti(context, judul: 'Foto faktur supplier');
-          if (f != null) set(() => foto = f);
-        }),
+        if (foto == null)
+          GkButton('Foto faktur (lampiran)', kind: BtnKind.outline, icon: Icons.document_scanner_outlined, wide: true, onTap: () async {
+            final f = await ambilFotoBukti(context, judul: 'Foto faktur supplier');
+            if (f != null) set(() => foto = f);
+          })
+        else
+          Row(
+            children: [
+              Expanded(
+                child: GkButton('Lihat Foto Faktur', kind: BtnKind.tonal, icon: Icons.zoom_in_rounded, onTap: () => lihatFotoBukti(context, foto!, judul: 'Foto Faktur Supplier')),
+              ),
+              const SizedBox(width: 8),
+              GkButton('Ganti', kind: BtnKind.outline, icon: Icons.document_scanner_outlined, onTap: () async {
+                final f = await ambilFotoBukti(context, judul: 'Foto faktur supplier');
+                if (f != null) set(() => foto = f);
+              }),
+            ],
+          ),
         gap10,
         Two(
           GkField(label: 'No. faktur', controller: nomor, white: true),

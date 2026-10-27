@@ -668,16 +668,40 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
             ]),
             const SizedBox(height: 10),
             if (!(_rekDp?.tunai ?? false))
-              GkButton(
-                _buktiDp == null ? 'Foto bukti transfer' : 'Bukti terlampir · ganti',
-                kind: _buktiDp == null ? BtnKind.outline : BtnKind.tonal,
-                icon: Icons.photo_camera_outlined,
-                small: true,
-                onTap: () async {
-                  final p = await ambilFotoBukti(context, judul: 'Bukti DP');
-                  if (p != null) setState(() => _buktiDp = p);
-                },
-              ),
+              if (_buktiDp == null)
+                GkButton(
+                  'Foto bukti transfer DP',
+                  kind: BtnKind.outline,
+                  icon: Icons.photo_camera_outlined,
+                  small: true,
+                  onTap: () async {
+                    final p = await ambilFotoBukti(context, judul: 'Bukti DP');
+                    if (p != null) setState(() => _buktiDp = p);
+                  },
+                )
+              else
+                Row(
+                  children: [
+                    GkButton(
+                      'Lihat Bukti DP',
+                      kind: BtnKind.tonal,
+                      icon: Icons.zoom_in_rounded,
+                      small: true,
+                      onTap: () => lihatFotoBukti(context, _buktiDp!, judul: 'Bukti Transfer DP'),
+                    ),
+                    const SizedBox(width: 8),
+                    GkButton(
+                      'Ganti',
+                      kind: BtnKind.outline,
+                      icon: Icons.photo_camera_outlined,
+                      small: true,
+                      onTap: () async {
+                        final p = await ambilFotoBukti(context, judul: 'Bukti DP');
+                        if (p != null) setState(() => _buktiDp = p);
+                      },
+                    ),
+                  ],
+                ),
           ],
         ],
         const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: gkDivider),

@@ -142,11 +142,16 @@ class GkPage extends StatelessWidget {
       backgroundColor: GK.ground,
       body: SafeArea(
         bottom: bottom == null,
-        child: Column(children: [
-          GkAppBar(title: title, subtitle: subtitle, under: under, actions: actions, back: back, docTitle: docTitle),
-          Expanded(child: onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list)),
-          ?bottom,
-        ]),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 768),
+            child: Column(children: [
+              GkAppBar(title: title, subtitle: subtitle, under: under, actions: actions, back: back, docTitle: docTitle),
+              Expanded(child: onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list)),
+              ?bottom,
+            ]),
+          ),
+        ),
       ),
     );
   }
@@ -196,13 +201,14 @@ class GkAppBar extends StatelessWidget {
 
 /// Tombol ikon 44×44 (.ib), dengan badge angka opsional.
 class GkIconButton extends StatelessWidget {
-  const GkIconButton({super.key, required this.icon, required this.label, this.onTap, this.badge = 0, this.tonal = false});
+  const GkIconButton({super.key, required this.icon, required this.label, this.onTap, this.badge = 0, this.tonal = false, this.color});
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
   final int badge;
   final bool tonal;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +227,7 @@ class GkIconButton extends StatelessWidget {
             width: 44,
             height: 44,
             child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-              Icon(icon, color: GK.ink),
+              Icon(icon, color: color ?? GK.ink),
               if (badge > 0) Positioned(top: 5, right: 5, child: CountBadge(badge)),
             ]),
           ),
@@ -1490,6 +1496,7 @@ Future<T?> showGkSheet<T>(BuildContext context, {required String title, required
     useSafeArea: true,
     backgroundColor: GK.ground,
     barrierColor: const Color(0x7A2C2C2A),
+    constraints: const BoxConstraints(maxWidth: 640),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (context) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),

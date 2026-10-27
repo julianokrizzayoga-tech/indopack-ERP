@@ -191,213 +191,223 @@ class PdfService {
 
     final alamatTujuan = inv.alamatTujuan(cust) ?? cust?.alamat ?? '-';
 
+    // Tata letak = PdfService.kt (generateInvoicePdf): margin 40, huruf 9/8/16, header tabel kuning
+    // tanpa garis sel, tutup jadi sub-baris di bawah cup-nya, catatan selebar halaman lalu tanda tangan.
+    const normal = pw.TextStyle(fontSize: 9);
+    final bold = pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold);
+    const kecil = pw.TextStyle(fontSize: 8, color: PdfColors.grey800);
+    // Widget PDF tidak boleh dipakai ulang di beberapa tempat: buat baru tiap garis.
+    pw.Widget putus() => pw.Divider(thickness: 0.7, height: 1, borderStyle: pw.BorderStyle.dashed);
+
+    String keterangan(InvoiceItemEntity it) {
+      var d = it.namaBarang;
+      if ((it.printSablon ?? '').isNotEmpty && it.printSablon != 'Polos') {
+        final warna = (it.warnaSablon2 != null && it.warnaSablon2!.isNotEmpty && it.warnaSablon2 != '-')
+            ? '${it.warnaSablon ?? '-'} + ${it.warnaSablon2}'
+            : it.warnaSablon ?? '';
+        d = '$d [${it.printSablon} $warna]'.trim();
+      }
+      if ((it.warnaTutup ?? '').isNotEmpty && it.warnaTutup != '-') {
+        final q = it.qtyTutup > 0 && it.qtyTutup != it.qty ? ' ${Formatters.formatNumber(it.qtyTutup)} pcs' : '';
+        d = '$d [Tutup: ${it.warnaTutup}$q]';
+      }
+      return d;
+    }
+
+    // Urutan baris seperti Kotlin: cup (BODY) + tutup pasangannya, lalu barang lain yang belum tampil.
+    final body = details.items.where((it) => it.itemType.toUpperCase() == 'BODY').toList();
+    final lain = details.items.where((it) => it.itemType.toUpperCase() != 'BODY').toList();
+    final dipasang = body.map((b) => b.pairedKodeBarang).whereType<String>().toSet();
+    final baris = <(String, InvoiceItemEntity, String)>[];
+    var no = 1;
+    for (final b in body) {
+      baris.add(('${no++}.', b, keterangan(b)));
+      final tutup = details.items.where((x) => x.kodeBarang == b.pairedKodeBarang).firstOrNull;
+      if (tutup != null) baris.add(('', tutup, 'Tutup: ${tutup.namaBarang}'));
+    }
+    for (final x in lain) {
+      if (dipasang.contains(x.kodeBarang)) continue;
+      baris.add(('${no++}.', x, x.namaBarang));
+    }
+
+    // Catatan yang dicentang di invoice ini; invoice lama tanpa catatan memakai catatan default Pengaturan.
+    final catatanInvoice = (inv.catatan ?? '').split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    final notes = catatanInvoice.isNotEmpty ? catatanInvoice : tpl.noteList;
+
+    pw.Widget sel(String t, {pw.TextStyle? style, pw.TextAlign align = pw.TextAlign.left}) => pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+          child: pw.Text(t, style: style ?? normal, textAlign: align),
+        );
+    pw.Widget nilai(String k, String v, {bool tebal = false}) => pw.Padding(
+          padding: const pw.EdgeInsets.only(bottom: 4),
+          child: pw.Row(children: [
+            pw.Expanded(child: pw.Text(k, style: tebal ? bold : normal)),
+            pw.Text(v, style: tebal ? bold : normal),
+          ]),
+        );
+
     pdf.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(36),
+        margin: const pw.EdgeInsets.fromLTRB(40, 40, 40, 30),
         build: (context) {
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              // Header
+              // Header: logo kiri atas (lebar 200), judul + tanggal + nomor rata kanan
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      // Logo Indopack di kiri atas, lebar 200pt seperti PdfService.kt; teks nama usaha bila logo tidak ada.
-                      if (logo != null && logo.isNotEmpty)
-                        pw.Image(pw.MemoryImage(logo), width: 200)
-                      else
-                        pw.Text(
-                          tpl.companyName,
-                          style: pw.TextStyle(
-                            fontSize: 16,
-                            fontWeight: pw.FontWeight.bold,
-                            color: PdfColor.fromHex('#8B1A1A'),
-                          ),
-                        ),
-                      pw.SizedBox(height: 4),
-                      pw.Text(tpl.street, style: const pw.TextStyle(fontSize: 8)),
-                      pw.Text(tpl.cityPostal, style: const pw.TextStyle(fontSize: 8)),
-                    ],
-                  ),
+                  if (logo != null && logo.isNotEmpty)
+                    pw.Image(pw.MemoryImage(logo), width: 200)
+                  else
+                    pw.Text(tpl.companyName,
+                        style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#8B1A1A'))),
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
-                      pw.Text(
-                        tpl.invoiceTitle,
-                        style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
-                      ),
                       pw.SizedBox(height: 4),
-                      pw.Text('Tanggal : ${Formatters.formatDateIndo(inv.tanggal)}',
-                          style: const pw.TextStyle(fontSize: 8)),
-                      pw.Text('No : ${inv.nomorInvoice}', style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text(tpl.invoiceTitle, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+                      pw.SizedBox(height: 2),
+                      pw.Text('Tanggal : ${Formatters.formatDateIndo(inv.tanggal)}', style: kecil),
+                      pw.Text('No : ${inv.nomorInvoice}', style: kecil),
                     ],
                   ),
                 ],
               ),
-              pw.SizedBox(height: 8),
-              pw.Divider(thickness: 0.8),
+              pw.SizedBox(height: 4),
+              for (final l in [tpl.street, tpl.cityPostal].where((l) => l.trim().isNotEmpty)) pw.Text(l.trim(), style: kecil),
               pw.SizedBox(height: 6),
+              pw.Divider(thickness: 0.7, height: 1, color: PdfColors.black),
+              pw.SizedBox(height: 12),
 
               // Kepada
-              pw.Row(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text('Kepada : ', style: const pw.TextStyle(fontSize: 9)),
-                  pw.Text(customerName, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
-                ],
-              ),
+              pw.Row(children: [pw.Text('Kepada : ', style: normal), pw.Text(customerName, style: bold)]),
               pw.Padding(
-                padding: const pw.EdgeInsets.only(left: 42, top: 2),
-                child: pw.Text(alamatTujuan, style: const pw.TextStyle(fontSize: 8)),
+                padding: const pw.EdgeInsets.only(left: 15, top: 3),
+                child: pw.Text(alamatTujuan, style: kecil),
               ),
-              pw.SizedBox(height: 8),
+              pw.SizedBox(height: 6),
+              putus(),
+              pw.SizedBox(height: 10),
 
-              // Item Table
+              // Tabel barang: header kuning, baris tanpa garis sel
               pw.Table(
-                border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                columnWidths: const {
+                  0: pw.FixedColumnWidth(20),
+                  1: pw.FixedColumnWidth(110),
+                  2: pw.FlexColumnWidth(),
+                  3: pw.FixedColumnWidth(36),
+                  4: pw.FixedColumnWidth(28),
+                  5: pw.FixedColumnWidth(73),
+                  6: pw.FixedColumnWidth(88),
+                },
                 children: [
-                  // Table Header
                   pw.TableRow(
                     decoration: pw.BoxDecoration(color: yellowHeader),
                     children: [
-                      _th('No.', width: 25, align: pw.TextAlign.center),
-                      _th('Kode', width: 90),
-                      _th('Keterangan'),
-                      _th('Qty', width: 40, align: pw.TextAlign.right),
-                      _th('Unit', width: 35, align: pw.TextAlign.center),
-                      _th('Price', width: 65, align: pw.TextAlign.right),
-                      _th('Total', width: 75, align: pw.TextAlign.right),
+                      sel('No.', style: bold),
+                      sel('Kode', style: bold),
+                      sel('Keterangan', style: bold),
+                      sel('Qty', style: bold),
+                      sel('Unit', style: bold),
+                      sel('Price', style: bold, align: pw.TextAlign.right),
+                      sel('Total', style: bold, align: pw.TextAlign.right),
                     ],
                   ),
-                  // Table Rows
-                  ...details.items.asMap().entries.map((entry) {
-                    final idx = entry.key + 1;
-                    final it = entry.value;
-
-                    String desc = it.namaBarang;
-                    if (it.printSablon != null && it.printSablon != 'Polos' && it.printSablon!.isNotEmpty) {
-                      final warna = (it.warnaSablon2 != null && it.warnaSablon2 != '-')
-                          ? '${it.warnaSablon ?? '-'} + ${it.warnaSablon2}'
-                          : it.warnaSablon ?? '';
-                      desc = '$desc [${it.printSablon} $warna]'.trim();
-                    }
-                    if (it.warnaTutup != null && it.warnaTutup != '-' && it.warnaTutup!.isNotEmpty) {
-                      desc = '$desc [Tutup: ${it.warnaTutup}]';
-                    }
-
-                    return pw.TableRow(
-                      children: [
-                        _td('$idx.', align: pw.TextAlign.center),
-                        _td(it.kodeBarang),
-                        _td(desc),
-                        _td(Formatters.formatNumber(it.qty), align: pw.TextAlign.right),
-                        _td(it.unit, align: pw.TextAlign.center),
-                        _td(Formatters.formatRupiah(it.hargaSatuan), align: pw.TextAlign.right),
-                        _td(Formatters.formatRupiah(it.subtotal), align: pw.TextAlign.right),
-                      ],
-                    );
-                  }),
+                  for (final (n, it, ket) in baris)
+                    pw.TableRow(children: [
+                      sel(n),
+                      sel(it.kodeBarang),
+                      sel(ket),
+                      sel(Formatters.formatNumber(it.qty)),
+                      sel(it.unit),
+                      sel(Formatters.formatRupiah(it.hargaSatuan), align: pw.TextAlign.right),
+                      sel(Formatters.formatRupiah(it.subtotal), align: pw.TextAlign.right),
+                    ]),
                 ],
               ),
-              pw.SizedBox(height: 10),
+              pw.SizedBox(height: 4),
+              putus(),
+              pw.SizedBox(height: 12),
 
-              // Summary Block & Bank Transfer Info
+              // Kiri: rekening transfer (teks biasa). Kanan: subtotal, total, DP, sisa.
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  // Bank Transfer Info
-                  pw.Container(
-                    width: 220,
-                    padding: const pw.EdgeInsets.all(8),
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
-                      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
-                    ),
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Text('Pembayaran Transfer :',
-                            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
-                        pw.SizedBox(height: 3),
-                        pw.Text('Bank: ${tpl.bankName}', style: const pw.TextStyle(fontSize: 8)),
-                        pw.Text('A/N: ${tpl.accountHolder}', style: const pw.TextStyle(fontSize: 8)),
-                        pw.Text('No. Rek: ${tpl.accountNumber}',
-                            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-
-                  // Subtotal & Totals
-                  pw.Container(
-                    width: 220,
-                    child: pw.Column(
-                      children: [
-                        _kv('SUB TOTAL', Formatters.formatRupiah(inv.subtotal), bold: true),
-                        if (inv.diskonNominal > 0 || inv.diskonPersen > 0)
-                          _kv('DISKON (${inv.diskonPersen}%)', '- ${Formatters.formatRupiah(inv.diskonNominal)}'),
-                        _kv('TOTAL ${tpl.invoiceTitle}', Formatters.formatRupiah(inv.totalAkhir), bold: true),
-                        if (inv.downPayment > 0 || details.totalPaid > 0) ...[
-                          _kv('DOWN PAYMENT',
-                              Formatters.formatRupiah(inv.downPayment > 0 ? inv.downPayment : details.totalPaid)),
-                          _kv('SISA TAGIHAN', Formatters.formatRupiah(details.remainingBalance), bold: true),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              pw.SizedBox(height: 8),
-
-              // Terbilang
-              pw.Divider(thickness: 0.5, borderStyle: pw.BorderStyle.dashed),
-              pw.Row(
-                children: [
-                  pw.Text('Terbilang : ', style: const pw.TextStyle(fontSize: 8.5)),
                   pw.Expanded(
-                    child: pw.Text(
-                      formatTerbilangRupiah(inv.totalAkhir),
-                      style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-              pw.Divider(thickness: 0.5, borderStyle: pw.BorderStyle.dashed),
-              pw.SizedBox(height: 6),
-
-              // Notes & Signatures
-              pw.Row(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  // Notes
-                  pw.Container(
-                    width: 280,
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        pw.Text('Note :', style: const pw.TextStyle(fontSize: 8)),
-                        ...tpl.noteList.asMap().entries.map((e) => pw.Text(
-                              '${e.key + 1}. ${e.value}',
-                              style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey800),
-                            )),
+                        pw.Text('Pembayaran Transfer :', style: bold),
+                        pw.SizedBox(height: 2),
+                        pw.Text('Bank: ${tpl.bankName}', style: normal),
+                        pw.Text('A/N: ${tpl.accountHolder}', style: normal),
+                        pw.Text('No. Rek: ${tpl.accountNumber}', style: bold),
                       ],
                     ),
                   ),
-
-                  // Signature columns
-                  pw.Row(
-                    children: [
-                      _signatureBlock('Yang Menerima', '(....................................)'),
-                      pw.SizedBox(width: 24),
-                      _signatureBlock('Bagian Penjualan', '(....................................)'),
-                    ],
+                  pw.SizedBox(
+                    width: 225,
+                    child: pw.Column(children: [
+                      nilai('SUB TOTAL', Formatters.formatRupiah(inv.subtotal), tebal: true),
+                      if (inv.diskonPersen > 0)
+                        nilai('DISKON (${inv.diskonPersen}%)', '- ${Formatters.formatRupiah(inv.diskonNominal)}'),
+                      nilai('TOTAL ${tpl.invoiceTitle}', Formatters.formatRupiah(inv.totalAkhir), tebal: true),
+                      if (inv.downPayment > 0 || details.totalPaid > 0) ...[
+                        nilai('DOWN PAYMENT', Formatters.formatRupiah(inv.downPayment > 0 ? inv.downPayment : details.totalPaid)),
+                        nilai('SISA TAGIHAN', Formatters.formatRupiah(details.remainingBalance), tebal: true),
+                      ],
+                    ]),
                   ),
+                ],
+              ),
+              pw.SizedBox(height: 6),
+              putus(),
+              pw.SizedBox(height: 6),
+              pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                pw.Text('Terbilang : ', style: normal),
+                pw.Expanded(child: pw.Text(formatTerbilangRupiah(inv.totalAkhir), style: bold)),
+              ]),
+              pw.SizedBox(height: 6),
+              putus(),
+              pw.SizedBox(height: 12),
+
+              // Catatan selebar halaman: "Note :" lalu daftar bernomor
+              if (notes.isNotEmpty)
+                pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                  pw.SizedBox(width: 28, child: pw.Text('Note', style: normal)),
+                  pw.SizedBox(width: 8, child: pw.Text(':', style: normal)),
+                  pw.Expanded(
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < notes.length; i++)
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.only(bottom: 2),
+                            child: pw.Text('${i + 1}. ${notes[i]}', style: kecil),
+                          ),
+                      ],
+                    ),
+                  ),
+                ]),
+
+              // Tanda tangan di bawah catatan
+              pw.SizedBox(height: 40),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text('Yang Menerima (Nama Jelas)', style: normal),
+                  pw.Text('Bagian Penjualan', style: normal),
+                ],
+              ),
+              pw.SizedBox(height: 60),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Container(width: 160, height: 0.7, color: PdfColors.black),
+                  pw.Container(width: 160, height: 0.7, color: PdfColors.black),
                 ],
               ),
             ],

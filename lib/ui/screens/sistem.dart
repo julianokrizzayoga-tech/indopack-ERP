@@ -11,6 +11,7 @@ import '../../core/payment_methods.dart';
 import '../../core/pdf_service.dart' show InvoiceTemplate;
 import '../../core/pengaturan_lokal.dart';
 import '../app.dart';
+import '../bukti.dart';
 import '../data.dart';
 import '../format.dart';
 import '../kit.dart';
@@ -229,7 +230,19 @@ class _KartuApprovalKas extends StatelessWidget {
           gap10,
           Text(rp(t.nominal), style: tTitle),
           Text(t.keterangan, style: tMuted),
-          if ((t.buktiPath ?? '').isNotEmpty) const Text('Bukti terlampir', style: tSmall),
+          if ((t.buktiPath ?? '').isNotEmpty) ...[
+            const SizedBox(height: 6),
+            InkWell(
+              onTap: () => lihatFotoBukti(context, t.buktiPath!, judul: 'Bukti Kas: ${t.kategori}'),
+              child: Row(
+                children: [
+                  const Icon(Icons.receipt_rounded, size: 16, color: GK.sky),
+                  const SizedBox(width: 4),
+                  Text('Lihat Foto Bukti (${rp(t.nominal)})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GK.sky)),
+                ],
+              ),
+            ),
+          ],
           gap10,
           Row(children: [
             Expanded(flex: 10, child: GkButton('Tolak', kind: BtnKind.outline, small: true, onTap: () => _tolak(context, (r, a) => r.rejectCashflow(t.id, a)))),

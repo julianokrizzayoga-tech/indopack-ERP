@@ -270,12 +270,36 @@ class _BarisKas extends StatelessWidget {
     return GkTile(
       leading: IconBox(masuk ? Icons.south_west_rounded : Icons.north_east_rounded, soft: masuk ? Soft.ok : Soft.red),
       title: inv != null ? namaCustomer(inv.customerId) : (t.keterangan.isEmpty ? t.kategori : t.keterangan),
-      subWidget: Row(children: [
-        if (inv != null) ...[DocNumber(inv.nomorInvoice), const Text(' · ', style: tSmall)],
-        Flexible(child: Text('${t.kategori} · ${rekeningTx(t)}', style: tSmall, overflow: TextOverflow.ellipsis)),
-      ]),
-      onTap: inv == null ? null : () => bukaRute(context, 'order:${inv.id}'),
-      trailing: Text('${masuk ? '+' : '−'}${angka(t.nominal)}', style: TextStyle(fontWeight: FontWeight.w800, color: masuk ? GK.ok : GK.redDeep)),
+      subWidget: inv != null
+          ? Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: inv.nomorInvoice, style: const TextStyle(fontFamily: GK.mono, fontSize: 12, fontWeight: FontWeight.w600, color: GK.redDeep)),
+                  TextSpan(text: ' · ${t.kategori} · ${rekeningTx(t)}', style: tSmall),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            )
+          : Text('${t.kategori} · ${rekeningTx(t)}', style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+      onTap: inv == null
+          ? ((t.buktiPath ?? '').isNotEmpty ? () => lihatFotoBukti(context, t.buktiPath!, judul: 'Foto Nota: ${t.kategori}') : null)
+          : () => bukaRute(context, 'order:${inv.id}'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if ((t.buktiPath ?? '').isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => lihatFotoBukti(context, t.buktiPath!, judul: 'Foto Nota: ${t.kategori}'),
+                child: const Icon(Icons.receipt_rounded, size: 16, color: GK.amber),
+              ),
+            ),
+          Text('${masuk ? '+' : '−'}${angka(t.nominal)}', style: TextStyle(fontWeight: FontWeight.w800, color: masuk ? GK.ok : GK.redDeep)),
+        ],
+      ),
     );
   }
 }
@@ -327,10 +351,49 @@ Future<void> catatKasSheet(BuildContext context, {bool masukAwal = false, double
             final t = await pilihTanggal(context, tanggal);
             if (t != null) set(() => tanggal = t);
           }),
-          GkButton(foto == null ? 'Foto nota' : 'Nota ✓', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, onTap: () async {
-            final f = await ambilFotoBukti(context, judul: 'Foto nota');
-            if (f != null) set(() => foto = f);
-          }),
+          GkButton(
+            foto == null ? 'Foto nota' : 'Nota terlampir',
+            kind: foto == null ? BtnKind.outline : BtnKind.tonal,
+            icon: foto == null ? Icons.photo_camera_outlined : Icons.image_rounded,
+            onTap: () async {
+              if (foto != null) {
+                showGkSheet<void>(
+                  context,
+                  title: 'Foto Nota',
+                  builder: (ctx) => GkList(children: [
+                    GkTile(
+                      leading: const IconBox(Icons.zoom_in_rounded, soft: Soft.sky),
+                      title: 'Lihat Foto Nota',
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        lihatFotoBukti(context, foto!, judul: 'Foto Nota');
+                      },
+                    ),
+                    GkTile(
+                      leading: const IconBox(Icons.photo_camera_rounded, soft: Soft.amber),
+                      title: 'Ganti Foto',
+                      onTap: () async {
+                        Navigator.pop(ctx);
+                        final f = await ambilFotoBukti(context, judul: 'Foto nota');
+                        if (f != null) set(() => foto = f);
+                      },
+                    ),
+                    GkTile(
+                      leading: const IconBox(Icons.delete_outline_rounded, soft: Soft.red),
+                      title: 'Hapus Foto',
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        set(() => foto = null);
+                      },
+                    ),
+                  ]),
+                );
+              } else {
+                final f = await ambilFotoBukti(context, judul: 'Foto nota');
+                if (f != null) set(() => foto = f);
+              }
+            },
+          ),
         ),
         gap10,
         GkField(label: 'Catatan', controller: ket, white: true),
@@ -774,10 +837,22 @@ Future<void> bayarHutangSheet(BuildContext context, HutangPiutangEntity h) {
             GkCard(child: Row(children: [const Icon(Icons.account_balance_rounded, color: GK.sky), const SizedBox(width: 10), Expanded(child: Text(sup!.rekening!, style: tB))])),
           ],
           gap10,
-          GkButton(bukti == null ? 'Bukti transfer (opsional)' : 'Bukti terlampir', kind: BtnKind.text, icon: Icons.photo_camera_outlined, onTap: () async {
-            final f = await ambilFotoBukti(context);
-            if (f != null) set(() => bukti = f);
-          }),
+          if (bukti == null)
+            GkButton('Bukti transfer (opsional)', kind: BtnKind.text, icon: Icons.photo_camera_outlined, onTap: () async {
+              final f = await ambilFotoBukti(context);
+              if (f != null) set(() => bukti = f);
+            })
+          else
+            Row(
+              children: [
+                GkButton('Lihat Bukti', kind: BtnKind.tonal, small: true, icon: Icons.zoom_in_rounded, onTap: () => lihatFotoBukti(context, bukti!, judul: 'Bukti Pembayaran')),
+                const SizedBox(width: 8),
+                GkButton('Ganti', kind: BtnKind.outline, small: true, icon: Icons.photo_camera_outlined, onTap: () async {
+                  final f = await ambilFotoBukti(context);
+                  if (f != null) set(() => bukti = f);
+                }),
+              ],
+            ),
           const SizedBox(height: 10),
           GkButton('Bayar ${rp(parseAngka(jumlah.text))}', wide: true, onTap: dari == null
               ? null
@@ -1106,10 +1181,22 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
             Wrap(spacing: 6, runSpacing: 6, children: [for (final m in gk.rekening.untuk('MASUK')) ChoiceTag(m.nama, selected: _rek?.id == m.id, onTap: () => setState(() => _rek = m))]),
             if (dp > 0 && !(_rek?.tunai ?? false)) ...[
               gap10,
-              GkButton(_bukti == null ? 'Foto bukti transfer (wajib)' : 'Bukti terlampir', kind: _bukti == null ? BtnKind.outline : BtnKind.tonal, small: true, icon: Icons.photo_camera_outlined, onTap: () async {
-                final f = await ambilFotoBukti(context);
-                if (f != null) setState(() => _bukti = f);
-              }),
+              if (_bukti == null)
+                GkButton('Foto bukti transfer (wajib)', kind: BtnKind.outline, small: true, icon: Icons.photo_camera_outlined, onTap: () async {
+                  final f = await ambilFotoBukti(context);
+                  if (f != null) setState(() => _bukti = f);
+                })
+              else
+                Row(
+                  children: [
+                    GkButton('Lihat Bukti', kind: BtnKind.tonal, small: true, icon: Icons.zoom_in_rounded, onTap: () => lihatFotoBukti(context, _bukti!, judul: 'Bukti Tagihan Lain')),
+                    const SizedBox(width: 8),
+                    GkButton('Ganti', kind: BtnKind.outline, small: true, icon: Icons.photo_camera_outlined, onTap: () async {
+                      final f = await ambilFotoBukti(context);
+                      if (f != null) setState(() => _bukti = f);
+                    }),
+                  ],
+                ),
             ],
             KV('Sisa jadi piutang', rp((_total - dp).clamp(0, double.infinity))),
             const Note('Maks 3 pembayaran (DP, pembayaran 2, pelunasan); bukti transfer wajib, tunai tidak.', icon: Icons.receipt_long_outlined),

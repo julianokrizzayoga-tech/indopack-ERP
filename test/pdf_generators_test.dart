@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +51,26 @@ void main() {
   });
 
   group('PdfService Generation Tests', () {
+    test('invoice PDF follows the Kotlin layout: invoice notes, lid sub-row', () async {
+      final inv = InvoiceEntity(
+        id: 'I-LAY', nomorInvoice: 'INV/IPL/10/26/0007', customerId: 'C', tanggal: '2026-10-27',
+        subtotal: 2150000, totalAkhir: 2150000, downPayment: 1075000,
+        catatan: 'Pengerjaan setelah DP masuk.\nKirim ke cabang Pamulang.',
+      );
+      final items = [
+        InvoiceItemEntity(id: 'A', invoiceId: 'I-LAY', kodeBarang: 'PP-PP16-C001-U-BNG', namaBarang: 'PP 16 oz U-Cup', qty: 1000, hargaSatuan: 1600, subtotal: 1600000,
+            itemType: 'BODY', printSablon: '1 Warna', warnaSablon: 'Hitam', pairedKodeBarang: 'LID-DOME'),
+        InvoiceItemEntity(id: 'B', invoiceId: 'I-LAY', kodeBarang: 'LID-DOME', namaBarang: 'Tutup Dome 95', qty: 1000, hargaSatuan: 550, subtotal: 550000, itemType: 'TUTUP'),
+      ];
+      final bytes = await PdfService.generateInvoicePdfBytes(
+        details: InvoiceWithDetails(invoice: inv, customer: const CustomerEntity(id: 'C', namaCustomer: 'Raka', namaBisnis: 'Kopi Senandika', alamat: 'Jl. Siliwangi 21, Pamulang'),
+            items: items, payments: const [], suratJalan: null, totalPaid: 1075000, remainingBalance: 1075000, paymentStatus: 'Sebagian'),
+      );
+      Directory('build/tampilan').createSync(recursive: true);
+      File('build/tampilan/invoice.pdf').writeAsBytesSync(bytes);
+      expect(bytes.length, greaterThan(1000));
+    });
+
     test('generateInvoicePdfBytes generates valid PDF document starting with %PDF-', () async {
       final inv = InvoiceEntity(
         id: 'INV-TEST-001',

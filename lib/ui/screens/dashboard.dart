@@ -76,8 +76,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             else
               GkIconButton(icon: Icons.search_rounded, label: 'Cari', onTap: () => pindahTab?.call(1)),
             GkIconButton(
-              icon: Icons.notifications_outlined,
+              icon: Icons.notifications_active_outlined,
               label: 'Notifikasi',
+              color: GK.red,
               badge: d.tindakan.fold(0, (s, t) => s + t.jumlah),
               onTap: () => bukaRute(context, 'notifikasi'),
             ),

@@ -36,7 +36,7 @@ class GudangKuApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'GudangKu Admin',
+        title: 'IndoPack Lestari',
         debugShowCheckedModeBanner: false,
         theme: gkTheme(),
         locale: const Locale('id'),

@@ -95,10 +95,21 @@ class SuratJalanListScreen extends StatelessWidget {
                         ),
                       ),
                     ]),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
-                      tooltip: 'PDF Surat Jalan',
-                      onPressed: () => _cetakSj(context, s),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if ((s.buktiFotoPath ?? '').isNotEmpty)
+                          IconButton(
+                            icon: const Icon(Icons.photo_rounded, size: 20, color: GK.sky),
+                            tooltip: 'Lihat Foto TTD Surat Jalan',
+                            onPressed: () => lihatFotoBukti(context, s.buktiFotoPath!, judul: 'Foto TTD ${s.nomorSuratJalan}'),
+                          ),
+                        IconButton(
+                          icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
+                          tooltip: 'PDF Surat Jalan',
+                          onPressed: () => _cetakSj(context, s),
+                        ),
+                      ],
                     ),
                     onTap: () => bukaRute(context, 'order:${s.invoiceId}'),
                   ),
@@ -122,10 +133,24 @@ Future<void> terimaSheet(BuildContext context, SuratJalanEntity sj) {
     builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           GkField(label: 'Nama penerima', controller: penerima, white: true, autofocus: true),
           gap10,
-          GkButton(foto == null ? 'Foto surat jalan bertanda tangan' : 'Foto terlampir', kind: foto == null ? BtnKind.outline : BtnKind.tonal, icon: Icons.photo_camera_outlined, wide: true, onTap: () async {
-            final f = await ambilFotoBukti(context, judul: 'Foto surat jalan');
-            if (f != null) set(() => foto = f);
-          }),
+          if (foto == null)
+            GkButton('Foto surat jalan bertanda tangan', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, wide: true, onTap: () async {
+              final f = await ambilFotoBukti(context, judul: 'Foto surat jalan');
+              if (f != null) set(() => foto = f);
+            })
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: GkButton('Lihat Foto TTD', kind: BtnKind.tonal, icon: Icons.zoom_in_rounded, onTap: () => lihatFotoBukti(context, foto!, judul: 'Foto Surat Jalan Bertanda Tangan')),
+                ),
+                const SizedBox(width: 8),
+                GkButton('Ganti', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, onTap: () async {
+                  final f = await ambilFotoBukti(context, judul: 'Foto surat jalan');
+                  if (f != null) set(() => foto = f);
+                }),
+              ],
+            ),
           if (cod && (inv?.remainingAmount ?? 0) > 0) ...[
             gap10,
             SwitchRow(title: 'COD sudah dibayar', sub: 'Sisa ${rp(inv!.remainingAmount)} lunas di tempat', value: lunasCod, onChanged: (v) => set(() => lunasCod = v)),

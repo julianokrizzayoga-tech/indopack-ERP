@@ -168,27 +168,65 @@ class _BuktiBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ada = path != null;
+    final ada = path != null && path!.trim().isNotEmpty;
     return Material(
       color: ada ? const Color(0xFFF3FBF7) : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: ada ? GK.ok : const Color(0xFFA5A29C), width: 1.5),
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(children: [
-            Icon(ada ? Icons.receipt_rounded : Icons.photo_camera_outlined, color: ada ? GK.ok : GK.muted),
-            const SizedBox(width: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            if (ada) ...[
+              GestureDetector(
+                onTap: () => lihatFotoBukti(context, path!, judul: 'Bukti Pembayaran'),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    GambarBukti(path, width: 44, height: 44, borderRadius: 8),
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withAlpha(50),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(Icons.zoom_in_rounded, color: Colors.white, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+            ] else ...[
+              const Icon(Icons.photo_camera_outlined, color: GK.muted),
+              const SizedBox(width: 12),
+            ],
             Expanded(
-              child: Text(ada ? 'Bukti terlampir · ${path!.split(RegExp(r'[\\/]')).last}' : 'Foto bukti transfer',
-                  style: TextStyle(fontWeight: FontWeight.w700, color: ada ? GK.ok : GK.ink), overflow: TextOverflow.ellipsis),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ada ? 'Bukti terlampir' : 'Foto bukti transfer',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: ada ? GK.ok : GK.ink),
+                  ),
+                  if (ada)
+                    Text(
+                      path!.split(RegExp(r'[\\/]')).last,
+                      style: const TextStyle(fontSize: 11, color: GK.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
             ),
-            Text(ada ? 'Ganti' : 'Ambil', style: const TextStyle(color: GK.red, fontWeight: FontWeight.w700)),
-          ]),
+            if (ada) ...[
+              GkButton('Lihat', kind: BtnKind.tonal, small: true, onTap: () => lihatFotoBukti(context, path!, judul: 'Bukti Pembayaran')),
+              const SizedBox(width: 6),
+            ],
+            GkButton(ada ? 'Ganti' : 'Ambil', kind: ada ? BtnKind.outline : BtnKind.filled, small: true, onTap: onTap),
+          ],
         ),
       ),
     );

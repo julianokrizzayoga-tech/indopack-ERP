@@ -18,6 +18,7 @@ import 'screens/notif_tema.dart';
 import 'screens/onboarding.dart';
 import 'screens/error_screen.dart';
 import 'screens/uang.dart';
+import 'screens/etalase.dart';
 
 void daftarRute() {
   halamanRute.addAll({
@@ -29,6 +30,7 @@ void daftarRute() {
     'tugas_saya': () => const TugasSayaScreen(),
     'sisa_sablon': () => const SisaSablonScreen(),
     'stock': () => const StokScreen(),
+    'etalase': () => const EtalaseScreen(),
     'opname': () => const StokOpnameScreen(),
     'master_list': () => const MasterListScreen(),
     'produk_baru': () => const ProdukFormScreen(),

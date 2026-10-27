@@ -1,0 +1,182 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/ui/screens/etalase.dart';
+
+void main() {
+  group('ProdukEtalase Model & Logic Test', () {
+    test('ProdukEtalase instansiasi & toMap/fromMap round-trip', () {
+      final p = ProdukEtalase(
+        id: 'test-cup-1',
+        kodeBarang: 'CUP-16-PP',
+        nama: 'Cup PP 16oz Oval Test',
+        ukuran: '16 oz',
+        material: 'PP Bening',
+        harga: 750,
+        moq: 'MOQ 1.000 pcs',
+        lids: ['Dome Lid 95mm', 'Flat Lid 95mm'],
+        straws: ['Sedotan Plastik Higienis'],
+        fotoUrl: 'https://example.com/cup.jpg',
+        tag: 'Terlaris',
+        aktif: true,
+      );
+
+      final map = p.toMap();
+      expect(map['id'], 'test-cup-1');
+      expect(map['kodeBarang'], 'CUP-16-PP');
+      expect(map['nama'], 'Cup PP 16oz Oval Test');
+      expect(map['harga'], 750);
+      expect(map['lids'], contains('Dome Lid 95mm'));
+
+      final restored = ProdukEtalase.fromMap(map);
+      expect(restored.id, p.id);
+      expect(restored.kodeBarang, p.kodeBarang);
+      expect(restored.nama, p.nama);
+      expect(restored.ukuran, p.ukuran);
+      expect(restored.material, p.material);
+      expect(restored.harga, p.harga);
+      expect(restored.moq, p.moq);
+      expect(restored.lids, equals(p.lids));
+      expect(restored.straws, equals(p.straws));
+      expect(restored.fotoUrl, p.fotoUrl);
+      expect(restored.tag, p.tag);
+      expect(restored.aktif, isTrue);
+    });
+
+    test('ProdukEtalase fallback default fromMap dengan nilai kosong', () {
+      final restored = ProdukEtalase.fromMap({});
+      expect(restored.id, isEmpty);
+      expect(restored.kodeBarang, isEmpty);
+      expect(restored.nama, isEmpty);
+      expect(restored.harga, 0);
+      expect(restored.moq, 'MOQ 1.000 pcs');
+      expect(restored.lids, isEmpty);
+      expect(restored.straws, isEmpty);
+      expect(restored.aktif, isTrue);
+    });
+
+    test('Status aktif dapat diubah untuk menyembunyikan/menampilkan dari etalase', () {
+      final p = ProdukEtalase(
+        id: 'cup-2',
+        kodeBarang: 'CUP-12-PP',
+        nama: 'Cup PP 12oz',
+        ukuran: '12 oz',
+        material: 'PP Bening',
+        harga: 650,
+        moq: 'MOQ 1.000 pcs',
+        lids: ['Flat Lid 95mm'],
+        straws: [],
+        fotoUrl: '',
+        aktif: true,
+      );
+
+      p.aktif = false;
+      expect(p.aktif, isFalse);
+      expect(p.toMap()['aktif'], isFalse);
+    });
+
+    test('Foto produk berubah secara unik untuk setiap ukuran cup (8oz - 22oz)', () {
+      final p = ProdukEtalase(
+        id: 'cup-multi-size',
+        kodeBarang: 'CUP-PP-OVAL',
+        nama: 'Cup PP Oval Custom',
+        ukuran: '16 oz',
+        material: 'PP Bening',
+        harga: 750,
+        moq: 'MOQ 1.000 pcs',
+        lids: ['Flat Lid 95mm (Datar)', 'Dome Lid 95mm (Cembung)'],
+        straws: ['Sedotan Plastik Higienis'],
+        fotoUrl: 'assets/cup_16oz.jpeg',
+      );
+
+      final sizes = ['8 oz', '12 oz', '14 oz', '16 oz', '18 oz', '22 oz'];
+      final photos = <String>{};
+      for (final sz in sizes) {
+        final photo = p.fotoUntukUkuran(sz);
+        expect(photo, isNotEmpty);
+        expect(photo, equals(kSizePresetAssets[sz]));
+        photos.add(photo);
+      }
+      // Semua 6 ukuran wajib memiliki foto yang berbeda
+      expect(photos.length, equals(sizes.length));
+    });
+  });
+
+  group('EtalaseScreen Widget Dynamic Size Photo Switching Test', () {
+    testWidgets('Mengganti ukuran cup pada kartu & detail mengubah foto produk sesuai ukuran', (tester) async {
+      final sampleProd = ProdukEtalase(
+        id: 'cup-test-ui',
+        kodeBarang: 'CUP-16-PP-OVAL',
+        nama: 'Cup PP Oval Kopi Custom',
+        ukuran: '16 oz',
+        material: 'PP Bening',
+        harga: 750,
+        moq: 'MOQ 1.000 pcs',
+        lids: ['Flat Lid 95mm (Datar)', 'Dome Lid 95mm (Cembung)'],
+        straws: ['Sedotan Plastik Higienis'],
+        fotoUrl: 'assets/cup_16oz.jpeg',
+        tag: 'Terlaris',
+        aktif: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: EtalaseScreen(initialProducts: [sampleProd]),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Awalnya ukuran aktif adalah 16 oz dengan foto assets/cup_16oz.jpeg
+      expect(
+        find.byKey(const ValueKey('card_cup_photo_cup-test-ui_16 oz_assets/cup_16oz.jpeg')),
+        findsOneWidget,
+      );
+
+      // Klik ukuran 12 oz pada kartu -> foto otomatis berubah ke assets/cup_12oz.jpeg
+      await tester.tap(find.byKey(const Key('card_size_chip_cup-test-ui_12 oz')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('card_cup_photo_cup-test-ui_12 oz_assets/cup_12oz.jpeg')),
+        findsOneWidget,
+      );
+
+      // Klik ukuran 22 oz pada kartu -> foto otomatis berubah ke assets/cup_22oz.jpeg
+      await tester.tap(find.byKey(const Key('card_size_chip_cup-test-ui_22 oz')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('card_cup_photo_cup-test-ui_22 oz_assets/cup_22oz.jpeg')),
+        findsOneWidget,
+      );
+
+      // Buka Detail Produk & uji pergantian ukuran di halaman detail
+      await tester.ensureVisible(find.text('Detail'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Detail'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('detail_main_22 oz_0_assets/cup_22oz.jpeg')),
+        findsOneWidget,
+      );
+
+      // Pilih 14 oz di detail -> foto utama berubah menjadi assets/cup_14oz.jpeg
+      await tester.ensureVisible(find.byKey(const Key('detail_size_chip_14 oz')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('detail_size_chip_14 oz')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('detail_main_14 oz_0_assets/cup_14oz.jpeg')),
+        findsOneWidget,
+      );
+
+      // Pilih 18 oz di detail -> foto utama berubah menjadi assets/cup_18oz.jpeg
+      await tester.ensureVisible(find.byKey(const Key('detail_size_chip_18 oz')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('detail_size_chip_18 oz')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('detail_main_18 oz_0_assets/cup_18oz.jpeg')),
+        findsOneWidget,
+      );
+    });
+  });
+}

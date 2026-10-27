@@ -7,6 +7,7 @@ import '../../core/indopack_repository.dart';
 import '../../core/jadwal_produksi.dart';
 import '../../core/pdf_service.dart';
 import '../app.dart';
+import '../bukti.dart';
 import '../data.dart';
 import '../format.dart';
 import '../kit.dart';
@@ -284,8 +285,39 @@ class _Pembayaran extends StatelessWidget {
           GkTile(
             leading: const IconBox(Icons.check_rounded, soft: Soft.ok),
             title: nama[i],
-            sub: '${tglDari(normalTanggal(bayar[i].tanggal))} · ${bayar[i].metode}${(bayar[i].buktiPath ?? '').isNotEmpty ? ' · bukti terlampir' : ''}',
-            trailing: Text(rp(bayar[i].jumlah), style: tB),
+            sub: '${tglDari(normalTanggal(bayar[i].tanggal))} · ${bayar[i].metode}',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if ((bayar[i].buktiPath ?? '').isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => lihatFotoBukti(context, bayar[i].buktiPath!, judul: 'Bukti ${nama[i]}'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: GK.skySoft,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.photo_rounded, size: 14, color: GK.sky),
+                            SizedBox(width: 4),
+                            Text('Bukti', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: GK.sky)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                Text(rp(bayar[i].jumlah), style: tB),
+              ],
+            ),
+            onTap: (bayar[i].buktiPath ?? '').isNotEmpty
+                ? () => lihatFotoBukti(context, bayar[i].buktiPath!, judul: 'Bukti ${nama[i]}')
+                : null,
           )
         else if (!lunas && i == bayar.length)
           GkTile(
@@ -555,7 +587,7 @@ void _opsiPdf(BuildContext context, InvoiceWithDetails d, IndopackRepository r) 
         sub: 'Buka dialog cetak atau simpan PDF',
         onTap: () {
           Navigator.pop(ctx);
-          PdfService.printInvoicePdf(d, profile: r.getCompanyProfile());
+          PdfService.printInvoicePdf(d, profile: r.getCompanyProfile(), template: InvoiceTemplate.load(localDb: gk.local, profile: r.getCompanyProfile(), utama: gk.rekening.utama));
         },
       ),
       GkTile(
@@ -564,7 +596,7 @@ void _opsiPdf(BuildContext context, InvoiceWithDetails d, IndopackRepository r) 
         sub: 'Kirim file PDF lewat WhatsApp, email, dll.',
         onTap: () {
           Navigator.pop(ctx);
-          PdfService.shareInvoicePdf(d, profile: r.getCompanyProfile());
+          PdfService.shareInvoicePdf(d, profile: r.getCompanyProfile(), template: InvoiceTemplate.load(localDb: gk.local, profile: r.getCompanyProfile(), utama: gk.rekening.utama));
         },
       ),
       if (r.db.store.suratJalans.values.any((s) => s.invoiceId == d.invoice.id)) ...[

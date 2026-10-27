@@ -31,7 +31,7 @@ class LainnyaScreen extends StatelessWidget {
 
         return GkPage(
           title: 'Lainnya',
-          subtitle: 'Semua menu GudangKu',
+          subtitle: 'Semua menu IndoPack Lestari',
           actions: [GkIconButton(icon: Icons.settings_outlined, label: 'Pengaturan', onTap: () => bukaRute(context, 'pengaturan'))],
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
           children: [
@@ -45,6 +45,7 @@ class LainnyaScreen extends StatelessWidget {
             const SectionHeader('Barang & pembelian'),
             MenuGrid(children: [
               t('Stok', Icons.inventory_2_rounded, Tone.ok, 'stock', badge: stok),
+              t('Etalase Web', Icons.storefront_outlined, Tone.ok, 'etalase'),
               t('Restock', Icons.shopping_cart_rounded, Tone.red, 'stock/restock'),
               t('Supplier', Icons.storefront_rounded, Tone.sky, 'suppliers'),
               t('Stok opname', Icons.fact_check_rounded, Tone.amber, 'opname'),

@@ -41,7 +41,23 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo_ipl.png
+    - assets/logo_bulat.jpg
+    - assets/logo_mitra_ipl.png
     - assets/logo_cupprint.png
+    - assets/cup1.jpeg
+    - assets/cup2.jpeg
+    - assets/cup3.jpeg
+    - assets/cup4.jpeg
+    - assets/cup_8oz.jpeg
+    - assets/cup_12oz.jpeg
+    - assets/cup_14oz.jpeg
+    - assets/cup_16oz.jpeg
+    - assets/cup_18oz.jpeg
+    - assets/cup_22oz.jpeg
+    - assets/lid_flat.jpeg
+    - assets/lid_dome.jpeg
+    - assets/lid_strawless.jpeg
+    - assets/straws.jpeg
   fonts:
     - family: PlusJakartaSans
       fonts:
