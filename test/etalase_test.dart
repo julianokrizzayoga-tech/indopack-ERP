@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/core/entities.dart';
 import 'package:gudangku/ui/screens/etalase.dart';
 
 void main() {
@@ -24,7 +25,7 @@ void main() {
       expect(map['id'], 'test-cup-1');
       expect(map['kodeBarang'], 'CUP-16-PP');
       expect(map['nama'], 'Cup PP 16oz Oval Test');
-      expect(map['harga'], 750);
+      expect(map['harga'], 0, reason: 'harga tidak pernah dikirim ke web');
       expect(map['lids'], contains('Dome Lid 95mm'));
 
       final restored = ProdukEtalase.fromMap(map);
@@ -33,7 +34,6 @@ void main() {
       expect(restored.nama, p.nama);
       expect(restored.ukuran, p.ukuran);
       expect(restored.material, p.material);
-      expect(restored.harga, p.harga);
       expect(restored.moq, p.moq);
       expect(restored.lids, equals(p.lids));
       expect(restored.straws, equals(p.straws));
@@ -178,5 +178,31 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  test('etalase dari stok: SKU cup per material+bentuk, foto admin dipertahankan, harga tidak dikirim', () {
+    const stok = [
+      ProductEntity(kodeBarang: 'PP-PP12-C001-O-BNG', namaBarang: 'PP 12 OZ Oval', material: 'PP', bottomType: 'Oval', ukuran: '12 OZ', kategori: 'BODY', hargaJual: 1300, moq: 1000),
+      ProductEntity(kodeBarang: 'PP-PP16-C001-O-BNG', namaBarang: 'PP 16 OZ Oval', material: 'PP', bottomType: 'Oval', ukuran: '16 OZ', kategori: 'BODY', moq: 500),
+      ProductEntity(kodeBarang: 'PET-PET16-C001-F-BNG', namaBarang: 'PET 16 OZ Flat', material: 'PET', bottomType: 'Flat', ukuran: '16 OZ', kategori: 'BODY'),
+      ProductEntity(kodeBarang: 'LID-PP95-L001-BNG', namaBarang: 'Tutup Dome 95', material: 'PP', ukuran: '95 MM', kategori: 'TUTUP'),
+      ProductEntity(kodeBarang: 'ARSIP', namaBarang: 'lama', material: 'PS', bottomType: 'Flat', ukuran: '8 OZ', kategori: 'BODY', isArchived: true),
+    ];
+    final lama = [
+      ProdukEtalase(id: 'STOK-PP-OVAL', kodeBarang: 'x', nama: 'Cup PP Oval Terlaris', ukuran: '16 oz', material: 'PP', harga: 750, moq: '', lids: const [], straws: const ['Sedotan Kertas'],
+          fotoUrl: 'https://res.cloudinary.com/x/a.jpg', aktif: false),
+      ProdukEtalase(id: 'MANUAL-1', kodeBarang: 'M', nama: 'Paper Cup', ukuran: '8 oz', material: 'Paper', harga: 0, moq: '', lids: const [], straws: const [], fotoUrl: 'assets/cup1.jpeg'),
+    ];
+    final hasil = gabungDenganStok(lama, stok);
+    expect(hasil.map((x) => x.id).toList(), ['STOK-PP-OVAL', 'STOK-PET-FLAT', 'MANUAL-1']);
+    final pp = hasil.first;
+    expect(pp.sizes, ['12 oz', '16 oz']);
+    expect(pp.moq, 'MOQ 500 pcs');
+    expect(pp.lids, ['Tutup Dome 95']);
+    expect((pp.nama, pp.fotoUrl, pp.aktif), ('Cup PP Oval Terlaris', 'https://res.cloudinary.com/x/a.jpg', false));
+    expect(pp.straws, ['Sedotan Kertas']);
+    final web = hasil[1].toMap();
+    expect((web['price'], web['harga']), (0, 0));
+    expect(web['img'], '/assets/cup_16oz.jpeg', reason: 'aset app dikirim sebagai jalur web absolut');
   });
 }

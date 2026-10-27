@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/entities.dart';
 import '../app.dart';
+import '../bukti.dart' show ambilFotoBukti;
 import '../format.dart';
 import '../kit.dart';
 
@@ -223,7 +224,11 @@ class ProdukEtalase {
     return list;
   }
 
-  Map<String, dynamic> toMap() => {
+  /// Bentuk yang dikirim ke web: harga tidak pernah dikirim (web hanya katalog, harga via WA),
+  /// foto bawaan app "assets/x" jadi "/assets/x" supaya terbaca dari halaman web mana pun.
+  Map<String, dynamic> toMap() {
+    String w(String x) => x.startsWith('assets/') ? '/$x' : x;
+    return {
         'id': id,
         'kodeBarang': kodeBarang,
         'nama': nama,
@@ -232,24 +237,79 @@ class ProdukEtalase {
         'size': ukuran,
         'sizes': sizes,
         'material': material,
-        'harga': harga,
-        'price': harga,
+        'harga': 0,
+        'price': 0,
         'moq': moq,
         'lids': lids,
         'straws': straws,
-        'fotoUrl': fotoUrl,
-        'img': fotoUrl,
-        'fotoUrl2': fotoUrl2,
-        'img2': fotoUrl2,
-        'fotoUrl3': fotoUrl3,
-        'img3': fotoUrl3,
-        'lidFotoUrl': lidFotoUrl,
-        'lidImg': lidFotoUrl,
-        'sizeImages': sizeImages,
+        'fotoUrl': w(fotoUrl),
+        'img': w(fotoUrl),
+        'fotoUrl2': w(fotoUrl2),
+        'img2': w(fotoUrl2),
+        'fotoUrl3': w(fotoUrl3),
+        'img3': w(fotoUrl3),
+        'images': [w(fotoUrl), w(fotoUrl2), w(fotoUrl3)],
+        'lidFotoUrl': w(lidFotoUrl),
+        'lidImg': w(lidFotoUrl),
+        'sizeImages': {for (final e in sizeImages.entries) e.key: w(e.value)},
         'tag': tag,
         'aktif': aktif,
         'active': aktif,
       };
+  }
+}
+
+String _idKeluarga(String material, String bentuk) =>
+    'STOK-${'$material-$bentuk'.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]+'), '-').replaceAll(RegExp(r'^-|-$'), '')}';
+
+/// Etalase dari master stok (Odoo "Published on Website"): SKU cup aktif dikelompokkan per
+/// material + bentuk jadi satu kartu web dengan pilihan ukuran; tutup dari SKU tutup.
+/// Foto, deskripsi/label, sedotan, dan status tampil yang sudah diatur admin tetap dipakai.
+/// Kartu manual (bukan dari stok) dibiarkan.
+List<ProdukEtalase> gabungDenganStok(List<ProdukEtalase> lama, Iterable<ProductEntity> stok) {
+  final aktif = stok.where((p) => !p.isArchived).toList();
+  final tutup = (aktif.where((p) => p.kategori.toUpperCase() == 'TUTUP').map((p) => p.namaBarang).toSet().toList()..sort());
+  final keluarga = <String, List<ProductEntity>>{};
+  for (final p in aktif.where((p) => p.kategori.toUpperCase() == 'BODY' && p.material.trim().isNotEmpty)) {
+    keluarga.putIfAbsent(_idKeluarga(p.material, p.bottomType), () => []).add(p);
+  }
+  final lamaPerId = {for (final x in lama) x.id: x};
+  final hasil = <ProdukEtalase>[];
+  for (final e in keluarga.entries) {
+    final skus = e.value;
+    final ukuran = (skus.map((p) => normalizeUkuranCup(p.ukuran)).where((u) => u.isNotEmpty).toSet().toList()
+      ..sort((a, b) => (int.tryParse(a.split(' ').first) ?? 0).compareTo(int.tryParse(b.split(' ').first) ?? 0)));
+    final mat = skus.first.material.trim().toUpperCase();
+    final bentuk = skus.first.bottomType.trim();
+    final moq = skus.map((p) => p.moq).where((m) => m > 0).fold<int?>(null, (a, m) => a == null || m < a ? m : a) ?? 1000;
+    final x = lamaPerId[e.key];
+    final uk = ukuran.isEmpty ? '16 oz' : (x != null && ukuran.contains(x.ukuran) ? x.ukuran : ukuran.first);
+    hasil.add(ProdukEtalase(
+      id: e.key,
+      kodeBarang: skus.first.kodeBarang,
+      nama: x?.nama ?? 'Cup $mat $bentuk'.trim(),
+      ukuran: uk,
+      material: mat,
+      harga: 0,
+      moq: 'MOQ ${angka(moq)} pcs',
+      lids: tutup,
+      straws: x?.straws ?? const ['Sedotan Plastik Higienis', 'Sedotan Kertas Eco-Friendly'],
+      fotoUrl: x?.fotoUrl ?? (kSizePresetAssets[uk] ?? 'assets/cup_16oz.jpeg'),
+      fotoUrl2: x?.fotoUrl2 ?? 'assets/cup2.jpeg',
+      fotoUrl3: x?.fotoUrl3 ?? 'assets/cup3.jpeg',
+      lidFotoUrl: x?.lidFotoUrl ?? '',
+      sizeImages: x?.sizeImages,
+      sizes: ukuran.isEmpty ? [uk] : ukuran,
+      tag: x?.tag ?? '',
+      aktif: x?.aktif ?? true,
+    ));
+  }
+  final dariStok = hasil.map((x) => x.id).toSet();
+  return [
+    ...hasil,
+    for (final x in lama)
+      if (!x.id.startsWith('STOK-') && !dariStok.contains(x.id)) x,
+  ];
 }
 
 // Produk resmi awal IndoPack (tersinkronisasi dengan Cloud Firestore & Web Storefront)
@@ -415,6 +475,30 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
 
   Future<void> _sinkronDariWebApi() async {
     if (widget.initialProducts != null) return;
+    await _ambilDariWeb();
+    await _sinkronDariStok(diam: true);
+  }
+
+  /// Kartu web mengikuti master stok; kirim ke web bila ada yang berubah.
+  Future<void> _sinkronDariStok({bool diam = false}) async {
+    final baru = gabungDenganStok(_produk, gk.repo.getAllProducts());
+    final berubah = jsonEncode(baru.map((e) => e.toMap()).toList()) != jsonEncode(_produk.map((e) => e.toMap()).toList());
+    if (!mounted) return;
+    if (berubah) {
+      setState(() {
+        _produk = baru;
+        for (final p in _produk) {
+          _selectedCardSize.putIfAbsent(p.id, () => p.ukuran);
+        }
+      });
+      final ok = await _simpanData();
+      if (mounted) toast(context, ok ? 'Etalase diperbarui dari stok' : 'Etalase diperbarui di HP, gagal dikirim ke web');
+    } else if (!diam) {
+      toast(context, 'Etalase sudah sama dengan stok');
+    }
+  }
+
+  Future<void> _ambilDariWeb() async {
     try {
       final res = await http
           .get(Uri.parse('$_webApiBase/products?all=1'))
@@ -517,6 +601,49 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
     } catch (_) {
       return false;
     }
+  }
+
+  /// Unggah 3 foto produk ke penyimpanan online; web memakai alamat fotonya.
+  Future<void> _aturFoto(ProdukEtalase p) async {
+    await showGkSheet<void>(
+      context,
+      title: 'Foto ${p.nama}',
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        Widget slot(int i, String src) => GkTile(
+              leading: SizedBox(width: 48, height: 48, child: ClipRRect(borderRadius: BorderRadius.circular(8), child: buildSmartCatalogImage(src))),
+              title: 'Foto ${i + 1}${i == 0 ? ' (utama)' : ''}',
+              sub: src.startsWith('http') ? 'Foto sendiri' : 'Foto bawaan',
+              trailing: const Text('Ganti', style: TextStyle(color: GK.red, fontWeight: FontWeight.w700)),
+              onTap: () async {
+                // ambilFotoBukti sudah mengunggah; hasilnya alamat online, atau path HP bila offline.
+                final url = await ambilFotoBukti(ctx, judul: 'Foto ${i + 1} ${p.nama}', folder: 'etalase');
+                if (url == null) return;
+                if (!url.startsWith('http')) {
+                  if (ctx.mounted) toast(ctx, 'Gagal mengunggah. Pastikan ada internet lalu coba lagi.');
+                  return;
+                }
+                set(() {
+                  if (i == 0) {
+                    p.fotoUrl = url;
+                    p.sizeImages = {for (final k in p.sizeImages.keys) k: url};
+                  } else if (i == 1) {
+                    p.fotoUrl2 = url;
+                  } else {
+                    p.fotoUrl3 = url;
+                  }
+                });
+                setState(() {});
+                final ok = await _simpanData();
+                if (ctx.mounted) toast(ctx, ok ? 'Foto tersimpan di web' : 'Foto tersimpan di HP, gagal dikirim ke web');
+              },
+            );
+        return Column(children: [
+          const Note('Foto utama dipakai untuk semua ukuran. Foto 2 dan 3 tampil di galeri detail produk.'),
+          gap10,
+          GkList(children: [slot(0, p.fotoUrl), slot(1, p.fotoUrl2), slot(2, p.fotoUrl3)]),
+        ]);
+      }),
+    );
   }
 
   Future<void> _konfirmasiHapus(ProdukEtalase p) async {
@@ -1395,26 +1522,9 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Input Harga & MOQ
+                  // MOQ (harga tidak ditampilkan di web: diskusi harga lewat WA)
                   Row(
                     children: [
-                      Expanded(
-                        child: TextFormField(
-                          initialValue: '$harga',
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: 'Harga (Rp/pcs)',
-                            filled: true,
-                            fillColor: GK.ground,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                          onChanged: (v) => harga = int.tryParse(v) ?? harga,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
                       Expanded(
                         child: TextFormField(
                           initialValue: moq,
@@ -1662,6 +1772,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
       subtitle: '$aktifCount produk aktif · ${_brands.where((b) => b.active).length} logo customer',
       back: true,
       actions: [
+        if (_activeTab != 'mitra') GkIconButton(icon: Icons.sync_rounded, label: 'Sinkron dari stok', onTap: _sinkronDariStok),
         GkIconButton(
           icon: Icons.add_rounded,
           label: _activeTab == 'mitra' ? 'Tambah Logo' : 'Tambah',
@@ -2040,12 +2151,8 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    rp(p.harga),
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: GK.red,
-                                    ),
+                                    p.id.startsWith('STOK-') ? 'Dari stok · ${p.sizes.length} ukuran' : 'Kartu manual',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GK.ok),
                                   ),
                                 ],
                               ),
@@ -2164,6 +2271,8 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                                 icon: Icons.visibility_outlined,
                                 onTap: () => _bukaDetailProduk(p, initialSize: ukuranAktif),
                               ),
+                              const SizedBox(width: 8),
+                              GkButton('Foto', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, onTap: () => _aturFoto(p)),
                               const SizedBox(width: 8),
                               GkButton(
                                 'Hapus',
