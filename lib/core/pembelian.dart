@@ -88,3 +88,75 @@ Future<void> terimaPo(
   }
   await r.markPOReceived(po.id, ongkir: ongkir);
 }
+
+/// Satu baris barang masuk tanpa PO.
+class BarisMasuk {
+  const BarisMasuk(this.kodeBarang, this.qty, this.harga, {this.perbaruiHargaBeli = false});
+  final String kodeBarang;
+  final int qty;
+  final double harga;
+  final bool perbaruiHargaBeli;
+}
+
+/// Barang masuk tanpa PO: port restockBatchDetailed + recordRestockFinancials di Kotlin.
+/// [pembayaran]: 'TEMPO' = hutang supplier menunggu faktur, 'TUNAI' = kas keluar Pembelian Stok,
+/// 'NONE' = hanya stok fisik (sampel, retur pengganti, konsinyasi).
+Future<void> barangMasukManual(
+  IndopackRepository r, {
+  required List<BarisMasuk> baris,
+  String supplier = '',
+  String pembayaran = 'NONE',
+  PaymentMethod? rekening,
+  String referensi = '',
+  String? foto,
+  String? tanggal,
+}) async {
+  final isi = baris.where((b) => b.qty > 0).toList();
+  if (isi.isEmpty) throw ArgumentError('Isi jumlah barang yang masuk.');
+  final nama = supplier.trim();
+  if (pembayaran == 'TEMPO' && nama.isEmpty) throw ArgumentError('Pilih supplier untuk dicatat sebagai hutang.');
+  final tgl = tanggal ?? Formatters.getCurrentDateStr();
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final ref = referensi.trim().isEmpty ? 'MASUK-$now' : referensi.trim();
+
+  for (final b in isi) {
+    await r.restockManual(
+      kodeBarang: b.kodeBarang,
+      qty: b.qty,
+      tanggal: tgl,
+      catatan: [
+        'Barang masuk tanpa PO',
+        if (nama.isNotEmpty) 'Supplier: $nama',
+        'Ref: $ref',
+        if (pembayaran == 'NONE') 'Tanpa pencatatan keuangan',
+      ].join(' | '),
+      hargaSatuan: b.harga,
+      fotoLampiranPath: foto,
+      supplierId: nama.isEmpty ? null : nama,
+    );
+    final p = r.db.store.products[b.kodeBarang];
+    if (b.perbaruiHargaBeli && b.harga > 0 && p != null && p.hargaBeli != b.harga) {
+      await r.saveProduct(p.copyWith(hargaBeli: b.harga), isNew: false);
+    }
+  }
+
+  final nilai = isi.fold(0.0, (a, b) => a + b.qty * b.harga);
+  if (nilai <= 0) return;
+  if (pembayaran == 'TEMPO') {
+    await r.recordSupplierDebtOnReceipt(nama, nilai, tgl, ref);
+  } else if (pembayaran == 'TUNAI') {
+    await r.recordManualCashflow(CashflowTransactionEntity(
+      id: 'CSH-BELI-MANUAL-$now',
+      tanggal: tgl,
+      timestamp: now,
+      nominal: nilai,
+      kategori: 'Pembelian Stok / Kulakan',
+      tipe: 'KELUAR',
+      metodePembayaran: (rekening?.tunai ?? false) ? 'Kas Tunai' : 'Transfer Bank',
+      sumberDana: rekening?.nama,
+      keterangan: 'Pembelian Stok: ${nama.isEmpty ? 'Supplier' : nama} (Ref: $ref)',
+      referensiTransaksi: ref,
+      createdAt: now,
+    ));
+  }
+}

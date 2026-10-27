@@ -14,6 +14,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'restock.dart' show BarangMasukScreen;
 
 enum _Saring { semua, menipis, habis, lambat }
 
@@ -73,6 +74,7 @@ class _StokScreenState extends State<StokScreen> {
             actions: [
               GkIconButton(icon: Icons.table_chart_outlined, label: 'Excel & Stok', onTap: () => _menuExcel(context)),
               GkIconButton(icon: Icons.fact_check_outlined, label: 'Stok opname', onTap: () => bukaRute(context, 'opname')),
+              if (!gk.isOperator) GkIconButton(icon: Icons.move_to_inbox_outlined, label: 'Barang masuk tanpa PO', onTap: () => go(context, const BarangMasukScreen())),
               if (!gk.isOperator) GkIconButton(icon: Icons.add_rounded, label: 'Barang baru', onTap: () => go(context, const ProdukFormScreen())),
             ],
             children: [
@@ -491,6 +493,12 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
       ],
       if (!gk.isOperator) ...[
         gap14,
+        Row(children: [
+          Expanded(child: GkButton('Barang masuk', kind: BtnKind.tonal, icon: Icons.move_to_inbox_outlined, onTap: () => go(context, BarangMasukScreen(kode: p.kodeBarang)))),
+          const SizedBox(width: 10),
+          Expanded(child: GkButton('Retur ke supplier', kind: BtnKind.outline, icon: Icons.assignment_return_outlined, onTap: () => _returSupplier(context, p))),
+        ]),
+        gap10,
         GkButton(p.isArchived ? 'Pulihkan dari arsip' : 'Arsipkan barang', kind: BtnKind.outline, icon: Icons.archive_outlined, wide: true, onTap: () async {
           if (p.isArchived) {
             await gk.act(context, (r) => r.restoreProduct(p.kodeBarang), done: 'Barang dipulihkan');
@@ -502,6 +510,34 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
         const Padding(padding: EdgeInsets.only(top: 6), child: Center(child: Text('Barang yang belum pernah dipakai dihapus, yang sudah dipakai diarsip.', style: tSmall))),
       ],
     ];
+  }
+
+  /// Retur ke supplier (ReturBarangDialog Kotlin): stok keluar, dicatat sebagai RETUR.
+  Future<void> _returSupplier(BuildContext context, ProductEntity p) async {
+    final qty = TextEditingController(), alasan = TextEditingController(), ref = TextEditingController();
+    await showGkSheet<void>(
+      context,
+      title: 'Retur ke supplier',
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${p.namaBarang} · stok ${angka(p.stockQty)}', style: tSmall),
+        gap10,
+        GkField(label: 'Jumlah (pcs)', controller: qty, keyboard: TextInputType.number, white: true, autofocus: true),
+        gap10,
+        GkField(label: 'Alasan', controller: alasan, hint: 'mis. cacat bibir, gramasi kurang', white: true),
+        gap10,
+        GkField(label: 'No. dokumen retur (opsional)', controller: ref, white: true),
+        const SizedBox(height: 16),
+        GkButton('Catat retur', wide: true, onTap: () async {
+          final n = parseAngka(qty.text).toInt();
+          if (n <= 0 || alasan.text.trim().isEmpty) return toast(ctx, 'Isi jumlah dan alasan.');
+          final ok = await gk.act(ctx, (r) async {
+            await r.recordReturBarang(kodeBarang: p.kodeBarang, qty: n, isCustomerRetur: false, alasan: alasan.text.trim(), referensiDoc: ref.text.trim());
+            return true;
+          }, done: '${angka(n)} pcs diretur ke supplier');
+          if (ok == true && ctx.mounted) Navigator.pop(ctx);
+        }),
+      ]),
+    );
   }
 
   List<Widget> _batch(ProductEntity p) {
@@ -565,6 +601,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
   List<Widget> _harga(ProductEntity p, RincianHpp h) {
     final jual = p.hargaJual > 0 ? p.hargaJual : p.harga;
     final m = Formatters.marginPersen(jual, h.total);
+    final riwayat = gk.db.priceHistories.where((x) => x.kodeBarang == p.kodeBarang).toList()..sort((a, b) => b.id.compareTo(a.id));
     final khusus = [
       for (final hc in gk.db.store.hppCustomers.values.where((x) => x.kodeBarang == p.kodeBarang && x.hargaJual > 0)) (hc.customerId, hc.hargaJual),
       for (final sp in gk.db.specialPrices.values.where((x) => x.kodeBarang == p.kodeBarang)) (sp.customerId, sp.hargaKhusus),
@@ -579,6 +616,17 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
           if (m != null) Row(children: [const Expanded(child: Text('Margin standar', style: tSmall)), MarginBadge(m)]),
         ]),
       ),
+      const SectionHeader('Riwayat harga'),
+      if (riwayat.isEmpty) const GkCard(child: Text('Belum ada perubahan harga.', style: tMuted)),
+      if (riwayat.isNotEmpty)
+        GkList(children: [
+          for (final r in riwayat.take(20))
+            GkTile(
+              leading: IconBox(r.jenis == 'BELI' ? Icons.shopping_cart_outlined : Icons.sell_outlined, soft: r.hargaBaru > r.hargaLama ? Soft.red : Soft.ok),
+              title: 'Harga ${r.jenis == 'BELI' ? 'beli' : 'jual'} ${rp(r.hargaLama)} → ${rp(r.hargaBaru)}',
+              sub: '${tglDari(normalTanggal(r.tanggal))} · ${r.sumber.toLowerCase()}',
+            ),
+        ]),
       const SectionHeader('Harga khusus customer'),
       if (khusus.isEmpty) const GkCard(child: Text('Belum ada harga khusus. Atur dari detail customer.', style: tMuted)),
       if (khusus.isNotEmpty)
@@ -940,7 +988,12 @@ class _BarisOpname extends StatefulWidget {
 }
 
 class _BarisOpnameState extends State<_BarisOpname> {
-  late final _c = TextEditingController(text: widget.nilai == null ? '' : '${widget.nilai}');
+  // Hitung fisik per dus + pcs eceran (SesiOpnameDialog Kotlin) bila barang punya isi per dus.
+  late final int _isi = widget.p.uomDusToPcs > 1 ? widget.p.uomDusToPcs : 1;
+  late final _dus = TextEditingController(text: widget.nilai == null || _isi == 1 ? '' : '${widget.nilai! ~/ _isi}');
+  late final _c = TextEditingController(text: widget.nilai == null ? '' : '${_isi == 1 ? widget.nilai : widget.nilai! % _isi}');
+
+  int get _jumlah => parseAngka(_dus.text).toInt() * _isi + parseAngka(_c.text).toInt();
 
   @override
   Widget build(BuildContext context) {
@@ -965,12 +1018,18 @@ class _BarisOpnameState extends State<_BarisOpname> {
         ]),
         gap10,
         Row(children: [
-          Expanded(child: GkField(label: 'Hasil hitung', controller: _c, keyboard: TextInputType.number, white: true)),
+          if (_isi > 1) ...[
+            Expanded(child: GkField(label: 'Dus (${angka(_isi)})', controller: _dus, keyboard: TextInputType.number, white: true, onChanged: (_) => setState(() {}))),
+            const SizedBox(width: 8),
+          ],
+          Expanded(child: GkField(label: _isi > 1 ? 'Pcs eceran' : 'Hasil hitung', controller: _c, keyboard: TextInputType.number, white: true, onChanged: (_) => setState(() {}))),
           GkButton('Simpan', kind: BtnKind.text, onTap: () {
-            if (_c.text.trim().isEmpty) return;
-            widget.onSimpan(parseAngka(_c.text));
+            if (_c.text.trim().isEmpty && _dus.text.trim().isEmpty) return;
+            widget.onSimpan(_jumlah);
           }),
         ]),
+        if (_isi > 1 && (_c.text.trim().isNotEmpty || _dus.text.trim().isNotEmpty))
+          Padding(padding: const EdgeInsets.only(top: 4), child: Text('Total ${angka(_jumlah)} pcs', style: tSmall)),
       ]),
     );
   }

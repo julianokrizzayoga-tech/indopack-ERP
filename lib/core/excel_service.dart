@@ -726,6 +726,44 @@ class ExcelService {
 
   /// Ekspor Master Katalog Barang
   /// Port dari ExcelReportExporter.exportMasterKatalogBarang
+  /// Ranking customer (exportCustomerRankingExcel Kotlin) + rata-rata nilai pesanan (basket size).
+  static Future<Uint8List> exportRankingCustomer(List<AnalisisCustomer> data, Map<String, CustomerEntity> customers) async {
+    final workbook = xls.Workbook();
+    final sheet = workbook.worksheets[0];
+    sheet.name = 'Ranking Customer';
+    const headers = ['Rank', 'ID Customer', 'Nama Customer', 'Nama Bisnis', 'No. Telepon', 'Kota / Alamat',
+        'Total Omset (Rp)', 'Jumlah Pesanan', 'Rata-rata per Pesanan (Rp)', 'Sisa Piutang (Rp)', 'Status Piutang'];
+    for (var i = 0; i < headers.length; i++) {
+      sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+      ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
+    }
+    final urut = [...data]..sort((a, b) => b.omzet.compareTo(a.omzet));
+    for (var i = 0; i < urut.length; i++) {
+      final a = urut[i], c = customers[a.customerId], row = i + 2;
+      sheet.getRangeByIndex(row, 1).setNumber((i + 1).toDouble());
+      sheet.getRangeByIndex(row, 2).setText(a.customerId);
+      sheet.getRangeByIndex(row, 3).setText(c?.namaCustomer ?? a.nama);
+      sheet.getRangeByIndex(row, 4).setText(c?.namaBisnis ?? '');
+      sheet.getRangeByIndex(row, 5).setText(c?.phone ?? '');
+      sheet.getRangeByIndex(row, 6).setText((c?.lokasi ?? '').isNotEmpty ? c!.lokasi! : (c?.alamat ?? ''));
+      sheet.getRangeByIndex(row, 7).setNumber(a.omzet);
+      sheet.getRangeByIndex(row, 8).setNumber(a.jumlahPesanan.toDouble());
+      sheet.getRangeByIndex(row, 9).setNumber(a.jumlahPesanan > 0 ? (a.omzet / a.jumlahPesanan).roundToDouble() : 0);
+      sheet.getRangeByIndex(row, 10).setNumber(a.piutang);
+      sheet.getRangeByIndex(row, 11).setText(a.piutang > 0.5 ? 'Belum Lunas' : 'Lunas / Tidak Ada');
+      for (var col = 1; col <= headers.length; col++) {
+        ExcelStyleHelper.styleData(sheet.getRangeByIndex(row, col),
+            align: col >= 7 && col <= 10 ? xls.HAlignType.right : xls.HAlignType.left, numberFormat: col >= 7 && col <= 10 ? '#,##0' : null);
+      }
+    }
+    for (var col = 1; col <= headers.length; col++) {
+      sheet.autoFitColumn(col);
+    }
+    final bytes = workbook.saveAsStream();
+    workbook.dispose();
+    return Uint8List.fromList(bytes);
+  }
+
   static Future<Uint8List> exportMasterKatalogBarang(List<ProductEntity> products) async {
     final workbook = xls.Workbook();
     final sheet = workbook.worksheets[0];

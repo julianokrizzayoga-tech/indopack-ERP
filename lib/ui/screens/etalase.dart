@@ -460,7 +460,8 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
     } catch (_) {}
   }
 
-  Future<void> _simpanBrands() async {
+  /// Simpan lokal lalu kirim ke toko web. false = web gagal menerima (data tetap di HP).
+  Future<bool> _simpanBrands() async {
     if (widget.initialProducts == null) {
       try {
         await gk.local.box.put(
@@ -470,17 +471,21 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
       } catch (_) {}
     }
     try {
-      await http
+      final res = await http
           .put(
             Uri.parse('$_webApiBase/brands'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode(_brands.map((e) => e.toMap()).toList()),
           )
           .timeout(const Duration(seconds: 6));
-    } catch (_) {}
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
   }
 
-  Future<void> _simpanData() async {
+  /// Simpan lokal lalu kirim ke toko web. false = web gagal menerima (data tetap di HP).
+  Future<bool> _simpanData() async {
     if (widget.initialProducts == null) {
       try {
         await gk.local.box.put(
@@ -490,14 +495,17 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
       } catch (_) {}
     }
     try {
-      await http
+      final res = await http
           .put(
             Uri.parse('$_webApiBase/products'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode(_produk.map((e) => e.toMap()).toList()),
           )
           .timeout(const Duration(seconds: 6));
-    } catch (_) {}
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _konfirmasiHapus(ProdukEtalase p) async {
@@ -514,7 +522,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
       _produk.removeWhere((item) => item.id == p.id);
       _selectedCardSize.remove(p.id);
     });
-    await _simpanData();
+    if (!await _simpanData() && mounted) toast(context, 'Tersimpan di HP, tapi gagal dikirim ke toko web. Coba lagi saat online.');
     if (mounted) {
       toast(context, 'Produk "${p.nama}" dihapus dari etalase');
     }
@@ -1467,7 +1475,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                         _produk.insert(0, itemBaru);
                         _selectedCardSize[itemBaru.id] = itemBaru.ukuran;
                       });
-                      await _simpanData();
+                      if (!await _simpanData() && mounted) toast(context, 'Tersimpan di HP, tapi gagal dikirim ke toko web. Coba lagi saat online.');
                       if (!mounted) return;
                       if (ctx.mounted) Navigator.pop(ctx);
                       toast(context, 'Produk "$nama" berhasil diterbitkan ke etalase');
@@ -1601,7 +1609,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                   setState(() {
                     _brands.insert(0, baru);
                   });
-                  await _simpanBrands();
+                  if (!await _simpanBrands() && mounted) toast(context, 'Tersimpan di HP, tapi gagal dikirim ke toko web. Coba lagi saat online.');
                   if (!mounted) return;
                   if (ctx.mounted) Navigator.pop(ctx);
                   toast(context, 'Logo customer "${baru.name}" berhasil ditambahkan');
@@ -2124,7 +2132,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                                 activeTrackColor: GK.ok,
                                 onChanged: (val) async {
                                   setState(() => p.aktif = val);
-                                  await _simpanData();
+                                  if (!await _simpanData() && mounted) toast(this.context, 'Tersimpan di HP, tapi gagal dikirim ke toko web. Coba lagi saat online.');
                                 },
                               ),
                               Text(

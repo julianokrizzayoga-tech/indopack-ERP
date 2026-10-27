@@ -165,7 +165,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                   Row(children: [
                     Expanded(child: _Angka('${inv.where(_aktif).length}', 'pesanan')),
                     Expanded(child: _Angka(rpRingkas(piutang), 'piutang')),
-                    Expanded(child: _Angka(c.bolehTanpaDp ? 'Ya' : 'Tidak', 'boleh tanpa DP')),
+                    // Basket size seperti CustomerDetailScreen Kotlin; izin tanpa DP ada di Kebiasaan.
+                    Expanded(child: _Angka(inv.where(_aktif).isEmpty ? '—' : rpRingkas(omset / inv.where(_aktif).length), 'rata per pesanan')),
                   ]),
                 ]),
               ),

@@ -11,6 +11,9 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../core/excel_service.dart';
+import '../../core/helpers.dart' show Formatters;
 
 /// Rentang laporan: bulan lalu, bulan berjalan, atau tahun berjalan.
 class Periode {
@@ -640,6 +643,21 @@ class _LabaPesananScreenState extends State<LabaPesananScreen> {
             title: _cust ? 'Analisis customer' : 'Laba per pesanan',
             subtitle: _cust ? '12 bulan terakhir · ${cust.length} customer' : '${_p.label} · ${list.length} invoice',
             back: true,
+            actions: [
+              if (_cust && cust.isNotEmpty)
+                GkIconButton(
+                  icon: Icons.table_chart_outlined,
+                  label: 'Ekspor ranking ke Excel',
+                  onTap: () async {
+                    final bytes = await ExcelService.exportRankingCustomer(cust, gk.db.store.customers);
+                    final nama = 'Ranking_Customer_${Formatters.getCurrentDateStr()}.xlsx';
+                    await SharePlus.instance.share(ShareParams(
+                      files: [XFile.fromData(bytes, name: nama, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')],
+                      fileNameOverrides: [nama],
+                    ));
+                  },
+                ),
+            ],
             children: [
               SegmentedTabs<bool>(items: const [(false, 'Per pesanan'), (true, 'Per customer')], value: _cust, onChanged: (v) => setState(() => _cust = v)),
               gap10,
@@ -702,6 +720,7 @@ class _LabaPesananScreenState extends State<LabaPesananScreen> {
                       ]),
                       const SizedBox(height: 8),
                       Wrap(spacing: 6, runSpacing: 6, children: [
+                        if (c.jumlahPesanan > 0) Pill('Rata ${rpRingkas(c.omzet / c.jumlahPesanan)}/pesanan', soft: Soft.gray),
                         if (c.marginPersen != null) Pill('Margin rata ${c.marginPersen!.round()}%', soft: Soft.gray),
                         if (c.rataHariBayar != null) Pill('Bayar rata ${c.rataHariBayar!.round()} hari', soft: c.rataHariBayar! > 14 ? Soft.amber : Soft.gray),
                         if (c.piutang > 0) Pill('Piutang ${rpRingkas(c.piutang)}', soft: Soft.amber),

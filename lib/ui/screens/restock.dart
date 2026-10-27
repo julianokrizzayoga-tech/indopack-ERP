@@ -986,3 +986,181 @@ Future<void> fakturSheet(BuildContext context, PurchaseOrderEntity po) {
     }),
   );
 }
+
+// ───────────────────────── Barang masuk tanpa PO ─────────────────────────
+
+class _BarisMasukForm {
+  _BarisMasukForm(this.p)
+      : qty = TextEditingController(),
+        harga = TextEditingController(text: p.hargaBeli > 0 ? angka(p.hargaBeli.round()) : '');
+  final ProductEntity p;
+  final TextEditingController qty, harga;
+  bool perbarui = false;
+}
+
+/// Barang masuk tanpa PO (Restock manual di Kotlin): sampel, retur pengganti, konsinyasi,
+/// atau beli langsung tanpa PO. Keuangan: hutang supplier, bayar sekarang, atau tanpa pencatatan.
+class BarangMasukScreen extends StatefulWidget {
+  const BarangMasukScreen({super.key, this.kode});
+  final String? kode;
+
+  @override
+  State<BarangMasukScreen> createState() => _BarangMasukScreenState();
+}
+
+class _BarangMasukScreenState extends State<BarangMasukScreen> {
+  final List<_BarisMasukForm> _baris = [];
+  final _ref = TextEditingController();
+  String _supplier = '';
+  String _bayar = 'NONE';
+  PaymentMethod? _rek = gk.rekening.utama;
+  String _tanggal = Formatters.getCurrentDateStr();
+  String? _foto;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.kode == null ? null : gk.db.store.products[widget.kode];
+    if (p != null) _baris.add(_BarisMasukForm(p));
+  }
+
+  double get _nilai => _baris.fold(0.0, (a, b) => a + parseAngka(b.qty.text) * parseAngka(b.harga.text));
+
+  Future<void> _tambah() async {
+    var q = '';
+    final p = await showGkSheet<ProductEntity>(
+      context,
+      title: 'Pilih barang',
+      builder: (context) => StatefulBuilder(builder: (context, set) {
+        final list = gk.repo
+            .getAllProducts()
+            .where((x) => !x.isArchived && (q.isEmpty || '${x.namaBarang} ${x.kodeBarang}'.toLowerCase().contains(q.toLowerCase())))
+            .take(40)
+            .toList();
+        return Column(children: [
+          GkSearch(hint: 'Cari nama atau kode', onChanged: (v) => set(() => q = v)),
+          gap10,
+          GkList(children: [
+            for (final x in list) GkTile(title: x.namaBarang, sub: '${x.kodeBarang} · stok ${angka(x.stockQty)}', onTap: () => Navigator.pop(context, x)),
+          ]),
+        ]);
+      }),
+    );
+    if (p != null) setState(() => _baris.add(_BarisMasukForm(p)));
+  }
+
+  Future<void> _simpan() async {
+    setState(() => _busy = true);
+    final ok = await gk.act(context, (r) async {
+      await barangMasukManual(
+        r,
+        baris: [
+          for (final b in _baris)
+            BarisMasuk(b.p.kodeBarang, parseAngka(b.qty.text).toInt(), parseAngka(b.harga.text).toDouble(), perbaruiHargaBeli: b.perbarui),
+        ],
+        supplier: _supplier,
+        pembayaran: _bayar,
+        rekening: _rek,
+        referensi: _ref.text,
+        foto: _foto,
+        tanggal: _tanggal,
+      );
+      return true;
+    }, done: 'Barang masuk dicatat');
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok == true) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final suppliers = gk.db.store.suppliers.values.where((s) => !s.isMarketing).map((s) => s.nama).toList()..sort();
+    return GkPage(
+      title: 'Barang masuk',
+      subtitle: 'Tanpa PO',
+      back: true,
+      bottom: StickyBar(children: [
+        GkButton('Simpan · ${rp(_nilai)}', icon: Icons.check_rounded, wide: true, busy: _busy, onTap: _baris.isEmpty ? null : _simpan),
+      ]),
+      children: [
+        const Note('Untuk barang yang datang tanpa PO: sampel, retur pengganti dari supplier, konsinyasi, atau beli langsung. Barang dari PO diterima lewat PO-nya.'),
+        const SectionHeader('Barang'),
+        for (final b in _baris) ...[
+          GkCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(b.p.namaBarang, style: tB), CodeTag(b.p.kodeBarang)])),
+                IconButton(tooltip: 'Hapus baris', icon: const Icon(Icons.close_rounded, color: GK.muted), onPressed: () => setState(() => _baris.remove(b))),
+              ]),
+              gap10,
+              Two(
+                GkField(label: 'Jumlah (pcs)', controller: b.qty, keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+                GkField(label: 'Harga beli / pcs', controller: b.harga, prefix: 'Rp ', keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+              ),
+              if (b.p.uomDusToPcs > 1) Padding(padding: const EdgeInsets.only(top: 6), child: Text('1 dus = ${angka(b.p.uomDusToPcs)} pcs', style: tSmall)),
+              CheckRow(title: 'Perbarui harga beli di master barang', value: b.perbarui, onChanged: (v) => setState(() => b.perbarui = v)),
+            ]),
+          ),
+          gap10,
+        ],
+        GkButton('Tambah barang', kind: BtnKind.outline, icon: Icons.add_rounded, wide: true, onTap: _tambah),
+        const SectionHeader('Dari supplier'),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          ChoiceTag('Tanpa supplier', selected: _supplier.isEmpty, onTap: () => setState(() {
+                _supplier = '';
+                if (_bayar == 'TEMPO') _bayar = 'NONE';
+              })),
+          for (final s in suppliers) ChoiceTag(s, selected: _supplier == s, onTap: () => setState(() => _supplier = s)),
+        ]),
+        const SectionHeader('Pencatatan keuangan'),
+        GkCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              ChoiceTag('Tanpa pencatatan', selected: _bayar == 'NONE', onTap: () => setState(() => _bayar = 'NONE')),
+              ChoiceTag('Bayar sekarang', selected: _bayar == 'TUNAI', onTap: () => setState(() => _bayar = 'TUNAI')),
+              ChoiceTag('Hutang supplier', selected: _bayar == 'TEMPO', onTap: _supplier.isEmpty ? () => toast(context, 'Pilih supplier dulu untuk hutang.') : () => setState(() => _bayar = 'TEMPO')),
+            ]),
+            const SizedBox(height: 8),
+            Text(
+              switch (_bayar) {
+                'TUNAI' => 'Kas keluar ${rp(_nilai)} dicatat sebagai Pembelian Stok.',
+                'TEMPO' => 'Hutang ${rp(_nilai)} ke $_supplier, menunggu faktur.',
+                _ => 'Hanya menambah stok fisik. Kas dan hutang tidak berubah.',
+              },
+              style: tSmall,
+            ),
+            if (_bayar == 'TUNAI') ...[
+              gap10,
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final m in gk.rekening.all.where((m) => m.aktif)) ChoiceTag(m.nama, selected: _rek?.id == m.id, onTap: () => setState(() => _rek = m)),
+              ]),
+            ],
+          ]),
+        ),
+        const SectionHeader('Dokumen'),
+        GkCard(
+          child: Column(children: [
+            GkField(label: 'No. surat jalan / referensi (opsional)', controller: _ref),
+            GkTile(
+              title: 'Tanggal masuk',
+              trailing: Text(tglDari(_tanggal), style: tB),
+              onTap: () async {
+                final t = await pilihTanggal(context, _tanggal);
+                if (t != null) setState(() => _tanggal = t);
+              },
+            ),
+            GkTile(
+              title: _foto == null ? 'Foto surat jalan (opsional)' : 'Foto terlampir',
+              trailing: Text(_foto == null ? 'Ambil' : 'Ganti', style: const TextStyle(color: GK.red, fontWeight: FontWeight.w700)),
+              onTap: () async {
+                final f = await ambilFotoBukti(context, judul: 'Surat jalan supplier');
+                if (f != null) setState(() => _foto = f);
+              },
+            ),
+          ]),
+        ),
+      ],
+    );
+  }
+}

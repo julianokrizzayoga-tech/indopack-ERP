@@ -40,4 +40,31 @@ void main() {
     expect(kas.kategori, 'Pembelian Stok / Kulakan');
     expect(kas.nominal, 1000000);
   });
+
+  group('barang masuk tanpa PO', () {
+    test('tanpa pencatatan: hanya stok fisik, kas dan hutang tidak berubah', () async {
+      await barangMasukManual(r, baris: const [BarisMasuk('PET12', 300, 900)], referensi: 'SAMPEL-1');
+      expect(r.getProductByKode('PET12')!.stockQty, 300);
+      expect(r.db.store.hutangPiutangs, isEmpty);
+      expect(r.db.store.cashflowTransactions, isEmpty);
+      expect(r.getProductByKode('PET12')!.hargaBeli, 1000, reason: 'harga master tidak diubah tanpa centang');
+    });
+
+    test('hutang supplier: Menunggu Faktur senilai barang, harga master diperbarui + riwayat', () async {
+      await barangMasukManual(r,
+          baris: const [BarisMasuk('PET12', 500, 1100, perbaruiHargaBeli: true)], supplier: 'CV Plastik Jaya', pembayaran: 'TEMPO', referensi: 'SJ-77');
+      final h = r.db.store.hutangPiutangs.values.single;
+      expect((h.tipe, h.nominal), ('HUTANG', 550000));
+      expect(r.getProductByKode('PET12')!.hargaBeli, 1100);
+      expect(r.db.priceHistories.where((x) => x.kodeBarang == 'PET12' && x.jenis == 'BELI').single.hargaBaru, 1100);
+    });
+
+    test('bayar sekarang: kas keluar Pembelian Stok; hutang wajib pakai supplier', () async {
+      await barangMasukManual(r, baris: const [BarisMasuk('PET12', 100, 1000)], pembayaran: 'TUNAI');
+      final k = r.db.store.cashflowTransactions.values.single;
+      expect((k.tipe, k.kategori, k.nominal), ('KELUAR', 'Pembelian Stok / Kulakan', 100000));
+      await expectLater(barangMasukManual(r, baris: const [BarisMasuk('PET12', 1, 1)], pembayaran: 'TEMPO'), throwsArgumentError);
+      await expectLater(barangMasukManual(r, baris: const [BarisMasuk('PET12', 0, 1)]), throwsArgumentError);
+    });
+  });
 }

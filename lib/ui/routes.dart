@@ -37,6 +37,7 @@ void daftarRute() {
     'stock/restock': () => const RestockScreen(),
     'po_baru': () => const POBaruScreen(),
     'terima_barang': () => const TerimaBarangScreen(),
+    'barang_masuk': () => const BarangMasukScreen(),
     'cocok_pembelian': () => const RestockScreen(),
     'cashflow': () => const CashflowScreen(),
     'hutang_piutang': () => const HutangPiutangScreen(),

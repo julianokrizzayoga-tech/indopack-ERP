@@ -141,6 +141,7 @@ void main() {
   testWidgets('produk detail', (t) async => render(t, 'produk_detail', const ProdukDetailScreen('PP-PPI12-F-BNG'), h: 1500));
   testWidgets('produk form', (t) async => render(t, 'produk_form', const ProdukFormScreen(), h: 1600));
   testWidgets('po baru', (t) async => render(t, 'po_baru', const POBaruScreen(), h: 1600));
+  testWidgets('barang masuk', (t) async => render(t, 'barang_masuk', const BarangMasukScreen(kode: 'PP-PPI12-F-BNG'), h: 1500));
   testWidgets('lainnya', (t) async => render(t, 'lainnya', const LainnyaScreen(), h: 1060));
   testWidgets('cashflow', (t) async => render(t, 'cashflow', const CashflowScreen(), h: 1600));
   testWidgets('hutang piutang', (t) async => render(t, 'hutang_piutang', const HutangPiutangScreen(), h: 1300));

@@ -161,6 +161,7 @@ class _EditorHppState extends State<_EditorHpp> {
     for (final b in BomPillarHelper.parseBahan(_c?.catatan ?? _s?.catatan)) (b.kode, TextEditingController(text: _dt(b.perPcs))),
   ];
   bool _busy = false;
+  int _volume = 1000;
 
   bool get _std => widget.customerId == null;
 
@@ -263,6 +264,24 @@ class _EditorHppState extends State<_EditorHpp> {
             ]),
           ),
         ],
+        // Simulasi volume order (MasterListBomScreen Kotlin): omzet, modal, dan laba untuk qty pilihan.
+        const SectionHeader('Simulasi volume order'),
+        GkCard(
+          child: Builder(builder: (context) {
+            final harga = jual > 0 ? jual : (_produk?.hargaJual ?? 0);
+            final omzet = harga * _volume, modal = total * _volume;
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final q in const [1000, 2000, 5000, 10000]) ChoiceTag('${angka(q)} pcs', selected: _volume == q, onTap: () => setState(() => _volume = q)),
+              ]),
+              gap10,
+              KV('Omzet (${rp(harga)}/pcs)', rp(omzet)),
+              KV('Modal (HPP)', rp(modal)),
+              KV('Estimasi laba', rp(omzet - modal), strong: true, color: omzet - modal < 0 ? GK.red : GK.ok),
+              if (harga <= 0) const Note('Isi harga jual untuk melihat omzet dan laba.'),
+            ]);
+          }),
+        ),
         gap10,
         GkField(label: 'Catatan / spesifikasi', controller: _catatan, lines: 2),
       ],
