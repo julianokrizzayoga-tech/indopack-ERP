@@ -19,7 +19,7 @@ class NotifHp {
 
   static const _kanal = AndroidNotificationDetails(
     'indopack_alert',
-    'Peringatan GudangKu',
+    'Peringatan Indopack Lestari',
     channelDescription: 'Jatuh tempo, pembayaran, persetujuan, stok, produksi',
     importance: Importance.high,
     priority: Priority.high,

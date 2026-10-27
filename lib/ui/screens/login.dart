@@ -78,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Image.asset('assets/logo_cupprint.png', fit: BoxFit.cover, semanticLabel: 'Logo Indopack Lestari'),
             ),
             const SizedBox(height: 24),
-            const Text('GudangKu\nAdmin', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, height: 1.1)),
+            const Text('Indopack\nLestari', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, height: 1.1)),
             const SizedBox(height: 10),
             const Text('Pesanan sablon, produksi, stok,\ndan uang Indopack Lestari.', style: TextStyle(color: GK.onRed, fontSize: 15, height: 1.5)),
           ]),

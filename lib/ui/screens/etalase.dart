@@ -1,5 +1,6 @@
 // Etalase Toko Web untuk IndoPack Lestari (Modul E-Commerce B2B Cup & Sablon).
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
@@ -402,11 +403,21 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
     _sinkronDariWebApi();
   }
 
+  /// Token login Firebase staf; server toko meneruskannya ke Firestore (aturan isStaff()).
+  Future<Map<String, String>> _authHeader() async {
+    try {
+      final t = await FirebaseAuth.instance.currentUser?.getIdToken();
+      return t == null ? const {} : {'Authorization': 'Bearer $t'};
+    } catch (_) {
+      return const {};
+    }
+  }
+
   Future<void> _sinkronDariWebApi() async {
     if (widget.initialProducts != null) return;
     try {
       final res = await http
-          .get(Uri.parse('$_webApiBase/products'))
+          .get(Uri.parse('$_webApiBase/products?all=1'))
           .timeout(const Duration(seconds: 6));
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
@@ -435,7 +446,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
 
     try {
       final bRes = await http
-          .get(Uri.parse('$_webApiBase/brands'))
+          .get(Uri.parse('$_webApiBase/brands?all=1'))
           .timeout(const Duration(seconds: 6));
       if (bRes.statusCode == 200) {
         final decodedB = jsonDecode(bRes.body);
@@ -474,7 +485,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
       final res = await http
           .put(
             Uri.parse('$_webApiBase/brands'),
-            headers: {'Content-Type': 'application/json'},
+            headers: {'Content-Type': 'application/json', ...await _authHeader()},
             body: jsonEncode(_brands.map((e) => e.toMap()).toList()),
           )
           .timeout(const Duration(seconds: 6));
@@ -498,7 +509,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
       final res = await http
           .put(
             Uri.parse('$_webApiBase/products'),
-            headers: {'Content-Type': 'application/json'},
+            headers: {'Content-Type': 'application/json', ...await _authHeader()},
             body: jsonEncode(_produk.map((e) => e.toMap()).toList()),
           )
           .timeout(const Duration(seconds: 6));

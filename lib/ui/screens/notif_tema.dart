@@ -140,7 +140,7 @@ class _NotifTemaScreenState extends State<NotifTemaScreen> {
                 trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
                 onTap: () => showLicensePage(
                   context: context,
-                  applicationName: 'GudangKu',
+                  applicationName: 'Indopack Lestari',
                   applicationVersion: 'v3.1.0',
                   applicationLegalese: '© 2026 PT IndoPack Lestari',
                 ),
