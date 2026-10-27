@@ -938,3 +938,38 @@ String formatTerbilangRupiah(double amount) {
   if (roundVal == 0) return 'Nol Rupiah';
   return '${terbilang(roundVal)} Rupiah';
 }
+
+/// SKU otomatis persis buildKodeAndNama (ProductDialogs.kt):
+/// cup `MAT-MATUK-MODEL-BENTUK-WARNA` (PET-PET16-C001-F-CKL), tutup `LID-MATUK-MODEL-WARNA`.
+String kodeSkuOtomatis({
+  required String material,
+  required String ukuran,
+  required String bentuk,
+  required String warna,
+  required String model,
+  required String kategori,
+}) {
+  final mat = material.trim().toUpperCase();
+  final uk = ukuran.trim().toUpperCase().replaceAll('OZ', '').replaceAll('MM', '').replaceAll(' ', '');
+  final b = bentuk.trim().toLowerCase();
+  final bInit = b.contains('oval')
+      ? 'O'
+      : (b.contains('flat') || b.contains('datar'))
+          ? 'F'
+          : (b.isEmpty ? 'X' : b[0].toUpperCase());
+  final w = warna.trim().toUpperCase();
+  final wInit = w.contains('BENING')
+      ? 'BNG'
+      : w.contains('HITAM')
+          ? 'HTM'
+          : w.contains('PUTIH')
+              ? 'PTH'
+              : (w.contains('COKLAT') || w.contains('COKELAT'))
+                  ? 'CKL'
+                  : (w.isEmpty ? 'X' : (w.length > 3 ? w.substring(0, 3) : w));
+  final tutup = kategori.toUpperCase() == 'TUTUP';
+  final mdl = model.trim().isEmpty ? (tutup ? 'L001' : 'C001') : model.trim().toUpperCase();
+  if (kategori == KATEGORI_BAHAN) return ['BHN', mat.replaceAll(RegExp(r'[^A-Z0-9]'), ''), uk].where((x) => x.isNotEmpty).join('-');
+  return tutup ? 'LID-$mat$uk-$mdl-$wInit' : '$mat-$mat$uk-$mdl-$bInit-$wInit';
+}
+

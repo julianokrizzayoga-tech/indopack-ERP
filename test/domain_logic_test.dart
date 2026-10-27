@@ -361,4 +361,20 @@ void main() {
     expect(FirebaseAuthManager.determineRoleForEmail(' IndopackLestari56@gmail.com '), UserRole.OPERATOR);
     expect(FirebaseAuthManager.determineRoleForEmail('rafkazrul@gmail.com'), UserRole.SUPER_ADMIN);
   });
+
+  test('kodeSkuOtomatis sama dengan buildKodeAndNama Kotlin', () {
+    expect(kodeSkuOtomatis(material: 'PET', ukuran: '16 OZ', bentuk: 'Flat', warna: 'COKLAT', model: 'C001', kategori: 'BODY'), 'PET-PET16-C001-F-CKL');
+    expect(kodeSkuOtomatis(material: 'pp', ukuran: '22oz', bentuk: 'Oval', warna: 'Bening', model: 'c002', kategori: 'BODY'), 'PP-PP22-C002-O-BNG');
+    expect(kodeSkuOtomatis(material: 'PET', ukuran: '95 MM', bentuk: 'Dome', warna: 'BENING', model: '', kategori: 'TUTUP'), 'LID-PET95-L001-BNG');
+  });
+
+  test('nomor model naik per material + ukuran + kategori', () async {
+    FirestoreSyncManager.disableCloudForTesting = true;
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'PET-PET16-C001-F-BNG', namaBarang: 'a', material: 'PET', ukuran: '16 OZ', kategori: 'BODY', model: 'C001'), isNew: true);
+    await r.saveProduct(const ProductEntity(kodeBarang: 'PET-PET16-C002-O-BNG', namaBarang: 'b', material: 'PET', ukuran: '16 OZ', kategori: 'BODY', model: 'C002'), isNew: true);
+    expect(await r.generateNextModelNumber('PET', '16 OZ', 'BODY'), 'C003');
+    expect(await r.generateNextModelNumber('PET', '12 OZ', 'BODY'), 'C001');
+    expect(await r.generateNextModelNumber('PET', '16 OZ', 'TUTUP'), 'L001');
+  });
 }

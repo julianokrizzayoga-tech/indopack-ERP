@@ -6,7 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
 import '../../core/excel_service.dart';
-import '../../core/helpers.dart' show Formatters, KATEGORI_BAHAN;
+import '../../core/helpers.dart' show Formatters, KATEGORI_BAHAN, kodeSkuOtomatis;
 import '../../core/indopack_repository.dart';
 import '../app.dart';
 import '../data.dart';
@@ -740,13 +740,48 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
   late int _isiDus = p?.uomDusToPcs ?? 1000;
   bool _busy = false;
 
-  String _kodeOtomatis() {
-    final m = _material.text.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
-    final u = _ukuran.text.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
-    final b = _bentuk.text.trim().isEmpty ? '' : _bentuk.text.trim().toUpperCase()[0];
-    final w = _warna.text.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z]'), '');
-    final prefix = _kat == 'TUTUP' ? 'CAP' : (_kat == KATEGORI_BAHAN ? 'BHN' : m);
-    return [prefix, if (_kat != 'TUTUP') u, b, w.length > 3 ? w.substring(0, 3) : w].where((x) => x.isNotEmpty).join('-');
+  // SKU otomatis = buildKodeAndNama di ProductDialogs.kt:
+  // cup   MAT-MATUK-MODEL-BENTUK-WARNA  (mis. PET-PET16-C001-F-CKL)
+  // tutup LID-MATUK-MODEL-WARNA         (mis. LID-PET16-L001-BNG)
+  // MODEL naik otomatis per material + ukuran + kategori (C001, C002 / L001 ...).
+  late String _model = p?.model ?? '';
+  String _namaOto = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _perbaruiOtomatis();
+  }
+
+  String _kodeOtomatis() => kodeSkuOtomatis(
+        material: _material.text,
+        ukuran: _ukuran.text,
+        bentuk: _bentuk.text,
+        warna: _warna.text,
+        model: _model,
+        kategori: _kat,
+      );
+
+  String _namaOtomatis() {
+    final isi = [_material.text.trim().toUpperCase(), _ukuran.text.trim(), _bentuk.text.trim()].where((x) => x.isNotEmpty).join(' ');
+    return _kat == 'TUTUP' ? 'Tutup LID $isi'.trim() : isi;
+  }
+
+  /// Nomor model berikutnya dari master + isi nama otomatis bila nama belum diketik sendiri.
+  Future<void> _perbaruiOtomatis() async {
+    if (p != null) return;
+    final mat = _material.text.trim().toUpperCase(), uk = _ukuran.text.trim();
+    final model = mat.isNotEmpty && uk.isNotEmpty && _kat != KATEGORI_BAHAN
+        ? await gk.repo.generateNextModelNumber(mat, uk, _kat)
+        : (_kat == 'TUTUP' ? 'L001' : 'C001');
+    if (!mounted) return;
+    setState(() {
+      _model = model;
+      if (_nama.text.trim().isEmpty || _nama.text.trim() == _namaOto) {
+        _namaOto = _namaOtomatis();
+        _nama.text = _namaOto;
+      }
+    });
   }
 
   @override
@@ -765,23 +800,28 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
         SegmentedTabs<String>(
           items: const [('BODY', 'Cup / body'), ('TUTUP', 'Tutup'), (KATEGORI_BAHAN, 'Bahan')],
           value: _kat,
-          onChanged: baru ? (v) => setState(() => _kat = v) : (_) {},
+          onChanged: baru
+              ? (v) {
+                  setState(() => _kat = v);
+                  _perbaruiOtomatis();
+                }
+              : (_) {},
         ),
         const SectionHeader('Identitas'),
         GkCard(
           child: Column(children: [
             GkField(label: 'Nama barang', controller: _nama),
             gap10,
-            Two(GkField(label: 'Material', controller: _material, onChanged: (_) => setState(() {})), GkField(label: 'Ukuran', controller: _ukuran, onChanged: (_) => setState(() {}))),
+            Two(GkField(label: 'Material', controller: _material, onChanged: (_) => _perbaruiOtomatis()), GkField(label: 'Ukuran', controller: _ukuran, onChanged: (_) => _perbaruiOtomatis())),
             gap10,
-            Two(GkField(label: 'Bentuk', controller: _bentuk, onChanged: (_) => setState(() {})), GkField(label: 'Warna', controller: _warna, onChanged: (_) => setState(() {}))),
+            Two(GkField(label: 'Bentuk', controller: _bentuk, onChanged: (_) => _perbaruiOtomatis()), GkField(label: 'Warna', controller: _warna, onChanged: (_) => _perbaruiOtomatis())),
             gap10,
             GkField(label: 'Merk / supplier', controller: _merk),
             // Pilihan dari nilai yang sudah dipakai (lookup master di Kotlin) supaya penulisan seragam.
-            _Saran('Material', _material, (p) => p.material, () => setState(() {})),
-            _Saran('Ukuran', _ukuran, (p) => p.ukuran, () => setState(() {})),
-            _Saran('Bentuk', _bentuk, (p) => p.bottomType, () => setState(() {})),
-            _Saran('Warna', _warna, (p) => p.warna, () => setState(() {})),
+            _Saran('Material', _material, (p) => p.material, _perbaruiOtomatis),
+            _Saran('Ukuran', _ukuran, (p) => p.ukuran, _perbaruiOtomatis),
+            _Saran('Bentuk', _bentuk, (p) => p.bottomType, _perbaruiOtomatis),
+            _Saran('Warna', _warna, (p) => p.warna, _perbaruiOtomatis),
             _Saran('Merk', _merk, (p) => p.merk, () => setState(() {})),
             gap10,
             GkField(
@@ -852,7 +892,8 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
     final data = (p ?? ProductEntity(kodeBarang: kode, namaBarang: '')).copyWith(
       kodeBarang: kode,
       namaBarang: _nama.text.trim(),
-      material: _material.text.trim(),
+      material: _material.text.trim().toUpperCase(),
+      model: baru && _kat != KATEGORI_BAHAN ? (_model.isEmpty ? (_kat == 'TUTUP' ? 'L001' : 'C001') : _model) : null,
       ukuran: _ukuran.text.trim(),
       bottomType: _bentuk.text.trim(),
       warna: _warna.text.trim().toUpperCase(),
