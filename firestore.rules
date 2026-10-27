@@ -86,6 +86,13 @@ service cloud.firestore {
       allow delete: if isStaff();
     }
 
+    // Katalog toko web (indopack-cup-store): dibaca publik oleh situs, diubah hanya oleh staf.
+    // Server toko tidak memegang kunci apa pun; ia meneruskan token login staf ke Firestore.
+    match /storefront/{doc} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
     // Semua koleksi lain (produk, kas, utang/piutang, peran user, sinyal reset, dll.).
     // Koleksi yang punya blok sendiri di atas dikecualikan: aturan Firestore digabung OR,
     // jadi tanpa pengecualian ini blok umum akan membuka semuanya lagi.
