@@ -7,6 +7,7 @@ import 'akuntansi.dart';
 import 'auth_manager.dart';
 import 'change_log.dart';
 import 'entities.dart';
+import 'excel_service.dart' show PerubahanHarga;
 import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'jadwal_produksi.dart';
@@ -819,7 +820,27 @@ class IndopackRepository {
     } catch (_) {}
   }
 
-  Future<void> saveProduct(ProductEntity product, {required bool isNew}) async {
+  /// Terapkan update harga dari Excel (batchUpdatePricesFromExcel Kotlin); riwayat harga bersumber IMPORT.
+  Future<int> terapkanUpdateHarga(List<PerubahanHarga> daftar) async {
+    var n = 0;
+    for (final x in daftar.where((x) => x.dipilih)) {
+      final p = db.store.products[x.kodeBarang];
+      if (p == null) continue;
+      await saveProduct(
+        p.copyWith(
+          hargaBeli: x.ubahBeli ? x.beliBaru : p.hargaBeli,
+          hargaJual: x.ubahJual ? x.jualBaru : p.hargaJual,
+          harga: x.ubahJual ? x.jualBaru : p.harga,
+        ),
+        isNew: false,
+        sumberHarga: 'IMPORT',
+      );
+      n++;
+    }
+    return n;
+  }
+
+  Future<void> saveProduct(ProductEntity product, {required bool isNew, String sumberHarga = 'MANUAL'}) async {
     if (isNew) {
       final existing = db.store.products[product.kodeBarang];
       if (existing != null) {
@@ -868,7 +889,7 @@ class IndopackRepository {
             hargaLama: oldProd.hargaBeli,
             hargaBaru: product.hargaBeli,
             tanggal: today,
-            sumber: 'MANUAL',
+            sumber: sumberHarga,
           ));
         }
         final oldJual = oldProd.hargaJual > 0 ? oldProd.hargaJual : oldProd.harga;
@@ -881,7 +902,7 @@ class IndopackRepository {
             hargaLama: oldJual,
             hargaBaru: newJual,
             tanggal: today,
-            sumber: 'MANUAL',
+            sumber: sumberHarga,
           ));
         }
       }

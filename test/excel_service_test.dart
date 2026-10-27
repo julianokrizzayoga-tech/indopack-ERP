@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/core/entities.dart';
 import 'package:gudangku/core/excel_service.dart';
 import 'package:gudangku/core/indopack_repository.dart';
+import 'package:gudangku/core/firestore_sync_manager.dart';
 
 void main() {
   group('ExcelExportTest (Port dari ExcelExportTest.kt)', () {
@@ -289,5 +290,51 @@ No,Customer,Lokasi,Telepon
       expect(movements.first.tipe, equals('MASUK'));
       expect(movements.first.qty, equals(3000));
     });
+  });
+
+  test('update harga dari Excel: ubah beli/jual, tandai >50% & kode asing, lalu terapkan dengan riwayat IMPORT', () async {
+    final wb = xls.Workbook();
+    final sh = wb.worksheets[0];
+    const baris = [
+      ['Kode Barang', 'Nama', 'Harga Beli', 'Harga Jual'],
+      ['CUP16', 'Cup 16', '550', '900'],
+      ['CUP12', 'Cup 12', '400', '1500'],
+      ['TIDAK-ADA', 'x', '1', '1'],
+      ['LID', 'Tutup', '200', '300'],
+    ];
+    for (var r = 0; r < baris.length; r++) {
+      for (var c = 0; c < baris[r].length; c++) {
+        final v = baris[r][c];
+        if (r > 0 && c >= 2) {
+          sh.getRangeByIndex(r + 1, c + 1).setNumber(double.parse(v));
+        } else {
+          sh.getRangeByIndex(r + 1, c + 1).setText(v);
+        }
+      }
+    }
+    final bytes = wb.saveAsStream();
+    final produk = [
+      const ProductEntity(kodeBarang: 'CUP16', namaBarang: 'Cup 16', hargaBeli: 500, hargaJual: 900),
+      const ProductEntity(kodeBarang: 'CUP12', namaBarang: 'Cup 12', hargaBeli: 400, hargaJual: 800),
+      const ProductEntity(kodeBarang: 'LID', namaBarang: 'Tutup', hargaBeli: 200, hargaJual: 300),
+    ];
+    final h = parseUpdateHargaExcel(bytes, produk);
+    expect(h.tidakDikenal, ['TIDAK-ADA']);
+    expect(h.tidakBerubah, 1);
+    final c16 = h.berubah.firstWhere((x) => x.kodeBarang == 'CUP16');
+    expect((c16.ubahBeli, c16.beliBaru, c16.ubahJual, c16.dipilih), (true, 550.0, false, true));
+    final c12 = h.berubah.firstWhere((x) => x.kodeBarang == 'CUP12');
+    expect(c12.alasanMencurigakan, contains('Jual berubah 88%'));
+    expect(c12.dipilih, isFalse, reason: 'perubahan >50% tidak dicentang otomatis');
+
+    FirestoreSyncManager.disableCloudForTesting = true;
+    final r = IndopackRepository(AppDatabase());
+    for (final p in produk) {
+      await r.saveProduct(p, isNew: true);
+    }
+    expect(await r.terapkanUpdateHarga(h.berubah), 1);
+    expect(r.getProductByKode('CUP16')!.hargaBeli, 550);
+    expect(r.getProductByKode('CUP12')!.hargaJual, 800, reason: 'yang tidak dicentang tidak diubah');
+    expect(r.db.priceHistories.single.sumber, 'IMPORT');
   });
 }

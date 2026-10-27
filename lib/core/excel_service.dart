@@ -829,3 +829,98 @@ class ExcelService {
     return Uint8List.fromList(bytes);
   }
 }
+
+/// Satu baris perubahan harga dari Excel (PriceUpdateItemPreview Kotlin).
+class PerubahanHarga {
+  PerubahanHarga({
+    required this.kodeBarang,
+    required this.namaBarang,
+    required this.beliLama,
+    required this.beliBaru,
+    required this.jualLama,
+    required this.jualBaru,
+    required this.ubahBeli,
+    required this.ubahJual,
+    required this.alasanMencurigakan,
+  }) : dipilih = alasanMencurigakan.isEmpty;
+  final String kodeBarang, namaBarang;
+  final double beliLama, beliBaru, jualLama, jualBaru;
+  final bool ubahBeli, ubahJual;
+
+  /// Kosong = wajar. Isi = harga 0 atau berubah > 50% (tidak dicentang otomatis).
+  final String alasanMencurigakan;
+  bool dipilih;
+}
+
+class HasilUpdateHarga {
+  const HasilUpdateHarga(this.berubah, this.tidakDikenal, this.tidakBerubah);
+  final List<PerubahanHarga> berubah;
+  final List<String> tidakDikenal;
+  final int tidakBerubah;
+}
+
+/// Baca Excel update harga (parsePriceUpdateExcel Kotlin): kolom "Kode" wajib; "Beli/HPP/Modal" dan
+/// "Jual" opsional; kalau hanya ada "Harga" dianggap harga jual. Baris header boleh tidak di baris pertama.
+HasilUpdateHarga parseUpdateHargaExcel(List<int> bytes, List<ProductEntity> produk) {
+  final rows = xls.bacaBarisXlsx(bytes);
+  final hi = rows.indexWhere((r) => r.any((c) => c.toLowerCase().contains('kode')));
+  if (hi < 0) throw ArgumentError("Kolom 'Kode Barang' tidak ditemukan di header Excel!");
+  final h = rows[hi].map((c) => c.trim().toLowerCase()).toList();
+  int kol(bool Function(String) f) => h.indexWhere(f);
+  final cKode = kol((x) => x.contains('kode'));
+  var cBeli = kol((x) => x.contains('beli') || x.contains('hpp') || x.contains('modal'));
+  var cJual = kol((x) => x.contains('jual'));
+  final cHarga = kol((x) => x.contains('harga') && !x.contains('beli') && !x.contains('jual'));
+  if (cBeli < 0 && cJual < 0 && cHarga >= 0) cJual = cHarga;
+  double? angkaSel(List<String> r, int c) {
+    if (c < 0 || c >= r.length) return null;
+    final t = r[c].replaceAll('Rp', '').trim();
+    if (t.isEmpty) return null;
+    return double.tryParse(t) ?? double.tryParse(t.replaceAll('.', '').replaceAll(',', '.'));
+  }
+
+  final peta = {for (final p in produk) p.kodeBarang.trim().toLowerCase(): p};
+  final berubah = <PerubahanHarga>[], asing = <String>[];
+  var sama = 0;
+  for (final r in rows.skip(hi + 1)) {
+    if (cKode >= r.length) continue;
+    final kode = r[cKode].trim();
+    if (kode.isEmpty) continue;
+    final p = peta[kode.toLowerCase()];
+    if (p == null) {
+      asing.add(kode);
+      continue;
+    }
+    final beliLama = p.hargaBeli, jualLama = p.hargaJual > 0 ? p.hargaJual : p.harga;
+    final beli = angkaSel(r, cBeli), jual = angkaSel(r, cJual);
+    final ubahBeli = beli != null && (beli - beliLama).abs() >= 0.01;
+    final ubahJual = jual != null && (jual - jualLama).abs() >= 0.01;
+    if (!ubahBeli && !ubahJual) {
+      sama++;
+      continue;
+    }
+    final alasan = <String>[];
+    void cek(bool ubah, double baru, double lama, String nama) {
+      if (!ubah) return;
+      if (baru <= 0) {
+        alasan.add('Harga $nama Rp 0');
+      } else if (lama > 0 && ((baru - lama) / lama * 100).abs() > 50) {
+        alasan.add('$nama berubah ${((baru - lama) / lama * 100).toStringAsFixed(0)}%');
+      }
+    }
+    cek(ubahBeli, beli ?? 0, beliLama, 'Beli');
+    cek(ubahJual, jual ?? 0, jualLama, 'Jual');
+    berubah.add(PerubahanHarga(
+      kodeBarang: p.kodeBarang,
+      namaBarang: p.namaBarang,
+      beliLama: beliLama,
+      beliBaru: ubahBeli ? beli : beliLama,
+      jualLama: jualLama,
+      jualBaru: ubahJual ? jual : jualLama,
+      ubahBeli: ubahBeli,
+      ubahJual: ubahJual,
+      alasanMencurigakan: alasan.join(', '),
+    ));
+  }
+  return HasilUpdateHarga(berubah, asing, sama);
+}

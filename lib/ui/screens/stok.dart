@@ -168,6 +168,22 @@ class _StokScreenState extends State<StokScreen> {
           },
         ),
         GkTile(
+          leading: const IconBox(Icons.price_change_outlined, soft: Soft.amber),
+          title: 'Update harga dari Excel',
+          sub: 'Kolom Kode + Harga Beli / Harga Jual. Dicek dulu sebelum diterapkan',
+          onTap: () async {
+            Navigator.pop(ctx);
+            try {
+              final f = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx']);
+              if (f.isEmpty || !context.mounted) return;
+              final hasil = parseUpdateHargaExcel(await f.first.xFile.readAsBytes(), gk.repo.getAllProducts());
+              if (context.mounted) _pratinjauHarga(context, hasil);
+            } catch (e) {
+              if (context.mounted) toast(context, 'Gagal membaca Excel: $e');
+            }
+          },
+        ),
+        GkTile(
           leading: const IconBox(Icons.upload_file_rounded, soft: Soft.ok),
           title: 'Impor Master & Stok (.xlsx)',
           sub: 'Tambah produk baru atau perbarui stok dari file Excel',
@@ -229,6 +245,44 @@ class _StokScreenState extends State<StokScreen> {
           },
         ),
       ]),
+    );
+  }
+
+  /// Pratinjau update harga (PriceUpdateDialogs Kotlin): yang mencurigakan tidak dicentang otomatis.
+  void _pratinjauHarga(BuildContext context, HasilUpdateHarga h) {
+    showGkSheet<void>(
+      context,
+      title: 'Update harga dari Excel',
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final pilih = h.berubah.where((x) => x.dipilih).length;
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${h.berubah.length} berubah · ${h.tidakBerubah} sama${h.tidakDikenal.isEmpty ? '' : ' · ${h.tidakDikenal.length} kode tidak dikenal'}', style: tSmall),
+          if (h.tidakDikenal.isNotEmpty) Note('Kode tidak ada di master: ${h.tidakDikenal.take(8).join(', ')}${h.tidakDikenal.length > 8 ? ', …' : ''}'),
+          gap10,
+          if (h.berubah.isEmpty) const GkCard(child: Text('Tidak ada harga yang berubah.', style: tMuted)),
+          for (final x in h.berubah)
+            CheckRow(
+              title: x.namaBarang,
+              sub: [
+                if (x.ubahBeli) 'Beli ${rp(x.beliLama)} → ${rp(x.beliBaru)}',
+                if (x.ubahJual) 'Jual ${rp(x.jualLama)} → ${rp(x.jualBaru)}',
+                if (x.alasanMencurigakan.isNotEmpty) '⚠ ${x.alasanMencurigakan}',
+              ].join(' · '),
+              value: x.dipilih,
+              onChanged: (v) => set(() => x.dipilih = v),
+            ),
+          const SizedBox(height: 16),
+          GkButton('Terapkan $pilih harga', wide: true, onTap: pilih == 0
+              ? null
+              : () async {
+                  final ok = await gk.act(ctx, (r) async {
+                    await r.terapkanUpdateHarga(h.berubah);
+                    return true;
+                  }, done: '$pilih harga diperbarui');
+                  if (ok == true && ctx.mounted) Navigator.pop(ctx);
+                }),
+        ]);
+      }),
     );
   }
 
