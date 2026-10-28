@@ -729,6 +729,7 @@ extension CompanyProfileEntityJson on CompanyProfileEntity {
         'alasanTelat': alasanTelat,
         'alasanReject': alasanReject,
         'jamKerjaHarian': jamKerjaHarian,
+        'kategoriBeban': kategoriBeban,
       };
 }
 
@@ -757,6 +758,7 @@ CompanyProfileEntity companyProfileEntityFromJson(Map<String, dynamic> m) => Com
       alasanTelat: m['alasanTelat'] as String,
       alasanReject: m['alasanReject'] as String,
       jamKerjaHarian: m['jamKerjaHarian'] as String? ?? '09:00-17:00;12:00-13:00',
+      kategoriBeban: m['kategoriBeban'] as String? ?? '',
     );
 
 extension ActivityLogEntityJson on ActivityLogEntity {
@@ -815,6 +817,7 @@ extension BankMutationEntityJson on BankMutationEntity {
         'keterangan': keterangan,
         'isMatched': isMatched,
         'matchedTransactionId': matchedTransactionId,
+        'rekening': rekening,
       };
 }
 
@@ -825,6 +828,7 @@ BankMutationEntity bankMutationEntityFromJson(Map<String, dynamic> m) => BankMut
       keterangan: m['keterangan'] as String,
       isMatched: m['isMatched'] as bool,
       matchedTransactionId: m['matchedTransactionId'] as String?,
+      rekening: m['rekening'] as String?,
     );
 
 extension JurnalEntityJson on JurnalEntity {

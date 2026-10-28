@@ -40,6 +40,11 @@ class Akun {
   static const String FEE_MARKETING = '6200';
   static const String BIAYA_OPERASIONAL = '6300';
   static const String PENYUSUTAN = '6400';
+  // Kelompok beban (Odoo: akun beban per jenis), dipakai mulai [MULAI_KELOMPOK_BEBAN].
+  static const String BEBAN_PRODUKSI = '6500';
+  static const String BEBAN_PENJUALAN = '6600';
+  static const String BEBAN_UMUM = '6700';
+  static const String BEBAN_LAIN = '6900';
 
   static const Map<String, String> NAMA = {
     KAS: 'Kas & Bank',
@@ -63,6 +68,10 @@ class Akun {
     FEE_MARKETING: 'Fee Marketing',
     BIAYA_OPERASIONAL: 'Biaya Operasional',
     PENYUSUTAN: 'Beban Penyusutan',
+    BEBAN_PRODUKSI: 'Beban Produksi',
+    BEBAN_PENJUALAN: 'Beban Penjualan',
+    BEBAN_UMUM: 'Beban Umum & Administrasi',
+    BEBAN_LAIN: 'Beban Lain-lain',
   };
 }
 
@@ -253,10 +262,60 @@ RencanaJurnal? jurnalHutangPiutang(HutangPiutangEntity hp, [String? pesanan]) {
   );
 }
 
+/// Kelompok beban → akun. "Operasional" tetap di akun lama 6300.
+const Map<String, String> KELOMPOK_BEBAN = {
+  'Produksi': Akun.BEBAN_PRODUKSI,
+  'Operasional': Akun.BIAYA_OPERASIONAL,
+  'Penjualan': Akun.BEBAN_PENJUALAN,
+  'Umum & Administrasi': Akun.BEBAN_UMUM,
+  'Lain-lain': Akun.BEBAN_LAIN,
+};
+
+/// Akun beban per kelompok dipakai untuk transaksi mulai tanggal ini. Transaksi sebelumnya tetap di 6300,
+/// supaya jurnal yang sudah diposting tidak dibalik massal.
+const String MULAI_KELOMPOK_BEBAN = '2026-11-01';
+
+const String KATEGORI_BEBAN_BAWAAN = 'Tinta & bahan=Produksi\n'
+    'Listrik=Produksi\n'
+    'Perawatan mesin=Produksi\n'
+    'Operasional=Operasional\n'
+    'Bensin & ongkir=Operasional\n'
+    'Gaji=Umum & Administrasi\n'
+    'Sewa=Umum & Administrasi\n'
+    'ATK & administrasi=Umum & Administrasi\n'
+    'Internet & pulsa=Umum & Administrasi\n'
+    'Marketing & iklan=Penjualan\n'
+    'Komisi sales=Penjualan\n'
+    'Biaya bank=Lain-lain\n'
+    'Lainnya=Lain-lain';
+
+/// "Nama=Kelompok" per baris → urutan tetap. Teks kosong = bawaan.
+Map<String, String> bacaKategoriBeban(String? teks) {
+  final sumber = (teks ?? '').trim().isEmpty ? KATEGORI_BEBAN_BAWAAN : teks!;
+  final hasil = <String, String>{};
+  for (final baris in sumber.split('\n')) {
+    final i = baris.lastIndexOf('=');
+    if (i <= 0) continue;
+    final nama = baris.substring(0, i).trim(), kel = baris.substring(i + 1).trim();
+    if (nama.isEmpty) continue;
+    hasil[nama] = KELOMPOK_BEBAN.containsKey(kel) ? kel : 'Lain-lain';
+  }
+  return hasil;
+}
+
+String tulisKategoriBeban(Map<String, String> m) => [for (final e in m.entries) '${e.key}=${e.value}'].join('\n');
+
+/// Akun beban untuk kategori kas keluar biasa.
+String akunBeban(CashflowTransactionEntity tx, Map<String, String>? kelompok) {
+  if (kelompok == null || normalTanggal(tx.tanggal).compareTo(MULAI_KELOMPOK_BEBAN) < 0) return Akun.BIAYA_OPERASIONAL;
+  return KELOMPOK_BEBAN[kelompok[tx.kategori]] ?? Akun.BIAYA_OPERASIONAL;
+}
+
 RencanaJurnal? jurnalKas(
   CashflowTransactionEntity tx,
   HutangPiutangEntity? hp, [
   String? pesanan,
+  Map<String, String>? kelompokBeban,
 ]) {
   if (_statusBelumSah.contains(tx.statusApproval) ||
       tx.kategori == kategoriTransferInternal) {
@@ -292,7 +351,7 @@ RencanaJurnal? jurnalKas(
   } else if (masuk) {
     lawan = Akun.PENDAPATAN_LAIN;
   } else {
-    lawan = Akun.BIAYA_OPERASIONAL;
+    lawan = akunBeban(tx, kelompokBeban);
   }
   final ket = _takeStr('${tx.kategori}: ${tx.keterangan}', 160);
   final ref = tx.referensiTransaksi ?? tx.id;

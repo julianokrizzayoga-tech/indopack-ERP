@@ -624,6 +624,58 @@ void main() {
     }
   });
 
+  test('expenseCategoriesMapToAccountGroupsFromNovember', () async {
+    // Owner 2026-10-28: kategori beban bisa diatur, tiap kategori masuk kelompok akun (Odoo: akun beban per jenis).
+    await repo.simpanKategoriBeban({...repo.kategoriBeban, 'Sewa gudang': 'Umum & Administrasi'});
+    expect(repo.kategoriBeban['Sewa gudang'], 'Umum & Administrasi');
+    CashflowTransactionEntity kas(String id, String tgl, String kat) => CashflowTransactionEntity(
+        id: id, tanggal: tgl, timestamp: 0, nominal: 100000, kategori: kat, tipe: 'KELUAR', metodePembayaran: 'Kas Tunai', keterangan: kat, createdAt: 0);
+    await repo.recordManualCashflow(kas('K1', '2026-10-30', 'Listrik'));
+    await repo.recordManualCashflow(kas('K2', '2026-11-02', 'Listrik'));
+    await repo.recordManualCashflow(kas('K3', '2026-11-02', 'Sewa gudang'));
+    await repo.recordManualCashflow(kas('K4', '2026-11-02', 'Kategori tak dikenal'));
+    await repo.postingJurnal('2026-11-03');
+    String akunDebit(String txId) {
+      final j = db.store.jurnals.values.firstWhere((j) => j.kunci == 'KAS-$txId');
+      return db.store.jurnalBaris.firstWhere((b) => b.jurnalId == j.id && b.debit > 0).akun;
+    }
+
+    expect(akunDebit('K1'), Akun.BIAYA_OPERASIONAL); // sebelum 1 Nov tetap 6300
+    expect(akunDebit('K2'), Akun.BEBAN_PRODUKSI);
+    expect(akunDebit('K3'), Akun.BEBAN_UMUM);
+    expect(akunDebit('K4'), Akun.BIAYA_OPERASIONAL);
+  });
+
+  test('bankStatementImportBecomesBulkCashEntries', () async {
+    // Owner 2026-10-28: impor mutasi = input kas massal; yang sudah tercatat tidak dobel; pelunasan disarankan.
+    await repo.createInvoiceAtomic(invoice('I1', total: 750000), [item('I1', 1000)]);
+    final n = await repo.imporMutasiBank(const [
+      BarisMutasiBank(tanggal: '2026-11-03', nominal: 250000, masuk: false, keterangan: 'TRSF E-BANKING DB PLN 5512'),
+      BarisMutasiBank(tanggal: '2026-11-03', nominal: 15000, masuk: false, keterangan: 'BIAYA ADM'),
+      BarisMutasiBank(tanggal: '2026-11-04', nominal: 750000, masuk: true, keterangan: 'TRSF CR TOKO A'),
+    ], rekening: 'BCA Utama');
+    expect(n, 3);
+    final m = db.bankMutations;
+    expect(m.every((x) => x.rekening == 'BCA Utama'), isTrue);
+    expect(IndopackRepository.kataKunciMutasi(m[0].keterangan), 'PLN');
+    expect(repo.saranKategoriMutasi(m[0]), 'Listrik');
+    expect(repo.saranKategoriMutasi(m[1]), 'Biaya bank');
+    expect(repo.saranPelunasanMutasi(m[2])?.id, 'I1');
+
+    final dicatat = await repo.catatMutasiKeKas([
+      (mutasiId: m[0].id, kategori: 'Listrik', keterangan: 'Listrik gudang November'),
+      (mutasiId: m[1].id, kategori: 'Biaya bank', keterangan: ''),
+    ]);
+    expect(dicatat, 2);
+    expect(db.bankMutations.where((x) => x.isMatched).length, 2);
+    final tx = db.store.cashflowTransactions.values.firstWhere((t) => t.referensiTransaksi == 'MUTASI-${m[0].id}');
+    expect(tx.sumberDana, 'BCA Utama');
+    expect(tx.keterangan, 'Listrik gudang November');
+    // Catat ulang / impor ulang tidak membuat dobel.
+    expect(await repo.catatMutasiKeKas([(mutasiId: m[0].id, kategori: 'Listrik', keterangan: '')]), 0);
+    expect(await repo.imporMutasiBank(const [BarisMutasiBank(tanggal: '2026-11-03', nominal: 15000, masuk: false, keterangan: 'BIAYA ADM')], rekening: 'BCA Utama'), 0);
+  });
+
   test('polosOrderSkipsProductionAndShipsFromStock', () async {
     // Owner 2026-10-28: cup/tutup polos diambil dari stok, tidak masuk antrean sablon; SJ baru terbit saat dikirim.
     await repo.createInvoiceAtomic(invoice('P1'), [item('P1', 1000).copyWith(printSablon: 'Polos')]);

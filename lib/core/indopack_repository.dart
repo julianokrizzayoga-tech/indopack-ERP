@@ -3269,6 +3269,7 @@ class IndopackRepository {
         hargaBeli: (kode) => hargaBeli[kode] ?? 0.0,
       ));
     }
+    final kelompokBeban = bacaKategoriBeban(db.store.companyProfile?.kategoriBeban);
     for (final tx in kas) {
       out.addAll(jurnalPenyusutan(tx, hariIni));
       final hp = tx.hutangPiutangId != null ? hpPerId[tx.hutangPiutangId!] : null;
@@ -3277,7 +3278,7 @@ class IndopackRepository {
               ? invoicePerNomor[tx.referensiTransaksi!]
               : null) ??
           (hp != null ? pesananHp(hp) : null);
-      final jk = jurnalKas(tx, hp, pId);
+      final jk = jurnalKas(tx, hp, pId, kelompokBeban);
       if (jk != null) out.add(jk);
     }
     for (final hp in hpPerId.values) {
@@ -5908,9 +5909,9 @@ class IndopackRepository {
     await runPersistentBankReconciliation();
   }
 
-  Future<int> imporMutasiBank(List<BarisMutasiBank> baris) async {
+  Future<int> imporMutasiBank(List<BarisMutasiBank> baris, {String? rekening}) async {
     final sudahAda = db.bankMutations
-        .map((m) => '${normalTanggal(m.tanggal)}|${m.nominal.round()}|${m.keterangan}')
+        .map((m) => '${normalTanggal(m.tanggal)}|${m.nominal.round()}|${m.keterangan}|${m.rekening ?? rekening ?? ''}')
         .toSet();
     final waktu = DateTime.now().millisecondsSinceEpoch;
     final baru = <BankMutationEntity>[];
@@ -5919,18 +5920,112 @@ class IndopackRepository {
       final b = baris[i];
       final ket =
           '${b.masuk ? PREFIX_MUTASI_MASUK : PREFIX_MUTASI_KELUAR}${b.keterangan}';
-      final key = '${b.tanggal}|${b.nominal.round()}|$ket';
+      final key = '${b.tanggal}|${b.nominal.round()}|$ket|${rekening ?? ''}';
       if (sudahAda.contains(key) || !seenInBatch.add(key)) continue;
       baru.add(BankMutationEntity(
         id: 'BM-$waktu-$i',
         tanggal: b.tanggal,
         nominal: b.nominal,
         keterangan: ket,
+        rekening: rekening,
       ));
     }
     db.bankMutations.addAll(baru);
     await runPersistentBankReconciliation();
     return baru.length;
+  }
+
+  // ---- Impor mutasi = input kas massal (owner 2026-10-28) ----
+
+  static const _kataUmumMutasi = {
+    'TRSF', 'TRF', 'TRANSFER', 'BANKING', 'CR', 'DB', 'KE', 'DARI', 'BIF', 'ATM', 'MCM', 'INHOUSE', 'SWITCHING',
+    'BI', 'FAST', 'ONLINE', 'MOBILE', 'KR', 'OTOMATIS', 'TANGGAL', 'PEMBAYARAN', 'SETORAN', 'TUNAI', 'QR', 'QRIS',
+  };
+
+  /// Kata kunci keterangan mutasi (kata bermakna pertama), mis. "TRSF E-BANKING DB PLN 1234" → "PLN".
+  static String? kataKunciMutasi(String keterangan) {
+    final ket = keterangan.replaceFirst(PREFIX_MUTASI_MASUK, '').replaceFirst(PREFIX_MUTASI_KELUAR, '').toUpperCase();
+    for (final w in ket.split(RegExp('[^A-Z]+'))) {
+      if (w.length >= 3 && !_kataUmumMutasi.contains(w)) return w;
+    }
+    return null;
+  }
+
+  /// Saran kategori: belajar dari mutasi sebelumnya dengan kata kunci sama yang sudah tercatat, lalu aturan bawaan.
+  String? saranKategoriMutasi(BankMutationEntity m) {
+    final masuk = m.keterangan.startsWith(PREFIX_MUTASI_MASUK);
+    final kunci = kataKunciMutasi(m.keterangan);
+    if (kunci != null) {
+      for (final lain in db.bankMutations.reversed) {
+        if (lain.id == m.id || lain.matchedTransactionId == null || kataKunciMutasi(lain.keterangan) != kunci) continue;
+        final tx = db.store.cashflowTransactions[lain.matchedTransactionId];
+        if (tx != null && (tx.tipe == 'MASUK') == masuk && tx.invoiceId == null && tx.hutangPiutangId == null) return tx.kategori;
+      }
+    }
+    final up = m.keterangan.toUpperCase();
+    if (masuk) return up.contains('BUNGA') ? 'Bunga bank' : null;
+    if (up.contains('BIAYA') || up.contains('ADM')) return 'Biaya bank';
+    if (up.contains('PLN') || up.contains('LISTRIK')) return 'Listrik';
+    if (up.contains('GAJI')) return 'Gaji';
+    if (up.contains('BENSIN') || up.contains('PERTAMINA') || up.contains('SPBU')) return 'Bensin & ongkir';
+    return null;
+  }
+
+  /// Uang masuk yang nominalnya = sisa tagihan satu invoice → saran pelunasan (bukan pemasukan lepas).
+  InvoiceEntity? saranPelunasanMutasi(BankMutationEntity m) {
+    if (!m.keterangan.startsWith(PREFIX_MUTASI_MASUK)) return null;
+    final cocok = db.store.invoices.values.where((i) =>
+        i.statusApproval == 'Disetujui' && i.statusPesanan.toLowerCase() != 'batal' && i.remainingAmount > 0.5 && (i.remainingAmount - m.nominal).abs() < 1);
+    return cocok.length == 1 ? cocok.single : null;
+  }
+
+  /// Uang keluar yang nominalnya = sisa satu hutang supplier → saran bayar hutang.
+  HutangPiutangEntity? saranHutangMutasi(BankMutationEntity m) {
+    if (!m.keterangan.startsWith(PREFIX_MUTASI_KELUAR)) return null;
+    final cocok = db.store.hutangPiutangs.values.where((h) =>
+        h.tipe == 'HUTANG' && h.status != 'Lunas' && (sisaHutangPiutang(h) - m.nominal).abs() < 1);
+    return cocok.length == 1 ? cocok.single : null;
+  }
+
+  /// Catat banyak mutasi sekaligus ke buku kas (kategori + keterangan dari admin). Ditautkan ke mutasinya
+  /// lewat referensi `MUTASI-<id>` sehingga tidak tercatat dua kali.
+  Future<int> catatMutasiKeKas(List<({String mutasiId, String kategori, String keterangan})> pilihan, {String? rekeningBawaan}) async {
+    var n = 0;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final p in pilihan) {
+      final m = db.bankMutations.where((x) => x.id == p.mutasiId).firstOrNull;
+      if (m == null || m.isMatched) continue;
+      if (p.kategori.trim().isEmpty) throw ArgumentError('Pilih kategori untuk semua baris yang dicatat.');
+      final masuk = m.keterangan.startsWith(PREFIX_MUTASI_MASUK);
+      final ket = m.keterangan.replaceFirst(PREFIX_MUTASI_MASUK, '').replaceFirst(PREFIX_MUTASI_KELUAR, '');
+      await recordManualCashflow(CashflowTransactionEntity(
+        id: 'CSH-MUT-$now-${n++}',
+        tanggal: normalTanggal(m.tanggal),
+        timestamp: now,
+        nominal: m.nominal,
+        kategori: p.kategori.trim(),
+        tipe: masuk ? 'MASUK' : 'KELUAR',
+        metodePembayaran: 'Transfer Bank',
+        sumberDana: m.rekening ?? rekeningBawaan,
+        keterangan: p.keterangan.trim().isEmpty ? ket : p.keterangan.trim(),
+        referensiTransaksi: 'MUTASI-${m.id}',
+        createdAt: now,
+      ));
+    }
+    await runPersistentBankReconciliation();
+    return n;
+  }
+
+  Map<String, String> get kategoriBeban => bacaKategoriBeban(db.store.companyProfile?.kategoriBeban);
+
+  Future<void> simpanKategoriBeban(Map<String, String> m) async {
+    if (m.keys.any((k) => k.trim().isEmpty)) throw ArgumentError('Nama kategori tidak boleh kosong.');
+    final teks = tulisKategoriBeban(m);
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    await saveCompanyProfile(p.copyWith(
+      kategoriBeban: teks == KATEGORI_BEBAN_BAWAAN ? '' : teks,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    ));
   }
 
   Future<void> runPersistentBankReconciliation() async {
@@ -5940,8 +6035,11 @@ class IndopackRepository {
       final arah = mut.keterangan.startsWith(PREFIX_MUTASI_MASUK)
           ? 'MASUK'
           : (mut.keterangan.startsWith(PREFIX_MUTASI_KELUAR) ? 'KELUAR' : null);
-      final matchIdx = transactions.indexWhere((tx) {
+      final tautan = transactions.indexWhere((tx) => tx.referensiTransaksi == 'MUTASI-${mut.id}');
+      final matchIdx = tautan >= 0 ? tautan : transactions.indexWhere((tx) {
         if ((tx.nominal - mut.nominal).abs() >= 0.01) return false;
+        if (mut.rekening != null && (tx.sumberDana ?? '').isNotEmpty && tx.sumberDana != mut.rekening) return false;
+        if ((tx.referensiTransaksi ?? '').startsWith('MUTASI-')) return false;
         if (arah != null && tx.tipe != arah) return false;
         if (tx.metodePembayaran.toLowerCase().contains('tunai')) return false;
         final sameDate = normalTanggal(tx.tanggal) == normalTanggal(mut.tanggal);

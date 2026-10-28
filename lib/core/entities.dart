@@ -1723,6 +1723,8 @@ class CompanyProfileEntity {
   final String alasanReject;
   /// Jam kerja produksi + istirahat, "09:00-17:00;12:00-13:00" (owner 2026-10-28).
   final String jamKerjaHarian;
+  /// Kategori beban + kelompok akun, satu per baris "Nama=Kelompok"; kosong = bawaan.
+  final String kategoriBeban;
 
   const CompanyProfileEntity({
     this.id = 1,
@@ -1749,6 +1751,7 @@ class CompanyProfileEntity {
     this.alasanTelat = '',
     this.alasanReject = '',
     this.jamKerjaHarian = '09:00-17:00;12:00-13:00',
+    this.kategoriBeban = '',
   });
 
   double get thresholdApprovalPengeluaran => thresholdApprovalNominal;
@@ -1778,6 +1781,7 @@ class CompanyProfileEntity {
     String? alasanTelat,
     String? alasanReject,
     String? jamKerjaHarian,
+    String? kategoriBeban,
   }) =>
       CompanyProfileEntity(
         id: id ?? this.id,
@@ -1804,6 +1808,7 @@ class CompanyProfileEntity {
         alasanTelat: alasanTelat ?? this.alasanTelat,
         alasanReject: alasanReject ?? this.alasanReject,
         jamKerjaHarian: jamKerjaHarian ?? this.jamKerjaHarian,
+        kategoriBeban: kategoriBeban ?? this.kategoriBeban,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1829,6 +1834,7 @@ class CompanyProfileEntity {
         'alasanTelat': alasanTelat,
         'alasanReject': alasanReject,
         'jamKerjaHarian': jamKerjaHarian,
+        'kategoriBeban': kategoriBeban,
         'updatedAt': updatedAt,
       };
 
@@ -1857,6 +1863,7 @@ class CompanyProfileEntity {
         alasanTelat: data['alasanTelat'] as String? ?? '',
         alasanReject: data['alasanReject'] as String? ?? '',
         jamKerjaHarian: data['jamKerjaHarian'] as String? ?? '09:00-17:00;12:00-13:00',
+        kategoriBeban: data['kategoriBeban'] as String? ?? '',
       );
 }
 
@@ -1958,6 +1965,8 @@ class BankMutationEntity {
   final String keterangan;
   final bool isMatched;
   final String? matchedTransactionId;
+  /// Nama rekening asal mutasi (mis. "BCA Utama"); null = data lama.
+  final String? rekening;
 
   const BankMutationEntity({
     required this.id,
@@ -1966,6 +1975,7 @@ class BankMutationEntity {
     required this.keterangan,
     this.isMatched = false,
     this.matchedTransactionId,
+    this.rekening,
   });
 
   BankMutationEntity copyWith({
@@ -1975,6 +1985,7 @@ class BankMutationEntity {
     String? keterangan,
     bool? isMatched,
     Object? matchedTransactionId = _sentinel,
+    Object? rekening = _sentinel,
   }) =>
       BankMutationEntity(
         id: id ?? this.id,
@@ -1984,6 +1995,7 @@ class BankMutationEntity {
         isMatched: isMatched ?? this.isMatched,
         matchedTransactionId:
             identical(matchedTransactionId, _sentinel) ? this.matchedTransactionId : matchedTransactionId as String?,
+        rekening: identical(rekening, _sentinel) ? this.rekening : rekening as String?,
       );
 }
 
