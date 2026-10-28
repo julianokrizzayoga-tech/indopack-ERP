@@ -5244,6 +5244,7 @@ class IndopackRepository {
 
   Future<void> simpanAturanProduksi({
     required double jamKerjaPerHari,
+    String? jamKerjaHarian,
     required double jamScreenBaru,
     required double jamScreenAda,
     required int pcsPerJamCup,
@@ -5253,6 +5254,10 @@ class IndopackRepository {
   }) async {
     if (jamKerjaPerHari < 0 || jamKerjaPerHari > 24 || pcsPerJamCup <= 0 || pcsPerJamBowl <= 0) {
       throw ArgumentError('Isian jam kerja / kecepatan tidak valid');
+    }
+    final jk = jamKerjaHarian == null ? null : JadwalAturan.bacaJamKerja(jamKerjaHarian);
+    if (jamKerjaHarian != null && (jk == null || jk.kapasitas <= 0)) {
+      throw ArgumentError('Jam kerja tidak valid (contoh 09:00-17:00, istirahat 12:00-13:00).');
     }
     final p = db.store.companyProfile ?? const CompanyProfileEntity();
     // Daftar sama dengan bawaan disimpan kosong, supaya bawaan baru ikut terpakai.
@@ -5265,7 +5270,9 @@ class IndopackRepository {
     }
 
     await saveCompanyProfile(p.copyWith(
-      jamKerjaPerHari: jamKerjaPerHari,
+      // jamKerjaPerHari tetap diisi (= kapasitas) supaya app lama membaca angka yang sama.
+      jamKerjaPerHari: jk?.kapasitas ?? jamKerjaPerHari,
+      jamKerjaHarian: jamKerjaHarian,
       jamScreenBaru: jamScreenBaru,
       jamScreenAda: jamScreenAda,
       pcsPerJamCup: pcsPerJamCup,

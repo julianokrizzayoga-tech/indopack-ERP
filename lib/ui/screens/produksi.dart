@@ -36,7 +36,7 @@ InvoiceEntity? _invoiceTask(ProductionTaskEntity t) {
 }
 
 (double, double) _rincianJam(ProductionTaskEntity t, JadwalAturan a, double total) {
-  final screen = t.logoBaru ? a.jamScreenBaru : a.jamScreenAda;
+  final screen = t.qtyJadi > 0 ? 0.0 : (t.logoBaru ? a.jamScreenBaru : a.jamScreenAda);
   return (screen, math.max(0, total - screen).toDouble());
 }
 
@@ -65,13 +65,23 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
         final h = repo.susunJadwal(repo.getActiveProductionTasks(), gk.db.store.companyProfile);
         final hari = [for (var i = 0; i < 7; i++) LocalDate.now().plusDays(i)];
         final kap = h.kapasitas(_hari), beban = h.beban[_hari] ?? 0;
-        final antri = h.tugas.where((t) => t.rencana.perHari.containsKey(_hari)).toList();
+        // Urut jam dinding: slot paling awal = paling urgent.
+        final antri = h.tugas.where((t) => t.rencana.perHari.containsKey(_hari)).toList()
+          ..sort((x, y) {
+            DateTime m(JadwalTask t) => t.rencana.segmen.firstWhere((s) => s.tanggal == _hari).mulai;
+            return m(x).compareTo(m(y));
+          });
+        final terancam = h.tugas.where((t) => t.rencana.telat).toList();
+        final kendala = gk.db.store.productionTasks.values.where((t) => t.status == 'Terkendala').toList();
+        final jamKerja = (gk.db.store.companyProfile?.jamKerjaHarian ?? '09:00-17:00').split(';').first.replaceAll('-', '–');
         final selesai = gk.db.store.productionTasks.values.where((t) => t.status == 'Selesai' && _hariIni(t.selesaiTimestamp)).toList();
-        final sisa = math.max(0, kap - beban).toDouble();
+        // Hari ini: jam kerja yang sudah lewat tidak bisa dipakai lagi.
+        double lewat(LocalDate d) => d == LocalDate.now() ? JadwalProduksi.offsetDari(DateTime.now(), a) : 0.0;
+        final sisa = math.max(0, kap - beban - lewat(_hari)).toDouble();
         final tglPilih = _hari.toDateTime();
         return GkPage(
           title: 'Produksi',
-          subtitle: '${desimal(a.jamKerjaPerHari)} jam/hari · Sen–Jum',
+          subtitle: '$jamKerja · ${desimal(a.jamKerjaPerHari)} jam/hari · Sen–Jum',
           actions: [
             GkIconButton(icon: Icons.content_copy_rounded, label: 'Salin jadwal untuk WhatsApp', onTap: () => _salin(context, h)),
             GkIconButton(icon: Icons.insights_rounded, label: 'Laporan produksi', onTap: () => bukaRute(context, 'laporan_produksi')),
@@ -89,7 +99,7 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                   final d = hari[i];
                   final k = h.kapasitas(d), b = h.beban[d] ?? 0;
                   final khusus = a.jamKhusus.containsKey(d);
-                  final label = k <= 0 ? 'libur' : (khusus ? 'khusus ${desimal(k)} j' : 'sisa ${desimal(math.max(0, k - b).toDouble())} j');
+                  final label = k <= 0 ? 'libur' : (khusus ? 'khusus ${desimal(k)} j' : 'sisa ${desimal(math.max(0, k - b - lewat(d)).toDouble())} j');
                   return _DayChip(
                     hari: hariPendek[d.weekday - 1],
                     label: label,
@@ -143,6 +153,33 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                 ),
               ]),
             ),
+            if (terancam.isNotEmpty) ...[
+              gap14,
+              GkCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  GkBanner(
+                    icon: Icons.warning_amber_rounded,
+                    soft: Soft.red,
+                    text: '${terancam.length} tugas diperkirakan lewat deadline: ${terancam.map((t) => t.task.nomorTask).take(4).join(', ')}${terancam.length > 4 ? ', …' : ''}.',
+                  ),
+                  const SizedBox(height: 6),
+                  const Text('Pilihan: tambah lembur (Atur jam), geser tugas yang prioritasnya rendah ke slot lain, atau kabari customer perkiraan baru.', style: tSmall),
+                ]),
+              ),
+            ],
+            if (kendala.isNotEmpty) ...[
+              const SectionHeader('Terkendala (keluar dari jadwal)'),
+              GkList(children: [
+                for (final t in kendala)
+                  GkTile(
+                    leading: const IconBox(Icons.report_problem_outlined, soft: Soft.red),
+                    title: '${t.namaBarang} · ${angka(t.qtyTarget)}',
+                    sub: '${t.nomorTask} · ${t.alasanKendala ?? '-'}',
+                    onTap: () => bukaRute(context, 'tugas:${t.id}'),
+                    trailing: GkButton('Lanjutkan', kind: BtnKind.tonal, small: true, onTap: () => gk.act(context, (r) => r.lanjutkanTugas(t.id), done: '${t.nomorTask} kembali ke antrean')),
+                  ),
+              ]),
+            ],
             SectionHeader(_hari == LocalDate.now() ? 'Antrian hari ini' : 'Antrian ${tglPendek(tglPilih)}', action: 'Tugas', onAction: () => tugasManualSheet(context)),
             if (antri.isEmpty && (_hari != LocalDate.now() || selesai.isEmpty))
               const GkCard(child: Text('Tidak ada tugas di hari ini.', style: tMuted))
@@ -152,6 +189,7 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                 tugas: antri,
                 aturan: a,
                 hari: _hari,
+                jadwal: h,
               ),
             LiveFuture<(int, String)>(
               load: _ringkasSisa,
@@ -255,17 +293,18 @@ class _DayChip extends StatelessWidget {
 }
 
 class _Antrian extends StatelessWidget {
-  const _Antrian({required this.selesai, required this.tugas, required this.aturan, required this.hari});
+  const _Antrian({required this.selesai, required this.tugas, required this.aturan, required this.hari, required this.jadwal});
   final List<ProductionTaskEntity> selesai;
   final List<JadwalTask> tugas;
   final JadwalAturan aturan;
   final LocalDate hari;
+  final HasilJadwal jadwal;
 
   @override
   Widget build(BuildContext context) {
     final items = <(Widget, int)>[
       for (final t in selesai) (_KartuSelesai(t), 2),
-      for (var i = 0; i < tugas.length; i++) (_KartuTugas(tugas[i], aturan, hari), tugas[i].task.status == 'Proses' ? 1 : 0),
+      for (var i = 0; i < tugas.length; i++) (_KartuTugas(tugas[i], aturan, hari, jadwal), tugas[i].task.status == 'Proses' ? 1 : 0),
     ];
     return Column(children: [
       for (var i = 0; i < items.length; i++)
@@ -324,10 +363,11 @@ class _KartuSelesai extends StatelessWidget {
 }
 
 class _KartuTugas extends StatelessWidget {
-  const _KartuTugas(this.j, this.a, this.hari);
+  const _KartuTugas(this.j, this.a, this.hari, this.jadwal);
   final JadwalTask j;
   final JadwalAturan a;
   final LocalDate hari;
+  final HasilJadwal jadwal;
 
   @override
   Widget build(BuildContext context) {
@@ -337,6 +377,8 @@ class _KartuTugas extends StatelessWidget {
     final hariIni = j.rencana.perHari[hari] ?? 0;
     final lanjut = j.rencana.perHari.length > 1 && j.rencana.perHari.keys.last != hari;
     final kendala = t.status == 'Terkendala';
+    final label = gk.repo.labelUrgensi(j, a);
+    final pillUrgensi = _pillUrgensi(label);
     return GkCard(
       leaf: true,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -350,12 +392,20 @@ class _KartuTugas extends StatelessWidget {
               const Pill('Dikerjakan', soft: Soft.sky)
             else if (kendala)
               const Pill('Terkendala', soft: Soft.red)
-            else if (j.rencana.telat)
-              const Pill('Lewat deadline', soft: Soft.red)
+            else if (pillUrgensi != null)
+              pillUrgensi
             else if (lanjut)
-              const Pill('Lanjut besok', soft: Soft.amber)
-            else if (t.urgency == 'Urgent')
-              const Pill('Urgent', soft: Soft.red, icon: Icons.bolt_rounded),
+              const Pill('Lanjut besok', soft: Soft.amber),
+          ]),
+          Row(children: [
+            Icon(j.rencana.dikunci ? Icons.lock_rounded : Icons.schedule_rounded, size: 14, color: j.rencana.dikunci ? GK.red : GK.muted),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                '${jamPadaHari(j.rencana, hari)}${j.rencana.dikunci ? ' · slot dikunci' : ''}${t.qtyJadi > 0 ? ' · ${angka(t.qtyJadi)} sudah jadi' : ''}',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ),
           ]),
           Row(children: [Flexible(child: Text('${_customerTask(t) ?? 'Tugas manual'} · ', style: tSmall)), DocNumber(t.nomorTask)]),
           const SizedBox(height: 10),
@@ -373,13 +423,15 @@ class _KartuTugas extends StatelessWidget {
           if ((t.alasanTelat ?? '').isNotEmpty)
             Padding(padding: const EdgeInsets.only(top: 8), child: GkBanner(icon: Icons.schedule_rounded, text: 'Telat: ${t.alasanTelat}')),
           const SizedBox(height: 10),
-          Row(children: [
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (!proses && t.urgency != 'Urgent' && !gk.isOperator)
               GkButton('Urgent', kind: BtnKind.text, icon: Icons.bolt_rounded, onTap: () => urgentDialog(context, t)),
-            const Spacer(),
+            if (!proses && !gk.isOperator)
+              GkButton('Slot', kind: BtnKind.text, icon: Icons.view_timeline_outlined, onTap: () => pindahSlotSheet(context, j, jadwal)),
+            GkIconButton(icon: Icons.report_problem_outlined, label: 'Ada kendala', onTap: () => kendalaSheet(context, t)),
             if (proses) ...[
+              GkButton('Belum selesai', kind: BtnKind.outline, small: true, onTap: () => progresSheet(context, t)),
               GkButton('Telat?', kind: BtnKind.outline, small: true, onTap: () => alasanTelatSheet(context, t)),
-              const SizedBox(width: 10),
               GkButton('Selesai', small: true, icon: Icons.done_all_rounded, onTap: () => selesaiSheet(context, t)),
             ] else
               GkButton('Mulai', kind: BtnKind.outline, small: true, icon: Icons.play_arrow_rounded, onTap: () => mulaiTugas(context, t)),
@@ -1032,4 +1084,124 @@ class SisaSablonScreen extends StatelessWidget {
           );
         },
       );
+}
+
+
+// ───────────────────────── Slot, kendala, progres (Fase 2, owner 2026-10-28) ─────────────────────────
+
+String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// Jam dinding tugas pada satu hari, mis. "09:00–11:00, 13:00–14:30".
+String jamPadaHari(JadwalRencana r, LocalDate hari) =>
+    r.segmen.where((s) => s.tanggal == hari).map((s) => '${_hhmm(s.mulai)}–${_hhmm(s.selesai)}').join(', ');
+
+Pill? _pillUrgensi(String label) => switch (label) {
+      'Telat' => const Pill('Terancam telat', soft: Soft.red),
+      'Urgent' => const Pill('Urgent', soft: Soft.red, icon: Icons.bolt_rounded),
+      'Segera' => const Pill('Segera', soft: Soft.amber),
+      _ => null,
+    };
+
+/// Papan slot satu tugas: pilih hari, lalu jam kosong. Slot yang dipilih dikunci (tidak digeser jadwal otomatis).
+Future<void> pindahSlotSheet(BuildContext context, JadwalTask j, HasilJadwal h) {
+  final a = h.aturan;
+  final hariKerja = [for (var i = 0; i < 21; i++) LocalDate.now().plusDays(i)].where((d) => JadwalProduksi.kapasitas(d, a) > 0).take(7).toList();
+  var pilih = hariKerja.isEmpty ? LocalDate.now() : hariKerja.first;
+  return showGkSheet<void>(
+    context,
+    title: 'Pindah slot',
+    trailing: DocNumber(j.task.nomorTask),
+    builder: (context) => StatefulBuilder(builder: (context, set) {
+      final kap = JadwalProduksi.kapasitas(pilih, a);
+      final lain = [for (final x in h.tugas.where((x) => x.task.id != j.task.id)) for (final s in x.rencana.segmen.where((s) => s.tanggal == pilih)) (x, s)];
+      final sekarang = DateTime.now();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${j.task.namaBarang} · ${angka(j.task.qtyTarget)} · butuh ${_jam(j.jam)}', style: tB),
+        const SizedBox(height: 4),
+        const Text('Slot paling awal = paling urgent. Slot yang dipilih dikunci dan tidak digeser jadwal otomatis.', style: tSmall),
+        gap14,
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final d in hariKerja)
+            ChoiceTag('${hariPendek[d.weekday - 1]} ${d.day}', selected: d == pilih, onTap: () => set(() => pilih = d)),
+        ]),
+        gap14,
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (var o = 0; o < kap.floor(); o++)
+            () {
+              final mulai = JadwalProduksi.jamDinding(pilih, o.toDouble(), a);
+              final akhir = JadwalProduksi.jamDinding(pilih, o + 1.0, a, akhir: true);
+              final isi = lain.where((p) => p.$2.mulai.isBefore(akhir) && p.$2.selesai.isAfter(mulai)).map((p) => p.$1.task.namaBarang).toSet();
+              final lewat = mulai.isBefore(sekarang);
+              final kosong = isi.isEmpty && !lewat;
+              return ChoiceTag(
+                kosong ? _hhmm(mulai) : '${_hhmm(mulai)} · ${lewat ? 'lewat' : isi.join(', ')}',
+                selected: j.rencana.dikunci && j.rencana.mulaiPada == mulai,
+                enabled: kosong,
+                onTap: kosong
+                    ? () async {
+                        final ok = await gk.act(context, (r) async { await r.kunciSlotTugas(j.task.id, mulai); return true; }, done: '${j.task.nomorTask} mulai ${_hhmm(mulai)}');
+                        if (ok == true && context.mounted) Navigator.pop(context);
+                      }
+                    : null,
+              );
+            }(),
+        ]),
+        if (j.rencana.dikunci) ...[
+          gap14,
+          GkButton('Ikut antrean otomatis', kind: BtnKind.outline, icon: Icons.lock_open_rounded, wide: true, onTap: () async {
+            final ok = await gk.act(context, (r) async { await r.kunciSlotTugas(j.task.id, null); return true; }, done: 'Kembali ke antrean otomatis');
+            if (ok == true && context.mounted) Navigator.pop(context);
+          }),
+        ],
+      ]);
+    }),
+  );
+}
+
+/// Kendala: tugas keluar dari jadwal (slot dikosongkan) sampai dilanjutkan.
+Future<void> kendalaSheet(BuildContext context, ProductionTaskEntity t) {
+  final daftar = daftarAlasan(gk.db.store.companyProfile?.alasanTelat, ALASAN_TELAT_BAWAAN);
+  String? pilih;
+  final lain = TextEditingController();
+  return showGkSheet<void>(
+    context,
+    title: 'Ada kendala',
+    trailing: DocNumber(t.nomorTask),
+    builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Tugas keluar dari jadwal dan slotnya dipakai tugas lain. Tekan Lanjutkan setelah kendala beres.', style: tSmall),
+          gap14,
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final d in daftar) ChoiceTag(d, selected: pilih == d, onTap: () => set(() => pilih = d)),
+          ]),
+          if (pilih == 'Lainnya') ...[gap10, GkField(label: 'Kendala', controller: lain, white: true)],
+          const SizedBox(height: 16),
+          GkButton('Simpan', wide: true, onTap: pilih == null
+              ? null
+              : () async {
+                  final alasan = pilih == 'Lainnya' ? lain.text.trim() : pilih!;
+                  final ok = await gk.act(context, (r) async { await r.tandaiKendala(t.id, alasan); return true; }, done: '${t.nomorTask} ditandai terkendala');
+                  if (ok == true && context.mounted) Navigator.pop(context);
+                }),
+        ])),
+  );
+}
+
+/// Belum selesai hari ini: isi jumlah yang sudah jadi, sisanya dijadwalkan ulang di slot berikutnya.
+Future<void> progresSheet(BuildContext context, ProductionTaskEntity t) {
+  final qty = TextEditingController(text: t.qtyJadi > 0 ? '${t.qtyJadi}' : '');
+  return showGkSheet<void>(
+    context,
+    title: 'Belum selesai',
+    trailing: DocNumber(t.nomorTask),
+    builder: (context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Target ${angka(t.qtyTarget)} pcs. Isi yang sudah jadi; sisanya lanjut di slot kerja berikutnya dan tetap didahulukan.', style: tSmall),
+      gap10,
+      GkField(label: 'Sudah jadi (pcs)', controller: qty, keyboard: TextInputType.number, white: true, autofocus: true),
+      const SizedBox(height: 16),
+      GkButton('Simpan', wide: true, onTap: () async {
+        final ok = await gk.act(context, (r) async { await r.catatProgresTugas(t.id, int.tryParse(qty.text.replaceAll('.', '').trim()) ?? -1); return true; }, done: 'Progres disimpan');
+        if (ok == true && context.mounted) Navigator.pop(context);
+      }),
+    ]),
+  );
 }

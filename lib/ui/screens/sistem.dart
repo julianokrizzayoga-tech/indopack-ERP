@@ -6,6 +6,7 @@ import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/auth_manager.dart';
 import '../../core/entities.dart';
 import '../../core/indopack_repository.dart';
+import '../../core/jadwal_produksi.dart' show JadwalAturan;
 import '../../core/helpers.dart' show ALASAN_REJECT_BAWAAN, ALASAN_TELAT_BAWAAN, daftarAlasan;
 import '../../core/payment_methods.dart';
 import '../../core/pdf_service.dart' show InvoiceTemplate;
@@ -599,7 +600,22 @@ class AturanProduksiScreen extends StatefulWidget {
 
 class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
   late final CompanyProfileEntity _p = gk.db.store.companyProfile ?? const CompanyProfileEntity();
-  late double _jam = _p.jamKerjaPerHari, _baru = _p.jamScreenBaru, _ada = _p.jamScreenAda;
+  late final double _jam = _p.jamKerjaPerHari;
+  late double _baru = _p.jamScreenBaru, _ada = _p.jamScreenAda;
+  // "09:00-17:00;12:00-13:00": jam kerja + istirahat (owner 2026-10-28).
+  late final List<String> _jk = () {
+    final b = _p.jamKerjaHarian.split(';');
+    final k = b.first.split('-'), i = (b.length > 1 ? b[1] : '').split('-');
+    return [k.first, k.length > 1 ? k[1] : '17:00', i.first.isEmpty ? '12:00' : i.first, i.length > 1 ? i[1] : '13:00'];
+  }();
+  String get _jamKerjaHarian => '${_jk[0]}-${_jk[1]};${_jk[2]}-${_jk[3]}';
+
+  Future<void> _pilihJam(int idx) async {
+    final p = _jk[idx].split(':');
+    final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.tryParse(p[0]) ?? 9, minute: int.tryParse(p.length > 1 ? p[1] : '0') ?? 0));
+    if (t == null) return;
+    setState(() => _jk[idx] = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
+  }
   late int _cup = _p.pcsPerJamCup, _bowl = _p.pcsPerJamBowl;
   late List<String> _telat = daftarAlasan(_p.alasanTelat, ALASAN_TELAT_BAWAAN);
   late List<String> _reject = daftarAlasan(_p.alasanReject, ALASAN_REJECT_BAWAAN);
@@ -623,8 +639,13 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
         const SectionHeader('Jam kerja'),
         GkCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            GkCounter(label: 'Jam kerja per hari', value: _jam.round(), min: 1, max: 24, onChanged: (v) => setState(() => _jam = v.toDouble()), format: (v) => '$v jam'),
-            const Note('Lembur, buka, atau libur per tanggal diatur dari Produksi → Atur jam.'),
+            for (final (i, label) in const [(0, 'Mulai kerja'), (1, 'Selesai kerja'), (2, 'Istirahat mulai'), (3, 'Istirahat selesai')])
+              GkTile(title: label, trailing: Text(_jk[i], style: tB), onTap: () => _pilihJam(i)),
+            gap10,
+            Note(switch (JadwalAturan.bacaJamKerja(_jamKerjaHarian)) {
+              final jk? when jk.kapasitas > 0 => '${desimal(jk.kapasitas)} jam kerja per hari = ${jk.kapasitas.floor()} slot 1 jam. Lembur, buka, atau libur per tanggal diatur dari Produksi → Atur jam.',
+              _ => 'Jam kerja tidak valid: selesai harus setelah mulai, istirahat di dalam jam kerja.',
+            }),
           ]),
         ),
         const SectionHeader('Screening'),
@@ -672,6 +693,7 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
     final ok = await gk.act(context, (r) async {
       await r.simpanAturanProduksi(
         jamKerjaPerHari: _jam,
+        jamKerjaHarian: _jamKerjaHarian,
         jamScreenBaru: _baru,
         jamScreenAda: _ada,
         pcsPerJamCup: _cup,
