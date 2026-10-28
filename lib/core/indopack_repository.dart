@@ -1515,6 +1515,34 @@ class IndopackRepository {
         DateTime.fromMillisecondsSinceEpoch(b.tanggalMasuk).toIso8601String().substring(0, 10),
       ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · ');
 
+  /// Pesanan yang memakai batch [b] (lacak batch ke customer untuk klaim/recall): (invoice, qty).
+  /// Dibaca dari `asalBatch` baris invoice: "label × qty; ..." lalu " | Tutup KODE: ..." untuk tutup.
+  List<(InvoiceEntity, int)> pemakaianBatch(StockBatchEntity b) {
+    final awalan = '${labelBatch(b)} × ';
+    final out = <(InvoiceEntity, int)>[];
+    for (final it in db.store.invoiceItems.values) {
+      final asal = it.asalBatch ?? '';
+      if (asal.isEmpty) continue;
+      var qty = 0;
+      for (final (i, bagian) in asal.split(' | ').indexed) {
+        var kode = it.kodeBarang, isi = bagian;
+        if (i > 0) {
+          final m = RegExp(r'^Tutup (\S+): (.*)$').firstMatch(bagian);
+          if (m == null) continue;
+          kode = m.group(1)!;
+          isi = m.group(2)!;
+        }
+        if (kode != b.kodeBarang) continue;
+        for (final e in isi.split('; ')) {
+          if (e.startsWith(awalan)) qty += int.tryParse(e.substring(awalan.length)) ?? 0;
+        }
+      }
+      final inv = db.store.invoices[it.invoiceId];
+      if (qty > 0 && inv != null) out.add((inv, qty));
+    }
+    return out;
+  }
+
   /// Ambil stok FIFO: modal rata-rata per pcs + batch yang terpakai (lacak batch ala Odoo).
   Future<({double hpp, String asal})> ambilStokFifo(String kodeBarang, int qtyNeeded) async {
     if (qtyNeeded <= 0) return (hpp: 0.0, asal: '');
@@ -2427,7 +2455,7 @@ class IndopackRepository {
           curLid.copyWith(stockQty: newLidStock);
       final fifoTutup = await ambilStokFifo(lidProduct.kodeBarang, it.qtyTutup);
       final baris = db.store.invoiceItems[it.id]!;
-      db.store.invoiceItems[it.id] = baris.copyWith(asalBatch: '${baris.asalBatch} | Tutup: ${fifoTutup.asal}');
+      db.store.invoiceItems[it.id] = baris.copyWith(asalBatch: '${baris.asalBatch} | Tutup ${lidProduct.kodeBarang}: ${fifoTutup.asal}');
 
       db.stockMovements.add(StockMovementEntity(
         id: db.nextMovementId(),
@@ -3769,7 +3797,7 @@ class IndopackRepository {
       piutang: piutangPesanan + piutangManual,
       persediaan: db.stockBatches.fold<double>(
           0.0, (s, b) => s + b.qtyTersisa * b.hargaBeliPabrik),
-      utang: utang,
+      utang: utang + ppnTerutang(),
       // Saldo awal rekening = modal pembuka (Ekuitas Saldo Awal), bukan laba ditahan.
       modalDisetor: transaksi
               .where((t) => t.kategori == 'Setoran Modal' || t.kategori == KATEGORI_SALDO_AWAL)
@@ -3795,6 +3823,24 @@ class IndopackRepository {
       if (t.ppn > 0 && t.statusApproval == 'Disetujui' && normalTanggal(t.tanggal).startsWith(bulan)) masukan += t.ppn;
     }
     return (keluaran: keluaran, masukan: masukan);
+  }
+
+  /// PPN yang masih harus disetor (keluaran − masukan − setoran "Setor PPN"); negatif = lebih bayar.
+  double ppnTerutang() {
+    var n = 0.0;
+    for (final i in db.store.invoices.values) {
+      if (i.ppnPersen > 0 && i.statusApproval == 'Disetujui' && i.statusPesanan.toLowerCase() != 'batal' && i.tanggalKirim != null) {
+        n += i.ppnNominal;
+      }
+    }
+    for (final h in db.store.hutangPiutangs.values) {
+      n -= h.ppn;
+    }
+    for (final t in db.store.cashflowTransactions.values.where((t) => t.statusApproval == 'Disetujui')) {
+      n -= t.ppn;
+      if (t.kategori == 'Setor PPN') n -= t.nominal;
+    }
+    return n;
   }
 
   Future<List<SaranRestock>> saranRestock({bool denganSupplier = true}) async {

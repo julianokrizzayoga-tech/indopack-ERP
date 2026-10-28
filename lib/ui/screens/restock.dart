@@ -1022,6 +1022,7 @@ class BarangMasukScreen extends StatefulWidget {
 class _BarangMasukScreenState extends State<BarangMasukScreen> {
   final List<_BarisMasukForm> _baris = [];
   final _ref = TextEditingController();
+  final _ppnMasuk = TextEditingController();
   String _supplier = '';
   String _bayar = 'TEMPO';
   PaymentMethod? _rek = gk.rekening.utama;
@@ -1078,6 +1079,7 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
         referensi: _ref.text,
         foto: _foto,
         tanggal: _tanggal,
+        ppn: parseAngka(_ppnMasuk.text).toDouble(),
       );
       return true;
     }, done: 'Barang masuk dicatat');
@@ -1141,6 +1143,10 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
               },
               style: tSmall,
             ),
+            if (gk.db.store.companyProfile?.pkp ?? false) ...[
+              gap10,
+              GkField(label: 'PPN Masukan di faktur pajak supplier', controller: _ppnMasuk, prefix: 'Rp ', keyboard: TextInputType.number),
+            ],
             if (_bayar == 'TUNAI') ...[
               gap10,
               Wrap(spacing: 6, runSpacing: 6, children: [

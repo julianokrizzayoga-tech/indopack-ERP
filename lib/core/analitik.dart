@@ -127,11 +127,13 @@ SeriGrafik hitungGrafik(IndopackRepository r, JenisGrafik j, PeriodeGrafik p, {D
 
     case JenisGrafik.labaKotor:
       final tanggalInv = {for (final i in sah) i.id: tgl(i.tanggal)};
+      // Harga termasuk PPN: laba dihitung dari DPP.
+      final faktorDpp = {for (final i in sah) i.id: i.faktorDpp};
       final data = <(DateTime?, double)>[];
       final rincian = <String, double>{};
       for (final it in s.invoiceItems.values.where((it) => tanggalInv.containsKey(it.invoiceId))) {
         final modal = it.modalAktualPerPcs() > 0 ? it.modalAktualPerPcs() : (s.products[it.kodeBarang]?.hargaBeli ?? 0);
-        final laba = (it.hargaSatuan - modal) * it.qty;
+        final laba = (it.hargaSatuan * (faktorDpp[it.invoiceId] ?? 1.0) - modal) * it.qty;
         final t = tanggalInv[it.invoiceId];
         data.add((t, laba));
         if (di(t, awal, akhir)) rincian.update(it.namaBarang, (v) => v + laba, ifAbsent: () => laba);

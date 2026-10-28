@@ -117,6 +117,7 @@ Future<void> barangMasukManual(
   String referensi = '',
   String? foto,
   String? tanggal,
+  double ppn = 0,
 }) async {
   final isi = baris.where((b) => b.qty > 0).toList();
   if (isi.isEmpty) throw ArgumentError('Isi jumlah barang yang masuk.');
@@ -150,13 +151,15 @@ Future<void> barangMasukManual(
   final nilai = isi.fold(0.0, (a, b) => a + b.qty * b.harga);
   if (nilai <= 0) return;
   if (pembayaran == 'TEMPO') {
-    await r.recordSupplierDebtOnReceipt(nama, nilai, tgl, ref);
+    final h = await r.recordSupplierDebtOnReceipt(nama, nilai + ppn, tgl, ref);
+    if (ppn > 0) await r.saveHutangPiutang(h.copyWith(ppn: ppn));
   } else if (pembayaran == 'TUNAI') {
     await r.recordManualCashflow(CashflowTransactionEntity(
       id: 'CSH-BELI-MANUAL-$now',
       tanggal: tgl,
       timestamp: now,
-      nominal: nilai,
+      nominal: nilai + ppn,
+      ppn: ppn,
       kategori: 'Pembelian Stok / Kulakan',
       tipe: 'KELUAR',
       metodePembayaran: (rekening?.tunai ?? false) ? 'Kas Tunai' : 'Transfer Bank',

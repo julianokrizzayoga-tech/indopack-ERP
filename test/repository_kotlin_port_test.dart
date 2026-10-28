@@ -756,6 +756,10 @@ void main() {
     final asal = db.store.invoiceItems.values.firstWhere((i) => i.invoiceId == 'B1').asalBatch ?? '';
     expect(asal, contains('Sumber'));
     expect(asal, contains('× 1000'));
+    // Arah sebaliknya: batch → pesanan yang memakainya.
+    final pakai = repo.pemakaianBatch(b);
+    expect(pakai.single.$1.id, 'B1');
+    expect(pakai.single.$2, 1000);
   });
 
   test('ppnOffByDefaultAndSplitsOutputInputTaxWhenPkp', () async {
@@ -778,6 +782,7 @@ void main() {
     final r = repo.rekapPpn('2026-10');
     expect(r.keluaran, 110000);
     expect(r.masukan, 55000);
+    expect(repo.ppnTerutang(), 55000);
     // Harga termasuk PPN: margin dihitung dari DPP.
     expect(inv.copyWith(ppnTermasuk: true).faktorDpp, closeTo(100 / 111, 1e-9));
   });

@@ -573,7 +573,27 @@ class PdfService {
               ),
               pw.SizedBox(height: 10),
 
-              // Kotak Perhatian
+              // Template surat jalan Kotlin (SuratJalanPdfGenerator): catatan, tanda tangan 4 kolom,
+              // jam datang/keluar, lalu kotak Perhatian di bawah.
+              if ((suratJalan.catatan ?? '').trim().isNotEmpty) ...[
+                pw.Text('Catatan : ${suratJalan.catatan!.trim()}', style: const pw.TextStyle(fontSize: 8.2)),
+                pw.SizedBox(height: 10),
+              ],
+              pw.SizedBox(height: 6),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  _signatureBlock('Penerima', '( ........................... )'),
+                  _signatureBlock('TTD Pengangkut', '( ........................... )'),
+                  _signatureBlock('Kepala Gudang', '( ........................... )'),
+                  _signatureBlock('Hormat Kami', '( Indopack Lestari )'),
+                ],
+              ),
+              pw.SizedBox(height: 14),
+              pw.Text('Jam Datang : ........................', style: const pw.TextStyle(fontSize: 8)),
+              pw.SizedBox(height: 6),
+              pw.Text('Jam Keluar : ${suratJalan.jamKeluar ?? '........................'}', style: const pw.TextStyle(fontSize: 8)),
+              pw.SizedBox(height: 14),
               pw.Container(
                 padding: const pw.EdgeInsets.all(6),
                 decoration: pw.BoxDecoration(
@@ -582,26 +602,14 @@ class PdfService {
                   borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
                 ),
                 child: pw.Text(
-                  'PERHATIAN: Mohon cek jumlah dan kondisi fisik barang saat serah terima. '
-                  'Komplain kerusakan atau kekurangan hanya diterima saat kurir masih berada di lokasi serah terima.',
+                  'PERHATIAN : Barang yang sudah diterima tidak dapat ditukar / dikembalikan. '
+                  'Klaim hanya dilayani dalam waktu 3 (Tiga) hari setelah barang diterima',
                   style: pw.TextStyle(
                     fontSize: 7.5,
                     fontWeight: pw.FontWeight.bold,
                     color: PdfColor.fromHex('#B45309'),
                   ),
                 ),
-              ),
-              pw.SizedBox(height: 16),
-
-              // 4 Kolom Tanda Tangan: Yang Menyerahkan, Sopir/Kurir, Yang Menerima, Mengetahui
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  _signatureBlock('Dibuat Oleh', '( Kepala Gudang )'),
-                  _signatureBlock('Kurir / Pengantar', '( ........................... )'),
-                  _signatureBlock('Penerima Barang', '( ........................... )'),
-                  _signatureBlock('Mengetahui', '( Andriansyah )'),
-                ],
               ),
             ],
           );

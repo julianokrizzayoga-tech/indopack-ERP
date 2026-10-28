@@ -610,9 +610,50 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
   }
 
   List<Widget> _batch(ProductEntity p) {
-    final b = gk.repo.getBatchesForProduct(p.kodeBarang).where((x) => x.qtyTersisa > 0).toList()..sort((a, c) => a.tanggalMasuk.compareTo(c.tanggalMasuk));
-    final sisa = gk.repo.getBatchesForProduct(p.kodeBarang).fold(0, (s, x) => s + x.qtyTersisa);
+    final semua = gk.repo.getBatchesForProduct(p.kodeBarang);
+    final b = semua.where((x) => x.qtyTersisa > 0).toList();
+    final habis = semua.where((x) => x.qtyTersisa <= 0).toList().reversed.take(5).toList();
+    final sisa = semua.fold(0, (s, x) => s + x.qtyTersisa);
     final stok = p.stockQty < 0 ? 0 : p.stockQty;
+    // Kartu batch + pesanan yang memakainya (lacak ke customer untuk klaim/recall).
+    Widget kartu(StockBatchEntity x, String status, Soft soft) {
+      final pakai = gk.repo.pemakaianBatch(x);
+      return GkCard(
+        leaf: true,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('Batch ${tgl(DateTime.fromMillisecondsSinceEpoch(x.tanggalMasuk))}', style: tB)),
+            Pill(status, soft: soft),
+          ]),
+          if ((x.noPoPabrik ?? '').isNotEmpty) DocNumber(x.noPoPabrik!),
+          if ((x.supplierId ?? '').isNotEmpty) Text('Supplier ${gk.db.store.suppliers[x.supplierId]?.nama ?? x.supplierId}', style: tSmall),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: _Angka('Sisa', angka(x.qtyTersisa))),
+            Expanded(child: _Angka('Masuk', angka(x.qtyMasuk))),
+            Expanded(child: _Angka('Modal/pcs', rp(x.hargaBeliPabrik))),
+          ]),
+          if (pakai.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text('Dipakai di ${pakai.length} pesanan', style: tSmall),
+            for (final (inv, q) in pakai.take(8))
+              InkWell(
+                onTap: () => bukaRute(context, 'order:${inv.id}'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(children: [
+                    DocNumber(inv.nomorInvoice),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(namaCustomer(inv.customerId), style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    Text('${angka(q)} pcs', style: tSmall),
+                  ]),
+                ),
+              ),
+          ],
+        ]),
+      );
+    }
+
     return [
       const SectionHeader('Batch FIFO', trailing: OwnerTag()),
       if (sisa != stok) ...[
@@ -621,34 +662,30 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
           soft: Soft.amber,
           text: 'Sisa batch ${angka(sisa)} tidak sama dengan stok ${angka(stok)}. Biasanya batch lama dari HP lain atau stok sebelum FIFO. Selaraskan setelah semua HP memakai versi baru.',
         ),
-        GkButton('Selaraskan batch dengan stok', kind: BtnKind.outline, small: true, icon: Icons.sync_rounded, onTap: () async {
-          await gk.act(context, (r) async {
-            await r.selaraskanBatch(p.kodeBarang);
-            return true;
-          }, done: 'Batch diselaraskan');
-        }),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          GkButton('Selaraskan barang ini', kind: BtnKind.outline, small: true, icon: Icons.sync_rounded, onTap: () async {
+            await gk.act(context, (r) async {
+              await r.selaraskanBatch(p.kodeBarang);
+              return true;
+            }, done: 'Batch diselaraskan');
+          }),
+          GkButton('Selaraskan semua barang', kind: BtnKind.text, small: true, onTap: () async {
+            await gk.act(context, (r) async {
+              await r.selaraskanBatch();
+              return true;
+            }, done: 'Semua batch diselaraskan');
+          }),
+        ]),
         gap10,
       ],
       if (b.isEmpty) const GkCard(child: Text('Belum ada batch. Batch dibuat saat barang masuk (terima PO / stok awal).', style: tMuted)),
       for (var i = 0; i < b.length; i++) ...[
-        GkCard(
-          leaf: true,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text('Batch ${tgl(DateTime.fromMillisecondsSinceEpoch(b[i].tanggalMasuk))}', style: tB)),
-              Pill(i == 0 ? 'Dipakai dulu' : 'Antre', soft: i == 0 ? Soft.ok : Soft.gray),
-            ]),
-            if ((b[i].noPoPabrik ?? '').isNotEmpty) DocNumber(b[i].noPoPabrik!),
-            if ((b[i].supplierId ?? '').isNotEmpty) Text('Supplier ${gk.db.store.suppliers[b[i].supplierId]?.nama ?? b[i].supplierId}', style: tSmall),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: _Angka('Sisa', angka(b[i].qtyTersisa))),
-              Expanded(child: _Angka('Masuk', angka(b[i].qtyMasuk))),
-              Expanded(child: _Angka('Modal/pcs', rp(b[i].hargaBeliPabrik))),
-            ]),
-          ]),
-        ),
+        kartu(b[i], i == 0 ? 'Dipakai dulu' : 'Antre', i == 0 ? Soft.ok : Soft.gray),
         const SizedBox(height: 10),
+      ],
+      if (habis.isNotEmpty) ...[
+        const SectionHeader('Batch habis', trailing: Text('5 terakhir', style: tSmall)),
+        for (final x in habis) ...[kartu(x, 'Habis', Soft.gray), const SizedBox(height: 10)],
       ],
     ];
   }
