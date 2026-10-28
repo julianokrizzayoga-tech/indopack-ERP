@@ -46,6 +46,7 @@ void daftarRute() {
     'umur_piutang': () => const HutangPiutangScreen(piutang: true),
     'modal': () => const ModalDividenScreen(),
     'rekonsiliasi': () => const RekonsiliasiScreen(),
+    'kategori_beban': () => const KategoriBebanScreen(),
     'tagihan_lain': () => const TagihanLainScreen(),
     'laporan': () => const LaporanScreen(),
     'ekspor': () => const EksporScreen(),

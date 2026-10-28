@@ -147,7 +147,15 @@ void main() {
   testWidgets('hutang piutang', (t) async => render(t, 'hutang_piutang', const HutangPiutangScreen(), h: 1300));
   testWidgets('piutang', (t) async => render(t, 'piutang', const HutangPiutangScreen(piutang: true), h: 1300));
   testWidgets('modal', (t) async => render(t, 'modal', const ModalDividenScreen()));
-  testWidgets('rekonsiliasi', (t) async => render(t, 'rekonsiliasi', const RekonsiliasiScreen()));
+  testWidgets('rekonsiliasi', (t) async {
+    await t.runAsync(() => gk.repo.imporMutasiBank(const [
+          BarisMutasiBank(tanggal: '2026-10-21', nominal: 15000, masuk: false, keterangan: 'BIAYA ADM'),
+          BarisMutasiBank(tanggal: '2026-10-21', nominal: 412000, masuk: false, keterangan: 'TRSF E-BANKING DB PLN 55120031 GUDANG'),
+          BarisMutasiBank(tanggal: '2026-10-20', nominal: 3250000, masuk: true, keterangan: 'TRSF E-BANKING CR 2010 KUMINTANG'),
+        ], rekening: 'BCA Utama'));
+    await render(t, 'rekonsiliasi', const RekonsiliasiScreen(), h: 1300);
+  });
+  testWidgets('kategori beban', (t) async => render(t, 'kategori_beban', const KategoriBebanScreen(), h: 1500));
   testWidgets('tagihan lain', (t) async => render(t, 'tagihan_lain', const TagihanLainScreen(), h: 1300));
   testWidgets('laporan staf', (t) async => render(t, 'laporan_staf', const LaporanScreen()));
   testWidgets('laba rugi', (t) async => render(t, 'laba_rugi', const LabaRugiScreen(), h: 1500));

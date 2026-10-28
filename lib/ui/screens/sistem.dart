@@ -299,6 +299,7 @@ class PengaturanScreen extends StatelessWidget {
                 m(Icons.storefront_rounded, 'Profil usaha & invoice', 'Identitas, catatan bawaan, pilihan sablon', 'profil_usaha'),
                 m(Icons.account_balance_rounded, 'Rekening', '${rek.length} rekening${gk.rekening.utama == null ? '' : ' · ${gk.rekening.utama!.nama} utama'}', 'rekening'),
                 m(Icons.precision_manufacturing_rounded, 'Aturan produksi', 'Jam kerja, kecepatan, alasan telat/reject', 'aturan_produksi'),
+                m(Icons.sell_outlined, 'Kategori beban', 'Kelompok beban di Laba Rugi', 'kategori_beban'),
                 if (gk.isOwner) m(Icons.group_rounded, 'Staf & peran', 'Akun yang boleh masuk', 'staf', owner: true),
               ]),
             ],
