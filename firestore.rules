@@ -93,12 +93,18 @@ service cloud.firestore {
       allow write: if isStaff();
     }
 
+    // Data karyawan & gaji (payroll app Flutter): staf kantor saja, akun operator tidak boleh membaca gaji.
+    match /karyawan/{id} {
+      allow read, write: if isStaff()
+        && request.auth.token.email.lower() != 'indopacklestari56@gmail.com';
+    }
+
     // Semua koleksi lain (produk, kas, utang/piutang, peran user, sinyal reset, dll.).
     // Koleksi yang punya blok sendiri di atas dikecualikan: aturan Firestore digabung OR,
     // jadi tanpa pengecualian ini blok umum akan membuka semuanya lagi.
     match /{collection}/{document=**} {
       allow read, write: if isStaff()
-        && !(collection in ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers']);
+        && !(collection in ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan']);
     }
   }
 }
