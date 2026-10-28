@@ -77,6 +77,8 @@ void main() {
 
   test('updatingInvoiceKeepsItemsPaymentsAndSuratJalan', () async {
     await repo.createInvoiceAtomic(invoice('I1', dp: 100000), [item('I1', 1000)], buktiDpPath: 'bukti.jpg', catatKeCashflow: true);
+    await repo.updateProductionTaskStatus(repo.getActiveProductionTasks().single.id, 'Selesai');
+    await repo.kirimPesanan(invoiceId: 'I1', namaKurir: 'Dodi', fotoKurir: 'kurir.jpg');
     db.store.invoices['I1'] = db.store.invoices['I1']!.copyWith(catatan: 'edit dari device lain');
     expect(itemsOf('I1').length, 1);
     expect(paymentsOf('I1').length, 1);
@@ -622,6 +624,32 @@ void main() {
     }
   });
 
+  test('polosOrderSkipsProductionAndShipsFromStock', () async {
+    // Owner 2026-10-28: cup/tutup polos diambil dari stok, tidak masuk antrean sablon; SJ baru terbit saat dikirim.
+    await repo.createInvoiceAtomic(invoice('P1'), [item('P1', 1000).copyWith(printSablon: 'Polos')]);
+    expect(db.taskInvoiceRefs.where((r) => r.invoiceId == 'P1'), isEmpty);
+    expect(repo.siapDikirim(db.store.invoices['P1']!), isTrue);
+    expect(db.store.suratJalans.values.where((s) => s.invoiceId == 'P1'), isEmpty);
+    final sj = await repo.kirimPesanan(invoiceId: 'P1', namaKurir: 'Dodi', fotoKurir: 'kurir.jpg', tanggal: '2026-10-02');
+    expect(sj.invoiceId, 'P1');
+    expect(stock('CUP'), 4000);
+  });
+
+  test('mixedOrderWaitsForPrintedLines', () async {
+    await repo.createInvoiceAtomic(invoice('M1'), [
+      item('M1', 1000),
+      item('M1', 500, kode: 'LID-BENING').copyWith(itemType: 'TUTUP'),
+    ]);
+    final refs = db.taskInvoiceRefs.where((r) => r.invoiceId == 'M1').toList();
+    expect(refs.length, 1); // hanya baris sablon
+    expect(repo.siapDikirim(db.store.invoices['M1']!), isFalse);
+    await repo.updateProductionTaskStatus(refs.single.taskId, 'Selesai');
+    expect(repo.siapDikirim(db.store.invoices['M1']!), isTrue);
+    // Pelunasan menimpa teks status menjadi Lunas; kesiapan kirim tetap terbaca.
+    db.store.invoices['M1'] = db.store.invoices['M1']!.copyWith(statusPesanan: 'Lunas');
+    expect(repo.siapDikirim(db.store.invoices['M1']!), isTrue);
+  });
+
   test('excelServiceScreenExportsMatchKotlin', () async {
     // Kotlin: ExcelService.exportBarangKeluar, exportCashflowBukuKas, exportCustomerOrderHistory.
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
@@ -782,7 +810,7 @@ void main() {
     await repo.confirmDraftInvoice('D1', dpDiterima: false);
     expect(stock('CUP'), 5000); // stok baru keluar saat dikirim
     expect((await repo.stokDipesan())['CUP'], 1000);
-    expect(await repo.getSuratJalanByInvoice('D1'), isNotNull);
+    expect(await repo.getSuratJalanByInvoice('D1'), isNull); // SJ terbit saat dikirim, setelah produksi selesai
     expect(db.store.invoices['D1']!.statusApproval, 'Disetujui');
     await expectLater(repo.confirmDraftInvoice('D1', dpDiterima: false), throwsA(isA<StateError>()));
     expect(stock('CUP'), 5000);

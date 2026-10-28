@@ -2044,23 +2044,76 @@ class IndopackRepository {
 
     await _mulaiProduksiJikaSiap(invoice.id);
     _catatFeeMarketing(invoice.id);
+    // Surat jalan tidak terbit di sini: baru dibuat lewat [kirimPesanan] setelah produksi selesai.
+  }
 
-    final existingSj = db.store.suratJalans.values
-        .where((s) => s.invoiceId == invoice.id)
-        .firstOrNull;
-    if (existingSj == null) {
-      final sjNomor = await generateNextSuratJalanNumber();
-      final autoSj = SuratJalanEntity(
-        id: 'SJ-${invoice.id}',
-        nomorSuratJalan: sjNomor,
-        invoiceId: invoice.id,
-        tanggal: invoice.tanggal,
-        namaKurir: null,
-        catatan: 'Kurir Belum Diisi',
-        namaKepalaGudang: 'Kepala Gudang Indopack',
-      );
-      db.store.suratJalans[autoSj.id] = autoSj;
+  /// Baris yang masuk antrean sablon. Tutup dan cup polos diambil langsung dari stok.
+  static bool perluProduksi(InvoiceItemEntity it) =>
+      it.itemType.toUpperCase() != 'TUTUP' && (it.printSablon ?? '').trim() != 'Polos';
+
+  /// Pesanan boleh dikirim (Odoo: delivery order "Ready"): disetujui, belum dikirim, dan semua
+  /// tugas sablonnya selesai, atau tidak punya baris sablon (polos/tutup) dan sudah boleh jalan (DP / tanpa DP).
+  /// Dihitung, bukan dari teks status, karena pembayaran menimpa status menjadi DP/Lunas.
+  bool siapDikirim(InvoiceEntity inv) {
+    if (inv.statusApproval != 'Disetujui' || inv.tanggalKirim != null) return false;
+    final st = inv.statusPesanan.toLowerCase();
+    if (st == 'batal' || st == 'dibatalkan' || st == 'draft') return false;
+    if (inv.statusPesanan == 'Siap Kirim') return true;
+    final tugas = db.taskInvoiceRefs
+        .where((r) => r.invoiceId == inv.id)
+        .map((r) => db.store.productionTasks[r.taskId])
+        .whereType<ProductionTaskEntity>()
+        .toList();
+    if (tugas.isNotEmpty) return tugas.every((t) => t.status.toLowerCase() == 'selesai');
+    final items = db.store.invoiceItems.values.where((i) => i.invoiceId == inv.id).toList();
+    if (items.isEmpty || items.any(perluProduksi)) return false;
+    final sudahBayar = db.store.payments.values.any((p) => p.invoiceId == inv.id && p.jumlah > 0);
+    return sudahBayar || db.store.customers[inv.customerId]?.bolehTanpaDp == true;
+  }
+
+  /// Serahkan pesanan ke kurir (Odoo: validasi delivery order). Surat jalan terbit di sini,
+  /// foto kurir + barang wajib, stok keluar dan reservasi dilepas.
+  Future<SuratJalanEntity> kirimPesanan({
+    required String invoiceId,
+    required String namaKurir,
+    required String fotoKurir,
+    String? tanggal,
+  }) async {
+    final inv = db.store.invoices[invoiceId];
+    if (inv == null) throw ArgumentError('Pesanan $invoiceId tidak ditemukan.');
+    if (inv.tanggalKirim != null) throw StateError('Pesanan ${inv.nomorInvoice} sudah dikirim.');
+    if (!siapDikirim(inv)) {
+      throw StateError('Pesanan ${inv.nomorInvoice} belum selesai produksi. Surat jalan dibuat setelah produksi selesai.');
     }
+    final kurir = namaKurir.trim();
+    if (kurir.isEmpty) throw ArgumentError('Nama kurir wajib diisi.');
+    if (fotoKurir.trim().isEmpty) throw ArgumentError('Foto kurir dan barang wajib diambil.');
+    final now = DateTime.now();
+    final jam = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    var sj = db.store.suratJalans.values.where((x) => x.invoiceId == invoiceId).firstOrNull;
+    sj ??= SuratJalanEntity(
+      id: 'SJ-$invoiceId',
+      nomorSuratJalan: await generateNextSuratJalanNumber(),
+      invoiceId: invoiceId,
+      tanggal: tanggal ?? Formatters.getCurrentDateStr(),
+      createdAt: now.millisecondsSinceEpoch,
+    );
+    sj = sj.copyWith(
+      namaKurir: kurir,
+      jamKeluar: jam,
+      fotoKurir: fotoKurir,
+      catatan: 'Siap Muat',
+      status: 'DALAM_PENGIRIMAN',
+    );
+    db.store.suratJalans[sj.id] = sj;
+    await keluarkanStokTerkirim(tanggal);
+    logActivity(
+      tipe: 'DELIVERY',
+      judul: 'Pesanan dikirim',
+      deskripsi: '${inv.nomorInvoice} · SJ ${sj.nomorSuratJalan} · $kurir · jam $jam',
+      refId: sj.id,
+    );
+    return db.store.suratJalans[sj.id]!;
   }
 
   Future<void> _mulaiProduksiJikaSiap(String invoiceId) async {
@@ -2083,6 +2136,13 @@ class IndopackRepository {
     final items = db.store.invoiceItems.values
         .where((i) => i.invoiceId == invoiceId)
         .toList();
+    if (items.isNotEmpty && !items.any(perluProduksi)) {
+      // Semua polos/tutup: tidak ada tugas sablon, langsung siap dikirim dari stok.
+      if (invoice.tanggalKirim == null) {
+        db.store.invoices[invoiceId] = invoice.copyWith(statusPesanan: 'Siap Kirim');
+      }
+      return;
+    }
     final dipesanLain = await stokDipesan(kecuali: invoiceId);
     final logoBaru = await logoBaruBawaan(invoice.customerId);
     final sudahKeluar = invoice.tanggalKirim != null;
@@ -2105,7 +2165,7 @@ class IndopackRepository {
       final int defisitQty = math.max<int>(0, it.qty - math.max<int>(0, available));
       final isDefisit = defisitQty > 0;
       availableStock[it.kodeBarang] = available - it.qty;
-      if (it.itemType.toUpperCase() == 'TUTUP') continue;
+      if (!perluProduksi(it)) continue;
 
       final taskId =
           'TASK-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}-${it.no}';
@@ -5422,11 +5482,15 @@ class IndopackRepository {
       throw ArgumentError(
           'Surat Jalan dengan ID $suratJalanId tidak ditemukan!');
     }
+    if ((buktiFotoPath ?? '').trim().isEmpty) {
+      throw ArgumentError('Foto surat jalan bertanda tangan atau screenshot chat WA wajib dilampirkan.');
+    }
     final todayMillis = DateTime.now().millisecondsSinceEpoch;
     final todayStr = Formatters.getCurrentDateStr();
 
     db.store.suratJalans[suratJalanId] = sj.copyWith(
       catatan: 'DITERIMA',
+      status: 'DITERIMA',
       buktiFotoPath: buktiFotoPath,
       diterimaTanggal: todayMillis,
       namaPenerima: namaPenerima,

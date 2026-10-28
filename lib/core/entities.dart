@@ -921,6 +921,8 @@ class SuratJalanEntity {
   final String status; // DRAFT, DALAM_PENGIRIMAN, DITERIMA, TERKIRIM
   final String? buktiFotoPath;
   final int? diterimaTanggal;
+  /// Foto kurir + barang saat diserahkan (wajib sejak 2026-10-28).
+  final String? fotoKurir;
   final int createdAt;
 
   const SuratJalanEntity({
@@ -937,6 +939,7 @@ class SuratJalanEntity {
     this.status = 'TERKIRIM',
     this.buktiFotoPath,
     this.diterimaTanggal,
+    this.fotoKurir,
     int? createdAt,
   }) : createdAt = createdAt ?? 0;
 
@@ -954,6 +957,7 @@ class SuratJalanEntity {
     String? status,
     Object? buktiFotoPath = _sentinel,
     Object? diterimaTanggal = _sentinel,
+    Object? fotoKurir = _sentinel,
     int? createdAt,
   }) =>
       SuratJalanEntity(
@@ -970,6 +974,7 @@ class SuratJalanEntity {
         status: status ?? this.status,
         buktiFotoPath: identical(buktiFotoPath, _sentinel) ? this.buktiFotoPath : buktiFotoPath as String?,
         diterimaTanggal: identical(diterimaTanggal, _sentinel) ? this.diterimaTanggal : diterimaTanggal as int?,
+        fotoKurir: identical(fotoKurir, _sentinel) ? this.fotoKurir : fotoKurir as String?,
         createdAt: createdAt ?? this.createdAt,
       );
 
@@ -984,6 +989,11 @@ class SuratJalanEntity {
         'catatan': catatan,
         'namaPenerima': namaPenerima,
         'namaKepalaGudang': namaKepalaGudang,
+        // Bukti kirim/terima ikut disinkron supaya terlihat di semua HP.
+        'status': status,
+        'buktiFotoPath': buktiFotoPath,
+        'diterimaTanggal': diterimaTanggal,
+        'fotoKurir': fotoKurir,
         'createdAt': createdAt,
       };
 
@@ -998,6 +1008,10 @@ class SuratJalanEntity {
         catatan: data['catatan'] as String? ?? 'CLOSED',
         namaPenerima: data['namaPenerima'] as String?,
         namaKepalaGudang: data['namaKepalaGudang'] as String? ?? 'Kepala Gudang Indopack',
+        status: data['status'] as String? ?? 'TERKIRIM',
+        buktiFotoPath: data['buktiFotoPath'] as String?,
+        diterimaTanggal: (data['diterimaTanggal'] as num?)?.toInt(),
+        fotoKurir: data['fotoKurir'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
       );
 }

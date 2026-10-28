@@ -12,6 +12,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'order_sheets.dart' show suratJalanSheet;
 
 /// Status surat jalan disimpan di `catatan` (sama dengan Kotlin): Kurir Belum Diisi → Siap Muat → DITERIMA.
 bool sjDiterima(SuratJalanEntity s) => s.catatan == 'DITERIMA' || s.diterimaTanggal != null;
@@ -23,12 +24,8 @@ class SuratJalanListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
         final semua = gk.db.store.suratJalans.values.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        final adaSj = {for (final s in semua) s.invoiceId};
-        final siap = [
-          ...gk.db.store.invoices.values.where((i) => i.statusPesanan == 'Siap Kirim' && !adaSj.contains(i.id)).map((i) => (i, null as SuratJalanEntity?)),
-          for (final s in semua.where((s) => !sjDiterima(s) && !sjJalan(s)))
-            if (gk.db.store.invoices[s.invoiceId] case final i?) (i, s),
-        ];
+        // Hanya pesanan yang produksinya selesai (atau polos/tutup) yang bisa dikirim.
+        final siap = gk.db.store.invoices.values.where(gk.repo.siapDikirim).toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
         final jalan = semua.where(sjJalan).toList();
         final minggu = DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch;
         final selesai = semua.where((s) => sjDiterima(s) && (s.diterimaTanggal ?? s.createdAt) >= minggu).toList();
@@ -39,17 +36,23 @@ class SuratJalanListScreen extends StatelessWidget {
           children: [
             SectionHeader('Siap kirim', trailing: Text('${siap.length}', style: tSmall)),
             if (siap.isEmpty) const GkCard(child: Text('Tidak ada pesanan yang menunggu dikirim.', style: tMuted)),
-            for (final (inv, sj) in siap) ...[
+            for (final inv in siap) ...[
               GkCard(
                 leaf: true,
                 onTap: () => bukaRute(context, 'order:${inv.id}'),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [Expanded(child: DocNumber(inv.nomorInvoice)), const Pill('Produksi selesai', soft: Soft.ok)]),
+                  Row(children: [
+                    Expanded(child: DocNumber(inv.nomorInvoice)),
+                    Pill(gk.db.store.invoiceItems.values.any((it) => it.invoiceId == inv.id && IndopackRepository.perluProduksi(it)) ? 'Produksi selesai' : 'Ambil dari stok', soft: Soft.ok),
+                  ]),
                   const SizedBox(height: 4),
                   Text(namaCustomer(inv.customerId), style: tB),
                   Text(ringkasBarang(inv.id, angka), style: tSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
                   gap10,
-                  GkButton(sj == null ? 'Buka pesanan' : 'Isi kurir · ${sj.nomorSuratJalan}', kind: BtnKind.tonal, small: true, icon: Icons.two_wheeler_rounded, onTap: () => bukaRute(context, 'order:${inv.id}')),
+                  GkButton('Kirim', kind: BtnKind.tonal, small: true, icon: Icons.two_wheeler_rounded, onTap: () async {
+                    final d = await gk.repo.getInvoiceWithDetails(inv.id);
+                    if (d != null && context.mounted) await suratJalanSheet(context, d);
+                  }),
                 ]),
               ),
               gap10,
@@ -133,9 +136,11 @@ Future<void> terimaSheet(BuildContext context, SuratJalanEntity sj) {
     builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           GkField(label: 'Nama penerima', controller: penerima, white: true, autofocus: true),
           gap10,
+          const Text('Bukti diterima (wajib): foto surat jalan bertanda tangan atau screenshot chat WA.', style: tSmall),
+          const SizedBox(height: 6),
           if (foto == null)
-            GkButton('Foto surat jalan bertanda tangan', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, wide: true, onTap: () async {
-              final f = await ambilFotoBukti(context, judul: 'Foto surat jalan');
+            GkButton('Foto SJ / screenshot WA', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, wide: true, onTap: () async {
+              final f = await ambilFotoBukti(context, judul: 'Bukti diterima', folder: 'surat_jalan');
               if (f != null) set(() => foto = f);
             })
           else
@@ -158,6 +163,7 @@ Future<void> terimaSheet(BuildContext context, SuratJalanEntity sj) {
           const SizedBox(height: 16),
           GkButton('Simpan', wide: true, onTap: () async {
             if (penerima.text.trim().isEmpty) return toast(context, 'Isi nama penerima.');
+            if (foto == null) return toast(context, 'Lampirkan foto surat jalan bertanda tangan atau screenshot chat WA.');
             final ok = await gk.act(context, (r) async {
               await r.confirmDeliveryReceipt(suratJalanId: sj.id, namaPenerima: penerima.text.trim(), buktiFotoPath: foto, isCodPaid: lunasCod);
               return true;

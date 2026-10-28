@@ -233,12 +233,14 @@ class _BuktiBox extends StatelessWidget {
   }
 }
 
-// ───────────────────────── Surat jalan (isi kurir) ─────────────────────────
+// ───────────────────────── Kirim pesanan (surat jalan terbit) ─────────────────────────
 
+/// Serahkan ke kurir: nama kurir + foto kurir & barang (wajib). Surat jalan terbit saat disimpan.
 Future<void> suratJalanSheet(BuildContext context, InvoiceWithDetails d) {
-  final sj = d.suratJalan!;
+  final sj = d.suratJalan;
   var diambil = false;
-  final kurir = TextEditingController(text: sj.namaKurir ?? '');
+  String? foto;
+  final kurir = TextEditingController(text: sj?.namaKurir ?? '');
   final kurirLama = gk.db.store.suratJalans.values
       .map((s) => s.namaKurir?.trim() ?? '')
       .where((k) => k.isNotEmpty && k != 'Diambil sendiri')
@@ -247,8 +249,8 @@ Future<void> suratJalanSheet(BuildContext context, InvoiceWithDetails d) {
       .toList();
   return showGkSheet<void>(
     context,
-    title: 'Surat jalan',
-    trailing: DocNumber(sj.nomorSuratJalan),
+    title: 'Kirim pesanan',
+    trailing: sj == null ? DocNumber(d.invoice.nomorInvoice) : DocNumber(sj.nomorSuratJalan),
     builder: (context) => StatefulBuilder(builder: (context, set) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _label('Cara kirim'),
@@ -274,24 +276,39 @@ Future<void> suratJalanSheet(BuildContext context, InvoiceWithDetails d) {
           ]),
         ),
         const SizedBox(height: 12),
+        _label(diambil ? 'Foto pengambil + barang (wajib)' : 'Foto kurir + barang (wajib)'),
+        if (foto == null)
+          GkButton('Ambil foto', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, wide: true, onTap: () async {
+            final f = await ambilFotoBukti(context, judul: 'Foto kurir & barang', folder: 'surat_jalan');
+            if (f != null) set(() => foto = f);
+          })
+        else
+          Row(children: [
+            Expanded(child: GkButton('Lihat foto', kind: BtnKind.tonal, icon: Icons.zoom_in_rounded, onTap: () => lihatFotoBukti(context, foto!, judul: 'Foto kurir & barang'))),
+            const SizedBox(width: 8),
+            GkButton('Ganti', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, onTap: () async {
+              final f = await ambilFotoBukti(context, judul: 'Foto kurir & barang', folder: 'surat_jalan');
+              if (f != null) set(() => foto = f);
+            }),
+          ]),
+        const SizedBox(height: 12),
         GkBanner(
           icon: Icons.inventory_2_outlined,
-          text: 'Stok keluar ${angka(d.items.fold(0, (a, it) => a + it.qty))} pcs saat disimpan. Reservasi dilepas.',
+          text: 'Surat jalan terbit dan stok keluar ${angka(d.items.fold(0, (a, it) => a + it.qty))} pcs saat disimpan. Reservasi dilepas.',
         ),
         const SizedBox(height: 18),
         GkButton(
-          'Simpan',
-          icon: Icons.check_rounded,
+          'Kirim',
+          icon: Icons.local_shipping_rounded,
           wide: true,
-          onTap: !diambil && kurir.text.trim().isEmpty
+          onTap: (!diambil && kurir.text.trim().isEmpty) || foto == null
               ? null
               : () async {
                   final nama = diambil ? 'Diambil sendiri' : kurir.text.trim();
                   final ok = await gk.act(context, (r) async {
-                    await r.updateSuratJalanKurir(sj.id, nama);
-                    await r.keluarkanStokTerkirim();
+                    await r.kirimPesanan(invoiceId: d.invoice.id, namaKurir: nama, fotoKurir: foto!);
                     return true;
-                  }, done: 'Barang dikirim · stok keluar');
+                  }, done: 'Dikirim · surat jalan terbit · stok keluar');
                   if (ok == true && context.mounted) Navigator.pop(context);
                 },
         ),

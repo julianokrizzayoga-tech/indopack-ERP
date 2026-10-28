@@ -323,17 +323,33 @@ void main() {
       expect((await repository.stokDipesan())['CUP-REG'], 2000);
       expect((await repository.stokDipesan())['LID-HITAM'], 2000);
 
-      await repository.updateSuratJalanKurir(savedInv.suratJalan!.id, 'Pak Hendra');
-      expect(await repository.keluarkanStokTerkirim('2026-04-12'), 1);
-
-      expect(repository.getProductByKode('CUP-REG')!.stockQty, 3000);
-      expect(repository.getProductByKode('LID-HITAM')!.stockQty, 3000);
-      expect((await repository.stokDipesan())['CUP-REG'], isNull);
+      // Surat jalan belum ada sebelum produksi selesai, dan kirim ditolak.
+      expect(savedInv.suratJalan, isNull);
+      await expectLater(
+          () => repository.kirimPesanan(invoiceId: 'INV-TEST-1', namaKurir: 'Pak Hendra', fotoKurir: 'kurir.jpg', tanggal: '2026-04-12'),
+          throwsStateError);
 
       final tasks = repository.getActiveProductionTasks();
       expect(tasks.length, 1);
       expect(tasks[0].isAutoMTO, isFalse);
       expect(tasks[0].qtyTarget, 2000);
+
+      await repository.updateProductionTaskStatus(tasks[0].id, 'Selesai');
+      await expectLater(
+          () => repository.kirimPesanan(invoiceId: 'INV-TEST-1', namaKurir: 'Pak Hendra', fotoKurir: '', tanggal: '2026-04-12'),
+          throwsArgumentError);
+      final sj = await repository.kirimPesanan(invoiceId: 'INV-TEST-1', namaKurir: 'Pak Hendra', fotoKurir: 'kurir.jpg', tanggal: '2026-04-12');
+      expect(sj.fotoKurir, 'kurir.jpg');
+      expect(sj.status, 'DALAM_PENGIRIMAN');
+      expect(db.store.invoices['INV-TEST-1']!.tanggalKirim, '2026-04-12');
+
+      expect(repository.getProductByKode('CUP-REG')!.stockQty, 3000);
+      expect(repository.getProductByKode('LID-HITAM')!.stockQty, 3000);
+      expect((await repository.stokDipesan())['CUP-REG'], isNull);
+
+      await expectLater(() => repository.confirmDeliveryReceipt(suratJalanId: sj.id, namaPenerima: 'Budi'), throwsArgumentError);
+      await repository.confirmDeliveryReceipt(suratJalanId: sj.id, namaPenerima: 'Budi', buktiFotoPath: 'ttd.jpg');
+      expect(db.store.suratJalans[sj.id]!.status, 'DITERIMA');
     });
 
     test('createInvoiceAtomic triggers Make-to-Order deficit task when stock is insufficient', () async {
@@ -393,9 +409,7 @@ void main() {
       await repository.updateProductionTaskStatus(tasks[0].id, 'Selesai');
       expect(repository.getProductByKode('CUP-MTO')!.stockQty, 2000);
 
-      final sj = (await repository.getSuratJalanByInvoice('INV-MTO-1'))!;
-      await repository.updateSuratJalanKurir(sj.id, 'Diambil sendiri');
-      await repository.keluarkanStokTerkirim('2026-04-12');
+      await repository.kirimPesanan(invoiceId: 'INV-MTO-1', namaKurir: 'Diambil sendiri', fotoKurir: 'ambil.jpg', tanggal: '2026-04-12');
       expect(repository.getProductByKode('CUP-MTO')!.stockQty, 0);
     });
 
@@ -518,9 +532,8 @@ void main() {
         buktiDpPath: '/storage/dp.jpg',
         catatKeCashflow: true,
       );
-      final sj = (await repository.getSuratJalanByInvoice('INV-CNL-1'))!;
-      await repository.updateSuratJalanKurir(sj.id, 'Kurir');
-      await repository.keluarkanStokTerkirim('2026-04-11');
+      await repository.updateProductionTaskStatus(repository.getActiveProductionTasks().single.id, 'Selesai');
+      await repository.kirimPesanan(invoiceId: 'INV-CNL-1', namaKurir: 'Kurir', fotoKurir: 'kurir.jpg', tanggal: '2026-04-11');
       expect(repository.getProductByKode('CUP-CNL')!.stockQty, 4000);
 
       await expectLater(() => repository.cancelInvoice('INV-CNL-1'), throwsStateError);
@@ -776,9 +789,7 @@ void main() {
       final task = repository.getActiveProductionTasks().single;
       await repository.updateProductionTaskStatus(task.id, 'Selesai');
 
-      final sj = (await repository.getSuratJalanByInvoice('INV-JRN'))!;
-      await repository.updateSuratJalanKurir(sj.id, 'Kurir');
-      await repository.keluarkanStokTerkirim('2026-04-11');
+      await repository.kirimPesanan(invoiceId: 'INV-JRN', namaKurir: 'Kurir', fotoKurir: 'kurir.jpg', tanggal: '2026-04-11');
 
       await repository.recordInvoicePaymentWithProof(
         invoiceId: 'INV-JRN',

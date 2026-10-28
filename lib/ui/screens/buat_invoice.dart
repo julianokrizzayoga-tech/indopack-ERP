@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/entities.dart';
 import '../../core/helpers.dart' show Formatters, cekAreaCetak;
 import '../../core/indopack_repository.dart';
+import '../../core/pengaturan_lokal.dart' show OpsiSablon;
 import '../../core/payment_methods.dart';
 import '../app.dart';
 import '../bukti.dart';
@@ -220,7 +221,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   }
 
   Future<void> _cekJadwal() async {
-    final barang = [for (final b in _baris) if (b.qty > 0) (b.p.namaBarang, b.qty)];
+    final barang = [for (final b in _baris) if (b.qty > 0 && b.cetak != 'Polos') (b.p.namaBarang, b.qty)];
     if (barang.isEmpty) {
       setState(() => _jadwal = null);
       return;
@@ -430,7 +431,9 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
     for (final w in b.warna) {
       if (!warnaOpsi.contains(w)) warnaOpsi.add(w);
     }
-    final cetakOpsi = gk.setelan.opsiCetak.where((o) => o.aktif && o.nama != 'Polos').map((o) => o.nama).toList();
+    // Polos: cup tanpa sablon, diambil langsung dari stok (tidak masuk antrean produksi).
+    final cetakOpsi = gk.setelan.opsiCetak.where((o) => o.aktif).map((o) => o.nama).toList();
+    if (!cetakOpsi.contains('Polos')) cetakOpsi.insert(0, 'Polos');
     final area = cekAreaCetak(b.ukuranLogo, b.p.areaCetak);
     final tutupOpsi = gk.db.store.products.values.where((p) => !p.isArchived && _isTutup(p)).toList();
     final mBaris = b.adaModal ? Formatters.marginPersen(b.subtotal, b.modal) : null;
@@ -534,14 +537,23 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final o in cetakOpsi)
-            ChoiceTag(o, selected: b.cetak == o, onTap: () => setState(() {
-                  b.cetak = o;
-                  if (b.warna.length > b.maksWarna) b.warna = b.warna.take(b.maksWarna).toList();
-                })),
+            ChoiceTag(o, selected: b.cetak == o, onTap: () {
+              setState(() {
+                b.cetak = o;
+                if (b.warna.length > b.maksWarna) b.warna = b.warna.take(b.maksWarna).toList();
+              });
+              _cekJadwal();
+            }),
         ]),
+        if (b.cetak == 'Polos') ...[
+          const SizedBox(height: 10),
+          const Note('Polos: tidak disablon, tidak masuk antrean produksi. Langsung siap kirim dari stok setelah pesanan disetujui.'),
+        ],
+        if (b.cetak != 'Polos') ...[
         const SizedBox(height: 12),
         Row(children: [
           Expanded(child: Text('Warna sablon (maks ${b.maksWarna})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+          GkButton('Hapus', kind: BtnKind.text, icon: Icons.delete_outline_rounded, onTap: () => _hapusWarna(b)),
           GkButton('Warna baru', kind: BtnKind.text, icon: Icons.add_rounded, onTap: () => _warnaBaru(b)),
         ]),
         Wrap(spacing: 6, runSpacing: 6, children: [
@@ -585,6 +597,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
             ),
           ),
         ),
+        ],
       ]),
     );
   }
@@ -751,6 +764,33 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
       ]),
     );
     if (ok == true) setState(() => _dpManual = parseAngka(t.text).clamp(0, _total.round()));
+  }
+
+  /// Hapus warna dari daftar warna sablon (pasangan "Warna baru"). Warna dinonaktifkan, pesanan lama tetap menyimpan namanya.
+  Future<void> _hapusWarna(_Baris b) async {
+    final hapus = await showGkSheet<String>(
+      context,
+      title: 'Hapus warna dari daftar',
+      builder: (context) => GkList(children: [
+        for (final o in gk.setelan.opsiWarna.where((o) => o.aktif))
+          GkTile(
+            title: o.nama,
+            trailing: const Icon(Icons.delete_outline_rounded, color: GK.red),
+            onTap: () => Navigator.pop(context, o.nama),
+          ),
+      ]),
+    );
+    if (hapus == null) return;
+    await gk.setelan.simpanWarna([
+      for (final o in gk.setelan.opsiWarna) o.nama == hapus ? OpsiSablon(o.nama, aktif: false, hex: o.hex) : o,
+    ]);
+    if (!mounted) return;
+    setState(() {
+      for (final x in _baris) {
+        x.warna.remove(hapus);
+      }
+    });
+    toast(context, 'Warna $hapus dihapus dari daftar.');
   }
 
   Future<void> _warnaBaru(_Baris b) async {

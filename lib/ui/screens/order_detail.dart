@@ -385,7 +385,7 @@ class _Pengiriman extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
                 sj == null
-                    ? 'Belum ada surat jalan'
+                    ? (gk.repo.siapDikirim(inv) ? 'Siap dikirim' : 'Belum ada surat jalan')
                     : (terkirim ? 'Dikirim ${tglDari(normalTanggal(inv.tanggalKirim!))}' : 'Surat jalan ${sj.nomorSuratJalan}'),
                 style: tB,
               ),
@@ -397,12 +397,14 @@ class _Pengiriman extends StatelessWidget {
           ),
         ]),
         KV('Ongkir pesanan ini', rp(x.ongkir)),
+        if (!terkirim && !gk.repo.siapDikirim(inv))
+          const Padding(padding: EdgeInsets.only(bottom: 8), child: Note('Surat jalan dibuat setelah produksi selesai.')),
         Row(children: [
-          if (sj != null && !terkirim)
+          if (!terkirim && gk.repo.siapDikirim(inv))
             Expanded(
-              child: GkButton('Isi kurir', kind: BtnKind.outline, small: true, icon: Icons.two_wheeler_rounded, onTap: () => suratJalanSheet(context, x.d)),
+              child: GkButton('Kirim', kind: BtnKind.outline, small: true, icon: Icons.two_wheeler_rounded, onTap: () => suratJalanSheet(context, x.d)),
             ),
-          if (sj != null && !terkirim) const SizedBox(width: 10),
+          if (!terkirim && gk.repo.siapDikirim(inv)) const SizedBox(width: 10),
           if (terkirim && sj != null && !sjDiterima(sj)) ...[
             Expanded(
               child: GkButton('Diterima', kind: BtnKind.tonal, small: true, icon: Icons.check_rounded, onTap: () => terimaSheet(context, sj)),

@@ -380,6 +380,7 @@ extension SuratJalanEntityJson on SuratJalanEntity {
         'status': status,
         'buktiFotoPath': buktiFotoPath,
         'diterimaTanggal': diterimaTanggal,
+        'fotoKurir': fotoKurir,
         'createdAt': createdAt,
       };
 }
@@ -398,6 +399,7 @@ SuratJalanEntity suratJalanEntityFromJson(Map<String, dynamic> m) => SuratJalanE
       status: m['status'] as String,
       buktiFotoPath: m['buktiFotoPath'] as String?,
       diterimaTanggal: (m['diterimaTanggal'] as num?)?.toInt(),
+      fotoKurir: m['fotoKurir'] as String?,
       createdAt: (m['createdAt'] as num).toInt(),
     );
 
