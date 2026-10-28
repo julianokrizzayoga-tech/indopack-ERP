@@ -891,6 +891,15 @@ class KunciPeriodeScreen extends StatelessWidget {
           return t.compareTo(p.dariIso) >= 0 && t.compareTo(p.sampaiIso) <= 0 && i.statusApproval == 'Menunggu Persetujuan';
         }).length;
         final faktur = gk.db.store.hutangPiutangs.values.where((h) => h.statusFaktur == 'MENUNGGU').length;
+        // Tutup buku ala Odoo: mutasi bank sudah tercatat semua & opname stok bulan itu sudah dilakukan.
+        bool diPeriode(String tgl) {
+          final t = normalTanggal(tgl);
+          return t.compareTo(p.dariIso) >= 0 && t.compareTo(p.sampaiIso) <= 0;
+        }
+        final mutasiBelum = gk.db.bankMutations.where((m) => !m.isMatched && diPeriode(m.tanggal)).length;
+        final bulan = p.sampaiIso.substring(0, 7);
+        final sudahOpname = gk.db.activityLogs.any((l) => l.tipe == 'OPNAME_SESI' && normalTanggal(l.tanggal).startsWith(bulan)) ||
+            gk.db.stockMovements.any((m) => m.tipe == 'OPNAME' && normalTanggal(m.tanggal).startsWith(bulan));
         final lap = lj?.laporan;
         final seimbang = lap != null && (lap.totalAset - lap.totalKewajiban - lap.totalEkuitas).abs() < 1;
         final beda = lj?.cek.where((c) => !c.cocok).length ?? 0;
@@ -917,6 +926,9 @@ class KunciPeriodeScreen extends StatelessWidget {
                 _Cek(menunggu == 0 ? _C.ok : _C.gagal, menunggu == 0 ? 'Semua invoice sudah diputuskan' : '$menunggu invoice menunggu persetujuan'),
                 _Cek(lap != null ? _C.ok : _C.gagal, lap != null ? 'Jurnal sudah dibuat' : 'Belum ada jurnal'),
                 _Cek(faktur == 0 ? _C.ok : _C.awas, faktur == 0 ? 'Faktur supplier lengkap' : '$faktur faktur supplier belum lengkap', faktur == 0 ? null : 'Hutang pakai harga PO · tetap boleh dikunci'),
+                _Cek(mutasiBelum == 0 ? _C.ok : _C.awas, mutasiBelum == 0 ? 'Mutasi bank sudah tercatat' : '$mutasiBelum mutasi bank belum tercatat',
+                    mutasiBelum == 0 ? 'Impor mutasi tiap rekening untuk cek saldo' : 'Buka Rekonsiliasi bank'),
+                _Cek(sudahOpname ? _C.ok : _C.awas, sudahOpname ? 'Opname stok ${p.label} sudah dilakukan' : 'Belum ada opname stok ${p.label}', sudahOpname ? null : 'Persediaan di Neraca belum dicocokkan fisik'),
                 _Cek(seimbang ? _C.ok : _C.gagal, seimbang ? 'Neraca seimbang' : 'Neraca belum seimbang'),
                 if (beda > 0) _Cek(_C.awas, '$beda cek jurnal vs data berselisih', 'Lihat di Neraca'),
               ]),
