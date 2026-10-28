@@ -15,14 +15,21 @@ import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 
-enum Rentang { hari, minggu, bulan, tigaBulan }
+/// Periode seperti filter dashboard app lama owner (Hari Ini, Kemarin, Minggu Ini, Bulan Ini, Tahun Ini, Semua, Rentang Tanggal).
+enum Rentang { hari, kemarin, minggu, bulan, tahun, semua, pilih }
+
+/// Rentang tanggal pilihan (Rentang.pilih); disimpan di sini supaya label & range konsisten.
+DateTimeRange? _rentangPilih;
 
 extension on Rentang {
   String get label => switch (this) {
         Rentang.hari => 'Hari ini',
-        Rentang.minggu => '7 hari',
+        Rentang.kemarin => 'Kemarin',
+        Rentang.minggu => 'Minggu ini',
         Rentang.bulan => 'Bulan ini',
-        Rentang.tigaBulan => '3 bulan',
+        Rentang.tahun => 'Tahun ini',
+        Rentang.semua => 'Semua',
+        Rentang.pilih => _rentangPilih == null ? 'Pilih tanggal' : '${tglPendek(_rentangPilih!.start)} – ${tglPendek(_rentangPilih!.end)}',
       };
 
   /// (awal, akhir) inklusif sebagai yyyy-MM-dd, dan periode sebelumnya dengan panjang sama.
@@ -30,9 +37,12 @@ extension on Rentang {
     final today = DateTime(now.year, now.month, now.day);
     final (a, b) = switch (this) {
       Rentang.hari => (today, today),
-      Rentang.minggu => (today.subtract(const Duration(days: 6)), today),
+      Rentang.kemarin => (today.subtract(const Duration(days: 1)), today.subtract(const Duration(days: 1))),
+      Rentang.minggu => (today.subtract(Duration(days: today.weekday - 1)), today),
       Rentang.bulan => (DateTime(today.year, today.month), today),
-      Rentang.tigaBulan => (DateTime(today.year, today.month - 2), today),
+      Rentang.tahun => (DateTime(today.year), today),
+      Rentang.semua => (DateTime(2000), today),
+      Rentang.pilih => (_rentangPilih?.start ?? today, _rentangPilih?.end ?? today),
     };
     final len = b.difference(a).inDays + 1;
     final pa = a.subtract(Duration(days: len)), pb = a.subtract(const Duration(days: 1));
@@ -95,11 +105,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
             FilterChips<Rentang>(
               items: [for (final x in Rentang.values) (x, x.label, null)],
               value: r,
-              onChanged: (x) => setState(() => _r = x),
+              onChanged: (x) async {
+                if (x == Rentang.pilih) {
+                  final n = DateTime.now();
+                  final pilih = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(n.year, n.month, n.day),
+                    initialDateRange: _rentangPilih,
+                    helpText: 'Rentang tanggal',
+                  );
+                  if (pilih == null) return;
+                  _rentangPilih = pilih;
+                }
+                setState(() => _r = x);
+              },
             ),
             gap14,
             if (d.kosong) const _HariPertama() else ...[
               owner ? _HeroOwner(d, r) : _HeroAdmin(d, r),
+              const SectionHeader('Ringkasan bisnis'),
+              _RingkasanBisnis(d, r),
+              SectionHeader('Grafik pendapatan', action: 'Detail', onAction: () => bukaRute(context, 'grafik:penjualan')),
+              const _GrafikPendapatan(),
+              const SectionHeader('Business insight'),
+              _Insight(d, r),
               if (owner) ...[
                 gap14,
                 _StatOwner(d),
@@ -163,28 +193,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ]),
                 ],
               ],
+              const SectionHeader('Top customer'),
+              _Teratas([for (final c in d.topCustomer) (c.$1, '${c.$3} invoice', rpRingkas(c.$2))]),
+              const SectionHeader('Item terlaris'),
+              _Teratas([for (final t in d.topItem) (t.$1, '${t.$3}x order', '${angka(t.$2)} pcs')]),
               SectionHeader('Pesanan terbaru', action: 'Semua', onAction: () => pindahTab?.call(1)),
               _PesananTerbaru(d.terbaru),
               SectionHeader('Kesehatan stok', action: '${d.sku} SKU', onAction: () => bukaRute(context, 'stock')),
               _KesehatanStok(d),
-              SectionHeader('Penjualan 21 hari', action: 'Grafik', onAction: () => bukaRute(context, 'grafik:penjualan')),
-              GkCard(
-                leaf: true,
-                padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    const Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Nilai invoice per hari', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                        Text('Ketuk titik untuk detail hari', style: tSmall),
-                      ]),
-                    ),
-                    Pill('${bulanPendek[DateTime.now().month - 1]} ${DateTime.now().year}', soft: Soft.gray),
-                  ]),
-                  const SizedBox(height: 10),
-                  LineChartCard(values: d.harian, labels: d.harianLabel),
-                ]),
-              ),
               if (owner && d.tutupBuku != null) ...[
                 const SectionHeader('Pembukuan'),
                 GkCard(
@@ -233,6 +249,14 @@ class _Dash {
   String? tutupBuku;
   Neraca? neraca;
   double dpMasuk = 0, uangKeluar = 0, potensiJual = 0, nilaiStok = 0;
+  // Ringkasan bisnis (app lama owner).
+  List<InvoiceEntity> dalam = [];
+  double omzetLunas = 0, omzetBelum = 0;
+  int itemPcs = 0;
+  List<(String, double, int)> topCustomer = [];
+  List<(String, int, int)> topItem = [];
+  Map<String, double> _dibayar = {};
+  double sisaInv(InvoiceEntity i) => math.max(0.0, i.totalAkhir - (_dibayar[i.id] ?? 0));
   int pcsSelesai = 0;
 
   static bool _di(String tgl, (String, String) r) {
@@ -290,6 +314,25 @@ class _Dash {
       dibayar[p.invoiceId] = (dibayar[p.invoiceId] ?? 0) + p.jumlah;
     }
     double sisa(InvoiceEntity i) => math.max(0.0, i.totalAkhir - (dibayar[i.id] ?? 0));
+    d._dibayar = dibayar;
+    d.dalam = dalam;
+    d.omzetLunas = dalam.where((i) => sisa(i) <= 0.5).fold(0.0, (a, i) => a + i.totalAkhir);
+    d.omzetBelum = d.masuk - d.omzetLunas;
+    final perCust = <String, (double, int)>{};
+    for (final i in dalam) {
+      final n = namaCustomer(i.customerId);
+      final x = perCust[n] ?? (0.0, 0);
+      perCust[n] = (x.$1 + i.totalAkhir, x.$2 + 1);
+    }
+    d.topCustomer = [for (final e in perCust.entries) (e.key, e.value.$1, e.value.$2)]..sort((a, b) => b.$2.compareTo(a.$2));
+    final perItem = <String, (int, Set<String>)>{};
+    for (final it in s.invoiceItems.values.where((it) => idDalam.contains(it.invoiceId))) {
+      final x = perItem.putIfAbsent(it.namaBarang, () => (0, <String>{}));
+      x.$2.add(it.invoiceId);
+      perItem[it.namaBarang] = (x.$1 + it.qty, x.$2);
+      d.itemPcs += it.qty;
+    }
+    d.topItem = [for (final e in perItem.entries) (e.key, e.value.$1, e.value.$2.length)]..sort((a, b) => b.$2.compareTo(a.$2));
     for (final i in sah) {
       if (sisa(i) > 0.5) {
         d.piutang += sisa(i);
@@ -393,6 +436,7 @@ class _HeroAdmin extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         _Delta(d.masuk, d.masukSebelum, r == Rentang.hari ? 'vs kemarin' : 'vs periode sebelumnya'),
+        _LunasBar(d),
         const _Garis(),
         Row(children: [
           Expanded(child: _Angka('${d.invoiceBaru}', 'invoice baru')),
@@ -428,11 +472,12 @@ class _HeroOwner extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         _Delta(d.masuk, d.masukSebelum, 'vs periode sebelumnya'),
+        _LunasBar(d),
         const _Garis(),
         Row(children: [
           Expanded(child: _Angka(rpRingkas(d.labaKotor), 'laba kotor')),
           Expanded(child: _Angka(persen(margin), 'margin')),
-          Expanded(child: _Angka('${d.invoiceBaru}', 'invoice')),
+          Expanded(child: _Angka('${d.dalam.length}', 'invoice')),
         ]),
       ]),
     );
@@ -882,4 +927,258 @@ class _Memuat extends StatelessWidget {
           ]),
         ),
       );
+}
+
+// ───────────────────────── Seperti app lama owner (invoice_generator) & dashboard Kotlin lama ─────────────────────────
+
+/// Batang Lunas vs Belum lunas di kartu omzet (dashboard Kotlin lama).
+class _LunasBar extends StatelessWidget {
+  const _LunasBar(this.d);
+  final _Dash d;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = d.omzetLunas + d.omzetBelum;
+    if (total <= 0) return const SizedBox.shrink();
+    final rasio = d.omzetLunas / total;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 10),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: SizedBox(
+          height: 8,
+          child: Row(children: [
+            Expanded(flex: math.max(1, (rasio * 100).round()), child: Container(color: Colors.white)),
+            Expanded(flex: math.max(1, 100 - (rasio * 100).round()), child: Container(color: const Color(0x55FFFFFF))),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text('Lunas ${(rasio * 100).round()}% · ${rpRingkas(d.omzetLunas)}   ·   Belum lunas ${rpRingkas(d.omzetBelum)}',
+          style: const TextStyle(color: GK.onRed, fontSize: 12, fontWeight: FontWeight.w600)),
+    ]);
+  }
+}
+
+/// Ringkasan bisnis 6 kotak (app lama owner). Ketuk untuk daftar rinciannya.
+class _RingkasanBisnis extends StatelessWidget {
+  const _RingkasanBisnis(this.d, this.r);
+  final _Dash d;
+  final Rentang r;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget kotak(String label, String nilai, IconData ikon, Soft soft, VoidCallback onTap) => GkCard(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          onTap: onTap,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            IconBox(ikon, soft: soft, size: 30),
+            const SizedBox(height: 8),
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(nilai, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+            Text(label, style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ]),
+        );
+    final lunas = d.dalam.where((i) => d.sisaInv(i) <= 0.5).toList();
+    final belum = d.dalam.where((i) => d.sisaInv(i) > 0.5).toList();
+    final kotakList = [
+      kotak('Total omzet', rpRingkas(d.masuk), Icons.payments_rounded, Soft.red, () => _sheetInvoice(context, 'Total omzet · ${r.label}', d.dalam, d)),
+      kotak('Omzet lunas', rpRingkas(d.omzetLunas), Icons.verified_rounded, Soft.ok, () => _sheetInvoice(context, 'Invoice lunas · ${r.label}', lunas, d)),
+      kotak('Belum lunas', '${belum.length} inv', Icons.hourglass_bottom_rounded, Soft.amber, () => _sheetInvoice(context, 'Belum lunas · ${r.label}', belum, d)),
+      kotak('Total invoice', '${d.dalam.length}', Icons.receipt_long_rounded, Soft.sky, () => _sheetInvoice(context, 'Semua invoice · ${r.label}', d.dalam, d)),
+      kotak('Customer', '${d.topCustomer.length}', Icons.groups_rounded, Soft.gray, () => _sheetDaftar(context, 'Customer · ${r.label}', [for (final c in d.topCustomer) (c.$1, '${c.$3} invoice', rp(c.$2))])),
+      kotak('Item terjual', '${angka(d.itemPcs)} pcs', Icons.inventory_2_rounded, Soft.gray,
+          () => _sheetDaftar(context, 'Item terjual · ${r.label}', [for (final t in d.topItem) (t.$1, '${t.$3}x order', '${angka(t.$2)} pcs')])),
+    ];
+    return Column(children: [
+      for (var i = 0; i < kotakList.length; i += 3) ...[
+        if (i > 0) const SizedBox(height: 10),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var k = i; k < i + 3; k++) ...[if (k > i) const SizedBox(width: 10), Expanded(child: kotakList[k])],
+        ]),
+      ],
+    ]);
+  }
+}
+
+Future<void> _sheetInvoice(BuildContext context, String judul, List<InvoiceEntity> list, _Dash d) => showGkSheet<void>(
+      context,
+      title: judul,
+      builder: (ctx) => list.isEmpty
+          ? const Text('Tidak ada data.', style: tMuted)
+          : GkList(children: [
+              for (final inv in (list.toList()..sort((a, b) => normalTanggal(b.tanggal).compareTo(normalTanggal(a.tanggal)))).take(60))
+                GkTile(
+                  title: namaCustomer(inv.customerId),
+                  subWidget: DocNumber(inv.nomorInvoice),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    bukaRute(context, 'order:${inv.id}');
+                  },
+                  trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                    Text(rpRingkas(inv.totalAkhir), style: tB),
+                    const SizedBox(height: 4),
+                    d.sisaInv(inv) <= 0.5
+                        ? const Pill('Lunas', soft: Soft.ok)
+                        : (d.sisaInv(inv) < inv.totalAkhir - 0.5 ? Pill('DP · sisa ${rpRingkas(d.sisaInv(inv))}', soft: Soft.amber) : const Pill('Belum bayar', soft: Soft.red)),
+                  ]),
+                ),
+            ]),
+    );
+
+Future<void> _sheetDaftar(BuildContext context, String judul, List<(String, String, String)> baris) => showGkSheet<void>(
+      context,
+      title: judul,
+      builder: (ctx) => baris.isEmpty
+          ? const Text('Tidak ada data.', style: tMuted)
+          : GkList(children: [for (final (a, b, c) in baris) GkTile(title: a, sub: b, trailing: Text(c, style: tB))]),
+    );
+
+/// Grafik Pendapatan batang Hari / Bulan / Tahun (app lama owner). Ketuk batang untuk detail.
+class _GrafikPendapatan extends StatefulWidget {
+  const _GrafikPendapatan();
+
+  @override
+  State<_GrafikPendapatan> createState() => _GrafikPendapatanState();
+}
+
+class _GrafikPendapatanState extends State<_GrafikPendapatan> {
+  String _skala = 'Hari';
+  int? _pilih;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final sah = gk.db.store.invoices.values.where((i) => i.statusApproval == 'Disetujui' && i.statusPesanan.toLowerCase() != 'batal').toList();
+    final titik = <(String, String, double)>[];
+    double omzet(bool Function(DateTime) cocok) => sah.where((i) {
+          final t = DateTime.tryParse(normalTanggal(i.tanggal));
+          return t != null && cocok(t);
+        }).fold(0.0, (a, i) => a + i.totalAkhir);
+    switch (_skala) {
+      case 'Bulan':
+        for (var k = 11; k >= 0; k--) {
+          final m = DateTime(now.year, now.month - k);
+          titik.add((bulanPendek[m.month - 1], '${bulanPanjang[m.month - 1]} ${m.year}', omzet((t) => t.year == m.year && t.month == m.month)));
+        }
+      case 'Tahun':
+        for (var k = 4; k >= 0; k--) {
+          final y = now.year - k;
+          titik.add(('$y', '$y', omzet((t) => t.year == y)));
+        }
+      default:
+        for (var k = 13; k >= 0; k--) {
+          final d = DateTime(now.year, now.month, now.day - k);
+          titik.add(('${d.day}/${d.month}', tglHari(d), omzet((t) => t.year == d.year && t.month == d.month && t.day == d.day)));
+        }
+    }
+    final maks = titik.fold(0.0, (a, x) => math.max(a, x.$3));
+    final tiap = (titik.length / 7).ceil();
+    final sel = _pilih != null && _pilih! < titik.length ? _pilih : null;
+    return GkCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SegmentedTabs<String>(
+          items: const [('Hari', 'Hari'), ('Bulan', 'Bulan'), ('Tahun', 'Tahun')],
+          value: _skala,
+          onChanged: (v) => setState(() {
+            _skala = v;
+            _pilih = null;
+          }),
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 150,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (var i = 0; i < titik.length; i++)
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _pilih = i),
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      height: maks <= 0 ? 2 : math.max(2, 150 * titik[i].$3 / maks),
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        color: sel == i ? GK.redDeep : (sel == null ? GK.red : GK.redSoft),
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Row(children: [
+          for (var i = 0; i < titik.length; i++)
+            Expanded(
+              child: Text(i % tiap == (titik.length - 1) % tiap ? titik[i].$1 : '',
+                  textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.visible, softWrap: false, style: const TextStyle(fontSize: 10, color: GK.muted)),
+            ),
+        ]),
+        const SizedBox(height: 10),
+        sel == null
+            ? const Text('Ketuk batang untuk lihat detail', style: tSmall)
+            : Text('Omzet — ${titik[sel].$2}: ${rp(titik[sel].$3)}', style: tB),
+      ]),
+    );
+  }
+}
+
+/// Business Insight otomatis (app lama owner).
+class _Insight extends StatelessWidget {
+  const _Insight(this.d, this.r);
+  final _Dash d;
+  final Rentang r;
+
+  @override
+  Widget build(BuildContext context) {
+    final kalimat = <String>[
+      if (r != Rentang.semua && d.masukSebelum > 0.5)
+        'Omzet periode ini ${d.masuk >= d.masukSebelum ? 'naik' : 'turun'} ${persen(((d.masuk - d.masukSebelum) / d.masukSebelum).abs())} dibanding periode sebelumnya.',
+      if (d.dalam.isNotEmpty) 'Total ${d.dalam.length} invoice, rata-rata nilai transaksi ${rp(d.masuk / d.dalam.length)}.',
+      if (d.topCustomer.isNotEmpty) 'Customer dengan pembelian terbesar: ${d.topCustomer.first.$1} (${rpRingkas(d.topCustomer.first.$2)}).',
+      if (d.topItem.isNotEmpty) 'Produk paling banyak terjual: ${d.topItem.first.$1} (${angka(d.topItem.first.$2)} pcs).',
+    ];
+    if (kalimat.isEmpty) return const SizedBox.shrink();
+    return GkCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final k in kalimat)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.insights_rounded, size: 16, color: GK.red)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(k, style: const TextStyle(fontSize: 14, height: 1.35))),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Top Customer / Item Terlaris (app lama owner & Kotlin "Produk Terlaris").
+class _Teratas extends StatelessWidget {
+  const _Teratas(this.baris);
+  final List<(String, String, String)> baris;
+
+  @override
+  Widget build(BuildContext context) => baris.isEmpty
+      ? const GkCard(child: Text('Belum ada data di periode ini.', style: tMuted))
+      : GkList(children: [
+          for (final (i, (a, b, c)) in baris.take(5).indexed)
+            GkTile(
+              leading: Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: i == 0 ? GK.red : GK.line, shape: BoxShape.circle),
+                child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w800, color: i == 0 ? Colors.white : GK.ink)),
+              ),
+              title: a,
+              sub: b,
+              trailing: Text(c, style: tB),
+            ),
+        ]);
 }
