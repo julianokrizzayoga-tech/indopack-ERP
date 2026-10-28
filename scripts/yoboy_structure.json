@@ -1,0 +1,455 @@
+{
+  "title": "Yoboy Cup",
+  "links": [
+    {
+      "text": "Butuh bantuan?\nHubungi tim kami!",
+      "href": "whatsapp://send?phone=6285777592187&text=Halo%20Admin%20Yoboy,%20saya%20ingin%20menanyakan%20produk"
+    },
+    {
+      "text": "",
+      "href": "https://yoboycup.com/"
+    },
+    {
+      "text": "Lacak Pesanan",
+      "href": "https://yoboycup.com/order"
+    },
+    {
+      "text": "",
+      "href": "https://yoboycup.com/#"
+    },
+    {
+      "text": "",
+      "href": "https://yoboycup.com/#"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PREMIUM INJECTION",
+      "href": "https://yoboycup.com/product/RD-CPPI"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PP",
+      "href": "https://yoboycup.com/product/RD-PP"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PET",
+      "href": "https://yoboycup.com/product/RD-PET"
+    },
+    {
+      "text": "Detail\nPAPER CUP",
+      "href": "https://yoboycup.com/product/RD-HPC"
+    },
+    {
+      "text": "Detail\nSEDOTAN FOODGRADE",
+      "href": "https://yoboycup.com/product/STRW"
+    },
+    {
+      "text": "Detail\nPAPER TRAY",
+      "href": "https://yoboycup.com/product/RD-PT"
+    },
+    {
+      "text": "Detail\nDOUBLE PAPER HOLDER",
+      "href": "https://yoboycup.com/product/DPH"
+    },
+    {
+      "text": "Detail\nPAPER LUNCH BOX",
+      "href": "https://yoboycup.com/product/PLBX"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PREMIUM INJECTION",
+      "href": "https://yoboycup.com/product/CPPI"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PP",
+      "href": "https://yoboycup.com/product/CPNJI"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PET",
+      "href": "https://yoboycup.com/product/CPP"
+    },
+    {
+      "text": "Detail\nPAPER CUP",
+      "href": "https://yoboycup.com/product/HPC"
+    },
+    {
+      "text": "Detail\nPAPER BOWL",
+      "href": "https://yoboycup.com/product/CPB"
+    },
+    {
+      "text": "Detail\nPAPER BOX",
+      "href": "https://yoboycup.com/product/CLB"
+    },
+    {
+      "text": "Detail\nPAPER ICE CREAM",
+      "href": "https://yoboycup.com/product/CPIC"
+    },
+    {
+      "text": "Konsultasi via Whatsapp",
+      "href": "https://wa.me/6285777592187?text=Halo%20Admin%20Surya%2C%20saya%20ingin%20konsultasi%20kebutuhan%20kemasan%20di%20Yoboy%20Cup."
+    },
+    {
+      "text": "",
+      "href": "https://www.instagram.com/yoboycup/"
+    },
+    {
+      "text": "",
+      "href": "https://www.tiktok.com/@yoboycupindonesia?_r=1&_t=ZS-99yQhbf9MLy"
+    },
+    {
+      "text": "Tentang Kami",
+      "href": "https://yoboycup.com/about-us"
+    },
+    {
+      "text": "Terms and Conditions",
+      "href": "https://yoboycup.com/terms-and-condition"
+    },
+    {
+      "text": "Privacy Policy",
+      "href": "https://yoboycup.com/privacy-policy"
+    },
+    {
+      "text": "Return & Refund Policy",
+      "href": "https://yoboycup.com/return-policy"
+    }
+  ],
+  "catalogLinks": [
+    {
+      "text": "Butuh bantuan?\nHubungi tim kami!",
+      "href": "whatsapp://send?phone=6285777592187&text=Halo%20Admin%20Yoboy,%20saya%20ingin%20menanyakan%20produk"
+    },
+    {
+      "text": "",
+      "href": "https://yoboycup.com/"
+    },
+    {
+      "text": "Lacak Pesanan",
+      "href": "https://yoboycup.com/order"
+    },
+    {
+      "text": "",
+      "href": "https://yoboycup.com/#"
+    },
+    {
+      "text": "",
+      "href": "https://yoboycup.com/#"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PREMIUM INJECTION",
+      "href": "https://yoboycup.com/product/RD-CPPI"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PP",
+      "href": "https://yoboycup.com/product/RD-PP"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PET",
+      "href": "https://yoboycup.com/product/RD-PET"
+    },
+    {
+      "text": "Detail\nPAPER CUP",
+      "href": "https://yoboycup.com/product/RD-HPC"
+    },
+    {
+      "text": "Detail\nSEDOTAN FOODGRADE",
+      "href": "https://yoboycup.com/product/STRW"
+    },
+    {
+      "text": "Detail\nPAPER TRAY",
+      "href": "https://yoboycup.com/product/RD-PT"
+    },
+    {
+      "text": "Detail\nDOUBLE PAPER HOLDER",
+      "href": "https://yoboycup.com/product/DPH"
+    },
+    {
+      "text": "Detail\nPAPER LUNCH BOX",
+      "href": "https://yoboycup.com/product/PLBX"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PREMIUM INJECTION",
+      "href": "https://yoboycup.com/product/CPPI"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PP",
+      "href": "https://yoboycup.com/product/CPNJI"
+    },
+    {
+      "text": "Detail\nCUP PLASTIK PET",
+      "href": "https://yoboycup.com/product/CPP"
+    },
+    {
+      "text": "Detail\nPAPER CUP",
+      "href": "https://yoboycup.com/product/HPC"
+    },
+    {
+      "text": "Detail\nPAPER BOWL",
+      "href": "https://yoboycup.com/product/CPB"
+    },
+    {
+      "text": "Detail\nPAPER BOX",
+      "href": "https://yoboycup.com/product/CLB"
+    },
+    {
+      "text": "Detail\nPAPER ICE CREAM",
+      "href": "https://yoboycup.com/product/CPIC"
+    },
+    {
+      "text": "Konsultasi via Whatsapp",
+      "href": "https://wa.me/6285777592187?text=Halo%20Admin%20Surya%2C%20saya%20ingin%20konsultasi%20kebutuhan%20kemasan%20di%20Yoboy%20Cup."
+    },
+    {
+      "text": "",
+      "href": "https://www.instagram.com/yoboycup/"
+    },
+    {
+      "text": "",
+      "href": "https://www.tiktok.com/@yoboycupindonesia?_r=1&_t=ZS-99yQhbf9MLy"
+    },
+    {
+      "text": "Tentang Kami",
+      "href": "https://yoboycup.com/about-us"
+    },
+    {
+      "text": "Terms and Conditions",
+      "href": "https://yoboycup.com/terms-and-condition"
+    },
+    {
+      "text": "Privacy Policy",
+      "href": "https://yoboycup.com/privacy-policy"
+    },
+    {
+      "text": "Return & Refund Policy",
+      "href": "https://yoboycup.com/return-policy"
+    }
+  ],
+  "pageStructure": [
+    {
+      "tag": "A",
+      "className": "btn-pre-order  is-fixed ",
+      "text": "Butuh bantuan?\nHubungi tim kami!"
+    },
+    {
+      "tag": "A",
+      "className": "top-menu-track-order",
+      "text": "Lacak Pesanan"
+    },
+    {
+      "tag": "H1",
+      "className": "header-caption-title",
+      "text": "CUSTOM KEMASANMU #PASTIJADIKEREN DI YOBOY CUP!"
+    },
+    {
+      "tag": "P",
+      "className": "header-caption-text",
+      "text": "PT. Yoboy Oswald Imaji (YOBOY CUP) merupakan perusahaan custom kemasan cup dan box makanan."
+    },
+    {
+      "tag": "P",
+      "className": "header-caption-text",
+      "text": "Kami menjual cup polosan dan menyediakan custom cup plastik, paper cup, paper bowl, dan lain-lain dengan min. 250 pcs aja."
+    },
+    {
+      "tag": "BUTTON",
+      "className": "btn-custom-primary sm  header-caption-button",
+      "text": "ORDER CUP POLOSAN"
+    },
+    {
+      "tag": "BUTTON",
+      "className": "btn-custom-secondary sm  header-caption-button",
+      "text": "TENTANG YOBOY CUP"
+    },
+    {
+      "tag": "H3",
+      "className": "option-title title-custom",
+      "text": "SUDAH PUNYA DESIGN SENDIRI?"
+    },
+    {
+      "tag": "BUTTON",
+      "className": "option-action-link link-custom",
+      "text": "Pilih Produk & Upload Design"
+    },
+    {
+      "tag": "H3",
+      "className": "option-title title-polosan",
+      "text": "BELI PRODUK CUP POLOSAN KAMI"
+    },
+    {
+      "tag": "P",
+      "className": "option-desc",
+      "text": "Tanpa sablon, ready stock ribuan dus, harga pabrik termurah untuk operasional harian."
+    },
+    {
+      "tag": "BUTTON",
+      "className": "option-action-link link-polosan",
+      "text": "Lihat Daftar Cup Polosan"
+    },
+    {
+      "tag": "H2",
+      "className": "packaging-catalog-title",
+      "text": "BELI PRODUK CUP POLOSAN KAMI (LEBIH MURAH DARI MARKETPLACE!)"
+    },
+    {
+      "tag": "P",
+      "className": "packaging-catalog-desc",
+      "text": "Hanya dikirim cup dan paper box polosan ya (TANPA CUSTOM DESIGN)"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nCUP PLASTIK PREMIUM INJECTION"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nCUP PLASTIK PP"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nCUP PLASTIK PET"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nPAPER CUP"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nSEDOTAN FOODGRADE"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nPAPER TRAY"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nDOUBLE PAPER HOLDER"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nPAPER LUNCH BOX"
+    },
+    {
+      "tag": "H2",
+      "className": "packaging-catalog-title",
+      "text": "SUDAH PUNYA DESIGN SENDIRI? CUSTOM SEKARANG."
+    },
+    {
+      "tag": "P",
+      "className": "packaging-catalog-desc",
+      "text": "Kalian bisa pilih sendiri produknya (DESIGN HANYA BISA 1 WARNA YA!)"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nCUP PLASTIK PREMIUM INJECTION"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nCUP PLASTIK PP"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nCUP PLASTIK PET"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nPAPER CUP"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nPAPER BOWL"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nPAPER BOX"
+    },
+    {
+      "tag": "A",
+      "className": "packaging-catalog-item",
+      "text": "Detail\nPAPER ICE CREAM"
+    },
+    {
+      "tag": "H2",
+      "className": "order-instruction-title",
+      "text": "CARA ORDER"
+    },
+    {
+      "tag": "P",
+      "className": "order-instruction-desc",
+      "text": "*note: untuk pemesanan custom 1 warna, order min. 250 pcs."
+    },
+    {
+      "tag": "P",
+      "className": "instruction-warning-text",
+      "text": "Warna hasil cetak di produk memiliki akurasi kesamaan 85% dengan warna desain di file kamu. Jadi tidak akan 100% sama ya."
+    },
+    {
+      "tag": "BUTTON",
+      "className": "btn-custom-primary sm  order-instruction-btn",
+      "text": "Pesan Sekarang"
+    },
+    {
+      "tag": "P",
+      "className": "",
+      "text": "Kami mengerti bahwa Branding adalah Investasi. Kemasan dengan kualitas tinggi akan menjadi cerminan dan identitas sebuah brand."
+    },
+    {
+      "tag": "P",
+      "className": "",
+      "text": "Fokus kami menyediakan kemasan HIGH QUALITY untuk para pelaku industri Food & Beverages di Indonesia."
+    },
+    {
+      "tag": "H2",
+      "className": "consultation-title",
+      "text": "Sudah Siap Upgrade Kemasanmu Jadi Lebih Keren?"
+    },
+    {
+      "tag": "P",
+      "className": "consultation-desc",
+      "text": "Langsung cetak sekarang di Yoboy Cup, harga affordable dengan hasil cetakan terbaik! Butuh konsultasi dulu?"
+    },
+    {
+      "tag": "A",
+      "className": "btn-consult-wa",
+      "text": "Konsultasi via Whatsapp"
+    },
+    {
+      "tag": "BUTTON",
+      "className": "btn-view-catalog",
+      "text": "Custom Sekarang / Order Cup Polosan"
+    },
+    {
+      "tag": "H3",
+      "className": "footer-contact-title",
+      "text": "Media Sosial"
+    },
+    {
+      "tag": "A",
+      "className": "footer-menu-link",
+      "text": "Tentang Kami"
+    },
+    {
+      "tag": "A",
+      "className": "footer-menu-link",
+      "text": "Terms and Conditions"
+    },
+    {
+      "tag": "A",
+      "className": "footer-menu-link",
+      "text": "Privacy Policy"
+    },
+    {
+      "tag": "A",
+      "className": "footer-menu-link",
+      "text": "Return & Refund Policy"
+    }
+  ]
+}
