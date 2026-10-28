@@ -299,6 +299,35 @@ const Map<String, String> KELOMPOK_BEBAN = {
 /// supaya jurnal yang sudah diposting tidak dibalik massal.
 const String MULAI_KELOMPOK_BEBAN = '2026-11-01';
 
+/// Beban rutin bulanan (Odoo: recurring entries): gaji, sewa, listrik. [hari] = tanggal jatuh tempo tiap bulan.
+class BebanRutin {
+  const BebanRutin(this.nama, this.kategori, this.nominal, this.hari);
+  final String nama, kategori;
+  final double nominal;
+  final int hari;
+
+  String get teks => '$nama|$kategori|${nominal.round()}|$hari';
+}
+
+List<BebanRutin> bacaBebanRutin(String? teks) => [
+      for (final baris in (teks ?? '').split('\n'))
+        if (baris.split('|') case [final nama, final kat, final nom, final hari] when nama.trim().isNotEmpty)
+          BebanRutin(nama.trim(), kat.trim(), double.tryParse(nom.trim()) ?? 0, (int.tryParse(hari.trim()) ?? 1).clamp(1, 31)),
+    ];
+
+String tulisBebanRutin(List<BebanRutin> l) => l.map((b) => b.teks).join('\n');
+
+/// Referensi kas beban rutin satu bulan ("yyyy-MM"), supaya tidak tercatat dua kali.
+String refBebanRutin(BebanRutin b, String bulan) => 'RUTIN-$bulan-${b.nama}';
+
+/// Anggaran beban per bulan per akun (Odoo: budget), "kodeAkun=nominal" per baris.
+Map<String, double> bacaAnggaran(String? teks) => {
+      for (final baris in (teks ?? '').split('\n'))
+        if (baris.split('=') case [final akun, final nom] when (double.tryParse(nom.trim()) ?? 0) > 0) akun.trim(): double.parse(nom.trim()),
+    };
+
+String tulisAnggaran(Map<String, double> m) => [for (final e in m.entries) if (e.value > 0) '${e.key}=${e.value.round()}'].join('\n');
+
 const String KATEGORI_BEBAN_BAWAAN = 'Tinta & bahan=Produksi\n'
     'Listrik=Produksi\n'
     'Perawatan mesin=Produksi\n'

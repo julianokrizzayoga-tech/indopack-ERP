@@ -745,6 +745,8 @@ extension CompanyProfileEntityJson on CompanyProfileEntity {
         'pkp': pkp,
         'tarifPpn': tarifPpn,
         'ppnTermasuk': ppnTermasuk,
+        'bebanRutin': bebanRutin,
+        'anggaranBeban': anggaranBeban,
       };
 }
 
@@ -777,6 +779,8 @@ CompanyProfileEntity companyProfileEntityFromJson(Map<String, dynamic> m) => Com
       pkp: m['pkp'] as bool? ?? false,
       tarifPpn: (m['tarifPpn'] as num?)?.toDouble() ?? 11.0,
       ppnTermasuk: m['ppnTermasuk'] as bool? ?? false,
+      bebanRutin: m['bebanRutin'] as String? ?? '',
+      anggaranBeban: m['anggaranBeban'] as String? ?? '',
     );
 
 extension ActivityLogEntityJson on ActivityLogEntity {

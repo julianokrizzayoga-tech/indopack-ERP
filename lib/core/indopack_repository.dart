@@ -3825,6 +3825,80 @@ class IndopackRepository {
     return (keluaran: keluaran, masukan: masukan);
   }
 
+  // ───────── Beban rutin & anggaran (Odoo: recurring entries, budget) ─────────
+
+  List<BebanRutin> get bebanRutin => bacaBebanRutin(db.store.companyProfile?.bebanRutin);
+
+  Future<void> simpanBebanRutin(List<BebanRutin> l) async {
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    await saveCompanyProfile(p.copyWith(bebanRutin: tulisBebanRutin(l), updatedAt: DateTime.now().millisecondsSinceEpoch));
+  }
+
+  /// Beban rutin bulan ini yang sudah jatuh tempo per [hariIni] tapi belum tercatat di kas.
+  List<BebanRutin> bebanRutinBelumDicatat([String? hariIni]) {
+    final t = normalTanggal(hariIni ?? Formatters.getCurrentDateStr());
+    final d = DateTime.parse(t);
+    final akhirBulan = DateTime(d.year, d.month + 1, 0).day;
+    final sudah = {for (final x in db.store.cashflowTransactions.values) x.referensiTransaksi};
+    return bebanRutin
+        .where((b) => math.min(b.hari, akhirBulan) <= d.day && !sudah.contains(refBebanRutin(b, t.substring(0, 7))))
+        .toList();
+  }
+
+  Future<void> catatBebanRutin(BebanRutin b, {String? tanggal, String? sumberDana, bool tunai = false}) async {
+    final t = normalTanggal(tanggal ?? Formatters.getCurrentDateStr());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await recordManualCashflow(CashflowTransactionEntity(
+      id: 'CSH-RUTIN-$now-${_nextSeq()}',
+      tanggal: t,
+      timestamp: now,
+      nominal: b.nominal,
+      kategori: b.kategori,
+      tipe: 'KELUAR',
+      metodePembayaran: tunai ? 'Kas Tunai' : 'Transfer Bank',
+      sumberDana: sumberDana,
+      keterangan: b.nama,
+      referensiTransaksi: refBebanRutin(b, t.substring(0, 7)),
+      createdAt: now,
+    ));
+  }
+
+  Map<String, double> get anggaranBeban => bacaAnggaran(db.store.companyProfile?.anggaranBeban);
+
+  Future<void> simpanAnggaran(Map<String, double> m) async {
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    await saveCompanyProfile(p.copyWith(anggaranBeban: tulisAnggaran(m), updatedAt: DateTime.now().millisecondsSinceEpoch));
+  }
+
+  /// Stok per tanggal (Odoo: Inventory Valuation at Date). Qty = saldo mutasi terakhir sampai [tanggal].
+  /// Nilai per barang = qty × rata-rata modal batch yang masuk sampai tanggal itu (perkiraan);
+  /// total resmi = saldo akun Persediaan di jurnal pada tanggal itu (sama dengan Neraca).
+  ({List<({ProductEntity p, int qty, double nilai})> barang, double? persediaanJurnal}) stokPadaTanggal(String tanggal) {
+    final t = normalTanggal(tanggal);
+    final batas = DateTime.parse(t).add(const Duration(days: 1)).millisecondsSinceEpoch;
+    final terakhir = <String, StockMovementEntity>{};
+    for (final m in db.stockMovements) {
+      if (normalTanggal(m.tanggal).compareTo(t) > 0) continue;
+      final lama = terakhir[m.kodeBarang];
+      if (lama == null || m.timestamp > lama.timestamp || (m.timestamp == lama.timestamp && m.id > lama.id)) terakhir[m.kodeBarang] = m;
+    }
+    final barang = <({ProductEntity p, int qty, double nilai})>[];
+    for (final p in db.store.products.values) {
+      final qty = terakhir[p.kodeBarang]?.saldoSetelah ?? 0;
+      if (qty == 0) continue;
+      final masuk = db.stockBatches.where((b) => b.kodeBarang == p.kodeBarang && b.tanggalMasuk < batas).toList();
+      final q = masuk.fold(0, (s, b) => s + b.qtyMasuk);
+      final rata = q > 0 ? masuk.fold(0.0, (s, b) => s + b.qtyMasuk * b.hargaBeliPabrik) / q : p.hargaBeli;
+      barang.add((p: p, qty: qty, nilai: qty * rata));
+    }
+    barang.sort((a, b) => b.nilai.compareTo(a.nilai));
+    final jurnal = db.store.jurnals.values.where((j) => j.kunci != KUNCI_TUTUP_BUKU).toList();
+    final persediaan = jurnal.isEmpty
+        ? null
+        : saldoPerAkun(jurnal, db.store.jurnalBaris, t).where((s) => s.akun == Akun.PERSEDIAAN).firstOrNull?.saldo ?? 0.0;
+    return (barang: barang, persediaanJurnal: persediaan);
+  }
+
   /// PPN yang masih harus disetor (keluaran − masukan − setoran "Setor PPN"); negatif = lebih bayar.
   double ppnTerutang() {
     var n = 0.0;
@@ -4102,6 +4176,13 @@ class IndopackRepository {
       'Pesanan belum dikirim > 7 hari',
       'Stok masih dipesan; isi kurir di surat jalan supaya stok keluar',
       'surat_jalan',
+    );
+
+    tambah(
+      bebanRutinBelumDicatat(tgl).length,
+      'Beban rutin bulan ini',
+      'Gaji, sewa, listrik yang belum dicatat ke kas',
+      'beban_rutin',
     );
 
     tambah(

@@ -121,6 +121,7 @@ class _LaporanScreenState extends State<LaporanScreen> {
               _menu(context, Icons.file_download_outlined, 'Ekspor Excel', '8 laporan: katalog, mutasi, kartu stok, buku kas, masterlist, restock, opname, operator', 'ekspor'),
               _menu(context, Icons.insights_rounded, 'Laba rugi bulanan', 'Omset, HPP, biaya, laba', 'laba_rugi'),
               _menu(context, Icons.balance_rounded, 'Neraca & neraca saldo', 'Aset, kewajiban, modal', 'neraca'),
+              _menu(context, Icons.inventory_rounded, 'Nilai stok per tanggal', 'Qty & nilai persediaan pada tanggal tertentu', 'nilai_stok'),
               _menu(context, Icons.menu_book_rounded, 'Jurnal umum & buku besar', 'Otomatis dari transaksi', 'jurnal'),
               if (gk.db.store.companyProfile?.pkp ?? false) _menu(context, Icons.percent_rounded, 'PPN bulanan', 'Keluaran, masukan, kurang/lebih bayar', 'ppn'),
             ]),
@@ -282,11 +283,138 @@ class _LabaRugiScreenState extends State<LabaRugiScreen> {
                     ]),
                   ]),
                 ),
+                const SectionHeader('Anggaran beban', trailing: OwnerTag()),
+                _Anggaran(lap, (_p.sampai.year - _p.dari.year) * 12 + _p.sampai.month - _p.dari.month + 1),
               ],
             ],
           );
         },
       );
+}
+
+/// Anggaran vs realisasi beban (Odoo: Budget). Anggaran per bulan × jumlah bulan periode.
+class _Anggaran extends StatefulWidget {
+  const _Anggaran(this.lap, this.bulan);
+  final LaporanKeuangan lap;
+  final int bulan;
+
+  @override
+  State<_Anggaran> createState() => _AnggaranState();
+}
+
+class _AnggaranState extends State<_Anggaran> {
+  static final _akun = [for (final k in Akun.NAMA.keys) if (k.startsWith('6')) k];
+
+  Future<void> _atur() async {
+    final lama = gk.repo.anggaranBeban;
+    final c = {for (final a in _akun) a: TextEditingController(text: lama[a] == null ? '' : angka(lama[a]!))};
+    final ok = await showGkSheet<bool>(
+      context,
+      title: 'Anggaran beban per bulan',
+      builder: (context) => Column(children: [
+        for (final a in _akun) ...[GkField(label: Akun.NAMA[a]!, controller: c[a]!, white: true, prefix: 'Rp ', keyboard: TextInputType.number), gap10],
+        const SizedBox(height: 6),
+        GkButton('Simpan', wide: true, onTap: () => Navigator.pop(context, true)),
+      ]),
+    );
+    if (ok != true || !mounted) return;
+    await gk.act(context, (r) async {
+      await r.simpanAnggaran({for (final a in _akun) a: parseAngka(c[a]!.text).toDouble()});
+      return true;
+    }, done: 'Anggaran disimpan');
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ang = gk.repo.anggaranBeban;
+    if (ang.isEmpty) {
+      return GkCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Belum ada anggaran. Atur batas biaya per bulan untuk tiap kelompok beban, lalu bandingkan dengan realisasi.', style: tMuted),
+          gap10,
+          GkButton('Atur anggaran', kind: BtnKind.outline, small: true, onTap: _atur),
+        ]),
+      );
+    }
+    return GkCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final e in ang.entries) ...[
+          () {
+            final real = widget.lap.labaRugi.where((s) => s.akun == e.key).fold(0.0, (a, s) => a + s.saldo);
+            final batas = e.value * widget.bulan;
+            final lewat = real > batas;
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(Akun.NAMA[e.key] ?? e.key, style: tB)),
+                Text('${rpRingkas(real)} / ${rpRingkas(batas)}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: lewat ? GK.red : GK.ink)),
+              ]),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(value: batas <= 0 ? 0 : (real / batas).clamp(0.0, 1.0), minHeight: 6, color: lewat ? GK.red : GK.ok, backgroundColor: GK.line),
+              ),
+              if (lewat) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Lewat ${rp(real - batas)}', style: const TextStyle(fontSize: 12, color: GK.red))),
+              gap10,
+            ]);
+          }(),
+        ],
+        GkButton('Ubah anggaran', kind: BtnKind.text, small: true, onTap: _atur),
+      ]),
+    );
+  }
+}
+
+/// Nilai stok per tanggal (Odoo: Inventory Valuation at Date), untuk tutup buku akhir bulan.
+class NilaiStokScreen extends StatefulWidget {
+  const NilaiStokScreen({super.key});
+
+  @override
+  State<NilaiStokScreen> createState() => _NilaiStokScreenState();
+}
+
+class _NilaiStokScreenState extends State<NilaiStokScreen> {
+  // Bawaan: akhir bulan lalu (posisi tutup buku).
+  DateTime _t = DateTime(DateTime.now().year, DateTime.now().month, 0);
+
+  @override
+  Widget build(BuildContext context) {
+    final iso = isoTgl(_t);
+    final r = gk.repo.stokPadaTanggal(iso);
+    final total = r.barang.fold(0.0, (a, x) => a + x.nilai);
+    return GkPage(
+      title: 'Nilai stok per tanggal',
+      subtitle: tglDari(iso),
+      back: true,
+      children: [
+        GkList(children: [
+          GkTile(
+            title: 'Tanggal',
+            trailing: Text(tglDari(iso), style: tB),
+            onTap: () async {
+              final d = await showDatePicker(context: context, initialDate: _t, firstDate: DateTime(2020), lastDate: DateTime.now());
+              if (d != null) setState(() => _t = d);
+            },
+          ),
+        ]),
+        gap10,
+        GkCard(
+          child: Column(children: [
+            KV('Persediaan di jurnal', r.persediaanJurnal == null ? '—' : rp(r.persediaanJurnal!), strong: true),
+            KV('Perkiraan qty × modal batch', rp(total)),
+            const Note('Total resmi mengikuti jurnal (sama dengan Neraca). Nilai per barang adalah perkiraan dari rata-rata modal batch yang masuk sampai tanggal itu.'),
+          ]),
+        ),
+        SectionHeader('${r.barang.length} barang'),
+        if (r.barang.isEmpty) const GkCard(child: Text('Tidak ada stok pada tanggal ini.', style: tMuted)),
+        if (r.barang.isNotEmpty)
+          GkList(children: [
+            for (final x in r.barang.take(300))
+              GkTile(title: x.p.namaBarang, sub: '${x.p.kodeBarang} · ${angka(x.qty)} pcs', trailing: Text(rp(x.nilai), style: tB)),
+          ]),
+      ],
+    );
+  }
 }
 
 class _Grup extends StatelessWidget {

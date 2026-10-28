@@ -801,6 +801,28 @@ void main() {
     expect(await repo.selaraskanBatch('CUP'), 0);
   });
 
+  test('recurringExpensesBudgetAndStockValueAtDate', () async {
+    // Odoo: recurring entries, budget, inventory valuation at date.
+    const sewa = BebanRutin('Sewa gudang', 'Sewa', 3000000, 5);
+    await repo.simpanBebanRutin([sewa, const BebanRutin('Gaji', 'Gaji', 6000000, 31)]);
+    expect(repo.bebanRutin.length, 2);
+    // Tgl 10 Okt: sewa (tgl 5) jatuh tempo, gaji (tgl 31) belum.
+    expect(repo.bebanRutinBelumDicatat('2026-10-10').map((b) => b.nama), ['Sewa gudang']);
+    await repo.catatBebanRutin(sewa, tanggal: '2026-10-10');
+    expect(repo.bebanRutinBelumDicatat('2026-10-10'), isEmpty);
+    // Februari: tanggal 31 jatuh ke akhir bulan.
+    expect(repo.bebanRutinBelumDicatat('2027-02-28').length, 2);
+
+    await repo.simpanAnggaran({Akun.BEBAN_UMUM: 2000000, Akun.BEBAN_LAIN: 0});
+    expect(repo.anggaranBeban, {Akun.BEBAN_UMUM: 2000000.0});
+
+    final awal = repo.stokPadaTanggal('2000-01-01');
+    expect(awal.barang, isEmpty);
+    final kini = repo.stokPadaTanggal('2099-12-31');
+    final cup = kini.barang.where((x) => x.p.kodeBarang == 'CUP').firstOrNull;
+    if (cup != null) expect(cup.qty, db.store.products['CUP']!.stockQty);
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),

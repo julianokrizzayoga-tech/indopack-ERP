@@ -5,7 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/akuntansi.dart' show KELOMPOK_BEBAN, normalTanggal;
+import '../../core/akuntansi.dart' show BebanRutin, KELOMPOK_BEBAN, normalTanggal, refBebanRutin;
 import '../../core/entities.dart';
 import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK, KATEGORI_EKUITAS, KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
 import '../../core/indopack_repository.dart';
@@ -1323,6 +1323,102 @@ class _KartuMutasiCocok extends StatelessWidget {
 // ───────────────────────── Kategori beban ─────────────────────────
 
 /// Kategori beban + kelompok akun (Odoo: akun beban per jenis). Disimpan di profil perusahaan, tersinkron ke semua HP.
+/// Beban rutin bulanan (Odoo: recurring entries): gaji, sewa, listrik. Tiap bulan tinggal ketuk Catat.
+class BebanRutinScreen extends StatefulWidget {
+  const BebanRutinScreen({super.key});
+
+  @override
+  State<BebanRutinScreen> createState() => _BebanRutinScreenState();
+}
+
+class _BebanRutinScreenState extends State<BebanRutinScreen> {
+  Future<void> _ubah([BebanRutin? lama]) async {
+    final nama = TextEditingController(text: lama?.nama);
+    final nominal = TextEditingController(text: lama == null ? '' : angka(lama.nominal));
+    final hari = TextEditingController(text: '${lama?.hari ?? 25}');
+    final kategori = gk.repo.kategoriBeban.keys.toList();
+    var kat = lama?.kategori ?? (kategori.isEmpty ? 'Lainnya' : kategori.first);
+    final ok = await showGkSheet<bool>(
+      context,
+      title: lama == null ? 'Beban rutin baru' : 'Ubah beban rutin',
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          GkField(label: 'Nama (mis. Gaji operator, Sewa gudang)', controller: nama, white: true, autofocus: lama == null),
+          gap10,
+          Two(
+            GkField(label: 'Nominal per bulan', controller: nominal, white: true, prefix: 'Rp ', keyboard: TextInputType.number),
+            GkField(label: 'Tanggal tiap bulan', controller: hari, white: true, keyboard: TextInputType.number),
+          ),
+          gap14,
+          const Text('Kategori beban', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final k in kategori) ChoiceTag(k, selected: kat == k, onTap: () => set(() => kat = k)),
+          ]),
+          const SizedBox(height: 16),
+          GkButton('Simpan', wide: true, onTap: () => Navigator.pop(context, true)),
+          if (lama != null) ...[
+            gap10,
+            GkButton('Hapus', kind: BtnKind.text, icon: Icons.delete_outline_rounded, wide: true, onTap: () => Navigator.pop(context, false)),
+          ],
+        ]),
+      ),
+    );
+    if (ok == null || !mounted) return;
+    final l = gk.repo.bebanRutin.where((b) => b.teks != lama?.teks).toList();
+    final n = parseAngka(nominal.text).toDouble();
+    if (ok) {
+      if (nama.text.trim().isEmpty || n <= 0) return toast(context, 'Isi nama dan nominal.');
+      l.add(BebanRutin(nama.text.trim().replaceAll('|', '/'), kat, n, parseAngka(hari.text).toInt().clamp(1, 31)));
+    }
+    await gk.act(context, (r) async {
+      await r.simpanBebanRutin(l);
+      return true;
+    }, done: 'Beban rutin disimpan');
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _catat(BebanRutin b) async {
+    final rek = gk.rekening.utama;
+    await gk.act(context, (r) async {
+      await r.catatBebanRutin(b, sumberDana: rek?.nama, tunai: rek?.tunai ?? false);
+      return true;
+    }, done: '${b.nama} dicatat ke kas');
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = gk.repo.bebanRutin;
+    final bulan = Formatters.getCurrentDateStr().substring(0, 7);
+    final sudah = {for (final t in gk.db.store.cashflowTransactions.values) t.referensiTransaksi};
+    final belum = gk.repo.bebanRutinBelumDicatat().map((b) => b.teks).toSet();
+    return GkPage(
+      title: 'Beban rutin',
+      subtitle: 'Total ${rp(l.fold(0.0, (a, b) => a + b.nominal))} / bulan',
+      back: true,
+      actions: [GkIconButton(icon: Icons.add_rounded, label: 'Beban rutin baru', onTap: () => _ubah())],
+      children: [
+        const Note('Gaji, sewa, listrik, internet: isi sekali. Tiap bulan yang sudah jatuh tempo muncul di Perlu tindakan, tinggal ketuk Catat (masuk kas dari rekening Utama).'),
+        gap10,
+        if (l.isEmpty) const GkCard(child: Text('Belum ada beban rutin. Ketuk + untuk menambah.', style: tMuted)),
+        if (l.isNotEmpty)
+          GkList(children: [
+            for (final b in l)
+              GkTile(
+                title: b.nama,
+                sub: '${b.kategori} · tiap tgl ${b.hari} · ${rp(b.nominal)}',
+                onTap: () => _ubah(b),
+                trailing: sudah.contains(refBebanRutin(b, bulan))
+                    ? const Pill('Tercatat', soft: Soft.ok)
+                    : GkButton(belum.contains(b.teks) ? 'Catat' : 'Catat awal', kind: belum.contains(b.teks) ? BtnKind.filled : BtnKind.outline, small: true, onTap: () => _catat(b)),
+              ),
+          ]),
+      ],
+    );
+  }
+}
+
 class KategoriBebanScreen extends StatefulWidget {
   const KategoriBebanScreen({super.key});
 

@@ -1800,6 +1800,10 @@ class CompanyProfileEntity {
   /// Tarif efektif; barang umum 12% × DPP nilai lain 11/12 = 11%.
   final double tarifPpn;
   final bool ppnTermasuk;
+  /// Beban rutin bulanan (Odoo: recurring entries), satu per baris "Nama|Kategori|Nominal|Tanggal".
+  final String bebanRutin;
+  /// Anggaran beban per bulan (Odoo: budget), satu per baris "kodeAkun=nominal".
+  final String anggaranBeban;
 
   const CompanyProfileEntity({
     this.id = 1,
@@ -1830,6 +1834,8 @@ class CompanyProfileEntity {
     this.pkp = false,
     this.tarifPpn = 11.0,
     this.ppnTermasuk = false,
+    this.bebanRutin = '',
+    this.anggaranBeban = '',
   });
 
   double get thresholdApprovalPengeluaran => thresholdApprovalNominal;
@@ -1863,6 +1869,8 @@ class CompanyProfileEntity {
     bool? pkp,
     double? tarifPpn,
     bool? ppnTermasuk,
+    String? bebanRutin,
+    String? anggaranBeban,
   }) =>
       CompanyProfileEntity(
         id: id ?? this.id,
@@ -1893,6 +1901,8 @@ class CompanyProfileEntity {
         pkp: pkp ?? this.pkp,
         tarifPpn: tarifPpn ?? this.tarifPpn,
         ppnTermasuk: ppnTermasuk ?? this.ppnTermasuk,
+        bebanRutin: bebanRutin ?? this.bebanRutin,
+        anggaranBeban: anggaranBeban ?? this.anggaranBeban,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1922,6 +1932,8 @@ class CompanyProfileEntity {
         'pkp': pkp,
         'tarifPpn': tarifPpn,
         'ppnTermasuk': ppnTermasuk,
+        'bebanRutin': bebanRutin,
+        'anggaranBeban': anggaranBeban,
         'updatedAt': updatedAt,
       };
 
@@ -1954,6 +1966,8 @@ class CompanyProfileEntity {
         pkp: data['pkp'] as bool? ?? false,
         tarifPpn: (data['tarifPpn'] as num?)?.toDouble() ?? 11.0,
         ppnTermasuk: data['ppnTermasuk'] as bool? ?? false,
+        bebanRutin: data['bebanRutin'] as String? ?? '',
+        anggaranBeban: data['anggaranBeban'] as String? ?? '',
       );
 }
 

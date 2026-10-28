@@ -50,6 +50,8 @@ void daftarRute() {
     'rekonsiliasi': () => const RekonsiliasiScreen(),
     'kategori_beban': () => const KategoriBebanScreen(),
     'ppn': () => const PpnScreen(),
+    'beban_rutin': () => const BebanRutinScreen(),
+    'nilai_stok': () => const NilaiStokScreen(),
     'tagihan_lain': () => const TagihanLainScreen(),
     'laporan': () => const LaporanScreen(),
     'ekspor': () => const EksporScreen(),
