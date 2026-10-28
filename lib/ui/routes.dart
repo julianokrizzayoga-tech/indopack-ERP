@@ -11,6 +11,7 @@ import 'screens/sistem.dart';
 import 'screens/stok.dart';
 import 'screens/surat_jalan.dart';
 import 'screens/kontak.dart';
+import 'screens/legal.dart';
 import 'screens/laporan.dart';
 import 'screens/ekspor.dart';
 import 'screens/backup.dart';
@@ -92,6 +93,7 @@ void daftarRute() {
     'customer': (id) => CustomerDetailScreen(id),
     'hpp_untuk': (id) => HppCustomerScreen(customerId: id),
     'customer_edit': (id) => CustomerFormScreen(id: id),
+    'legal': (jenis) => LegalScreen(jenis),
     'supplier': (id) => SupplierDetailScreen(id),
     'supplier_edit': (id) => SupplierFormScreen(id: id),
   });

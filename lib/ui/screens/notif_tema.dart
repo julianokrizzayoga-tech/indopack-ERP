@@ -1,9 +1,9 @@
 // Layar Notifikasi, tema & tampilan (artboard I-NotifTema).
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../app.dart';
 import '../kit.dart';
+import '../nav.dart';
 
 class NotifTemaScreen extends StatefulWidget {
   const NotifTemaScreen({super.key});
@@ -40,13 +40,6 @@ class _NotifTemaScreenState extends State<NotifTemaScreen> {
     await gk.local.box.put(key, val);
     setState(update);
     gk.ubahTampilan();
-  }
-
-  Future<void> _bukaUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
   }
 
   @override
@@ -123,15 +116,15 @@ class _NotifTemaScreenState extends State<NotifTemaScreen> {
               GkTile(
                 leading: const IconBox(Icons.policy_outlined, soft: Soft.gray),
                 title: 'Kebijakan privasi',
-                trailing: const Icon(Icons.open_in_new_rounded, color: GK.hint, size: 20),
-                onTap: () => _bukaUrl('https://indopacklestari.web.app/privacy.html'),
+                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                onTap: () => bukaRute(context, 'legal:privasi'),
               ),
               const Divider(height: 1),
               GkTile(
                 leading: const IconBox(Icons.gavel_rounded, soft: Soft.gray),
                 title: 'Syarat & ketentuan',
-                trailing: const Icon(Icons.open_in_new_rounded, color: GK.hint, size: 20),
-                onTap: () => _bukaUrl('https://indopacklestari.web.app/terms.html'),
+                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                onTap: () => bukaRute(context, 'legal:syarat'),
               ),
               const Divider(height: 1),
               GkTile(
