@@ -115,11 +115,17 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   }
 
   // ───────── hitungan ─────────
-  double get _total => _baris.fold(0.0, (a, b) => a + b.subtotal);
+  CompanyProfileEntity? get _profil => gk.db.store.companyProfile;
+  double get _tarifPpn => (_profil?.pkp ?? false) ? _profil!.tarifPpn : 0.0;
+  bool get _ppnTermasuk => _profil?.ppnTermasuk ?? false;
+  double get _subtotal => _baris.fold(0.0, (a, b) => a + b.subtotal);
+  /// Total tagihan; bila PKP dan harga belum termasuk PPN, PPN ditambahkan di atasnya.
+  double get _total => _tarifPpn > 0 && !_ppnTermasuk ? (_subtotal * (1 + _tarifPpn / 100)).roundToDouble() : _subtotal;
+  double get _ppn => _tarifPpn > 0 ? (_total * _tarifPpn / (100 + _tarifPpn)).roundToDouble() : 0.0;
   int get _dp => _dpManual ?? (_total * _termin.dpPersen / 100).round();
   double? get _margin {
     if (_baris.isEmpty || _baris.any((b) => !b.adaModal)) return null;
-    return Formatters.marginPersen(_total, _baris.fold(0.0, (a, b) => a + b.modal));
+    return Formatters.marginPersen(_total - _ppn, _baris.fold(0.0, (a, b) => a + b.modal));
   }
 
   List<String> get _alasanOwner => [
@@ -291,7 +297,9 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         nomorInvoice: nomor,
         tanggal: Formatters.getCurrentDateStr(),
         customerId: c.id,
-        subtotal: _total,
+        subtotal: _subtotal,
+        ppnPersen: _tarifPpn,
+        ppnTermasuk: _ppnTermasuk,
         downPayment: _dp.toDouble(),
         totalAkhir: _total,
         remainingAmount: _total,
@@ -342,6 +350,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Total invoice', style: tSmall),
               FittedBox(fit: BoxFit.scaleDown, child: Text(rp(_total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+              if (_ppn > 0) Text('${_ppnTermasuk ? 'Termasuk' : 'Sudah ditambah'} PPN ${desimal(_tarifPpn)}% · ${rp(_ppn)}', style: tSmall),
             ]),
           ),
           if (m != null) MarginBadge(m),

@@ -250,6 +250,8 @@ extension InvoiceEntityJson on InvoiceEntity {
         'tanggalKirim': tanggalKirim,
         'accOwner': accOwner,
         'createdAt': createdAt,
+        'ppnPersen': ppnPersen,
+        'ppnTermasuk': ppnTermasuk,
       };
 }
 
@@ -281,6 +283,8 @@ InvoiceEntity invoiceEntityFromJson(Map<String, dynamic> m) => InvoiceEntity(
       tanggalKirim: m['tanggalKirim'] as String?,
       accOwner: m['accOwner'] as bool,
       createdAt: (m['createdAt'] as num).toInt(),
+      ppnPersen: (m['ppnPersen'] as num?)?.toDouble() ?? 0.0,
+      ppnTermasuk: m['ppnTermasuk'] as bool? ?? false,
     );
 
 extension InvoiceItemEntityJson on InvoiceItemEntity {
@@ -459,6 +463,7 @@ extension CashflowTransactionEntityJson on CashflowTransactionEntity {
         'referensiTransaksi': referensiTransaksi,
         'hutangPiutangId': hutangPiutangId,
         'createdAt': createdAt,
+        'ppn': ppn,
       };
 }
 
@@ -479,6 +484,7 @@ CashflowTransactionEntity cashflowTransactionEntityFromJson(Map<String, dynamic>
       referensiTransaksi: m['referensiTransaksi'] as String?,
       hutangPiutangId: m['hutangPiutangId'] as String?,
       createdAt: (m['createdAt'] as num).toInt(),
+      ppn: (m['ppn'] as num?)?.toDouble() ?? 0.0,
     );
 
 extension CashflowCategoryEntityJson on CashflowCategoryEntity {
@@ -512,6 +518,7 @@ extension HutangPiutangEntityJson on HutangPiutangEntity {
         'tanggalFaktur': tanggalFaktur,
         'poId': poId,
         'createdAt': createdAt,
+        'ppn': ppn,
       };
 }
 
@@ -529,6 +536,7 @@ HutangPiutangEntity hutangPiutangEntityFromJson(Map<String, dynamic> m) => Hutan
       tanggalFaktur: m['tanggalFaktur'] as String?,
       poId: m['poId'] as String?,
       createdAt: (m['createdAt'] as num).toInt(),
+      ppn: (m['ppn'] as num?)?.toDouble() ?? 0.0,
     );
 
 extension ProductionTaskEntityJson on ProductionTaskEntity {
@@ -732,6 +740,9 @@ extension CompanyProfileEntityJson on CompanyProfileEntity {
         'alasanReject': alasanReject,
         'jamKerjaHarian': jamKerjaHarian,
         'kategoriBeban': kategoriBeban,
+        'pkp': pkp,
+        'tarifPpn': tarifPpn,
+        'ppnTermasuk': ppnTermasuk,
       };
 }
 
@@ -761,6 +772,9 @@ CompanyProfileEntity companyProfileEntityFromJson(Map<String, dynamic> m) => Com
       alasanReject: m['alasanReject'] as String,
       jamKerjaHarian: m['jamKerjaHarian'] as String? ?? '09:00-17:00;12:00-13:00',
       kategoriBeban: m['kategoriBeban'] as String? ?? '',
+      pkp: m['pkp'] as bool? ?? false,
+      tarifPpn: (m['tarifPpn'] as num?)?.toDouble() ?? 11.0,
+      ppnTermasuk: m['ppnTermasuk'] as bool? ?? false,
     );
 
 extension ActivityLogEntityJson on ActivityLogEntity {

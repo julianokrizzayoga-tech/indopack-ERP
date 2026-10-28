@@ -24,10 +24,12 @@ class Akun {
   static const String PIUTANG_LAIN = '1210';
   static const String PERSEDIAAN = '1300';
   static const String ASET_TETAP = '1400';
+  static const String PPN_MASUKAN = '1500';
   static const String AKUMULASI_PENYUSUTAN = '1410';
   static const String UTANG_USAHA = '2100';
   static const String PEMBELIAN_BELUM_DITAGIH = '2150';
   static const String KREDIT_CUSTOMER = '2200';
+  static const String PPN_KELUARAN = '2300';
   static const String MODAL_DISETOR = '3100';
   static const String PRIVE = '3200';
   static const String EKUITAS_SALDO_AWAL = '3300';
@@ -52,10 +54,12 @@ class Akun {
     PIUTANG_LAIN: 'Piutang Lain-lain',
     PERSEDIAAN: 'Persediaan',
     ASET_TETAP: 'Aset Tetap',
+    PPN_MASUKAN: 'PPN Masukan',
     AKUMULASI_PENYUSUTAN: 'Akumulasi Penyusutan',
     UTANG_USAHA: 'Utang Usaha',
     PEMBELIAN_BELUM_DITAGIH: 'Pembelian Belum Ditagih (kliring)',
     KREDIT_CUSTOMER: 'Kredit / Titipan Customer',
+    PPN_KELUARAN: 'PPN Keluaran',
     MODAL_DISETOR: 'Modal Disetor',
     PRIVE: 'Pengembalian Modal / Bagi Hasil',
     EKUITAS_SALDO_AWAL: 'Ekuitas Saldo Awal',
@@ -162,6 +166,21 @@ RencanaJurnal? jurnalDua(
   );
 }
 
+/// Pisahkan [ppn] dari baris [akun] ke [akunPpn] (Odoo: baris pajak terpisah). Tanpa PPN jurnal tidak berubah.
+RencanaJurnal? pisahPpn(RencanaJurnal? j, String akun, String akunPpn, double ppn) {
+  final p = bulatAkun(ppn);
+  if (j == null || p <= 0) return j;
+  return j.copyWith(baris: [
+    for (final b in j.baris)
+      if (b.akun != akun)
+        b
+      else ...[
+        BarisJurnal(b.akun, b.debit > 0 ? b.debit - p : 0.0, b.kredit > 0 ? b.kredit - p : 0.0, b.pesanan),
+        BarisJurnal(akunPpn, b.debit > 0 ? p : 0.0, b.kredit > 0 ? p : 0.0, b.pesanan),
+      ],
+  ]);
+}
+
 const Set<String> _statusBelumSah = {
   'Menunggu Persetujuan',
   'Ditolak',
@@ -189,15 +208,20 @@ List<RencanaJurnal> jurnalInvoice(
         : (it.modalCup > 0.0 ? it.modalCup : hargaBeli(it.kodeBarang));
     hpp += it.qty * modalUnit;
   }
-  final j1 = jurnalDua(
-    'INV-${inv.id}',
-    tanggal,
-    inv.nomorInvoice,
-    'Penjualan ${inv.nomorInvoice}',
-    Akun.PIUTANG_USAHA,
+  final j1 = pisahPpn(
+    jurnalDua(
+      'INV-${inv.id}',
+      tanggal,
+      inv.nomorInvoice,
+      'Penjualan ${inv.nomorInvoice}',
+      Akun.PIUTANG_USAHA,
+      Akun.PENJUALAN,
+      inv.totalAkhir,
+      inv.id,
+    ),
     Akun.PENJUALAN,
-    inv.totalAkhir,
-    inv.id,
+    Akun.PPN_KELUARAN,
+    inv.ppnNominal,
   );
   final j2 = jurnalDua(
     'HPP-${inv.id}',
@@ -250,7 +274,7 @@ RencanaJurnal? jurnalHutangPiutang(HutangPiutangEntity hp, [String? pesanan]) {
     debit = Akun.PIUTANG_LAIN;
     kredit = Akun.PENDAPATAN_LAIN;
   }
-  return jurnalDua(
+  return pisahPpn(jurnalDua(
     'HP-${hp.id}',
     hp.tanggal,
     hp.id,
@@ -259,7 +283,7 @@ RencanaJurnal? jurnalHutangPiutang(HutangPiutangEntity hp, [String? pesanan]) {
     kredit,
     hp.nominal,
     pesanan,
-  );
+  ), debit, Akun.PPN_MASUKAN, hp.ppn);
 }
 
 /// Kelompok beban → akun. "Operasional" tetap di akun lama 6300.
@@ -335,6 +359,9 @@ RencanaJurnal? jurnalKas(
     lawan = Akun.EKUITAS_SALDO_AWAL;
   } else if (tx.kategori == 'Setoran Modal') {
     lawan = Akun.MODAL_DISETOR;
+  } else if (tx.kategori == 'Setor PPN') {
+    // Setoran ke DJP melunasi PPN Keluaran, bukan beban.
+    lawan = Akun.PPN_KELUARAN;
   } else if (tx.kategori == 'Pengembalian Modal / Dividen') {
     lawan = Akun.PRIVE;
   } else if (tx.kategori == 'Ongkir Pembelian') {
@@ -357,7 +384,7 @@ RencanaJurnal? jurnalKas(
   final ref = tx.referensiTransaksi ?? tx.id;
   return masuk
       ? jurnalDua('KAS-${tx.id}', tx.tanggal, ref, ket, Akun.KAS, lawan, tx.nominal, pesanan)
-      : jurnalDua('KAS-${tx.id}', tx.tanggal, ref, ket, lawan, Akun.KAS, tx.nominal, pesanan);
+      : pisahPpn(jurnalDua('KAS-${tx.id}', tx.tanggal, ref, ket, lawan, Akun.KAS, tx.nominal, pesanan), lawan, Akun.PPN_MASUKAN, tx.ppn);
 }
 
 RencanaJurnal? jurnalMutasiStok(StockMovementEntity m, [String? pesanan]) {

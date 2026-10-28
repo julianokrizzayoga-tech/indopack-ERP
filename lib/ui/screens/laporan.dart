@@ -122,6 +122,7 @@ class _LaporanScreenState extends State<LaporanScreen> {
               _menu(context, Icons.insights_rounded, 'Laba rugi bulanan', 'Omset, HPP, biaya, laba', 'laba_rugi'),
               _menu(context, Icons.balance_rounded, 'Neraca & neraca saldo', 'Aset, kewajiban, modal', 'neraca'),
               _menu(context, Icons.menu_book_rounded, 'Jurnal umum & buku besar', 'Otomatis dari transaksi', 'jurnal'),
+              if (gk.db.store.companyProfile?.pkp ?? false) _menu(context, Icons.percent_rounded, 'PPN bulanan', 'Keluaran, masukan, kurang/lebih bayar', 'ppn'),
             ]),
             const SectionHeader('Penjualan'),
             GkList(children: [
@@ -140,6 +141,45 @@ class _LaporanScreenState extends State<LaporanScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Rekap PPN 12 bulan terakhir (Odoo: Tax Report): PPN Keluaran − PPN Masukan.
+class PpnScreen extends StatelessWidget {
+  const PpnScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = DateTime.now();
+    final rekap = [
+      for (var i = 0; i < 12; i++)
+        () {
+          final b = DateTime(n.year, n.month - i);
+          return (b, gk.repo.rekapPpn('${b.year}-${b.month.toString().padLeft(2, '0')}'));
+        }(),
+    ].where((x) => x.$2.keluaran > 0 || x.$2.masukan > 0).toList();
+    return GkPage(
+      title: 'PPN bulanan',
+      subtitle: (gk.db.store.companyProfile?.pkp ?? false) ? 'PKP aktif' : 'PKP belum aktif',
+      back: true,
+      children: [
+        const Note('Keluaran dari invoice yang sudah dikirim, masukan dari faktur pembelian. Lapor dan setor lewat e-Faktur/DJP; app ini bukan faktur pajak. Catat setoran di Kas dengan kategori "Setor PPN".'),
+        gap10,
+        if (rekap.isEmpty) const GkCard(child: Text('Belum ada transaksi ber-PPN.', style: tMuted)),
+        for (final (b, r) in rekap) ...[
+          GkCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${bulanPendek[b.month - 1]} ${b.year}', style: tB),
+              const SizedBox(height: 6),
+              KV('PPN Keluaran', rp(r.keluaran)),
+              KV('PPN Masukan', '− ${rp(r.masukan)}'),
+              KV(r.keluaran >= r.masukan ? 'Kurang bayar (setor)' : 'Lebih bayar', rp((r.keluaran - r.masukan).abs()), strong: true),
+            ]),
+          ),
+          gap10,
+        ],
+      ],
     );
   }
 }

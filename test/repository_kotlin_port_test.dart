@@ -758,6 +758,30 @@ void main() {
     expect(asal, contains('× 1000'));
   });
 
+  test('ppnOffByDefaultAndSplitsOutputInputTaxWhenPkp', () async {
+    // Owner 2026-10-28: PPN disiapkan, mati sampai PKP.
+    expect(const CompanyProfileEntity().pkp, isFalse);
+    final inv = invoice('T1').copyWith(
+        subtotal: 1000000, totalAkhir: 1110000, remainingAmount: 1110000, ppnPersen: 11, statusApproval: 'Disetujui', tanggalKirim: '2026-10-05');
+    expect(inv.ppnNominal, 110000);
+    expect(inv.dpp, 1000000);
+    List<(String, double, double)> baris(RencanaJurnal j) => [for (final b in j.baris) (b.akun, b.debit, b.kredit)];
+    expect(baris(jurnalInvoice(inv, const [], hargaBeli: (_) => 0).first),
+        [(Akun.PIUTANG_USAHA, 1110000.0, 0.0), (Akun.PENJUALAN, 0.0, 1000000.0), (Akun.PPN_KELUARAN, 0.0, 110000.0)]);
+    // Tanpa PPN jurnal tetap dua baris (jurnal lama tidak dibalik).
+    expect(jurnalInvoice(inv.copyWith(ppnPersen: 0), const [], hargaBeli: (_) => 0).first.baris.length, 2);
+    const hp = HutangPiutangEntity(id: 'HTG-PO-1', tipe: 'HUTANG', pihak: 'S', nominal: 555000, tanggal: '2026-10-03', poId: 'PO1', ppn: 55000);
+    expect(baris(jurnalHutangPiutang(hp)!),
+        [(Akun.PEMBELIAN_BELUM_DITAGIH, 500000.0, 0.0), (Akun.PPN_MASUKAN, 55000.0, 0.0), (Akun.UTANG_USAHA, 0.0, 555000.0)]);
+    db.store.invoices['T1'] = inv;
+    db.store.hutangPiutangs[hp.id] = hp;
+    final r = repo.rekapPpn('2026-10');
+    expect(r.keluaran, 110000);
+    expect(r.masukan, 55000);
+    // Harga termasuk PPN: margin dihitung dari DPP.
+    expect(inv.copyWith(ppnTermasuk: true).faktorDpp, closeTo(100 / 111, 1e-9));
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),

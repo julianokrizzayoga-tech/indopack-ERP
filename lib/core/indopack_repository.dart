@@ -2051,7 +2051,8 @@ class IndopackRepository {
     final thresholdDiskon =
         db.store.companyProfile?.thresholdApprovalDiskonPersen ?? 15.0;
     final pendapatan = items.fold<double>(0.0, (s, i) => s + i.subtotal) *
-        (1 - invoice.diskonPersen / 100.0);
+        (1 - invoice.diskonPersen / 100.0) *
+        invoice.faktorDpp;
     final totalModal =
         items.fold<double>(0.0, (s, i) => s + i.totalModalPerPcs * i.qty);
     final margin = Formatters.marginPersen(pendapatan, totalModal);
@@ -2711,7 +2712,8 @@ class IndopackRepository {
     }
     final margin = Formatters.marginPersen(
       items.fold<double>(0.0, (s, i) => s + i.subtotal) *
-          (1 - inv.diskonPersen / 100.0),
+          (1 - inv.diskonPersen / 100.0) *
+          inv.faktorDpp,
       items.fold<double>(0.0, (s, i) => s + i.totalModalPerPcs * i.qty),
     );
     if (margin != null && margin < Formatters.MARGIN_MIN_PERSEN) {
@@ -3293,7 +3295,7 @@ class IndopackRepository {
         .fold<double>(0.0, (s, tx) => s + tx.nominal);
 
     return LabaPesanan(
-      pendapatan: batal ? 0.0 : inv.totalAkhir,
+      pendapatan: batal ? 0.0 : inv.dpp,
       hppBarang: hpp + bahan,
       jasaSablon: sablon,
       ongkirKirim: ongkirKirim,
@@ -3738,6 +3740,23 @@ class IndopackRepository {
               .where((t) => t.kategori == 'Pengembalian Modal / Dividen')
               .fold<double>(0.0, (s, t) => s + t.nominal),
     );
+  }
+
+  /// Rekap PPN satu bulan "yyyy-MM" (Odoo: Tax Report). Keluaran dari invoice yang sudah dikirim
+  /// (tanggal sama dengan jurnal penjualan), masukan dari hutang/kas pembelian ber-PPN.
+  ({double keluaran, double masukan}) rekapPpn(String bulan) {
+    var keluaran = 0.0, masukan = 0.0;
+    for (final i in db.store.invoices.values) {
+      if (i.ppnPersen <= 0 || i.statusApproval != 'Disetujui' || i.statusPesanan.toLowerCase() == 'batal') continue;
+      if (i.tanggalKirim != null && normalTanggal(i.tanggalKirim!).startsWith(bulan)) keluaran += i.ppnNominal;
+    }
+    for (final h in db.store.hutangPiutangs.values) {
+      if (h.ppn > 0 && normalTanggal(h.tanggal).startsWith(bulan)) masukan += h.ppn;
+    }
+    for (final t in db.store.cashflowTransactions.values) {
+      if (t.ppn > 0 && t.statusApproval == 'Disetujui' && normalTanggal(t.tanggal).startsWith(bulan)) masukan += t.ppn;
+    }
+    return (keluaran: keluaran, masukan: masukan);
   }
 
   Future<List<SaranRestock>> saranRestock({bool denganSupplier = true}) async {
@@ -5854,7 +5873,10 @@ class IndopackRepository {
         .firstOrNull;
     final unitPrice = matchedItem?.hargaSatuan ??
         (prod.hargaJual > 0 ? prod.hargaJual : prod.harga);
-    final credit = unitPrice * retur.qty * (1 - inv.diskonPersen / 100.0);
+    final credit = unitPrice *
+        retur.qty *
+        (1 - inv.diskonPersen / 100.0) *
+        (inv.ppnPersen > 0 && !inv.ppnTermasuk ? 1 + inv.ppnPersen / 100.0 : 1.0);
     final newTotal = math.max(0.0, inv.totalAkhir - credit);
     final totalPaid = db.store.payments.values
         .where((p) => p.invoiceId == inv.id)

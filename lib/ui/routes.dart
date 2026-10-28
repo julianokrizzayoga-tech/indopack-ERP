@@ -49,6 +49,7 @@ void daftarRute() {
     'modal': () => const ModalDividenScreen(),
     'rekonsiliasi': () => const RekonsiliasiScreen(),
     'kategori_beban': () => const KategoriBebanScreen(),
+    'ppn': () => const PpnScreen(),
     'tagihan_lain': () => const TagihanLainScreen(),
     'laporan': () => const LaporanScreen(),
     'ekspor': () => const EksporScreen(),

@@ -27,6 +27,7 @@ Future<void> terimaPo(
   String? penerima,
   String? foto,
   String? tanggal,
+  double ppn = 0,
 }) async {
   final tgl = tanggal ?? Formatters.getCurrentDateStr();
   final totalBaik = baris.fold(0, (a, b) => a + b.baik);
@@ -54,14 +55,20 @@ Future<void> terimaPo(
     );
   }
   if (tempo) {
-    final h = await r.recordSupplierDebtOnReceipt(supplier, nilai, tgl, po.nomorPO, po.id);
+    // PPN Masukan dari faktur supplier PKP: masuk ke hutang, dipisah ke akun PPN Masukan di jurnal.
+    var h = await r.recordSupplierDebtOnReceipt(supplier, nilai + ppn, tgl, po.nomorPO, po.id);
+    if (ppn > 0) {
+      h = h.copyWith(ppn: ppn);
+      await r.saveHutangPiutang(h);
+    }
     if (nomorFaktur != null && nomorFaktur.isNotEmpty) await r.completeSupplierInvoice(h.id, nomorFaktur, tgl);
   } else {
     await r.recordManualCashflow(CashflowTransactionEntity(
       id: 'CSH-BELI-${po.id}-$now',
       tanggal: tgl,
       timestamp: now,
-      nominal: nilai,
+      nominal: nilai + ppn,
+      ppn: ppn,
       kategori: 'Pembelian Stok / Kulakan',
       tipe: 'KELUAR',
       metodePembayaran: tunai ? 'Kas Tunai' : 'Transfer Bank',

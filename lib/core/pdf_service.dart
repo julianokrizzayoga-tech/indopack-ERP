@@ -354,6 +354,11 @@ class PdfService {
                       nilai('SUB TOTAL', Formatters.formatRupiah(inv.subtotal), tebal: true),
                       if (inv.diskonPersen > 0)
                         nilai('DISKON (${inv.diskonPersen}%)', '- ${Formatters.formatRupiah(inv.diskonNominal)}'),
+                      // DPP + PPN hanya bila invoice dibuat saat PKP aktif.
+                      if (inv.ppnPersen > 0) ...[
+                        nilai('DPP', Formatters.formatRupiah(inv.dpp)),
+                        nilai('PPN (${inv.ppnPersen % 1 == 0 ? inv.ppnPersen.toInt() : inv.ppnPersen}%)', Formatters.formatRupiah(inv.ppnNominal)),
+                      ],
                       nilai('TOTAL ${tpl.invoiceTitle}', Formatters.formatRupiah(inv.totalAkhir), tebal: true),
                       if (inv.downPayment > 0 || details.totalPaid > 0) ...[
                         nilai('DOWN PAYMENT', Formatters.formatRupiah(inv.downPayment > 0 ? inv.downPayment : details.totalPaid)),

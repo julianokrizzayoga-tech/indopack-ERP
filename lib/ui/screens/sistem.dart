@@ -341,6 +341,8 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
   late List<String> _catatan = [...gk.setelan.catatan];
   late List<OpsiSablon> _cetak = [...gk.setelan.opsiCetak];
   late List<OpsiSablon> _warna = [...gk.setelan.opsiWarna];
+  late bool _pkp = _p.pkp, _ppnTermasuk = _p.ppnTermasuk;
+  late final _tarif = TextEditingController(text: desimal(_p.tarifPpn));
   bool _busy = false;
 
   @override
@@ -395,6 +397,30 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
             const KV('Qty di bawah MOQ barang', 'selalu ACC Owner'),
             const KV('Produksi tanpa DP', 'izin Owner per customer'),
             const Note('Batas margin & MOQ tetap (keputusan owner); MOQ diatur per barang di Stok.'),
+          ]),
+        ),
+        const SectionHeader('Pajak (PPN)'),
+        GkCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(children: [
+            SwitchRow(title: 'Perusahaan PKP', sub: _pkp ? 'Invoice baru dikenai PPN' : 'Mati: invoice tanpa PPN', value: _pkp, onChanged: (v) => setState(() => _pkp = v)),
+            if (_pkp) ...[
+              gkDivider,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: GkField(label: 'Tarif PPN efektif', controller: _tarif, suffix: '%', keyboard: TextInputType.number),
+              ),
+              SwitchRow(
+                title: 'Harga jual sudah termasuk PPN',
+                sub: _ppnTermasuk ? 'PPN dipisah dari harga' : 'PPN ditambahkan di atas harga',
+                value: _ppnTermasuk,
+                onChanged: (v) => setState(() => _ppnTermasuk = v),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: Note('Barang umum: 12% × DPP nilai lain 11/12 = 11% efektif. Hanya invoice baru yang kena; invoice lama tidak berubah.'),
+              ),
+            ],
           ]),
         ),
         const SectionHeader('Kop invoice PDF'),
@@ -469,6 +495,9 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
         email: _email.text.trim(),
         thresholdPiutangHari: parseAngka(_piutang.text),
         thresholdApprovalDiskonPersen: double.tryParse(_diskon.text.replaceAll(',', '.')) ?? _p.thresholdApprovalDiskonPersen,
+        pkp: _pkp,
+        tarifPpn: (double.tryParse(_tarif.text.replaceAll(',', '.')) ?? _p.tarifPpn).clamp(0.0, 100.0),
+        ppnTermasuk: _ppnTermasuk,
         updatedAt: DateTime.now().millisecondsSinceEpoch,
       ));
       await gk.setelan.simpanCatatan(_catatan);

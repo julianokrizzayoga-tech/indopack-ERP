@@ -743,6 +743,7 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
   final _ongkir = TextEditingController();
   bool _tempo = true, _fakturIkut = false, _busy = false;
   final _noFaktur = TextEditingController();
+  final _ppn = TextEditingController();
   PaymentMethod? _rek = gk.rekening.utama;
   String? _foto;
 
@@ -792,6 +793,7 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
         rekening: _rek,
         penerima: gk.namaPanggil,
         foto: _foto,
+        ppn: parseAngka(_ppn.text).toDouble(),
       );
       return true;
     }, done: '+${angka(_totalBaik)} pcs masuk stok');
@@ -843,6 +845,11 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: GkField(label: 'Ongkir pabrik (dibagi ke modal per pcs)', controller: _ongkir, prefix: 'Rp ', keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
               ),
+              if (gk.db.store.companyProfile?.pkp ?? false)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: GkField(label: 'PPN Masukan di faktur pajak supplier', controller: _ppn, prefix: 'Rp ', keyboard: TextInputType.number),
+                ),
               if (!_tempo || parseAngka(_ongkir.text) > 0)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),

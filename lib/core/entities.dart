@@ -499,6 +499,10 @@ class InvoiceEntity {
   final String? tanggalKirim;
   final bool accOwner;
   final int createdAt;
+  /// Tarif PPN efektif saat invoice dibuat (0 = tanpa PPN). totalAkhir selalu sudah termasuk PPN.
+  final double ppnPersen;
+  /// true: harga baris sudah termasuk PPN; false: PPN ditambahkan di atas harga.
+  final bool ppnTermasuk;
 
   const InvoiceEntity({
     required this.id,
@@ -528,7 +532,15 @@ class InvoiceEntity {
     this.tanggalKirim,
     this.accOwner = false,
     int? createdAt,
+    this.ppnPersen = 0.0,
+    this.ppnTermasuk = false,
   }) : createdAt = createdAt ?? 0;
+
+  /// PPN di dalam totalAkhir (berlaku untuk harga termasuk maupun belum termasuk PPN).
+  double get ppnNominal => ppnPersen <= 0 ? 0.0 : (totalAkhir * ppnPersen / (100 + ppnPersen)).roundToDouble();
+  double get dpp => totalAkhir - ppnNominal;
+  /// Pengali harga baris ke DPP (untuk margin): harga termasuk PPN dikurangi PPN-nya.
+  double get faktorDpp => ppnTermasuk && ppnPersen > 0 ? 100 / (100 + ppnPersen) : 1.0;
 
   String? alamatTujuan(CustomerEntity? customer) {
     final k = alamatKirim?.trim();
@@ -565,6 +577,8 @@ class InvoiceEntity {
     Object? tanggalKirim = _sentinel,
     bool? accOwner,
     int? createdAt,
+    double? ppnPersen,
+    bool? ppnTermasuk,
   }) =>
       InvoiceEntity(
         id: id ?? this.id,
@@ -594,6 +608,8 @@ class InvoiceEntity {
         tanggalKirim: identical(tanggalKirim, _sentinel) ? this.tanggalKirim : tanggalKirim as String?,
         accOwner: accOwner ?? this.accOwner,
         createdAt: createdAt ?? this.createdAt,
+        ppnPersen: ppnPersen ?? this.ppnPersen,
+        ppnTermasuk: ppnTermasuk ?? this.ppnTermasuk,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -624,6 +640,8 @@ class InvoiceEntity {
         'tanggalKirim': tanggalKirim,
         'accOwner': accOwner,
         'createdAt': createdAt,
+        'ppnPersen': ppnPersen,
+        'ppnTermasuk': ppnTermasuk,
       };
 
   factory InvoiceEntity.fromFirestore(String id, Map<String, dynamic> data, {InvoiceEntity? local}) {
@@ -661,6 +679,8 @@ class InvoiceEntity {
           ? data['tanggalKirim'] as String?
           : (local?.tanggalKirim ?? (base.statusApproval == 'Disetujui' ? base.tanggal : null)),
       accOwner: data['accOwner'] as bool? ?? local?.accOwner ?? (base.statusApproval == 'Disetujui'),
+      ppnPersen: (data['ppnPersen'] as num?)?.toDouble() ?? local?.ppnPersen ?? 0.0,
+      ppnTermasuk: data['ppnTermasuk'] as bool? ?? local?.ppnTermasuk ?? false,
     );
   }
 }
@@ -1072,6 +1092,8 @@ class CashflowTransactionEntity {
   final String? referensiTransaksi;
   final String? hutangPiutangId;
   final int createdAt;
+  /// PPN Masukan di dalam nominal (pembelian tunai dari supplier PKP).
+  final double ppn;
 
   const CashflowTransactionEntity({
     required this.id,
@@ -1090,6 +1112,7 @@ class CashflowTransactionEntity {
     this.referensiTransaksi,
     this.hutangPiutangId,
     int? createdAt,
+    this.ppn = 0.0,
   })  : timestamp = timestamp ?? 0,
         createdAt = createdAt ?? 0;
 
@@ -1110,6 +1133,7 @@ class CashflowTransactionEntity {
     Object? referensiTransaksi = _sentinel,
     Object? hutangPiutangId = _sentinel,
     int? createdAt,
+    double? ppn,
   }) =>
       CashflowTransactionEntity(
         id: id ?? this.id,
@@ -1128,6 +1152,7 @@ class CashflowTransactionEntity {
         referensiTransaksi: identical(referensiTransaksi, _sentinel) ? this.referensiTransaksi : referensiTransaksi as String?,
         hutangPiutangId: identical(hutangPiutangId, _sentinel) ? this.hutangPiutangId : hutangPiutangId as String?,
         createdAt: createdAt ?? this.createdAt,
+        ppn: ppn ?? this.ppn,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1147,6 +1172,7 @@ class CashflowTransactionEntity {
         'referensiTransaksi': referensiTransaksi,
         'hutangPiutangId': hutangPiutangId,
         'createdAt': createdAt,
+        'ppn': ppn,
       };
 
   factory CashflowTransactionEntity.fromFirestore(String id, Map<String, dynamic> data) => CashflowTransactionEntity(
@@ -1166,6 +1192,7 @@ class CashflowTransactionEntity {
         referensiTransaksi: data['referensiTransaksi'] as String?,
         hutangPiutangId: data['hutangPiutangId'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        ppn: (data['ppn'] as num?)?.toDouble() ?? 0.0,
       );
 }
 
@@ -1197,6 +1224,8 @@ class HutangPiutangEntity {
   final String? tanggalFaktur;
   final String? poId;
   final int createdAt;
+  /// PPN Masukan di dalam nominal (faktur supplier PKP).
+  final double ppn;
 
   const HutangPiutangEntity({
     required this.id,
@@ -1212,6 +1241,7 @@ class HutangPiutangEntity {
     this.tanggalFaktur,
     this.poId,
     int? createdAt,
+    this.ppn = 0.0,
   }) : createdAt = createdAt ?? 0;
 
   HutangPiutangEntity copyWith({
@@ -1228,6 +1258,7 @@ class HutangPiutangEntity {
     Object? tanggalFaktur = _sentinel,
     Object? poId = _sentinel,
     int? createdAt,
+    double? ppn,
   }) =>
       HutangPiutangEntity(
         id: id ?? this.id,
@@ -1243,6 +1274,7 @@ class HutangPiutangEntity {
         tanggalFaktur: identical(tanggalFaktur, _sentinel) ? this.tanggalFaktur : tanggalFaktur as String?,
         poId: identical(poId, _sentinel) ? this.poId : poId as String?,
         createdAt: createdAt ?? this.createdAt,
+        ppn: ppn ?? this.ppn,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1259,6 +1291,7 @@ class HutangPiutangEntity {
         'tanggalFaktur': tanggalFaktur,
         'poId': poId,
         'createdAt': createdAt,
+        'ppn': ppn,
       };
 
   factory HutangPiutangEntity.fromFirestore(String id, Map<String, dynamic> data) => HutangPiutangEntity(
@@ -1275,6 +1308,7 @@ class HutangPiutangEntity {
         tanggalFaktur: data['tanggalFaktur'] as String?,
         poId: data['poId'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        ppn: (data['ppn'] as num?)?.toDouble() ?? 0.0,
       );
 }
 
@@ -1732,6 +1766,11 @@ class CompanyProfileEntity {
   final String jamKerjaHarian;
   /// Kategori beban + kelompok akun, satu per baris "Nama=Kelompok"; kosong = bawaan.
   final String kategoriBeban;
+  /// PPN (owner 2026-10-28: disiapkan, mati sampai perusahaan PKP).
+  final bool pkp;
+  /// Tarif efektif; barang umum 12% × DPP nilai lain 11/12 = 11%.
+  final double tarifPpn;
+  final bool ppnTermasuk;
 
   const CompanyProfileEntity({
     this.id = 1,
@@ -1759,6 +1798,9 @@ class CompanyProfileEntity {
     this.alasanReject = '',
     this.jamKerjaHarian = '09:00-17:00;12:00-13:00',
     this.kategoriBeban = '',
+    this.pkp = false,
+    this.tarifPpn = 11.0,
+    this.ppnTermasuk = false,
   });
 
   double get thresholdApprovalPengeluaran => thresholdApprovalNominal;
@@ -1789,6 +1831,9 @@ class CompanyProfileEntity {
     String? alasanReject,
     String? jamKerjaHarian,
     String? kategoriBeban,
+    bool? pkp,
+    double? tarifPpn,
+    bool? ppnTermasuk,
   }) =>
       CompanyProfileEntity(
         id: id ?? this.id,
@@ -1816,6 +1861,9 @@ class CompanyProfileEntity {
         alasanReject: alasanReject ?? this.alasanReject,
         jamKerjaHarian: jamKerjaHarian ?? this.jamKerjaHarian,
         kategoriBeban: kategoriBeban ?? this.kategoriBeban,
+        pkp: pkp ?? this.pkp,
+        tarifPpn: tarifPpn ?? this.tarifPpn,
+        ppnTermasuk: ppnTermasuk ?? this.ppnTermasuk,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1842,6 +1890,9 @@ class CompanyProfileEntity {
         'alasanReject': alasanReject,
         'jamKerjaHarian': jamKerjaHarian,
         'kategoriBeban': kategoriBeban,
+        'pkp': pkp,
+        'tarifPpn': tarifPpn,
+        'ppnTermasuk': ppnTermasuk,
         'updatedAt': updatedAt,
       };
 
@@ -1871,6 +1922,9 @@ class CompanyProfileEntity {
         alasanReject: data['alasanReject'] as String? ?? '',
         jamKerjaHarian: data['jamKerjaHarian'] as String? ?? '09:00-17:00;12:00-13:00',
         kategoriBeban: data['kategoriBeban'] as String? ?? '',
+        pkp: data['pkp'] as bool? ?? false,
+        tarifPpn: (data['tarifPpn'] as num?)?.toDouble() ?? 11.0,
+        ppnTermasuk: data['ppnTermasuk'] as bool? ?? false,
       );
 }
 
