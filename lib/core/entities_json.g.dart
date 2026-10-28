@@ -556,6 +556,8 @@ extension ProductionTaskEntityJson on ProductionTaskEntity {
         'alasanReject': alasanReject,
         'qtyLebih': qtyLebih,
         'qtyPakaiSisa': qtyPakaiSisa,
+        'slotKunci': slotKunci,
+        'qtyJadi': qtyJadi,
       };
 }
 
@@ -585,6 +587,8 @@ ProductionTaskEntity productionTaskEntityFromJson(Map<String, dynamic> m) => Pro
       alasanReject: m['alasanReject'] as String?,
       qtyLebih: (m['qtyLebih'] as num).toInt(),
       qtyPakaiSisa: (m['qtyPakaiSisa'] as num).toInt(),
+      slotKunci: m['slotKunci'] as String?,
+      qtyJadi: (m['qtyJadi'] as num?)?.toInt() ?? 0,
     );
 
 extension ProductionTaskInvoiceCrossRefJson on ProductionTaskInvoiceCrossRef {
@@ -724,6 +728,7 @@ extension CompanyProfileEntityJson on CompanyProfileEntity {
         'pcsPerJamBowl': pcsPerJamBowl,
         'alasanTelat': alasanTelat,
         'alasanReject': alasanReject,
+        'jamKerjaHarian': jamKerjaHarian,
       };
 }
 
@@ -751,6 +756,7 @@ CompanyProfileEntity companyProfileEntityFromJson(Map<String, dynamic> m) => Com
       pcsPerJamBowl: (m['pcsPerJamBowl'] as num).toInt(),
       alasanTelat: m['alasanTelat'] as String,
       alasanReject: m['alasanReject'] as String,
+      jamKerjaHarian: m['jamKerjaHarian'] as String? ?? '09:00-17:00;12:00-13:00',
     );
 
 extension ActivityLogEntityJson on ActivityLogEntity {

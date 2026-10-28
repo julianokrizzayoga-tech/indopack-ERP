@@ -1297,6 +1297,10 @@ class ProductionTaskEntity {
   final String? alasanReject;
   final int qtyLebih;
   final int qtyPakaiSisa;
+  /// Mulai yang dikunci admin di papan jadwal ("yyyy-MM-dd HH:mm"); null = ikut antrean otomatis.
+  final String? slotKunci;
+  /// Jumlah yang sudah jadi saat tugas belum selesai; sisanya dijadwalkan ulang.
+  final int qtyJadi;
 
   const ProductionTaskEntity({
     required this.id,
@@ -1324,6 +1328,8 @@ class ProductionTaskEntity {
     this.alasanReject,
     this.qtyLebih = 0,
     this.qtyPakaiSisa = 0,
+    this.slotKunci,
+    this.qtyJadi = 0,
   }) : createdAt = createdAt ?? 0;
 
   ProductionTaskEntity copyWith({
@@ -1352,6 +1358,8 @@ class ProductionTaskEntity {
     Object? alasanReject = _sentinel,
     int? qtyLebih,
     int? qtyPakaiSisa,
+    Object? slotKunci = _sentinel,
+    int? qtyJadi,
   }) =>
       ProductionTaskEntity(
         id: id ?? this.id,
@@ -1379,6 +1387,8 @@ class ProductionTaskEntity {
         alasanReject: identical(alasanReject, _sentinel) ? this.alasanReject : alasanReject as String?,
         qtyLebih: qtyLebih ?? this.qtyLebih,
         qtyPakaiSisa: qtyPakaiSisa ?? this.qtyPakaiSisa,
+        slotKunci: identical(slotKunci, _sentinel) ? this.slotKunci : slotKunci as String?,
+        qtyJadi: qtyJadi ?? this.qtyJadi,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1407,6 +1417,8 @@ class ProductionTaskEntity {
         'alasanReject': alasanReject,
         'qtyLebih': qtyLebih,
         'qtyPakaiSisa': qtyPakaiSisa,
+        'slotKunci': slotKunci,
+        'qtyJadi': qtyJadi,
       };
 
   factory ProductionTaskEntity.fromFirestore(String id, Map<String, dynamic> data) => ProductionTaskEntity(
@@ -1435,6 +1447,8 @@ class ProductionTaskEntity {
         alasanReject: data['alasanReject'] as String?,
         qtyLebih: (data['qtyLebih'] as num?)?.toInt() ?? 0,
         qtyPakaiSisa: (data['qtyPakaiSisa'] as num?)?.toInt() ?? 0,
+        slotKunci: data['slotKunci'] as String?,
+        qtyJadi: (data['qtyJadi'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -1707,6 +1721,8 @@ class CompanyProfileEntity {
   final int pcsPerJamBowl;
   final String alasanTelat;
   final String alasanReject;
+  /// Jam kerja produksi + istirahat, "09:00-17:00;12:00-13:00" (owner 2026-10-28).
+  final String jamKerjaHarian;
 
   const CompanyProfileEntity({
     this.id = 1,
@@ -1732,6 +1748,7 @@ class CompanyProfileEntity {
     this.pcsPerJamBowl = 500,
     this.alasanTelat = '',
     this.alasanReject = '',
+    this.jamKerjaHarian = '09:00-17:00;12:00-13:00',
   });
 
   double get thresholdApprovalPengeluaran => thresholdApprovalNominal;
@@ -1760,6 +1777,7 @@ class CompanyProfileEntity {
     int? pcsPerJamBowl,
     String? alasanTelat,
     String? alasanReject,
+    String? jamKerjaHarian,
   }) =>
       CompanyProfileEntity(
         id: id ?? this.id,
@@ -1785,6 +1803,7 @@ class CompanyProfileEntity {
         pcsPerJamBowl: pcsPerJamBowl ?? this.pcsPerJamBowl,
         alasanTelat: alasanTelat ?? this.alasanTelat,
         alasanReject: alasanReject ?? this.alasanReject,
+        jamKerjaHarian: jamKerjaHarian ?? this.jamKerjaHarian,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1809,6 +1828,7 @@ class CompanyProfileEntity {
         'pcsPerJamBowl': pcsPerJamBowl,
         'alasanTelat': alasanTelat,
         'alasanReject': alasanReject,
+        'jamKerjaHarian': jamKerjaHarian,
         'updatedAt': updatedAt,
       };
 
@@ -1836,6 +1856,7 @@ class CompanyProfileEntity {
         pcsPerJamBowl: (data['pcsPerJamBowl'] as num?)?.toInt() ?? 500,
         alasanTelat: data['alasanTelat'] as String? ?? '',
         alasanReject: data['alasanReject'] as String? ?? '',
+        jamKerjaHarian: data['jamKerjaHarian'] as String? ?? '09:00-17:00;12:00-13:00',
       );
 }
 

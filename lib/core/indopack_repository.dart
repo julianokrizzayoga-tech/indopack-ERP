@@ -4543,38 +4543,53 @@ class IndopackRepository {
 
   JadwalAturan aturanJadwal(CompanyProfileEntity? p) {
     final profil = p ?? const CompanyProfileEntity();
+    // Owner 2026-10-28: jam kerja 09.00-17.00, istirahat 12.00-13.00 (bisa diubah di Aturan produksi).
+    final jk = JadwalAturan.bacaJamKerja(profil.jamKerjaHarian);
     return JadwalAturan(
-      jamKerjaPerHari: profil.jamKerjaPerHari,
+      jamKerjaPerHari: jk?.kapasitas ?? profil.jamKerjaPerHari,
       jamKhusus: JadwalProduksi.bacaJamKhusus(profil.jamKerjaKhusus),
       jamScreenBaru: profil.jamScreenBaru,
       jamScreenAda: profil.jamScreenAda,
       pcsPerJamCup: profil.pcsPerJamCup,
       pcsPerJamBowl: profil.pcsPerJamBowl,
+      jamMulai: jk?.mulai ?? 9.0,
+      istirahatMulai: jk?.istirahatMulai ?? 12.0,
+      istirahatLama: jk?.istirahatLama ?? 0.0,
     );
   }
 
-  double jamTask(ProductionTaskEntity task, JadwalAturan a) =>
-      JadwalProduksi.jamTask(
-        task.qtyTarget,
-        task.logoBaru,
-        JadwalProduksi.kecepatan(task.namaBarang, a),
-        a,
-      );
+  double jamTask(ProductionTaskEntity task, JadwalAturan a) {
+    final sisa = task.qtyTarget - task.qtyJadi;
+    final jam = JadwalProduksi.jamTask(sisa, task.logoBaru, JadwalProduksi.kecepatan(task.namaBarang, a), a);
+    // Sebagian sudah dicetak: screen sudah jadi, tinggal sisa cetak.
+    return task.qtyJadi > 0 ? jam - (task.logoBaru ? a.jamScreenBaru : a.jamScreenAda) : jam;
+  }
+
+  /// Deadline lengkap: tanggal + jam dibutuhkan (bawaan 17:00).
+  static DateTime? deadlineWaktu(ProductionTaskEntity t) {
+    final d = tanggalLokal(t.deadlineTanggal);
+    if (d == null) return null;
+    final p = t.deadlineJam.split(':');
+    final h = int.tryParse(p.first.trim()) ?? 17, m = p.length > 1 ? int.tryParse(p[1].trim()) ?? 0 : 0;
+    return DateTime(d.year, d.month, d.day, h, m);
+  }
+
+  static DateTime? slotKunciWaktu(ProductionTaskEntity t) => (t.slotKunci ?? '').isEmpty ? null : DateTime.tryParse(t.slotKunci!.replaceFirst(' ', 'T'));
 
   List<ProductionTaskEntity> urutkanAntrean(List<ProductionTaskEntity> tasks) {
     final list = tasks
-        .where((t) => t.status.toLowerCase() != 'selesai')
+        .where((t) => t.status.toLowerCase() != 'selesai' && t.status != 'Terkendala')
         .toList();
+    final jauh = DateTime(9999);
     list.sort((a, b) {
       final pA = a.status.toLowerCase() == 'proses' ? 1 : 0;
       final pB = b.status.toLowerCase() == 'proses' ? 1 : 0;
       if (pA != pB) return pB.compareTo(pA);
-      final uA = bobotUrgensi(a.urgency);
-      final uB = bobotUrgensi(b.urgency);
+      // Urgent manual (atau stok kurang) selalu di depan; sisanya: jam dibutuhkan paling awal = paling urgent.
+      final uA = a.urgency == 'Urgent' ? 1 : 0;
+      final uB = b.urgency == 'Urgent' ? 1 : 0;
       if (uA != uB) return uB.compareTo(uA);
-      final dA = tanggalLokal(a.deadlineTanggal) ?? const LocalDate(9999, 12, 31);
-      final dB = tanggalLokal(b.deadlineTanggal) ?? const LocalDate(9999, 12, 31);
-      final cmpD = dA.compareTo(dB);
+      final cmpD = (deadlineWaktu(a) ?? jauh).compareTo(deadlineWaktu(b) ?? jauh);
       if (cmpD != 0) return cmpD;
       final cmpIdx = a.orderIndex.compareTo(b.orderIndex);
       if (cmpIdx != 0) return cmpIdx;
@@ -4592,16 +4607,21 @@ class IndopackRepository {
     final a = aturanJadwal(profil);
     final antrean = urutkanAntrean(tasks);
     final jamMap = {for (final t in antrean) t.id: jamTask(t, a)};
+    // Jadwal hari ini mulai dari jam sekarang (jam yang sudah lewat tidak bisa dipakai).
+    final mulaiOffset = dari == null ? JadwalProduksi.offsetDari(DateTime.now(), a) : 0.0;
     final h = JadwalProduksi.susun(
       antrean
           .map((t) => JadwalItem(
                 id: t.id,
                 jam: jamMap[t.id]!,
                 deadline: tanggalLokal(t.deadlineTanggal),
+                deadlineWaktu: deadlineWaktu(t),
+                kunci: t.status.toLowerCase() == 'proses' ? null : slotKunciWaktu(t),
               ))
           .toList(),
       start,
       a,
+      mulaiOffset: mulaiOffset,
     );
     return HasilJadwal(
       antrean
@@ -6046,6 +6066,65 @@ class IndopackRepository {
         db.store.productionTasks[t.id] = current.copyWith(orderIndex: i + 1);
       }
     }
+  }
+
+  /// Label urgensi dari sisa waktu (slack): jam kerja tersedia sampai deadline dikurangi jam kerja tugas.
+  /// Telat < 0, Urgent ≤ 1 hari kerja (atau ditandai Urgent), Segera ≤ 3 hari kerja, selebihnya Normal.
+  String labelUrgensi(JadwalTask j, JadwalAturan a, {DateTime? sekarang}) {
+    if (j.rencana.telat) return 'Telat';
+    if (j.task.urgency == 'Urgent') return 'Urgent';
+    final dl = deadlineWaktu(j.task);
+    if (dl == null) return 'Normal';
+    final slack = JadwalProduksi.jamKerjaAntara(sekarang ?? DateTime.now(), dl, a) - j.jam;
+    final hari = a.jamKerjaPerHari <= 0 ? 7.0 : a.jamKerjaPerHari;
+    if (slack < 0) return 'Telat';
+    if (slack <= hari) return 'Urgent';
+    if (slack <= hari * 3) return 'Segera';
+    return 'Normal';
+  }
+
+  /// Taruh tugas di slot pilihan admin (dikunci, tidak digeser jadwal otomatis). null = kembali ke antrean otomatis.
+  Future<void> kunciSlotTugas(String taskId, DateTime? mulai) async {
+    final t = db.store.productionTasks[taskId];
+    if (t == null) return;
+    final teks = mulai == null
+        ? null
+        : '${mulai.year}-${mulai.month.toString().padLeft(2, '0')}-${mulai.day.toString().padLeft(2, '0')} '
+            '${mulai.hour.toString().padLeft(2, '0')}:${mulai.minute.toString().padLeft(2, '0')}';
+    db.store.productionTasks[taskId] = t.copyWith(slotKunci: teks);
+    logActivity(
+      tipe: 'PRODUCTION',
+      judul: mulai == null ? 'Slot dilepas' : 'Slot dikunci',
+      deskripsi: mulai == null ? 'Task ${t.nomorTask} kembali ke antrean otomatis' : 'Task ${t.nomorTask} dijadwalkan mulai $teks',
+      refId: taskId,
+    );
+  }
+
+  /// Kendala (mesin rusak, emulsi belum kering, bahan belum datang): tugas keluar dari jadwal sampai dilanjutkan.
+  Future<void> tandaiKendala(String taskId, String alasan) async {
+    final t = db.store.productionTasks[taskId];
+    if (t == null) return;
+    if (alasan.trim().isEmpty) throw ArgumentError('Pilih alasan kendala.');
+    db.store.productionTasks[taskId] = t.copyWith(status: 'Terkendala', alasanKendala: alasan.trim(), slotKunci: null);
+    logActivity(tipe: 'PRODUCTION', judul: 'Produksi terkendala', deskripsi: '${t.nomorTask}: ${alasan.trim()}', refId: taskId);
+  }
+
+  Future<void> lanjutkanTugas(String taskId) async {
+    final t = db.store.productionTasks[taskId];
+    if (t == null || t.status != 'Terkendala') return;
+    db.store.productionTasks[taskId] = t.copyWith(status: t.mulaiTimestamp != null ? 'Proses' : 'Menunggu');
+    logActivity(tipe: 'PRODUCTION', judul: 'Produksi dilanjutkan', deskripsi: '${t.nomorTask} kembali ke antrean', refId: taskId);
+  }
+
+  /// Belum selesai hari ini: catat jumlah yang sudah jadi; sisanya dijadwalkan ulang di slot berikutnya.
+  Future<void> catatProgresTugas(String taskId, int qtyJadi) async {
+    final t = db.store.productionTasks[taskId];
+    if (t == null) return;
+    if (qtyJadi < 0 || qtyJadi >= t.qtyTarget) {
+      throw ArgumentError('Jumlah jadi harus 0 sampai kurang dari ${t.qtyTarget}. Kalau sudah semua, tekan Selesai.');
+    }
+    db.store.productionTasks[taskId] = t.copyWith(qtyJadi: qtyJadi);
+    logActivity(tipe: 'PRODUCTION', judul: 'Progres produksi', deskripsi: '${t.nomorTask}: $qtyJadi dari ${t.qtyTarget} jadi', refId: taskId);
   }
 
   Future<void> updateProductionTaskUrgency(String taskId, String urgency) async {

@@ -1244,14 +1244,15 @@ void main() {
     expect(t1.logoBaru, isTrue); // customer belum pernah produksi -> screening logo baru 2 jam
     final rabu = LocalDate.parse('2026-10-21');
     expect(repo.susunJadwal([t1], db.store.companyProfile, rabu).untuk(t1.id)!.jam, closeTo(5, 1e-9));
-    // Order baru 8.000 pcs deadline Rabu: 2 + 8 = 10 jam, Rabu tinggal 5 jam -> selesai Kamis, kurang 5 jam
-    final cek = await repo.cekJadwalPesanan([('Cup 16oz', 8000)], 'C1', '2026-10-21', dari: rabu);
+    // Owner 2026-10-28: kerja 09-17, istirahat 12-13 = 7 jam/hari.
+    // Order baru 8.000 pcs deadline Kamis 17:00: 2 + 8 = 10 jam. Rabu sisa 2 jam + Kamis 7 jam = 9 -> kurang 1 jam, selesai Jumat.
+    final cek = await repo.cekJadwalPesanan([('Cup 16oz', 8000)], 'C1', '2026-10-22', dari: rabu);
     expect(cek.jamPesanan, closeTo(10, 1e-9));
-    expect(cek.selesai, LocalDate.parse('2026-10-22'));
+    expect(cek.selesai, LocalDate.parse('2026-10-23'));
     expect(cek.telat, isTrue);
-    expect(cek.jamKurang, closeTo(5, 1e-9));
-    await repo.aturJamKerjaTanggal(rabu, 15); // lembur
-    expect((await repo.cekJadwalPesanan([('Cup 16oz', 8000)], 'C1', '2026-10-21', dari: rabu)).telat, isFalse);
+    expect(cek.jamKurang, closeTo(1, 1e-9));
+    await repo.aturJamKerjaTanggal(rabu, 12); // lembur Rabu: 7 jam untuk order baru + 3 jam Kamis -> selesai Kamis 12:00
+    expect((await repo.cekJadwalPesanan([('Cup 16oz', 8000)], 'C1', '2026-10-22', dari: rabu)).telat, isFalse);
     await repo.updateProductionTaskStatus(t1.id, 'Selesai');
     expect(await repo.logoBaruBawaan('C1'), isFalse); // screen customer sudah ada
   });
@@ -1259,9 +1260,52 @@ void main() {
   test('makingATaskUrgentShowsWhichOrdersBecomeLate', () async {
     ProductionTaskEntity t(String id, int qty, String deadline) =>
         ProductionTaskEntity(id: id, nomorTask: id, kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: qty, deadlineTanggal: deadline, logoBaru: false);
-    db.store.productionTasks['T1'] = t('T1', 7000, '2026-10-21'); // 8 jam
+    db.store.productionTasks['T1'] = t('T1', 5000, '2026-10-21'); // 6 jam, muat Rabu (7 jam)
     db.store.productionTasks['T2'] = t('T2', 15000, '2026-10-23'); // 16 jam
     expect((await repo.dampakUrgent('T2', LocalDate.parse('2026-10-21'))).map((x) => x.id), ['T1']);
+  });
+
+  test('scheduleSlotsFollowWallClockLockedSlotsAndDeadlineHour', () async {
+    // Owner 2026-10-28: jam paling awal = paling urgent; slot pilihan admin dikunci; istirahat 12-13.
+    ProductionTaskEntity t(String id, int qty, String deadline, String jam) => ProductionTaskEntity(
+        id: id, nomorTask: id, kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: qty, deadlineTanggal: deadline, deadlineJam: jam, logoBaru: false);
+    final rabu = LocalDate.parse('2026-10-21');
+    db.store.productionTasks['A'] = t('A', 2000, '2026-10-23', '10:00'); // 3 jam
+    db.store.productionTasks['B'] = t('B', 1000, '2026-10-21', '15:00'); // 2 jam, paling awal dibutuhkan
+    var h = repo.susunJadwal(repo.getActiveProductionTasks(), db.store.companyProfile, rabu);
+    expect(h.tugas.first.task.id, 'B');
+    expect(h.untuk('B')!.rencana.mulaiPada, DateTime(2026, 10, 21, 9));
+    expect(h.untuk('B')!.rencana.selesaiPada, DateTime(2026, 10, 21, 11));
+    // A: 11:00-12:00 lalu lanjut 13:00-15:00 (istirahat dilewati).
+    expect(h.untuk('A')!.rencana.segmen.map((s) => (s.mulai.hour, s.selesai.hour)), [(11, 15)]);
+    expect(h.untuk('A')!.rencana.selesaiPada, DateTime(2026, 10, 21, 15));
+
+    // Admin menaruh A di slot Rabu 13:00 (dikunci): B tetap 09-11, A 13-16.
+    await repo.kunciSlotTugas('A', DateTime(2026, 10, 21, 13));
+    h = repo.susunJadwal(repo.getActiveProductionTasks(), db.store.companyProfile, rabu);
+    expect(h.untuk('A')!.rencana.dikunci, isTrue);
+    expect(h.untuk('A')!.rencana.mulaiPada, DateTime(2026, 10, 21, 13));
+    expect(h.untuk('A')!.rencana.selesaiPada, DateTime(2026, 10, 21, 16));
+    await repo.kunciSlotTugas('A', null);
+    expect(db.store.productionTasks['A']!.slotKunci, isNull);
+
+    // Label dari sisa waktu: B butuh 2 jam, deadline Rabu 15:00, dilihat Rabu 09:00 -> sisa 5 jam kerja - 2 = 3 <= 7 -> Urgent.
+    final a = repo.aturanJadwal(db.store.companyProfile);
+    expect(repo.labelUrgensi(h.untuk('B')!, a, sekarang: DateTime(2026, 10, 21, 9)), 'Urgent');
+    expect(repo.labelUrgensi(h.untuk('A')!, a, sekarang: DateTime(2026, 10, 21, 9)), 'Segera');
+
+    // Kendala: keluar dari jadwal, lalu dilanjutkan.
+    await repo.tandaiKendala('B', 'Mesin / rakel bermasalah');
+    h = repo.susunJadwal(repo.getActiveProductionTasks(), db.store.companyProfile, rabu);
+    expect(h.untuk('B'), isNull);
+    expect(h.untuk('A')!.rencana.mulaiPada, DateTime(2026, 10, 21, 9));
+    await repo.lanjutkanTugas('B');
+    expect(db.store.productionTasks['B']!.status, 'Menunggu');
+
+    // Belum selesai: 1.200 dari 2.000 jadi -> sisa 800 pcs = 0,8 jam (tanpa screening lagi).
+    await repo.catatProgresTugas('A', 1200);
+    expect(repo.jamTask(db.store.productionTasks['A']!, a), closeTo(0.8, 1e-9));
+    await expectLater(repo.catatProgresTugas('A', 2000), throwsArgumentError);
   });
 
   test('extraPrintedCupsAreKeptForTheSameCustomer', () async {

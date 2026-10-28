@@ -101,6 +101,11 @@ class JadwalAturan {
   final int pcsPerJamCup;
   final int pcsPerJamBowl;
 
+  /// Jam dinding mulai kerja (9.0 = 09.00) dan istirahat; dipakai untuk slot jam di papan jadwal.
+  final double jamMulai;
+  final double istirahatMulai;
+  final double istirahatLama;
+
   const JadwalAturan({
     this.jamKerjaPerHari = 10.0,
     this.jamKhusus = const {},
@@ -108,6 +113,9 @@ class JadwalAturan {
     this.jamScreenAda = 1.0,
     this.pcsPerJamCup = 1000,
     this.pcsPerJamBowl = 500,
+    this.jamMulai = 9.0,
+    this.istirahatMulai = 12.0,
+    this.istirahatLama = 1.0,
   });
 
   JadwalAturan copyWith({
@@ -117,6 +125,9 @@ class JadwalAturan {
     double? jamScreenAda,
     int? pcsPerJamCup,
     int? pcsPerJamBowl,
+    double? jamMulai,
+    double? istirahatMulai,
+    double? istirahatLama,
   }) =>
       JadwalAturan(
         jamKerjaPerHari: jamKerjaPerHari ?? this.jamKerjaPerHari,
@@ -125,7 +136,37 @@ class JadwalAturan {
         jamScreenAda: jamScreenAda ?? this.jamScreenAda,
         pcsPerJamCup: pcsPerJamCup ?? this.pcsPerJamCup,
         pcsPerJamBowl: pcsPerJamBowl ?? this.pcsPerJamBowl,
+        jamMulai: jamMulai ?? this.jamMulai,
+        istirahatMulai: istirahatMulai ?? this.istirahatMulai,
+        istirahatLama: istirahatLama ?? this.istirahatLama,
       );
+
+  /// "09:00-17:00;12:00-13:00" → jam mulai, kapasitas (tanpa istirahat), istirahat. Isian rusak → null.
+  static ({double mulai, double kapasitas, double istirahatMulai, double istirahatLama})? bacaJamKerja(String teks) {
+    double? jam(String s) {
+      final p = s.trim().split(':');
+      if (p.length != 2) return null;
+      final h = int.tryParse(p[0]), m = int.tryParse(p[1]);
+      if (h == null || m == null || h < 0 || h > 24 || m < 0 || m > 59) return null;
+      return h + m / 60;
+    }
+
+    final bagian = teks.split(';');
+    final kerja = bagian.first.split('-');
+    if (kerja.length != 2) return null;
+    final mulai = jam(kerja[0]), selesai = jam(kerja[1]);
+    if (mulai == null || selesai == null || selesai <= mulai) return null;
+    var iMulai = 0.0, iLama = 0.0;
+    if (bagian.length > 1 && bagian[1].trim().isNotEmpty) {
+      final ist = bagian[1].split('-');
+      final a = ist.length == 2 ? jam(ist[0]) : null, b = ist.length == 2 ? jam(ist[1]) : null;
+      if (a != null && b != null && b > a && a >= mulai && b <= selesai) {
+        iMulai = a;
+        iLama = b - a;
+      }
+    }
+    return (mulai: mulai, kapasitas: selesai - mulai - iLama, istirahatMulai: iMulai, istirahatLama: iLama);
+  }
 }
 
 class JadwalItem {
@@ -133,11 +174,28 @@ class JadwalItem {
   final double jam;
   final LocalDate? deadline;
 
+  /// Deadline lengkap dengan jam (tanggal + jam dibutuhkan). Bila ada, telat dihitung sampai menit.
+  final DateTime? deadlineWaktu;
+
+  /// Mulai yang dikunci admin: tanggal + jam dinding. Ditempatkan sebelum antrean otomatis.
+  final DateTime? kunci;
+
   const JadwalItem({
     required this.id,
     required this.jam,
     this.deadline,
+    this.deadlineWaktu,
+    this.kunci,
   });
+}
+
+/// Potongan kerja satu tugas pada satu hari (jam dinding).
+class JadwalSegmen {
+  final LocalDate tanggal;
+  final DateTime mulai;
+  final DateTime selesai;
+  final double jam;
+  const JadwalSegmen(this.tanggal, this.mulai, this.selesai, this.jam);
 }
 
 class JadwalRencana {
@@ -146,6 +204,8 @@ class JadwalRencana {
   final Map<LocalDate, double> perHari;
   final LocalDate? selesai;
   final bool telat;
+  final List<JadwalSegmen> segmen;
+  final bool dikunci;
 
   const JadwalRencana({
     required this.id,
@@ -153,9 +213,13 @@ class JadwalRencana {
     required this.perHari,
     required this.selesai,
     required this.telat,
+    this.segmen = const [],
+    this.dikunci = false,
   });
 
   LocalDate? get mulai => perHari.keys.isNotEmpty ? perHari.keys.first : null;
+  DateTime? get mulaiPada => segmen.isEmpty ? null : segmen.first.mulai;
+  DateTime? get selesaiPada => segmen.isEmpty ? null : segmen.last.selesai;
 }
 
 class JadwalHasil {
@@ -205,47 +269,136 @@ class JadwalProduksi {
     return a.jamKerjaPerHari;
   }
 
+  /// Jam kerja ke-[offset] pada [tgl] → jam dinding (lewati istirahat). [akhir]: ujung potongan,
+  /// sehingga potongan yang berakhir tepat saat istirahat tertulis 12.00, bukan 13.00.
+  static DateTime jamDinding(LocalDate tgl, double offset, JadwalAturan a, {bool akhir = false}) {
+    final sebelumIstirahat = a.istirahatMulai - a.jamMulai;
+    final lewat = a.istirahatLama > 0 && sebelumIstirahat > 0 && (akhir ? offset > sebelumIstirahat + _eps : offset >= sebelumIstirahat - _eps);
+    final jam = a.jamMulai + offset + (lewat ? a.istirahatLama : 0);
+    final menit = (jam * 60).round();
+    return DateTime(tgl.year, tgl.month, tgl.day).add(Duration(minutes: menit));
+  }
+
+  /// Kebalikan [jamDinding]: jam dinding → jam kerja ke-berapa pada hari itu (dibatasi 0..kapasitas).
+  static double offsetDari(DateTime waktu, JadwalAturan a) {
+    final jam = waktu.hour + waktu.minute / 60;
+    var o = jam - a.jamMulai;
+    if (a.istirahatLama > 0 && jam >= a.istirahatMulai) {
+      o -= jam >= a.istirahatMulai + a.istirahatLama ? a.istirahatLama : jam - a.istirahatMulai;
+    }
+    final kap = kapasitas(LocalDate(waktu.year, waktu.month, waktu.day), a);
+    return o < 0 ? 0 : (o > kap ? kap : o);
+  }
+
+  /// Jam kerja yang tersedia dari [dari] sampai [sampai] (kapasitas harian, jam khusus, akhir pekan).
+  static double jamKerjaAntara(DateTime dari, DateTime sampai, JadwalAturan a) {
+    if (!sampai.isAfter(dari)) return 0;
+    var total = 0.0;
+    final awalHari = LocalDate(dari.year, dari.month, dari.day);
+    final akhir = LocalDate(sampai.year, sampai.month, sampai.day);
+    var d = awalHari;
+    while (d <= akhir) {
+      final kap = kapasitas(d, a);
+      final awal = d == awalHari ? offsetDari(dari, a) : 0.0;
+      final ujung = d == akhir ? offsetDari(sampai, a) : kap;
+      if (ujung > awal) total += ujung - awal;
+      d = d.plusDays(1);
+    }
+    return total;
+  }
+
+  /// Susun antrean: tugas yang dikunci admin menempati slotnya dulu, sisanya mengisi waktu kosong
+  /// berurutan dari [dari] (+ [mulaiOffset] jam kerja yang sudah lewat hari ini). Tugas boleh terpotong
+  /// istirahat, slot terkunci, atau pergantian hari.
   static JadwalHasil susun(
     List<JadwalItem> antrean,
     LocalDate dari,
     JadwalAturan a, {
     int batasHari = 366,
+    double mulaiOffset = 0,
   }) {
-    final beban = <LocalDate, double>{};
-    final akhir = dari.plusDays(batasHari);
-    var tgl = dari;
-    var sisaHari = kapasitas(tgl, a);
-    final rencana = <JadwalRencana>[];
+    final hari = <LocalDate>[for (var i = 0; i < batasHari; i++) dari.plusDays(i)];
+    final kap = [for (final d in hari) kapasitas(d, a)];
+    final terpakai = <int, List<(double, double)>>{};
+    if (mulaiOffset > _eps && kap.isNotEmpty) {
+      terpakai[0] = [(0.0, mulaiOffset < kap[0] ? mulaiOffset : kap[0])];
+    }
 
-    for (final item in antrean) {
-      var sisa = item.jam;
-      final perHari = <LocalDate, double>{};
-      while (sisa > _eps && tgl < akhir) {
-        if (sisaHari <= _eps) {
-          tgl = tgl.plusDays(1);
-          sisaHari = kapasitas(tgl, a);
-          continue;
+    List<(int, double, double)> tempatkan(int hariMulai, double offMulai, double jam) {
+      final seg = <(int, double, double)>[];
+      var sisa = jam;
+      var i = hariMulai;
+      var o = offMulai;
+      while (sisa > _eps && i < hari.length) {
+        final pakai = [...?terpakai[i]]..sort((x, y) => x.$1.compareTo(y.$1));
+        var cari = o;
+        for (final (s, e) in [...pakai, (kap[i], kap[i])]) {
+          if (cari < s - _eps) {
+            final ambil = sisa < s - cari ? sisa : s - cari;
+            seg.add((i, cari, cari + ambil));
+            (terpakai[i] ??= []).add((cari, cari + ambil));
+            sisa -= ambil;
+            cari += ambil;
+            if (sisa <= _eps) break;
+          }
+          if (e > cari) cari = e;
         }
-        final pakai = sisa < sisaHari ? sisa : sisaHari;
-        perHari[tgl] = (perHari[tgl] ?? 0.0) + pakai;
-        beban[tgl] = (beban[tgl] ?? 0.0) + pakai;
-        sisa -= pakai;
-        sisaHari -= pakai;
+        if (sisa > _eps) {
+          i++;
+          o = 0;
+        }
       }
-      final selesai = sisa > _eps
-          ? null
-          : (perHari.keys.isNotEmpty ? perHari.keys.last : tgl);
+      return seg;
+    }
+
+    final hasil = <String, (List<(int, double, double)>, bool)>{};
+    // 1. Slot yang dikunci admin (yang belum lewat).
+    for (final item in antrean.where((x) => x.kunci != null)) {
+      final k = item.kunci!;
+      final idx = LocalDate(k.year, k.month, k.day).toDateTime().difference(dari.toDateTime()).inDays;
+      if (idx < 0 || idx >= hari.length) continue;
+      hasil[item.id] = (tempatkan(idx, offsetDari(k, a), item.jam), true);
+    }
+    // 2. Antrean otomatis berurutan.
+    var ci = 0;
+    var co = 0.0;
+    for (final item in antrean.where((x) => !hasil.containsKey(x.id))) {
+      final seg = tempatkan(ci, co, item.jam);
+      hasil[item.id] = (seg, false);
+      if (seg.isNotEmpty) {
+        ci = seg.last.$1;
+        co = seg.last.$3;
+      }
+    }
+
+    final beban = <LocalDate, double>{};
+    final rencana = <JadwalRencana>[];
+    for (final item in antrean) {
+      final (seg, dikunci) = hasil[item.id]!;
+      final perHari = <LocalDate, double>{};
+      final segmen = <JadwalSegmen>[];
+      for (final (i, s, e) in seg) {
+        final d = hari[i];
+        perHari[d] = (perHari[d] ?? 0.0) + (e - s);
+        beban[d] = (beban[d] ?? 0.0) + (e - s);
+        segmen.add(JadwalSegmen(d, jamDinding(d, s, a), jamDinding(d, e, a, akhir: true), e - s));
+      }
+      final terjadwal = seg.fold<double>(0.0, (t, x) => t + x.$3 - x.$2);
+      final lengkap = item.jam - terjadwal <= _eps;
+      final selesai = lengkap ? (perHari.keys.isNotEmpty ? perHari.keys.last : dari) : null;
       final telat = selesai == null ||
-          (item.deadline != null && selesai > item.deadline!);
-      rencana.add(
-        JadwalRencana(
-          id: item.id,
-          jam: item.jam,
-          perHari: perHari,
-          selesai: selesai,
-          telat: telat,
-        ),
-      );
+          (item.deadlineWaktu != null && segmen.isNotEmpty
+              ? segmen.last.selesai.isAfter(item.deadlineWaktu!)
+              : (item.deadline != null && selesai > item.deadline!));
+      rencana.add(JadwalRencana(
+        id: item.id,
+        jam: item.jam,
+        perHari: perHari,
+        selesai: selesai,
+        telat: telat,
+        segmen: segmen,
+        dikunci: dikunci,
+      ));
     }
     return JadwalHasil(rencana, beban);
   }
