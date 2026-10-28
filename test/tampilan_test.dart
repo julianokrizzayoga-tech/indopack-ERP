@@ -34,6 +34,7 @@ import 'package:gudangku/ui/screens/notif_tema.dart';
 import 'package:gudangku/ui/screens/onboarding.dart';
 import 'package:gudangku/ui/screens/error_screen.dart';
 import 'package:gudangku/ui/screens/grafik.dart';
+import 'package:gudangku/ui/screens/gaji.dart';
 import 'package:gudangku/core/analitik.dart';
 import 'package:hive_ce/hive.dart';
 
@@ -167,6 +168,14 @@ void main() {
   });
   testWidgets('nilai stok per tanggal', (t) async => render(t, 'nilai_stok', const NilaiStokScreen(), h: 1300));
   testWidgets('ppn bulanan', (t) async => render(t, 'ppn', const PpnScreen(), h: 900));
+  testWidgets('gaji', (t) async {
+    await t.runAsync(() async {
+      await gk.repo.simpanKaryawan(const KaryawanEntity(id: 'K1', nama: 'Dodi', skema: 'BORONGAN', tarifPcs: 40, tunjangan: 100000));
+      await gk.repo.simpanKaryawan(const KaryawanEntity(id: 'K2', nama: 'Sari', peran: 'Admin', gajiPokok: 3500000, tunjangan: 250000));
+      await gk.repo.beriKasbon(const KaryawanEntity(id: 'K2', nama: 'Sari'), 300000);
+    });
+    await render(t, 'gaji', const GajiScreen(), h: 1500);
+  });
   for (final j in JenisGrafik.values) {
     testWidgets('grafik ${j.name}', (t) async => render(t, 'grafik_${j.name}', GrafikScreen(j), h: 1300));
   }
