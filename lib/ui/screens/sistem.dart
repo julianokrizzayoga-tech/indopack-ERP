@@ -425,6 +425,30 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
             ],
           ]),
         ),
+        const SectionHeader('HP pembukuan'),
+        GkCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              switch (gk.db.store.companyProfile?.perangkatJurnal ?? '') {
+                '' => 'Belum dipilih (otomatis HP Owner pertama yang membuka app)',
+                final k => 'Kode $k${k == IndopackRepository.kodePerangkat ? ' · HP ini' : ''}',
+              },
+              style: tB,
+            ),
+            const SizedBox(height: 2),
+            const Text('Hanya HP ini yang membuat jurnal otomatis (seperti satu server Odoo), supaya dua HP Owner tidak mencatat dobel. Pindahkan bila HP Owner ganti.', style: tSmall),
+            if ((gk.db.store.companyProfile?.perangkatJurnal ?? '') != IndopackRepository.kodePerangkat) ...[
+              gap10,
+              GkButton('Jadikan HP ini', kind: BtnKind.outline, small: true, onTap: () async {
+                await gk.act(context, (r) async {
+                  await r.jadikanHpPembukuan();
+                  return true;
+                }, done: 'HP ini jadi HP pembukuan');
+                if (mounted) setState(() {});
+              }),
+            ],
+          ]),
+        ),
         const SectionHeader('Kop invoice PDF'),
         GkCard(
           child: Column(children: [
@@ -498,6 +522,7 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
         thresholdPiutangHari: parseAngka(_piutang.text),
         thresholdApprovalDiskonPersen: double.tryParse(_diskon.text.replaceAll(',', '.')) ?? _p.thresholdApprovalDiskonPersen,
         pkp: _pkp,
+        perangkatJurnal: gk.db.store.companyProfile?.perangkatJurnal ?? _p.perangkatJurnal,
         tarifPpn: (double.tryParse(_tarif.text.replaceAll(',', '.')) ?? _p.tarifPpn).clamp(0.0, 100.0),
         ppnTermasuk: _ppnTermasuk,
         updatedAt: DateTime.now().millisecondsSinceEpoch,

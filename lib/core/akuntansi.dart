@@ -422,8 +422,9 @@ RencanaJurnal? jurnalKas(
       : pisahPpn(jurnalDua('KAS-${tx.id}', tx.tanggal, ref, ket, lawan, Akun.KAS, tx.nominal, pesanan), lawan, Akun.PPN_MASUKAN, tx.ppn);
 }
 
-RencanaJurnal? jurnalMutasiStok(StockMovementEntity m, [String? pesanan]) {
-  final kunci = 'STK-${m.id}';
+RencanaJurnal? jurnalMutasiStok(StockMovementEntity m, [String? pesanan, String? kodeHp]) {
+  // Mutasi dari HP lain memakai ID globalnya, supaya tidak bentrok dengan nomor lokal HP pembukuan.
+  final kunci = m.uid == null || kodeHp == null || m.uid!.startsWith('$kodeHp-') ? 'STK-${m.id}' : 'STK-${m.uid}';
   final ket = _takeStr('${m.tipe} ${m.kodeBarang} ${m.qty} pcs: ${m.referensi}', 160);
   RencanaJurnal? j(String debit, String kredit, [double? v]) => jurnalDua(
         kunci,

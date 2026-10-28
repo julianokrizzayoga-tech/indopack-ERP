@@ -447,6 +447,28 @@ class FirestoreSyncManager {
         }, onError: (_) {}),
       );
 
+      // 11e. Data yang hanya ditambah dari HP lain: mutasi stok, tautan tugas↔invoice, harga khusus customer.
+      for (final (koleksi, terima) in [
+        ('stock_movements', terimaMutasi),
+        ('task_invoice_refs', terimaTautanTugas),
+        ('harga_khusus', terimaHargaKhusus),
+      ]) {
+        _listeners.add(
+          fs.collection(koleksi).snapshots().listen((snapshot) {
+            if (terima == null) return;
+            isApplyingRemoteChanges = true;
+            try {
+              for (final c in snapshot.docChanges) {
+                final d = c.doc.data();
+                if (c.type != DocumentChangeType.removed && d != null) terima(c.doc.id, d);
+              }
+            } finally {
+              isApplyingRemoteChanges = false;
+            }
+          }, onError: (_) {}),
+        );
+      }
+
       // 11a. Listen Jurnal (create-only; tidak pernah diubah/dihapus)
       _listeners.add(
         fs.collection('jurnal').snapshots().listen((snapshot) {
@@ -846,6 +868,18 @@ class FirestoreSyncManager {
 
   /// Daftar log di HP; diisi app supaya log dari HP lain ikut tampil.
   static List<ActivityLogEntity>? logAktivitas;
+
+  /// Penerima data dari HP lain (diisi app sebelum sinkron dimulai).
+  static void Function(String id, Map<String, dynamic> data)? terimaMutasi, terimaTautanTugas, terimaHargaKhusus;
+
+  /// Tulis satu dokumen apa adanya (data yang hanya ditambah atau ditimpa utuh).
+  static Future<void> syncDoc(String koleksi, String id, Map<String, dynamic> data) async {
+    final fs = _tryFirestore();
+    if (fs == null) return;
+    try {
+      await fs.collection(koleksi).doc(id).set(data);
+    } catch (_) {}
+  }
 
   /// Daftar batch FIFO di HP; diisi app supaya batch dari HP lain ikut masuk.
   static List<StockBatchEntity>? batchStok;

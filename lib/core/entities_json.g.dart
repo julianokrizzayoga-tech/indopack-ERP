@@ -74,6 +74,7 @@ extension StockMovementEntityJson on StockMovementEntity {
         'tujuanManual': tujuanManual,
         'hargaSatuan': hargaSatuan,
         'fotoLampiranPath': fotoLampiranPath,
+        'uid': uid,
       };
 }
 
@@ -93,6 +94,7 @@ StockMovementEntity stockMovementEntityFromJson(Map<String, dynamic> m) => Stock
       tujuanManual: m['tujuanManual'] as String?,
       hargaSatuan: (m['hargaSatuan'] as num).toDouble(),
       fotoLampiranPath: m['fotoLampiranPath'] as String?,
+      uid: m['uid'] as String?,
     );
 
 extension PriceHistoryEntityJson on PriceHistoryEntity {
@@ -747,6 +749,7 @@ extension CompanyProfileEntityJson on CompanyProfileEntity {
         'ppnTermasuk': ppnTermasuk,
         'bebanRutin': bebanRutin,
         'anggaranBeban': anggaranBeban,
+        'perangkatJurnal': perangkatJurnal,
       };
 }
 
@@ -781,6 +784,7 @@ CompanyProfileEntity companyProfileEntityFromJson(Map<String, dynamic> m) => Com
       ppnTermasuk: m['ppnTermasuk'] as bool? ?? false,
       bebanRutin: m['bebanRutin'] as String? ?? '',
       anggaranBeban: m['anggaranBeban'] as String? ?? '',
+      perangkatJurnal: m['perangkatJurnal'] as String? ?? '',
     );
 
 extension ActivityLogEntityJson on ActivityLogEntity {

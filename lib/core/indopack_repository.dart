@@ -1900,12 +1900,14 @@ class IndopackRepository {
     double harga,
   ) async {
     final id = 'SP-$customerId-$kodeBarang';
-    db.specialPrices[id] = CustomerSpecialPriceEntity(
+    final sp = CustomerSpecialPriceEntity(
       id: id,
       customerId: customerId,
       kodeBarang: kodeBarang,
       hargaKhusus: harga,
     );
+    db.specialPrices[id] = sp;
+    await FirestoreSyncManager.syncDoc('harga_khusus', id, sp.toJson());
   }
 
   Future<KebiasaanCustomer> kebiasaanCustomer(String customerId) async {
@@ -2405,11 +2407,13 @@ class IndopackRepository {
         logoBaru: logoBaru,
       );
       db.store.productionTasks[newTask.id] = newTask;
-      db.taskInvoiceRefs.add(ProductionTaskInvoiceCrossRef(
+      final ref = ProductionTaskInvoiceCrossRef(
         taskId: taskId,
         invoiceId: invoice.id,
         qtyDefisit: isDefisit ? defisitQty : it.qty,
-      ));
+      );
+      db.taskInvoiceRefs.add(ref);
+      await FirestoreSyncManager.syncDoc('task_invoice_refs', '${ref.taskId}__${ref.invoiceId}', ref.toJson());
     }
   }
 
@@ -3481,7 +3485,7 @@ class IndopackRepository {
       if (jh != null) out.add(jh);
     }
     for (final m in mutasi) {
-      final jm = jurnalMutasiStok(m, pesananMutasi(m));
+      final jm = jurnalMutasiStok(m, pesananMutasi(m), kodePerangkat);
       if (jm != null) out.add(jm);
     }
     return out;
@@ -3835,6 +3839,68 @@ class IndopackRepository {
       if (t.ppn > 0 && t.statusApproval == 'Disetujui' && normalTanggal(t.tanggal).startsWith(bulan)) masukan += t.ppn;
     }
     return (keluaran: keluaran, masukan: masukan);
+  }
+
+  // ───────── Data per HP yang disinkron (mutasi stok, tautan tugas, harga khusus) ─────────
+
+  Set<String>? _uidMutasi;
+  int _uidPanjang = -1;
+  Set<String> get _uids {
+    if (_uidMutasi == null || _uidPanjang != db.stockMovements.length) {
+      _uidMutasi = {for (final m in db.stockMovements) ?m.uid};
+      _uidPanjang = db.stockMovements.length;
+    }
+    return _uidMutasi!;
+  }
+
+  /// Kirim mutasi stok HP ini yang belum di cloud, supaya riwayat stok, 3-way match, laba pesanan,
+  /// dan jurnal persediaan sama di semua HP.
+  Future<void> unggahMutasiTertunda() async {
+    for (var i = 0; i < db.stockMovements.length; i++) {
+      final m = db.stockMovements[i];
+      if (m.uid != null) continue;
+      final baru = m.denganId(m.id, '$kodePerangkat-${m.id}-${m.timestamp}');
+      db.stockMovements[i] = baru;
+      _uids.add(baru.uid!);
+      await FirestoreSyncManager.syncDoc('stock_movements', baru.uid!, baru.toJson()..remove('id'));
+    }
+  }
+
+  /// Mutasi dari HP lain: hanya riwayat (stok barang & batch sudah tersinkron sendiri), nomor lokal baru.
+  void terimaMutasi(String uid, Map<String, dynamic> data) {
+    if (_uids.contains(uid)) return;
+    db.stockMovements.add(stockMovementEntityFromJson({...data, 'id': db.nextMovementId(), 'uid': uid}));
+    _uids.add(uid);
+    _uidPanjang = db.stockMovements.length;
+  }
+
+  void terimaTautanTugas(String id, Map<String, dynamic> d) {
+    final taskId = d['taskId'] as String?, invoiceId = d['invoiceId'] as String?;
+    if (taskId == null || invoiceId == null) return;
+    if (db.taskInvoiceRefs.any((r) => r.taskId == taskId && r.invoiceId == invoiceId)) return;
+    db.taskInvoiceRefs.add(ProductionTaskInvoiceCrossRef(taskId: taskId, invoiceId: invoiceId, qtyDefisit: (d['qtyDefisit'] as num?)?.toInt() ?? 0));
+  }
+
+  void terimaHargaKhusus(String id, Map<String, dynamic> d) {
+    if ((d['hargaKhusus'] as num?) == null) return;
+    db.specialPrices[id] = customerSpecialPriceEntityFromJson({...d, 'id': id});
+  }
+
+  /// Saat login: unggah data lokal lama (sebelum sinkron ini ada). Aman diulang: ID dokumennya tetap.
+  Future<void> unggahDataLokal() async {
+    await unggahMutasiTertunda();
+    for (final r in db.taskInvoiceRefs.toList()) {
+      await FirestoreSyncManager.syncDoc('task_invoice_refs', '${r.taskId}__${r.invoiceId}', r.toJson());
+    }
+    for (final sp in db.specialPrices.values.toList()) {
+      await FirestoreSyncManager.syncDoc('harga_khusus', sp.id, sp.toJson());
+    }
+  }
+
+  /// Jadikan HP ini satu-satunya HP pembukuan (yang memposting jurnal otomatis).
+  Future<void> jadikanHpPembukuan() async {
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    await saveCompanyProfile(p.copyWith(perangkatJurnal: kodePerangkat, updatedAt: DateTime.now().millisecondsSinceEpoch));
   }
 
   // ───────── 3-way match (Odoo: bill control PO · terima · faktur) ─────────

@@ -867,6 +867,30 @@ void main() {
     expect((c.item.qty, c.diterima, c.reject), (2000, 1900, 100));
   });
 
+  test('stockMovementsTaskLinksAndSpecialPricesTravelBetweenPhones', () async {
+    IndopackRepository.kodePerangkat = 'AA';
+    addTearDown(() => IndopackRepository.kodePerangkat = 'XX');
+    await repo.restockManual(kodeBarang: 'CUP', qty: 10, tanggal: '2026-10-01', hargaSatuan: 300);
+    await repo.unggahMutasiTertunda();
+    final m = db.stockMovements.last;
+    expect(m.uid, startsWith('AA-${m.id}-'));
+    // Mutasi milik HP ini tetap memakai kunci jurnal lama (tidak memicu posting ulang).
+    expect(jurnalMutasiStok(m, null, 'AA')?.kunci, 'STK-${m.id}');
+    final n = db.stockMovements.length;
+    final data = m.toJson()..remove('id');
+    repo.terimaMutasi('BB-7-123', {...data, 'uid': 'BB-7-123'});
+    repo.terimaMutasi('BB-7-123', {...data, 'uid': 'BB-7-123'});
+    repo.terimaMutasi(m.uid!, {...data, 'uid': m.uid}); // gema dari HP ini sendiri
+    expect(db.stockMovements.length, n + 1);
+    expect(jurnalMutasiStok(db.stockMovements.last, null, 'AA')?.kunci, 'STK-BB-7-123');
+
+    repo.terimaTautanTugas('T9__I9', {'taskId': 'T9', 'invoiceId': 'I9', 'qtyDefisit': 100});
+    repo.terimaTautanTugas('T9__I9', {'taskId': 'T9', 'invoiceId': 'I9', 'qtyDefisit': 100});
+    expect(db.taskInvoiceRefs.where((r) => r.taskId == 'T9').length, 1);
+    repo.terimaHargaKhusus('SP-C1-CUP', {'customerId': 'C1', 'kodeBarang': 'CUP', 'hargaKhusus': 900});
+    expect(db.specialPrices['SP-C1-CUP']!.hargaKhusus, 900);
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),

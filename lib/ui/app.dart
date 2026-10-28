@@ -88,6 +88,7 @@ class Gk extends ChangeNotifier {
       notifyListeners();
       _jadwalJurnal();
       _cekNotif();
+      if (user != null) unawaited(repo.unggahMutasiTertunda());
     };
     IndopackRepository.kodePerangkat = await _kodePerangkat();
     await NotifHp.init();
@@ -119,11 +120,15 @@ class Gk extends ChangeNotifier {
     repo.pelaku = u?.email;
     FirestoreSyncManager.logAktivitas = db.activityLogs;
     FirestoreSyncManager.batchStok = db.stockBatches;
+    FirestoreSyncManager.terimaMutasi = repo.terimaMutasi;
+    FirestoreSyncManager.terimaTautanTugas = repo.terimaTautanTugas;
+    FirestoreSyncManager.terimaHargaKhusus = repo.terimaHargaKhusus;
     if (u != null) {
       // Peran selalu dari daftar email (bukan cache HP), jadi ganti peran cukup ubah daftar.
       role = FirebaseAuthManager.determineRoleForEmail(u.email ?? '');
       await FirestoreSyncManager.startRealtimeSync(db.store);
       unawaited(repo.unggahBatchTertunda());
+      unawaited(repo.unggahDataLokal());
       rekening.startSync();
       mitraRekening.startSync();
       _watchConnection();
@@ -162,6 +167,10 @@ class Gk extends ChangeNotifier {
   /// HP lain menerima jurnal hasil sinkron. Dikumpulkan 3 detik supaya tidak berulang.
   void _jadwalJurnal() {
     if (!isOwner || db.stockMovements.isEmpty) return;
+    // Satu HP pembukuan saja yang memposting jurnal (seperti satu server Odoo), supaya dua HP Owner tidak dobel.
+    final hp = db.store.companyProfile?.perangkatJurnal ?? '';
+    if (hp.isNotEmpty && hp != IndopackRepository.kodePerangkat) return;
+    if (hp.isEmpty) unawaited(repo.jadikanHpPembukuan());
     _jurnalTimer?.cancel();
     _jurnalTimer = Timer(const Duration(seconds: 3), () async {
       if (_posting) return;

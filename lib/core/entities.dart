@@ -182,6 +182,8 @@ class StockMovementEntity {
   final String? tujuanManual;
   final double hargaSatuan;
   final String? fotoLampiranPath;
+  /// ID global lintas HP ("kodeHP-id-timestamp") untuk sinkron dan kunci jurnal; null = belum terkirim.
+  final String? uid;
 
   const StockMovementEntity({
     this.id = 0,
@@ -199,7 +201,27 @@ class StockMovementEntity {
     this.tujuanManual,
     this.hargaSatuan = 0.0,
     this.fotoLampiranPath,
+    this.uid,
   }) : timestamp = timestamp ?? 0;
+
+  StockMovementEntity denganId(int id, String uid) => StockMovementEntity(
+        id: id,
+        tanggal: tanggal,
+        timestamp: timestamp,
+        kodeBarang: kodeBarang,
+        tipe: tipe,
+        qty: qty,
+        referensi: referensi,
+        saldoSetelah: saldoSetelah,
+        catatan: catatan,
+        supplierId: supplierId,
+        invoiceId: invoiceId,
+        kategoriKeluarManual: kategoriKeluarManual,
+        tujuanManual: tujuanManual,
+        hargaSatuan: hargaSatuan,
+        fotoLampiranPath: fotoLampiranPath,
+        uid: uid,
+      );
 }
 
 class PriceHistoryEntity {
@@ -1804,6 +1826,8 @@ class CompanyProfileEntity {
   final String bebanRutin;
   /// Anggaran beban per bulan (Odoo: budget), satu per baris "kodeAkun=nominal".
   final String anggaranBeban;
+  /// Kode HP yang memposting jurnal otomatis (satu HP pembukuan, seperti satu server Odoo).
+  final String perangkatJurnal;
 
   const CompanyProfileEntity({
     this.id = 1,
@@ -1836,6 +1860,7 @@ class CompanyProfileEntity {
     this.ppnTermasuk = false,
     this.bebanRutin = '',
     this.anggaranBeban = '',
+    this.perangkatJurnal = '',
   });
 
   double get thresholdApprovalPengeluaran => thresholdApprovalNominal;
@@ -1871,6 +1896,7 @@ class CompanyProfileEntity {
     bool? ppnTermasuk,
     String? bebanRutin,
     String? anggaranBeban,
+    String? perangkatJurnal,
   }) =>
       CompanyProfileEntity(
         id: id ?? this.id,
@@ -1903,6 +1929,7 @@ class CompanyProfileEntity {
         ppnTermasuk: ppnTermasuk ?? this.ppnTermasuk,
         bebanRutin: bebanRutin ?? this.bebanRutin,
         anggaranBeban: anggaranBeban ?? this.anggaranBeban,
+        perangkatJurnal: perangkatJurnal ?? this.perangkatJurnal,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1934,6 +1961,7 @@ class CompanyProfileEntity {
         'ppnTermasuk': ppnTermasuk,
         'bebanRutin': bebanRutin,
         'anggaranBeban': anggaranBeban,
+        'perangkatJurnal': perangkatJurnal,
         'updatedAt': updatedAt,
       };
 
@@ -1968,6 +1996,7 @@ class CompanyProfileEntity {
         ppnTermasuk: data['ppnTermasuk'] as bool? ?? false,
         bebanRutin: data['bebanRutin'] as String? ?? '',
         anggaranBeban: data['anggaranBeban'] as String? ?? '',
+        perangkatJurnal: data['perangkatJurnal'] as String? ?? '',
       );
 }
 
