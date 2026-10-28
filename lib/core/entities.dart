@@ -691,6 +691,8 @@ class InvoiceItemEntity {
   final double totalModalPerPcs;
   final double hppFifoPerPcs;
   final String? ukuranLogo;
+  /// Batch FIFO yang terpakai saat konfirmasi (PO · supplier · tgl × qty), untuk klaim reject ke supplier.
+  final String? asalBatch;
 
   const InvoiceItemEntity({
     this.id = '',
@@ -718,6 +720,7 @@ class InvoiceItemEntity {
     this.totalModalPerPcs = 0.0,
     this.hppFifoPerPcs = 0.0,
     this.ukuranLogo,
+    this.asalBatch,
   });
 
   double modalAktualPerPcs() {
@@ -753,6 +756,7 @@ class InvoiceItemEntity {
     double? totalModalPerPcs,
     double? hppFifoPerPcs,
     Object? ukuranLogo = _sentinel,
+    Object? asalBatch = _sentinel,
   }) =>
       InvoiceItemEntity(
         id: id ?? this.id,
@@ -780,6 +784,7 @@ class InvoiceItemEntity {
         totalModalPerPcs: totalModalPerPcs ?? this.totalModalPerPcs,
         hppFifoPerPcs: hppFifoPerPcs ?? this.hppFifoPerPcs,
         ukuranLogo: identical(ukuranLogo, _sentinel) ? this.ukuranLogo : ukuranLogo as String?,
+        asalBatch: identical(asalBatch, _sentinel) ? this.asalBatch : asalBatch as String?,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -808,6 +813,7 @@ class InvoiceItemEntity {
         'totalModalPerPcs': totalModalPerPcs,
         'hppFifoPerPcs': hppFifoPerPcs,
         'ukuranLogo': ukuranLogo,
+        'asalBatch': asalBatch,
       };
 
   factory InvoiceItemEntity.fromFirestore(String id, Map<String, dynamic> data, {InvoiceItemEntity? local}) {
@@ -838,6 +844,7 @@ class InvoiceItemEntity {
       totalModalPerPcs: numVal('totalModalPerPcs', local?.totalModalPerPcs ?? 0.0),
       hppFifoPerPcs: numVal('hppFifoPerPcs', local?.hppFifoPerPcs ?? 0.0),
       ukuranLogo: data['ukuranLogo'] as String? ?? local?.ukuranLogo,
+      asalBatch: data['asalBatch'] as String? ?? local?.asalBatch,
     );
   }
 }

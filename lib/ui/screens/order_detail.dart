@@ -231,6 +231,10 @@ class _Barang extends StatelessWidget {
             for (final w in warna) Pill(w, soft: Soft.gray),
           ]),
         ],
+        if (hargaTerlihat && (it.asalBatch ?? '').isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Asal stok: ${it.asalBatch}', style: tSmall),
+        ],
         for (final t in tugas)
           Padding(
             padding: const EdgeInsets.only(top: 12),

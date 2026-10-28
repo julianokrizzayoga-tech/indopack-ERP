@@ -623,6 +623,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
               Pill(i == 0 ? 'Dipakai dulu' : 'Antre', soft: i == 0 ? Soft.ok : Soft.gray),
             ]),
             if ((b[i].noPoPabrik ?? '').isNotEmpty) DocNumber(b[i].noPoPabrik!),
+            if ((b[i].supplierId ?? '').isNotEmpty) Text('Supplier ${gk.db.store.suppliers[b[i].supplierId]?.nama ?? b[i].supplierId}', style: tSmall),
             const SizedBox(height: 10),
             Row(children: [
               Expanded(child: _Angka('Sisa', angka(b[i].qtyTersisa))),

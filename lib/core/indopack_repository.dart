@@ -1328,7 +1328,9 @@ class IndopackRepository {
         kodeBarang: kodeBarang,
         qty: qty,
         hppSatuan: finalHarga,
-        noPoOrRef: referensi,
+        // Batch menyimpan no PO ("Ref: PO-..." di catatan) dan supplier, untuk lacak asal stok.
+        noPoOrRef: RegExp(r'Ref: ([^|]+)').firstMatch(catatan ?? '')?.group(1)?.trim() ?? referensi,
+        supplierId: supplierId,
       );
     }
     logActivity(
@@ -1450,12 +1452,14 @@ class IndopackRepository {
     required double hppSatuan,
     required String noPoOrRef,
     int? tanggalMillis,
+    String? supplierId,
   }) async {
     if (qty <= 0) return;
     final batch = StockBatchEntity(
       id: 'BATCH-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}',
       kodeBarang: kodeBarang,
       noPoPabrik: noPoOrRef,
+      supplierId: supplierId,
       tanggalMasuk: tanggalMillis ?? DateTime.now().millisecondsSinceEpoch,
       qtyMasuk: qty,
       qtyTersisa: qty,
@@ -1464,8 +1468,20 @@ class IndopackRepository {
     db.stockBatches.add(batch);
   }
 
-  Future<double> consumeStockFifo(String kodeBarang, int qtyNeeded) async {
-    if (qtyNeeded <= 0) return 0.0;
+  Future<double> consumeStockFifo(String kodeBarang, int qtyNeeded) async =>
+      (await ambilStokFifo(kodeBarang, qtyNeeded)).hpp;
+
+  /// Asal satu batch: "PO-0012 · Sumber Plastik · 2026-10-12".
+  String labelBatch(StockBatchEntity b) => [
+        b.noPoPabrik,
+        if (b.supplierId != null) db.store.suppliers[b.supplierId]?.nama ?? b.supplierId,
+        DateTime.fromMillisecondsSinceEpoch(b.tanggalMasuk).toIso8601String().substring(0, 10),
+      ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · ');
+
+  /// Ambil stok FIFO: modal rata-rata per pcs + batch yang terpakai (lacak batch ala Odoo).
+  Future<({double hpp, String asal})> ambilStokFifo(String kodeBarang, int qtyNeeded) async {
+    if (qtyNeeded <= 0) return (hpp: 0.0, asal: '');
+    final asal = <String>[];
     final batches = db.stockBatches
         .where((b) => b.kodeBarang == kodeBarang && b.qtyTersisa > 0)
         .toList()
@@ -1485,6 +1501,7 @@ class IndopackRepository {
       totalCost += take * batch.hargaBeliPabrik;
       consumedCount += take;
       remainingToConsume -= take;
+      if (take > 0) asal.add('${labelBatch(batch)} × $take');
     }
 
     if (remainingToConsume > 0) {
@@ -1492,8 +1509,9 @@ class IndopackRepository {
       final fallbackHpp = prod?.hargaBeli ?? 0.0;
       totalCost += remainingToConsume * fallbackHpp;
       consumedCount += remainingToConsume;
+      asal.add('tanpa batch × $remainingToConsume');
     }
-    return consumedCount > 0 ? totalCost / consumedCount : 0.0;
+    return (hpp: consumedCount > 0 ? totalCost / consumedCount : 0.0, asal: asal.join('; '));
   }
 
   List<StockBatchEntity> getBatchesForProduct(String kodeBarang) {
@@ -2342,8 +2360,8 @@ class IndopackRepository {
       }
       final newStock = prod.stockQty - it.qty;
       db.store.products[it.kodeBarang] = prod.copyWith(stockQty: newStock);
-      final hppFifo = await consumeStockFifo(it.kodeBarang, it.qty);
-      db.store.invoiceItems[it.id] = it.copyWith(hppFifoPerPcs: hppFifo);
+      final fifo = await ambilStokFifo(it.kodeBarang, it.qty);
+      db.store.invoiceItems[it.id] = it.copyWith(hppFifoPerPcs: fifo.hpp, asalBatch: fifo.asal);
 
       db.stockMovements.add(StockMovementEntity(
         id: db.nextMovementId(),
@@ -2368,7 +2386,9 @@ class IndopackRepository {
       final newLidStock = curLid.stockQty - it.qtyTutup;
       db.store.products[lidProduct.kodeBarang] =
           curLid.copyWith(stockQty: newLidStock);
-      await consumeStockFifo(lidProduct.kodeBarang, it.qtyTutup);
+      final fifoTutup = await ambilStokFifo(lidProduct.kodeBarang, it.qtyTutup);
+      final baris = db.store.invoiceItems[it.id]!;
+      db.store.invoiceItems[it.id] = baris.copyWith(asalBatch: '${baris.asalBatch} | Tutup: ${fifoTutup.asal}');
 
       db.stockMovements.add(StockMovementEntity(
         id: db.nextMovementId(),

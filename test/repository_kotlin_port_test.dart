@@ -737,6 +737,27 @@ void main() {
     expect(stock('CUP'), 4000);
   });
 
+  test('orderLineRecordsFifoBatchOriginForSupplierClaims', () async {
+    // Odoo lot tracing: baris pesanan mencatat batch (PO, supplier) yang terpakai saat stok keluar.
+    db.stockBatches.clear();
+    await repo.restockManual(
+      kodeBarang: 'CUP',
+      qty: 2000,
+      tanggal: '2026-10-01',
+      catatan: 'Restock Masuk | Supplier: Sumber | Ref: PO-77',
+      hargaSatuan: 300,
+      supplierId: 'Sumber',
+    );
+    final b = db.stockBatches.lastWhere((b) => b.kodeBarang == 'CUP');
+    expect(b.noPoPabrik, 'PO-77');
+    expect(b.supplierId, 'Sumber');
+    await repo.createInvoiceAtomic(invoice('B1'), [item('B1', 1000)]);
+    await kirim('B1');
+    final asal = db.store.invoiceItems.values.firstWhere((i) => i.invoiceId == 'B1').asalBatch ?? '';
+    expect(asal, contains('Sumber'));
+    expect(asal, contains('× 1000'));
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),

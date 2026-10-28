@@ -310,6 +310,7 @@ extension InvoiceItemEntityJson on InvoiceItemEntity {
         'totalModalPerPcs': totalModalPerPcs,
         'hppFifoPerPcs': hppFifoPerPcs,
         'ukuranLogo': ukuranLogo,
+        'asalBatch': asalBatch,
       };
 }
 
@@ -339,6 +340,7 @@ InvoiceItemEntity invoiceItemEntityFromJson(Map<String, dynamic> m) => InvoiceIt
       totalModalPerPcs: (m['totalModalPerPcs'] as num).toDouble(),
       hppFifoPerPcs: (m['hppFifoPerPcs'] as num).toDouble(),
       ukuranLogo: m['ukuranLogo'] as String?,
+      asalBatch: m['asalBatch'] as String?,
     );
 
 extension PaymentEntityJson on PaymentEntity {
