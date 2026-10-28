@@ -160,3 +160,28 @@ Future<void> barangMasukManual(
     ));
   }
 }
+
+/// Satu kedatangan barang untuk riwayat restock: mutasi MASUK dengan referensi, supplier, dan menit yang sama.
+class PenerimaanBarang {
+  PenerimaanBarang(this.waktu, this.referensi, this.supplierId, this.baris);
+  final DateTime waktu;
+  final String referensi;
+  final String? supplierId;
+  final List<StockMovementEntity> baris;
+
+  int get totalQty => baris.fold(0, (a, m) => a + m.qty);
+  double get nilai => baris.fold(0.0, (a, m) => a + m.qty * m.hargaSatuan);
+  String? get foto => baris.map((m) => m.fotoLampiranPath ?? '').where((f) => f.isNotEmpty).firstOrNull;
+}
+
+/// Kelompokkan mutasi MASUK per kedatangan, terbaru dulu.
+List<PenerimaanBarang> kelompokPenerimaan(Iterable<StockMovementEntity> mutasi) {
+  DateTime waktu(StockMovementEntity m) =>
+      m.timestamp > 0 ? DateTime.fromMillisecondsSinceEpoch(m.timestamp) : (DateTime.tryParse(m.tanggal.trim().replaceFirst(' ', 'T')) ?? DateTime(2000));
+  final grup = <String, List<StockMovementEntity>>{};
+  for (final m in mutasi.where((m) => m.tipe == 'MASUK')) {
+    grup.putIfAbsent('${m.referensi}|${m.supplierId ?? ''}|${waktu(m).millisecondsSinceEpoch ~/ 60000}', () => []).add(m);
+  }
+  return [for (final l in grup.values) PenerimaanBarang(waktu(l.first), l.first.referensi, l.first.supplierId, l)]
+    ..sort((a, b) => b.waktu.compareTo(a.waktu));
+}

@@ -770,6 +770,7 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
   Future<void> _simpan() async {
     final po = _po;
     if (po == null || _totalBaik <= 0) return;
+    if (_foto == null) return toast(context, 'Foto surat jalan / faktur supplier wajib untuk validasi barang datang.');
     setState(() => _busy = true);
     final s = _supplier(po.supplierId);
     final nama = s?.nama ?? po.supplierId;
@@ -851,7 +852,7 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
           ),
           gap10,
           if (_foto == null)
-            GkButton('Foto faktur / invoice supplier (lampiran)', kind: BtnKind.text, icon: Icons.receipt_long_outlined, onTap: () async {
+            GkButton('Foto surat jalan / faktur supplier (wajib)', kind: BtnKind.outline, icon: Icons.receipt_long_outlined, onTap: () async {
               final f = await ambilFotoBukti(context, judul: 'Foto faktur/invoice supplier');
               if (f != null) setState(() => _foto = f);
             })
@@ -999,7 +1000,8 @@ class _BarisMasukForm {
 }
 
 /// Barang masuk tanpa PO (Restock manual di Kotlin): sampel, retur pengganti, konsinyasi,
-/// atau beli langsung tanpa PO. Keuangan: hutang supplier, bayar sekarang, atau tanpa pencatatan.
+/// atau beli langsung tanpa PO. Keuangan: hutang supplier (bawaan) atau bayar sekarang.
+/// Owner 2026-10-28: pilihan "tanpa pencatatan uang" dihapus; foto surat jalan/faktur wajib.
 class BarangMasukScreen extends StatefulWidget {
   const BarangMasukScreen({super.key, this.kode});
   final String? kode;
@@ -1012,7 +1014,7 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
   final List<_BarisMasukForm> _baris = [];
   final _ref = TextEditingController();
   String _supplier = '';
-  String _bayar = 'NONE';
+  String _bayar = 'TEMPO';
   PaymentMethod? _rek = gk.rekening.utama;
   String _tanggal = Formatters.getCurrentDateStr();
   String? _foto;
@@ -1051,6 +1053,8 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
   }
 
   Future<void> _simpan() async {
+    if (_bayar == 'TEMPO' && _supplier.isEmpty) return toast(context, 'Pilih supplier untuk hutang, atau pilih Bayar sekarang.');
+    if (_foto == null) return toast(context, 'Foto surat jalan / faktur supplier wajib untuk validasi barang datang.');
     setState(() => _busy = true);
     final ok = await gk.act(context, (r) async {
       await barangMasukManual(
@@ -1109,7 +1113,7 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
         Wrap(spacing: 6, runSpacing: 6, children: [
           ChoiceTag('Tanpa supplier', selected: _supplier.isEmpty, onTap: () => setState(() {
                 _supplier = '';
-                if (_bayar == 'TEMPO') _bayar = 'NONE';
+                _bayar = 'TUNAI';
               })),
           for (final s in suppliers) ChoiceTag(s, selected: _supplier == s, onTap: () => setState(() => _supplier = s)),
         ]),
@@ -1117,16 +1121,14 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
         GkCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: 6, runSpacing: 6, children: [
-              ChoiceTag('Tanpa pencatatan', selected: _bayar == 'NONE', onTap: () => setState(() => _bayar = 'NONE')),
-              ChoiceTag('Bayar sekarang', selected: _bayar == 'TUNAI', onTap: () => setState(() => _bayar = 'TUNAI')),
-              ChoiceTag('Hutang supplier', selected: _bayar == 'TEMPO', onTap: _supplier.isEmpty ? () => toast(context, 'Pilih supplier dulu untuk hutang.') : () => setState(() => _bayar = 'TEMPO')),
+              ChoiceTag('Tempo (hutang supplier)', selected: _bayar == 'TEMPO', onTap: _supplier.isEmpty ? () => toast(context, 'Pilih supplier dulu untuk hutang.') : () => setState(() => _bayar = 'TEMPO')),
+              ChoiceTag('Bayar sekarang (tunai)', selected: _bayar == 'TUNAI', onTap: () => setState(() => _bayar = 'TUNAI')),
             ]),
             const SizedBox(height: 8),
             Text(
               switch (_bayar) {
                 'TUNAI' => 'Kas keluar ${rp(_nilai)} dicatat sebagai Pembelian Stok.',
-                'TEMPO' => 'Hutang ${rp(_nilai)} ke $_supplier, menunggu faktur.',
-                _ => 'Hanya menambah stok fisik. Kas dan hutang tidak berubah.',
+                _ => _supplier.isEmpty ? 'Pilih supplier untuk mencatat hutang.' : 'Hutang ${rp(_nilai)} ke $_supplier, menunggu faktur.',
               },
               style: tSmall,
             ),
@@ -1151,7 +1153,7 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
               },
             ),
             GkTile(
-              title: _foto == null ? 'Foto surat jalan (opsional)' : 'Foto terlampir',
+              title: _foto == null ? 'Foto surat jalan / faktur (wajib)' : 'Foto terlampir',
               trailing: Text(_foto == null ? 'Ambil' : 'Ganti', style: const TextStyle(color: GK.red, fontWeight: FontWeight.w700)),
               onTap: () async {
                 final f = await ambilFotoBukti(context, judul: 'Surat jalan supplier');
@@ -1163,4 +1165,72 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
       ],
     );
   }
+}
+
+// ───────────────────────── Riwayat restock ─────────────────────────
+
+/// Riwayat barang datang: tanggal + jam, supplier, barang, jumlah, nilai, dan foto SJ/faktur.
+class RiwayatRestockScreen extends StatefulWidget {
+  const RiwayatRestockScreen({super.key});
+
+  @override
+  State<RiwayatRestockScreen> createState() => _RiwayatRestockScreenState();
+}
+
+class _RiwayatRestockScreenState extends State<RiwayatRestockScreen> {
+  String _periode = '30 hari';
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        final s = gk.db.store;
+        final hari = switch (_periode) { '7 hari' => 7, '30 hari' => 30, _ => null };
+        final batas = hari == null ? null : DateTime.now().subtract(Duration(days: hari));
+        String nama(String? id) => id == null || id.isEmpty ? 'Tanpa supplier' : (s.suppliers[id]?.nama ?? id);
+        final q = _q.toLowerCase();
+        final list = kelompokPenerimaan(gk.repo.getAllStockMovements()).where((p) {
+          if (batas != null && p.waktu.isBefore(batas)) return false;
+          if (q.isEmpty) return true;
+          final teks = [nama(p.supplierId), p.referensi, for (final m in p.baris) '${m.kodeBarang} ${s.products[m.kodeBarang]?.namaBarang ?? ''}'].join(' ').toLowerCase();
+          return teks.contains(q);
+        }).toList();
+        String jam(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+        return GkPage(
+          title: 'Riwayat restock',
+          subtitle: '${list.length} kedatangan · ${angka(list.fold(0, (a, p) => a + p.totalQty))} pcs',
+          back: true,
+          children: [
+            GkSearch(hint: 'Cari supplier, barang, atau no. referensi', onChanged: (v) => setState(() => _q = v)),
+            gap10,
+            Wrap(spacing: 6, children: [
+              for (final p in const ['7 hari', '30 hari', 'Semua']) ChoiceTag(p, selected: _periode == p, onTap: () => setState(() => _periode = p)),
+            ]),
+            gap14,
+            if (list.isEmpty) const GkCard(child: Text('Belum ada barang masuk di periode ini.', style: tMuted)),
+            for (final p in list) ...[
+              GkCard(
+                leaf: true,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text('${tglPendek(p.waktu)} ${p.waktu.year} · ${jam(p.waktu)}', style: tB)),
+                    if (p.foto != null)
+                      IconButton(
+                        icon: const Icon(Icons.photo_rounded, color: GK.sky),
+                        tooltip: 'Foto surat jalan / faktur',
+                        onPressed: () => lihatFotoBukti(context, p.foto!, judul: 'Surat jalan / faktur supplier'),
+                      )
+                    else
+                      const Pill('Tanpa foto', soft: Soft.amber),
+                  ]),
+                  Text('${nama(p.supplierId)}${p.referensi.isEmpty ? '' : ' · ${p.referensi}'}', style: tSmall),
+                  gap10,
+                  for (final m in p.baris) KV(s.products[m.kodeBarang]?.namaBarang ?? m.kodeBarang, '+${angka(m.qty)} pcs'),
+                  if (p.nilai > 0) KV('Nilai', rp(p.nilai)),
+                ]),
+              ),
+              gap10,
+            ],
+          ],
+        );
+      });
 }

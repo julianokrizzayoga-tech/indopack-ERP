@@ -77,6 +77,7 @@ class _StokScreenState extends State<StokScreen> {
               GkIconButton(icon: Icons.table_chart_outlined, label: 'Excel & Stok', onTap: () => _menuExcel(context)),
               GkIconButton(icon: Icons.fact_check_outlined, label: 'Stok opname', onTap: () => bukaRute(context, 'opname')),
               if (!gk.isOperator) GkIconButton(icon: Icons.move_to_inbox_outlined, label: 'Barang masuk tanpa PO', onTap: () => go(context, const BarangMasukScreen())),
+              GkIconButton(icon: Icons.history_rounded, label: 'Riwayat restock', onTap: () => bukaRute(context, 'riwayat_restock')),
               if (!gk.isOperator) GkIconButton(icon: Icons.add_rounded, label: 'Barang baru', onTap: () => go(context, const ProdukFormScreen())),
             ],
             children: [

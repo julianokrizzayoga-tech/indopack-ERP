@@ -67,4 +67,22 @@ void main() {
       await expectLater(barangMasukManual(r, baris: const [BarisMasuk('PET12', 0, 1)]), throwsArgumentError);
     });
   });
+
+  test('riwayat restock: satu kedatangan per referensi + supplier + menit, terbaru dulu, foto ikut', () {
+    final t = DateTime(2026, 10, 28, 9, 15).millisecondsSinceEpoch;
+    StockMovementEntity m(int id, String kode, int qty, int ts, String ref, {String? foto, String tipe = 'MASUK'}) => StockMovementEntity(
+        id: id, tanggal: '2026-10-28', timestamp: ts, kodeBarang: kode, tipe: tipe, qty: qty, referensi: ref, saldoSetelah: 0,
+        supplierId: 'S-1', hargaSatuan: 1000, fotoLampiranPath: foto);
+    final hasil = kelompokPenerimaan([
+      m(1, 'PET12', 500, t, 'SJ-1', foto: 'sj1.jpg'),
+      m(2, 'PET16', 300, t + 20000, 'SJ-1'),
+      m(3, 'PET12', 100, t + 3600000, 'SJ-2'),
+      m(4, 'PET12', 50, t + 7200000, 'INV-9', tipe: 'KELUAR'),
+    ]);
+    expect(hasil.length, 2);
+    expect(hasil.first.referensi, 'SJ-2');
+    expect(hasil.last.totalQty, 800);
+    expect(hasil.last.nilai, 800000);
+    expect(hasil.last.foto, 'sj1.jpg');
+  });
 }
