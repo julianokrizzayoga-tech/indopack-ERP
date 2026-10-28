@@ -526,12 +526,14 @@ function ProductDetailPage({ cup, onBack, initialSize = null, allCups = [] }) {
   });
 
   // Pasangan Tutup (Lid) Resmi IndoPack
-  const availableLids = [
-    "Flat Lid 95mm (Datar)",
-    "Dome Lid 95mm (Cembung)",
-    "Strawless Lid 95mm",
-    "Tanpa Tutup",
-  ];
+  // Tutup yang cocok dikirim app dari master stok; daftar bawaan bila belum ada.
+  const availableLids =
+    Array.isArray(cup.lids) && cup.lids.length > 0
+      ? [...cup.lids, "Tanpa Tutup"]
+      : ["Flat Lid 95mm (Datar)", "Dome Lid 95mm (Cembung)", "Strawless Lid 95mm", "Tanpa Tutup"];
+
+  // Spesifikasi per ukuran dari master stok (tanpa harga; harga lewat penawaran WA).
+  const spekUkuran = (cup.spek && cup.spek[selectedSize]) || null;
   const [selectedLid, setSelectedLid] = useState(availableLids[0]);
 
   // Pilihan Sedotan Higienis
@@ -688,6 +690,23 @@ function ProductDetailPage({ cup, onBack, initialSize = null, allCups = [] }) {
                 })}
               </div>
             </div>
+
+            {/* Spesifikasi ukuran terpilih (dari master stok Indopack) */}
+            {spekUkuran && (
+              <div>
+                <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-2">
+                  Spesifikasi {selectedSize}
+                </label>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                  {Object.entries(spekUkuran).map(([label, nilai]) => (
+                    <div key={label} className="contents">
+                      <dt className="text-slate-500">{label}</dt>
+                      <dd className="font-semibold text-slate-800 break-words">{nilai}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
 
             {/* 2. Pasangan Tutup (Lid) */}
             <div>
