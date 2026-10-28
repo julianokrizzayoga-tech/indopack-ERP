@@ -156,6 +156,7 @@ extension StockBatchEntityJson on StockBatchEntity {
         'noPoPabrik': noPoPabrik,
         'supplierId': supplierId,
         'catatan': catatan,
+        'tersisaTersinkron': tersisaTersinkron,
       };
 }
 
@@ -169,6 +170,7 @@ StockBatchEntity stockBatchEntityFromJson(Map<String, dynamic> m) => StockBatchE
       noPoPabrik: m['noPoPabrik'] as String?,
       supplierId: m['supplierId'] as String?,
       catatan: m['catatan'] as String?,
+      tersisaTersinkron: (m['tersisaTersinkron'] as num?)?.toInt(),
     );
 
 extension CustomerEntityJson on CustomerEntity {

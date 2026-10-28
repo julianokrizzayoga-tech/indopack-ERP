@@ -1466,6 +1466,43 @@ class IndopackRepository {
       hargaBeliPabrik: hppSatuan,
     );
     db.stockBatches.add(batch);
+    await _syncBatch(batch.id);
+  }
+
+  /// Kirim satu batch ke cloud: belum pernah terkirim → utuh, sesudahnya hanya selisih sisa.
+  Future<void> _syncBatch(String id) async {
+    final i = db.stockBatches.indexWhere((b) => b.id == id);
+    if (i < 0) return;
+    final b = db.stockBatches[i];
+    final lama = b.tersisaTersinkron;
+    if (lama == b.qtyTersisa) return;
+    db.stockBatches[i] = b.copyWith(tersisaTersinkron: b.qtyTersisa);
+    await FirestoreSyncManager.syncBatch(db.stockBatches[i], lama == null ? null : b.qtyTersisa - lama);
+  }
+
+  /// Unggah batch yang belum pernah terkirim (batch lama sebelum sinkron batch ada). Dipanggil saat login.
+  Future<void> unggahBatchTertunda() async {
+    for (final b in db.stockBatches.where((b) => b.tersisaTersinkron == null).toList()) {
+      await _syncBatch(b.id);
+    }
+  }
+
+  /// Samakan sisa batch dengan stok barang (Odoo: quant = on hand). Kelebihan batch dipakai FIFO,
+  /// kekurangan jadi batch "Penyesuaian stok" dengan harga beli master. Hasil: jumlah barang yang disesuaikan.
+  Future<int> selaraskanBatch([String? kodeBarang]) async {
+    var n = 0;
+    for (final p in db.store.products.values.where((p) => kodeBarang == null || p.kodeBarang == kodeBarang).toList()) {
+      final sisa = db.stockBatches.where((b) => b.kodeBarang == p.kodeBarang).fold(0, (s, b) => s + b.qtyTersisa);
+      final stok = math.max(0, p.stockQty);
+      if (sisa == stok) continue;
+      if (sisa > stok) {
+        await ambilStokFifo(p.kodeBarang, sisa - stok);
+      } else {
+        await recordIncomingStockBatch(kodeBarang: p.kodeBarang, qty: stok - sisa, hppSatuan: p.hargaBeli, noPoOrRef: 'Penyesuaian stok');
+      }
+      n++;
+    }
+    return n;
   }
 
   Future<double> consumeStockFifo(String kodeBarang, int qtyNeeded) async =>
@@ -1497,6 +1534,7 @@ class IndopackRepository {
       if (idx >= 0) {
         db.stockBatches[idx] =
             batch.copyWith(qtyTersisa: batch.qtyTersisa - take);
+        await _syncBatch(batch.id);
       }
       totalCost += take * batch.hargaBeliPabrik;
       consumedCount += take;

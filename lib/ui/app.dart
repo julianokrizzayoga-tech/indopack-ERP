@@ -118,10 +118,12 @@ class Gk extends ChangeNotifier {
     // Riwayat aktivitas: pelaku = akun login; log dari HP lain ikut masuk daftar log.
     repo.pelaku = u?.email;
     FirestoreSyncManager.logAktivitas = db.activityLogs;
+    FirestoreSyncManager.batchStok = db.stockBatches;
     if (u != null) {
       // Peran selalu dari daftar email (bukan cache HP), jadi ganti peran cukup ubah daftar.
       role = FirebaseAuthManager.determineRoleForEmail(u.email ?? '');
       await FirestoreSyncManager.startRealtimeSync(db.store);
+      unawaited(repo.unggahBatchTertunda());
       rekening.startSync();
       mitraRekening.startSync();
       _watchConnection();

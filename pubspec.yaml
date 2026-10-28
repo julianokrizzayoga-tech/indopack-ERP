@@ -1,7 +1,8 @@
 name: gudangku
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.1.0+1
+# versionCode harus di atas app Kotlin (9) supaya APK ini bisa menimpa app lama di HP.
+version: 4.0.0+10
 
 environment:
   sdk: ^3.13.5

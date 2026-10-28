@@ -611,8 +611,24 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
 
   List<Widget> _batch(ProductEntity p) {
     final b = gk.repo.getBatchesForProduct(p.kodeBarang).where((x) => x.qtyTersisa > 0).toList()..sort((a, c) => a.tanggalMasuk.compareTo(c.tanggalMasuk));
+    final sisa = gk.repo.getBatchesForProduct(p.kodeBarang).fold(0, (s, x) => s + x.qtyTersisa);
+    final stok = p.stockQty < 0 ? 0 : p.stockQty;
     return [
       const SectionHeader('Batch FIFO', trailing: OwnerTag()),
+      if (sisa != stok) ...[
+        GkBanner(
+          icon: Icons.sync_problem_rounded,
+          soft: Soft.amber,
+          text: 'Sisa batch ${angka(sisa)} tidak sama dengan stok ${angka(stok)}. Biasanya batch lama dari HP lain atau stok sebelum FIFO. Selaraskan setelah semua HP memakai versi baru.',
+        ),
+        GkButton('Selaraskan batch dengan stok', kind: BtnKind.outline, small: true, icon: Icons.sync_rounded, onTap: () async {
+          await gk.act(context, (r) async {
+            await r.selaraskanBatch(p.kodeBarang);
+            return true;
+          }, done: 'Batch diselaraskan');
+        }),
+        gap10,
+      ],
       if (b.isEmpty) const GkCard(child: Text('Belum ada batch. Batch dibuat saat barang masuk (terima PO / stok awal).', style: tMuted)),
       for (var i = 0; i < b.length; i++) ...[
         GkCard(

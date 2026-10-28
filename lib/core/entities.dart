@@ -311,6 +311,8 @@ class StockBatchEntity {
   final String? noPoPabrik;
   final String? supplierId;
   final String? catatan;
+  /// Sisa terakhir yang sudah terkirim ke cloud (null = batch belum pernah terkirim). Hanya di HP.
+  final int? tersisaTersinkron;
 
   const StockBatchEntity({
     required this.id,
@@ -322,6 +324,7 @@ class StockBatchEntity {
     this.noPoPabrik,
     this.supplierId,
     this.catatan,
+    this.tersisaTersinkron,
   }) : tanggalMasuk = tanggalMasuk ?? 0;
 
   StockBatchEntity copyWith({
@@ -334,6 +337,7 @@ class StockBatchEntity {
     Object? noPoPabrik = _sentinel,
     Object? supplierId = _sentinel,
     Object? catatan = _sentinel,
+    Object? tersisaTersinkron = _sentinel,
   }) =>
       StockBatchEntity(
         id: id ?? this.id,
@@ -345,6 +349,31 @@ class StockBatchEntity {
         noPoPabrik: identical(noPoPabrik, _sentinel) ? this.noPoPabrik : noPoPabrik as String?,
         supplierId: identical(supplierId, _sentinel) ? this.supplierId : supplierId as String?,
         catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
+        tersisaTersinkron: identical(tersisaTersinkron, _sentinel) ? this.tersisaTersinkron : tersisaTersinkron as int?,
+      );
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'kodeBarang': kodeBarang,
+        'tanggalMasuk': tanggalMasuk,
+        'hargaBeliPabrik': hargaBeliPabrik,
+        'qtyMasuk': qtyMasuk,
+        'qtyTersisa': qtyTersisa,
+        'noPoPabrik': noPoPabrik,
+        'supplierId': supplierId,
+        'catatan': catatan,
+      };
+
+  factory StockBatchEntity.fromFirestore(String id, Map<String, dynamic> d) => StockBatchEntity(
+        id: id,
+        kodeBarang: d['kodeBarang'] as String? ?? '',
+        tanggalMasuk: (d['tanggalMasuk'] as num?)?.toInt() ?? 0,
+        hargaBeliPabrik: (d['hargaBeliPabrik'] as num?)?.toDouble() ?? 0.0,
+        qtyMasuk: (d['qtyMasuk'] as num?)?.toInt() ?? 0,
+        qtyTersisa: (d['qtyTersisa'] as num?)?.toInt() ?? 0,
+        noPoPabrik: d['noPoPabrik'] as String?,
+        supplierId: d['supplierId'] as String?,
+        catatan: d['catatan'] as String?,
       );
 }
 

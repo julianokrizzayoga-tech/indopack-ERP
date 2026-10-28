@@ -782,6 +782,20 @@ void main() {
     expect(inv.copyWith(ppnTermasuk: true).faktorDpp, closeTo(100 / 111, 1e-9));
   });
 
+  test('fifoBatchesSyncAsDeltasAndReconcileWithStock', () async {
+    db.stockBatches.clear();
+    await repo.restockManual(kodeBarang: 'CUP', qty: 2000, tanggal: '2026-10-01', hargaSatuan: 300);
+    expect(db.stockBatches.single.tersisaTersinkron, 2000); // batch baru terkirim utuh
+    await repo.ambilStokFifo('CUP', 500);
+    expect(db.stockBatches.single.tersisaTersinkron, 1500); // pemakaian terkirim sebagai selisih
+    // HP lain memakai 100: cloud 1400, HP ini tidak punya pemakaian tertunda.
+    expect(gabungStok(remote: 1400, lokal: 1500, lokalTersinkron: 1500), 1400);
+    final stok = db.store.products['CUP']!.stockQty;
+    expect(await repo.selaraskanBatch('CUP'), 1);
+    expect(db.stockBatches.where((b) => b.kodeBarang == 'CUP').fold(0, (s, b) => s + b.qtyTersisa), stok);
+    expect(await repo.selaraskanBatch('CUP'), 0);
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),

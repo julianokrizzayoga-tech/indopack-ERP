@@ -414,6 +414,36 @@ class FirestoreSyncManager {
         }),
       );
 
+      // 11b. Batch FIFO dari semua HP (Odoo: quant per lot). Sisa digabung seperti stok produk:
+      // angka cloud + pemakaian di HP ini yang belum terkirim.
+      _listeners.add(
+        fs.collection('stock_batches').snapshots().listen((snapshot) {
+          final target = batchStok;
+          if (target == null) return;
+          isApplyingRemoteChanges = true;
+          try {
+            for (final change in snapshot.docChanges) {
+              final data = change.doc.data();
+              if (change.type == DocumentChangeType.removed || data == null) continue;
+              final remote = StockBatchEntity.fromFirestore(change.doc.id, data);
+              final i = target.indexWhere((b) => b.id == remote.id);
+              final lokal = i < 0 ? null : target[i];
+              final gabung = remote.copyWith(
+                qtyTersisa: gabungStok(remote: remote.qtyTersisa, lokal: lokal?.qtyTersisa, lokalTersinkron: lokal?.tersisaTersinkron),
+                tersisaTersinkron: remote.qtyTersisa,
+              );
+              if (i < 0) {
+                target.add(gabung);
+              } else {
+                target[i] = gabung;
+              }
+            }
+          } finally {
+            isApplyingRemoteChanges = false;
+          }
+        }, onError: (_) {}),
+      );
+
       // 11a. Listen Jurnal (create-only; tidak pernah diubah/dihapus)
       _listeners.add(
         fs.collection('jurnal').snapshots().listen((snapshot) {
@@ -794,6 +824,21 @@ class FirestoreSyncManager {
 
   /// Daftar log di HP; diisi app supaya log dari HP lain ikut tampil.
   static List<ActivityLogEntity>? logAktivitas;
+
+  /// Daftar batch FIFO di HP; diisi app supaya batch dari HP lain ikut masuk.
+  static List<StockBatchEntity>? batchStok;
+
+  /// Batch baru dikirim utuh ([delta] null); sesudahnya sisa dikirim sebagai selisih lewat
+  /// `FieldValue.increment`, supaya pemakaian dari beberapa HP tidak saling menimpa.
+  static Future<void> syncBatch(StockBatchEntity b, int? delta) async {
+    final fs = _tryFirestore();
+    if (fs == null) return;
+    try {
+      final map = b.toFirestoreMap();
+      if (delta != null) map['qtyTersisa'] = FieldValue.increment(delta);
+      await fs.collection('stock_batches').doc(b.id).set(map, SetOptions(merge: true));
+    } catch (_) {}
+  }
 
   static Future<void> syncJurnal(JurnalEntity jurnal, List<JurnalBarisEntity> baris) async {
     final fs = _tryFirestore();
