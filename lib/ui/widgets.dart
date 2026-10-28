@@ -346,7 +346,7 @@ class RiwayatList extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(l.perubahan!, style: const TextStyle(fontSize: 13, height: 1.35, color: GK.ink)),
                       )
-                    else if (l.deskripsi.isNotEmpty && l.deskripsi != l.judul)
+                    else if (l.deskripsi.isNotEmpty && !l.judul.contains(l.deskripsi))
                       Text(l.deskripsi, style: const TextStyle(fontSize: 13, color: GK.ink), maxLines: 2, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 2),
                     Text('${pelakuPendek(l.pelaku)} · ${tglPendek(DateTime.fromMillisecondsSinceEpoch(l.timestamp))} ${jam(DateTime.fromMillisecondsSinceEpoch(l.timestamp))}',
