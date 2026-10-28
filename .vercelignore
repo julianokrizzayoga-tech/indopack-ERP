@@ -1,0 +1,5 @@
+# Jangan unggah rahasia lokal ke Vercel; isi env lewat dashboard Vercel (owner).
+.env
+.env.*
+!.env.example
+.claude
