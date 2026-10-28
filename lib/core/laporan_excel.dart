@@ -59,6 +59,8 @@ String _huruf(int c) {
   return s;
 }
 
+String _ribuan(int v) => v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+
 int _panjangRibuan(num v) {
   final d = v.round().abs().toString().length;
   return d + (d - 1) ~/ 3 + (v < 0 ? 1 : 0);
@@ -80,8 +82,9 @@ class _G {
     this.atas = xls.LineStyle.none,
     this.bawah = xls.LineStyle.none,
     this.tengahV = false,
+    this.wrap = false,
   });
-  final bool bold, italic, kotak, tengahV;
+  final bool bold, italic, kotak, tengahV, wrap;
   final double size;
   final String? warna, latar, fmt;
   final xls.HAlignType? rata;
@@ -114,6 +117,7 @@ class _G {
       ..vAlign = tengahV ? xls.VAlignType.center : null
       ..numberFormat = fmt
       ..indent = indent
+      ..wrap = wrap
       ..borderTop = atas
       ..borderBottom = bawah;
     s.borders.all.lineStyle = kotak ? xls.LineStyle.thin : xls.LineStyle.none;
@@ -1008,6 +1012,247 @@ class LaporanExcel {
     }
     if (tugas.isNotEmpty) t.total(tugas.length + 3, 3, tugas.length + 2, 1, qty: {5, 6, 7, 8, 9, 10});
     t.autosize(kolom.length);
+  }
+
+  /// ExcelService.exportKartuStok Kotlin (dipakai exportBarangKeluar / exportBarangMasuk): log transaksi satu basis harga.
+  static Uint8List logTransaksi(List<StockMovementEntity> mutasi, Map<String, ProductEntity> produk, {String basisHarga = 'BELI'}) {
+    final wb = xls.Workbook();
+    final jual = basisHarga.toUpperCase() == 'JUAL';
+    final t = _Tabel(_sheetBaru(wb, jual ? 'Log Transaksi (Jual)' : 'Log Transaksi (Beli)'));
+    final kolom = ['Tanggal', 'Kode Barang', 'Nama Barang', 'Tipe Mutasi', 'Quantity', 'Harga / Pcs (${jual ? 'Jual' : 'Beli'})', 'Total Nilai',
+        'Supplier / Asal Barang', 'Referensi / Invoice', 'Keterangan', 'Saldo Setelah'];
+    t.header(kolom);
+    var totalQty = 0, totalNilai = 0.0;
+    for (var i = 0; i < mutasi.length; i++) {
+      final m = mutasi[i], p = produk[m.kodeBarang];
+      final hBeli = p?.hargaBeli ?? m.hargaSatuan;
+      final hJual = (p?.hargaJual ?? 0) > 0 ? p!.hargaJual : (p?.harga ?? m.hargaSatuan);
+      final harga = jual ? hJual : (hBeli > 0 ? hBeli : m.hargaSatuan);
+      final asal = (m.supplierId ?? '').isNotEmpty
+          ? m.supplierId!
+          : m.tipe == 'MASUK'
+              ? (m.referensi.toUpperCase().contains('PROD') ? 'Produksi Internal IPL' : (m.referensi.isNotEmpty ? 'Supplier (${m.referensi})' : 'Supplier Vendor'))
+              : ((m.tujuanManual ?? '').isNotEmpty ? m.tujuanManual! : '-');
+      totalQty += m.qty;
+      totalNilai += m.qty * harga;
+      _baris(t, i + 3, [
+        (m.tanggal, _teksTengah), (m.kodeBarang, _teks), (p?.namaBarang ?? '-', _teks), (m.tipe, _teksTengah), (m.qty, _jumlah), (harga, _uang),
+        (m.qty * harga, _uang), (asal, _teks), (m.referensi, _teks), (m.catatan ?? m.kategoriKeluarManual ?? '-', _teks), (m.saldoSetelah, _jumlah),
+      ]);
+    }
+    final r = mutasi.length + 3;
+    final label = _totalDasar.dengan(rata: xls.HAlignType.left);
+    for (var c = 1; c <= kolom.length; c++) {
+      t.sel(r, c, c == 1 ? 'TOTAL:' : null, label);
+    }
+    t.sel(r, 5, totalQty, _totalDasar.dengan(fmt: _qty));
+    t.sel(r, 7, totalNilai, _totalDasar.dengan(fmt: _rupiah));
+    t.autosize(kolom.length);
+    return Uint8List.fromList(wb.saveAsStream());
+  }
+
+  /// ExcelService.exportCashflowBukuKas Kotlin: 1 sheet per bulan + rekap HPP, laba, dividen, rekonsiliasi kas.
+  static Uint8List cashflowBukuKas(List<CashflowTransactionEntity> transaksi, double saldoAwal) {
+    final wb = xls.Workbook();
+    const akuntansi = '_-"Rp"* #,##0_-;\\-"Rp"* #,##0_-;_-"Rp"* "-"_-;_-@_-';
+    const kiri = _G(size: 11, kotak: true, tengahV: true, rata: xls.HAlignType.left);
+    const tengah = _G(size: 11, kotak: true, tengahV: true, rata: xls.HAlignType.center);
+    const uang = _G(size: 11, kotak: true, tengahV: true, rata: xls.HAlignType.right, fmt: akuntansi);
+    const totLabel = _G(bold: true, size: 11, latar: _kuning, kotak: true, tengahV: true, rata: xls.HAlignType.right);
+    const totUang = _G(bold: true, size: 11, latar: _kuning, kotak: true, tengahV: true, rata: xls.HAlignType.right, fmt: akuntansi);
+    const ringHead = _G(bold: true, size: 11, latar: _kuning, kotak: true, tengahV: true, rata: xls.HAlignType.left);
+    const ringHeadTengah = _G(bold: true, size: 11, latar: _kuning, kotak: true, tengahV: true, rata: xls.HAlignType.center);
+    const kolom = ['Tanggal', 'Kategori', 'ITEM', 'Debit (Masuk)', 'Kredit (Keluar)', 'Total Saldo'];
+
+    void tulis(xls.Worksheet ws, int r, int c, Object? v, _G g, {String? rumus}) {
+      final range = ws.getRangeByIndex(r, c);
+      if (rumus != null) {
+        range.setFormula(rumus, (v as num).toDouble());
+      } else if (v is num) {
+        range.setNumber(v.toDouble());
+      } else if (v != null) {
+        range.setText(v.toString());
+      }
+      g.pasang(range.cellStyle);
+    }
+
+    void header(xls.Worksheet ws) {
+      for (var i = 0; i < kolom.length; i++) {
+        tulis(ws, 2, i + 1, kolom[i], _header);
+      }
+    }
+
+    final urut = [...transaksi]..sort((a, b) {
+        final c = _tglIso(a.tanggal).compareTo(_tglIso(b.tanggal));
+        return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
+      });
+    final perBulan = <String, List<CashflowTransactionEntity>>{};
+    for (final tx in urut) {
+      final iso = _tglIso(tx.tanggal);
+      perBulan.putIfAbsent(iso.length >= 7 ? iso.substring(0, 7) : 'Umum', () => []).add(tx);
+    }
+    if (perBulan.isEmpty) {
+      final ws = _sheetBaru(wb, 'Buku Kas');
+      header(ws);
+      for (final (i, w) in [16, 38, 75, 22, 22, 24].indexed) {
+        ws.setColumnWidth(i + 1, w.toDouble());
+      }
+    }
+
+    var saldo = saldoAwal;
+    for (final e in perBulan.entries) {
+      final bagian = e.key.split('-');
+      final bln = bagian.length == 2 ? int.tryParse(bagian[1]) : null;
+      final label = bln != null && bln >= 1 && bln <= 12 ? '${_bulanId[bln - 1]} ${bagian[0]}' : e.key;
+      final ws = _sheetBaru(wb, (label.length > 31 ? label.substring(0, 31) : label).replaceAll('/', '-'));
+      header(ws);
+      var r = 3;
+      tulis(ws, r, 1, bagian.length == 2 ? '${bagian[0]}-${bagian[1]}-01' : 'Awal', tengah);
+      tulis(ws, r, 2, 'Saldo Awal', kiri);
+      tulis(ws, r, 3, 'Sisa Kas Awal Periode', kiri);
+      tulis(ws, r, 4, saldo, uang);
+      tulis(ws, r, 5, null, uang);
+      tulis(ws, r, 6, saldo, uang);
+      var debit = saldo, kredit = 0.0;
+      // Nilai cache rumus SUMIF Kotlin (Excel tetap menghitung ulang saat dibuka)
+      double sumif(String pola, bool masuk) => e.value
+          .where((t) => t.kategori.toLowerCase().contains(pola) && (t.tipe.toUpperCase() == 'MASUK') == masuk)
+          .fold(0.0, (a, t) => a + t.nominal);
+      for (final tx in e.value) {
+        r++;
+        final sd = tx.sumberDana ?? '';
+        final masuk = tx.tipe.toUpperCase() == 'MASUK';
+        saldo += masuk ? tx.nominal : -tx.nominal;
+        if (masuk) {
+          debit += tx.nominal;
+        } else {
+          kredit += tx.nominal;
+        }
+        final iso = _tglIso(tx.tanggal);
+        tulis(ws, r, 1, iso.length > 10 ? iso.substring(0, 10) : iso, tengah);
+        tulis(ws, r, 2, tx.kategori, kiri);
+        tulis(ws, r, 3, sd.trim().isNotEmpty && !tx.keterangan.toLowerCase().contains(sd.toLowerCase()) ? '${tx.keterangan} ($sd)' : tx.keterangan, kiri);
+        tulis(ws, r, 4, masuk ? tx.nominal : null, uang);
+        tulis(ws, r, 5, masuk ? null : tx.nominal, uang);
+        tulis(ws, r, 6, saldo, uang, rumus: 'F${r - 1}+D$r-E$r');
+      }
+      final akhir = r;
+      r++;
+      tulis(ws, r, 1, null, totLabel);
+      tulis(ws, r, 2, null, totLabel);
+      tulis(ws, r, 3, 'TOTAL MUTASI KAS', totLabel);
+      tulis(ws, r, 4, debit, totUang, rumus: 'SUM(D3:D$akhir)');
+      tulis(ws, r, 5, kredit, totUang, rumus: 'SUM(E3:E$akhir)');
+      tulis(ws, r, 6, saldo, totUang, rumus: 'F$akhir');
+
+      // Kotak ringkasan: label di kolom B:C (digabung), nominal di kolom D.
+      void judul(int baris, String teks) {
+        tulis(ws, baris, 2, teks, ringHead);
+        tulis(ws, baris, 3, null, ringHead);
+        tulis(ws, baris, 4, 'NOMINAL', ringHeadTengah);
+        ws.merge(baris, 2, baris, 3);
+      }
+
+      void isi(int baris, String teks, double nilai, String? rumus, {_G? gayaLabel, _G? gayaNilai}) {
+        tulis(ws, baris, 2, teks, gayaLabel ?? kiri);
+        tulis(ws, baris, 3, null, gayaLabel ?? kiri);
+        ws.merge(baris, 2, baris, 3);
+        tulis(ws, baris, 4, nilai, gayaNilai ?? uang, rumus: rumus);
+      }
+
+      String sumifB(String pola, String kol) => 'SUMIF(B3:B$akhir, "*$pola*", ${kol}3:$kol$akhir)';
+      r += 3;
+      judul(r++, 'REKAP PENDAPATAN & BIAYA POKOK ($label)');
+      final pemasukan = sumif('pemasukan', true);
+      final rIn = r;
+      isi(r++, 'Total Pemasukan Usaha (Omzet / DP / Pelunasan)', pemasukan, sumifB('Pemasukan', 'D'));
+      final bahan = sumif('bahan', false), jasa = sumif('jasa', false) + sumif('ekspedisi', false);
+      final rBahan = r;
+      isi(r++, 'Belanja Bahan Baku (Cup, Tutup, Cat, Thinner)', bahan, sumifB('Bahan', 'E'));
+      final rJasa = r;
+      isi(r++, 'Jasa Sablon & Ekspedisi / Ongkir', jasa, '${sumifB('Jasa', 'E')} + ${sumifB('Ekspedisi', 'E')}');
+      final rHpp = r;
+      isi(r++, 'TOTAL BIAYA POKOK PRODUKSI (HPP)', bahan + jasa, 'D$rBahan+D$rJasa', gayaLabel: totLabel, gayaNilai: totUang);
+
+      r += 2;
+      judul(r++, 'PERHITUNGAN LABA KOTOR & BERSIH');
+      final kotor = pemasukan - bahan - jasa;
+      final rGross = r;
+      isi(r++, 'Laba Kotor Operasional (Gross Profit)', kotor, 'D$rIn-D$rHpp');
+      final opex = sumif('operasional', false), mkt = sumif('marketing', false);
+      final rOpex = r;
+      isi(r++, 'Biaya Operasional Gudang & Listrik', opex, sumifB('Operasional', 'E'));
+      final rMkt = r;
+      isi(r++, 'Biaya Marketing & Komisi Sales', mkt, sumifB('Marketing', 'E'));
+      final bersih = kotor - opex - mkt;
+      final rNet = r;
+      isi(r++, 'LABA BERSIH BULANAN (NET PROFIT)', bersih, 'D$rGross-(D$rOpex+D$rMkt)', gayaLabel: totLabel, gayaNilai: totUang);
+
+      r += 2;
+      tulis(ws, r, 2, 'RENCANA PEMBAGIAN DIVIDEN & TABUNGAN KAS', ringHead);
+      tulis(ws, r, 3, 'PORSI', ringHeadTengah);
+      tulis(ws, r++, 4, 'ESTIMASI NOMINAL', ringHeadTengah);
+      for (final (nama, porsi) in [
+        ('Gaji & Prive Direktur (Om Chudit)', 0.3),
+        ('Prive Direktur (Andre)', 0.3),
+        ('Dana Cadangan Tabungan Usaha (Saving)', 0.3),
+        ('Dana Taktis Cadangan Operasional', 0.1),
+      ]) {
+        tulis(ws, r, 2, nama, kiri);
+        tulis(ws, r, 3, '${(porsi * 100).round()}%', tengah);
+        tulis(ws, r++, 4, porsi * bersih, uang, rumus: '$porsi*D$rNet');
+      }
+
+      r += 2;
+      judul(r++, 'REKONSILIASI STATUS SALDO KAS AKHIR ($label)');
+      // Sama dengan Kotlin: baris ini memakai saldo awal periode ekspor, bukan saldo awal bulan.
+      isi(r++, 'Saldo Kas Awal Periode', saldoAwal, null);
+      isi(r++, 'Total Kas Masuk (Debit)', debit, 'SUM(D3:D$akhir)');
+      isi(r++, 'Total Kas Keluar (Kredit)', kredit, 'SUM(E3:E$akhir)');
+      isi(r, 'SALDO AKHIR KAS RIIL BERJALAN', saldo, 'F$akhir', gayaLabel: ringHead, gayaNilai: totUang);
+
+      for (final (i, w) in [4800, 9500, 19000, 5600, 5600, 6200].indexed) {
+        ws.setColumnWidth(i + 1, w / 256);
+      }
+    }
+    return Uint8List.fromList(wb.saveAsStream());
+  }
+
+  /// ExcelService.exportCustomerOrderHistory Kotlin: info customer, tabel pesanan (terbaru dulu), baris TOTAL RINGKASAN.
+  static Uint8List riwayatPesanan(CustomerEntity c, List<InvoiceEntity> invoices, Map<String, List<InvoiceItemEntity>> itemPerInvoice) {
+    final wb = xls.Workbook();
+    final t = _Tabel(_sheetBaru(wb, 'Riwayat Pesanan'));
+    const ring = _G(bold: true, latar: _kuning, kotak: true, tengahV: true);
+    const teksWrap = _G(kotak: true, tengahV: true, wrap: true);
+    t.sel(1, 1, 'CUSTOMER:', ring);
+    t.sel(1, 2, c.namaCustomer + ((c.namaBisnis ?? '').isNotEmpty ? ' (${c.namaBisnis})' : ''), teksWrap);
+    t.sel(2, 1, 'TELEPON / ALAMAT:', ring);
+    t.sel(2, 2, '${c.phone ?? '-'} | ${c.alamat.isEmpty ? '-' : c.alamat}', teksWrap);
+    const kolom = ['No', 'Tanggal', 'Nomor Invoice', 'Item', 'Qty', 'Total', 'Status'];
+    t.header(kolom, baris: 5);
+    var r = 6, totalQty = 0, totalNilai = 0.0;
+    final urut = [...invoices]..sort((a, b) => b.tanggal.compareTo(a.tanggal));
+    for (final inv in urut) {
+      final items = itemPerInvoice[inv.id] ?? const <InvoiceItemEntity>[];
+      final qty = items.fold(0, (a, i) => a + i.qty);
+      totalQty += qty;
+      totalNilai += inv.totalAkhir;
+      _baris(t, r, [
+        (r - 5, _jumlah), (inv.tanggal, _teksTengah), (inv.nomorInvoice, teksWrap),
+        (items.isEmpty ? '-' : items.map((i) => '${i.namaBarang} (${_ribuan(i.qty)} ${i.unit})').join('\n'), teksWrap),
+        (qty, _jumlah), (inv.totalAkhir, _uang), (inv.statusPesanan, _teksTengah),
+      ]);
+      r++;
+    }
+    t.sel(r, 1, 'TOTAL RINGKASAN', ring);
+    for (var col = 2; col <= 4; col++) {
+      t.sel(r, col, '', ring);
+    }
+    t.sel(r, 5, totalQty, ring.dengan(rata: xls.HAlignType.right, fmt: _qty));
+    t.sel(r, 6, totalNilai, ring.dengan(rata: xls.HAlignType.right, fmt: _rupiah));
+    t.sel(r, 7, '${invoices.length} Transaksi', ring);
+    t.autosize(kolom.length);
+    return Uint8List.fromList(wb.saveAsStream());
   }
 }
 

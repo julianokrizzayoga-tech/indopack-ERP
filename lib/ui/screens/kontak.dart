@@ -7,12 +7,14 @@ import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
 import '../../core/helpers.dart' show TAHAP_PROSPEK, galeriDesain;
 import '../../core/indopack_repository.dart';
+import '../../core/laporan_excel.dart';
 import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 import 'buat_invoice.dart' show Termin, TerminX, namaMarketing;
+import 'ekspor.dart' show bagikanXlsx;
 import 'invoices.dart' show KartuInvoice;
 import 'uang.dart' show nomorWa;
 
@@ -152,7 +154,26 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             title: _namaTampil(c),
             subtitle: dibuat == null ? c.namaCustomer : 'Customer sejak ${bulanPendek[dibuat.month - 1]} ${dibuat.year}',
             back: true,
-            actions: [GkIconButton(icon: Icons.edit_outlined, label: 'Ubah', onTap: () => bukaRute(context, 'customer_edit:${c.id}'))],
+            actions: [
+              // ExcelService.exportCustomerOrderHistory Kotlin
+              GkIconButton(
+                icon: Icons.table_chart_outlined,
+                label: 'Ekspor riwayat',
+                onTap: () async {
+                  final items = <String, List<InvoiceItemEntity>>{};
+                  for (final x in gk.db.store.invoiceItems.values) {
+                    items.putIfAbsent(x.invoiceId, () => []).add(x);
+                  }
+                  try {
+                    await bagikanXlsx(LaporanExcel.riwayatPesanan(c, inv, items),
+                        'Riwayat_${c.namaCustomer.replaceAll(RegExp('[^A-Za-z0-9]+'), '_')}_${DateTime.now().millisecondsSinceEpoch}.xlsx');
+                  } catch (e) {
+                    if (context.mounted) toast(context, 'Gagal export: $e');
+                  }
+                },
+              ),
+              GkIconButton(icon: Icons.edit_outlined, label: 'Ubah', onTap: () => bukaRute(context, 'customer_edit:${c.id}')),
+            ],
             children: [
               GkCard(
                 leafL: true,

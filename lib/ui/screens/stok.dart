@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
 import '../../core/excel_service.dart';
+import '../../core/laporan_excel.dart';
 import '../../core/helpers.dart' show Formatters, KATEGORI_BAHAN, kodeSkuOtomatis;
 import '../../core/indopack_repository.dart';
 import '../app.dart';
@@ -14,6 +15,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'ekspor.dart' show bagikanXlsx, pilihPeriodeEkspor;
 import 'restock.dart' show BarangMasukScreen;
 
 enum _Saring { semua, menipis, habis, lambat }
@@ -226,21 +228,33 @@ class _StokScreenState extends State<StokScreen> {
           onTap: () async {
             Navigator.pop(ctx);
             try {
-              final bytes = await ExcelService.exportMasterKatalogBarang(gk.repo.getAllProducts());
-              final filename = 'Katalog_Master_Barang_${Formatters.getCurrentDateStr()}.xlsx';
-              await SharePlus.instance.share(ShareParams(
-                files: [
-                  XFile.fromData(
-                    bytes,
-                    name: filename,
-                    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                  ),
-                ],
-                fileNameOverrides: [filename],
-              ));
+              // Template Kotlin exportMasterDataBarang (18 kolom + TOTAL)
+              final bytes = await LaporanExcel.buat(gk.repo, ModulLaporan.masterKatalog, '2020-01-01', '2030-12-31');
+              await bagikanXlsx(bytes, 'CODE_IPL_BARANG_${DateTime.now().millisecondsSinceEpoch}.xlsx');
               if (context.mounted) toast(context, 'Katalog barang berhasil diekspor.');
             } catch (e) {
               if (context.mounted) toast(context, 'Gagal ekspor katalog: $e');
+            }
+          },
+        ),
+        GkTile(
+          leading: const IconBox(Icons.outbox_rounded, soft: Soft.amber),
+          title: 'Ekspor Barang Keluar (.xlsx)',
+          sub: 'Log barang keluar per periode, harga beli atau jual',
+          onTap: () async {
+            Navigator.pop(ctx);
+            final p = await pilihPeriodeEkspor(context, basis: true);
+            if (p == null) return;
+            try {
+              final keluar = gk.repo
+                  .getAllStockMovements()
+                  .where((m) => m.tipe.toUpperCase() == 'KELUAR')
+                  .where((m) => normalTanggal(m.tanggal).compareTo(p.dari) >= 0 && normalTanggal(m.tanggal).compareTo(p.sampai) <= 0)
+                  .toList();
+              final bytes = LaporanExcel.logTransaksi(keluar, {for (final x in gk.repo.getAllProducts()) x.kodeBarang: x}, basisHarga: p.basis);
+              await bagikanXlsx(bytes, 'Log_Transaksi_${p.basis}_Keluar_${p.label.replaceAll(' ', '_')}.xlsx');
+            } catch (e) {
+              if (context.mounted) toast(context, 'Gagal export: $e');
             }
           },
         ),

@@ -1,4 +1,6 @@
 // Layar ekspor Excel: 8 modul laporan + preset periode, sama dengan ExportReportsScreen Kotlin.
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -10,6 +12,43 @@ import '../format.dart';
 import '../kit.dart';
 import '../widgets.dart';
 import 'order_sheets.dart' show pilihTanggal;
+
+const _mimeXlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/// Bagikan file .xlsx lewat lembar share (pengganti FileProvider + ACTION_SEND Kotlin).
+Future<void> bagikanXlsx(Uint8List bytes, String nama) =>
+    SharePlus.instance.share(ShareParams(files: [XFile.fromData(bytes, name: nama, mimeType: _mimeXlsx)], fileNameOverrides: [nama]));
+
+/// Pilih periode ekspor (ExcelExportPeriodDialog / PeriodFilterDialog Kotlin). [basis] juga menanyakan harga Beli/Jual.
+Future<({String dari, String sampai, String label, String basis})?> pilihPeriodeEkspor(BuildContext context, {bool basis = false}) {
+  var preset = 'Bulan Ini', harga = 'BELI';
+  return showGkSheet(
+    context,
+    title: 'Periode ekspor',
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final p in const ['Bulan Ini', '7 Hari Terakhir', 'Bulan Lalu', 'Semua'])
+            ChoiceTag(p, selected: preset == p, onTap: () => set(() => preset = p)),
+        ]),
+        if (basis) ...[
+          gap14,
+          const Text('Basis harga', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            ChoiceTag('Harga beli', selected: harga == 'BELI', onTap: () => set(() => harga = 'BELI')),
+            ChoiceTag('Harga jual', selected: harga == 'JUAL', onTap: () => set(() => harga = 'JUAL')),
+          ]),
+        ],
+        gap14,
+        GkButton('Ekspor', icon: Icons.ios_share_rounded, wide: true, onTap: () {
+          final (dari, sampai) = periodePreset(preset);
+          Navigator.pop(ctx, (dari: dari, sampai: sampai, label: preset, basis: harga));
+        }),
+      ]),
+    ),
+  );
+}
 
 class EksporScreen extends StatefulWidget {
   const EksporScreen({super.key});
@@ -45,7 +84,7 @@ class _EksporScreenState extends State<EksporScreen> {
     try {
       final bytes = await LaporanExcel.buat(gk.repo, _modul, _dari, _sampai);
       final filename = '${_modul.awalanFile}_${_dari}_$_sampai.xlsx';
-      await SharePlus.instance.share(ShareParams(files: [XFile.fromData(bytes, name: filename, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')], fileNameOverrides: [filename]));
+      await bagikanXlsx(bytes, filename);
       if (mounted) toast(context, 'Berkas Excel berhasil dibuat.');
     } catch (e) {
       if (mounted) toast(context, 'Gagal membuat Excel: $e');

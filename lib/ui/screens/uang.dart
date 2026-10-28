@@ -9,6 +9,7 @@ import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
 import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK, KATEGORI_EKUITAS, KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
 import '../../core/indopack_repository.dart';
+import '../../core/laporan_excel.dart';
 import '../../core/payment_methods.dart';
 import '../../core/xlsx.dart' show bacaBarisXlsx;
 import '../../core/pdf_service.dart';
@@ -19,9 +20,25 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'ekspor.dart' show bagikanXlsx, pilihPeriodeEkspor;
 import 'order_sheets.dart' show pilihTanggal;
 
 bool _sah(CashflowTransactionEntity t) => !const {'Menunggu Persetujuan', 'Ditolak', 'PENDING', 'REJECTED'}.contains(t.statusApproval);
+
+/// CashflowViewModel.exportCashflowExcelWithRange Kotlin: saldo awal = semua kas sebelum periode (termasuk saldo awal rekening).
+Future<void> _eksporExcel(BuildContext context) async {
+  final p = await pilihPeriodeEkspor(context);
+  if (p == null) return;
+  try {
+    final semua = gk.db.store.cashflowTransactions.values.where(_sah).toList();
+    final sebelum = semua.where((t) => normalTanggal(t.tanggal).compareTo(p.dari) < 0);
+    final saldoAwal = sebelum.fold(0.0, (a, t) => a + (t.tipe.toUpperCase() == 'MASUK' ? t.nominal : -t.nominal));
+    final txs = semua.where((t) => normalTanggal(t.tanggal).compareTo(p.dari) >= 0 && normalTanggal(t.tanggal).compareTo(p.sampai) <= 0).toList();
+    await bagikanXlsx(LaporanExcel.cashflowBukuKas(txs, saldoAwal), 'Cashflow_Buku_Kas_${DateTime.now().millisecondsSinceEpoch}.xlsx');
+  } catch (e) {
+    if (context.mounted) toast(context, 'Gagal export: $e');
+  }
+}
 
 /// Nama rekening sebuah transaksi (Kas Tunai bila tanpa sumber dana & tunai).
 String rekeningTx(CashflowTransactionEntity t) {
@@ -90,6 +107,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
             GkIconButton(icon: Icons.account_balance_wallet_outlined, label: 'Saldo Awal', onTap: () => _saldoAwalDialog(context)),
             GkIconButton(icon: Icons.sync_alt_rounded, label: 'Pindah antar rekening', onTap: () => transferSheet(context)),
             GkIconButton(icon: Icons.swap_horiz_rounded, label: 'Hutang Piutang', onTap: () => bukaRute(context, 'hutang_piutang')),
+            GkIconButton(icon: Icons.table_chart_outlined, label: 'Ekspor Excel', onTap: () => _eksporExcel(context)),
           ],
           bottom: StickyBar(children: [GkButton('Catat kas', icon: Icons.add_rounded, wide: true, onTap: () => catatKasSheet(context))]),
           children: [

@@ -622,6 +622,36 @@ void main() {
     }
   });
 
+  test('excelServiceScreenExportsMatchKotlin', () async {
+    // Kotlin: ExcelService.exportBarangKeluar, exportCashflowBukuKas, exportCustomerOrderHistory.
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await kirim('I1');
+    await repo.recordPayment('I1', 400000, '05/10/2026', 'Kas Tunai', null);
+    String isi(Uint8List bytes) {
+      final arsip = ZipDecoder().decodeBytes(bytes);
+      return arsip.files.where((f) => f.name.startsWith('xl/')).map((f) => utf8.decode(f.content as List<int>)).join();
+    }
+
+    final produk = {for (final p in db.store.products.values) p.kodeBarang: p};
+    final keluar = repo.getAllStockMovements().where((m) => m.tipe == 'KELUAR').toList();
+    final log = isi(LaporanExcel.logTransaksi(keluar, produk, basisHarga: 'JUAL'));
+    expect(log, contains('name="Log Transaksi (Jual)"'));
+    expect(log, contains('Harga / Pcs (Jual)'));
+
+    final kas = isi(LaporanExcel.cashflowBukuKas(db.store.cashflowTransactions.values.toList(), 100000));
+    expect(kas, contains('name="Oktober 2026"'));
+    for (final s in ['TOTAL MUTASI KAS', 'LABA BERSIH BULANAN (NET PROFIT)', 'SALDO AKHIR KAS RIIL BERJALAN', 'F3+D4-E4']) {
+      expect(kas, contains(s));
+    }
+    expect(kas, contains('<v>500000.0</v>')); // saldo akhir = 100.000 + 400.000
+
+    final c = db.store.customers.values.first;
+    final riwayat = isi(LaporanExcel.riwayatPesanan(c, db.store.invoices.values.toList(), {'I1': itemsOf('I1')}));
+    expect(riwayat, contains('name="Riwayat Pesanan"'));
+    expect(riwayat, contains('TOTAL RINGKASAN'));
+    expect(riwayat, contains('1 Transaksi'));
+  });
+
   test('cancelledOrderIsReversedNotDeleted', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');
