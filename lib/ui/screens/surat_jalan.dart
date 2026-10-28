@@ -65,7 +65,10 @@ class SuratJalanListScreen extends StatelessWidget {
                   GkTile(
                     leading: const IconBox(Icons.two_wheeler_rounded, soft: Soft.sky),
                     title: namaCustomer(gk.db.store.invoices[s.invoiceId]?.customerId ?? ''),
-                    subWidget: Row(children: [DocNumber(s.nomorSuratJalan), Flexible(child: Text(' · ${s.namaKurir}', style: tSmall, overflow: TextOverflow.ellipsis))]),
+                    subWidget: Row(children: [
+                      DocNumber(s.nomorSuratJalan),
+                      Flexible(child: Text(' · ${s.namaKurir}${(s.jamKeluar ?? '').isEmpty ? '' : ' · keluar ${s.jamKeluar}'}', style: tSmall, overflow: TextOverflow.ellipsis)),
+                    ]),
                     onTap: () => bukaRute(context, 'order:${s.invoiceId}'),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
