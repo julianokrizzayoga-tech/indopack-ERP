@@ -141,6 +141,7 @@ class ProdukEtalase {
     List<String>? sizes,
     this.tag = '',
     this.aktif = true,
+    this.spek = const {},
   })  : sizes = sizes ?? const ['12 oz', '14 oz', '16 oz', '18 oz', '22 oz'],
         sizeImages = sizeImages ?? Map<String, String>.from(kSizePresetAssets);
 
@@ -180,6 +181,10 @@ class ProdukEtalase {
           const ['12 oz', '14 oz', '16 oz', '18 oz', '22 oz'],
       tag: m['tag']?.toString() ?? '',
       aktif: (m['aktif'] as bool?) ?? (m['active'] as bool?) ?? true,
+      spek: {
+        for (final e in ((m['spek'] as Map?) ?? const {}).entries)
+          e.key.toString(): {for (final s in ((e.value as Map?) ?? const {}).entries) s.key.toString(): s.value.toString()},
+      },
     );
   }
 
@@ -200,6 +205,9 @@ class ProdukEtalase {
   List<String> sizes;
   String tag;
   bool aktif;
+
+  /// Spesifikasi per ukuran dari master stok (label → nilai), tampil di halaman produk web. Tanpa harga.
+  Map<String, Map<String, String>> spek;
 
   /// Ambil foto untuk ukuran tertentu (otomatis berubah sesuai ukuran yang dipilih).
   String fotoUntukUkuran(String targetUkuran) {
@@ -255,8 +263,25 @@ class ProdukEtalase {
         'tag': tag,
         'aktif': aktif,
         'active': aktif,
+        'spek': spek,
       };
   }
+}
+
+/// Spesifikasi satu SKU untuk halaman produk web (tanpa harga). [diameter] dari nama tutup yang cocok.
+Map<String, String> spekBarang(ProductEntity p, {String? diameter}) {
+  final oz = double.tryParse(RegExp(r'[\d.,]+').firstMatch(p.ukuran)?.group(0)?.replaceAll(',', '.') ?? '');
+  return {
+    'Kode': p.kodeBarang,
+    if (oz != null && p.ukuran.toLowerCase().contains('oz')) 'Kapasitas': '${normalizeUkuranCup(p.ukuran)} (± ${(oz * 29.57).round()} ml)',
+    'Diameter mulut': ?diameter,
+    if (p.material.trim().isNotEmpty) 'Bahan': p.material.trim(),
+    if (p.bottomType.trim().isNotEmpty) 'Bentuk dasar': p.bottomType.trim(),
+    if ((p.gramasi ?? '').trim().isNotEmpty) 'Gramasi': p.gramasi!.trim(),
+    if (p.uomDusToPcs > 1) 'Isi per dus': '${angka(p.uomDusToPcs)} pcs',
+    if ((p.areaCetak ?? '').trim().isNotEmpty) 'Area cetak': '${p.areaCetak!.trim()} cm',
+    'Minimal order': '${angka(p.moq)} pcs',
+  };
 }
 
 String _idKeluarga(String material, String bentuk) =>
@@ -283,6 +308,12 @@ List<ProdukEtalase> gabungDenganStok(List<ProdukEtalase> lama, Iterable<ProductE
     final bentuk = skus.first.bottomType.trim();
     final moq = skus.map((p) => p.moq).where((m) => m > 0).fold<int?>(null, (a, m) => a == null || m < a ? m : a) ?? 1000;
     final x = lamaPerId[e.key];
+    // Diameter mulut dari nama tutup (mis. "Dome 95mm"), hanya bila semua tutup sama ukurannya.
+    final dia = {for (final t in tutup) ?RegExp(r'(\d+)\s*mm', caseSensitive: false).firstMatch(t)?.group(1)};
+    final spek = {
+      for (final p in skus)
+        if (normalizeUkuranCup(p.ukuran).isNotEmpty) normalizeUkuranCup(p.ukuran): spekBarang(p, diameter: dia.length == 1 ? '${dia.single} mm' : null),
+    };
     final uk = ukuran.isEmpty ? '16 oz' : (x != null && ukuran.contains(x.ukuran) ? x.ukuran : ukuran.first);
     hasil.add(ProdukEtalase(
       id: e.key,
@@ -302,6 +333,7 @@ List<ProdukEtalase> gabungDenganStok(List<ProdukEtalase> lama, Iterable<ProductE
       sizes: ukuran.isEmpty ? [uk] : ukuran,
       tag: x?.tag ?? '',
       aktif: x?.aktif ?? true,
+      spek: spek,
     ));
   }
   final dariStok = hasil.map((x) => x.id).toSet();

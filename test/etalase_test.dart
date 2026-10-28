@@ -204,5 +204,12 @@ void main() {
     final web = hasil[1].toMap();
     expect((web['price'], web['harga']), (0, 0));
     expect(web['img'], '/assets/cup_16oz.jpeg', reason: 'aset app dikirim sebagai jalur web absolut');
+    // Fase 8: spesifikasi per ukuran dari master stok, tanpa harga.
+    expect(pp.spek['16 oz']!['Kapasitas'], '16 oz (± 473 ml)');
+    expect(pp.spek['16 oz']!['Minimal order'], '500 pcs');
+    expect(pp.spek['12 oz']!['Kode'], 'PP-PP12-C001-O-BNG');
+    expect(pp.spek['16 oz']!.containsKey('Diameter mulut'), isFalse, reason: 'nama tutup tanpa "mm"');
+    expect((pp.toMap()['spek'] as Map).keys, ['12 oz', '16 oz']);
+    expect(pp.toMap().toString().contains('1300'), isFalse, reason: 'harga jual tidak ikut ke web');
   });
 }
