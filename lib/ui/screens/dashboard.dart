@@ -199,6 +199,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _Teratas([for (final t in d.topItem) (t.$1, '${t.$3}x order', '${angka(t.$2)} pcs')]),
               SectionHeader('Pesanan terbaru', action: 'Semua', onAction: () => pindahTab?.call(1)),
               _PesananTerbaru(d.terbaru),
+              if (owner) ...[
+                SectionHeader('Aktivitas terbaru', action: 'Semua', onAction: () => bukaRute(context, 'log')),
+                RiwayatList((gk.db.activityLogs.toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp))).take(5).toList()),
+              ],
               SectionHeader('Kesehatan stok', action: '${d.sku} SKU', onAction: () => bukaRute(context, 'stock')),
               _KesehatanStok(d),
               if (owner && d.tutupBuku != null) ...[

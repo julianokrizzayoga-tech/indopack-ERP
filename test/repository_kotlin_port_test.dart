@@ -625,6 +625,26 @@ void main() {
     }
   });
 
+  test('activityLogTracksWhoChangedWhatOldToNew', () async {
+    // Owner 2026-10-28: riwayat spesifik (Odoo chatter): siapa, kapan, nilai lama → baru, per dokumen.
+    repo.pelaku = 'admin@indopack.id';
+    await repo.saveProduct(db.store.products['CUP']!.copyWith(hargaBeli: 120, hargaJual: 950), isNew: false);
+    final logProduk = repo.riwayatDokumen(['CUP']).first;
+    expect(logProduk.pelaku, 'admin@indopack.id');
+    expect(logProduk.perubahan, contains('Harga beli: Rp 100 → Rp 120'));
+
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await repo.recordPayment('I1', 1000000, '05/10/2026', 'Kas Tunai', null);
+    final riwayat = repo.riwayatDokumen(['I1']);
+    expect(riwayat.any((l) => l.tipe == 'PAYMENT' && l.judul.contains('dicatat')), isTrue);
+    expect(riwayat.any((l) => (l.perubahan ?? '').contains('Status:') && (l.perubahan ?? '').contains('→ Lunas')), isTrue);
+
+    // Perubahan stok saja tidak dicatat (dicatat lewat mutasi stok); data dari cloud tidak dicatat.
+    final n = db.activityLogs.length;
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(stockQty: 1);
+    expect(db.activityLogs.length, n);
+  });
+
   test('dashboardChartsComparePeriodsAndMatchBalanceSheet', () async {
     // Owner 2026-10-28: kartu dashboard bisa dibuka jadi grafik + filter, dibanding periode sebelumnya.
     final now = DateTime(2026, 11, 20);

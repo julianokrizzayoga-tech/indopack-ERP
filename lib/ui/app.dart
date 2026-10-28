@@ -115,6 +115,9 @@ class Gk extends ChangeNotifier {
 
   Future<void> _onAuth(User? u) async {
     user = u;
+    // Riwayat aktivitas: pelaku = akun login; log dari HP lain ikut masuk daftar log.
+    repo.pelaku = u?.email;
+    FirestoreSyncManager.logAktivitas = db.activityLogs;
     if (u != null) {
       // Peran selalu dari daftar email (bukan cache HP), jadi ganti peran cukup ubah daftar.
       role = FirebaseAuthManager.determineRoleForEmail(u.email ?? '');

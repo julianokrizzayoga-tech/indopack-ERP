@@ -770,6 +770,8 @@ extension ActivityLogEntityJson on ActivityLogEntity {
         'judul': judul,
         'deskripsi': deskripsi,
         'referensiId': referensiId,
+        'pelaku': pelaku,
+        'perubahan': perubahan,
       };
 }
 
@@ -781,6 +783,8 @@ ActivityLogEntity activityLogEntityFromJson(Map<String, dynamic> m) => ActivityL
       judul: m['judul'] as String,
       deskripsi: m['deskripsi'] as String,
       referensiId: m['referensiId'] as String?,
+      pelaku: m['pelaku'] as String?,
+      perubahan: m['perubahan'] as String?,
     );
 
 extension ReturBarangEntityJson on ReturBarangEntity {

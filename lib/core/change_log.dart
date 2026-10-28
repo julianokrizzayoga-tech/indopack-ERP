@@ -16,6 +16,15 @@ class ChangeLog {
   /// Benar saat memuat dari HP: tidak perlu disimpan ulang maupun dikirim.
   bool loading = false;
 
+  /// Perubahan lokal satu baris (nilai lama → baru; null = baru dibuat / dihapus), untuk riwayat aktivitas
+  /// ala Odoo (field tracking). Tidak dipanggil saat memuat dari HP atau menerima data dari Firestore.
+  void Function(String table, Object? lama, Object? baru)? onUbah;
+
+  void ubah(String table, Object? lama, Object? baru) {
+    if (loading || fromRemote()) return;
+    onUbah?.call(table, lama, baru);
+  }
+
   void mark(String table, String key, {required bool remove}) {
     if (loading) return;
     tablesToSave.add(table);
@@ -46,15 +55,20 @@ class TrackedMap<V> extends MapBase<String, V> {
 
   @override
   void operator []=(String key, V value) {
+    final lama = _m[key];
     _m[key] = value;
     log.mark(table, key, remove: false);
+    log.ubah(table, lama, value);
   }
 
   @override
   V? remove(Object? key) {
     final had = _m.containsKey(key);
     final v = _m.remove(key);
-    if (had) log.mark(table, key as String, remove: true);
+    if (had) {
+      log.mark(table, key as String, remove: true);
+      log.ubah(table, v, null);
+    }
     return v;
   }
 

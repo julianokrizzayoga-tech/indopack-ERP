@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/entities.dart' show ActivityLogEntity;
 import 'app.dart';
 import 'format.dart';
 import 'kit.dart';
@@ -307,4 +308,67 @@ class _ArusPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ArusPainter old) => old.masuk != masuk || old.keluar != keluar;
+}
+
+/// Nama pendek pelaku log (bagian sebelum @).
+String pelakuPendek(String? email) => (email ?? '').trim().isEmpty ? 'Sistem' : email!.split('@').first;
+
+/// Riwayat aktivitas ala Odoo chatter: judul, nilai lama → baru, siapa & kapan.
+class RiwayatList extends StatelessWidget {
+  const RiwayatList(this.log, {super.key, this.onTap});
+  final List<ActivityLogEntity> log;
+  final void Function(ActivityLogEntity)? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (log.isEmpty) return const GkCard(child: Text('Belum ada riwayat.', style: tMuted));
+    return GkCard(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+      child: Column(children: [
+        for (final (i, l) in log.indexed) ...[
+          InkWell(
+            onTap: onTap == null ? null : () => onTap!(l),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  margin: const EdgeInsets.only(top: 5),
+                  decoration: BoxDecoration(color: i == 0 ? GK.red : GK.line, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(l.judul, style: tB),
+                    if ((l.perubahan ?? '').isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(l.perubahan!, style: const TextStyle(fontSize: 13, height: 1.35, color: GK.ink)),
+                      )
+                    else if (l.deskripsi.isNotEmpty && l.deskripsi != l.judul)
+                      Text(l.deskripsi, style: const TextStyle(fontSize: 13, color: GK.ink), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Text('${pelakuPendek(l.pelaku)} · ${tglPendek(DateTime.fromMillisecondsSinceEpoch(l.timestamp))} ${jam(DateTime.fromMillisecondsSinceEpoch(l.timestamp))}',
+                        style: tSmall),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+          if (i < log.length - 1) const Divider(height: 1),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Riwayat satu dokumen (invoice, produk, customer, PO): semua log dengan referensi [refIds].
+class RiwayatDokumen extends StatelessWidget {
+  const RiwayatDokumen(this.refIds, {super.key, this.maks = 15});
+  final List<String> refIds;
+  final int maks;
+
+  @override
+  Widget build(BuildContext context) => RiwayatList(gk.repo.riwayatDokumen(refIds).take(maks).toList());
 }

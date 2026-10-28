@@ -711,6 +711,8 @@ class PODetailScreen extends StatelessWidget {
                   ],
                 ]),
               ),
+              const SectionHeader('Riwayat'),
+              RiwayatDokumen([po.id, po.nomorPO, if (hutang != null) hutang.id]),
             ],
           );
         },

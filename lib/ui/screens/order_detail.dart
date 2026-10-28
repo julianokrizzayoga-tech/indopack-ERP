@@ -41,10 +41,13 @@ class _Detail {
         if (s != null && (x.selesai == null || s.compareTo(x.selesai!) > 0)) x.selesai = s;
       }
     }
-    x.riwayat = gk.db.activityLogs
-        .where((l) => l.referensiId == id || l.referensiId == d.invoice.nomorInvoice)
-        .toList()
-      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    // Riwayat pesanan: invoice, surat jalan, dan tugas produksinya (siapa, kapan, nilai lama → baru).
+    x.riwayat = gk.repo.riwayatDokumen([
+      id,
+      d.invoice.nomorInvoice,
+      if (d.suratJalan != null) d.suratJalan!.id,
+      for (final ref in gk.db.taskInvoiceRefs.where((r) => r.invoiceId == id)) ref.taskId,
+    ]);
     x.ongkir = await r.totalOngkirPesanan(id);
     return x;
   }
@@ -177,12 +180,7 @@ class OrderDetailScreen extends StatelessWidget {
             ],
             if (x.riwayat.isNotEmpty) ...[
               const SectionHeader('Riwayat'),
-              GkCard(
-                child: VTimeline(items: [
-                  for (var i = 0; i < x.riwayat.length && i < 8; i++)
-                    (x.riwayat[i].judul, '${tglDari(normalTanggal(x.riwayat[i].tanggal))} · ${x.riwayat[i].deskripsi}', i == 0 ? 1 : 2),
-                ]),
-              ),
+              RiwayatList(x.riwayat.take(15).toList()),
             ],
           ],
         );

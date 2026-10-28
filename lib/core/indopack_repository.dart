@@ -761,7 +761,104 @@ class IndopackRepository {
   static int _seq = 100;
   static int _nextSeq() => _seq++;
 
-  IndopackRepository([AppDatabase? database]) : db = database ?? AppDatabase();
+  IndopackRepository([AppDatabase? database]) : db = database ?? AppDatabase() {
+    db.log.onUbah = _lacakPerubahan;
+  }
+
+  // ----------------------------------------------------
+  // RIWAYAT PERUBAHAN (Odoo chatter / field tracking, owner 2026-10-28)
+  // ----------------------------------------------------
+
+  /// Email akun yang sedang login; diisi app saat login, dicatat di setiap log.
+  String? pelaku;
+
+  /// Field yang dilacak per tabel → label. Perubahan field lain (mis. stok, sinkron) tidak dicatat.
+  static const _fieldDilacak = <String, Map<String, String>>{
+    'invoices': {
+      'statusApproval': 'Persetujuan', 'statusPesanan': 'Status', 'totalAkhir': 'Total', 'diskonPersen': 'Diskon %',
+      'deadlineTanggal': 'Deadline', 'jamDibutuhkan': 'Jam dibutuhkan', 'paymentTerms': 'Termin', 'catatan': 'Catatan', 'tanggalKirim': 'Tanggal kirim',
+    },
+    'products': {
+      'namaBarang': 'Nama', 'hargaBeli': 'Harga beli', 'hargaJual': 'Harga jual', 'reorderPoint': 'Stok minimum', 'moq': 'MOQ',
+      'isArchived': 'Diarsip', 'kategori': 'Kategori', 'uomDusToPcs': 'Isi per dus', 'warna': 'Warna', 'ukuran': 'Ukuran', 'material': 'Material', 'merk': 'Merk',
+    },
+    'customers': {
+      'namaCustomer': 'Nama', 'namaBisnis': 'Nama usaha', 'phone': 'No. HP', 'alamat': 'Alamat', 'lokasi': 'Lokasi', 'bolehTanpaDp': 'Boleh tanpa DP',
+    },
+    'suppliers': {'nama': 'Nama', 'phone': 'No. HP', 'alamat': 'Alamat', 'terminHari': 'Termin (hari)'},
+    'purchaseOrders': {'status': 'Status', 'totalHarga': 'Total'},
+    'hutangPiutangs': {'status': 'Status', 'nominal': 'Nominal', 'statusFaktur': 'Faktur', 'jatuhTempo': 'Jatuh tempo'},
+    'cashflowTransactions': {'statusApproval': 'Persetujuan', 'nominal': 'Nominal', 'kategori': 'Kategori', 'keterangan': 'Keterangan', 'tanggal': 'Tanggal'},
+    'payments': {'jumlah': 'Jumlah', 'metode': 'Metode', 'tanggal': 'Tanggal'},
+  };
+
+  /// Tabel yang pembuatannya dicatat di sini (invoice, produk, customer sudah punya log sendiri).
+  static const _catatBaru = {'suppliers', 'purchaseOrders', 'hutangPiutangs', 'cashflowTransactions', 'payments'};
+
+  static const _uangField = {'totalAkhir', 'hargaBeli', 'hargaJual', 'totalHarga', 'nominal', 'jumlah'};
+
+  static Map<String, Object?>? _jsonEntitas(Object? o) => switch (o) {
+        InvoiceEntity x => x.toJson(),
+        ProductEntity x => x.toJson(),
+        CustomerEntity x => x.toJson(),
+        SupplierEntity x => x.toJson(),
+        PurchaseOrderEntity x => x.toJson(),
+        HutangPiutangEntity x => x.toJson(),
+        CashflowTransactionEntity x => x.toJson(),
+        PaymentEntity x => x.toJson(),
+        _ => null,
+      };
+
+  static String _teksNilai(String field, Object? v) {
+    if (v == null || (v is String && v.trim().isEmpty)) return '-';
+    if (v is bool) return v ? 'Ya' : 'Tidak';
+    if (v is num && _uangField.contains(field)) return Formatters.formatRupiah(v.toDouble());
+    if (v is num) return v % 1 == 0 ? Formatters.formatNumber(v.toInt()) : v.toString();
+    return v.toString();
+  }
+
+  /// "Label: lama → baru" per baris untuk field yang dilacak; null bila tidak ada yang berubah.
+  static String? bedaData(String table, Map<String, Object?> lama, Map<String, Object?> baru) {
+    final baris = <String>[
+      for (final e in (_fieldDilacak[table] ?? const <String, String>{}).entries)
+        if ('${lama[e.key] ?? ''}' != '${baru[e.key] ?? ''}') '${e.value}: ${_teksNilai(e.key, lama[e.key])} → ${_teksNilai(e.key, baru[e.key])}',
+    ];
+    return baris.isEmpty ? null : baris.join('\n');
+  }
+
+  void _lacakPerubahan(String table, Object? lama, Object? baru) {
+    if (!_fieldDilacak.containsKey(table)) return;
+    final jl = _jsonEntitas(lama), jb = _jsonEntitas(baru);
+    final o = baru ?? lama;
+    final (tipe, nama, ref) = switch (o) {
+      InvoiceEntity x => ('INVOICE', 'Invoice ${x.nomorInvoice}', x.id),
+      ProductEntity x => ('PRODUCT', 'Barang ${x.namaBarang}', x.kodeBarang),
+      CustomerEntity x => ('CUSTOMER', 'Customer ${x.namaCustomer}', x.id),
+      SupplierEntity x => ('SUPPLIER', 'Supplier ${x.nama}', x.id),
+      PurchaseOrderEntity x => ('PO', 'PO ${x.nomorPO}', x.id),
+      HutangPiutangEntity x => (x.tipe, '${x.tipe == 'HUTANG' ? 'Hutang ke' : 'Piutang dari'} ${x.pihak} ${Formatters.formatRupiah(x.nominal)}', x.poId ?? x.id),
+      CashflowTransactionEntity x => ('CASHFLOW', 'Kas ${x.tipe == 'MASUK' ? 'masuk' : 'keluar'} ${Formatters.formatRupiah(x.nominal)} · ${x.kategori}', x.invoiceId ?? x.id),
+      PaymentEntity x => ('PAYMENT', 'Pembayaran ${Formatters.formatRupiah(x.jumlah)} · ${x.metode}', x.invoiceId),
+      _ => ('', '', ''),
+    };
+    if (tipe.isEmpty) return;
+    if (jl != null && jb != null) {
+      final beda = bedaData(table, jl, jb);
+      if (beda == null) return;
+      logActivity(tipe: tipe, judul: '$nama diubah', deskripsi: nama, refId: ref, perubahan: beda);
+    } else if (jl == null && jb != null) {
+      if (_catatBaru.contains(table)) logActivity(tipe: tipe, judul: '$nama dicatat', deskripsi: nama, refId: ref);
+    } else if (jl != null) {
+      logActivity(tipe: tipe, judul: '$nama dihapus', deskripsi: nama, refId: ref);
+    }
+  }
+
+  /// Riwayat satu dokumen (invoice, produk, customer, PO...), terbaru dulu.
+  List<ActivityLogEntity> riwayatDokumen(Iterable<String> refIds) {
+    final ids = refIds.toSet();
+    return db.activityLogs.where((l) => l.referensiId != null && ids.contains(l.referensiId)).toList()
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+  }
 
   // ----------------------------------------------------
   // 1. MASTER DATA BARANG & STOK
@@ -910,12 +1007,6 @@ class IndopackRepository {
         stockQty: oldProd?.stockQty ?? product.stockQty,
         stokTersinkron: oldProd?.stokTersinkron ?? product.stokTersinkron,
         isArchived: oldProd?.isArchived ?? false,
-      );
-      logActivity(
-        tipe: 'PRODUCT',
-        judul: 'Barang Diperbarui',
-        deskripsi: 'Kode: ${product.kodeBarang} - ${product.namaBarang}',
-        refId: product.kodeBarang,
       );
     }
     await _syncProductByKodeSafely(product.kodeBarang);
@@ -1636,13 +1727,17 @@ class IndopackRepository {
   CustomerEntity? getCustomerById(String id) => db.store.customers[id];
 
   Future<void> saveCustomer(CustomerEntity customer) async {
+    final baru = !db.store.customers.containsKey(customer.id);
     db.store.customers[customer.id] = customer;
-    logActivity(
-      tipe: 'CUSTOMER',
-      judul: 'Customer Disimpan',
-      deskripsi: '${customer.namaCustomer} (${customer.namaBisnis ?? "-"})',
-      refId: customer.id,
-    );
+    // Ubah customer dicatat lewat field tracking (nilai lama → baru).
+    if (baru) {
+      logActivity(
+        tipe: 'CUSTOMER',
+        judul: 'Customer Baru',
+        deskripsi: '${customer.namaCustomer} (${customer.namaBisnis ?? "-"})',
+        refId: customer.id,
+      );
+    }
     try {
       await FirestoreSyncManager.syncCustomer(customer);
     } catch (_) {}
@@ -5606,8 +5701,9 @@ class IndopackRepository {
     required String judul,
     required String deskripsi,
     String? refId,
+    String? perubahan,
   }) {
-    db.activityLogs.add(ActivityLogEntity(
+    final log = ActivityLogEntity(
       id: 'LOG-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}',
       timestamp: DateTime.now().millisecondsSinceEpoch,
       tanggal: Formatters.getCurrentDateTimeStr(),
@@ -5615,7 +5711,11 @@ class IndopackRepository {
       judul: judul,
       deskripsi: deskripsi,
       referensiId: refId,
-    ));
+      pelaku: pelaku,
+      perubahan: perubahan,
+    );
+    db.activityLogs.add(log);
+    FirestoreSyncManager.syncActivityLog(log);
   }
 
   // ----------------------------------------------------

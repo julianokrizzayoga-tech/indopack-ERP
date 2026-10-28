@@ -400,6 +400,20 @@ class FirestoreSyncManager {
         }, onError: (_) {}),
       );
 
+      // 11. Listen log aktivitas (300 terbaru) dari semua HP
+      _listeners.add(
+        fs.collection('activity_logs').orderBy('timestamp', descending: true).limit(300).snapshots().listen((snapshot) {
+          final target = logAktivitas;
+          if (target == null) return;
+          final ada = {for (final l in target) l.id};
+          for (final change in snapshot.docChanges) {
+            final data = change.doc.data();
+            if (change.type == DocumentChangeType.removed || data == null || ada.contains(change.doc.id)) continue;
+            target.add(ActivityLogEntity.fromFirestore(change.doc.id, data));
+          }
+        }),
+      );
+
       // 11a. Listen Jurnal (create-only; tidak pernah diubah/dihapus)
       _listeners.add(
         fs.collection('jurnal').snapshots().listen((snapshot) {
@@ -769,6 +783,18 @@ class FirestoreSyncManager {
   }
 
   /// Jurnal hanya dibuat (create-only), tidak pernah ditimpa atau dihapus (sesuai `firestore.rules`).
+  /// Log aktivitas: hanya ditambah (aturan Firestore menolak ubah/hapus).
+  static Future<void> syncActivityLog(ActivityLogEntity log) async {
+    final fs = _tryFirestore();
+    if (fs == null) return;
+    try {
+      await fs.collection('activity_logs').doc(log.id).set(log.toFirestoreMap());
+    } catch (_) {}
+  }
+
+  /// Daftar log di HP; diisi app supaya log dari HP lain ikut tampil.
+  static List<ActivityLogEntity>? logAktivitas;
+
   static Future<void> syncJurnal(JurnalEntity jurnal, List<JurnalBarisEntity> baris) async {
     final fs = _tryFirestore();
     if (fs == null) return;

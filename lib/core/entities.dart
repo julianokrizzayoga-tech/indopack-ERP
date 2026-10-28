@@ -1876,6 +1876,12 @@ class ActivityLogEntity {
   final String deskripsi;
   final String? referensiId;
 
+  /// Akun yang melakukan (email login).
+  final String? pelaku;
+
+  /// Perubahan field, satu per baris: "Harga beli: 1.000 → 1.200".
+  final String? perubahan;
+
   ActivityLogEntity({
     required this.id,
     int? timestamp,
@@ -1884,7 +1890,33 @@ class ActivityLogEntity {
     required this.judul,
     required this.deskripsi,
     this.referensiId,
+    this.pelaku,
+    this.perubahan,
   }) : timestamp = timestamp ?? DateTime.now().millisecondsSinceEpoch;
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'id': id,
+        'timestamp': timestamp,
+        'tanggal': tanggal,
+        'tipe': tipe,
+        'judul': judul,
+        'deskripsi': deskripsi,
+        'referensiId': referensiId,
+        'pelaku': pelaku,
+        'perubahan': perubahan,
+      };
+
+  factory ActivityLogEntity.fromFirestore(String id, Map<String, dynamic> d) => ActivityLogEntity(
+        id: id,
+        timestamp: (d['timestamp'] as num?)?.toInt(),
+        tanggal: d['tanggal'] as String? ?? '',
+        tipe: d['tipe'] as String? ?? '',
+        judul: d['judul'] as String? ?? '',
+        deskripsi: d['deskripsi'] as String? ?? '',
+        referensiId: d['referensiId'] as String?,
+        pelaku: d['pelaku'] as String?,
+        perubahan: d['perubahan'] as String?,
+      );
 }
 
 class ReturBarangEntity {

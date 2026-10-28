@@ -257,6 +257,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                     if ((c.marketing ?? '').isNotEmpty) KV('Marketing', c.marketing!),
                   ])),
                 ],
+                const SectionHeader('Riwayat perubahan'),
+                RiwayatDokumen([c.id]),
               ],
               if (_tab == 'Pesanan') ...[
                 if (inv.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada pesanan', message: 'Buat invoice pertama dari tombol di atas.'),

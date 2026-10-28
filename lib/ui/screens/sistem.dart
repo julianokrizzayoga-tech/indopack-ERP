@@ -797,22 +797,21 @@ class LogScreen extends StatefulWidget {
 
 class _LogScreenState extends State<LogScreen> {
   String _f = 'Semua';
-
-  static IconData _ikon(String tipe) => switch (tipe.toUpperCase()) {
-        'PAYMENT' || 'PEMBAYARAN' => Icons.payments_outlined,
-        'DELIVERY' => Icons.local_shipping_outlined,
-        'PRODUCTION' || 'PRODUKSI' => Icons.precision_manufacturing_outlined,
-        'STOCK' || 'STOK' => Icons.inventory_2_outlined,
-        'APPROVAL' => Icons.verified_user_outlined,
-        'DELETE' => Icons.delete_outline_rounded,
-        _ => Icons.edit_outlined,
-      };
+  String _orang = 'Semua';
+  String _q = '';
 
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
         final semua = gk.db.activityLogs.toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
         final tipe = ['Semua', ...{for (final l in semua) l.tipe}];
-        final list = semua.where((l) => _f == 'Semua' || l.tipe == _f).take(200).toList();
+        final orang = ['Semua', ...{for (final l in semua) pelakuPendek(l.pelaku)}];
+        final q = _q.toLowerCase();
+        final list = semua
+            .where((l) => _f == 'Semua' || l.tipe == _f)
+            .where((l) => _orang == 'Semua' || pelakuPendek(l.pelaku) == _orang)
+            .where((l) => q.isEmpty || '${l.judul} ${l.deskripsi} ${l.perubahan ?? ''}'.toLowerCase().contains(q))
+            .take(200)
+            .toList();
         final perHari = <String, List<ActivityLogEntity>>{};
         for (final l in list) {
           perHari.putIfAbsent(isoTgl(DateTime.fromMillisecondsSinceEpoch(l.timestamp)), () => []).add(l);
@@ -823,19 +822,23 @@ class _LogScreenState extends State<LogScreen> {
           subtitle: 'Siapa mengubah apa',
           back: true,
           children: [
+            GkSearch(hint: 'Cari nomor, barang, customer, perubahan', onChanged: (v) => setState(() => _q = v)),
+            gap10,
+            if (orang.length > 2) ...[
+              FilterChips<String>(items: [for (final o in orang) (o, o == 'Semua' ? 'Semua orang' : o, null)], value: _orang, onChanged: (v) => setState(() => _orang = v)),
+              gap10,
+            ],
             FilterChips<String>(items: [for (final t in tipe) (t, t, null)], value: _f, onChanged: (v) => setState(() => _f = v)),
             if (list.isEmpty) const EmptyState(icon: Icons.history_rounded, title: 'Belum ada log', message: 'Perubahan data tercatat di sini.'),
             for (final e in perHari.entries) ...[
               SectionHeader(e.key == hari ? 'Hari ini' : tglDari(e.key)),
-              GkList(children: [
-                for (final l in e.value)
-                  GkTile(
-                    leading: IconBox(_ikon(l.tipe), soft: Soft.gray),
-                    title: l.judul,
-                    sub: '${l.deskripsi} · ${jam(DateTime.fromMillisecondsSinceEpoch(l.timestamp))}',
-                    onTap: l.referensiId != null && gk.db.store.invoices.containsKey(l.referensiId) ? () => bukaRute(context, 'order:${l.referensiId}') : null,
-                  ),
-              ]),
+              RiwayatList(e.value, onTap: (l) {
+                final ref = l.referensiId;
+                if (ref == null) return;
+                if (gk.db.store.invoices.containsKey(ref)) bukaRute(context, 'order:$ref');
+                if (gk.db.store.products.containsKey(ref)) bukaRute(context, 'produk:$ref');
+                if (gk.db.store.customers.containsKey(ref)) bukaRute(context, 'customer:$ref');
+              }),
             ],
           ],
         );

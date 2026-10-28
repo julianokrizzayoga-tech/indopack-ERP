@@ -710,6 +710,8 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
               ]),
             ),
         ]),
+      const SectionHeader('Riwayat perubahan'),
+      RiwayatDokumen([p.kodeBarang]),
     ];
   }
 }
