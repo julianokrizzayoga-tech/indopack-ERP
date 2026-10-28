@@ -966,3 +966,9 @@ HppCustomerEntity hppCustomerEntityFromJson(Map<String, dynamic> m) => HppCustom
       catatan: m['catatan'] as String?,
       updatedAt: (m['updatedAt'] as num).toInt(),
     );
+
+extension KaryawanEntityJson on KaryawanEntity {
+  Map<String, Object?> toJson() => {'id': id, ...toFirestoreMap()};
+}
+
+KaryawanEntity karyawanEntityFromJson(Map<String, dynamic> m) => KaryawanEntity.fromFirestore(m['id'] as String, m);

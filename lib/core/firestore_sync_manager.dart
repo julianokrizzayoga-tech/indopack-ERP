@@ -96,6 +96,9 @@ abstract class LocalSyncStore {
   void upsertProspek(ProspekEntity prospek);
   void deleteProspekById(String id);
 
+  void upsertKaryawan(KaryawanEntity k);
+  void deleteKaryawanById(String id);
+
   void upsertHppCustomer(HppCustomerEntity hpp);
   void deleteHppCustomerById(String id);
 
@@ -525,6 +528,25 @@ class FirestoreSyncManager {
         }, onError: (_) {}),
       );
 
+      // 11d. Karyawan (payroll). Aturan Firestore menolak akun operator, jadi di HP operator listener ini kosong.
+      _listeners.add(
+        fs.collection('karyawan').snapshots().listen((snapshot) {
+          isApplyingRemoteChanges = true;
+          try {
+            for (final change in snapshot.docChanges) {
+              if (change.type == DocumentChangeType.removed) {
+                store.deleteKaryawanById(change.doc.id);
+                continue;
+              }
+              final d = change.doc.data();
+              if (d != null) store.upsertKaryawan(KaryawanEntity.fromFirestore(change.doc.id, d));
+            }
+          } finally {
+            isApplyingRemoteChanges = false;
+          }
+        }, onError: (_) {}),
+      );
+
       // 11d. Listen HPP per customer
       _listeners.add(
         fs.collection('hpp_customer').snapshots().listen((snapshot) {
@@ -866,6 +888,15 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('prospek').doc(id).delete();
+    } catch (_) {}
+  }
+
+  static Future<void> syncKaryawan(KaryawanEntity k) async {
+    if (isApplyingRemoteChanges) return;
+    final fs = _tryFirestore();
+    if (fs == null) return;
+    try {
+      await fs.collection('karyawan').doc(k.id).set(k.toFirestoreMap());
     } catch (_) {}
   }
 

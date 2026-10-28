@@ -494,6 +494,7 @@ class InMemorySyncStore implements LocalSyncStore {
   late final prospeks = TrackedMap<ProspekEntity>('prospeks', log);
   late final hppCustomers = TrackedMap<HppCustomerEntity>('hppCustomers', log);
   late final productBoms = TrackedMap<ProductBomEntity>('productBoms', log);
+  late final karyawans = TrackedMap<KaryawanEntity>('karyawans', log);
   CompanyProfileEntity? _companyProfile;
   CompanyProfileEntity? get companyProfile => _companyProfile;
   set companyProfile(CompanyProfileEntity? p) {
@@ -520,6 +521,7 @@ class InMemorySyncStore implements LocalSyncStore {
     prospeks.clear();
     hppCustomers.clear();
     productBoms.clear();
+    karyawans.clear();
     _companyProfile = null;
   }
 
@@ -653,6 +655,16 @@ class InMemorySyncStore implements LocalSyncStore {
   @override
   void deleteProspekById(String id) {
     prospeks.remove(id);
+  }
+
+  @override
+  void upsertKaryawan(KaryawanEntity k) {
+    karyawans[k.id] = k;
+  }
+
+  @override
+  void deleteKaryawanById(String id) {
+    karyawans.remove(id);
   }
 
   @override
@@ -3825,6 +3837,158 @@ class IndopackRepository {
     return (keluaran: keluaran, masukan: masukan);
   }
 
+  // ───────── 3-way match (Odoo: bill control PO · terima · faktur) ─────────
+
+  /// Per baris PO: qty dipesan, diterima baik, dan reject, dari mutasi masuk berreferensi "Ref: nomorPO".
+  List<({PurchaseOrderItemEntity item, int diterima, int reject})> cocokPo(PurchaseOrderEntity po) {
+    final masuk = db.stockMovements
+        .where((m) => m.tipe == 'MASUK' && (m.catatan ?? '').split(' | ').contains('Ref: ${po.nomorPO}'))
+        .toList();
+    return [
+      for (final it in db.store.purchaseOrderItems.values.where((i) => i.poId == po.id))
+        (
+          item: it,
+          diterima: masuk.where((m) => m.kodeBarang == it.kodeBarang).fold(0, (s, m) => s + m.qty),
+          reject: masuk
+              .where((m) => m.kodeBarang == it.kodeBarang)
+              .fold(0, (s, m) => s + (int.tryParse(RegExp(r'Reject QC (\d+)').firstMatch(m.catatan ?? '')?.group(1) ?? '') ?? 0)),
+        ),
+    ];
+  }
+
+  // ───────── Payroll (Odoo: Employees + Payslip sederhana) ─────────
+
+  Future<void> simpanKaryawan(KaryawanEntity k) async {
+    if (k.nama.trim().isEmpty) throw ArgumentError('Nama karyawan wajib diisi');
+    db.store.karyawans[k.id] = k;
+  }
+
+  /// Hari kerja Senin–Jumat dalam periode (jadwal owner: Sabtu/Minggu libur).
+  static int hariKerja(DateTime dari, DateTime sampai) {
+    var n = 0;
+    for (var d = DateTime(dari.year, dari.month, dari.day); !d.isAfter(sampai); d = DateTime(d.year, d.month, d.day + 1)) {
+      if (d.weekday <= DateTime.friday) n++;
+    }
+    return n;
+  }
+
+  /// Pcs cetak tugas produksi Selesai atas nama operator dalam periode (gaji borongan).
+  int pcsBorongan(KaryawanEntity k, DateTime dari, DateTime sampai) {
+    final nama = ((k.namaOperator ?? '').trim().isEmpty ? k.nama : k.namaOperator!).trim().toLowerCase();
+    final a = DateTime(dari.year, dari.month, dari.day).millisecondsSinceEpoch;
+    final b = DateTime(sampai.year, sampai.month, sampai.day + 1).millisecondsSinceEpoch;
+    return db.store.productionTasks.values
+        .where((t) =>
+            t.status == 'Selesai' &&
+            (t.operator ?? '').trim().toLowerCase() == nama &&
+            (t.selesaiTimestamp ?? 0) >= a &&
+            (t.selesaiTimestamp ?? 0) < b)
+        .fold(0, (s, t) => s + t.qtyTarget);
+  }
+
+  /// Kasbon karyawan yang belum lunas, terlama dulu.
+  List<HutangPiutangEntity> kasbonTerbuka(KaryawanEntity k) => db.store.hutangPiutangs.values
+      .where((h) => h.id.startsWith('PTG-KASBON-') && h.pihak == k.nama && h.status == 'Belum Lunas')
+      .toList()
+    ..sort((a, b) => a.tanggal.compareTo(b.tanggal));
+
+  double sisaKasbon(KaryawanEntity k) =>
+      kasbonTerbuka(k).fold(0.0, (s, h) => s + math.max(0.0, h.nominal - _getPaidForHutangPiutang(h.id)));
+
+  /// Kasbon: kas keluar kategori "Kasbon karyawan" + piutang karyawan, dipotong saat gajian.
+  Future<void> beriKasbon(KaryawanEntity k, double nominal, {String? tanggal, String? sumberDana, bool tunai = true}) async {
+    if (nominal <= 0) throw ArgumentError('Nominal kasbon harus lebih dari 0');
+    final t = normalTanggal(tanggal ?? Formatters.getCurrentDateStr());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final id = 'PTG-KASBON-$now-${_nextSeq()}';
+    db.store.hutangPiutangs[id] = HutangPiutangEntity(
+        id: id, tipe: 'PIUTANG', pihak: k.nama, keterangan: 'Kasbon ${k.nama}', nominal: nominal, tanggal: t, createdAt: now);
+    // Tanpa hutangPiutangId: kas keluar ini pemberian kasbon, bukan pelunasan.
+    await recordManualCashflow(CashflowTransactionEntity(
+      id: 'CSH-KASBON-$now-${_nextSeq()}',
+      tanggal: t,
+      timestamp: now,
+      nominal: nominal,
+      kategori: 'Kasbon karyawan',
+      tipe: 'KELUAR',
+      metodePembayaran: tunai ? 'Kas Tunai' : 'Transfer Bank',
+      sumberDana: sumberDana,
+      keterangan: 'Kasbon ${k.nama}',
+      referensiTransaksi: id,
+      createdAt: now,
+    ));
+  }
+
+  RincianGaji hitungGaji(KaryawanEntity k, DateTime dari, DateTime sampai,
+      {String? label, int? hariHadir, double jamLembur = 0, double bonus = 0, double potongan = 0, double? kasbon}) {
+    final hari = hariHadir ?? hariKerja(dari, sampai);
+    double pokok;
+    String ket;
+    switch (k.skema) {
+      case 'HARIAN':
+        pokok = hari * k.upahHarian;
+        ket = '$hari hari × ${Formatters.formatRupiah(k.upahHarian)}';
+      case 'BORONGAN':
+        final pcs = pcsBorongan(k, dari, sampai);
+        pokok = pcs * k.tarifPcs;
+        ket = '${Formatters.formatNumber(pcs)} pcs × ${Formatters.formatRupiah(k.tarifPcs)}';
+      default:
+        pokok = k.gajiPokok;
+        ket = 'gaji tetap';
+    }
+    final r = RincianGaji(
+      karyawan: k,
+      periode: '${isoTanggal(dari)}_${isoTanggal(sampai)}',
+      labelPeriode: label ?? '${isoTanggal(dari)} s/d ${isoTanggal(sampai)}',
+      hari: hari,
+      pokok: pokok,
+      ketPokok: ket,
+      tunjangan: k.tunjangan,
+      lembur: jamLembur * k.tarifLembur,
+      bonus: bonus,
+      potongan: potongan,
+    );
+    r.kasbon = math.max(0.0, math.min(kasbon ?? sisaKasbon(k), r.bruto));
+    return r;
+  }
+
+  static String isoTanggal(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Keterangan kas gaji yang sudah dibayar untuk karyawan & periode ini (null = belum dibayar).
+  String? keteranganGaji(RincianGaji r) =>
+      db.store.cashflowTransactions.values.where((t) => t.referensiTransaksi == r.ref).firstOrNull?.keterangan;
+
+  /// Bayar gaji: kas keluar kategori "Gaji" sebesar total gaji, lalu kasbon dilunasi lewat potong gaji.
+  Future<void> bayarGaji(RincianGaji r, {String? tanggal, String? sumberDana, bool tunai = false}) async {
+    if (keteranganGaji(r) != null) throw StateError('Gaji ${r.karyawan.nama} periode ini sudah dibayar');
+    if (r.bruto <= 0) throw ArgumentError('Total gaji ${r.karyawan.nama} masih kosong');
+    if (r.kasbon > sisaKasbon(r.karyawan) + 0.5) throw ArgumentError('Potongan kasbon melebihi sisa kasbon');
+    final t = normalTanggal(tanggal ?? Formatters.getCurrentDateStr());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await recordManualCashflow(CashflowTransactionEntity(
+      id: 'CSH-GAJI-$now-${_nextSeq()}',
+      tanggal: t,
+      timestamp: now,
+      nominal: r.bruto,
+      kategori: 'Gaji',
+      tipe: 'KELUAR',
+      metodePembayaran: tunai ? 'Kas Tunai' : 'Transfer Bank',
+      sumberDana: sumberDana,
+      keterangan: r.ringkas,
+      referensiTransaksi: r.ref,
+      createdAt: now,
+    ));
+    var sisa = r.kasbon;
+    for (final h in kasbonTerbuka(r.karyawan)) {
+      if (sisa <= 0.5) break;
+      final j = math.min(sisa, h.nominal - _getPaidForHutangPiutang(h.id));
+      if (j <= 0) continue;
+      await recordHutangPiutangPayment(id: h.id, jumlah: j, tanggal: t, metode: 'Potong gaji', catatan: 'potong gaji ${r.labelPeriode}');
+      sisa -= j;
+    }
+  }
+
   // ───────── Beban rutin & anggaran (Odoo: recurring entries, budget) ─────────
 
   List<BebanRutin> get bebanRutin => bacaBebanRutin(db.store.companyProfile?.bebanRutin);
@@ -6633,5 +6797,67 @@ class IndopackRepository {
 
   Future<void> deleteCashflowCategory(String id) async {
     db.cashflowCategories.remove(id);
+  }
+}
+
+/// Rincian gaji satu karyawan satu periode (slip gaji).
+class RincianGaji {
+  RincianGaji({
+    required this.karyawan,
+    required this.periode,
+    required this.labelPeriode,
+    required this.hari,
+    required this.pokok,
+    required this.ketPokok,
+    this.tunjangan = 0,
+    this.lembur = 0,
+    this.bonus = 0,
+    this.potongan = 0,
+  });
+
+  final KaryawanEntity karyawan;
+  final String periode, labelPeriode, ketPokok;
+  final int hari;
+  final double pokok, tunjangan, lembur, bonus, potongan;
+  double kasbon = 0;
+
+  /// Total gaji (beban usaha): pokok + tunjangan + lembur + bonus − potongan.
+  double get bruto => pokok + tunjangan + lembur + bonus - potongan;
+
+  /// Uang yang diterima karyawan setelah potong kasbon.
+  double get dibayar => bruto - kasbon;
+
+  String get ref => 'GAJI-$periode-${karyawan.id}';
+
+  String get ringkas {
+    String r(double v) => Formatters.formatRupiah(v);
+    return [
+      'Gaji ${karyawan.nama} $labelPeriode: pokok ${r(pokok)} ($ketPokok)',
+      if (tunjangan > 0) 'tunjangan ${r(tunjangan)}',
+      if (lembur > 0) 'lembur ${r(lembur)}',
+      if (bonus > 0) 'bonus ${r(bonus)}',
+      if (potongan > 0) 'potongan −${r(potongan)}',
+      'total ${r(bruto)}',
+      if (kasbon > 0) 'potong kasbon −${r(kasbon)}',
+      'diterima ${r(dibayar)}',
+    ].join(' · ');
+  }
+
+  String teksSlip(String namaUsaha) {
+    String r(double v) => Formatters.formatRupiah(v);
+    return [
+      '*SLIP GAJI · $namaUsaha*',
+      'Nama: ${karyawan.nama} (${karyawan.peran})',
+      'Periode: $labelPeriode',
+      '',
+      'Pokok ($ketPokok): ${r(pokok)}',
+      if (tunjangan > 0) 'Tunjangan: ${r(tunjangan)}',
+      if (lembur > 0) 'Lembur: ${r(lembur)}',
+      if (bonus > 0) 'Bonus: ${r(bonus)}',
+      if (potongan > 0) 'Potongan: −${r(potongan)}',
+      '*Total gaji: ${r(bruto)}*',
+      if (kasbon > 0) 'Potong kasbon: −${r(kasbon)}',
+      '*Diterima: ${r(dibayar)}*',
+    ].join('\n');
   }
 }

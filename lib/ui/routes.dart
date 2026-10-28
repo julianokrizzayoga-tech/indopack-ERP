@@ -22,6 +22,7 @@ import 'screens/onboarding.dart';
 import 'screens/error_screen.dart';
 import 'screens/uang.dart';
 import 'screens/etalase.dart';
+import 'screens/gaji.dart';
 
 void daftarRute() {
   halamanRute.addAll({
@@ -52,6 +53,7 @@ void daftarRute() {
     'ppn': () => const PpnScreen(),
     'beban_rutin': () => const BebanRutinScreen(),
     'nilai_stok': () => const NilaiStokScreen(),
+    'gaji': () => const GajiScreen(),
     'tagihan_lain': () => const TagihanLainScreen(),
     'laporan': () => const LaporanScreen(),
     'ekspor': () => const EksporScreen(),

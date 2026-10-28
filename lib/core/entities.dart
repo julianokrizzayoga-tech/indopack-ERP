@@ -2378,3 +2378,80 @@ class HppCustomerEntity {
 }
 
 const Object _sentinel = Object();
+
+/// Karyawan untuk payroll (Odoo: Employees). [skema]: BULANAN (gaji tetap), HARIAN (upah × hari hadir),
+/// BORONGAN (tarif × pcs cetak dari tugas produksi). [siklus]: BULANAN atau MINGGUAN.
+class KaryawanEntity {
+  final String id;
+  final String nama;
+  final String peran;
+  final String skema;
+  final String siklus;
+  final double gajiPokok;
+  final double upahHarian;
+  final double tarifPcs;
+  final double tunjangan;
+  final double tarifLembur;
+  /// Nama operator di tugas produksi (untuk borongan); kosong = [nama].
+  final String? namaOperator;
+  final String? wa;
+  final String? rekening;
+  final bool aktif;
+  final int createdAt;
+
+  const KaryawanEntity({
+    required this.id,
+    required this.nama,
+    this.peran = 'Operator',
+    this.skema = 'BULANAN',
+    this.siklus = 'BULANAN',
+    this.gajiPokok = 0.0,
+    this.upahHarian = 0.0,
+    this.tarifPcs = 0.0,
+    this.tunjangan = 0.0,
+    this.tarifLembur = 0.0,
+    this.namaOperator,
+    this.wa,
+    this.rekening,
+    this.aktif = true,
+    this.createdAt = 0,
+  });
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'nama': nama,
+        'peran': peran,
+        'skema': skema,
+        'siklus': siklus,
+        'gajiPokok': gajiPokok,
+        'upahHarian': upahHarian,
+        'tarifPcs': tarifPcs,
+        'tunjangan': tunjangan,
+        'tarifLembur': tarifLembur,
+        'namaOperator': namaOperator,
+        'wa': wa,
+        'rekening': rekening,
+        'aktif': aktif,
+        'createdAt': createdAt,
+      };
+
+  factory KaryawanEntity.fromFirestore(String id, Map<String, dynamic> d) {
+    double n(String k) => (d[k] as num?)?.toDouble() ?? 0.0;
+    return KaryawanEntity(
+      id: id,
+      nama: d['nama'] as String? ?? '',
+      peran: d['peran'] as String? ?? 'Operator',
+      skema: d['skema'] as String? ?? 'BULANAN',
+      siklus: d['siklus'] as String? ?? 'BULANAN',
+      gajiPokok: n('gajiPokok'),
+      upahHarian: n('upahHarian'),
+      tarifPcs: n('tarifPcs'),
+      tunjangan: n('tunjangan'),
+      tarifLembur: n('tarifLembur'),
+      namaOperator: d['namaOperator'] as String?,
+      wa: d['wa'] as String?,
+      rekening: d['rekening'] as String?,
+      aktif: d['aktif'] as bool? ?? true,
+      createdAt: (d['createdAt'] as num?)?.toInt() ?? 0,
+    );
+  }
+}

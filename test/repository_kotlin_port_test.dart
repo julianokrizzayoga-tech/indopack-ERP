@@ -823,6 +823,50 @@ void main() {
     if (cup != null) expect(cup.qty, db.store.products['CUP']!.stockQty);
   });
 
+  test('payrollPieceRateDailyFixedWithAdvanceDeduction', () async {
+    // Borongan: pcs dari tugas produksi Selesai atas nama operator.
+    await repo.createInvoiceAtomic(invoice('G1'), [item('G1', 1000)]);
+    final tid = db.taskInvoiceRefs.firstWhere((r) => r.invoiceId == 'G1').taskId;
+    db.store.productionTasks[tid] =
+        db.store.productionTasks[tid]!.copyWith(status: 'Selesai', operator: 'Dodi', selesaiTimestamp: DateTime(2026, 10, 5).millisecondsSinceEpoch);
+    const dodi = KaryawanEntity(id: 'K1', nama: 'Dodi', skema: 'BORONGAN', tarifPcs: 40);
+    await repo.simpanKaryawan(dodi);
+    await repo.beriKasbon(dodi, 15000, tanggal: '2026-10-03');
+    expect(repo.sisaKasbon(dodi), 15000);
+    final r = repo.hitungGaji(dodi, DateTime(2026, 10, 1), DateTime(2026, 10, 31), label: 'Okt 2026', bonus: 5000);
+    expect(r.pokok, 40000);
+    expect(r.bruto, 45000);
+    expect(r.kasbon, 15000);
+    expect(r.dibayar, 30000);
+    await repo.bayarGaji(r, tanggal: '2026-10-31');
+    expect(repo.keteranganGaji(r), contains('diterima'));
+    expect(repo.sisaKasbon(dodi), 0);
+    await expectLater(repo.bayarGaji(r), throwsA(isA<StateError>()));
+    // Kas bersih keluar = kasbon 15.000 + gaji diterima 30.000.
+    final kas = db.store.cashflowTransactions.values.where((t) => t.keterangan.contains('Dodi') || t.referensiTransaksi == r.ref);
+    expect(kas.fold(0.0, (s, t) => s + (t.tipe == 'MASUK' ? t.nominal : -t.nominal)), -45000);
+    // Kasbon tidak dijurnal dua kali.
+    expect(jurnalHutangPiutang(repo.kasbonTerbuka(dodi).firstOrNull ?? db.store.hutangPiutangs.values.firstWhere((h) => h.id.startsWith('PTG-KASBON-'))), isNull);
+
+    // Harian: Okt 2026 punya 22 hari kerja Senin–Jumat.
+    const harian = KaryawanEntity(id: 'K2', nama: 'Sari', skema: 'HARIAN', upahHarian: 100000);
+    expect(repo.hitungGaji(harian, DateTime(2026, 10, 1), DateTime(2026, 10, 31)).pokok, 2200000);
+    const tetap = KaryawanEntity(id: 'K3', nama: 'Andi', gajiPokok: 3000000, tunjangan: 200000, tarifLembur: 20000);
+    expect(repo.hitungGaji(tetap, DateTime(2026, 10, 1), DateTime(2026, 10, 31), jamLembur: 5).bruto, 3300000);
+  });
+
+  test('threeWayMatchComparesOrderedReceivedBilled', () async {
+    const po = PurchaseOrderEntity(id: 'PO1', nomorPO: 'PO/2026/10/001', supplierId: 'Sumber', tanggalPesan: '2026-10-01');
+    db.store.purchaseOrders[po.id] = po;
+    db.store.purchaseOrderItems['POI1'] = const PurchaseOrderItemEntity(id: 'POI1', poId: 'PO1', kodeBarang: 'CUP', namaBarang: 'Cup', qty: 2000, hargaSatuan: 300);
+    await repo.restockManual(
+        kodeBarang: 'CUP', qty: 1900, tanggal: '2026-10-02', catatan: 'Restock Masuk | Ref: PO/2026/10/001 | Reject QC 100 (penyok)', hargaSatuan: 300);
+    // Nomor PO lain yang diawali sama tidak ikut terhitung.
+    await repo.restockManual(kodeBarang: 'CUP', qty: 50, tanggal: '2026-10-02', catatan: 'Restock Masuk | Ref: PO/2026/10/0012', hargaSatuan: 300);
+    final c = repo.cocokPo(po).single;
+    expect((c.item.qty, c.diterima, c.reject), (2000, 1900, 100));
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),

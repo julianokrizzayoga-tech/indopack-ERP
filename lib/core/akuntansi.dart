@@ -259,6 +259,9 @@ RencanaJurnal? jurnalHutangPiutang(HutangPiutangEntity hp, [String? pesanan]) {
   } else if (hp.id.startsWith('PTG-FEE-')) {
     debit = Akun.PIUTANG_LAIN;
     kredit = Akun.FEE_MARKETING;
+  } else if (hp.id.startsWith('PTG-KASBON-')) {
+    // Kasbon sudah dijurnal dari kas keluarnya (Piutang lain / Kas).
+    return null;
   } else if (prefixKreditCustomer.any((p) => hp.id.startsWith(p))) {
     debit = Akun.PIUTANG_USAHA;
     kredit = Akun.KREDIT_CUSTOMER;
@@ -388,6 +391,9 @@ RencanaJurnal? jurnalKas(
     lawan = Akun.EKUITAS_SALDO_AWAL;
   } else if (tx.kategori == 'Setoran Modal') {
     lawan = Akun.MODAL_DISETOR;
+  } else if (tx.kategori == 'Kasbon karyawan') {
+    // Kasbon = piutang karyawan, dipotong saat gajian (bukan beban).
+    lawan = Akun.PIUTANG_LAIN;
   } else if (tx.kategori == 'Setor PPN') {
     // Setoran ke DJP melunasi PPN Keluaran, bukan beban.
     lawan = Akun.PPN_KELUARAN;

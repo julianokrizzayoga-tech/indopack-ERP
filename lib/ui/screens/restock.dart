@@ -922,14 +922,21 @@ Future<void> fakturSheet(BuildContext context, PurchaseOrderEntity po) {
   }
   final nomor = TextEditingController(text: h.nomorFaktur ?? '');
   var tanggal = isoTgl(DateTime.now());
-  final biaya = TextEditingController(), potongan = TextEditingController();
+  // 3-way match: total di faktur dibanding PO dan barang yang diterima.
+  final tagihan = TextEditingController(text: angka(h.nominal));
+  final alasan = TextEditingController();
+  final cocok = gk.repo.cocokPo(po);
   String? foto;
   return showGkSheet<void>(
     context,
     title: 'Faktur supplier',
     trailing: DocNumber(po.nomorPO),
     builder: (context) => StatefulBuilder(builder: (context, set) {
-      final total = h.nominal + parseAngka(biaya.text) - parseAngka(potongan.text);
+      final total = parseAngka(tagihan.text).toDouble();
+      final selisih = total - h.nominal;
+      final sama = selisih.abs() <= 1000;
+      final lebih = selisih > 1000;
+      final bisaSimpan = nomor.text.trim().isNotEmpty && (sama || alasan.text.trim().isNotEmpty) && (!lebih || gk.isOwner);
       final s = _supplier(po.supplierId);
       final tempo = DateTime.now().add(Duration(days: s?.terminHari ?? 0));
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -967,10 +974,34 @@ Future<void> fakturSheet(BuildContext context, PurchaseOrderEntity po) {
           ),
         ),
         gap10,
-        Two(
-          GkField(label: 'Biaya tambahan', controller: biaya, prefix: 'Rp ', keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
-          GkField(label: 'Potongan', controller: potongan, prefix: 'Rp ', keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
+        GkField(label: 'Total tagihan di faktur', controller: tagihan, prefix: 'Rp ', keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
+        gap14,
+        const Text('Cocokkan 3 arah: PO · barang diterima · faktur', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(16)),
+          child: Column(children: [
+            for (final c in cocok)
+              KV(c.item.namaBarang, 'pesan ${angka(c.item.qty)} · terima ${angka(c.diterima)}${c.reject > 0 ? ' · reject ${angka(c.reject)}' : ''}'),
+            const Divider(height: 14),
+            KV('Nilai PO', rp(cocok.fold(0.0, (a, c) => a + c.item.qty * c.item.hargaSatuan))),
+            KV(h.ppn > 0 ? 'Nilai diterima + PPN' : 'Nilai diterima', rp(h.nominal)),
+            KV('Ditagih supplier', rp(total), strong: true),
+          ]),
         ),
+        gap10,
+        if (sama)
+          const GkBanner(icon: Icons.verified_rounded, soft: Soft.ok, text: 'Cocok: faktur sama dengan barang yang diterima.')
+        else if (lebih)
+          GkBanner(
+            icon: Icons.warning_amber_rounded,
+            soft: Soft.red,
+            text: 'Ditagih lebih ${rp(selisih)} dari barang yang diterima (reject/kurang kirim ikut ditagih, atau harga naik).${gk.isOwner ? '' : ' Hanya Owner yang bisa menyetujui.'}',
+          )
+        else
+          GkBanner(icon: Icons.info_outline_rounded, soft: Soft.amber, text: 'Ditagih kurang ${rp(-selisih)} (diskon/potongan supplier). Hutang ikut turun.'),
+        if (!sama) ...[gap10, GkField(label: 'Alasan selisih (wajib)', controller: alasan, white: true, onChanged: (_) => set(() {}))],
         gap14,
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -982,14 +1013,18 @@ Future<void> fakturSheet(BuildContext context, PurchaseOrderEntity po) {
           ]),
         ),
         const SizedBox(height: 16),
-        GkButton('Simpan & cocokkan', wide: true, onTap: nomor.text.trim().isEmpty
+        GkButton(lebih && !gk.isOwner ? 'Perlu Owner (ditagih lebih)' : 'Simpan & cocokkan', wide: true, onTap: !bisaSimpan
             ? null
             : () async {
                 final ok = await gk.act(context, (r) async {
                   await r.completeSupplierInvoice(h.id, nomor.text.trim(), tanggal,
-                      biayaTambahan: parseAngka(biaya.text).toDouble(), potongan: parseAngka(potongan.text).toDouble());
+                      biayaTambahan: selisih > 0 ? selisih : 0, potongan: selisih < 0 ? -selisih : 0);
+                  final hb = r.db.store.hutangPiutangs[h.id];
+                  if (!sama && hb != null) {
+                    await r.saveHutangPiutang(hb.copyWith(keterangan: '${hb.keterangan} | Selisih faktur ${selisih > 0 ? '+' : '−'}${rp(selisih.abs())}: ${alasan.text.trim()}'));
+                  }
                   return true;
-                }, done: 'Faktur dicatat');
+                }, done: sama ? 'Faktur cocok & dicatat' : 'Faktur dicatat dengan selisih');
                 if (ok == true && context.mounted) Navigator.pop(context);
               }),
       ]);

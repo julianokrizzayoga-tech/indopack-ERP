@@ -56,6 +56,7 @@ class LocalDb {
     'jurnals': _map(db.store.jurnals, (e) => e.toJson(), jurnalEntityFromJson, (e) => e.id),
     'jurnalBaris': _list(db.store.jurnalBaris, (e) => e.toJson(), jurnalBarisEntityFromJson),
     'prospeks': _map(db.store.prospeks, (e) => e.toJson(), prospekEntityFromJson, (e) => e.id),
+    'karyawans': _map(db.store.karyawans, (e) => e.toJson(), karyawanEntityFromJson, (e) => e.id),
     'hppCustomers': _map(db.store.hppCustomers, (e) => e.toJson(), hppCustomerEntityFromJson, (e) => e.id),
     'productBoms': _map(db.store.productBoms, (e) => e.toJson(), productBomEntityFromJson, (e) => e.kodeBarang),
     'companyProfile': (
@@ -224,6 +225,9 @@ class LocalDb {
           case 'prospeks':
             final v = s.prospeks[k];
             if (v != null) FirestoreSyncManager.syncProspek(v);
+          case 'karyawans':
+            final v = s.karyawans[k];
+            if (v != null) FirestoreSyncManager.syncKaryawan(v);
           case 'hppCustomers':
             final v = s.hppCustomers[k];
             if (v != null) FirestoreSyncManager.syncHppCustomer(v);
