@@ -75,6 +75,12 @@ class SuratJalanListScreen extends StatelessWidget {
                           tooltip: 'PDF Surat Jalan',
                           onPressed: () => _cetakSj(context, s),
                         ),
+                        if ((s.fotoKurir ?? '').isNotEmpty)
+                          IconButton(
+                            icon: const Icon(Icons.photo_camera_back_outlined, size: 20, color: GK.sky),
+                            tooltip: 'Foto kurir & barang',
+                            onPressed: () => lihatFotoBukti(context, s.fotoKurir!, judul: 'Kurir ${s.nomorSuratJalan}'),
+                          ),
                         GkButton('Diterima', kind: BtnKind.tonal, small: true, onTap: () => terimaSheet(context, s)),
                       ],
                     ),
