@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/core/analitik.dart';
 import 'package:gudangku/core/excel_service.dart';
 import 'package:gudangku/core/laporan_excel.dart';
 import 'package:gudangku/main.dart';
@@ -622,6 +623,35 @@ void main() {
       final teks = arsip.files.where((f) => f.name.contains('sharedStrings') || f.name.startsWith('xl/worksheets/')).map((f) => utf8.decode(f.content as List<int>)).join();
       expect(teks, contains(e.value.$2), reason: '${e.key} header');
     }
+  });
+
+  test('dashboardChartsComparePeriodsAndMatchBalanceSheet', () async {
+    // Owner 2026-10-28: kartu dashboard bisa dibuka jadi grafik + filter, dibanding periode sebelumnya.
+    final now = DateTime(2026, 11, 20);
+    InvoiceEntity inv(String id, String tgl, double total) => invoice(id, total: total).copyWith(tanggal: tgl);
+    await repo.createInvoiceAtomic(inv('A', '2026-11-18', 300000), [item('A', 300)]);
+    await repo.createInvoiceAtomic(inv('B', '2026-11-10', 200000), [item('B', 200)]);
+    await repo.createInvoiceAtomic(inv('C', '2026-11-05', 100000), [item('C', 100)]); // periode 7 hari sebelumnya
+    for (final id in ['A', 'B', 'C']) {
+      db.store.invoices[id] = db.store.invoices[id]!.copyWith(statusApproval: 'Disetujui');
+    }
+    final pj = hitungGrafik(repo, JenisGrafik.penjualan, PeriodeGrafik.hari7, sekarang: now);
+    expect(pj.label.length, 7);
+    expect(pj.total, 300000);
+    expect(pj.totalSebelum, 200000);
+    expect(pj.perubahan, closeTo(0.5, 1e-9));
+    expect(hitungGrafik(repo, JenisGrafik.penjualan, PeriodeGrafik.bulan12, sekarang: now).label.length, 12);
+
+    // Umur piutang: invoice A belum dibayar, umur 2 hari -> kelompok 0-30.
+    final pt = hitungGrafik(repo, JenisGrafik.piutang, PeriodeGrafik.hari30, sekarang: now);
+    expect(pt.nilai[0], 600000);
+    expect(pt.rincian.first.$1, 'Toko A');
+
+    // Nilai stok FIFO = Persediaan di Neraca.
+    await repo.recordManualStockMovement(kodeBarang: 'CUP', qty: 1000, tipe: 'MASUK', referensi: 'PO-1');
+    final ns = hitungGrafik(repo, JenisGrafik.nilaiStok, PeriodeGrafik.hari30, sekarang: now);
+    expect(ns.total, closeTo((await repo.neraca()).persediaan, 0.01));
+    expect(ns.total, greaterThan(0));
   });
 
   test('expenseCategoriesMapToAccountGroupsFromNovember', () async {

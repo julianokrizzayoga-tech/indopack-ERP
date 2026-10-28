@@ -232,15 +232,16 @@ class _LinePainter extends CustomPainter {
 
 /// Batang naik (masuk, biru) dan turun (keluar, merah) per periode, dengan selisih di bawah.
 class ArusChart extends StatelessWidget {
-  const ArusChart({super.key, required this.masuk, required this.keluar, required this.labels});
+  const ArusChart({super.key, required this.masuk, required this.keluar, required this.labels, this.labelMasuk = 'Piutang masuk', this.labelKeluar = 'Hutang keluar'});
   final List<double> masuk, keluar;
   final List<String> labels;
+  final String labelMasuk, labelKeluar;
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Wrap(spacing: 14, children: [
-          _Legend(GK.blue, 'Piutang masuk'),
-          _Legend(GK.red, 'Hutang keluar'),
+        Wrap(spacing: 14, children: [
+          _Legend(GK.blue, labelMasuk),
+          _Legend(GK.red, labelKeluar),
         ]),
         const SizedBox(height: 10),
         Semantics(
@@ -283,18 +284,22 @@ class _ArusPainter extends CustomPainter {
     }
     if (masuk.isEmpty) return;
     final slot = (s.width - left) / masuk.length;
+    // Banyak titik (mis. 30 hari): batang menyesuaikan ruang, label hanya sekitar 6.
+    final lebar = math.min(11.0, slot * 0.35);
+    final tiap = (masuk.length / 6).ceil();
     for (var i = 0; i < masuk.length; i++) {
       final cx = left + slot * (i + 0.5);
       final up = masuk[i] / maxY * skala, down = keluar[i] / maxY * skala;
       canvas.drawRRect(
-        RRect.fromRectAndCorners(Rect.fromLTRB(cx - 11, nol - 1 - up, cx + 11, nol - 1), topLeft: const Radius.circular(4), topRight: const Radius.circular(4)),
+        RRect.fromRectAndCorners(Rect.fromLTRB(cx - lebar, nol - 1 - up, cx + lebar, nol - 1), topLeft: const Radius.circular(4), topRight: const Radius.circular(4)),
         Paint()..color = GK.blue,
       );
       canvas.drawRRect(
-        RRect.fromRectAndCorners(Rect.fromLTRB(cx - 11, nol + 1, cx + 11, nol + 1 + down), bottomLeft: const Radius.circular(4), bottomRight: const Radius.circular(4)),
+        RRect.fromRectAndCorners(Rect.fromLTRB(cx - lebar, nol + 1, cx + lebar, nol + 1 + down), bottomLeft: const Radius.circular(4), bottomRight: const Radius.circular(4)),
         Paint()..color = GK.red,
       );
-      _text(canvas, labels[i], Offset(cx, 180), align: TextAlign.center);
+      if (i % tiap == (masuk.length - 1) % tiap) _text(canvas, labels[i], Offset(cx, 180), align: TextAlign.center);
+      if (masuk.length > 8) continue;
       final selisih = masuk[i] - keluar[i];
       _text(canvas, '${selisih >= 0 ? '+' : '−'}${ringkas(selisih.abs())}', Offset(cx, 194), align: TextAlign.center, bold: true, color: GK.ink);
     }

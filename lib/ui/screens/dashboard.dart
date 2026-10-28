@@ -100,7 +100,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
             gap14,
             if (d.kosong) const _HariPertama() else ...[
               owner ? _HeroOwner(d, r) : _HeroAdmin(d, r),
-              if (owner) ...[gap14, _StatOwner(d), gap14, _LabaTunai(d, r), if (d.neraca != null) ...[gap14, _Kekayaan(d.neraca!, d.potensiJual)]],
+              if (owner) ...[
+                gap14,
+                _StatOwner(d),
+                const SizedBox(height: 12),
+                _NilaiStokProduksi(d, r),
+                gap14,
+                _LabaTunai(d, r),
+                if (d.neraca != null) ...[gap14, _Kekayaan(d.neraca!, d.potensiJual)],
+              ],
               if (!owner) ...[
                 const SectionHeader('Perlu tindakan'),
                 _Tindakan(d.tindakan),
@@ -116,7 +124,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     value: rpRingkas(d.piutang),
                     label: 'Piutang customer',
                     footer: d.piutangN > 0 ? Pill('${d.piutangN} belum lunas', soft: Soft.amber) : null,
-                    onTap: () => bukaRute(context, 'umur_piutang'),
+                    onTap: () => bukaRute(context, 'grafik:piutang'),
                   ),
                   StatCard(
                     icon: Icons.inventory_2_outlined,
@@ -127,6 +135,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     onTap: () => bukaRute(context, 'stock'),
                   ),
                 ),
+                const SizedBox(height: 12),
+                _NilaiStokProduksi(d, r),
               ],
               if (owner) ...[
                 const SectionHeader('Perlu tindakan'),
@@ -157,7 +167,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _PesananTerbaru(d.terbaru),
               SectionHeader('Kesehatan stok', action: '${d.sku} SKU', onAction: () => bukaRute(context, 'stock')),
               _KesehatanStok(d),
-              const SectionHeader('Penjualan 21 hari'),
+              SectionHeader('Penjualan 21 hari', action: 'Grafik', onAction: () => bukaRute(context, 'grafik:penjualan')),
               GkCard(
                 leaf: true,
                 padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
@@ -222,7 +232,8 @@ class _Dash {
   List<(InvoiceEntity, double, double)> labaPesanan = [];
   String? tutupBuku;
   Neraca? neraca;
-  double dpMasuk = 0, uangKeluar = 0, potensiJual = 0;
+  double dpMasuk = 0, uangKeluar = 0, potensiJual = 0, nilaiStok = 0;
+  int pcsSelesai = 0;
 
   static bool _di(String tgl, (String, String) r) {
     final t = normalTanggal(tgl);
@@ -326,6 +337,11 @@ class _Dash {
       ..sort((a, b) => (a.stockQty / math.max(1, a.reorderPoint)).compareTo(b.stockQty / math.max(1, b.reorderPoint)));
     d.aman = d.sku - d.habis.length - d.tipis.length;
     d.potensiJual = produk.where((p) => p.stockQty > 0).fold(0.0, (a, p) => a + p.stockQty * p.hargaJual);
+    // Valuasi FIFO = sisa tiap batch × harga beli batch (sama dengan Persediaan di Neraca).
+    d.nilaiStok = gk.db.stockBatches.where((b) => b.qtyTersisa > 0).fold(0.0, (a, b) => a + b.qtyTersisa * b.hargaBeliPabrik);
+    d.pcsSelesai = s.productionTasks.values
+        .where((t) => t.status.toLowerCase() == 'selesai' && t.selesaiTimestamp != null && _di(isoTgl(DateTime.fromMillisecondsSinceEpoch(t.selesaiTimestamp!)), cur))
+        .fold(0, (a, t) => a + t.qtyTarget);
 
     d.terbaru = invoicesTerbaru().take(4).toList();
 
@@ -366,6 +382,7 @@ class _HeroAdmin extends StatelessWidget {
       leafL: true,
       tone: Tone.red,
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      onTap: () => bukaRute(context, 'grafik:penjualan'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Pesanan masuk · ${r.label.toLowerCase()}', style: const TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
@@ -399,6 +416,7 @@ class _HeroOwner extends StatelessWidget {
       leafL: true,
       tone: Tone.red,
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      onTap: () => bukaRute(context, 'grafik:penjualan'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Omset · ${r == Rentang.bulan ? bulanPanjang[DateTime.now().month - 1] : r.label.toLowerCase()}',
             style: const TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
@@ -421,6 +439,32 @@ class _HeroOwner extends StatelessWidget {
   }
 }
 
+/// Valuasi stok FIFO (seperti metrik "Nilai Stok Cup" app lama) + produksi selesai; ketuk untuk grafik.
+class _NilaiStokProduksi extends StatelessWidget {
+  const _NilaiStokProduksi(this.d, this.r);
+  final _Dash d;
+  final Rentang r;
+
+  @override
+  Widget build(BuildContext context) => Two(
+        StatCard(
+          icon: Icons.warehouse_rounded,
+          soft: Soft.sky,
+          value: rpRingkas(d.nilaiStok),
+          label: 'Nilai stok (FIFO)',
+          footer: Pill('${d.sku} SKU', soft: Soft.gray),
+          onTap: () => bukaRute(context, 'grafik:nilaiStok'),
+        ),
+        StatCard(
+          icon: Icons.print_rounded,
+          soft: Soft.amber,
+          value: '${angka(d.pcsSelesai)} pcs',
+          label: 'Selesai disablon · ${r.label.toLowerCase()}',
+          onTap: () => bukaRute(context, 'grafik:produksi'),
+        ),
+      );
+}
+
 class _StatOwner extends StatelessWidget {
   const _StatOwner(this.d);
   final _Dash d;
@@ -434,7 +478,7 @@ class _StatOwner extends StatelessWidget {
           soft: Soft.sky,
           value: rpRingkas(d.saldo),
           label: 'Saldo kas',
-          onTap: () => bukaRute(context, 'cashflow'),
+          onTap: () => bukaRute(context, 'grafik:arusKas'),
         ),
         StatCard(
           icon: Icons.savings_rounded,
@@ -442,7 +486,7 @@ class _StatOwner extends StatelessWidget {
           value: rpRingkas(d.labaKotor),
           label: 'Laba kotor',
           footer: Sparkline(d.harian.length > 9 ? d.harian.sublist(d.harian.length - 9) : d.harian, color: GK.ok),
-          onTap: () => bukaRute(context, 'laba_rugi'),
+          onTap: () => bukaRute(context, 'grafik:labaKotor'),
         ),
       ),
       const SizedBox(height: 12),
@@ -453,7 +497,7 @@ class _StatOwner extends StatelessWidget {
           value: rpRingkas(d.piutang),
           label: 'Piutang customer',
           footer: d.piutangLama > 0 ? Pill('${d.piutangLama} > 30 hari', soft: Soft.amber) : null,
-          onTap: () => bukaRute(context, 'umur_piutang'),
+          onTap: () => bukaRute(context, 'grafik:piutang'),
         ),
         StatCard(
           icon: Icons.call_made_rounded,

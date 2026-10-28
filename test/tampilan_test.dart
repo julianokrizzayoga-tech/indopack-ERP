@@ -33,6 +33,8 @@ import 'package:gudangku/ui/screens/backup.dart';
 import 'package:gudangku/ui/screens/notif_tema.dart';
 import 'package:gudangku/ui/screens/onboarding.dart';
 import 'package:gudangku/ui/screens/error_screen.dart';
+import 'package:gudangku/ui/screens/grafik.dart';
+import 'package:gudangku/core/analitik.dart';
 import 'package:hive_ce/hive.dart';
 
 import 'contoh_data.dart';
@@ -156,6 +158,9 @@ void main() {
     await render(t, 'rekonsiliasi', const RekonsiliasiScreen(), h: 1300);
   });
   testWidgets('kategori beban', (t) async => render(t, 'kategori_beban', const KategoriBebanScreen(), h: 1500));
+  for (final j in JenisGrafik.values) {
+    testWidgets('grafik ${j.name}', (t) async => render(t, 'grafik_${j.name}', GrafikScreen(j), h: 1300));
+  }
   testWidgets('tagihan lain', (t) async => render(t, 'tagihan_lain', const TagihanLainScreen(), h: 1300));
   testWidgets('laporan staf', (t) async => render(t, 'laporan_staf', const LaporanScreen()));
   testWidgets('laba rugi', (t) async => render(t, 'laba_rugi', const LabaRugiScreen(), h: 1500));

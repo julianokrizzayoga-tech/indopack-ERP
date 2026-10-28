@@ -11,6 +11,8 @@ import 'screens/sistem.dart';
 import 'screens/stok.dart';
 import 'screens/surat_jalan.dart';
 import 'screens/kontak.dart';
+import '../core/analitik.dart' show JenisGrafik;
+import 'screens/grafik.dart';
 import 'screens/legal.dart';
 import 'screens/laporan.dart';
 import 'screens/ekspor.dart';
@@ -95,6 +97,7 @@ void daftarRute() {
     'customer': (id) => CustomerDetailScreen(id),
     'hpp_untuk': (id) => HppCustomerScreen(customerId: id),
     'customer_edit': (id) => CustomerFormScreen(id: id),
+    'grafik': (id) => GrafikScreen(JenisGrafik.values.firstWhere((x) => x.name == id, orElse: () => JenisGrafik.penjualan)),
     'legal': (jenis) => LegalScreen(jenis),
     'supplier': (id) => SupplierDetailScreen(id),
     'supplier_edit': (id) => SupplierFormScreen(id: id),
