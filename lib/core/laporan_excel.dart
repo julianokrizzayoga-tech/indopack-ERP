@@ -660,6 +660,26 @@ class LaporanExcel {
       t.autosize(2);
     }
 
+    // Persediaan FIFO per batch (Odoo: Stock Valuation): posisi saat ini, total = Persediaan di Neraca
+    {
+      final t = _Tabel(_sheetBaru(wb, 'Persediaan FIFO'));
+      const kolom = ['Kode Barang', 'Nama Barang', 'Tanggal Masuk', 'No. PO', 'Supplier', 'Qty Masuk', 'Qty Tersisa', 'Harga Beli / Pcs', 'Nilai Sisa'];
+      t.header(kolom);
+      final produk = repo.db.store.products, sup = repo.db.store.suppliers;
+      final batch = repo.db.stockBatches.where((b) => b.qtyTersisa > 0).toList()
+        ..sort((a, b) => a.kodeBarang != b.kodeBarang ? a.kodeBarang.compareTo(b.kodeBarang) : a.tanggalMasuk.compareTo(b.tanggalMasuk));
+      for (var i = 0; i < batch.length; i++) {
+        final b = batch[i];
+        _baris(t, i + 3, [
+          (b.kodeBarang, _teks), (produk[b.kodeBarang]?.namaBarang ?? b.kodeBarang, _teks), (DateTime.fromMillisecondsSinceEpoch(b.tanggalMasuk), _tgal),
+          (b.noPoPabrik ?? '-', _teks), (b.supplierId == null ? '-' : (sup[b.supplierId]?.nama ?? b.supplierId), _teks),
+          (b.qtyMasuk, _jumlah), (b.qtyTersisa, _jumlah), (b.hargaBeliPabrik, _uang), (b.qtyTersisa * b.hargaBeliPabrik, _uang),
+        ]);
+      }
+      if (batch.isNotEmpty) t.total(batch.length + 3, 3, batch.length + 2, 2, qty: {7}, rupiah: {9});
+      t.autosize(kolom.length);
+    }
+
     // Ringkasan per bulan: laba kas tanpa modal (Setoran / Pengembalian Modal) & tanpa pindah dana antar rekening
     {
       final t = _Tabel(_sheetBaru(wb, 'Ringkasan'));

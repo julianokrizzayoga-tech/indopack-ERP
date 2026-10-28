@@ -604,7 +604,7 @@ void main() {
       ModulLaporan.masterKatalog: (['Master Katalog Barang'], 'Rasio UOM (Dus:Pcs)'),
       ModulLaporan.rekapMutasi: (['Rekap Mutasi Stok'], 'Potensi Margin'),
       ModulLaporan.kartuStok: (['Kartu Stok'], 'Saldo Berjalan'),
-      ModulLaporan.bukuKas: (['Laba Rugi', 'Neraca', 'Neraca Saldo', 'Jurnal Umum', 'Buku Besar', 'Cek Konsistensi', 'Ringkasan', 'Oktober 2026'], 'Akun Kas'),
+      ModulLaporan.bukuKas: (['Laba Rugi', 'Neraca', 'Neraca Saldo', 'Jurnal Umum', 'Buku Besar', 'Cek Konsistensi', 'Persediaan FIFO', 'Ringkasan', 'Oktober 2026'], 'Akun Kas'),
       ModulLaporan.masterlist: (['Ringkasan Bisnis &amp; Piutang', 'Master List of Customer', 'Audit &amp; Kontrol Margin Kritis'], 'Pembayaran 1 (DP)'),
       ModulLaporan.restockMasuk: (['Restock Barang Masuk'], 'Sumber Dana Kas'),
       ModulLaporan.stockOpname: (['Stock Opname'], 'Dampak Finansial (Rp)'),
