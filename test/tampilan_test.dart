@@ -158,6 +158,15 @@ void main() {
     await render(t, 'rekonsiliasi', const RekonsiliasiScreen(), h: 1300);
   });
   testWidgets('kategori beban', (t) async => render(t, 'kategori_beban', const KategoriBebanScreen(), h: 1500));
+  testWidgets('beban rutin', (t) async {
+    await t.runAsync(() => gk.repo.simpanBebanRutin(const [
+          BebanRutin('Gaji operator', 'Gaji', 4500000, 1),
+          BebanRutin('Sewa gudang', 'Sewa', 3000000, 28),
+        ]));
+    await render(t, 'beban_rutin', const BebanRutinScreen(), h: 900);
+  });
+  testWidgets('nilai stok per tanggal', (t) async => render(t, 'nilai_stok', const NilaiStokScreen(), h: 1300));
+  testWidgets('ppn bulanan', (t) async => render(t, 'ppn', const PpnScreen(), h: 900));
   for (final j in JenisGrafik.values) {
     testWidgets('grafik ${j.name}', (t) async => render(t, 'grafik_${j.name}', GrafikScreen(j), h: 1300));
   }
