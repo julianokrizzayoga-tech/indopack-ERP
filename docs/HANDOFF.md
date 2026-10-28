@@ -1,5 +1,7 @@
 # GudangKu Admin: Flutter Rewrite Handoff
 
+> **Kerja berikutnya (2026-10-28):** ikuti [RENCANA_2026-10-28.md](RENCANA_2026-10-28.md), rencana dari demo ke owner (Fase 0–8).
+
 ## Status (2026-10-22): Full Flutter Rewrite Selesai
 
 - Seluruh 11 langkah di `docs/PROMPT_AGY_FLUTTER_SELESAI.md` telah diselesaikan secara berurutan.
