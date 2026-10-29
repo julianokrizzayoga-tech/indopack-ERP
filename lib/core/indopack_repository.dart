@@ -1997,6 +1997,21 @@ class IndopackRepository {
     return updated;
   }
 
+  /// Hapus alamat kirim tambahan. Alamat utama tidak bisa dihapus (ubah di data customer).
+  Future<CustomerEntity?> hapusAlamatCustomer(String customerId, String alamat) async {
+    final cust = db.store.customers[customerId];
+    if (cust == null) return null;
+    if (alamat.trim() == cust.alamat.trim()) throw ArgumentError('Alamat utama tidak bisa dihapus. Ubah di data customer.');
+    final sisa = (cust.alamatLain ?? '')
+        .split(RegExp(r'\r?\n'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty && s != alamat.trim())
+        .join('\n');
+    final updated = cust.copyWith(alamatLain: sisa);
+    db.store.customers[customerId] = updated;
+    return updated;
+  }
+
   // ----------------------------------------------------
   // 4. INVOICE & MAKE-TO-ORDER ATOMIC CREATION
   // ----------------------------------------------------
@@ -2463,7 +2478,8 @@ class IndopackRepository {
 
       final lidColor = it.warnaTutup?.trim() ?? '-';
       if (lidColor.isEmpty || lidColor == '-' || it.qtyTutup <= 0) continue;
-      final lidProduct = await resolveMatchingLid(prod, lidColor);
+      final lidProduct = (it.pairedKodeBarang == null ? null : db.store.products[it.pairedKodeBarang!]) ??
+          await resolveMatchingLid(prod, lidColor);
       if (lidProduct == null) continue;
       final curLid = db.store.products[lidProduct.kodeBarang]!;
       final newLidStock = curLid.stockQty - it.qtyTutup;

@@ -12,11 +12,13 @@ void Function(int tab)? pindahTab;
 /// Buka tujuan dari teks rute (dipakai kartu "Perlu tindakan", notifikasi, tautan antar layar).
 /// Rute dengan id ditulis "nama:id", mis. "order:INV-1".
 void bukaRute(BuildContext context, String rute) {
+  // Dari halaman yang ditumpuk (mis. Buat invoice), pindah tab tidak terlihat: buka layarnya di atas.
+  final ditumpuk = Navigator.of(context).canPop();
   switch (rute) {
-    case 'invoices':
+    case 'invoices' when !ditumpuk:
       pindahTab?.call(1);
       return;
-    case 'production':
+    case 'production' when !ditumpuk:
       pindahTab?.call(2);
       return;
   }

@@ -10,6 +10,7 @@ import '../../core/helpers.dart' show ALASAN_REJECT_BAWAAN, ALASAN_TELAT_BAWAAN,
 import '../../core/indopack_repository.dart';
 import '../../core/jadwal_produksi.dart';
 import '../app.dart';
+import '../bukti.dart';
 import '../data.dart';
 import '../format.dart';
 import '../kit.dart';
@@ -714,6 +715,12 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
               GkCard(
                 child: Column(children: [
                   if (t.selesaiTimestamp != null) KV('Selesai', tglHari(DateTime.fromMillisecondsSinceEpoch(t.selesaiTimestamp!))),
+                  if ((t.buktiFotoSelesai ?? '').isNotEmpty)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: GkButton('Lihat foto hasil', kind: BtnKind.tonal, small: true, icon: Icons.photo_outlined,
+                          onTap: () => lihatFotoBukti(context, t.buktiFotoSelesai!, judul: 'Hasil ${t.nomorTask}')),
+                    ),
                   KV('Reject', '${t.qtyReject}${(t.alasanReject ?? '').isNotEmpty ? ' · ${t.alasanReject}' : ''}'),
                   KV('Cup lebih', '${t.qtyLebih}'),
                   if ((t.alasanTelat ?? '').isNotEmpty) KV('Alasan telat', t.alasanTelat!),
@@ -771,6 +778,7 @@ Future<void> mulaiTugas(BuildContext context, ProductionTaskEntity t) async {
 Future<void> selesaiSheet(BuildContext context, ProductionTaskEntity t, {String? hasilQc}) {
   var reject = 0, lebih = 0;
   final alasan = <String>{};
+  String? foto;
   final daftar = daftarAlasan(gk.db.store.companyProfile?.alasanReject, ALASAN_REJECT_BAWAAN);
   return showGkSheet<void>(
     context,
@@ -801,12 +809,26 @@ Future<void> selesaiSheet(BuildContext context, ProductionTaskEntity t, {String?
             if (reject > 0) KV('Reject ${persen(pct)}', '${angka(reject)} → scrap'),
           ]),
         ),
+        const SizedBox(height: 14),
+        // Validasi: foto hasil cetak wajib (seperti foto kurir di surat jalan).
+        if (foto == null)
+          GkButton('Foto hasil cetak (wajib)', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, wide: true, onTap: () async {
+            final f = await ambilFotoBukti(context, judul: 'Foto hasil ${t.nomorTask}', entityType: 'production_task', entityId: t.id, fieldName: 'buktiFotoSelesai', repo: gk.repo);
+            if (f != null) set(() => foto = f);
+          })
+        else
+          Row(children: [
+            const Icon(Icons.check_circle_rounded, color: GK.ok),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Foto hasil terlampir', style: tB)),
+            GkButton('Lihat', kind: BtnKind.tonal, small: true, onTap: () => lihatFotoBukti(context, foto!, judul: 'Hasil ${t.nomorTask}')),
+          ]),
         const SizedBox(height: 18),
         GkButton(
-          'Simpan & selesai',
+          foto == null ? 'Foto hasil dulu' : 'Simpan & selesai',
           icon: Icons.done_all_rounded,
           wide: true,
-          onTap: reject > 0 && alasan.isEmpty
+          onTap: (reject > 0 && alasan.isEmpty) || foto == null
               ? null
               : () async {
                   final ok = await gk.act(context, (r) async {
@@ -817,6 +839,7 @@ Future<void> selesaiSheet(BuildContext context, ProductionTaskEntity t, {String?
                       alasanReject: alasan.isEmpty ? null : alasan.join(', '),
                       qtyLebih: lebih,
                       hasilQc: hasilQc,
+                      buktiFotoSelesai: foto,
                     );
                     return true;
                   }, done: 'Tugas selesai');
