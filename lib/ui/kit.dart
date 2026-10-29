@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 // ───────────────────────── Token ─────────────────────────
 
@@ -1250,6 +1251,8 @@ class GkField extends StatelessWidget {
         initialValue: controller == null ? initial : null,
         onChanged: onChanged,
         keyboardType: keyboard,
+        // Kolom rupiah: titik ribuan otomatis saat diketik.
+        inputFormatters: prefix == 'Rp ' ? const [FormatRibuan()] : null,
         minLines: lines,
         maxLines: lines == 1 ? 1 : lines + 3,
         readOnly: readOnly,
@@ -1894,3 +1897,22 @@ class Two extends StatelessWidget {
 /// Jarak vertikal standar antar kartu.
 const gap14 = SizedBox(height: 14);
 const gap10 = SizedBox(height: 10);
+
+/// Angka uang otomatis bertitik saat diketik: 1500000 → 1.500.000 (parseAngka membaca balik).
+class FormatRibuan extends TextInputFormatter {
+  const FormatRibuan();
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue lama, TextEditingValue baru) {
+    final digit = baru.text.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+(?=\d)'), '');
+    if (digit.isEmpty) return const TextEditingValue();
+    if (digit.length > 15) return lama;
+    final b = StringBuffer();
+    for (var i = 0; i < digit.length; i++) {
+      if (i > 0 && (digit.length - i) % 3 == 0) b.write('.');
+      b.write(digit[i]);
+    }
+    final teks = b.toString();
+    return TextEditingValue(text: teks, selection: TextSelection.collapsed(offset: teks.length));
+  }
+}

@@ -106,7 +106,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
           actions: [
             GkIconButton(icon: Icons.account_balance_wallet_outlined, label: 'Saldo Awal', onTap: () => _saldoAwalDialog(context)),
             GkIconButton(icon: Icons.sync_alt_rounded, label: 'Pindah antar rekening', onTap: () => transferSheet(context)),
-            GkIconButton(icon: Icons.swap_horiz_rounded, label: 'Hutang Piutang', onTap: () => bukaRute(context, 'hutang_piutang')),
+            GkIconButton(icon: Icons.request_quote_outlined, label: 'Hutang Piutang', onTap: () => bukaRute(context, 'hutang_piutang')),
             GkIconButton(icon: Icons.table_chart_outlined, label: 'Ekspor Excel', onTap: () => _eksporExcel(context)),
           ],
           bottom: StickyBar(children: [GkButton('Catat kas', icon: Icons.add_rounded, wide: true, onTap: () => catatKasSheet(context))]),
@@ -1291,7 +1291,7 @@ class _KartuSaranMutasi extends StatelessWidget {
         gap10,
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (inv != null) GkButton('Buka pesanan', kind: BtnKind.tonal, small: true, icon: Icons.receipt_long_rounded, onTap: () => bukaRute(context, 'order:${inv.id}')),
-          if (h != null) GkButton('Bayar hutang', kind: BtnKind.tonal, small: true, icon: Icons.swap_horiz_rounded, onTap: () => bukaRute(context, 'hutang_piutang')),
+          if (h != null) GkButton('Bayar hutang', kind: BtnKind.tonal, small: true, icon: Icons.request_quote_outlined, onTap: () => bukaRute(context, 'hutang_piutang')),
           GkButton('Bukan, catat biasa', kind: BtnKind.text, small: true, onTap: onAbaikan),
         ]),
       ]),

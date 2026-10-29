@@ -55,7 +55,7 @@ class LainnyaScreen extends StatelessWidget {
             const SectionHeader('Uang & laporan'),
             MenuGrid(children: [
               t('Cashflow', Icons.account_balance_wallet_rounded, Tone.ink, 'cashflow'),
-              t('Hutang Piutang', Icons.swap_horiz_rounded, Tone.amber, 'hutang_piutang', badge: lewat),
+              t('Hutang Piutang', Icons.request_quote_outlined, Tone.amber, 'hutang_piutang', badge: lewat),
               t('Laporan', Icons.insights_rounded, Tone.sky, 'laporan'),
             ]),
             const SectionHeader('Sistem'),

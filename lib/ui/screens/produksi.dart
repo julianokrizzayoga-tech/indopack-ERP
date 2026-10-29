@@ -10,6 +10,7 @@ import '../../core/helpers.dart' show ALASAN_REJECT_BAWAAN, ALASAN_TELAT_BAWAAN,
 import '../../core/indopack_repository.dart';
 import '../../core/jadwal_produksi.dart';
 import '../app.dart';
+import 'order_sheets.dart' show suratJalanSheet;
 import '../bukti.dart';
 import '../data.dart';
 import '../format.dart';
@@ -181,6 +182,28 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                   ),
               ]),
             ],
+            // Produksi selesai → langsung kirim dari sini (surat jalan terbit saat dikirim).
+            if (!gk.isOperator)
+              () {
+                final siap = gk.db.store.invoices.values.where(gk.repo.siapDikirim).toList()..sort((a, b) => a.tanggal.compareTo(b.tanggal));
+                if (siap.isEmpty) return const SizedBox.shrink();
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SectionHeader('Selesai produksi · siap dikirim (${siap.length})', action: 'Surat jalan', onAction: () => bukaRute(context, 'surat_jalan')),
+                  GkList(children: [
+                    for (final inv in siap.take(5))
+                      GkTile(
+                        leading: const IconBox(Icons.local_shipping_outlined, soft: Soft.ok),
+                        title: namaCustomer(inv.customerId),
+                        subWidget: DocNumber(inv.nomorInvoice),
+                        onTap: () => bukaRute(context, 'order:${inv.id}'),
+                        trailing: GkButton('Kirim', kind: BtnKind.tonal, small: true, onTap: () async {
+                          final d = await gk.repo.getInvoiceWithDetails(inv.id);
+                          if (d != null && context.mounted) await suratJalanSheet(context, d);
+                        }),
+                      ),
+                  ]),
+                ]);
+              }(),
             SectionHeader(_hari == LocalDate.now() ? 'Antrian hari ini' : 'Antrian ${tglPendek(tglPilih)}', action: 'Tugas', onAction: () => tugasManualSheet(context)),
             if (antri.isEmpty && (_hari != LocalDate.now() || selesai.isEmpty))
               const GkCard(child: Text('Tidak ada tugas di hari ini.', style: tMuted))
