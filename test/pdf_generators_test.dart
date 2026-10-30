@@ -162,6 +162,7 @@ void main() {
         customer: cust,
         items: items,
       );
+      File('build/tampilan/surat_jalan.pdf').writeAsBytesSync(bytes);
 
       expect(bytes.isNotEmpty, isTrue);
       final header = utf8.decode(bytes.sublist(0, 5), allowMalformed: true);
@@ -181,6 +182,7 @@ void main() {
       );
 
       final bytes = await PdfService.generateHpInvoicePdfBytes(data: hpData);
+      File('build/tampilan/invoice_piutang.pdf').writeAsBytesSync(bytes);
 
       expect(bytes.isNotEmpty, isTrue);
       final header = utf8.decode(bytes.sublist(0, 5), allowMalformed: true);
@@ -200,6 +202,7 @@ void main() {
       );
 
       final bytes = await PdfService.generateHpInvoicePdfBytes(data: hutangData);
+      File('build/tampilan/invoice_hutang.pdf').writeAsBytesSync(bytes);
       expect(bytes.isNotEmpty, isTrue);
       final header = utf8.decode(bytes.sublist(0, 5), allowMalformed: true);
       expect(header, equals('%PDF-'));
@@ -242,6 +245,7 @@ void main() {
         items: items,
         supplier: supplier,
       );
+      File('build/tampilan/purchase_order.pdf').writeAsBytesSync(bytes);
 
       expect(bytes.isNotEmpty, isTrue);
       final header = utf8.decode(bytes.sublist(0, 5), allowMalformed: true);

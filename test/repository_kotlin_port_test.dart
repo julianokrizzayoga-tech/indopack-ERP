@@ -1,6 +1,7 @@
 // Port 1:1 dari app/src/test/.../RepositoryIntegrationTest.kt (app Kotlin). Nama tes = nama fungsi Kotlin.
 // Bila tes ini gagal, perbaiki kode Dart, bukan tesnya: perilaku Kotlin adalah acuan.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -615,6 +616,7 @@ void main() {
     };
     for (final e in harap.entries) {
       final bytes = await LaporanExcel.buat(repo, e.key, '2026-10-01', '2026-10-31');
+      File('build/tampilan/excel_${e.key.name}.xlsx')..createSync(recursive: true)..writeAsBytesSync(bytes);
       final arsip = ZipDecoder().decodeBytes(bytes);
       final wb = utf8.decode(arsip.findFile('xl/workbook.xml')!.content as List<int>);
       for (final s in e.value.$1) {

@@ -223,7 +223,7 @@ class PdfService {
     for (final b in body) {
       baris.add(('${no++}.', b, keterangan(b)));
       final tutup = details.items.where((x) => x.kodeBarang == b.pairedKodeBarang).firstOrNull;
-      if (tutup != null) baris.add(('', tutup, 'Tutup: ${tutup.namaBarang}'));
+      if (tutup != null) baris.add(('', tutup, tutup.namaBarang.toLowerCase().startsWith('tutup') ? tutup.namaBarang : 'Tutup: ${tutup.namaBarang}'));
     }
     for (final x in lain) {
       if (dipasang.contains(x.kodeBarang)) continue;
@@ -575,7 +575,8 @@ class PdfService {
 
               // Template surat jalan Kotlin (SuratJalanPdfGenerator): catatan, tanda tangan 4 kolom,
               // jam datang/keluar, lalu kotak Perhatian di bawah.
-              if ((suratJalan.catatan ?? '').trim().isNotEmpty) ...[
+              // Kotlin memakai kolom catatan juga sebagai penanda status (CLOSED/OPEN): jangan dicetak.
+              if ((suratJalan.catatan ?? '').trim().isNotEmpty && !{'CLOSED', 'OPEN'}.contains(suratJalan.catatan!.trim().toUpperCase())) ...[
                 pw.Text('Catatan : ${suratJalan.catatan!.trim()}', style: const pw.TextStyle(fontSize: 8.2)),
                 pw.SizedBox(height: 10),
               ],
@@ -805,7 +806,7 @@ class PdfService {
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
                   _signatureBlock('Yang Menerima', '(....................................)'),
-                  _signatureBlock('Bagian Keuangan', '( Andriansyah )'),
+                  _signatureBlock('Bagian Keuangan', '( ........................... )'),
                 ],
               ),
             ],
@@ -1106,7 +1107,7 @@ class PdfService {
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  _signatureBlock('Dipesan Oleh (Purchasing)', '( ${profile?.atasNama ?? "PT Indopack Lestari"} )'),
+                  _signatureBlock('Dipesan Oleh (Purchasing)', '( ${profile?.atasNama ?? "Indopack Lestari"} )'),
                   _signatureBlock('Disetujui Oleh (Supplier)', '( $supplierNama )'),
                 ],
               ),
