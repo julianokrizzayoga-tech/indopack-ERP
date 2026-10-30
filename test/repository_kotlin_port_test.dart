@@ -1592,6 +1592,8 @@ void main() {
     db.store.productionTasks['T1'] = t('T1', 5000, '2026-10-21'); // 6 jam, muat Rabu (7 jam)
     db.store.productionTasks['T2'] = t('T2', 15000, '2026-10-23'); // 16 jam
     expect((await repo.dampakUrgent('T2', LocalDate.parse('2026-10-21'))).map((x) => x.id), ['T1']);
+    expect((await repo.digeserUrgent('T2', LocalDate.parse('2026-10-21'))).map((x) => x.id), ['T1']);
+    expect(await repo.digeserUrgent('T1', LocalDate.parse('2026-10-21')), isEmpty); // T1 sudah paling depan
   });
 
   test('scheduleSlotsFollowWallClockLockedSlotsAndDeadlineHour', () async {

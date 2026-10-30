@@ -914,6 +914,7 @@ Future<void> alasanTelatSheet(BuildContext context, ProductionTaskEntity t) {
 
 Future<void> urgentDialog(BuildContext context, ProductionTaskEntity t) async {
   final terdampak = await gk.repo.dampakUrgent(t.id);
+  final digeser = (await gk.repo.digeserUrgent(t.id)).length;
   if (!context.mounted) return;
   final ok = await showDialog<bool>(
     context: context,
@@ -930,9 +931,9 @@ Future<void> urgentDialog(BuildContext context, ProductionTaskEntity t) async {
           Text('Jadikan ${t.nomorTask} urgent?', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text(
-            terdampak.isEmpty
-                ? '${t.namaBarang} × ${angka(t.qtyTarget)} pindah ke urutan depan. Tidak ada pesanan lain yang jadi telat.'
-                : '${t.namaBarang} × ${angka(t.qtyTarget)} pindah ke urutan depan. Pesanan ini jadi lewat deadline:',
+            '${t.namaBarang} × ${angka(t.qtyTarget)} pindah ke urutan depan. '
+            '${digeser == 0 ? 'Tidak ada tugas lain yang mundur' : '$digeser tugas lain mundur'} (slot yang dikunci tidak digeser). '
+            '${terdampak.isEmpty ? 'Tidak ada pesanan yang jadi telat.' : '${terdampak.length} jadi lewat deadline:'}',
             style: const TextStyle(color: GK.muted, height: 1.5),
           ),
           if (terdampak.isNotEmpty) ...[

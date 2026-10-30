@@ -5419,6 +5419,20 @@ class IndopackRepository {
     ).where((t) => t.id != taskId).toList();
   }
 
+  /// Tugas lain yang jadwal selesainya mundur bila [taskId] dijadikan urgent (slot dikunci tidak ikut bergeser).
+  Future<List<ProductionTaskEntity>> digeserUrgent(String taskId, [LocalDate? dari]) async {
+    final start = dari ?? LocalDate.now();
+    final profil = db.store.companyProfile;
+    final ada = db.store.productionTasks.values.toList();
+    final sebelum = susunJadwal(ada, profil, start);
+    final sesudah = susunJadwal([for (final t in ada) t.id == taskId ? t.copyWith(urgency: 'Urgent') : t], profil, start);
+    return sesudah.tugas.where((t) {
+      final lama = sebelum.untuk(t.task.id)?.rencana.selesaiPada;
+      final baru = t.rencana.selesaiPada;
+      return t.task.id != taskId && !t.task.id.startsWith('CEK-') && lama != null && baru != null && baru.isAfter(lama);
+    }).map((t) => t.task).toList();
+  }
+
   List<ProductionTaskEntity> _jadiTelat(
     HasilJadwal sebelum,
     HasilJadwal sesudah,
