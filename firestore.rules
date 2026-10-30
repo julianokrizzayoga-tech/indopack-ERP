@@ -26,6 +26,12 @@ service cloud.firestore {
       ];
     }
 
+    // Jendela hapus data uji (menu Backup & data > Mulai pemakaian), dibuka owner 15 menit.
+    function resetTerbuka() {
+      return isOwner()
+        && get(/databases/$(database)/documents/system/meta).data.get('resetSampai', 0) > request.time.toMillis();
+    }
+
     function menunggu(s) {
       return s in ['Menunggu Persetujuan', 'PENDING'];
     }
@@ -46,7 +52,8 @@ service cloud.firestore {
     // Log aktivitas hanya boleh ditambah, tidak boleh diubah atau dihapus siapa pun
     match /activity_logs/{logId} {
       allow read, create: if isStaff();
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if resetTerbuka();
     }
 
     // Jurnal akuntansi: hanya boleh ditambah. Koreksi lewat jurnal balik, bukan diubah/dihapus.
@@ -54,7 +61,8 @@ service cloud.firestore {
       allow read: if isStaff();
       // Penanda tutup buku (TUTUP-yyyy-MM-dd) hanya boleh dibuat Owner
       allow create: if isStaff() && (!id.matches('TUTUP-.*') || isOwner());
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if resetTerbuka();
     }
 
     // Tanda ACC Owner hanya boleh diisi Owner. Aplikasi memeriksa ulang invoice "Disetujui" yang menurut aturan
