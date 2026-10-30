@@ -173,6 +173,11 @@ void main() {
   });
   testWidgets('nilai stok per tanggal', (t) async => render(t, 'nilai_stok', const NilaiStokScreen(), h: 1300));
   testWidgets('ppn bulanan', (t) async => render(t, 'ppn', const PpnScreen(), h: 900));
+  testWidgets('penyesuaian harga', (t) async {
+    final sp = gk.db.specialPrices.values.firstOrNull;
+    if (sp != null) await t.runAsync(() => gk.repo.saveCustomerSpecialPrice(sp.customerId, sp.kodeBarang, 1));
+    await render(t, 'penyesuaian_harga', const PenyesuaianHargaScreen(), h: 900);
+  });
   testWidgets('gaji', (t) async {
     await t.runAsync(() async {
       await gk.repo.simpanKaryawan(const KaryawanEntity(id: 'K1', nama: 'Dodi', skema: 'BORONGAN', tarifPcs: 40, tunjangan: 100000));

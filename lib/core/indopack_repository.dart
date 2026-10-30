@@ -208,6 +208,22 @@ class RincianHpp {
   bool get dibawahTarget => marginPersen != null && marginPersen! < targetMargin - 0.05;
 }
 
+/// Harga customer yang margin-nya di bawah target karena HPP terbaru (Fase 11.4).
+class PenyesuaianHarga {
+  const PenyesuaianHarga({
+    required this.customerId,
+    required this.kodeBarang,
+    required this.harga,
+    required this.hpp,
+    required this.target,
+    required this.hargaSaran,
+  });
+  final String customerId, kodeBarang;
+  final double harga, hpp, target, hargaSaran;
+
+  double get marginPersen => harga > 0 ? (harga - hpp) / harga * 100 : 0;
+}
+
 class AnalisisCustomer {
   final String customerId;
   final String nama;
@@ -3939,6 +3955,42 @@ class IndopackRepository {
     await saveCompanyProfile(p.copyWith(perangkatJurnal: kodePerangkat, updatedAt: DateTime.now().millisecondsSinceEpoch));
   }
 
+  // ───────── Penyesuaian harga customer saat HPP naik (Odoo: pricelist dihitung ulang) ─────────
+
+  /// Harga customer (resep HPP khusus atau harga khusus terakhir) yang margin-nya di bawah target
+  /// menurut HPP terbaru. Margin terendah dulu.
+  Future<List<PenyesuaianHarga>> penyesuaianHarga() async {
+    final hasil = <String, PenyesuaianHarga>{};
+    Future<void> cek(String cust, String kode, double harga) async {
+      final kunci = '$cust|$kode';
+      if (harga <= 0 || hasil.containsKey(kunci) || db.store.customers[cust] == null || db.store.products[kode] == null) return;
+      final r = await rincianHpp(cust, kode);
+      if (r.total <= 0) return;
+      final margin = (harga - r.total) / harga * 100;
+      if (margin < r.targetMargin - 0.05) {
+        hasil[kunci] = PenyesuaianHarga(customerId: cust, kodeBarang: kode, harga: harga, hpp: r.total, target: r.targetMargin, hargaSaran: r.hargaSaran);
+      }
+    }
+
+    for (final h in db.store.hppCustomers.values) {
+      await cek(h.customerId, h.kodeBarang, h.hargaJual);
+    }
+    for (final sp in db.specialPrices.values) {
+      await cek(sp.customerId, sp.kodeBarang, sp.hargaKhusus);
+    }
+    return hasil.values.toList()..sort((a, b) => a.marginPersen.compareTo(b.marginPersen));
+  }
+
+  /// Pakai harga saran: harga khusus customer (dan harga di resep HPP-nya bila ada) diganti.
+  Future<void> pakaiHargaSaran(PenyesuaianHarga p) async {
+    final h = db.store.hppCustomers['${p.customerId}|${p.kodeBarang}'];
+    if (h != null) {
+      await simpanHppCustomer(h.copyWith(hargaJual: p.hargaSaran));
+    } else {
+      await saveCustomerSpecialPrice(p.customerId, p.kodeBarang, p.hargaSaran);
+    }
+  }
+
   // ───────── Penawaran harga supplier (Odoo: vendor pricelist) ─────────
 
   Future<void> simpanPenawaran(PenawaranSupplierEntity p) async {
@@ -4389,18 +4441,11 @@ class IndopackRepository {
       'hutang_piutang',
     );
 
-    int hppBajo = 0;
-    for (final h in db.store.hppCustomers.values) {
-      if (h.hargaJual > 0.0 &&
-          (await rincianHpp(h.customerId, h.kodeBarang)).dibawahTarget) {
-        hppBajo++;
-      }
-    }
     tambah(
-      hppBajo,
+      (await penyesuaianHarga()).length,
       'Harga customer di bawah target margin',
-      'HPP naik; cek harga saran di HPP per Customer',
-      'hpp_customer',
+      'HPP naik; pakai harga saran & kirim penawaran lewat WA',
+      'penyesuaian_harga',
     );
 
     tambah(

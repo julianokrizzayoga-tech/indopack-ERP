@@ -924,6 +924,20 @@ void main() {
     expect(repo.penawaranBerlaku('Baru', 'CUP', qty: 6000), isNull);
   });
 
+  test('priceAdjustmentsListCustomersBelowTargetAfterHppRises', () async {
+    // Harga khusus Toko A Rp 120 untuk cup dengan HPP Rp 100: margin 16,7 % di bawah target.
+    await repo.saveCustomerSpecialPrice('C1', 'CUP', 120);
+    final r = await repo.rincianHpp('C1', 'CUP');
+    final l = await repo.penyesuaianHarga();
+    final p = l.singleWhere((x) => x.customerId == 'C1' && x.kodeBarang == 'CUP');
+    expect(p.hpp, r.total);
+    expect(p.hargaSaran, r.hargaSaran);
+    expect(p.marginPersen, lessThan(p.target));
+    await repo.pakaiHargaSaran(p);
+    expect(await repo.getCustomerPriceForProduct('C1', 'CUP'), r.hargaSaran);
+    expect((await repo.penyesuaianHarga()).where((x) => x.customerId == 'C1' && x.kodeBarang == 'CUP'), isEmpty);
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),

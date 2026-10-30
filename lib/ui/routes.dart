@@ -79,6 +79,7 @@ void daftarRute() {
     'onboarding': () => const OnboardingScreen(),
     'error_screen': () => const ErrorScreen(),
     'hpp_customer': () => const HppCustomerScreen(),
+    'penyesuaian_harga': () => const PenyesuaianHargaScreen(),
     'customers': () => const CustomersScreen(),
     'customer_baru': () => const CustomerFormScreen(),
     'prospek': () => const ProspekScreen(),

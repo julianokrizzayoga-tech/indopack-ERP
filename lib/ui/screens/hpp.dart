@@ -1,6 +1,7 @@
 // HPP per customer & standar (HppCustomerScreen.kt): modal cup/tutup dari stok; di sini sablon, fee, ongkir, diskon,
 // bahan produksi, biaya tambahan, harga jual & target margin.
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/entities.dart';
 import '../../core/helpers.dart' show BahanResep, BomPillarHelper, CustomBomPillar, TARGET_MARGIN_BAWAAN;
@@ -10,6 +11,7 @@ import '../data.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../widgets.dart';
+import 'uang.dart' show nomorWa;
 
 const _standar = '';
 
@@ -335,4 +337,56 @@ class _EditorHppState extends State<_EditorHpp> {
     }, done: 'Resep dihapus');
     if (ok == true && mounted) Navigator.pop(context);
   }
+}
+
+/// Penyesuaian harga customer saat HPP naik (Odoo: pricelist dihitung ulang): pakai harga saran, kirim penawaran WA.
+class PenyesuaianHargaScreen extends StatelessWidget {
+  const PenyesuaianHargaScreen({super.key});
+
+  Future<void> _kirimWa(BuildContext context, String cust, List<PenyesuaianHarga> l) async {
+    final c = gk.db.store.customers[cust];
+    final baris = [
+      for (final p in l) '• ${gk.db.store.products[p.kodeBarang]?.namaBarang ?? p.kodeBarang}: ${rp(p.hargaSaran)}/pcs (sebelumnya ${rp(p.harga)})',
+    ].join('\n');
+    final teks = 'Halo Kak ${c?.namaCustomer ?? ''}, karena kenaikan harga bahan, mulai pesanan berikutnya harga kami menjadi:\n$baris\nTerima kasih atas pengertiannya.';
+    final ok = await launchUrl(Uri.parse('https://wa.me/${nomorWa(c?.phone)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
+    if (!ok && context.mounted) toast(context, 'WhatsApp tidak bisa dibuka.');
+  }
+
+  @override
+  Widget build(BuildContext context) => LiveFuture<List<PenyesuaianHarga>>(
+        load: () => gk.repo.penyesuaianHarga(),
+        builder: (context, l) {
+          final perCust = <String, List<PenyesuaianHarga>>{};
+          for (final p in l) {
+            perCust.putIfAbsent(p.customerId, () => []).add(p);
+          }
+          return GkPage(
+            title: 'Penyesuaian harga',
+            subtitle: '${l.length} harga di bawah target margin',
+            back: true,
+            children: [
+              const Note('Harga customer yang margin-nya turun di bawah target karena HPP terbaru. Harga saran = HPP ÷ (1 − target margin), dibulatkan ke Rp 5.'),
+              gap10,
+              if (l.isEmpty) const GkCard(child: Text('Semua harga customer masih di atas target margin.', style: tMuted)),
+              for (final e in perCust.entries) ...[
+                SectionHeader(namaCustomer(e.key), action: 'Kirim penawaran WA', onAction: () => _kirimWa(context, e.key, e.value)),
+                GkList(children: [
+                  for (final p in e.value)
+                    GkTile(
+                      title: gk.db.store.products[p.kodeBarang]?.namaBarang ?? p.kodeBarang,
+                      sub: 'Sekarang ${rp(p.harga)} · HPP ${rp(p.hpp)} · margin ${desimal(p.marginPersen)}% (target ${desimal(p.target)}%)',
+                      trailing: GkButton('Pakai ${rp(p.hargaSaran)}', kind: BtnKind.tonal, small: true, onTap: () async {
+                        await gk.act(context, (r) async {
+                          await r.pakaiHargaSaran(p);
+                          return true;
+                        }, done: 'Harga diganti ${rp(p.hargaSaran)}');
+                      }),
+                    ),
+                ]),
+              ],
+            ],
+          );
+        },
+      );
 }
