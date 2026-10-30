@@ -536,11 +536,23 @@ function ProductDetailPage({ cup, onBack, initialSize = null, allCups = [] }) {
   const spekUkuran = (cup.spek && cup.spek[selectedSize]) || null;
   const [selectedLid, setSelectedLid] = useState(availableLids[0]);
 
-  // Pilihan Sedotan Higienis
+  // Pilihan Sedotan: yang dipasangkan admin di app (Etalase > Pasangan); daftar bawaan bila belum ada.
+  const warnaSedotan = (n) => {
+    const t = n.toLowerCase();
+    if (t.includes("hijau")) return "#16a34a";
+    if (t.includes("hitam")) return "#0f172a";
+    if (t.includes("merah")) return "#b91c1c";
+    if (t.includes("kertas") || t.includes("paper")) return "#d6b98c";
+    return "#cbd5e1";
+  };
   const availableStraws = [
-    { id: "boba-hijau", name: "Sedotan Boba Hijau (12mm)", color: "#16a34a", label: "Hijau Boba (12mm)" },
-    { id: "bening", name: "Sedotan Bening Steril (5mm)", color: "#cbd5e1", label: "Bening Steril (5mm)" },
-    { id: "hitam", name: "Sedotan Hitam Cafe (5mm)", color: "#0f172a", label: "Hitam Cafe (5mm)" },
+    ...(Array.isArray(cup.straws) && cup.straws.length > 0
+      ? cup.straws.map((n) => ({ id: n, name: n, color: warnaSedotan(n), label: n }))
+      : [
+          { id: "boba-hijau", name: "Sedotan Boba Hijau (12mm)", color: "#16a34a", label: "Hijau Boba (12mm)" },
+          { id: "bening", name: "Sedotan Bening Steril (5mm)", color: "#cbd5e1", label: "Bening Steril (5mm)" },
+          { id: "hitam", name: "Sedotan Hitam Cafe (5mm)", color: "#0f172a", label: "Hitam Cafe (5mm)" },
+        ]),
     { id: "tanpa", name: "Tanpa Sedotan", color: "#94a3b8", label: "Tanpa Sedotan" },
   ];
   const [selectedStraw, setSelectedStraw] = useState(availableStraws[0].name);
