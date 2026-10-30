@@ -273,7 +273,7 @@ _Penulis _kop(xls.Workbook wb, String perusahaan, String namaSheet, String judul
     (perusahaan.toUpperCase(), _lk(_J.teksTebal)),
     (judul.toUpperCase(), _lk(_J.teksTebal)),
     (periode, _lk(_J.teks)),
-    ('Dicetak ${_sekarangPanjang()} • dibuat otomatis dari jurnal GudangKu', _lk(_J.kecil)),
+    ('Dicetak ${_sekarangPanjang()} • dibuat otomatis dari jurnal aplikasi Indopack Lestari', _lk(_J.kecil)),
   ]) {
     p.tulis([(t, g)]);
     ws.merge(p.baris - 1, 1, p.baris - 1, lebar.length);
