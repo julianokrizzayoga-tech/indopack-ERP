@@ -102,6 +102,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
               gap14,
             ],
             if (gk.isOwner && d.approval > 0) ...[_ApprovalCard(d), const SizedBox(height: 16)],
+            // Seperti beranda Kotlin: stok kritis langsung terlihat paling atas, lalu tombol cepat.
+            if (gk.lihatSemua && (d.habis.isNotEmpty || d.tipis.isNotEmpty)) ...[
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => bukaRute(context, 'stock'),
+                child: GkBanner(
+                  icon: Icons.inventory_2_outlined,
+                  soft: Soft.red,
+                  text: 'Stok kritis: ${d.habis.length} habis, ${d.tipis.length} menipis · ketuk untuk cek & restock',
+                ),
+              ),
+              gap14,
+            ],
+            if (gk.lihatSemua) ...[const _AksiCepat(), gap14],
             FilterChips<Rentang>(
               items: [for (final x in Rentang.values) (x, x.label, null)],
               value: r,
@@ -163,7 +177,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               if (owner) ...[
                 const SectionHeader('Perlu tindakan'),
                 _Tindakan(d.tindakan),
-                SectionHeader('Arus kas 4 minggu', action: 'Cashflow', onAction: () => bukaRute(context, 'cashflow')),
+                SectionHeader('Jatuh tempo 4 minggu ke depan', action: 'Cashflow', onAction: () => bukaRute(context, 'cashflow')),
                 GkCard(
                   padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
                   child: ArusChart(masuk: d.arusMasuk, keluar: d.arusKeluar, labels: d.arusLabel),
@@ -968,8 +982,8 @@ class _MetrikKeuangan extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       kelompok('Di atas kertas', 'dari invoice yang disetujui'),
       Two(
-        kartu(Icons.receipt_long_rounded, Soft.sky, rpRingkas(d.masuk), 'Omzet', '${d.dalam.length} invoice',
-            () => _sheetInvoice(context, 'Omzet · ${r.label}', d.dalam, d)),
+        kartu(Icons.receipt_long_rounded, Soft.sky, rpRingkas(d.masuk - d.labaKotor), 'Modal terjual', 'HPP FIFO dari omzet',
+            () => _sheetInvoice(context, 'Invoice · ${r.label}', d.dalam, d)),
         kartu(Icons.trending_up_rounded, d.labaKotor >= 0 ? Soft.ok : Soft.red, rpRingkas(d.labaKotor), 'Laba akrual', 'omzet − modal FIFO',
             () => bukaRute(context, 'grafik:labaKotor')),
       ),
@@ -1009,5 +1023,48 @@ class _GrafikKas extends StatelessWidget {
   Widget build(BuildContext context) => GkCard(
         padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
         child: ArusChart(masuk: d.bulanMasuk, keluar: d.bulanKeluar, labels: d.bulanLabel, labelMasuk: 'Kas masuk pesanan', labelKeluar: 'Pengeluaran'),
+      );
+}
+
+/// Tombol cepat ke menu yang paling sering dipakai (seperti "Aksi cepat" beranda Kotlin).
+class _AksiCepat extends StatelessWidget {
+  const _AksiCepat();
+
+  static const _aksi = [
+    (Icons.receipt_long_rounded, 'Invoice', 'invoice_baru'),
+    (Icons.request_quote_rounded, 'Catat bayar', 'catat_bayar'),
+    (Icons.add_card_rounded, 'Catat kas', 'catat_kas'),
+    (Icons.local_shipping_outlined, 'Surat jalan', 'surat_jalan'),
+    (Icons.inventory_2_outlined, 'Stok', 'stock'),
+    (Icons.table_view_rounded, 'Masterlist', 'master_list'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 84,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          itemCount: _aksi.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, i) {
+            final (ikon, label, rute) = _aksi[i];
+            return SizedBox(
+              width: 80,
+              child: GkCard(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                onTap: () => bukaRute(context, rute),
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.1,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(ikon, color: GK.red),
+                    const SizedBox(height: 6),
+                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              ),
+            );
+          },
+        ),
       );
 }
