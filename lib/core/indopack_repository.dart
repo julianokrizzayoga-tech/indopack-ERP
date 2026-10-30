@@ -4902,7 +4902,8 @@ class IndopackRepository {
     final nowDone = status.toLowerCase() == 'selesai';
     final baruSelesai = nowDone && !wasDone;
     final catatReject = qtyReject > 0 && baruSelesai;
-    final lebih = baruSelesai ? math.max(0, qtyLebih) : 0;
+    // Cetak stok untuk customer langganan: seluruh hasil jadi sisa sablon customer itu (dipakai saat ia pesan).
+    final lebih = baruSelesai ? math.max(0, qtyLebih + (task.sumber == 'STOK_CUSTOMER' ? task.qtyTarget : 0)) : 0;
     final tambahan = baruSelesai
         ? <String>[
             if (catatReject)
@@ -5564,7 +5565,7 @@ class IndopackRepository {
         .map((r) => r.taskId)
         .toSet();
     return db.store.productionTasks.values
-        .where((t) => taskIds.contains(t.id))
+        .where((t) => taskIds.contains(t.id) || (t.sumber == 'STOK_CUSTOMER' && t.customerId == customerId))
         .toList();
   }
 
@@ -5609,6 +5610,16 @@ class IndopackRepository {
       sisa[t.kodeBarang] = punya - math.min(punya, butuh);
     }
     return kurang;
+  }
+
+  /// Tugas manual (Stok, Sampel, Stok customer, atau tambahan untuk pesanan). Bila [invoiceId] diisi, tugas
+  /// ditautkan ke pesanan itu: ikut status pesanan, siap kirim menunggu tugas ini juga.
+  Future<void> simpanTugasManual(ProductionTaskEntity task, {String? invoiceId}) async {
+    await saveProductionTask(task);
+    if (invoiceId == null) return;
+    final ref = ProductionTaskInvoiceCrossRef(taskId: task.id, invoiceId: invoiceId, qtyDefisit: task.qtyTarget);
+    db.taskInvoiceRefs.add(ref);
+    await FirestoreSyncManager.syncDoc('task_invoice_refs', '${ref.taskId}__${ref.invoiceId}', ref.toJson());
   }
 
   Future<void> aturJamKerjaTanggal(LocalDate tanggal, double? jam) async {

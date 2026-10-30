@@ -1015,6 +1015,25 @@ void main() {
     expect(repo.aturanJadwal(db.store.companyProfile).jamKhusus[LocalDate.parse('2026-12-24')], 10);
   });
 
+  test('customerStockTaskBecomesThatCustomersLeftoverPrints', () async {
+    final c = db.store.customers.values.first;
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(stockQty: 5000);
+    await repo.simpanTugasManual(ProductionTaskEntity(
+        id: 'SC1', nomorTask: 'SC1', kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: 1000, deadlineTanggal: '2026-10-30',
+        logoBaru: false, sumber: 'STOK_CUSTOMER', customerId: c.id));
+    await repo.updateProductionTaskStatus('SC1', 'Selesai');
+    final sisa = await repo.sisaSablonCustomer(c.id);
+    expect(sisa.single.qty, 1000);
+    expect(db.store.products['CUP']!.stockQty, 4000, reason: 'cup polos berubah jadi sablon milik customer');
+  });
+
+  test('manualTaskAddedToRunningOrder', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await repo.simpanTugasManual(const ProductionTaskEntity(
+        id: 'TAMBAH', nomorTask: 'TAMBAH', kodeBarang: 'CUP', namaBarang: 'Tutup tambahan', qtyTarget: 500, deadlineTanggal: '2026-10-30', sumber: 'PESANAN'), invoiceId: 'I1');
+    expect(db.taskInvoiceRefs.any((r) => r.taskId == 'TAMBAH' && r.invoiceId == 'I1'), isTrue);
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');

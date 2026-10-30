@@ -1021,16 +1021,56 @@ Future<void> tugasManualSheet(BuildContext context) {
   final judul = TextEditingController();
   var qty = 50;
   var logoBaru = true, urgent = false;
+  var sumber = 'STOK';
+  String? invoiceId, customerId;
+  // Pesanan yang masih berjalan (disetujui, belum dikirim) untuk tugas tambahan, mis. tutup yang dipesan belakangan.
+  final pesanan = gk.db.store.invoices.values
+      .where((i) => i.statusApproval == 'Disetujui' && i.tanggalKirim == null && i.statusPesanan.toLowerCase() != 'batal')
+      .toList()
+    ..sort((a, b) => b.tanggal.compareTo(a.tanggal));
+  final customers = gk.repo.getAllCustomers()..sort((a, b) => a.namaCustomer.compareTo(b.namaCustomer));
   return showGkSheet<void>(
     context,
     title: 'Tugas manual',
-    trailing: const Text('tanpa invoice', style: tSmall),
     builder: (context) => StatefulBuilder(builder: (context, set) {
       final a = gk.repo.aturanJadwal(gk.db.store.companyProfile);
       final contoh = ProductionTaskEntity(id: 'X', nomorTask: '', kodeBarang: p?.kodeBarang ?? '', namaBarang: p?.namaBarang ?? '', qtyTarget: qty, deadlineTanggal: '', logoBaru: logoBaru);
       final jam = gk.repo.jamTask(contoh, a);
+      InputDecoration dekor(String label) => InputDecoration(labelText: label, filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)));
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        GkField(label: 'Judul (mis. Sampel logo Kopi Senandika)', controller: judul, white: true),
+        const Text('Sumber', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        FilterChips<String>(
+          items: const [('STOK', 'Stok', null), ('PESANAN', 'Tambahan pesanan', null), ('STOK_CUSTOMER', 'Stok customer', null), ('SAMPEL', 'Sampel', null)],
+          value: sumber,
+          onChanged: (v) => set(() => sumber = v),
+        ),
+        const SizedBox(height: 6),
+        Text(switch (sumber) {
+          'PESANAN' => 'Ditautkan ke invoice yang sedang berjalan (mis. customer menambah tutup). Pesanan baru siap kirim setelah tugas ini selesai.',
+          'STOK_CUSTOMER' => 'Cetak duluan untuk customer langganan. Hasilnya jadi sisa sablon customer itu dan dipakai saat ia pesan.',
+          'SAMPEL' => 'Sampel / proofing logo. Tidak menambah stok.',
+          _ => 'Cetak untuk stok gudang.',
+        }, style: tSmall),
+        gap10,
+        if (sumber == 'PESANAN')
+          DropdownButtonFormField<String>(
+            initialValue: invoiceId,
+            isExpanded: true,
+            decoration: dekor('Invoice'),
+            items: [for (final i in pesanan) DropdownMenuItem(value: i.id, child: Text('${i.nomorInvoice} · ${namaCustomer(i.customerId)}', overflow: TextOverflow.ellipsis))],
+            onChanged: (v) => set(() => invoiceId = v),
+          ),
+        if (sumber == 'STOK_CUSTOMER')
+          DropdownButtonFormField<String>(
+            initialValue: customerId,
+            isExpanded: true,
+            decoration: dekor('Customer'),
+            items: [for (final c in customers) DropdownMenuItem(value: c.id, child: Text(c.namaCustomer, overflow: TextOverflow.ellipsis))],
+            onChanged: (v) => set(() => customerId = v),
+          ),
+        if (sumber == 'PESANAN' || sumber == 'STOK_CUSTOMER') gap10,
+        GkField(label: 'Catatan (mis. tutup dome tambahan)', controller: judul, white: true),
         gap10,
         DropdownButtonFormField<String>(
           initialValue: p?.kodeBarang,
@@ -1057,7 +1097,7 @@ Future<void> tugasManualSheet(BuildContext context) {
         ),
         CheckRow(title: 'Taruh paling depan (urgent)', value: urgent, onChanged: (v) => set(() => urgent = v)),
         const SizedBox(height: 12),
-        GkButton('Tambah ke jadwal', icon: Icons.add_task_rounded, wide: true, onTap: p == null
+        GkButton('Tambah ke jadwal', icon: Icons.add_task_rounded, wide: true, onTap: p == null || (sumber == 'PESANAN' && invoiceId == null) || (sumber == 'STOK_CUSTOMER' && customerId == null)
             ? null
             : () async {
                 final now = DateTime.now();
@@ -1068,14 +1108,16 @@ Future<void> tugasManualSheet(BuildContext context) {
                   kodeBarang: p!.kodeBarang,
                   namaBarang: p!.namaBarang,
                   qtyTarget: qty,
-                  deadlineTanggal: isoTgl(now.add(const Duration(days: 3))),
+                  deadlineTanggal: (sumber == 'PESANAN' ? gk.db.store.invoices[invoiceId]?.deadlineTanggal : null) ?? isoTgl(now.add(const Duration(days: 3))),
                   urgency: urgent ? 'Urgent' : 'Sedang',
                   catatan: judul.text.trim().isEmpty ? 'Tugas manual' : judul.text.trim(),
                   logoBaru: logoBaru,
                   createdAt: now.millisecondsSinceEpoch,
+                  sumber: sumber,
+                  customerId: sumber == 'STOK_CUSTOMER' ? customerId : null,
                 );
                 final ok = await gk.act(context, (r) async {
-                  await r.saveProductionTask(task);
+                  await r.simpanTugasManual(task, invoiceId: sumber == 'PESANAN' ? invoiceId : null);
                   return true;
                 }, done: 'Tugas ditambahkan');
                 if (ok == true && context.mounted) Navigator.pop(context);

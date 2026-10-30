@@ -122,9 +122,18 @@ class _PapanProduksiScreenState extends State<PapanProduksiScreen> {
                         : t.selesaiTimestamp == null
                             ? ''
                             : 'selesai ${_jamTgl(DateTime.fromMillisecondsSinceEpoch(t.selesaiTimestamp!))}';
+                    final asal = switch (t.sumber) {
+                      'STOK_CUSTOMER' => 'stok ${t.customerId == null ? 'customer' : namaCustomer(t.customerId!)}',
+                      'SAMPEL' => 'sampel',
+                      _ => 'stok',
+                    };
+                    // Sudah dikirim/diterima tapi belum lunas: sisa tagihan & jatuh tempo (tempo / pembayaran 1-3).
+                    final tagih = inv != null && (s == TahapTugas.dikirim || s == TahapTugas.diterima) && inv.remainingAmount > 0.5
+                        ? '\nsisa tagihan ${rp(inv.remainingAmount)}${inv.dueDate == null ? '' : ' · jatuh tempo ${tglPendek(DateTime.fromMillisecondsSinceEpoch(inv.dueDate!))}'}'
+                        : '';
                     return GkTile(
-                      title: inv == null ? '${t.namaBarang} · stok' : namaCustomer(inv.customerId),
-                      sub: '${t.namaBarang} × ${angka(t.qtyTarget)} · ${t.nomorTask}${ket.isEmpty ? '' : '\n$ket'}',
+                      title: inv == null ? '${t.namaBarang} · $asal' : namaCustomer(inv.customerId),
+                      sub: '${t.namaBarang} × ${angka(t.qtyTarget)} · ${t.nomorTask}${ket.isEmpty ? '' : '\n$ket'}$tagih',
                       trailing: Pill(rencana?.telat == true && s.aktif ? 'Telat' : s.label, soft: rencana?.telat == true && s.aktif ? Soft.red : s.soft),
                       onTap: () => bukaRute(context, 'tugas:${t.id}'),
                     );

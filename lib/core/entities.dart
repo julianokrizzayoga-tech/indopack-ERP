@@ -1396,6 +1396,12 @@ class ProductionTaskEntity {
   /// Jumlah yang sudah jadi saat tugas belum selesai; sisanya dijadwalkan ulang.
   final int qtyJadi;
 
+  /// Asal tugas: PESANAN (invoice), STOK, SAMPEL, STOK_CUSTOMER (cetak duluan untuk customer langganan).
+  final String sumber;
+
+  /// Untuk STOK_CUSTOMER: hasil cetak jadi sisa sablon customer ini.
+  final String? customerId;
+
   const ProductionTaskEntity({
     required this.id,
     required this.nomorTask,
@@ -1424,6 +1430,8 @@ class ProductionTaskEntity {
     this.qtyPakaiSisa = 0,
     this.slotKunci,
     this.qtyJadi = 0,
+    this.sumber = 'PESANAN',
+    this.customerId,
   }) : createdAt = createdAt ?? 0;
 
   ProductionTaskEntity copyWith({
@@ -1454,6 +1462,8 @@ class ProductionTaskEntity {
     int? qtyPakaiSisa,
     Object? slotKunci = _sentinel,
     int? qtyJadi,
+    String? sumber,
+    String? customerId,
   }) =>
       ProductionTaskEntity(
         id: id ?? this.id,
@@ -1483,6 +1493,8 @@ class ProductionTaskEntity {
         qtyPakaiSisa: qtyPakaiSisa ?? this.qtyPakaiSisa,
         slotKunci: identical(slotKunci, _sentinel) ? this.slotKunci : slotKunci as String?,
         qtyJadi: qtyJadi ?? this.qtyJadi,
+        sumber: sumber ?? this.sumber,
+        customerId: customerId ?? this.customerId,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1513,6 +1525,8 @@ class ProductionTaskEntity {
         'qtyPakaiSisa': qtyPakaiSisa,
         'slotKunci': slotKunci,
         'qtyJadi': qtyJadi,
+        'sumber': sumber,
+        'customerId': customerId,
       };
 
   factory ProductionTaskEntity.fromFirestore(String id, Map<String, dynamic> data) => ProductionTaskEntity(
@@ -1543,6 +1557,8 @@ class ProductionTaskEntity {
         qtyPakaiSisa: (data['qtyPakaiSisa'] as num?)?.toInt() ?? 0,
         slotKunci: data['slotKunci'] as String?,
         qtyJadi: (data['qtyJadi'] as num?)?.toInt() ?? 0,
+        sumber: data['sumber'] as String? ?? 'PESANAN',
+        customerId: data['customerId'] as String?,
       );
 }
 

@@ -572,6 +572,8 @@ extension ProductionTaskEntityJson on ProductionTaskEntity {
         'qtyPakaiSisa': qtyPakaiSisa,
         'slotKunci': slotKunci,
         'qtyJadi': qtyJadi,
+        'sumber': sumber,
+        'customerId': customerId,
       };
 }
 
@@ -603,6 +605,8 @@ ProductionTaskEntity productionTaskEntityFromJson(Map<String, dynamic> m) => Pro
       qtyPakaiSisa: (m['qtyPakaiSisa'] as num).toInt(),
       slotKunci: m['slotKunci'] as String?,
       qtyJadi: (m['qtyJadi'] as num?)?.toInt() ?? 0,
+      sumber: m['sumber'] as String? ?? 'PESANAN',
+      customerId: m['customerId'] as String?,
     );
 
 extension ProductionTaskInvoiceCrossRefJson on ProductionTaskInvoiceCrossRef {
