@@ -171,6 +171,15 @@ class Tindakan {
     required this.jumlah,
     required this.rute,
   });
+
+  /// Urutan kerja harian (Fase 11.9): 0 pagi (ACC, produksi, DP, restock), 1 siang (kirim, tagih, supplier), 2 sore (beban, data).
+  int get waktu => switch (rute) {
+        'approvals' || 'production' || 'tugas_saya' || 'invoices' || 'stock' || 'stock/restock' => 0,
+        'surat_jalan' || 'umur_piutang' || 'hutang_piutang' || 'prospek' || 'penyesuaian_harga' || 'suppliers' || 'cocok_pembelian' => 1,
+        _ => 2,
+      };
+
+  static const namaWaktu = ['Pagi', 'Siang', 'Sore'];
 }
 
 class RincianHpp {
@@ -4625,7 +4634,8 @@ class IndopackRepository {
       'Calon customer yang dijadwalkan dihubungi hari ini / terlewat',
       'prospek',
     );
-    return hasil;
+    // Pagi → siang → sore; urutan prioritas dalam satu waktu tetap.
+    return [for (final w in [0, 1, 2]) ...hasil.where((t) => t.waktu == w)];
   }
 
   Future<List<PiutangCustomer>> umurPiutang([String? hariIni]) async {

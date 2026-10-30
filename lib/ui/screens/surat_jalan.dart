@@ -216,10 +216,11 @@ class NotifikasiScreen extends StatelessWidget {
                     ),
                 ]),
               ],
-              if (isi.isNotEmpty) ...[
-                const SectionHeader('Perlu ditindak'),
+              for (final w in [0, 1, 2])
+                if (isi.any((t) => t.waktu == w)) ...[
+                SectionHeader(Tindakan.namaWaktu[w]),
                 GkList(children: [
-                  for (final t in isi)
+                  for (final t in isi.where((t) => t.waktu == w))
                     GkTile(
                       leading: IconBox(Icons.notifications_active_outlined, soft: t.rute == 'approvals' ? Soft.ink : Soft.amber),
                       title: t.judul,

@@ -560,6 +560,8 @@ void main() {
   test('prospectBecomesCustomerAndShowsFollowUp', () async {
     await repo.simpanProspek(const ProspekEntity(id: 'P1', nama: 'Kopi Senja', wa: '0812', lokasi: 'Bekasi', followUp: '2026-10-01'));
     expect((await repo.perluTindakan('2026-10-02')).singleWhere((t) => t.judul == 'Follow-up prospek').jumlah, 1);
+    final waktu = (await repo.perluTindakan('2026-10-02')).map((t) => t.waktu).toList();
+    expect(waktu, [...waktu]..sort()); // pagi → siang → sore
     final custId = await repo.jadikanCustomer(db.store.prospeks.values.single);
     expect(db.store.customers[custId]!.namaCustomer, 'Kopi Senja');
     expect(db.store.prospeks.values.single.tahap, 'Deal');
