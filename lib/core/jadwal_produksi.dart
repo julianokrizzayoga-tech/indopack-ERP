@@ -404,6 +404,21 @@ class JadwalProduksi {
   }
 
   /// Format simpan: "yyyy-MM-dd=jam;..." (jam 0 = libur). Baris rusak dilewati.
+  /// Libur nasional & cuti bersama dari kalender Google "Hari libur di Indonesia" (.ics publik).
+  /// Hanya acara berketerangan "Hari libur nasional" (bukan "Perayaan" seperti 1 Ramadan).
+  static List<(LocalDate, String)> bacaLiburIcs(String ics) {
+    final hasil = <(LocalDate, String)>[];
+    for (final ev in RegExp(r'BEGIN:VEVENT(.*?)END:VEVENT', dotAll: true).allMatches(ics)) {
+      final isi = ev.group(1)!;
+      final d = RegExp(r'DTSTART;VALUE=DATE:(\d{4})(\d{2})(\d{2})').firstMatch(isi);
+      final nama = RegExp(r'SUMMARY:(.*)').firstMatch(isi)?.group(1)?.trim() ?? '';
+      if (d == null || !isi.contains('DESCRIPTION:Hari libur nasional')) continue;
+      final tgl = LocalDate.tryParse('${d.group(1)}-${d.group(2)}-${d.group(3)}');
+      if (tgl != null) hasil.add((tgl, nama));
+    }
+    return hasil..sort((a, b) => a.$1.compareTo(b.$1));
+  }
+
   static Map<LocalDate, double> bacaJamKhusus(String? teks) {
     if (teks == null || teks.trim().isEmpty) return {};
     final map = <LocalDate, double>{};

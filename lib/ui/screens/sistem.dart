@@ -1,12 +1,15 @@
 // Sistem (artboard I-*): persetujuan, pengaturan, profil usaha, rekening, aturan produksi, staf, log aktivitas.
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/auth_manager.dart';
 import '../../core/entities.dart';
 import '../../core/indopack_repository.dart';
-import '../../core/jadwal_produksi.dart' show JadwalAturan;
+import '../../core/jadwal_produksi.dart' show JadwalAturan, JadwalProduksi;
 import '../../core/helpers.dart' show ALASAN_REJECT_BAWAAN, ALASAN_TELAT_BAWAAN, daftarAlasan;
 import '../../core/payment_methods.dart';
 import '../../core/pdf_service.dart' show InvoiceTemplate;
@@ -719,6 +722,8 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
               final jk? when jk.kapasitas > 0 => '${desimal(jk.kapasitas)} jam kerja per hari = ${jk.kapasitas.floor()} slot 1 jam. Lembur, buka, atau libur per tanggal diatur dari Produksi → Atur jam.',
               _ => 'Jam kerja tidak valid: selesai harus setelah mulai, istirahat di dalam jam kerja.',
             }),
+            gap10,
+            GkButton('Ambil libur nasional & cuti bersama', kind: BtnKind.outline, icon: Icons.event_busy_rounded, wide: true, onTap: _ambilLibur),
           ]),
         ),
         const SectionHeader('Screening'),
@@ -777,6 +782,20 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
         }),
       ]),
     );
+  }
+
+  /// Libur nasional + cuti bersama tahun ini & depan dari kalender Google Indonesia → 0 jam kerja di jadwal.
+  Future<void> _ambilLibur() async {
+    final n = await gk.act<int>(context, (r) async {
+      final res = await http
+          .get(Uri.parse('https://calendar.google.com/calendar/ical/id.indonesian%23holiday%40group.v.calendar.google.com/public/basic.ics'))
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) throw StateError('Kalender libur tidak bisa diambil (${res.statusCode}). Coba lagi saat ada internet.');
+      final th = DateTime.now().year;
+      final libur = JadwalProduksi.bacaLiburIcs(utf8.decode(res.bodyBytes)).where((x) => x.$1.year == th || x.$1.year == th + 1).toList();
+      return r.terapkanLiburNasional(libur);
+    });
+    if (n != null && mounted) toast(context, n == 0 ? 'Libur nasional sudah ada di jadwal' : '$n hari libur nasional & cuti bersama masuk jadwal');
   }
 
   Future<void> _simpan() async {

@@ -18,6 +18,7 @@ enum TahapTugas {
   terkendala('Terkendala', Soft.red),
   siapKirim('Selesai produksi', Soft.ok),
   dikirim('Dikirim', Soft.ok),
+  diterima('Diterima', Soft.ok),
   selesai('Selesai', Soft.gray);
 
   const TahapTugas(this.label, this.soft);
@@ -33,7 +34,8 @@ InvoiceEntity? _invoice(ProductionTaskEntity t) {
 }
 
 /// Status satu tugas dari datanya: produksi (status tugas) lalu pengiriman (tahap pesanan).
-TahapTugas tahapTugas(ProductionTaskEntity t) {
+/// [kurang] = hasil pembagian stok (kekuranganStokTugas).
+TahapTugas tahapTugas(ProductionTaskEntity t, [Map<String, int> kurang = const {}]) {
   final st = t.status.toLowerCase();
   if (t.status == 'Terkendala') return TahapTugas.terkendala;
   if (st == 'selesai') {
@@ -41,15 +43,13 @@ TahapTugas tahapTugas(ProductionTaskEntity t) {
     if (inv == null) return TahapTugas.selesai; // tugas stok, tanpa pesanan
     return switch (tahapInvoice(inv)) {
       Tahap.lunas => TahapTugas.selesai,
-      Tahap.dikirim => TahapTugas.dikirim,
+      // Diterima customer (konfirmasi terima di surat jalan), belum lunas.
+      Tahap.dikirim => inv.deliveryReceivedDate != null ? TahapTugas.diterima : TahapTugas.dikirim,
       _ => TahapTugas.siapKirim,
     };
   }
   if (st == 'proses') return TahapTugas.dikerjakan;
-  // shortcut: stok cup dibanding sisa tugas ini saja, belum dikurangi tugas lain yang memakai cup sama.
-  final p = gk.db.store.products[t.kodeBarang];
-  if (p != null && p.stockQty < t.qtyTarget - t.qtyJadi) return TahapTugas.stokKurang;
-  return TahapTugas.antre;
+  return kurang.containsKey(t.id) ? TahapTugas.stokKurang : TahapTugas.antre;
 }
 
 class PapanProduksiScreen extends StatefulWidget {
@@ -70,9 +70,10 @@ class _PapanProduksiScreenState extends State<PapanProduksiScreen> {
         final repo = gk.repo, profil = gk.db.store.companyProfile;
         final jadwal = repo.susunJadwal(repo.getActiveProductionTasks(), profil);
         final urutan = {for (final (i, j) in jadwal.tugas.indexed) j.task.id: i};
+        final kurang = repo.kekuranganStokTugas([for (final j in jadwal.tugas) j.task]);
         final semua = [
           for (final t in gk.db.store.productionTasks.values)
-            if (!t.status.toLowerCase().contains('batal')) (t, tahapTugas(t)),
+            if (!t.status.toLowerCase().contains('batal')) (t, tahapTugas(t, kurang)),
         ];
         final jumlah = {for (final s in TahapTugas.values) s: semua.where((x) => x.$2 == s).length};
         final q = _q.trim().toLowerCase();
@@ -115,6 +116,7 @@ class _PapanProduksiScreenState extends State<PapanProduksiScreen> {
                         ? [
                             if (dl != null) 'deadline ${tglPendek(dl)} ${t.deadlineJam}',
                             if (selesaiRencana != null) 'perkiraan ${_jamTgl(selesaiRencana)}${rencana!.telat ? ' (lewat deadline)' : ''}',
+                            if (kurang[t.id] != null) 'stok cup kurang ${angka(kurang[t.id]!)} pcs',
                             if (s == TahapTugas.terkendala && (t.alasanKendala ?? '').isNotEmpty) t.alasanKendala!,
                           ].join(' · ')
                         : t.selesaiTimestamp == null

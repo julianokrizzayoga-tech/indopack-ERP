@@ -477,14 +477,6 @@ class CekJadwal {
   });
 }
 
-class KecepatanNyata {
-  final bool bowl;
-  final int pcsPerJam;
-  final int sampel;
-
-  const KecepatanNyata(this.bowl, this.pcsPerJam, this.sampel);
-}
-
 class SisaSablon {
   final String kodeBarang;
   final String namaBarang;
@@ -5351,7 +5343,8 @@ class IndopackRepository {
       final jam = JadwalProduksi.jamKerjaAntara(DateTime.fromMillisecondsSinceEpoch(t.mulaiTimestamp!),
               DateTime.fromMillisecondsSinceEpoch(t.selesaiTimestamp!), a) -
           (t.logoBaru ? a.jamScreenBaru : a.jamScreenAda);
-      final qty = (t.qtyJadi > 0 ? t.qtyJadi : t.qtyTarget) * jumlahWarnaTugas(t);
+      // Yang benar-benar dicetak: jadi + reject + lebih.
+      final qty = ((t.qtyJadi > 0 ? t.qtyJadi : t.qtyTarget) + t.qtyReject + t.qtyLebih) * jumlahWarnaTugas(t);
       if (jam < 0.25 || qty <= 0) continue;
       (JadwalProduksi.isBowl(t.namaBarang) ? bowl : cup).add((t.selesaiTimestamp!, qty / jam));
     }
@@ -5581,6 +5574,43 @@ class IndopackRepository {
     db.store.productionTasks[taskId] = task.copyWith(logoBaru: logoBaru);
   }
 
+  /// Libur nasional jadi 0 jam kerja. Tanggal yang sudah diatur admin (lembur/khusus) tidak ditimpa.
+  /// Mengembalikan jumlah tanggal yang ditambahkan.
+  Future<int> terapkanLiburNasional(List<(LocalDate, String)> libur) async {
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    final khusus = Map<LocalDate, double>.from(JadwalProduksi.bacaJamKhusus(p.jamKerjaKhusus));
+    var n = 0;
+    for (final (tgl, _) in libur) {
+      if (khusus.containsKey(tgl)) continue;
+      khusus[tgl] = 0;
+      n++;
+    }
+    if (n > 0) await saveCompanyProfile(p.copyWith(jamKerjaKhusus: JadwalProduksi.tulisJamKhusus(khusus)));
+    return n;
+  }
+
+  /// Seperti reservasi Odoo: stok cup dibagi dulu ke pesanan yang sudah selesai dicetak tapi belum dikirim
+  /// (stok baru keluar saat dikirim), lalu ke tugas aktif sesuai urutan jadwal [antrean].
+  /// Hasil: tugas yang tidak kebagian → jumlah pcs yang kurang.
+  Map<String, int> kekuranganStokTugas(List<ProductionTaskEntity> antrean) {
+    final sisa = <String, int>{};
+    int ada(String kode) => sisa[kode] ?? db.store.products[kode]?.stockQty ?? 0;
+    for (final t in db.store.productionTasks.values.where((t) => t.status.toLowerCase() == 'selesai')) {
+      final inv = db.taskInvoiceRefs.where((r) => r.taskId == t.id).map((r) => db.store.invoices[r.invoiceId]).whereType<InvoiceEntity>().firstOrNull;
+      if (inv == null || inv.tanggalKirim != null || inv.statusPesanan.toLowerCase() == 'batal') continue;
+      sisa[t.kodeBarang] = ada(t.kodeBarang) - t.qtyTarget;
+    }
+    final kurang = <String, int>{};
+    for (final t in antrean) {
+      if (db.store.products[t.kodeBarang] == null) continue;
+      final butuh = t.qtyTarget - t.qtyJadi;
+      final punya = math.max(0, ada(t.kodeBarang));
+      if (punya < butuh) kurang[t.id] = butuh - punya;
+      sisa[t.kodeBarang] = punya - math.min(punya, butuh);
+    }
+    return kurang;
+  }
+
   Future<void> aturJamKerjaTanggal(LocalDate tanggal, double? jam) async {
     final p = db.store.companyProfile ?? const CompanyProfileEntity();
     final khusus = Map<LocalDate, double>.from(
@@ -5594,43 +5624,6 @@ class IndopackRepository {
     await saveCompanyProfile(
       p.copyWith(jamKerjaKhusus: JadwalProduksi.tulisJamKhusus(khusus)),
     );
-  }
-
-  Future<List<KecepatanNyata>> kecepatanNyata() async {
-    final a = aturanJadwal(db.store.companyProfile);
-    LocalDate tgl(int ms) {
-      final dt = DateTime.fromMillisecondsSinceEpoch(ms);
-      return LocalDate(dt.year, dt.month, dt.day);
-    }
-
-    final sampel = <(ProductionTaskEntity, int, double)>[];
-    for (final t in db.store.productionTasks.values) {
-      if (t.status.toLowerCase() == 'selesai' &&
-          t.mulaiTimestamp != null &&
-          t.selesaiTimestamp != null &&
-          tgl(t.mulaiTimestamp!) == tgl(t.selesaiTimestamp!)) {
-        final jamCetak = (t.selesaiTimestamp! - t.mulaiTimestamp!) / 3600000.0 -
-            (t.logoBaru ? a.jamScreenBaru : a.jamScreenAda);
-        if (jamCetak >= 0.1) {
-          sampel.add((t, t.qtyTarget + t.qtyReject + t.qtyLebih, jamCetak));
-        }
-      }
-    }
-    sampel.sort(
-        (x, y) => y.$1.selesaiTimestamp!.compareTo(x.$1.selesaiTimestamp!));
-    final out = <KecepatanNyata>[];
-    for (final bowl in [false, true]) {
-      final pilih = sampel
-          .where((s) => JadwalProduksi.isBowl(s.$1.namaBarang) == bowl)
-          .take(10)
-          .toList();
-      if (pilih.length >= 3) {
-        final totalPcs = pilih.fold<int>(0, (s, x) => s + x.$2);
-        final totalJam = pilih.fold<double>(0.0, (s, x) => s + x.$3);
-        out.add(KecepatanNyata(bowl, (totalPcs / totalJam).toInt(), pilih.length));
-      }
-    }
-    return out;
   }
 
   String _refSablonLebih(ProductionTaskEntity task) =>

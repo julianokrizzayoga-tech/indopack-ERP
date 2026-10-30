@@ -994,6 +994,27 @@ void main() {
     expect((k.cup, k.nCup, k.bowl), (800, 1, null));
   });
 
+  test('stockIsAllocatedToTasksInQueueOrder', () async {
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(stockQty: 5000);
+    ProductionTaskEntity t(String id, int qty) =>
+        ProductionTaskEntity(id: id, nomorTask: id, kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: qty, deadlineTanggal: '2026-10-30', logoBaru: false);
+    // 5.000 cup: tugas pertama 3.000 kebagian, kedua 3.000 kurang 1.000, ketiga 500 kurang semua.
+    expect(repo.kekuranganStokTugas([t('A', 3000), t('B', 3000), t('C', 500)]), {'B': 1000, 'C': 500});
+  });
+
+  test('nationalHolidaysFromIcsBecomeDaysOff', () async {
+    const ics = 'BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261225\r\nDESCRIPTION:Hari libur nasional\r\nSUMMARY:Hari Raya Natal\r\nEND:VEVENT\r\n'
+        'BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20260219\r\nDESCRIPTION:Perayaan\r\nSUMMARY:1 Ramadan\r\nEND:VEVENT\r\n';
+    final libur = JadwalProduksi.bacaLiburIcs(ics);
+    expect(libur.length, 1);
+    expect(libur.single.$1, LocalDate.parse('2026-12-25'));
+    expect(libur.single.$2, 'Hari Raya Natal');
+    await repo.aturJamKerjaTanggal(LocalDate.parse('2026-12-24'), 10); // lembur yang sudah diatur tidak ditimpa
+    expect(await repo.terapkanLiburNasional([...libur, (LocalDate.parse('2026-12-24'), 'Cuti bersama')]), 1);
+    expect(repo.aturanJadwal(db.store.companyProfile).jamKhusus[LocalDate.parse('2026-12-25')], 0);
+    expect(repo.aturanJadwal(db.store.companyProfile).jamKhusus[LocalDate.parse('2026-12-24')], 10);
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');
@@ -1769,8 +1790,7 @@ void main() {
   });
 
   test('realSpeedComesFromRecentFinishedTasks', () async {
-    final n = DateTime.now();
-    final mulai = DateTime(n.year, n.month, n.day, 8).millisecondsSinceEpoch;
+    final mulai = DateTime(2026, 10, 21, 9).millisecondsSinceEpoch; // Rabu, jam kerja mulai 09.00
     for (var i = 0; i < 3; i++) {
       db.store.productionTasks['K$i'] = ProductionTaskEntity(
         id: 'K$i',
@@ -1785,10 +1805,8 @@ void main() {
         selesaiTimestamp: mulai + 8100000, // 2,25 jam - 1 jam screening
       );
     }
-    final k = (await repo.kecepatanNyata()).single;
-    expect(k.bowl, isFalse);
-    expect(k.pcsPerJam, 800);
-    expect(k.sampel, 3);
+    final k = repo.kecepatanAktual(repo.aturanJadwal(db.store.companyProfile));
+    expect((k.cup, k.nCup, k.bowl), (800, 3, null));
   });
 
   test('invoiceDefaultsComeFromCustomerHistory', () async {
