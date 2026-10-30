@@ -168,6 +168,19 @@ class OrderDetailScreen extends StatelessWidget {
               const GkBanner(icon: Icons.cancel_rounded, soft: Soft.red, text: 'Pesanan ini sudah dibatalkan.'),
             SectionHeader('Barang', trailing: Text('${x.d.items.length} baris', style: tSmall)),
             for (final it in x.d.items) ...[_Barang(it, x.tugas.where((t) => t.kodeBarang == it.kodeBarang).toList()), const SizedBox(height: 10)],
+            if (!gk.isOperator && x.d.invoice.tanggalKirim == null && t != Tahap.batal && t != Tahap.draft) ...[
+              if (gk.repo.kurangStokPolos(x.d.invoice) case final kurang when kurang.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: GkBanner(
+                    icon: Icons.inventory_2_outlined,
+                    soft: Soft.amber,
+                    text: 'Menunggu stok: ${kurang.entries.map((e) => '${gk.db.store.products[e.key]?.namaBarang ?? e.key} kurang ${angka(e.value)} pcs').join(', ')}. Bisa dikirim setelah restock.',
+                  ),
+                ),
+              GkButton('Tambah barang', icon: Icons.add_rounded, kind: BtnKind.outline, wide: true, onTap: () => tambahBarangSheet(context, x.d.invoice)),
+              const SizedBox(height: 10),
+            ],
             if (!gk.isOperator) ...[
               SectionHeader('Pembayaran', trailing: Text('maks 3', style: tSmall)),
               _Pembayaran(x.d),
@@ -647,3 +660,77 @@ void _opsiPdf(BuildContext context, InvoiceWithDetails d, IndopackRepository r) 
 /// Perkiraan selesai produksi melewati deadline pesanan.
 bool telatDeadline(DateTime? selesai, String? deadline) =>
     selesai != null && (deadline ?? '').isNotEmpty && isoTgl(selesai).compareTo(normalTanggal(deadline!)) > 0;
+
+/// Tambah barang ke pesanan berjalan: polos/tutup diambil dari stok, sablon jadi tugas produksi baru.
+Future<void> tambahBarangSheet(BuildContext context, InvoiceEntity inv) {
+  final produk = gk.repo.getAllProducts().where((p) => !p.isArchived).toList()..sort((a, b) => a.namaBarang.compareTo(b.namaBarang));
+  ProductEntity? p;
+  var qty = 1000, harga = 0, sablon = false;
+  final warna = TextEditingController();
+  Future<void> pilih(ProductEntity x, void Function(void Function()) set) async {
+    final khusus = await gk.repo.getCustomerPriceForProduct(inv.customerId, x.kodeBarang);
+    set(() {
+      p = x;
+      sablon = x.kategori.toUpperCase() != 'TUTUP';
+      qty = x.kategori.toUpperCase() == 'TUTUP' ? qty : (x.moq > 0 ? x.moq : qty);
+      harga = ((khusus != null && khusus > 0) ? khusus : (x.hargaJual > 0 ? x.hargaJual : x.harga)).round();
+    });
+  }
+
+  return showGkSheet<void>(
+    context,
+    title: 'Tambah barang',
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      final tutup = p != null && p!.kategori.toUpperCase() == 'TUTUP';
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Masuk ke ${inv.nomorInvoice}. Total, sisa tagihan, dan ACC margin dihitung ulang.', style: tSmall),
+        gap10,
+        DropdownButtonFormField<String>(
+          initialValue: p?.kodeBarang,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: 'Barang', filled: true, fillColor: GK.surface, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+          items: [for (final x in produk) DropdownMenuItem(value: x.kodeBarang, child: Text('${x.namaBarang} · stok ${angka(x.stockQty)}', overflow: TextOverflow.ellipsis))],
+          onChanged: (k) => pilih(produk.firstWhere((x) => x.kodeBarang == k), set),
+        ),
+        gap10,
+        if (!tutup)
+          SegmentedTabs<bool>(items: const [(false, 'Polos (dari stok)'), (true, 'Disablon (produksi)')], value: sablon, onChanged: (v) => set(() => sablon = v)),
+        if (sablon && !tutup) ...[gap10, GkField(label: 'Warna sablon', controller: warna, white: true)],
+        gap10,
+        Two(
+          GkCounter(label: 'Qty', value: qty, step: 100, min: 1, white: true, format: angka, onChanged: (v) => set(() => qty = v)),
+          GkCounter(label: 'Harga / pcs', value: harga, step: 10, min: 0, white: true, format: angka, onChanged: (v) => set(() => harga = v)),
+        ),
+        gap10,
+        Text('Subtotal ${rp(qty * harga.toDouble())}', style: tB),
+        const SizedBox(height: 16),
+        GkButton('Tambah ke pesanan', icon: Icons.add_rounded, wide: true, onTap: p == null || harga <= 0
+            ? null
+            : () async {
+                final x = p!;
+                final ok = await gk.act(ctx, (r) async {
+                  await r.tambahBarangPesanan(
+                    inv.id,
+                    InvoiceItemEntity(
+                      id: '',
+                      invoiceId: inv.id,
+                      no: 0,
+                      kodeBarang: x.kodeBarang,
+                      namaBarang: x.namaBarang,
+                      qty: qty,
+                      hargaSatuan: harga.toDouble(),
+                      subtotal: qty * harga.toDouble(),
+                      printSablon: tutup || !sablon ? 'Polos' : 'Sablon 1 sisi',
+                      warnaSablon: sablon && !tutup && warna.text.trim().isNotEmpty ? warna.text.trim() : null,
+                      itemType: tutup ? 'TUTUP' : 'BODY',
+                    ),
+                  );
+                  return true;
+                }, done: 'Barang ditambahkan ke ${inv.nomorInvoice}');
+                if (ok == true && ctx.mounted) Navigator.pop(ctx);
+              }),
+      ]);
+    }),
+  );
+}
+

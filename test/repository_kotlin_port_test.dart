@@ -1034,6 +1034,31 @@ void main() {
     expect(db.taskInvoiceRefs.any((r) => r.taskId == 'TAMBAH' && r.invoiceId == 'I1'), isTrue);
   });
 
+  test('plainItemsWaitForStockInOrderSequence', () async {
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(stockQty: 1500);
+    InvoiceItemEntity polos(String inv, int qty) => item(inv, qty).copyWith(printSablon: 'Polos');
+    await repo.createInvoiceAtomic(invoice('P1').copyWith(createdAt: 1), [polos('P1', 1000)]);
+    await repo.createInvoiceAtomic(invoice('P2').copyWith(createdAt: 2), [polos('P2', 1000)]);
+    db.store.invoices['P1'] = db.store.invoices['P1']!.copyWith(statusApproval: 'Disetujui');
+    db.store.invoices['P2'] = db.store.invoices['P2']!.copyWith(statusApproval: 'Disetujui');
+    // Stok 1.500: pesanan pertama kebagian, kedua kurang 500 dan belum siap kirim.
+    expect(repo.kurangStokPolos(db.store.invoices['P1']!), isEmpty);
+    expect(repo.kurangStokPolos(db.store.invoices['P2']!), {'CUP': 500});
+    expect(repo.siapDikirim(db.store.invoices['P2']!), isFalse);
+  });
+
+  test('itemAddedToRunningOrderUpdatesTotalsAndCreatesTask', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    final sebelum = db.store.invoices['I1']!;
+    await repo.tambahBarangPesanan('I1', item('I1', 500).copyWith(printSablon: 'Sablon 1 sisi', warnaSablon: 'Hitam'));
+    final sesudah = db.store.invoices['I1']!;
+    expect(sesudah.totalAkhir - sebelum.totalAkhir, 500000);
+    expect(sesudah.remainingAmount - sebelum.remainingAmount, 500000);
+    expect(db.store.invoiceItems.values.where((i) => i.invoiceId == 'I1').length, 2);
+    final tugas = db.taskInvoiceRefs.where((r) => r.invoiceId == 'I1').map((r) => db.store.productionTasks[r.taskId]).whereType<ProductionTaskEntity>();
+    expect(tugas.any((t) => t.qtyTarget == 500 && t.sumber == 'PESANAN'), isTrue);
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');

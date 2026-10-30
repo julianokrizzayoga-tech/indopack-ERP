@@ -2360,6 +2360,8 @@ class IndopackRepository {
   /// Dihitung, bukan dari teks status, karena pembayaran menimpa status menjadi DP/Lunas.
   bool siapDikirim(InvoiceEntity inv) {
     if (inv.statusApproval != 'Disetujui' || inv.tanggalKirim != null) return false;
+    // Make-to-stock (Odoo: delivery "Waiting" sampai stok tersedia): barang polos/tutup harus ada di gudang.
+    if (kurangStokPolos(inv).isNotEmpty) return false;
     final st = inv.statusPesanan.toLowerCase();
     if (st == 'batal' || st == 'dibatalkan' || st == 'draft') return false;
     if (inv.statusPesanan == 'Siap Kirim') return true;
@@ -2373,6 +2375,90 @@ class IndopackRepository {
     if (items.isEmpty || items.any(perluProduksi)) return false;
     final sudahBayar = db.store.payments.values.any((p) => p.invoiceId == inv.id && p.jumlah > 0);
     return sudahBayar || db.store.customers[inv.customerId]?.bolehTanpaDp == true;
+  }
+
+  /// Barang polos/tutup (tanpa sablon) yang stoknya belum cukup untuk pesanan ini → kurang berapa pcs.
+  /// Stok dibagi menurut urutan pesanan: pesanan disetujui yang lebih dulu dibuat dan belum dikirim didahulukan.
+  /// shortcut: tutup yang dibundel di baris cup (qtyTutup) belum ikut dicek; baris tutup terpisah sudah.
+  Map<String, int> kurangStokPolos(InvoiceEntity inv) {
+    final milik = db.store.invoiceItems.values.where((i) => i.invoiceId == inv.id && !perluProduksi(i)).toList();
+    if (milik.isEmpty) return const {};
+    bool lebihDulu(InvoiceEntity o) => o.createdAt < inv.createdAt || (o.createdAt == inv.createdAt && o.id.compareTo(inv.id) < 0);
+    final antre = {
+      for (final o in db.store.invoices.values)
+        if (o.id != inv.id && o.statusApproval == 'Disetujui' && o.tanggalKirim == null && o.statusPesanan.toLowerCase() != 'batal' && lebihDulu(o)) o.id,
+    };
+    final dipakai = <String, int>{};
+    for (final it in db.store.invoiceItems.values.where((i) => antre.contains(i.invoiceId) && !perluProduksi(i))) {
+      dipakai[it.kodeBarang] = (dipakai[it.kodeBarang] ?? 0) + it.qty;
+    }
+    final kurang = <String, int>{};
+    for (final it in milik) {
+      final ada = (db.store.products[it.kodeBarang]?.stockQty ?? 0) - (dipakai[it.kodeBarang] ?? 0);
+      if (ada < it.qty) kurang[it.kodeBarang] = (kurang[it.kodeBarang] ?? 0) + it.qty - math.max(0, ada);
+      dipakai[it.kodeBarang] = (dipakai[it.kodeBarang] ?? 0) + it.qty;
+    }
+    return kurang;
+  }
+
+  /// Tambah barang ke pesanan yang sedang berjalan (Odoo: baris baru di sales order yang sudah dikonfirmasi).
+  /// Tetap satu invoice: total, sisa tagihan, dan ACC margin dihitung ulang. Barang sablon → tugas produksi
+  /// tertaut ke pesanan; polos/tutup → diambil dari stok (make-to-stock). Jurnal ikut saat pesanan dikirim.
+  Future<void> tambahBarangPesanan(String invoiceId, InvoiceItemEntity item) async {
+    final inv = db.store.invoices[invoiceId];
+    if (inv == null) throw ArgumentError('Pesanan tidak ditemukan.');
+    if (inv.tanggalKirim != null) throw StateError('Pesanan ${inv.nomorInvoice} sudah dikirim. Buat invoice baru untuk tambahan.');
+    if (inv.statusPesanan.toLowerCase() == 'batal') throw StateError('Pesanan sudah dibatalkan.');
+    _validateMoq([item]);
+    final lama = db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId).toList();
+    final no = lama.fold<int>(0, (m, i) => math.max(m, i.no)) + 1;
+    final h = await rincianHpp(inv.customerId, item.kodeBarang);
+    final baris = item.copyWith(
+      id: '$invoiceId-TAMBAH-$no',
+      invoiceId: invoiceId,
+      no: no,
+      subtotal: item.qty * item.hargaSatuan,
+      modalCup: h.modalCup,
+      modalTutup: h.modalTutup,
+      modalSablon: perluProduksi(item) ? h.modalSablon : 0.0,
+      feeMarketing: h.feeMarketing,
+      ongkirKirim: h.ongkirKirim,
+      diskonItem: h.diskon,
+      totalModalPerPcs: perluProduksi(item) ? h.total : h.total - h.modalSablon,
+    );
+    // Total ikut aturan invoice: diskon persen dan PPN (bila tidak termasuk harga).
+    final kenaPpn = inv.ppnPersen > 0 && !inv.ppnTermasuk ? 1 + inv.ppnPersen / 100 : 1.0;
+    final tambah = (baris.subtotal * (1 - inv.diskonPersen / 100) * kenaPpn).roundToDouble();
+    final acc = _perluAccOwner(inv, [...lama, baris]);
+    db.store.invoiceItems[baris.id] = baris;
+    db.store.invoices[invoiceId] = inv.copyWith(
+      subtotal: inv.subtotal + baris.subtotal,
+      totalAkhir: inv.totalAkhir + tambah,
+      remainingAmount: inv.remainingAmount + tambah,
+      statusPesanan: inv.statusPesanan == 'Lunas' ? 'Diproses' : inv.statusPesanan,
+      statusApproval: acc ? 'Menunggu Persetujuan' : inv.statusApproval,
+    );
+    logActivity(tipe: 'INVOICE', judul: 'Barang ditambahkan', deskripsi: '${inv.nomorInvoice}: ${baris.namaBarang} × ${baris.qty}', refId: invoiceId);
+    if (perluProduksi(baris)) {
+      final t = DateTime.now();
+      String two(int v) => v.toString().padLeft(2, '0');
+      await simpanTugasManual(
+        ProductionTaskEntity(
+          id: 'TASK-${t.millisecondsSinceEpoch}-${_nextSeq()}-$no',
+          nomorTask: 'PRD-${two(t.year % 100)}${two(t.month)}${two(t.day)}-${two(t.hour)}${two(t.minute)}-$no',
+          kodeBarang: baris.kodeBarang,
+          namaBarang: baris.namaBarang,
+          qtyTarget: baris.qty,
+          deadlineTanggal: inv.deadlineTanggal ?? Formatters.getCurrentDateStr(),
+          deadlineJam: inv.jamDibutuhkan ?? '17:00',
+          catatan: 'Tambahan pesanan ${inv.nomorInvoice} • ${baris.qty} ${baris.unit}${(baris.warnaSablon ?? '').isEmpty ? '' : ' • Sablon: ${baris.warnaSablon}'}',
+          logoBaru: await logoBaruBawaan(inv.customerId),
+          createdAt: t.millisecondsSinceEpoch,
+          sumber: 'PESANAN',
+        ),
+        invoiceId: invoiceId,
+      );
+    }
   }
 
   /// Serahkan pesanan ke kurir (Odoo: validasi delivery order). Surat jalan terbit di sini,
@@ -4654,6 +4740,14 @@ class IndopackRepository {
             p.followUp != null &&
             p.followUp!.compareTo(tgl) <= 0)
         .length;
+    tambah(
+      db.store.invoices.values
+          .where((i) => i.statusApproval == 'Disetujui' && i.tanggalKirim == null && i.statusPesanan.toLowerCase() != 'batal' && kurangStokPolos(i).isNotEmpty)
+          .length,
+      'Pesanan menunggu stok polos',
+      'Cup/tutup polos kurang untuk dikirim, restock dulu',
+      'stock/restock',
+    );
     tambah(
       followUp,
       'Follow-up prospek',
