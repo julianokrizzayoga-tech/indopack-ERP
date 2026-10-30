@@ -1071,23 +1071,61 @@ class LaporanExcel {
     return Uint8List.fromList(wb.saveAsStream());
   }
 
-  /// ExcelService.exportCashflowBukuKas Kotlin: 1 sheet per bulan + rekap HPP, laba, dividen, rekonsiliasi kas.
-  static Uint8List cashflowBukuKas(List<CashflowTransactionEntity> transaksi, double saldoAwal) {
+  /// Usulan pembagian surplus kas operasi (bisa diganti pemanggil). Porsi dari app Kotlin.
+  static const alokasiSurplusBawaan = [
+    ('Gaji & prive Direktur (Om Chudit)', 0.3),
+    ('Prive Direktur (Andre)', 0.3),
+    ('Dana cadangan / tabungan usaha', 0.3),
+    ('Dana taktis operasional', 0.1),
+  ];
+
+  /// Buku Kas & Bank: satu sheet per bulan (kertas kerja akuntan: no. bukti, rekening, akun lawan, saldo berjalan,
+  /// rekonsiliasi, arus kas per pos, mutasi per rekening) + sheet Rekap Tahunan yang merujuk tiap bulan.
+  /// Arus kas bukan laba: laba-rugi akrual ada di Laporan Keuangan.
+  static Uint8List cashflowBukuKas(
+    List<CashflowTransactionEntity> transaksi,
+    double saldoAwal, {
+    String namaUsaha = 'Indopack Lestari',
+    Map<String, HutangPiutangEntity> hutangPiutang = const {},
+    Map<String, String>? kelompokBeban,
+    List<(String, double)> alokasi = alokasiSurplusBawaan,
+    DateTime? dicetak,
+  }) {
     final wb = xls.Workbook();
-    const akuntansi = '_-"Rp"* #,##0_-;\\-"Rp"* #,##0_-;_-"Rp"* "-"_-;_-@_-';
-    const kiri = _G(size: 11, kotak: true, tengahV: true, rata: xls.HAlignType.left);
-    const tengah = _G(size: 11, kotak: true, tengahV: true, rata: xls.HAlignType.center);
-    const uang = _G(size: 11, kotak: true, tengahV: true, rata: xls.HAlignType.right, fmt: akuntansi);
-    const totLabel = _G(bold: true, size: 11, latar: _kuning, kotak: true, tengahV: true, rata: xls.HAlignType.right);
-    const totUang = _G(bold: true, size: 11, latar: _kuning, kotak: true, tengahV: true, rata: xls.HAlignType.right, fmt: akuntansi);
-    const ringHead = _G(bold: true, size: 11, latar: _kuning, kotak: true, tengahV: true, rata: xls.HAlignType.left);
-    const ringHeadTengah = _G(bold: true, size: 11, latar: _kuning, kotak: true, tengahV: true, rata: xls.HAlignType.center);
-    const kolom = ['Tanggal', 'Kategori', 'ITEM', 'Debit (Masuk)', 'Kredit (Keluar)', 'Total Saldo'];
+    const angka = '#,##0;(#,##0);"-"';
+    const tgl = 'dd/mm/yyyy';
+    const abu = '595959';
+    const judul = _G(bold: true, size: 14);
+    const subjudul = _G(bold: true, size: 11);
+    const info = _G(italic: true, size: 9, warna: abu);
+    const head = _G(bold: true, latar: 'F2F2F2', atas: xls.LineStyle.thin, bawah: xls.LineStyle.thin, tengahV: true, wrap: true, rata: xls.HAlignType.center);
+    const teks = _G(tengahV: true);
+    const teksWrap = _G(tengahV: true, wrap: true);
+    const tengah = _G(tengahV: true, rata: xls.HAlignType.center);
+    const tanggal = _G(tengahV: true, rata: xls.HAlignType.center, fmt: tgl);
+    const nilai = _G(tengahV: true, rata: xls.HAlignType.right, fmt: angka);
+    const miring = _G(italic: true, tengahV: true);
+    const miringTgl = _G(italic: true, tengahV: true, rata: xls.HAlignType.center, fmt: tgl);
+    const miringNilai = _G(italic: true, tengahV: true, rata: xls.HAlignType.right, fmt: angka);
+    const totTeks = _G(bold: true, atas: xls.LineStyle.thin, bawah: xls.LineStyle.double);
+    const totNilai = _G(bold: true, atas: xls.LineStyle.thin, bawah: xls.LineStyle.double, rata: xls.HAlignType.right, fmt: angka);
+    const subTeks = _G(bold: true, atas: xls.LineStyle.thin);
+    const subNilai = _G(bold: true, atas: xls.LineStyle.thin, rata: xls.HAlignType.right, fmt: angka);
+    const seksi = _G(bold: true, size: 11, bawah: xls.LineStyle.thin);
+    const kelompok = _G(bold: true, italic: true);
+    const pos = _G(indent: 1);
+    const persen = _G(rata: xls.HAlignType.center, fmt: '0%');
+    const status = _G(bold: true, rata: xls.HAlignType.center);
+    const kolom = ['No', 'Tanggal', 'No. Bukti', 'Kategori', 'Keterangan', 'Rekening', 'Akun Lawan', 'Penerimaan\n(Debit)', 'Pengeluaran\n(Kredit)', 'Saldo'];
+    const lebar = [5.0, 11.0, 16.0, 22.0, 46.0, 14.0, 28.0, 15.0, 15.0, 16.0];
+    final cetak = dicetak ?? DateTime.now();
+    String tglId(DateTime d) => '${d.day} ${_bulanId[d.month - 1]} ${d.year}';
+    String q(String sheet) => "'${sheet.replaceAll("'", "''")}'";
 
     void tulis(xls.Worksheet ws, int r, int c, Object? v, _G g, {String? rumus}) {
       final range = ws.getRangeByIndex(r, c);
       if (rumus != null) {
-        range.setFormula(rumus, (v as num).toDouble());
+        range.setFormula(rumus, v is String ? v : (v as num).toDouble());
       } else if (v is num) {
         range.setNumber(v.toDouble());
       } else if (v != null) {
@@ -1096,11 +1134,53 @@ class LaporanExcel {
       g.pasang(range.cellStyle);
     }
 
-    void header(xls.Worksheet ws) {
-      for (var i = 0; i < kolom.length; i++) {
-        tulis(ws, 2, i + 1, kolom[i], _header);
+    void kop(xls.Worksheet ws, String nama, String periode, int kolomAkhir) {
+      tulis(ws, 1, 1, namaUsaha, judul);
+      tulis(ws, 2, 1, nama, subjudul);
+      tulis(ws, 3, 1, periode, teks);
+      tulis(ws, 4, 1, 'Dalam Rupiah · dicetak ${tglId(cetak)} dari aplikasi $namaUsaha', info);
+      for (final r in [1, 2, 3, 4]) {
+        ws.merge(r, 1, r, kolomAkhir);
       }
+      ws
+        ..landscape = true
+        ..fitToWidth = true
+        ..footer = '&L$nama · $periode&RHalaman &P dari &N';
     }
+
+    // Akun lawan dari aturan jurnal kas yang sama dengan pembukuan, supaya rekap per pos cocok dengan jurnal.
+    String akunLawan(CashflowTransactionEntity tx) {
+      final j = jurnalKas(tx, tx.hutangPiutangId == null ? null : hutangPiutang[tx.hutangPiutangId], null, kelompokBeban);
+      if (j == null) return tx.kategori == kategoriTransferInternal ? '- Transfer antar rekening' : '- Tanpa jurnal';
+      final lawan = j.baris.where((b) => b.akun != Akun.KAS).toList();
+      if (lawan.isEmpty) return '-';
+      final utama = lawan.reduce((x, y) => y.debit + y.kredit > x.debit + x.kredit ? y : x);
+      return '${utama.akun} ${Akun.NAMA[utama.akun] ?? ''}';
+    }
+
+    String rekening(CashflowTransactionEntity t) {
+      final s = t.sumberDana?.trim();
+      if (s != null && s.isNotEmpty) return s;
+      return t.metodePembayaran.toLowerCase().contains('tunai') ? 'Kas Tunai' : 'Bank';
+    }
+
+    // Pos arus kas (metode langsung) → awalan kode akun lawan.
+    const posOperasi = [
+      ('Penerimaan dari pelanggan', ['1200', '2200', '4100']),
+      ('Pendapatan lain-lain', ['4200']),
+      ('Pembayaran bahan baku & supplier', ['1300', '2100', '2150']),
+      ('Jasa sablon', ['5200']),
+      ('Ongkir pengiriman', ['6100']),
+      ('Fee marketing', ['6200']),
+      ('Beban operasional, umum & lain-lain', ['5100', '5300', '6300', '6400', '6500', '6600', '6700', '6900']),
+      ('Kasbon karyawan & piutang lain', ['1210']),
+      ('PPN', ['1500', '2300']),
+    ];
+    const posInvestasi = [('Pembelian aset tetap', ['1400'])];
+    const posPendanaan = [
+      ('Setoran modal & saldo awal rekening', ['3100', '3300']),
+      ('Pengembalian modal / bagi hasil pemilik', ['3200']),
+    ];
 
     final urut = [...transaksi]..sort((a, b) {
         final c = _tglIso(a.tanggal).compareTo(_tglIso(b.tanggal));
@@ -1111,129 +1191,261 @@ class LaporanExcel {
       final iso = _tglIso(tx.tanggal);
       perBulan.putIfAbsent(iso.length >= 7 ? iso.substring(0, 7) : 'Umum', () => []).add(tx);
     }
-    if (perBulan.isEmpty) {
-      final ws = _sheetBaru(wb, 'Buku Kas');
-      header(ws);
-      for (final (i, w) in [16, 38, 75, 22, 22, 24].indexed) {
-        ws.setColumnWidth(i + 1, w.toDouble());
-      }
-    }
+
+    final rekap = _sheetBaru(wb, 'Rekap Tahunan');
+    // Per bulan: nama sheet + sel (dan nilai) saldo awal, penerimaan, pengeluaran, saldo akhir, arus operasi/investasi/pendanaan.
+    final ringkas = <({String sheet, String label, Map<String, (String, double)> sel})>[];
 
     var saldo = saldoAwal;
+    String? selSaldoSebelum;
     for (final e in perBulan.entries) {
       final bagian = e.key.split('-');
-      final bln = bagian.length == 2 ? int.tryParse(bagian[1]) : null;
-      final label = bln != null && bln >= 1 && bln <= 12 ? '${_bulanId[bln - 1]} ${bagian[0]}' : e.key;
-      final ws = _sheetBaru(wb, (label.length > 31 ? label.substring(0, 31) : label).replaceAll('/', '-'));
-      header(ws);
-      var r = 3;
-      tulis(ws, r, 1, bagian.length == 2 ? '${bagian[0]}-${bagian[1]}-01' : 'Awal', tengah);
-      tulis(ws, r, 2, 'Saldo Awal', kiri);
-      tulis(ws, r, 3, 'Sisa Kas Awal Periode', kiri);
-      tulis(ws, r, 4, saldo, uang);
-      tulis(ws, r, 5, null, uang);
-      tulis(ws, r, 6, saldo, uang);
-      var debit = saldo, kredit = 0.0;
-      // Nilai cache rumus SUMIF Kotlin (Excel tetap menghitung ulang saat dibuka)
-      double sumif(String pola, bool masuk) => e.value
-          .where((t) => t.kategori.toLowerCase().contains(pola) && (t.tipe.toUpperCase() == 'MASUK') == masuk)
-          .fold(0.0, (a, t) => a + t.nominal);
-      for (final tx in e.value) {
+      final th = bagian.length == 2 ? int.tryParse(bagian[0]) : null, bln = bagian.length == 2 ? int.tryParse(bagian[1]) : null;
+      final adaBulan = th != null && bln != null && bln >= 1 && bln <= 12;
+      final label = adaBulan ? '${_bulanId[bln - 1]} $th' : e.key;
+      final nama = (label.length > 31 ? label.substring(0, 31) : label).replaceAll('/', '-');
+      final ws = _sheetBaru(wb, nama);
+      final awalBulan = adaBulan ? DateTime(th, bln, 1) : null;
+      final akhirBulan = adaBulan ? DateTime(th, bln + 1, 0) : null;
+      kop(ws, 'BUKU KAS & BANK', adaBulan ? 'Periode ${tglId(awalBulan!)} s.d. ${tglId(akhirBulan!)}' : 'Periode $label', kolom.length);
+      for (var c = 0; c < kolom.length; c++) {
+        tulis(ws, 6, c + 1, kolom[c], head);
+        ws.setColumnWidth(c + 1, lebar[c]);
+      }
+      ws
+        ..freeze(7, 3)
+        ..autoFilter(6, 1, kolom.length)
+        ..ulangBaris = 6;
+
+      // Saldo awal: dari saldo akhir sheet bulan sebelumnya (berantai), bulan pertama dari saldo sebelum periode.
+      const r0 = 7;
+      tulis(ws, r0, 1, null, miring);
+      if (awalBulan != null) tulis(ws, r0, 2, _serial(awalBulan), miringTgl);
+      tulis(ws, r0, 3, '-', miring);
+      tulis(ws, r0, 4, 'Saldo Awal', miring);
+      tulis(ws, r0, 5, selSaldoSebelum == null ? 'Saldo awal periode' : 'Saldo akhir bulan sebelumnya', miring);
+      for (final c in [6, 7, 8, 9]) {
+        tulis(ws, r0, c, null, miring);
+      }
+      tulis(ws, r0, 10, saldo, miringNilai, rumus: selSaldoSebelum);
+      final saldoAwalBulan = saldo;
+
+      var r = r0;
+      var masuk = 0.0, keluar = 0.0;
+      final akun = <String>[];
+      final perRek = <String, (double, double)>{}, perKat = <String, (double, double)>{};
+      for (final (i, tx) in e.value.indexed) {
         r++;
-        final sd = tx.sumberDana ?? '';
-        final masuk = tx.tipe.toUpperCase() == 'MASUK';
-        saldo += masuk ? tx.nominal : -tx.nominal;
-        if (masuk) {
-          debit += tx.nominal;
+        final m = tx.tipe.toUpperCase() == 'MASUK';
+        saldo += m ? tx.nominal : -tx.nominal;
+        if (m) {
+          masuk += tx.nominal;
         } else {
-          kredit += tx.nominal;
+          keluar += tx.nominal;
         }
+        final a = akunLawan(tx), rek = rekening(tx);
+        akun.add(a);
+        final pr = perRek[rek] ?? (0.0, 0.0);
+        perRek[rek] = m ? (pr.$1 + tx.nominal, pr.$2) : (pr.$1, pr.$2 + tx.nominal);
+        final pk = perKat[tx.kategori] ?? (0.0, 0.0);
+        perKat[tx.kategori] = m ? (pk.$1 + tx.nominal, pk.$2) : (pk.$1, pk.$2 + tx.nominal);
         final iso = _tglIso(tx.tanggal);
-        tulis(ws, r, 1, iso.length > 10 ? iso.substring(0, 10) : iso, tengah);
-        tulis(ws, r, 2, tx.kategori, kiri);
-        tulis(ws, r, 3, sd.trim().isNotEmpty && !tx.keterangan.toLowerCase().contains(sd.toLowerCase()) ? '${tx.keterangan} ($sd)' : tx.keterangan, kiri);
-        tulis(ws, r, 4, masuk ? tx.nominal : null, uang);
-        tulis(ws, r, 5, masuk ? null : tx.nominal, uang);
-        tulis(ws, r, 6, saldo, uang, rumus: 'F${r - 1}+D$r-E$r');
+        final d = DateTime.tryParse(iso.length >= 10 ? iso.substring(0, 10) : '');
+        final ref = (tx.referensiTransaksi ?? '').trim();
+        tulis(ws, r, 1, i + 1, tengah);
+        if (d != null) {
+          tulis(ws, r, 2, _serial(d), tanggal);
+        } else {
+          tulis(ws, r, 2, tx.tanggal, tengah);
+        }
+        tulis(ws, r, 3, ref.isNotEmpty ? ref : 'KAS-${tx.id}', teks);
+        tulis(ws, r, 4, tx.kategori, teks);
+        tulis(ws, r, 5, tx.keterangan.trim().isEmpty ? tx.kategori : tx.keterangan.trim(), teksWrap);
+        tulis(ws, r, 6, rek, teks);
+        tulis(ws, r, 7, a, teks);
+        tulis(ws, r, 8, m ? tx.nominal : null, nilai);
+        tulis(ws, r, 9, m ? null : tx.nominal, nilai);
+        tulis(ws, r, 10, saldo, nilai, rumus: 'J${r - 1}+H$r-I$r');
       }
       final akhir = r;
-      r++;
-      tulis(ws, r, 1, null, totLabel);
-      tulis(ws, r, 2, null, totLabel);
-      tulis(ws, r, 3, 'TOTAL MUTASI KAS', totLabel);
-      tulis(ws, r, 4, debit, totUang, rumus: 'SUM(D3:D$akhir)');
-      tulis(ws, r, 5, kredit, totUang, rumus: 'SUM(E3:E$akhir)');
-      tulis(ws, r, 6, saldo, totUang, rumus: 'F$akhir');
+      final rTot = ++r;
+      final h = 'H${r0 + 1}:H$akhir', k = 'I${r0 + 1}:I$akhir', g = 'G${r0 + 1}:G$akhir', f = 'F${r0 + 1}:F$akhir';
+      for (var c = 1; c <= kolom.length; c++) {
+        tulis(ws, rTot, c, null, totTeks);
+      }
+      tulis(ws, rTot, 5, 'Jumlah mutasi & saldo akhir', totTeks);
+      tulis(ws, rTot, 8, masuk, totNilai, rumus: 'SUM($h)');
+      tulis(ws, rTot, 9, keluar, totNilai, rumus: 'SUM($k)');
+      tulis(ws, rTot, 10, saldo, totNilai, rumus: 'J$r0+H$rTot-I$rTot');
 
-      // Kotak ringkasan: label di kolom B:C (digabung), nominal di kolom D.
-      void judul(int baris, String teks) {
-        tulis(ws, baris, 2, teks, ringHead);
-        tulis(ws, baris, 3, null, ringHead);
-        tulis(ws, baris, 4, 'NOMINAL', ringHeadTengah);
-        ws.merge(baris, 2, baris, 3);
+      // Kotak ringkasan: label di D:G (digabung), nilai di H.
+      void baris(int rr, String lbl, _G gl, [double? v, String? rumus, _G gv = nilai]) {
+        tulis(ws, rr, 4, lbl, gl);
+        for (final c in [5, 6, 7]) {
+          tulis(ws, rr, c, null, gl);
+        }
+        ws.merge(rr, 4, rr, 7);
+        if (v != null) tulis(ws, rr, 8, v, gv, rumus: rumus);
       }
 
-      void isi(int baris, String teks, double nilai, String? rumus, {_G? gayaLabel, _G? gayaNilai}) {
-        tulis(ws, baris, 2, teks, gayaLabel ?? kiri);
-        tulis(ws, baris, 3, null, gayaLabel ?? kiri);
-        ws.merge(baris, 2, baris, 3);
-        tulis(ws, baris, 4, nilai, gayaNilai ?? uang, rumus: rumus);
-      }
-
-      String sumifB(String pola, String kol) => 'SUMIF(B3:B$akhir, "*$pola*", ${kol}3:$kol$akhir)';
+      // 1. Rekonsiliasi
       r += 3;
-      judul(r++, 'REKAP PENDAPATAN & BIAYA POKOK ($label)');
-      final pemasukan = sumif('pemasukan', true);
-      final rIn = r;
-      isi(r++, 'Total Pemasukan Usaha (Omzet / DP / Pelunasan)', pemasukan, sumifB('Pemasukan', 'D'));
-      final bahan = sumif('bahan', false), jasa = sumif('jasa', false) + sumif('ekspedisi', false);
-      final rBahan = r;
-      isi(r++, 'Belanja Bahan Baku (Cup, Tutup, Cat, Thinner)', bahan, sumifB('Bahan', 'E'));
-      final rJasa = r;
-      isi(r++, 'Jasa Sablon & Ekspedisi / Ongkir', jasa, '${sumifB('Jasa', 'E')} + ${sumifB('Ekspedisi', 'E')}');
-      final rHpp = r;
-      isi(r++, 'TOTAL BIAYA POKOK PRODUKSI (HPP)', bahan + jasa, 'D$rBahan+D$rJasa', gayaLabel: totLabel, gayaNilai: totUang);
+      baris(r++, 'REKONSILIASI SALDO KAS', seksi);
+      tulis(ws, r - 1, 8, 'Rp', seksi.dengan(rata: xls.HAlignType.right));
+      final rA = r;
+      baris(r++, 'Saldo awal bulan', pos, saldoAwalBulan, 'J$r0');
+      baris(r++, 'Ditambah: penerimaan kas', pos, masuk, 'H$rTot');
+      baris(r++, 'Dikurangi: pengeluaran kas', pos, -keluar, '-I$rTot');
+      final rHit = r;
+      baris(r++, 'Saldo akhir menurut perhitungan', subTeks, saldo, 'SUM(H$rA:H${r - 2})', subNilai);
+      final rBuku = r;
+      baris(r++, 'Saldo akhir menurut buku kas (baris terakhir)', pos, saldo, 'J$akhir');
+      baris(r, 'Selisih', totTeks, 0, 'H$rHit-H$rBuku', totNilai);
+      tulis(ws, r, 9, 'Sesuai', status, rumus: 'IF(ABS(H$r)<1,"Sesuai","Periksa")');
+      r++;
 
-      r += 2;
-      judul(r++, 'PERHITUNGAN LABA KOTOR & BERSIH');
-      final kotor = pemasukan - bahan - jasa;
-      final rGross = r;
-      isi(r++, 'Laba Kotor Operasional (Gross Profit)', kotor, 'D$rIn-D$rHpp');
-      final opex = sumif('operasional', false), mkt = sumif('marketing', false);
-      final rOpex = r;
-      isi(r++, 'Biaya Operasional Gudang & Listrik', opex, sumifB('Operasional', 'E'));
-      final rMkt = r;
-      isi(r++, 'Biaya Marketing & Komisi Sales', mkt, sumifB('Marketing', 'E'));
-      final bersih = kotor - opex - mkt;
-      final rNet = r;
-      isi(r++, 'LABA BERSIH BULANAN (NET PROFIT)', bersih, 'D$rGross-(D$rOpex+D$rMkt)', gayaLabel: totLabel, gayaNilai: totUang);
+      // 2. Arus kas per pos (metode langsung)
+      double netPos(List<String> awalan) {
+        var n = 0.0;
+        for (final (x, tx) in e.value.indexed) {
+          if (awalan.any((p) => akun[x].startsWith(p))) n += tx.tipe.toUpperCase() == 'MASUK' ? tx.nominal : -tx.nominal;
+        }
+        return n;
+      }
 
-      r += 2;
-      tulis(ws, r, 2, 'RENCANA PEMBAGIAN DIVIDEN & TABUNGAN KAS', ringHead);
-      tulis(ws, r, 3, 'PORSI', ringHeadTengah);
-      tulis(ws, r++, 4, 'ESTIMASI NOMINAL', ringHeadTengah);
-      for (final (nama, porsi) in [
-        ('Gaji & Prive Direktur (Om Chudit)', 0.3),
-        ('Prive Direktur (Andre)', 0.3),
-        ('Dana Cadangan Tabungan Usaha (Saving)', 0.3),
-        ('Dana Taktis Cadangan Operasional', 0.1),
-      ]) {
-        tulis(ws, r, 2, nama, kiri);
-        tulis(ws, r, 3, '${(porsi * 100).round()}%', tengah);
-        tulis(ws, r++, 4, porsi * bersih, uang, rumus: '$porsi*D$rNet');
+      String rumusPos(List<String> awalan) {
+        final kriteria = '{${awalan.map((p) => '"$p*"').join(',')}}';
+        return 'SUM(SUMIFS($h,$g,$kriteria))-SUM(SUMIFS($k,$g,$kriteria))';
       }
 
       r += 2;
-      judul(r++, 'REKONSILIASI STATUS SALDO KAS AKHIR ($label)');
-      // Sama dengan Kotlin: baris ini memakai saldo awal periode ekspor, bukan saldo awal bulan.
-      isi(r++, 'Saldo Kas Awal Periode', saldoAwal, null);
-      isi(r++, 'Total Kas Masuk (Debit)', debit, 'SUM(D3:D$akhir)');
-      isi(r++, 'Total Kas Keluar (Kredit)', kredit, 'SUM(E3:E$akhir)');
-      isi(r, 'SALDO AKHIR KAS RIIL BERJALAN', saldo, 'F$akhir', gayaLabel: ringHead, gayaNilai: totUang);
-
-      for (final (i, w) in [4800, 9500, 19000, 5600, 5600, 6200].indexed) {
-        ws.setColumnWidth(i + 1, w / 256);
+      baris(r++, 'ARUS KAS MENURUT POS (metode langsung)', seksi);
+      tulis(ws, r - 1, 8, 'Rp', seksi.dengan(rata: xls.HAlignType.right));
+      final selPos = <String, (String, double)>{};
+      int bagianPos(String namaBagian, String kunci, List<(String, List<String>)> daftar, String labelSub) {
+        baris(r++, namaBagian, kelompok);
+        final mulai = r;
+        var tot = 0.0;
+        for (final (lbl, awalan) in daftar) {
+          final v = netPos(awalan);
+          tot += v;
+          baris(r++, lbl, pos, v, rumusPos(awalan));
+        }
+        baris(r, labelSub, subTeks, tot, 'SUM(H$mulai:H${r - 1})', subNilai);
+        selPos[kunci] = ('H$r', tot);
+        return r++;
       }
+
+      final rOp = bagianPos('Aktivitas operasi', 'operasi', posOperasi, 'Arus kas bersih dari aktivitas operasi');
+      final rInv = bagianPos('Aktivitas investasi', 'investasi', posInvestasi, 'Arus kas bersih dari aktivitas investasi');
+      final rDana = bagianPos('Aktivitas pendanaan', 'pendanaan', posPendanaan, 'Arus kas bersih dari aktivitas pendanaan');
+      final lain = (masuk - keluar) - selPos.values.fold(0.0, (a, s) => a + s.$2);
+      final rLain = r;
+      baris(r++, 'Transfer antar rekening & transaksi tanpa jurnal', pos, lain, 'H$rTot-I$rTot-H$rOp-H$rInv-H$rDana');
+      baris(r++, 'Kenaikan (penurunan) kas bersih', totTeks, masuk - keluar, 'H$rOp+H$rInv+H$rDana+H$rLain', totNilai);
+      tulis(ws, r++, 4, 'Arus kas bukan laba. Laba-rugi (basis akrual: penjualan saat dikirim, HPP saat barang keluar) ada di Laporan Keuangan.', info);
+
+      // 3. Usulan alokasi surplus kas operasi
+      final surplus = math.max(0.0, selPos['operasi']!.$2);
+      r += 1;
+      baris(r++, 'USULAN ALOKASI SURPLUS KAS OPERASI', seksi);
+      tulis(ws, r - 1, 8, 'Rp', seksi.dengan(rata: xls.HAlignType.right));
+      tulis(ws, r - 1, 9, 'Porsi', seksi.dengan(rata: xls.HAlignType.center));
+      final rSur = r;
+      baris(r++, 'Surplus kas operasi (0 bila minus)', pos, surplus, 'MAX(0,H$rOp)');
+      final mulaiAl = r;
+      for (final (lbl, porsi) in alokasi) {
+        baris(r, lbl, pos, (surplus * porsi).roundToDouble(), 'ROUND(I$r*H\$$rSur,0)');
+        tulis(ws, r++, 9, porsi, persen);
+      }
+      baris(r, 'Jumlah dialokasikan', subTeks, alokasi.fold<double>(0.0, (a, x) => a + (surplus * x.$2).roundToDouble()), 'SUM(H$mulaiAl:H${r - 1})', subNilai);
+      tulis(ws, r, 9, alokasi.fold<double>(0.0, (a, x) => a + x.$2), persen, rumus: 'SUM(I$mulaiAl:I${r - 1})');
+      r++;
+      tulis(ws, r++, 4, 'Usulan, bukan keputusan. Ubah kolom Porsi bila pembagian berbeda.', info);
+
+      // 4–5. Rincian per kategori (seperti buku kas manual) dan mutasi per rekening, rumus SUMIFS ke tabel di atas.
+      void tabelPer(String judulTabel, Map<String, (double, double)> data, String kolomKunci) {
+        r += 1;
+        tulis(ws, r, 4, judulTabel, seksi);
+        tulis(ws, r, 5, null, seksi);
+        tulis(ws, r, 6, 'Penerimaan', seksi.dengan(rata: xls.HAlignType.right));
+        tulis(ws, r, 7, 'Pengeluaran', seksi.dengan(rata: xls.HAlignType.right));
+        tulis(ws, r++, 8, 'Bersih', seksi.dengan(rata: xls.HAlignType.right));
+        final mulai = r;
+        for (final kunci in data.keys.toList()..sort()) {
+          final (mk, kl) = data[kunci]!;
+          tulis(ws, r, 4, kunci, pos);
+          tulis(ws, r, 5, null, pos);
+          ws.merge(r, 4, r, 5);
+          tulis(ws, r, 6, mk, nilai, rumus: 'SUMIFS($h,$kolomKunci,D$r)');
+          tulis(ws, r, 7, kl, nilai, rumus: 'SUMIFS($k,$kolomKunci,D$r)');
+          tulis(ws, r, 8, mk - kl, nilai, rumus: 'F$r-G$r');
+          r++;
+        }
+        tulis(ws, r, 4, 'Jumlah', totTeks);
+        tulis(ws, r, 5, null, totTeks);
+        tulis(ws, r, 6, masuk, totNilai, rumus: 'SUM(F$mulai:F${r - 1})');
+        tulis(ws, r, 7, keluar, totNilai, rumus: 'SUM(G$mulai:G${r - 1})');
+        tulis(ws, r, 8, masuk - keluar, totNilai, rumus: 'F$r-G$r');
+        r += 2;
+      }
+
+      tabelPer('RINCIAN PER KATEGORI', perKat, 'D${r0 + 1}:D$akhir');
+      tabelPer('MUTASI PER REKENING', perRek, f);
+
+      selSaldoSebelum = '${q(nama)}!J$rTot';
+      ringkas.add((sheet: nama, label: label, sel: {
+        'awal': ('J$r0', saldoAwalBulan),
+        'masuk': ('H$rTot', masuk),
+        'keluar': ('I$rTot', keluar),
+        'akhir': ('J$rTot', saldo),
+        ...selPos,
+      }));
+    }
+
+    // Rekap Tahunan: semua angka merujuk sheet bulanan, jadi koreksi di sheet bulan ikut terbawa.
+    const kolRekap = ['Bulan', 'Saldo Awal', 'Penerimaan', 'Pengeluaran', 'Saldo Akhir', 'Arus Kas\nOperasi', 'Arus Kas\nInvestasi', 'Arus Kas\nPendanaan'];
+    const kunciRekap = ['awal', 'masuk', 'keluar', 'akhir', 'operasi', 'investasi', 'pendanaan'];
+    final periodeRekap = ringkas.isEmpty ? 'Tidak ada transaksi' : 'Periode ${ringkas.first.label} s.d. ${ringkas.last.label}';
+    kop(rekap, 'REKAP KAS & BANK BULANAN', periodeRekap, kolRekap.length);
+    for (var c = 0; c < kolRekap.length; c++) {
+      tulis(rekap, 6, c + 1, kolRekap[c], head);
+      rekap.setColumnWidth(c + 1, c == 0 ? 18 : 16);
+    }
+    rekap
+      ..freeze(7, 2)
+      ..ulangBaris = 6;
+    var rr = 7;
+    for (final b in ringkas) {
+      tulis(rekap, rr, 1, b.label, teks);
+      for (final (c, kunci) in kunciRekap.indexed) {
+        final (sel, v) = b.sel[kunci]!;
+        tulis(rekap, rr, c + 2, v, nilai, rumus: '${q(b.sheet)}!$sel');
+      }
+      rr++;
+    }
+    if (ringkas.isNotEmpty) {
+      const a = 7;
+      final z = rr - 1;
+      double jumlah(String kunci) => ringkas.fold(0.0, (s, b) => s + b.sel[kunci]!.$2);
+      for (var c = 1; c <= kolRekap.length; c++) {
+        tulis(rekap, rr, c, null, totTeks);
+      }
+      tulis(rekap, rr, 1, 'Jumlah', totTeks);
+      tulis(rekap, rr, 2, ringkas.first.sel['awal']!.$2, totNilai, rumus: 'B$a');
+      tulis(rekap, rr, 3, jumlah('masuk'), totNilai, rumus: 'SUM(C$a:C$z)');
+      tulis(rekap, rr, 4, jumlah('keluar'), totNilai, rumus: 'SUM(D$a:D$z)');
+      tulis(rekap, rr, 5, ringkas.last.sel['akhir']!.$2, totNilai, rumus: 'E$z');
+      for (final (c, kunci) in ['operasi', 'investasi', 'pendanaan'].indexed) {
+        final kol = _huruf(c + 6);
+        tulis(rekap, rr, c + 6, jumlah(kunci), totNilai, rumus: 'SUM($kol$a:$kol$z)');
+      }
+      final rJ = rr;
+      rr += 2;
+      tulis(rekap, rr, 1, 'Cek: saldo awal + penerimaan - pengeluaran - saldo akhir', info);
+      rekap.merge(rr, 1, rr, 4);
+      tulis(rekap, rr, 5, 0, nilai, rumus: 'B$rJ+C$rJ-D$rJ-E$rJ');
+      tulis(rekap, rr, 6, 'Sesuai', status, rumus: 'IF(ABS(E$rr)<1,"Sesuai","Periksa")');
     }
     return Uint8List.fromList(wb.saveAsStream());
   }

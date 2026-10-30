@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:gudangku/core/entities.dart';
 import 'package:gudangku/core/excel_service.dart';
+import 'package:gudangku/core/laporan_excel.dart';
 import 'package:gudangku/core/indopack_repository.dart';
 import 'package:gudangku/core/firestore_sync_manager.dart';
 
@@ -336,5 +337,51 @@ No,Customer,Lokasi,Telepon
     expect(r.getProductByKode('CUP16')!.hargaBeli, 550);
     expect(r.getProductByKode('CUP12')!.hargaJual, 800, reason: 'yang tidak dicentang tidak diubah');
     expect(r.db.priceHistories.single.sumber, 'IMPORT');
+  });
+  test('Buku Kas contoh 2 bulan: saldo berantai, rekonsiliasi, arus kas per pos', () {
+    var id = 0;
+    CashflowTransactionEntity tx(String tgl, String kat, String tipe, double n, String ket,
+            {String rek = 'BCA', String? invoice, String? ref, String? hp}) =>
+        CashflowTransactionEntity(
+            id: '${++id}', tanggal: tgl, kategori: kat, tipe: tipe, nominal: n, keterangan: ket, sumberDana: rek,
+            invoiceId: invoice, referensiTransaksi: ref, hutangPiutangId: hp, createdAt: id);
+    final hp = {
+      'HP1': const HutangPiutangEntity(id: 'HP1', tipe: 'HUTANG', pihak: 'PT Triguna', nominal: 6790515, tanggal: '2026-09-02'),
+    };
+    final data = [
+      tx('2026-09-01', 'Setoran Modal', 'MASUK', 10000000, 'Setoran modal Om Chudit'),
+      tx('2026-09-02', 'Penjualan', 'MASUK', 1500000, 'DP 50% Empat Coffee 5.000 pcs PP 16oz', invoice: 'I1', ref: 'INV/IPL/09/26/0001'),
+      tx('2026-09-03', 'Pembayaran Supplier', 'KELUAR', 6790515, 'Pelunasan stok cup PP 16oz 8.500 pcs', ref: 'PO/IPL/09/26/001', hp: 'HP1'),
+      tx('2026-09-03', 'Ongkir Pembelian', 'KELUAR', 85000, 'Ongkir cup dari Triguna'),
+      tx('2026-09-05', 'Biaya Produksi', 'KELUAR', 262500, 'Jasa sablon Iqbal 7.500 pcs', rek: 'Kas Tunai'),
+      tx('2026-09-10', 'Ongkir Pengiriman', 'KELUAR', 75000, 'Lalamove kirim Empat Coffee', rek: 'Kas Tunai'),
+      tx('2026-09-12', 'Penjualan', 'MASUK', 5500000, 'Pelunasan Empat Coffee', invoice: 'I1', ref: 'INV/IPL/09/26/0001'),
+      tx('2026-09-15', 'Transfer Internal', 'KELUAR', 1000000, 'Isi kas tunai dari BCA'),
+      tx('2026-09-15', 'Transfer Internal', 'MASUK', 1000000, 'Isi kas tunai dari BCA', rek: 'Kas Tunai'),
+      tx('2026-09-20', 'Kasbon karyawan', 'KELUAR', 200000, 'Kasbon Pak Engkus', rek: 'Kas Tunai'),
+      tx('2026-09-28', 'Listrik & Air', 'KELUAR', 350000, 'Token listrik gudang'),
+      tx('2026-10-01', 'Gaji Karyawan', 'KELUAR', 1000000, 'Gaji Andre Oktober'),
+      tx('2026-10-02', 'Penjualan', 'MASUK', 1190000, 'Pelunasan Perda 2.000 pcs', invoice: 'I2', ref: 'INV/IPL/10/26/0002'),
+      tx('2026-10-04', 'Pembelian Aset', 'KELUAR', 2500000, 'Meja sablon & screen kayu', rek: 'Mandiri'),
+      tx('2026-10-08', 'Marketing', 'KELUAR', 135000, 'Fee marketing Perda + Warung Gaul', rek: 'Kas Tunai'),
+      tx('2026-10-15', 'Pengembalian Modal / Dividen', 'KELUAR', 2200000, 'Bagi hasil Andre', rek: 'Mandiri'),
+      tx('2026-10-20', 'Penjualan', 'MASUK', 2200000, 'Pelunasan ABG Coffee 4.000 pcs', invoice: 'I3', ref: 'INV/IPL/10/26/0003', rek: 'Mandiri'),
+    ];
+    final bytes = LaporanExcel.cashflowBukuKas(data, 3836957, hutangPiutang: hp, dicetak: DateTime(2026, 10, 30));
+    File('build/tampilan/contoh_buku_kas.xlsx')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(bytes);
+    final arsip = ZipDecoder().decodeBytes(bytes);
+    String isi(String nama) => utf8.decode(arsip.files.firstWhere((f) => f.name == nama).content as List<int>);
+    final wbx = isi('xl/workbook.xml');
+    expect(RegExp('<sheet name="([^"]+)"').allMatches(wbx).map((m) => m.group(1)), ['Rekap Tahunan', 'September 2026', 'Oktober 2026']);
+    expect(wbx, contains('_xlnm.Print_Titles'));
+    final okt = isi('xl/worksheets/sheet3.xml');
+    expect(okt, contains("<f>'September 2026'!J")); // saldo awal Oktober = saldo akhir September
+    expect(okt, contains('IF(ABS('));
+    expect(okt, contains('&amp;RHalaman &amp;P dari &amp;N'));
+    final sep = isi('xl/worksheets/sheet2.xml');
+    expect(sep, contains('2100 Utang Usaha')); // pelunasan supplier ke akun utang, bukan beban
+    expect(sep, contains('- Transfer antar rekening'));
   });
 }

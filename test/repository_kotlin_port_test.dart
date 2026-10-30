@@ -1008,7 +1008,7 @@ void main() {
 
     final kas = isi(LaporanExcel.cashflowBukuKas(db.store.cashflowTransactions.values.toList(), 100000));
     expect(kas, contains('name="Oktober 2026"'));
-    for (final s in ['TOTAL MUTASI KAS', 'LABA BERSIH BULANAN (NET PROFIT)', 'SALDO AKHIR KAS RIIL BERJALAN', 'F3+D4-E4']) {
+    for (final s in ['name="Rekap Tahunan"', 'Jumlah mutasi &amp; saldo akhir', 'REKONSILIASI SALDO KAS', 'J7+H8-I8', '1200 Piutang Usaha']) {
       expect(kas, contains(s));
     }
     expect(kas, contains('<v>500000.0</v>')); // saldo akhir = 100.000 + 400.000

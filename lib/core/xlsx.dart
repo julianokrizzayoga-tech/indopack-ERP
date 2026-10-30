@@ -44,7 +44,7 @@ class CellStyle {
 class _Rumus {
   const _Rumus(this.rumus, this.hasil);
   final String rumus;
-  final double hasil;
+  final Object hasil; // double, atau String untuk rumus yang hasilnya teks (IF(...,"Sesuai",...))
 }
 
 class _Sel {
@@ -69,7 +69,7 @@ class Range {
   }
 
   /// Rumus Excel (tanpa '='), mis. SUM(E3:E9). [hasil] disimpan sebagai nilai tampil sebelum Excel menghitung ulang.
-  void setFormula(String rumus, double hasil) {
+  void setFormula(String rumus, Object hasil) {
     for (final s in _sel) {
       s.nilai = _Rumus(rumus, hasil);
     }
@@ -102,6 +102,12 @@ class Worksheet {
   bool showGridlines = true;
   bool landscape = false;
   bool fitToWidth = false;
+
+  /// Footer cetak (kode Excel: &L kiri, &R kanan, &P halaman, &N jumlah halaman).
+  String? footer;
+
+  /// Baris 1..[ulangBaris] dicetak ulang di tiap halaman (Print_Titles).
+  int? ulangBaris;
 
   /// Lebar kolom (1-based) dalam satuan karakter, seperti setColumnWidth(i, w * 256) di POI.
   void setColumnWidth(int c, double lebar) => _lebar[c] = lebar;
@@ -207,7 +213,8 @@ class Workbook {
           if (v is double) {
             sb.write('<c r="$ref" s="$s"><v>$v</v></c>');
           } else if (v is _Rumus) {
-            sb.write('<c r="$ref" s="$s"><f>${esc(v.rumus)}</f><v>${v.hasil}</v></c>');
+            final teks = v.hasil is String;
+            sb.write('<c r="$ref" s="$s"${teks ? ' t="str"' : ''}><f>${esc(v.rumus)}</f><v>${teks ? esc(v.hasil as String) : v.hasil}</v></c>');
           } else if (v is String) {
             sb.write('<c r="$ref" s="$s" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>');
           } else {
@@ -226,6 +233,7 @@ class Workbook {
         sb.write('<pageSetup paperSize="9" orientation="${w.landscape ? 'landscape' : 'portrait'}"'
             '${w.fitToWidth ? ' fitToWidth="1" fitToHeight="0"' : ''}/>');
       }
+      if (w.footer != null) sb.write('<headerFooter><oddFooter>${esc(w.footer!)}</oddFooter></headerFooter>');
       sb.write('</worksheet>');
       sheetXml.add(sb.toString());
     }
@@ -293,6 +301,14 @@ class Workbook {
       return b.length > 31 ? b.substring(0, 31) : b;
     }
 
+    final ulang = [
+      for (var i = 0; i < n; i++)
+        if (worksheets._l[i].ulangBaris != null)
+          '<definedName name="_xlnm.Print_Titles" localSheetId="$i">'
+              "'${esc(namaSheet(worksheets._l[i].name).replaceAll("'", "''"))}'!\$1:\$${worksheets._l[i].ulangBaris}</definedName>",
+    ];
+    final judulCetak = ulang.isEmpty ? '' : '<definedNames>${ulang.join()}</definedNames>';
+
     final files = <String, String>{
       '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -309,7 +325,7 @@ class Workbook {
       'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
           '${[for (var i = 0; i < n; i++) '<sheet name="${esc(namaSheet(worksheets._l[i].name))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>'].join()}'
-          '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>',
+          '</sheets>$judulCetak<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>',
       'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
           '${[for (var i = 1; i <= n; i++) '<Relationship Id="rId$i" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet$i.xml"/>'].join()}'

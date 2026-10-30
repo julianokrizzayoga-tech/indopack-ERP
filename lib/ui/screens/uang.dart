@@ -5,7 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/akuntansi.dart' show BebanRutin, KELOMPOK_BEBAN, normalTanggal, refBebanRutin;
+import '../../core/akuntansi.dart' show BebanRutin, KELOMPOK_BEBAN, bacaKategoriBeban, normalTanggal, refBebanRutin;
 import '../../core/entities.dart';
 import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK, KATEGORI_EKUITAS, KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
 import '../../core/indopack_repository.dart';
@@ -34,7 +34,15 @@ Future<void> _eksporExcel(BuildContext context) async {
     final sebelum = semua.where((t) => normalTanggal(t.tanggal).compareTo(p.dari) < 0);
     final saldoAwal = sebelum.fold(0.0, (a, t) => a + (t.tipe.toUpperCase() == 'MASUK' ? t.nominal : -t.nominal));
     final txs = semua.where((t) => normalTanggal(t.tanggal).compareTo(p.dari) >= 0 && normalTanggal(t.tanggal).compareTo(p.sampai) <= 0).toList();
-    await bagikanXlsx(LaporanExcel.cashflowBukuKas(txs, saldoAwal), 'Cashflow_Buku_Kas_${DateTime.now().millisecondsSinceEpoch}.xlsx');
+    final profil = gk.db.store.companyProfile;
+    final xlsx = LaporanExcel.cashflowBukuKas(
+      txs,
+      saldoAwal,
+      namaUsaha: (profil?.namaPerusahaan ?? '').trim().isEmpty ? 'Indopack Lestari' : profil!.namaPerusahaan.trim(),
+      hutangPiutang: gk.db.store.hutangPiutangs,
+      kelompokBeban: bacaKategoriBeban(profil?.kategoriBeban),
+    );
+    await bagikanXlsx(xlsx, 'Buku_Kas_${p.dari}_sd_${p.sampai}.xlsx');
   } catch (e) {
     if (context.mounted) toast(context, 'Gagal export: $e');
   }
