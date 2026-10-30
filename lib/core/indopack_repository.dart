@@ -7,7 +7,7 @@ import 'akuntansi.dart';
 import 'auth_manager.dart';
 import 'change_log.dart';
 import 'entities.dart';
-import 'excel_service.dart' show PerubahanHarga;
+import 'excel_service.dart' show PerubahanHarga, cocokTutup;
 import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'jadwal_produksi.dart';
@@ -1314,6 +1314,17 @@ class IndopackRepository {
       n++;
     }
     return n;
+  }
+
+  /// Barang BODY yang kode/namanya berisi kata kunci tutup dipindah ke kategori TUTUP. Mengembalikan jumlahnya.
+  Future<int> kategorikanUlangTutup(List<String> kata) async {
+    final kena = db.store.products.values
+        .where((p) => !p.isArchived && p.kategori.toUpperCase() == 'BODY' && cocokTutup(p.kodeBarang, p.namaBarang, kata))
+        .toList();
+    for (final p in kena) {
+      await saveProduct(p.copyWith(kategori: 'TUTUP', updatedAt: DateTime.now().millisecondsSinceEpoch), isNew: false);
+    }
+    return kena.length;
   }
 
   Future<void> saveProductBom(ProductBomEntity bom) async {

@@ -196,7 +196,7 @@ class _StokScreenState extends State<StokScreen> {
               final f = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx']);
               if (f.isEmpty || !context.mounted) return;
               final bytes = await f.first.xFile.readAsBytes();
-              final hasil = ExcelService.parseImportMasterBarangExcel(bytes, gk.repo.getAllProducts());
+              final hasil = ExcelService.parseImportMasterBarangExcel(bytes, gk.repo.getAllProducts(), kataTutup: gk.setelan.kataTutup);
               if (hasil.errors.isNotEmpty && hasil.totalProcessed == 0) {
                 if (context.mounted) {
                   showDialog<void>(

@@ -964,6 +964,15 @@ void main() {
     expect(repo.kelengkapanBarang().values.expand((l) => l).map((p) => p.kodeBarang), isNot(contains('BARU')));
   });
 
+  test('lidKeywordsCategorizeProducts', () async {
+    expect(cocokTutup('CAP-16', 'Cup 16oz'), isTrue);
+    expect(cocokTutup('X1', 'Tutup Dome 95'), isTrue);
+    expect(cocokTutup('CAPUC', 'Cappuccino cup'), isFalse); // bukan kata utuh
+    db.store.products['TD95'] = const ProductEntity(kodeBarang: 'TD95', namaBarang: 'Tutup Dome 95', kategori: 'BODY');
+    expect(await repo.kategorikanUlangTutup(kataTutupBawaan), 1);
+    expect(db.store.products['TD95']!.kategori, 'TUTUP');
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),

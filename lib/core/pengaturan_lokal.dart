@@ -2,6 +2,8 @@
 // 1:1 dengan StitchDesignTokens.kt & InvoiceTemplateSettings.kt.
 import 'package:hive_ce/hive.dart';
 
+import 'excel_service.dart' show kataTutupBawaan;
+
 class OpsiSablon {
   const OpsiSablon(this.nama, {this.aktif = true, this.hex = ''});
   final String nama;
@@ -63,6 +65,15 @@ class PengaturanLokal {
   }
 
   Future<void> simpanCatatan(List<String> l) => _box.put('invoice_notes', l);
+
+  /// Kata kunci barang tutup untuk impor Excel & "Kategorikan ulang".
+  List<String> get kataTutup {
+    final raw = _box.get('tutup_keywords');
+    if (raw is List && raw.isNotEmpty) return raw.cast<String>();
+    return kataTutupBawaan;
+  }
+
+  Future<void> simpanKataTutup(List<String> l) => _box.put('tutup_keywords', l);
 
   /// Catatan waktu backup terakhir yang ditampilkan di menu Backup & Data.
   String? get lastBackupTimestamp => _box.get('last_backup_timestamp') as String?;

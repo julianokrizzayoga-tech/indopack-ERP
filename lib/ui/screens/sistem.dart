@@ -341,6 +341,7 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
   late final _tplJalan = TextEditingController(text: _tpl.street);
   late final _tplKota = TextEditingController(text: _tpl.cityPostal);
   late List<String> _catatan = [...gk.setelan.catatan];
+  late List<String> _kataTutup = [...gk.setelan.kataTutup];
   late List<OpsiSablon> _cetak = [...gk.setelan.opsiCetak];
   late List<OpsiSablon> _warna = [...gk.setelan.opsiWarna];
   late bool _pkp = _p.pkp, _ppnTermasuk = _p.ppnTermasuk;
@@ -469,6 +470,20 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
             ),
           if (_catatan.isEmpty) const GkTile(title: 'Belum ada catatan'),
         ]),
+        SectionHeader('Kata kunci barang tutup', action: 'Tambah', onAction: () => _isiTeks(context, 'Kata kunci baru', (v) => setState(() => _kataTutup = [..._kataTutup, v.trim().toLowerCase()]))),
+        GkList(children: [
+          for (final (i, k) in _kataTutup.indexed)
+            GkTile(
+              title: k,
+              trailing: GkIconButton(icon: Icons.close_rounded, label: 'Hapus', onTap: () => setState(() => _kataTutup = [..._kataTutup]..removeAt(i))),
+            ),
+        ]),
+        const Note('Impor Excel memberi kategori TUTUP bila kode atau nama barang berisi kata ini.'),
+        gap10,
+        GkButton('Kategorikan ulang barang', icon: Icons.category_outlined, kind: BtnKind.outline, wide: true, onTap: () async {
+          final n = await gk.act(context, (r) => r.kategorikanUlangTutup(_kataTutup));
+          if (n != null && context.mounted) toast(context, n == 0 ? 'Tidak ada barang yang perlu dipindah' : '$n barang dipindah ke kategori TUTUP');
+        }),
         const SectionHeader('Pilihan cetak'),
         GkCard(
           child: Column(children: [
@@ -528,6 +543,7 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
         updatedAt: DateTime.now().millisecondsSinceEpoch,
       ));
       await gk.setelan.simpanCatatan(_catatan);
+      if (_kataTutup.isNotEmpty) await gk.setelan.simpanKataTutup(_kataTutup);
       await InvoiceTemplate.save(
         gk.local,
         InvoiceTemplate(

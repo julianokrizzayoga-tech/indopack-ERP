@@ -101,7 +101,7 @@ class _BackupScreenState extends State<BackupScreen> {
         GkButton('Pilih file .xlsx & impor', icon: Icons.upload_file_rounded, wide: true, onTap: () async {
           final f = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx']);
           if (f.isEmpty) return;
-          final hasil = parseRestockExcel(await f.first.xFile.readAsBytes());
+          final hasil = parseRestockExcel(await f.first.xFile.readAsBytes(), kataTutup: gk.setelan.kataTutup);
           if (!ctx.mounted || !mounted) return;
           Navigator.pop(ctx);
           final r = await gk.act(context, (r) => r.processExcelRestockRows(f.first.name, hasil.valid, hasil.errors, supplier: sup.text));

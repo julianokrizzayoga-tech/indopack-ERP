@@ -57,8 +57,17 @@ class ParsedImportMasterBarang {
 /// Port dari ImporMasterList.kt
 // CustomerLama ada di helpers.dart (satu kelas, dipakai juga oleh repo.imporCustomerLama).
 
+/// Kata kunci bawaan barang tutup (app lama owner: tutup_keywords di Pengaturan).
+const kataTutupBawaan = ['tutup', 'lid', 'cap', 'dome'];
+
+/// Kode/nama berisi salah satu kata kunci (utuh, bukan potongan kata) → kategori TUTUP.
+bool cocokTutup(String kode, String nama, [List<String> kata = kataTutupBawaan]) => kata
+    .map((k) => k.trim())
+    .where((k) => k.isNotEmpty)
+    .any((k) => RegExp('(^|[^a-z0-9])${RegExp.escape(k.toLowerCase())}(\$|[^a-z0-9])').hasMatch('$kode $nama'.toLowerCase()));
+
 /// Baca file restock (.xlsx) seperti ExcelService.parseRestockExcel di Kotlin: kolom Kode & Qty wajib.
-({List<ProductEntity> valid, List<String> errors}) parseRestockExcel(List<int> bytes) {
+({List<ProductEntity> valid, List<String> errors}) parseRestockExcel(List<int> bytes, {List<String> kataTutup = kataTutupBawaan}) {
   final valid = <ProductEntity>[], errors = <String>[];
   try {
     final rows = xls.bacaBarisXlsx(bytes);
@@ -88,7 +97,7 @@ class ParsedImportMasterBarang {
         continue;
       }
       final harga = double.tryParse(sel(r, cHarga, '0').replaceAll('Rp', '').replaceAll('.', '').trim()) ?? 0;
-      final tutup = kode.toUpperCase().startsWith('CAP-') || kode.toUpperCase().startsWith('LID-');
+      final tutup = cocokTutup(kode, sel(r, cNama, ''), kataTutup);
       valid.add(ProductEntity(
         kodeBarang: kode,
         namaBarang: sel(r, cNama, kode),
@@ -578,8 +587,9 @@ class ExcelService {
   /// Mengelompokkan produk menjadi produk baru dan produk yang diperbarui (jika kode sudah ada).
   static ParsedImportMasterBarang parseImportMasterBarangExcel(
     List<int> bytes,
-    List<ProductEntity> existingProducts,
-  ) {
+    List<ProductEntity> existingProducts, {
+    List<String> kataTutup = kataTutupBawaan,
+  }) {
     final newProducts = <ProductEntity>[];
     final updatedProducts = <ProductEntity>[];
     final errors = <String>[];
@@ -669,7 +679,7 @@ class ExcelService {
         final rawKategoriCell = sel(row, colKategori, '').toUpperCase();
         final kategori = rawKategoriCell.isNotEmpty
             ? rawKategoriCell
-            : (rawKode.toUpperCase().startsWith('CAP-') || rawKode.toUpperCase().startsWith('LID-'))
+            : cocokTutup(rawKode, rawNama, kataTutup)
                 ? 'TUTUP'
                 : 'BODY';
 
