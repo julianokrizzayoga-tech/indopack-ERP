@@ -1,7 +1,7 @@
 // Data grafik dashboard (owner 2026-10-28): setiap kartu ringkasan bisa dibuka jadi grafik + filter periode,
 // dibandingkan dengan periode sebelumnya (Odoo: tampilan grafik dengan filter & perbandingan periode).
 import 'akuntansi.dart' show normalTanggal;
-import 'helpers.dart' show KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL;
+import 'helpers.dart' show KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, dihitungDiLaba;
 import 'indopack_repository.dart';
 
 enum JenisGrafik {
@@ -10,13 +10,19 @@ enum JenisGrafik {
   arusKas('Arus kas'),
   piutang('Umur piutang'),
   nilaiStok('Nilai stok'),
-  produksi('Produksi');
+  produksi('Produksi'),
+  modalTerjual('Modal terjual'),
+  kasMasuk('Kas masuk'),
+  pengeluaran('Pengeluaran'),
+  labaKas('Laba kas'),
+  saldoKas('Saldo kas & bank'),
+  hutang('Umur hutang');
 
   const JenisGrafik(this.judul);
   final String judul;
 
   /// Deret waktu punya filter periode & pembanding. Piutang dan nilai stok = posisi saat ini.
-  bool get deretWaktu => this != piutang && this != nilaiStok;
+  bool get deretWaktu => this != piutang && this != nilaiStok && this != hutang;
 
   /// Satuan nilai: rupiah atau pcs.
   bool get rupiah => this != produksi;
@@ -117,7 +123,91 @@ SeriGrafik hitungGrafik(IndopackRepository r, JenisGrafik j, PeriodeGrafik p, {D
   }
 
   final sah = s.invoices.values.where((i) => i.statusApproval == 'Disetujui' && i.statusPesanan.toLowerCase() != 'batal').toList();
+  // Kas sah (sama dengan dashboard): tanpa yang ditolak / menunggu ACC.
+  final kasSah = s.cashflowTransactions.values.where((t) => !const {'Ditolak', 'Menunggu Persetujuan', 'PENDING', 'REJECTED'}.contains(t.statusApproval)).toList();
+  final kasPesanan = kasSah.where((t) => t.tipe == 'MASUK' && (t.invoiceId ?? '').isNotEmpty).toList();
+  final biaya = kasSah.where((t) => t.tipe == 'KELUAR' && dihitungDiLaba(t.kategori)).toList();
   switch (j) {
+    case JenisGrafik.modalTerjual:
+      final tanggalInv = {for (final i in sah) i.id: tgl(i.tanggal)};
+      final data = <(DateTime?, double)>[];
+      final rincian = <String, double>{};
+      for (final it in s.invoiceItems.values.where((it) => tanggalInv.containsKey(it.invoiceId))) {
+        final modal = (it.modalAktualPerPcs() > 0 ? it.modalAktualPerPcs() : (s.products[it.kodeBarang]?.hargaBeli ?? 0)) * it.qty;
+        final t = tanggalInv[it.invoiceId];
+        data.add((t, modal));
+        if (di(t, awal, akhir)) rincian.update(it.namaBarang, (v) => v + modal, ifAbsent: () => modal);
+      }
+      return deret(data, rincian, ket: 'Modal (HPP FIFO) barang yang terjual. Omzet = modal terjual + laba akrual. Rincian: per barang.');
+
+    case JenisGrafik.kasMasuk:
+      final rincian = <String, double>{};
+      for (final t in kasPesanan.where((t) => di(tgl(t.tanggal), awal, akhir))) {
+        final c = namaCust(s.invoices[t.invoiceId]?.customerId ?? '');
+        rincian.update(c, (v) => v + t.nominal, ifAbsent: () => t.nominal);
+      }
+      return deret([for (final t in kasPesanan) (tgl(t.tanggal), t.nominal)], rincian,
+          ket: 'Uang yang benar-benar masuk dari pesanan (DP & pelunasan). Rincian: per customer.');
+
+    case JenisGrafik.pengeluaran:
+      final rincian = <String, double>{};
+      for (final t in biaya.where((t) => di(tgl(t.tanggal), awal, akhir))) {
+        rincian.update(t.kategori, (v) => v + t.nominal, ifAbsent: () => t.nominal);
+      }
+      return deret([for (final t in biaya) (tgl(t.tanggal), t.nominal)], rincian,
+          ket: 'Biaya yang dibayar (tanpa modal, transfer antar rekening, dan pembelian stok). Rincian: per kategori.');
+
+    case JenisGrafik.labaKas:
+      final rincian = <String, double>{};
+      for (final t in biaya.where((t) => di(tgl(t.tanggal), awal, akhir))) {
+        rincian.update(t.kategori, (v) => v + t.nominal, ifAbsent: () => t.nominal);
+      }
+      return deret([for (final t in kasPesanan) (tgl(t.tanggal), t.nominal)], rincian,
+          data2: [for (final t in biaya) (tgl(t.tanggal), t.nominal)],
+          ket: 'Kas masuk pesanan dikurangi pengeluaran. Total = laba kas. Rincian: pengeluaran terbesar.');
+
+    case JenisGrafik.saldoKas:
+      double saldoSampai(DateTime b) => kasSah.where((t) {
+            final d = tgl(t.tanggal);
+            return d != null && d.isBefore(b);
+          }).fold(0.0, (a, t) => a + (t.tipe == 'MASUK' ? t.nominal : -t.nominal));
+      final perRek = <String, double>{};
+      for (final t in kasSah) {
+        final k = (t.sumberDana ?? '').trim().isEmpty ? t.metodePembayaran : t.sumberDana!;
+        final v = t.tipe == 'MASUK' ? t.nominal : -t.nominal;
+        perRek.update(k, (x) => x + v, ifAbsent: () => v);
+      }
+      return SeriGrafik(
+        label: [for (final e in ember) e.$3],
+        nilai: [for (final e in ember) saldoSampai(e.$2)],
+        total: saldoSampai(akhir),
+        totalSebelum: saldoSampai(awal),
+        rincian: teratas(perRek, 10),
+        keterangan: 'Saldo semua rekening di akhir tiap titik. Rincian: saldo per rekening.',
+      );
+
+    case JenisGrafik.hutang:
+      const kelompok = ['Belum jatuh tempo', 'Lewat 1–30 hari', 'Lewat 31–60 hari', 'Lewat > 60 hari'];
+      final per = {for (final k in kelompok) k: 0.0};
+      final perPihak = <String, double>{};
+      final hariIni = DateTime(now.year, now.month, now.day);
+      for (final h in s.hutangPiutangs.values.where((h) => h.tipe == 'HUTANG' && h.status == 'Belum Lunas')) {
+        final sisa = r.sisaHutangPiutang(h);
+        if (sisa <= 0.5) continue;
+        final jt = tgl(h.jatuhTempo ?? '');
+        final lewat = jt == null ? 0 : hariIni.difference(jt).inDays;
+        final k = lewat <= 0 ? kelompok[0] : (lewat <= 30 ? kelompok[1] : (lewat <= 60 ? kelompok[2] : kelompok[3]));
+        per[k] = per[k]! + sisa;
+        perPihak.update(h.pihak, (v) => v + sisa, ifAbsent: () => sisa);
+      }
+      return SeriGrafik(
+        label: kelompok,
+        nilai: [for (final k in kelompok) per[k]!],
+        total: per.values.fold(0.0, (a, b) => a + b),
+        rincian: teratas(perPihak, 10),
+        keterangan: 'Sisa hutang belum lunas menurut jatuh tempo. Rincian: per supplier / pihak.',
+      );
+
     case JenisGrafik.penjualan:
       final rincian = <String, double>{};
       for (final i in sah.where((i) => di(tgl(i.tanggal), awal, akhir))) {

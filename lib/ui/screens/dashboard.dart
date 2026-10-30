@@ -909,31 +909,6 @@ class _LunasBar extends StatelessWidget {
   }
 }
 
-Future<void> _sheetInvoice(BuildContext context, String judul, List<InvoiceEntity> list, _Dash d) => showGkSheet<void>(
-      context,
-      title: judul,
-      builder: (ctx) => list.isEmpty
-          ? const Text('Tidak ada data.', style: tMuted)
-          : GkList(children: [
-              for (final inv in (list.toList()..sort((a, b) => normalTanggal(b.tanggal).compareTo(normalTanggal(a.tanggal)))).take(60))
-                GkTile(
-                  title: namaCustomer(inv.customerId),
-                  subWidget: DocNumber(inv.nomorInvoice),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    bukaRute(context, 'order:${inv.id}');
-                  },
-                  trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                    Text(rpRingkas(inv.totalAkhir), style: tB),
-                    const SizedBox(height: 4),
-                    d.sisaInv(inv) <= 0.5
-                        ? const Pill('Lunas', soft: Soft.ok)
-                        : (d.sisaInv(inv) < inv.totalAkhir - 0.5 ? Pill('DP · sisa ${rpRingkas(d.sisaInv(inv))}', soft: Soft.amber) : const Pill('Belum bayar', soft: Soft.red)),
-                  ]),
-                ),
-            ]),
-    );
-
 /// Top Customer / Item Terlaris (app lama owner & Kotlin "Produk Terlaris").
 class _Teratas extends StatelessWidget {
   const _Teratas(this.baris);
@@ -983,27 +958,27 @@ class _MetrikKeuangan extends StatelessWidget {
       kelompok('Di atas kertas', 'dari invoice yang disetujui'),
       Two(
         kartu(Icons.receipt_long_rounded, Soft.sky, rpRingkas(d.masuk - d.labaKotor), 'Modal terjual', 'HPP FIFO dari omzet',
-            () => _sheetInvoice(context, 'Invoice · ${r.label}', d.dalam, d)),
+            () => bukaRute(context, 'grafik:modalTerjual')),
         kartu(Icons.trending_up_rounded, d.labaKotor >= 0 ? Soft.ok : Soft.red, rpRingkas(d.labaKotor), 'Laba akrual', 'omzet − modal FIFO',
             () => bukaRute(context, 'grafik:labaKotor')),
       ),
       const SizedBox(height: 16),
       kelompok('Kas riil', 'uang yang benar-benar masuk & keluar'),
       Two(
-        kartu(Icons.south_west_rounded, Soft.ok, rpRingkas(d.dpMasuk), 'Kas masuk', 'DP & pelunasan', () => bukaRute(context, 'grafik:arusKas')),
-        kartu(Icons.north_east_rounded, Soft.red, rpRingkas(d.uangKeluar), 'Pengeluaran', 'biaya dibayar', () => bukaRute(context, 'cashflow')),
+        kartu(Icons.south_west_rounded, Soft.ok, rpRingkas(d.dpMasuk), 'Kas masuk', 'DP & pelunasan', () => bukaRute(context, 'grafik:kasMasuk')),
+        kartu(Icons.north_east_rounded, Soft.red, rpRingkas(d.uangKeluar), 'Pengeluaran', 'biaya dibayar', () => bukaRute(context, 'grafik:pengeluaran')),
       ),
       const SizedBox(height: 10),
       Two(
-        kartu(Icons.account_balance_wallet_outlined, labaKas >= 0 ? Soft.ok : Soft.red, rpRingkas(labaKas), 'Laba kas', 'kas masuk − pengeluaran', null),
-        kartu(Icons.savings_outlined, Soft.gray, rpRingkas(d.saldo), 'Saldo kas & bank', 'semua rekening', () => bukaRute(context, 'cashflow')),
+        kartu(Icons.account_balance_wallet_outlined, labaKas >= 0 ? Soft.ok : Soft.red, rpRingkas(labaKas), 'Laba kas', 'kas masuk − pengeluaran', () => bukaRute(context, 'grafik:labaKas')),
+        kartu(Icons.savings_outlined, Soft.gray, rpRingkas(d.saldo), 'Saldo kas & bank', 'semua rekening', () => bukaRute(context, 'grafik:saldoKas')),
       ),
       const SizedBox(height: 16),
       kelompok('Posisi', 'per hari ini'),
       Two(
         kartu(Icons.call_received_rounded, Soft.amber, rpRingkas(d.piutang), 'Piutang', '${d.piutangN} belum lunas', () => bukaRute(context, 'grafik:piutang')),
         kartu(Icons.call_made_rounded, Soft.red, rpRingkas(d.hutang), 'Hutang', d.hutangLewat > 0 ? '${d.hutangLewat} lewat tempo' : 'belum ada yang telat',
-            () => bukaRute(context, 'hutang_piutang')),
+            () => bukaRute(context, 'grafik:hutang')),
       ),
       const SizedBox(height: 10),
       Two(

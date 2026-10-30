@@ -806,6 +806,9 @@ const String KATEGORI_SALDO_AWAL = 'Saldo Awal';
 bool dihitungDiLaba(String kategori) =>
     kategori != KATEGORI_TRANSFER_INTERNAL &&
     kategori != KATEGORI_SALDO_AWAL &&
+    // Kasbon = piutang karyawan, Setor PPN = pelunasan utang pajak: bukan biaya.
+    kategori != 'Kasbon karyawan' &&
+    kategori != 'Setor PPN' &&
     !KATEGORI_EKUITAS.contains(kategori);
 
 const String KATEGORI_ONGKIR_KIRIM = 'Ongkir Pengiriman';

@@ -26,6 +26,12 @@ class _GrafikScreenState extends State<GrafikScreen> {
     JenisGrafik.piutang: ('umur_piutang', 'Umur piutang'),
     JenisGrafik.nilaiStok: ('stock', 'Stok'),
     JenisGrafik.produksi: ('laporan_produksi', 'Laporan produksi'),
+    JenisGrafik.modalTerjual: ('laba_pesanan', 'Laba per pesanan'),
+    JenisGrafik.kasMasuk: ('cashflow', 'Buku kas'),
+    JenisGrafik.pengeluaran: ('cashflow', 'Buku kas'),
+    JenisGrafik.labaKas: ('cashflow', 'Buku kas'),
+    JenisGrafik.saldoKas: ('rekening', 'Rekening'),
+    JenisGrafik.hutang: ('hutang_piutang', 'Hutang Piutang'),
   };
 
   @override
@@ -55,7 +61,7 @@ class _GrafikScreenState extends State<GrafikScreen> {
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(
-                  j == JenisGrafik.arusKas ? 'Selisih masuk − keluar' : (j.deretWaktu ? 'Total ${_p.label}' : 'Total'),
+                  j == JenisGrafik.arusKas ? 'Selisih masuk − keluar' : (j == JenisGrafik.saldoKas ? 'Saldo per hari ini' : (j.deretWaktu ? 'Total ${_p.label}' : 'Total')),
                   style: const TextStyle(color: GK.onRed, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
