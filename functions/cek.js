@@ -21,7 +21,7 @@ function tambahHari(hari, n) {
 
 /**
  * untuk: 'semua' (termasuk operator), 'kantor' (admin & owner), 'owner'.
- * d = { tasks, products, debts, invoices, payments, taskRefs, customers, kas, po } berupa array data dokumen.
+ * d = { tasks, products, debts, invoices, payments, taskRefs, customers, kas } berupa array data dokumen.
  */
 function susunPesan(d, hari) {
   const pesan = [];
@@ -37,10 +37,6 @@ function susunPesan(d, hari) {
 
   tambah(d.products.filter((p) => !p.isArchived && Number(p.stockQty || 0) < Number(p.reorderPoint ?? 1000)).length, 'kantor',
     'Stok tipis', 'barang di bawah batas reorder', 'stock');
-
-  // shortcut: hanya PO yang punya tanggal estimasi; estimasi dari lead time supplier dihitung di app.
-  tambah((d.po || []).filter((p) => ['Dipesan', 'Dikirim Supplier'].includes(p.status) && iso(p.estimasiTerima) &&
-    iso(p.estimasiTerima) < hari).length, 'kantor', 'PO lewat estimasi', 'PO supplier belum datang padahal estimasi lewat', 'stock/restock');
 
   const belum = d.debts.filter((h) => h.status === 'Belum Lunas' && iso(h.jatuhTempo));
   // shortcut: nominal penuh, cicilan hutang tidak dikurangi; HP tetap menghitung sisa yang tepat.

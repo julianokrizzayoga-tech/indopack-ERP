@@ -13,12 +13,12 @@ exports.pengingatHarian = onSchedule(
   async () => {
     const db = getFirestore();
     const ambil = async (k) => (await db.collection(k).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
-    const [tasks, products, debts, invoices, payments, taskRefs, customers, kas, po, tokens] = await Promise.all(
+    const [tasks, products, debts, invoices, payments, taskRefs, customers, kas, tokens] = await Promise.all(
       ['production_tasks', 'products', 'debts', 'invoices', 'payments', 'task_invoice_refs', 'customers',
-        'cashflow_transactions', 'purchase_orders', 'fcm_tokens'].map(ambil),
+        'cashflow_transactions', 'fcm_tokens'].map(ambil),
     );
     const hari = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10); // tanggal WIB
-    const pesan = susunPesan({ tasks, products, debts, invoices, payments, taskRefs, customers, kas, po }, hari);
+    const pesan = susunPesan({ tasks, products, debts, invoices, payments, taskRefs, customers, kas }, hari);
 
     const mati = [];
     for (const t of tokens) {
