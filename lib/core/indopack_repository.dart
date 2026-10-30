@@ -4417,26 +4417,6 @@ class IndopackRepository {
 
   /// Rata-rata hari dari tanggal pesan sampai diterima, per supplier, dari 5 PO diterima terakhir
   /// (seperti lead time Odoo yang dihitung dari riwayat, tanpa field baru di data supplier).
-  /// PO belum diterima padahal estimasi datang sudah lewat. Estimasi = tanggal di PO, atau tanggal pesan +
-  /// rata-rata lead time supplier bila PO tanpa estimasi.
-  List<PurchaseOrderEntity> poLewatEstimasi([String? hariIni]) {
-    final hari = tanggalLokal(hariIni ?? Formatters.getCurrentDateStr());
-    if (hari == null) return const [];
-    final lead = leadTimeSupplier();
-    return db.store.purchaseOrders.values.where((po) {
-      if (po.status != 'Dipesan' && po.status != 'Dikirim Supplier') return false;
-      LocalDate? est;
-      if ((po.estimasiTerima ?? '').trim().isNotEmpty) {
-        est = tanggalLokal(po.estimasiTerima!);
-      } else {
-        final lt = lead[db.store.suppliers[po.supplierId]?.nama ?? po.supplierId];
-        final pesan = tanggalLokal(po.tanggalPesan);
-        if (lt != null && pesan != null) est = pesan.plusDays(lt.ceil());
-      }
-      return est != null && est.compareTo(hari) < 0;
-    }).toList();
-  }
-
   Map<String, double> leadTimeSupplier() {
     final per = <String, List<(LocalDate, int)>>{};
     for (final po in db.store.purchaseOrders.values) {
@@ -4682,12 +4662,6 @@ class IndopackRepository {
             p.followUp != null &&
             p.followUp!.compareTo(tgl) <= 0)
         .length;
-    tambah(
-      poLewatEstimasi(tgl).length,
-      'PO lewat estimasi datang',
-      'Barang dari supplier belum diterima, tanyakan ke supplier',
-      'stock/restock',
-    );
     tambah(
       followUp,
       'Follow-up prospek',
