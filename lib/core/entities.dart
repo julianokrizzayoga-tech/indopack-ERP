@@ -1005,6 +1005,13 @@ class SuratJalanEntity {
   final String? fotoKurir;
   final int createdAt;
 
+  /// Kirim sebagian: id baris invoice → pcs di SJ ini. null = SJ lama (seluruh pesanan sekaligus).
+  final Map<String, int>? rincian;
+
+  /// Nilai penjualan (termasuk PPN) dan HPP FIFO barang di SJ ini; dasar jurnal per kiriman.
+  final double? nilaiKirim;
+  final double? hppKirim;
+
   const SuratJalanEntity({
     required this.id,
     required this.nomorSuratJalan,
@@ -1021,6 +1028,9 @@ class SuratJalanEntity {
     this.diterimaTanggal,
     this.fotoKurir,
     int? createdAt,
+    this.rincian,
+    this.nilaiKirim,
+    this.hppKirim,
   }) : createdAt = createdAt ?? 0;
 
   SuratJalanEntity copyWith({
@@ -1039,6 +1049,9 @@ class SuratJalanEntity {
     Object? diterimaTanggal = _sentinel,
     Object? fotoKurir = _sentinel,
     int? createdAt,
+    Map<String, int>? rincian,
+    double? nilaiKirim,
+    double? hppKirim,
   }) =>
       SuratJalanEntity(
         id: id ?? this.id,
@@ -1056,6 +1069,9 @@ class SuratJalanEntity {
         diterimaTanggal: identical(diterimaTanggal, _sentinel) ? this.diterimaTanggal : diterimaTanggal as int?,
         fotoKurir: identical(fotoKurir, _sentinel) ? this.fotoKurir : fotoKurir as String?,
         createdAt: createdAt ?? this.createdAt,
+        rincian: rincian ?? this.rincian,
+        nilaiKirim: nilaiKirim ?? this.nilaiKirim,
+        hppKirim: hppKirim ?? this.hppKirim,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1075,6 +1091,9 @@ class SuratJalanEntity {
         'diterimaTanggal': diterimaTanggal,
         'fotoKurir': fotoKurir,
         'createdAt': createdAt,
+        'rincian': rincian,
+        'nilaiKirim': nilaiKirim,
+        'hppKirim': hppKirim,
       };
 
   factory SuratJalanEntity.fromFirestore(String id, Map<String, dynamic> data) => SuratJalanEntity(
@@ -1092,6 +1111,9 @@ class SuratJalanEntity {
         buktiFotoPath: data['buktiFotoPath'] as String?,
         diterimaTanggal: (data['diterimaTanggal'] as num?)?.toInt(),
         fotoKurir: data['fotoKurir'] as String?,
+        rincian: (data['rincian'] as Map?)?.map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
+        nilaiKirim: (data['nilaiKirim'] as num?)?.toDouble(),
+        hppKirim: (data['hppKirim'] as num?)?.toDouble(),
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
       );
 }

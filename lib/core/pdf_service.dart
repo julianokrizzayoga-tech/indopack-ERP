@@ -436,6 +436,14 @@ class PdfService {
     Uint8List? logo,
   }) async {
     logo ??= await logoBawaan();
+    // Kirim sebagian: hanya barang & pcs di surat jalan ini.
+    final rin = suratJalan.rincian;
+    final barisSj = rin == null
+        ? items
+        : [
+            for (final it in items)
+              if ((rin[it.id] ?? 0) > 0) it.copyWith(qty: rin[it.id], qtyTutup: it.qty > 0 ? (it.qtyTutup * rin[it.id]! / it.qty).round() : 0),
+          ];
     final pdf = pw.Document();
     final customerName = customer == null
         ? 'Pelanggan Umum'
@@ -544,7 +552,7 @@ class PdfService {
                       _th('Unit', width: 45, align: pw.TextAlign.center),
                     ],
                   ),
-                  ...items.asMap().entries.map((entry) {
+                  ...barisSj.asMap().entries.map((entry) {
                     final idx = entry.key + 1;
                     final it = entry.value;
 

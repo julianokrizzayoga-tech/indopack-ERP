@@ -635,4 +635,83 @@ Future<void> kirimWaSheet(BuildContext context, InvoiceWithDetails d) {
   );
 }
 
+/// Kirim sebagian: pilih pcs per barang (maks yang sudah jadi / ada di stok). Satu invoice, surat jalan per kiriman.
+Future<void> kirimSebagianSheet(BuildContext context, InvoiceWithDetails d) {
+  final asal = context;
+  final siap = gk.repo.qtySiapKirim(d.invoice);
+  final sudah = gk.repo.qtyTerkirim(d.invoice);
+  final jumlah = {for (final e in siap.entries) e.key: e.value};
+  var diambil = false;
+  String? foto;
+  final kurir = TextEditingController();
+  final kurirLama = gk.db.store.suratJalans.values
+      .map((s) => s.namaKurir?.trim() ?? '')
+      .where((k) => k.isNotEmpty && k != 'Diambil sendiri')
+      .toSet()
+      .take(6)
+      .toList();
+  return showGkSheet<void>(
+    context,
+    title: 'Kirim sebagian',
+    trailing: DocNumber(d.invoice.nomorInvoice),
+    builder: (context) => StatefulBuilder(builder: (context, set) {
+      final total = jumlah.values.fold(0, (a, b) => a + b);
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Satu invoice, surat jalan per kiriman. Sisa tetap di pesanan ini dan bisa dikirim berikutnya.', style: tSmall),
+        const SizedBox(height: 10),
+        for (final it in d.items)
+          if (siap[it.id] != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: GkCounter(
+                label: '${it.namaBarang} · siap ${angka(siap[it.id]!)} · terkirim ${angka(sudah[it.id] ?? 0)}/${angka(it.qty)}',
+                value: jumlah[it.id] ?? 0,
+                step: 500,
+                min: 0,
+                max: siap[it.id],
+                white: true,
+                format: angka,
+                onChanged: (v) => set(() => jumlah[it.id] = v),
+              ),
+            ),
+        _label('Cara kirim'),
+        SegmentedTabs<bool>(items: const [(false, 'Kurir'), (true, 'Diambil sendiri')], value: diambil, onChanged: (v) => set(() => diambil = v)),
+        if (!diambil) ...[
+          _label('Kurir'),
+          if (kurirLama.isNotEmpty)
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final k in kurirLama) ChoiceTag(k, selected: kurir.text == k, onTap: () => set(() => kurir.text = k)),
+            ]),
+          const SizedBox(height: 10),
+          GkField(label: 'Nama kurir', controller: kurir, white: true, onChanged: (_) => set(() {})),
+        ],
+        const SizedBox(height: 12),
+        _label(diambil ? 'Foto pengambil + barang (wajib)' : 'Foto kurir + barang (wajib)'),
+        GkButton(foto == null ? 'Ambil foto' : 'Ganti foto', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, wide: true, onTap: () async {
+          final f = await ambilFotoBukti(context, judul: 'Foto kurir & barang', folder: 'surat_jalan');
+          if (f != null) set(() => foto = f);
+        }),
+        const SizedBox(height: 12),
+        GkBanner(icon: Icons.inventory_2_outlined, text: 'Surat jalan terbit dan stok keluar ${angka(total)} pcs. Penjualan dicatat sebesar nilai barang yang dikirim.'),
+        const SizedBox(height: 18),
+        GkButton(
+          'Kirim ${angka(total)} pcs',
+          icon: Icons.local_shipping_rounded,
+          wide: true,
+          onTap: total <= 0 || (!diambil && kurir.text.trim().isEmpty) || foto == null
+              ? null
+              : () async {
+                  final nama = diambil ? 'Diambil sendiri' : kurir.text.trim();
+                  final ok = await gk.act(context, (r) async {
+                    await r.kirimSebagian(invoiceId: d.invoice.id, qty: jumlah, namaKurir: nama, fotoKurir: foto!);
+                    return true;
+                  }, done: 'Terkirim ${angka(total)} pcs · surat jalan terbit');
+                  if (ok == true && context.mounted) Navigator.pop(context);
+                  if (ok == true && asal.mounted) await kabariCustomer(asal, d.invoice.id);
+                },
+        ),
+      ]);
+    }),
+  );
+}
 

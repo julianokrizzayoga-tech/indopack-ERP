@@ -2381,7 +2381,11 @@ class IndopackRepository {
   /// Stok dibagi menurut urutan pesanan: pesanan disetujui yang lebih dulu dibuat dan belum dikirim didahulukan.
   /// shortcut: tutup yang dibundel di baris cup (qtyTutup) belum ikut dicek; baris tutup terpisah sudah.
   Map<String, int> kurangStokPolos(InvoiceEntity inv) {
-    final milik = db.store.invoiceItems.values.where((i) => i.invoiceId == inv.id && !perluProduksi(i)).toList();
+    final terkirimIni = qtyTerkirim(inv);
+    final milik = db.store.invoiceItems.values
+        .where((i) => i.invoiceId == inv.id && !perluProduksi(i) && i.qty - (terkirimIni[i.id] ?? 0) > 0)
+        .map((i) => i.copyWith(qty: i.qty - (terkirimIni[i.id] ?? 0)))
+        .toList();
     if (milik.isEmpty) return const {};
     bool lebihDulu(InvoiceEntity o) => o.createdAt < inv.createdAt || (o.createdAt == inv.createdAt && o.id.compareTo(inv.id) < 0);
     final antre = {
@@ -2389,8 +2393,9 @@ class IndopackRepository {
         if (o.id != inv.id && o.statusApproval == 'Disetujui' && o.tanggalKirim == null && o.statusPesanan.toLowerCase() != 'batal' && lebihDulu(o)) o.id,
     };
     final dipakai = <String, int>{};
+    final terkirimLain = {for (final id in antre) id: qtyTerkirim(db.store.invoices[id]!)};
     for (final it in db.store.invoiceItems.values.where((i) => antre.contains(i.invoiceId) && !perluProduksi(i))) {
-      dipakai[it.kodeBarang] = (dipakai[it.kodeBarang] ?? 0) + it.qty;
+      dipakai[it.kodeBarang] = (dipakai[it.kodeBarang] ?? 0) + it.qty - (terkirimLain[it.invoiceId]![it.id] ?? 0);
     }
     final kurang = <String, int>{};
     for (final it in milik) {
@@ -2461,6 +2466,180 @@ class IndopackRepository {
     }
   }
 
+  /// Kiriman bertahap (SJ dengan rincian) sebuah pesanan, urut waktu.
+  List<SuratJalanEntity> kirimanSebagian(String invoiceId) =>
+      db.store.suratJalans.values.where((s) => s.invoiceId == invoiceId && s.rincian != null).toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+  /// Pcs yang sudah dikirim per baris invoice (id baris → pcs).
+  Map<String, int> qtyTerkirim(InvoiceEntity inv) {
+    final hasil = <String, int>{};
+    final bertahap = kirimanSebagian(inv.id);
+    if (bertahap.isEmpty) {
+      if (inv.tanggalKirim == null) return hasil;
+      for (final it in db.store.invoiceItems.values.where((i) => i.invoiceId == inv.id)) {
+        hasil[it.id] = it.qty;
+      }
+      return hasil;
+    }
+    for (final sj in bertahap) {
+      for (final e in sj.rincian!.entries) {
+        hasil[e.key] = (hasil[e.key] ?? 0) + e.value;
+      }
+    }
+    return hasil;
+  }
+
+  /// Pcs yang bisa dikirim sekarang per baris: barang sablon = hasil cetak tugasnya (selesai = target, berjalan =
+  /// jumlah jadi) dikurangi yang sudah dikirim; polos/tutup = sisa pesanan sebatas stok gudang.
+  Map<String, int> qtySiapKirim(InvoiceEntity inv) {
+    if (inv.statusApproval != 'Disetujui' || inv.tanggalKirim != null || inv.statusPesanan.toLowerCase() == 'batal') return const {};
+    final sudah = qtyTerkirim(inv);
+    final jadi = <String, int>{};
+    for (final r in db.taskInvoiceRefs.where((r) => r.invoiceId == inv.id)) {
+      final t = db.store.productionTasks[r.taskId];
+      if (t == null) continue;
+      jadi[t.kodeBarang] = (jadi[t.kodeBarang] ?? 0) + (t.status.toLowerCase() == 'selesai' ? t.qtyTarget : t.qtyJadi);
+    }
+    final stok = <String, int>{};
+    final hasil = <String, int>{};
+    final items = db.store.invoiceItems.values.where((i) => i.invoiceId == inv.id).toList()..sort((a, b) => a.no.compareTo(b.no));
+    for (final it in items) {
+      final sisa = it.qty - (sudah[it.id] ?? 0);
+      if (sisa <= 0) continue;
+      int bisa;
+      if (perluProduksi(it)) {
+        final dicetak = math.min(it.qty, jadi[it.kodeBarang] ?? 0);
+        jadi[it.kodeBarang] = (jadi[it.kodeBarang] ?? 0) - dicetak;
+        bisa = math.max(0, dicetak - (sudah[it.id] ?? 0));
+      } else {
+        final ada = stok[it.kodeBarang] ?? (db.store.products[it.kodeBarang]?.stockQty ?? 0);
+        bisa = math.max(0, math.min(sisa, ada));
+        stok[it.kodeBarang] = ada - bisa;
+      }
+      if (bisa > 0) hasil[it.id] = math.min(bisa, sisa);
+    }
+    return hasil;
+  }
+
+  /// Kirim sebagian (Odoo: delivery bertahap + backorder): satu invoice, beberapa surat jalan. Stok keluar dan
+  /// jurnal penjualan/HPP per kiriman; kiriman yang menuntaskan semua baris menandai pesanan dikirim.
+  Future<SuratJalanEntity> kirimSebagian({
+    required String invoiceId,
+    required Map<String, int> qty,
+    required String namaKurir,
+    required String fotoKurir,
+    String? tanggal,
+  }) async {
+    final inv = db.store.invoices[invoiceId];
+    if (inv == null) throw ArgumentError('Pesanan $invoiceId tidak ditemukan.');
+    if (inv.tanggalKirim != null) throw StateError('Pesanan ${inv.nomorInvoice} sudah terkirim semua.');
+    if (inv.statusApproval != 'Disetujui') throw StateError('Pesanan ${inv.nomorInvoice} belum disetujui.');
+    final kurir = namaKurir.trim();
+    if (kurir.isEmpty) throw ArgumentError('Nama kurir wajib diisi.');
+    if (fotoKurir.trim().isEmpty) throw ArgumentError('Foto kurir dan barang wajib diambil.');
+    final pilih = {for (final e in qty.entries) if (e.value > 0) e.key: e.value};
+    if (pilih.isEmpty) throw ArgumentError('Isi jumlah barang yang dikirim.');
+    final siap = qtySiapKirim(inv);
+    final items = {for (final i in db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId)) i.id: i};
+    for (final e in pilih.entries) {
+      final it = items[e.key];
+      if (it == null) throw ArgumentError('Baris ${e.key} bukan bagian pesanan ini.');
+      if (e.value > (siap[e.key] ?? 0)) {
+        throw StateError('${it.namaBarang}: ${e.value} pcs melebihi yang siap dikirim (${siap[e.key] ?? 0} pcs).');
+      }
+    }
+    final sudah = qtyTerkirim(inv);
+    final lama = kirimanSebagian(invoiceId);
+    final ke = lama.length + 1;
+    final now = DateTime.now();
+    final tgl = tanggal ?? Formatters.getCurrentDateStr();
+    final jam = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    var hpp = 0.0, nilai = 0.0;
+    for (final e in pilih.entries) {
+      final it = items[e.key]!;
+      final q = e.value;
+      final prod = db.store.products[it.kodeBarang];
+      if (prod == null) throw ArgumentError('Barang ${it.kodeBarang} tidak ada di master.');
+      final saldo = prod.stockQty - q;
+      db.store.products[it.kodeBarang] = prod.copyWith(stockQty: saldo);
+      final fifo = await ambilStokFifo(it.kodeBarang, q);
+      hpp += fifo.hpp * q;
+      final dulu = sudah[it.id] ?? 0;
+      db.store.invoiceItems[it.id] = it.copyWith(
+        hppFifoPerPcs: (it.hppFifoPerPcs * dulu + fifo.hpp * q) / (dulu + q),
+        asalBatch: [if ((it.asalBatch ?? '').isNotEmpty) it.asalBatch!, 'Kirim $ke: ${fifo.asal}'].join(' | '),
+      );
+      db.stockMovements.add(StockMovementEntity(
+        id: db.nextMovementId(),
+        tanggal: Formatters.getCurrentDateTimeStr(),
+        kodeBarang: it.kodeBarang,
+        tipe: 'KELUAR',
+        qty: q,
+        referensi: 'Invoice ${inv.nomorInvoice} kiriman ke-$ke',
+        saldoSetelah: saldo,
+        catatan: 'Penjualan, kirim sebagian (FIFO)',
+        invoiceId: inv.id,
+        hargaSatuan: it.hargaSatuan,
+      ));
+      // Tutup yang dibundel ikut keluar sebanding.
+      final lidQ = it.qty > 0 ? (it.qtyTutup * q / it.qty).round() : 0;
+      final warnaTutup = it.warnaTutup?.trim() ?? '-';
+      if (lidQ > 0 && warnaTutup.isNotEmpty && warnaTutup != '-') {
+        final lid = (it.pairedKodeBarang == null ? null : db.store.products[it.pairedKodeBarang!]) ?? await resolveMatchingLid(prod, warnaTutup);
+        if (lid != null) {
+          final cur = db.store.products[lid.kodeBarang]!;
+          db.store.products[lid.kodeBarang] = cur.copyWith(stockQty: cur.stockQty - lidQ);
+          final f = await ambilStokFifo(lid.kodeBarang, lidQ);
+          hpp += f.hpp * lidQ;
+          db.stockMovements.add(StockMovementEntity(
+            id: db.nextMovementId(),
+            tanggal: Formatters.getCurrentDateTimeStr(),
+            kodeBarang: lid.kodeBarang,
+            tipe: 'KELUAR',
+            qty: lidQ,
+            referensi: 'Invoice ${inv.nomorInvoice} kiriman ke-$ke $REF_TUTUP_BUNDLING',
+            saldoSetelah: cur.stockQty - lidQ,
+            catatan: 'Penjualan bundling tutup, kirim sebagian',
+            invoiceId: inv.id,
+            hargaSatuan: cur.hargaBeli,
+          ));
+        }
+      }
+      nilai += q * it.hargaSatuan;
+      await _syncProductByKodeSafely(it.kodeBarang);
+    }
+    final kenaPpn = inv.ppnPersen > 0 && !inv.ppnTermasuk ? 1 + inv.ppnPersen / 100 : 1.0;
+    nilai = (nilai * (1 - inv.diskonPersen / 100) * kenaPpn).roundToDouble();
+    final tuntas = items.values.every((it) => (sudah[it.id] ?? 0) + (pilih[it.id] ?? 0) >= it.qty);
+    // Kiriman terakhir menutup selisih pembulatan supaya total penjualan = total invoice.
+    if (tuntas) nilai = inv.totalAkhir - lama.fold<double>(0.0, (a, s) => a + (s.nilaiKirim ?? 0.0));
+    final sj = SuratJalanEntity(
+      id: 'SJ-$invoiceId-K$ke',
+      nomorSuratJalan: await generateNextSuratJalanNumber(),
+      invoiceId: invoiceId,
+      tanggal: tgl,
+      createdAt: now.millisecondsSinceEpoch,
+      namaKurir: kurir,
+      jamKeluar: jam,
+      fotoKurir: fotoKurir,
+      catatan: 'Kiriman ke-$ke${tuntas ? ' (terakhir)' : ''}',
+      status: 'DALAM_PENGIRIMAN',
+      rincian: pilih,
+      nilaiKirim: nilai,
+      hppKirim: hpp,
+    );
+    db.store.suratJalans[sj.id] = sj;
+    if (tuntas) db.store.invoices[invoiceId] = db.store.invoices[invoiceId]!.copyWith(tanggalKirim: tgl);
+    logActivity(
+      tipe: 'DELIVERY',
+      judul: tuntas ? 'Kiriman terakhir' : 'Kirim sebagian',
+      deskripsi: '${inv.nomorInvoice} · SJ ${sj.nomorSuratJalan} · ${pilih.values.fold(0, (a, b) => a + b)} pcs · $kurir',
+      refId: sj.id,
+    );
+    return sj;
+  }
+
   /// Serahkan pesanan ke kurir (Odoo: validasi delivery order). Surat jalan terbit di sini,
   /// foto kurir + barang wajib, stok keluar dan reservasi dilepas.
   Future<SuratJalanEntity> kirimPesanan({
@@ -2474,6 +2653,19 @@ class IndopackRepository {
     if (inv.tanggalKirim != null) throw StateError('Pesanan ${inv.nomorInvoice} sudah dikirim.');
     if (!siapDikirim(inv)) {
       throw StateError('Pesanan ${inv.nomorInvoice} belum selesai produksi. Surat jalan dibuat setelah produksi selesai.');
+    }
+    if (kirimanSebagian(invoiceId).isNotEmpty) {
+      final sudah = qtyTerkirim(inv);
+      return kirimSebagian(
+        invoiceId: invoiceId,
+        qty: {
+          for (final it in db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId))
+            if (it.qty - (sudah[it.id] ?? 0) > 0) it.id: it.qty - (sudah[it.id] ?? 0),
+        },
+        namaKurir: namaKurir,
+        fotoKurir: fotoKurir,
+        tanggal: tanggal,
+      );
     }
     final kurir = namaKurir.trim();
     if (kurir.isEmpty) throw ArgumentError('Nama kurir wajib diisi.');
@@ -2697,8 +2889,9 @@ class IndopackRepository {
       final items = db.store.invoiceItems.values
           .where((i) => i.invoiceId == inv.id)
           .toList();
+      final terkirim = qtyTerkirim(inv);
       for (final it in items) {
-        hasil[it.kodeBarang] = (hasil[it.kodeBarang] ?? 0) + it.qty;
+        hasil[it.kodeBarang] = (hasil[it.kodeBarang] ?? 0) + it.qty - (terkirim[it.id] ?? 0);
         final lidColor = it.warnaTutup?.trim() ?? '-';
         if (lidColor.isEmpty || lidColor == '-' || it.qtyTutup <= 0) continue;
         final prod = db.store.products[it.kodeBarang];
@@ -2727,6 +2920,7 @@ class IndopackRepository {
           it.statusPesanan.toLowerCase() == 'batal') {
         return false;
       }
+      if (kirimanSebagian(it.id).isNotEmpty) return false; // stok keluar per kiriman
       final sj = db.store.suratJalans.values
           .where((s) => s.invoiceId == it.id)
           .firstOrNull;
@@ -2761,8 +2955,8 @@ class IndopackRepository {
     final payments = db.store.payments.values
         .where((p) => p.invoiceId == invoice.id)
         .toList();
-    final suratJalan = db.store.suratJalans.values
-        .where((s) => s.invoiceId == invoice.id)
+    final suratJalan = (db.store.suratJalans.values.where((s) => s.invoiceId == invoice.id).toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt)))
         .firstOrNull;
 
     final totalPaid = payments.fold<double>(0.0, (s, p) => s + p.jumlah);
@@ -3026,6 +3220,9 @@ class IndopackRepository {
   }) async {
     final inv = db.store.invoices[invoiceId];
     if (inv == null || inv.statusPesanan.toLowerCase() == 'batal') return;
+    if (kirimanSebagian(invoiceId).isNotEmpty) {
+      throw StateError('Pesanan ${inv.nomorInvoice} sudah dikirim sebagian. Barang yang terkirim dikembalikan lewat Retur.');
+    }
 
     final netPaid = db.store.payments.values
         .where((p) => p.invoiceId == invoiceId)
@@ -3660,6 +3857,7 @@ class IndopackRepository {
     for (final inv in invoices) {
       out.addAll(jurnalInvoice(
         inv,
+        kiriman: kirimanSebagian(inv.id),
         itemsPerInvoice[inv.id] ?? const [],
         biayaTutupBundling: tutupBundling[inv.id] ?? 0.0,
         hargaBeli: (kode) => hargaBeli[kode] ?? 0.0,

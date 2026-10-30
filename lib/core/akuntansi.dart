@@ -194,10 +194,31 @@ List<RencanaJurnal> jurnalInvoice(
   List<InvoiceItemEntity> items, {
   double biayaTutupBundling = 0.0,
   required double Function(String kodeBarang) hargaBeli,
+  List<SuratJalanEntity> kiriman = const [],
 }) {
   if (inv.statusApproval != 'Disetujui' ||
       inv.statusPesanan.toLowerCase() == 'batal') {
     return const [];
+  }
+  // Kirim sebagian (Odoo: invoice per delivered qty): penjualan & HPP diakui per surat jalan, sebanding nilainya.
+  if (kiriman.isNotEmpty) {
+    final out = <RencanaJurnal>[];
+    for (final sj in kiriman) {
+      final nilai = sj.nilaiKirim ?? 0.0;
+      if (nilai <= 0) continue;
+      final ppn = inv.totalAkhir > 0 ? (inv.ppnNominal * nilai / inv.totalAkhir).roundToDouble() : 0.0;
+      final j1 = pisahPpn(
+        jurnalDua('INV-${inv.id}-${sj.id}', sj.tanggal, inv.nomorInvoice, 'Penjualan ${inv.nomorInvoice} (${sj.nomorSuratJalan})',
+            Akun.PIUTANG_USAHA, Akun.PENJUALAN, nilai, inv.id),
+        Akun.PENJUALAN,
+        Akun.PPN_KELUARAN,
+        ppn,
+      );
+      final j2 = jurnalDua('HPP-${inv.id}-${sj.id}', sj.tanggal, inv.nomorInvoice, 'HPP ${inv.nomorInvoice} (${sj.nomorSuratJalan})',
+          Akun.HPP, Akun.PERSEDIAAN, sj.hppKirim ?? 0.0, inv.id);
+      out.addAll([?j1, ?j2]);
+    }
+    return out;
   }
   final tanggal = inv.tanggalKirim;
   if (tanggal == null) return const [];

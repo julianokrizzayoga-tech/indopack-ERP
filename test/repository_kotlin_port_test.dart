@@ -1059,6 +1059,37 @@ void main() {
     expect(tugas.any((t) => t.qtyTarget == 500 && t.sumber == 'PESANAN'), isTrue);
   });
 
+  test('partialShipmentsShareOneInvoiceAndPostJournalsPerShipment', () async {
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(stockQty: 50000);
+    await repo.createInvoiceAtomic(invoice('B1').copyWith(subtotal: 5000000, totalAkhir: 5000000), [item('B1', 5000).copyWith(printSablon: 'Sablon 1 sisi')]);
+    db.store.invoices['B1'] = db.store.invoices['B1']!.copyWith(statusApproval: 'Disetujui');
+    final it = itemsOf('B1').single;
+    // Pakai tugas yang dibuat otomatis untuk pesanan ini (customer tes boleh tanpa DP), atau buat bila belum ada.
+    final ada = db.taskInvoiceRefs.where((r) => r.invoiceId == 'B1').map((r) => r.taskId).toList();
+    final tb = ada.isNotEmpty ? ada.first : 'TB';
+    db.store.productionTasks[tb] = (db.store.productionTasks[tb] ??
+            const ProductionTaskEntity(id: 'TB', nomorTask: 'TB', kodeBarang: 'CUP', namaBarang: 'Cup', qtyTarget: 5000, deadlineTanggal: '2026-10-30'))
+        .copyWith(qtyJadi: 1700, status: 'Proses');
+    if (ada.isEmpty) db.taskInvoiceRefs.add(ProductionTaskInvoiceCrossRef(taskId: 'TB', invoiceId: 'B1', qtyDefisit: 5000));
+    // 1.700 sudah dicetak: boleh dikirim 1.700, tidak lebih.
+    expect(repo.qtySiapKirim(db.store.invoices['B1']!), {it.id: 1700});
+    await expectLater(repo.kirimSebagian(invoiceId: 'B1', qty: {it.id: 2000}, namaKurir: 'K', fotoKurir: 'f'), throwsStateError);
+    await repo.kirimSebagian(invoiceId: 'B1', qty: {it.id: 1700}, namaKurir: 'K', fotoKurir: 'f', tanggal: '2026-10-10');
+    expect(db.store.invoices['B1']!.tanggalKirim, isNull, reason: 'masih ada sisa');
+    expect(db.store.products['CUP']!.stockQty, 48300);
+    // Produksi selesai: kirim sisanya lewat tombol Kirim biasa → kiriman terakhir.
+    db.store.productionTasks[tb] = db.store.productionTasks[tb]!.copyWith(status: 'Selesai', qtyJadi: 5000);
+    await repo.kirimPesanan(invoiceId: 'B1', namaKurir: 'K', fotoKurir: 'f', tanggal: '2026-11-02');
+    expect(db.store.invoices['B1']!.tanggalKirim, '2026-11-02');
+    expect(db.store.products['CUP']!.stockQty, 45000);
+    final kiriman = repo.kirimanSebagian('B1');
+    expect(kiriman.map((s) => s.rincian![it.id]), [1700, 3300]);
+    expect(kiriman.fold<double>(0, (a, s) => a + s.nilaiKirim!), db.store.invoices['B1']!.totalAkhir);
+    // Jurnal per kiriman, masing-masing di tanggal kirimnya (Oktober & November).
+    final j = jurnalInvoice(db.store.invoices['B1']!, itemsOf('B1'), hargaBeli: (_) => 0, kiriman: kiriman);
+    expect(j.where((x) => x.kunci.startsWith('INV-B1-')).map((x) => x.tanggal), ['2026-10-10', '2026-11-02']);
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');

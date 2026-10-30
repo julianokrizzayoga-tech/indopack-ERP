@@ -180,6 +180,22 @@ class OrderDetailScreen extends StatelessWidget {
                 ),
               GkButton('Tambah barang', icon: Icons.add_rounded, kind: BtnKind.outline, wide: true, onTap: () => tambahBarangSheet(context, x.d.invoice)),
               const SizedBox(height: 10),
+              if (gk.repo.qtySiapKirim(x.d.invoice).isNotEmpty) ...[
+                GkButton('Kirim sebagian', icon: Icons.local_shipping_outlined, kind: BtnKind.outline, wide: true, onTap: () => kirimSebagianSheet(context, x.d)),
+                const SizedBox(height: 10),
+              ],
+            ],
+            if (gk.repo.kirimanSebagian(x.d.invoice.id) case final kiriman when kiriman.isNotEmpty) ...[
+              SectionHeader('Kiriman', trailing: Text('${kiriman.length} surat jalan', style: tSmall)),
+              GkList(children: [
+                for (final sj in kiriman)
+                  GkTile(
+                    leading: const IconBox(Icons.local_shipping_outlined, soft: Soft.ok),
+                    title: '${sj.nomorSuratJalan} · ${angka(sj.rincian!.values.fold(0, (a, b) => a + b))} pcs',
+                    sub: '${sj.tanggal} · ${sj.namaKurir ?? '-'}${sj.status == 'DITERIMA' ? ' · diterima' : ''}',
+                  ),
+              ]),
+              const SizedBox(height: 10),
             ],
             if (!gk.isOperator) ...[
               SectionHeader('Pembayaran', trailing: Text('maks 3', style: tSmall)),

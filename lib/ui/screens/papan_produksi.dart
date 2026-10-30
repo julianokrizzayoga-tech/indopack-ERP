@@ -17,6 +17,7 @@ enum TahapTugas {
   dikerjakan('Dikerjakan', Soft.red),
   terkendala('Terkendala', Soft.red),
   siapKirim('Selesai produksi', Soft.ok),
+  dikirimSebagian('Dikirim sebagian', Soft.amber),
   dikirim('Dikirim', Soft.ok),
   diterima('Diterima', Soft.ok),
   selesai('Selesai', Soft.gray);
@@ -41,6 +42,7 @@ TahapTugas tahapTugas(ProductionTaskEntity t, [Map<String, int> kurang = const {
   if (st == 'selesai') {
     final inv = _invoice(t);
     if (inv == null) return TahapTugas.selesai; // tugas stok, tanpa pesanan
+    if (inv.tanggalKirim == null && gk.repo.kirimanSebagian(inv.id).isNotEmpty) return TahapTugas.dikirimSebagian;
     return switch (tahapInvoice(inv)) {
       Tahap.lunas => TahapTugas.selesai,
       // Diterima customer (konfirmasi terima di surat jalan), belum lunas.
