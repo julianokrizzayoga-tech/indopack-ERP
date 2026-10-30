@@ -404,7 +404,7 @@ class _POBaruScreenState extends State<POBaruScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text(list[i].supplier, style: tB)),
-                if (i == 0) const Pill('Termurah') else Pill('+${desimal((list[i].hargaBeli + list[i].ongkirPerPcs) / (list[0].hargaBeli + list[0].ongkirPerPcs) * 100 - 100)}%', soft: Soft.gray),
+                if (i == 0) const Pill('Terbaik') else Pill('+${desimal(list[i].hargaEfektif / list[0].hargaEfektif * 100 - 100)}%', soft: Soft.gray),
               ]),
               gap10,
               Row(children: [
@@ -412,12 +412,14 @@ class _POBaruScreenState extends State<POBaruScreen> {
                 Expanded(child: _Kecil('+ ongkir', rp(list[i].ongkirPerPcs))),
                 Expanded(child: _Kecil('Reject QC', list[i].rejectPersen == null ? '—' : '${desimal(list[i].rejectPersen!)}%')),
               ]),
+              const SizedBox(height: 6),
+              Text('Efektif ${rp(list[i].hargaEfektif)} / pcs bagus', style: tB),
               Text('Terakhir ${tglDari(normalTanggal(list[i].tanggal))}', style: tSmall),
             ]),
           ),
           gap10,
         ],
-        const Note('Ketuk supplier untuk pakai harganya. Reject QC dihitung dari penerimaan barang sebelumnya.'),
+        const Note('Urut dari harga efektif: harga + ongkir, dikoreksi reject QC supplier itu saat barang diterima. Ketuk supplier untuk pakai harganya.'),
       ]),
     );
     if (pilih != null && mounted) {

@@ -330,6 +330,10 @@ class HargaSupplierBarang {
   });
 
   double get hargaSampaiGudang => hargaBeli + ongkirPerPcs;
+
+  /// Biaya per pcs yang lolos QC: harga sampai gudang dibagi bagian yang tidak di-reject supplier.
+  /// Rp 400 dengan reject 5 % = Rp 421, lebih mahal dari Rp 410 tanpa reject.
+  double get hargaEfektif => hargaSampaiGudang / (1 - (rejectPersen ?? 0).clamp(0, 90) / 100);
 }
 
 class VendorSummary {
@@ -5604,15 +5608,17 @@ class IndopackRepository {
     final movements = db.stockMovements
         .where((m) => sejenis.containsKey(m.kodeBarang))
         .toList();
-    double? rejectPersen(String kode) {
-      final keluar = movements
-          .where((m) => m.kodeBarang == kode && m.tipe == 'KELUAR')
-          .fold<int>(0, (s, m) => s + m.qty);
-      if (keluar <= 0) return null;
-      final rej = movements
-          .where((m) => m.kodeBarang == kode && m.tipe == 'REJECT')
-          .fold<int>(0, (s, m) => s + m.qty);
-      return rej * 100.0 / keluar;
+    // Reject QC saat barang diterima (cacat dari supplier), per supplier & barang.
+    // Reject produksi (sablon gagal) bukan kesalahan supplier, jadi tidak dihitung.
+    double? rejectPersen(String supplier, String kode) {
+      var baik = 0, reject = 0;
+      for (final m in movements.where((m) => m.tipe == 'MASUK' && m.kodeBarang == kode)) {
+        final sup = db.store.suppliers[m.supplierId]?.nama ?? m.supplierId ?? '';
+        if (sup.trim().toLowerCase() != supplier.trim().toLowerCase()) continue;
+        baik += m.qty;
+        reject += int.tryParse(RegExp(r'Reject QC (\d+)').firstMatch(m.catatan ?? '')?.group(1) ?? '') ?? 0;
+      }
+      return baik + reject == 0 ? null : reject * 100.0 / (baik + reject);
     }
 
     final hasil = <String, HargaSupplierBarang>{};
@@ -5639,7 +5645,7 @@ class IndopackRepository {
             hargaBeli: item.hargaSatuan,
             ongkirPerPcs: ongkirPerPcs,
             tanggal: po.tanggalPesan,
-            rejectPersen: rejectPersen(item.kodeBarang),
+            rejectPersen: rejectPersen(supplier, item.kodeBarang),
           ),
         );
       }
@@ -5654,12 +5660,12 @@ class IndopackRepository {
           hargaBeli: p.hargaBeli,
           ongkirPerPcs: 0.0,
           tanggal: 'harga master',
-          rejectPersen: rejectPersen(p.kodeBarang),
+          rejectPersen: rejectPersen(p.merk, p.kodeBarang),
         );
       }
     }
     final sorted = hasil.values.toList()
-      ..sort((a, b) => a.hargaSampaiGudang.compareTo(b.hargaSampaiGudang));
+      ..sort((a, b) => a.hargaEfektif.compareTo(b.hargaEfektif));
     return sorted;
   }
 

@@ -893,6 +893,21 @@ void main() {
     expect(db.specialPrices['SP-C1-CUP']!.hargaKhusus, 900);
   });
 
+  test('supplierComparisonUsesEffectivePriceWithReceivingReject', () async {
+    // Murah Rp 400 tapi reject QC 5 % → efektif Rp 421; Bagus Rp 410 tanpa reject → terbaik.
+    for (final (id, sup, harga) in [('PA', 'Murah', 400.0), ('PB', 'Bagus', 410.0)]) {
+      db.store.purchaseOrders[id] = PurchaseOrderEntity(id: id, nomorPO: 'PO/$id', supplierId: sup, tanggalPesan: '2026-10-01');
+      db.store.purchaseOrderItems['I$id'] = PurchaseOrderItemEntity(id: 'I$id', poId: id, kodeBarang: 'CUP', namaBarang: 'Cup', qty: 2000, hargaSatuan: harga);
+    }
+    await repo.restockManual(kodeBarang: 'CUP', qty: 1900, tanggal: '2026-10-02', catatan: 'Restock Masuk | Ref: PO/PA | Reject QC 100', hargaSatuan: 400, supplierId: 'Murah');
+    await repo.restockManual(kodeBarang: 'CUP', qty: 2000, tanggal: '2026-10-02', catatan: 'Restock Masuk | Ref: PO/PB', hargaSatuan: 410, supplierId: 'Bagus');
+    final list = await repo.bandingHargaSupplier('CUP');
+    final murah = list.firstWhere((h) => h.supplier == 'Murah');
+    expect(murah.rejectPersen, closeTo(5, 0.01));
+    expect(murah.hargaEfektif, closeTo(421.05, 0.01));
+    expect(list.first.supplier, 'Bagus');
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),
