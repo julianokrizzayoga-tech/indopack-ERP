@@ -46,15 +46,7 @@ class _HomeShellState extends State<HomeShell> {
     final approval = gk.isOwner
         ? gk.db.store.invoices.values.where((i) => i.statusApproval == 'Menunggu Persetujuan').length
         : 0;
-    return Scaffold(
-      backgroundColor: GK.ground,
-      body: IndexedStack(index: tab, children: pages),
-      extendBody: true,
-      bottomNavigationBar: NotchedBottomBar(
-        index: tab,
-        onTap: (i) => setState(() => _tab = i),
-        onAdd: operator ? null : () => showQuickAdd(context),
-        items: operator
+    final items = operator
             ? const [
                 NavItem('Tugas saya', Icons.task_alt_outlined, Icons.task_alt_rounded),
                 NavItem('Jadwal', Icons.calendar_month_outlined, Icons.calendar_month_rounded),
@@ -65,7 +57,62 @@ class _HomeShellState extends State<HomeShell> {
                 const NavItem('Invoices', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
                 const NavItem('Produksi', Icons.precision_manufacturing_outlined, Icons.precision_manufacturing_rounded),
                 NavItem('Lainnya', Icons.apps_outlined, Icons.apps_rounded, badge: approval),
-              ],
+              ];
+    // Tablet landscape / laptop: menu samping, isi halaman tetap dibatasi lebarnya oleh GkPage.
+    if (MediaQuery.sizeOf(context).width >= 900) {
+      return Scaffold(
+        backgroundColor: GK.ground,
+        body: Row(children: [
+          NavigationRail(
+            backgroundColor: GK.surface,
+            selectedIndex: tab,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            labelType: NavigationRailLabelType.all,
+            indicatorColor: GK.redSoft,
+            selectedIconTheme: IconThemeData(color: GK.red),
+            unselectedIconTheme: IconThemeData(color: GK.muted),
+            selectedLabelTextStyle: TextStyle(fontFamily: GK.font, color: GK.red, fontWeight: FontWeight.w800, fontSize: 12),
+            unselectedLabelTextStyle: TextStyle(fontFamily: GK.font, color: GK.muted, fontWeight: FontWeight.w600, fontSize: 12),
+            leading: operator
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Tooltip(
+                      message: 'Buat baru',
+                      child: Material(
+                        color: GK.red,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        child: InkWell(
+                          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          onTap: () => showQuickAdd(context),
+                          child: const SizedBox(width: 56, height: 56, child: Icon(Icons.add_rounded, color: Colors.white, size: 30)),
+                        ),
+                      ),
+                    ),
+                  ),
+            destinations: [
+              for (final it in items)
+                NavigationRailDestination(
+                  icon: Badge(isLabelVisible: it.badge > 0, label: Text('${it.badge}'), child: Icon(it.icon)),
+                  selectedIcon: Icon(it.iconOn),
+                  label: Text(it.label),
+                ),
+            ],
+          ),
+          VerticalDivider(width: 1, color: GK.line),
+          Expanded(child: IndexedStack(index: tab, children: pages)),
+        ]),
+      );
+    }
+    return Scaffold(
+      backgroundColor: GK.ground,
+      body: IndexedStack(index: tab, children: pages),
+      extendBody: true,
+      bottomNavigationBar: NotchedBottomBar(
+        index: tab,
+        onTap: (i) => setState(() => _tab = i),
+        onAdd: operator ? null : () => showQuickAdd(context),
+        items: items,
       ),
     );
   }

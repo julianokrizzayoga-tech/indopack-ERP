@@ -220,6 +220,7 @@ void main() {
     setUp(() => FirebaseAuthManager.testEmailOverride = 'julianokrizzayoga@gmail.com');
     tearDown(() => FirebaseAuthManager.testEmailOverride = null);
     testWidgets('dashboard owner', (t) async => render(t, 'dashboard_owner', const DashboardScreen(), h: 3200));
+    testWidgets('kerangka app', (t) async => render(t, 'kerangka', const HomeShell(), h: 900));
     testWidgets('laporan owner', (t) async => render(t, 'laporan_owner', const LaporanScreen(), h: 1400));
     testWidgets('persetujuan', (t) async => render(t, 'persetujuan', const PersetujuanScreen(), h: 1300));
     testWidgets('pengaturan', (t) async => render(t, 'pengaturan', const PengaturanScreen(), h: 1000));
