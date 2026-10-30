@@ -815,6 +815,40 @@ class AppDatabase {
   late final expenses = TrackedMap<ExpenseEntity>('expenses', log);
   late final cashflowCategories = TrackedMap<CashflowCategoryEntity>('cashflowCategories', log);
 
+  /// Kosongkan data uji di HP (cloud sudah dihapus owner): transaksi + tabel lokal, stok barang jadi 0.
+  /// Tidak dikirim balik ke cloud.
+  void hapusDataUji({bool kontak = false, bool barang = false}) {
+    final prev = log.fromRemote;
+    log.fromRemote = () => true;
+    try {
+      store.purgeOperationalTables();
+      store.hppCustomers.clear();
+      store.penawaranSuppliers.clear();
+      stockMovements.clear();
+      stockBatches.clear();
+      priceHistories.clear();
+      activityLogs.clear();
+      bankMutations.clear();
+      taskInvoiceRefs.clear();
+      expenses.clear();
+      initialBalances.clear();
+      if (kontak) {
+        store.customers.clear();
+        store.suppliers.clear();
+        specialPrices.clear();
+      }
+      if (barang) {
+        store.products.clear();
+      } else {
+        for (final p in store.products.values.toList()) {
+          if (p.stockQty != 0) store.products[p.kodeBarang] = p.copyWith(stockQty: 0);
+        }
+      }
+    } finally {
+      log.fromRemote = prev;
+    }
+  }
+
   /// Lanjut dari id terbesar yang sudah ada, supaya id tidak terulang setelah app dibuka ulang.
   int nextMovementId() =>
       stockMovements.fold<int>(0, (m, e) => e.id > m ? e.id : m) + 1;

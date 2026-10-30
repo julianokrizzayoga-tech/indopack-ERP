@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/backup_service.dart';
 import '../../core/excel_service.dart';
+import '../../core/firestore_sync_manager.dart';
 import '../app.dart';
 import '../kit.dart';
 import '../nav.dart';
@@ -309,8 +310,68 @@ class _BackupScreenState extends State<BackupScreen> {
             ],
           ),
         ),
+        const SectionHeader('Mulai pemakaian'),
+        GkCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: GkTile(
+            leading: const IconBox(Icons.delete_sweep_outlined, soft: Soft.red),
+            title: 'Hapus data uji',
+            sub: 'Kosongkan transaksi percobaan di semua HP sebelum dipakai sungguhan',
+            trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+            onTap: _busy ? null : _hapusDataUji,
+          ),
+        ),
       ],
     );
+  }
+
+  /// Owner: backup ke cloud dulu, lalu hapus data uji di cloud dan di HP ini. HP lain ikut lewat sinyal reset.
+  Future<void> _hapusDataUji() async {
+    var kontak = false, barang = false;
+    final ketik = TextEditingController();
+    final lanjut = await showGkSheet<bool>(
+      context,
+      title: 'Hapus data uji',
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Note(
+            'Dihapus di semua HP: pesanan, pembayaran, kas, hutang-piutang, jurnal, mutasi & batch stok, produksi, '
+            'surat jalan, retur, PO, prospek, penawaran supplier, dan log. Nomor invoice/PO mulai lagi dari 1. '
+            'Stok semua barang jadi 0; isi stok awal lewat stock opname. '
+            'Tetap: profil usaha, rekening, karyawan, etalase web, akun login. '
+            'Backup otomatis diunggah ke cloud dulu, jadi data uji masih bisa dipulihkan.',
+          ),
+          gap10,
+          CheckRow(title: 'Hapus juga customer & supplier', sub: 'Centang bila isinya data uji', value: kontak, onChanged: (v) => set(() => kontak = v)),
+          CheckRow(title: 'Hapus juga master barang', sub: 'Biasanya tidak perlu: barang tetap, stoknya jadi 0', value: barang, onChanged: (v) => set(() => barang = v)),
+          gap10,
+          GkField(label: 'Ketik HAPUS untuk konfirmasi', controller: ketik, white: true),
+          const SizedBox(height: 16),
+          GkButton('Hapus data uji', wide: true, icon: Icons.delete_sweep_outlined, onTap: () {
+            if (ketik.text.trim() == 'HAPUS') {
+              Navigator.pop(ctx, true);
+            } else {
+              toast(ctx, 'Ketik HAPUS dengan huruf besar');
+            }
+          }),
+        ]);
+      }),
+    );
+    if (lanjut != true || !mounted) return;
+    setState(() => _busy = true);
+    final n = await gk.act<int>(context, (r) async {
+      final zip = BackupData.buatZip(gk.local);
+      await BackupCloud.unggah(zip); // gagal = berhenti di sini, belum ada yang dihapus
+      final n = await FirestoreSyncManager.hapusDataUji(kontak: kontak, barang: barang);
+      gk.db.hapusDataUji(kontak: kontak, barang: barang);
+      return n;
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (n != null) {
+      toast(context, '$n data uji dihapus. Backup sebelumnya tersimpan di cloud.');
+      _muatDaftar();
+    }
   }
 }
 

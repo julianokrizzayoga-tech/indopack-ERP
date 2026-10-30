@@ -966,6 +966,20 @@ void main() {
     expect(repo.kelengkapanBarang().values.expand((l) => l).map((p) => p.kodeBarang), isNot(contains('BARU')));
   });
 
+  test('testDataWipeKeepsMastersAndZeroesStock', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    await kirim('I1');
+    expect(db.store.invoices, isNotEmpty);
+    expect(db.stockMovements, isNotEmpty);
+    final customer = db.store.customers.length, barang = db.store.products.length;
+    db.hapusDataUji();
+    expect((db.store.invoices.length, db.store.payments.length, db.stockMovements.length, db.stockBatches.length, db.store.jurnals.length), (0, 0, 0, 0, 0));
+    expect((db.store.customers.length, db.store.products.length), (customer, barang));
+    expect(db.store.products.values.every((p) => p.stockQty == 0), isTrue);
+    db.hapusDataUji(kontak: true);
+    expect(db.store.customers, isEmpty);
+  });
+
   test('purchaseOrderPastEstimateIsFlagged', () async {
     db.store.purchaseOrders['P1'] = const PurchaseOrderEntity(id: 'P1', nomorPO: 'PO-1', supplierId: 'S', tanggalPesan: '2026-10-01', estimasiTerima: '2026-10-05', status: 'Dipesan', totalHarga: 1);
     db.store.purchaseOrders['P2'] = const PurchaseOrderEntity(id: 'P2', nomorPO: 'PO-2', supplierId: 'S', tanggalPesan: '2026-10-01', estimasiTerima: '2026-10-20', status: 'Dipesan', totalHarga: 1);

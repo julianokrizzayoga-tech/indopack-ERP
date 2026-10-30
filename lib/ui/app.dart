@@ -124,6 +124,7 @@ class Gk extends ChangeNotifier {
     FirestoreSyncManager.terimaMutasi = repo.terimaMutasi;
     FirestoreSyncManager.terimaTautanTugas = repo.terimaTautanTugas;
     FirestoreSyncManager.terimaHargaKhusus = repo.terimaHargaKhusus;
+    FirestoreSyncManager.saatReset = db.hapusDataUji;
     if (u != null) {
       // Peran selalu dari daftar email (bukan cache HP), jadi ganti peran cukup ubah daftar.
       role = FirebaseAuthManager.determineRoleForEmail(u.email ?? '');

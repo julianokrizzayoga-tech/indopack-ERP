@@ -189,6 +189,11 @@ class FirestoreSyncManager {
       }
     } catch (_) {}
 
+    // Reset data uji dari owner diterapkan dulu, sebelum app mengunggah ulang data lokal ke cloud.
+    try {
+      await _terapkanReset((await fs.collection('system').doc('meta').get().timeout(const Duration(seconds: 5))).data(), store);
+    } catch (_) {}
+
     try {
       // 1. Listen Products
       _listeners.add(
@@ -635,17 +640,7 @@ class FirestoreSyncManager {
       // 12. Listen Global System Reset (system/meta)
       _listeners.add(
         fs.collection('system').doc('meta').snapshots().listen((snapshot) async {
-          if (!snapshot.exists) return;
-          final remoteResetTime = (snapshot.data()?['lastResetTimestamp'] as num?)?.toInt() ?? 0;
-          try {
-            final prefs = await SharedPreferences.getInstance();
-            final localResetTime = prefs.getInt('last_local_reset_timestamp') ?? 0;
-            final firstSyncTime = prefs.getInt('first_sync_timestamp') ?? 0x1fffffffffffff;
-            if (remoteResetTime > math.max(localResetTime, firstSyncTime)) {
-              store.purgeOperationalTables();
-              await prefs.setInt('last_local_reset_timestamp', remoteResetTime);
-            }
-          } catch (_) {}
+          if (snapshot.exists) await _terapkanReset(snapshot.data(), store);
         }, onError: (_) {}),
       );
 
@@ -1209,50 +1204,81 @@ class FirestoreSyncManager {
     }
   }
 
-  static Future<void> factoryResetForProduction(LocalSyncStore store) async {
+  /// Dipanggil saat owner menghapus data uji dari HP lain: kosongkan juga tabel lokal (mutasi, batch, log).
+  static void Function()? saatReset;
+
+  /// Terapkan sinyal reset `system/meta` bila lebih baru dari reset terakhir HP ini dan dari sinkron pertamanya.
+  static Future<void> _terapkanReset(Map<String, dynamic>? meta, LocalSyncStore store) async {
+    final remoteResetTime = (meta?['lastResetTimestamp'] as num?)?.toInt() ?? 0;
+    if (remoteResetTime == 0) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final localResetTime = prefs.getInt('last_local_reset_timestamp') ?? 0;
+      final firstSyncTime = prefs.getInt('first_sync_timestamp') ?? 0x1fffffffffffff;
+      if (remoteResetTime > math.max(localResetTime, firstSyncTime)) {
+        if (saatReset != null) {
+          saatReset!();
+        } else {
+          store.purgeOperationalTables();
+        }
+        await prefs.setInt('last_local_reset_timestamp', remoteResetTime);
+      }
+    } catch (_) {}
+  }
+
+  /// Koleksi transaksi yang dihapus saat mulai pemakaian. Profil, rekening (settings), karyawan, etalase,
+  /// HPP standar, akun login, dan token notifikasi tetap.
+  static const koleksiDataUji = [
+    'invoices', 'invoice_items', 'payments', 'surat_jalan', 'cashflow_transactions', 'debts', 'production_tasks',
+    'retur_barang', 'purchase_orders', 'stock_movements', 'stock_batches', 'task_invoice_refs', 'jurnal',
+    'activity_logs', 'hpp_customer', 'prospek', 'penawaran_supplier',
+  ];
+
+  /// Owner: hapus data uji di cloud. Semua HP ikut mengosongkan datanya lewat sinyal `system/meta`.
+  /// Nomor dokumen kembali ke 1. Stok barang jadi 0 (atau barang ikut dihapus bila [barang]).
+  /// Galat dilempar (bukan ditelan) supaya owner tahu bila ada yang gagal dihapus.
+  static Future<int> hapusDataUji({bool kontak = false, bool barang = false}) async {
     final fs = _tryFirestore();
+    if (fs == null) throw StateError('Tidak terhubung ke server. Sambungkan internet lalu coba lagi.');
+    final meta = fs.collection('system').doc('meta');
+    // Aturan Firestore: jurnal & log aktivitas hanya boleh dihapus owner selama jendela ini terbuka.
+    await meta.set({'resetSampai': DateTime.now().add(const Duration(minutes: 15)).millisecondsSinceEpoch}, SetOptions(merge: true));
+    var n = 0;
+    Future<void> hapus(Iterable<DocumentReference<Map<String, dynamic>>> refs) async {
+      final l = refs.toList();
+      for (var i = 0; i < l.length; i += 400) {
+        final b = fs.batch();
+        for (final r in l.skip(i).take(400)) {
+          b.delete(r);
+        }
+        await b.commit();
+        n += l.skip(i).take(400).length;
+      }
+    }
+
     isApplyingRemoteChanges = true;
     try {
-      store.purgeOperationalTables();
-      if (fs != null) {
-        const collections = [
-          'products',
-          'customers',
-          'suppliers',
-          'invoices',
-          'invoice_items',
-          'payments',
-          'surat_jalan',
-          'cashflow_transactions',
-          'debts',
-          'production_tasks',
-          'retur_barang',
-          'prospek',
-          'hpp_customer',
-          'hpp_standar',
-        ];
-        for (final colName in collections) {
-          try {
-            final snap = await fs.collection(colName).get();
-            for (final doc in snap.docs) {
-              await doc.reference.delete();
-            }
-          } catch (_) {}
-        }
-        final resetTime = DateTime.now().millisecondsSinceEpoch;
-        await fs.collection('system').doc('meta').set(
-          {
-            'lastResetTimestamp': resetTime,
-            'resetBy': FirebaseAuthManager.getCurrentUserEmail(),
-          },
-          SetOptions(merge: true),
-        );
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setInt('last_local_reset_timestamp', resetTime);
+      for (final k in [...koleksiDataUji, if (kontak) ...['customers', 'suppliers', 'harga_khusus'], if (barang) 'products']) {
+        await hapus((await fs.collection(k).get()).docs.map((d) => d.reference));
       }
-      await FirebaseAuthManager.setCurrentRole(UserRole.SUPER_ADMIN);
+      await hapus((await fs.collection('system').get()).docs.where((d) => d.id.startsWith('nomor_')).map((d) => d.reference));
+      if (!barang) {
+        final produk = (await fs.collection('products').get()).docs;
+        for (var i = 0; i < produk.length; i += 400) {
+          final b = fs.batch();
+          for (final d in produk.skip(i).take(400)) {
+            b.update(d.reference, {'stockQty': 0});
+          }
+          await b.commit();
+        }
+      }
+      final waktu = DateTime.now().millisecondsSinceEpoch;
+      await meta.set({'lastResetTimestamp': waktu, 'resetBy': FirebaseAuthManager.getCurrentUserEmail(), 'resetSampai': 0}, SetOptions(merge: true));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('last_local_reset_timestamp', waktu);
     } finally {
       isApplyingRemoteChanges = false;
     }
+    return n;
   }
 }
