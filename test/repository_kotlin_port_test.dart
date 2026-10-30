@@ -953,6 +953,17 @@ void main() {
     expect(k.ringkas, contains('50% tepat waktu'));
   });
 
+  test('productDataCompletenessListsMissingFields', () async {
+    db.store.products['BARU'] = const ProductEntity(kodeBarang: 'BARU', namaBarang: 'Cup baru', kategori: 'BODY', hargaBeli: 0);
+    final m = repo.kelengkapanBarang();
+    expect(m['Harga beli']!.map((p) => p.kodeBarang), contains('BARU'));
+    expect(m['Area cetak']!.map((p) => p.kodeBarang), contains('BARU'));
+    expect(m['MOQ']!.map((p) => p.kodeBarang), contains('BARU'));
+    db.store.products['BARU'] = const ProductEntity(
+        kodeBarang: 'BARU', namaBarang: 'Cup baru', kategori: 'BODY', hargaBeli: 300, hargaJual: 500, moq: 1000, stokMaks: 20000, uomDusToPcs: 1000, areaCetak: '7x6', gramasi: '9');
+    expect(repo.kelengkapanBarang().values.expand((l) => l).map((p) => p.kodeBarang), isNot(contains('BARU')));
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),

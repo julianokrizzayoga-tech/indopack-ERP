@@ -24,6 +24,8 @@ class ProductEntity {
   final int uomDusToPcs;
   final int? _moq;
   int get moq => _moq ?? (kategori.toUpperCase() == 'TUTUP' ? 0 : 1000);
+  /// MOQ diisi sendiri (bukan angka bawaan).
+  bool get moqDiisi => _moq != null;
   final int stokMaks;
   final String? areaCetak;
   final int stokTersinkron;

@@ -3968,6 +3968,28 @@ class IndopackRepository {
     await saveCompanyProfile(p.copyWith(perangkatJurnal: kodePerangkat, updatedAt: DateTime.now().millisecondsSinceEpoch));
   }
 
+  // ───────── Kelengkapan data barang ─────────
+
+  /// Barang aktif yang datanya belum lengkap, per kolom. Data kosong membuat HPP, saran restock,
+  /// cek area cetak, dan spesifikasi web memakai angka bawaan tanpa terlihat.
+  Map<String, List<ProductEntity>> kelengkapanBarang() {
+    final hasil = <String, List<ProductEntity>>{};
+    void kurang(String kolom, ProductEntity p) => hasil.putIfAbsent(kolom, () => []).add(p);
+    final aktif = db.store.products.values.where((p) => !p.isArchived && p.kategori.toUpperCase() != 'BAHAN PRODUKSI').toList()
+      ..sort((a, b) => a.namaBarang.compareTo(b.namaBarang));
+    for (final p in aktif) {
+      final body = p.kategori.toUpperCase() == 'BODY';
+      if (p.hargaBeli <= 0) kurang('Harga beli', p);
+      if (p.hargaJual <= 0 && p.harga <= 0) kurang('Harga jual', p);
+      if (body && !p.moqDiisi) kurang('MOQ', p);
+      if (p.stokMaks <= 0) kurang('Stok maksimal', p);
+      if (p.uomDusToPcs <= 1) kurang('Isi per dus', p);
+      if (body && (p.areaCetak ?? '').trim().isEmpty) kurang('Area cetak', p);
+      if (body && (p.gramasi ?? '').trim().isEmpty) kurang('Gramasi', p);
+    }
+    return hasil;
+  }
+
   // ───────── Skor supplier (Odoo: vendor evaluation) ─────────
 
   SkorSupplier skorSupplier(SupplierEntity s) {
@@ -4472,6 +4494,13 @@ class IndopackRepository {
       'Faktur supplier belum datang',
       'Barang sudah diterima, lengkapi nomor & tanggal faktur',
       'hutang_piutang',
+    );
+
+    tambah(
+      {for (final l in kelengkapanBarang().values) ...l.map((p) => p.kodeBarang)}.length,
+      'Data barang belum lengkap',
+      'Lengkapi supaya HPP, saran restock, dan web akurat',
+      'kelengkapan_barang',
     );
 
     tambah(

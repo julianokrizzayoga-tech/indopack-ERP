@@ -1292,3 +1292,36 @@ class _Saran extends StatelessWidget {
     );
   }
 }
+
+/// Barang yang datanya belum lengkap, dikelompokkan per kolom; ketuk untuk langsung mengisi.
+class KelengkapanBarangScreen extends StatelessWidget {
+  const KelengkapanBarangScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        final m = gk.repo.kelengkapanBarang();
+        final total = {for (final l in m.values) ...l.map((p) => p.kodeBarang)}.length;
+        return GkPage(
+          title: 'Kelengkapan data barang',
+          subtitle: total == 0 ? 'Semua lengkap' : '$total barang perlu dilengkapi',
+          back: true,
+          children: [
+            const Note('Data yang kosong membuat HPP, saran restock, cek area cetak, dan spesifikasi di web memakai angka bawaan. Ketuk barang untuk mengisi.'),
+            gap10,
+            if (m.isEmpty) const GkCard(child: Text('Semua data barang sudah lengkap.', style: tMuted)),
+            for (final e in m.entries) ...[
+              SectionHeader('${e.key} (${e.value.length})'),
+              GkList(children: [
+                for (final p in e.value.take(30))
+                  GkTile(
+                    title: p.namaBarang,
+                    sub: p.kodeBarang,
+                    trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                    onTap: () => go(context, ProdukFormScreen(produk: p)),
+                  ),
+              ]),
+            ],
+          ],
+        );
+      });
+}

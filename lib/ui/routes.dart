@@ -34,6 +34,7 @@ void daftarRute() {
     'tugas_saya': () => const TugasSayaScreen(),
     'sisa_sablon': () => const SisaSablonScreen(),
     'stock': () => const StokScreen(),
+    'kelengkapan_barang': () => const KelengkapanBarangScreen(),
     'etalase': () => const EtalaseScreen(),
     'opname': () => const StokOpnameScreen(),
     'master_list': () => const MasterListScreen(),
