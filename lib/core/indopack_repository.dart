@@ -5322,11 +5322,46 @@ class IndopackRepository {
     );
   }
 
+  /// Jumlah warna sablon tugas dari item pesanannya (warna 1 & 2); tiap warna = satu kali cetak. Minimal 1.
+  int jumlahWarnaTugas(ProductionTaskEntity t) {
+    bool ada(String? w) => (w ?? '').trim().isNotEmpty && !(w ?? '').toLowerCase().contains('polos');
+    var n = 1;
+    for (final r in db.taskInvoiceRefs.where((r) => r.taskId == t.id)) {
+      for (final it in db.store.invoiceItems.values.where((i) => i.invoiceId == r.invoiceId && i.kodeBarang == t.kodeBarang)) {
+        n = math.max(n, (ada(it.warnaSablon) ? 1 : 0) + (ada(it.warnaSablon2) ? 1 : 0));
+      }
+    }
+    return n;
+  }
+
   double jamTask(ProductionTaskEntity task, JadwalAturan a) {
     final sisa = task.qtyTarget - task.qtyJadi;
-    final jam = JadwalProduksi.jamTask(sisa, task.logoBaru, JadwalProduksi.kecepatan(task.namaBarang, a), a);
+    // 2 warna = 2 kali cetak: qty efektif dikali jumlah warna.
+    final jam = JadwalProduksi.jamTask(sisa * jumlahWarnaTugas(task), task.logoBaru, JadwalProduksi.kecepatan(task.namaBarang, a), a);
     // Sebagian sudah dicetak: screen sudah jadi, tinggal sisa cetak.
     return task.qtyJadi > 0 ? jam - (task.logoBaru ? a.jamScreenBaru : a.jamScreenAda) : jam;
+  }
+
+  /// Kecepatan cetak nyata dari tugas selesai yang tercatat jam Mulai & Selesai (10 terakhir per jenis):
+  /// (qty jadi × warna) ÷ (jam kerja di antara keduanya − waktu screen). Median, supaya satu tugas aneh tidak merusak.
+  ({int? cup, int nCup, int? bowl, int nBowl}) kecepatanAktual(JadwalAturan a) {
+    final cup = <(int, double)>[], bowl = <(int, double)>[];
+    for (final t in db.store.productionTasks.values) {
+      if (t.status.toLowerCase() != 'selesai' || t.mulaiTimestamp == null || t.selesaiTimestamp == null) continue;
+      final jam = JadwalProduksi.jamKerjaAntara(DateTime.fromMillisecondsSinceEpoch(t.mulaiTimestamp!),
+              DateTime.fromMillisecondsSinceEpoch(t.selesaiTimestamp!), a) -
+          (t.logoBaru ? a.jamScreenBaru : a.jamScreenAda);
+      final qty = (t.qtyJadi > 0 ? t.qtyJadi : t.qtyTarget) * jumlahWarnaTugas(t);
+      if (jam < 0.25 || qty <= 0) continue;
+      (JadwalProduksi.isBowl(t.namaBarang) ? bowl : cup).add((t.selesaiTimestamp!, qty / jam));
+    }
+    int? median(List<(int, double)> l) {
+      if (l.isEmpty) return null;
+      final v = (l..sort((x, y) => y.$1.compareTo(x.$1))).take(10).map((x) => x.$2).toList()..sort();
+      return v[v.length ~/ 2].round();
+    }
+
+    return (cup: median(cup), nCup: math.min(cup.length, 10), bowl: median(bowl), nBowl: math.min(bowl.length, 10));
   }
 
   /// Deadline lengkap: tanggal + jam dibutuhkan (bawaan 17:00).
@@ -5340,19 +5375,37 @@ class IndopackRepository {
 
   static DateTime? slotKunciWaktu(ProductionTaskEntity t) => (t.slotKunci ?? '').isEmpty ? null : DateTime.tryParse(t.slotKunci!.replaceFirst(' ', 'T'));
 
-  List<ProductionTaskEntity> urutkanAntrean(List<ProductionTaskEntity> tasks) {
+  /// Sisa waktu longgar (jam kerja): jam kerja sampai deadline dikurangi jam tugas. Kecil = harus mulai duluan.
+  /// Deadline sudah lewat: paling depan, yang paling lama lewat dulu. Tanpa deadline: paling belakang.
+  double sisaLonggar(ProductionTaskEntity t, JadwalAturan a, DateTime sekarang) {
+    final dl = deadlineWaktu(t);
+    if (dl == null) return double.infinity;
+    if (!dl.isAfter(sekarang)) return -1e9 + dl.millisecondsSinceEpoch / 3.6e6;
+    return JadwalProduksi.jamKerjaAntara(sekarang, dl, a) - jamTask(t, a);
+  }
+
+  /// Urutan antrean (Fase 12): sedang dikerjakan tidak disela, urgent manual di depan, sisanya sisa waktu
+  /// longgar terkecil dulu (jam mulai paling lambat, sama dengan dasar label Telat/Urgent/Segera).
+  /// Tanpa [a] (pemanggil lama): deadline paling awal.
+  List<ProductionTaskEntity> urutkanAntrean(List<ProductionTaskEntity> tasks, [JadwalAturan? a, DateTime? sekarang]) {
     final list = tasks
         .where((t) => t.status.toLowerCase() != 'selesai' && t.status != 'Terkendala')
         .toList();
     final jauh = DateTime(9999);
+    final now = sekarang ?? DateTime.now();
+    final longgar = a == null ? const <String, double>{} : {for (final t in list) t.id: sisaLonggar(t, a, now)};
     list.sort((a, b) {
       final pA = a.status.toLowerCase() == 'proses' ? 1 : 0;
       final pB = b.status.toLowerCase() == 'proses' ? 1 : 0;
       if (pA != pB) return pB.compareTo(pA);
-      // Urgent manual (atau stok kurang) selalu di depan; sisanya: jam dibutuhkan paling awal = paling urgent.
+      // Urgent manual selalu di depan.
       final uA = a.urgency == 'Urgent' ? 1 : 0;
       final uB = b.urgency == 'Urgent' ? 1 : 0;
       if (uA != uB) return uB.compareTo(uA);
+      if (longgar.isNotEmpty) {
+        final cmpL = longgar[a.id]!.compareTo(longgar[b.id]!);
+        if (cmpL != 0) return cmpL;
+      }
       final cmpD = (deadlineWaktu(a) ?? jauh).compareTo(deadlineWaktu(b) ?? jauh);
       if (cmpD != 0) return cmpD;
       final cmpIdx = a.orderIndex.compareTo(b.orderIndex);
@@ -5369,7 +5422,8 @@ class IndopackRepository {
   ]) {
     final start = dari ?? LocalDate.now();
     final a = aturanJadwal(profil);
-    final antrean = urutkanAntrean(tasks);
+    final jamMulai = a.jamMulai.floor(), menitMulai = ((a.jamMulai - jamMulai) * 60).round();
+    final antrean = urutkanAntrean(tasks, a, dari == null ? DateTime.now() : DateTime(start.year, start.month, start.day, jamMulai, menitMulai));
     final jamMap = {for (final t in antrean) t.id: jamTask(t, a)};
     // Jadwal hari ini mulai dari jam sekarang (jam yang sudah lewat tidak bisa dipakai).
     final mulaiOffset = dari == null ? JadwalProduksi.offsetDari(DateTime.now(), a) : 0.0;

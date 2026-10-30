@@ -5,6 +5,7 @@ import 'screens/buat_invoice.dart';
 import 'screens/hpp.dart';
 import 'screens/invoices.dart';
 import 'screens/order_detail.dart';
+import 'screens/papan_produksi.dart';
 import 'screens/produksi.dart';
 import 'screens/restock.dart';
 import 'screens/sistem.dart';
@@ -34,6 +35,7 @@ void daftarRute() {
     'tugas_saya': () => const TugasSayaScreen(),
     'sisa_sablon': () => const SisaSablonScreen(),
     'stock': () => const StokScreen(),
+    'papan_produksi': () => const PapanProduksiScreen(),
     'kelengkapan_barang': () => const KelengkapanBarangScreen(),
     'etalase': () => const EtalaseScreen(),
     'opname': () => const StokOpnameScreen(),

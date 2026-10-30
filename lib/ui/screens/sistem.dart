@@ -736,7 +736,25 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
             gap10,
             GkCounter(label: 'Paper bowl', value: _bowl, min: 50, step: 50, onChanged: (v) => setState(() => _bowl = v), format: (v) => '${angka(v)} / jam'),
             gap10,
-            Note('Jam tugas = screening + qty ÷ kecepatan. Contoh: logo baru, cup 5.000 → ${desimal(_baru)} + ${desimal(5000 / _cup)} = ${desimal(_baru + 5000 / _cup)} jam.'),
+            Note('Jam tugas = screening + qty × jumlah warna ÷ kecepatan. Contoh: logo baru 1 warna, cup 5.000 → ${desimal(_baru)} + ${desimal(5000 / _cup)} = ${desimal(_baru + 5000 / _cup)} jam.'),
+            ...() {
+              final k = gk.repo.kecepatanAktual(gk.repo.aturanJadwal(_p));
+              Widget saran(String jenis, int? v, int n, ValueChanged<int> pakai) => v == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Row(children: [
+                        Expanded(child: Text('$jenis aktual ±${angka(v)} / jam (dari $n tugas terakhir)', style: tSmall)),
+                        GkButton('Pakai', kind: BtnKind.tonal, small: true, onTap: () => setState(() => pakai(((v / 50).round() * 50).clamp(50, 1 << 20).toInt()))),
+                      ]),
+                    );
+              return [
+                saran('Cup', k.cup, k.nCup, (v) => _cup = v),
+                saran('Bowl', k.bowl, k.nBowl, (v) => _bowl = v),
+                if (k.cup == null && k.bowl == null)
+                  const Padding(padding: EdgeInsets.only(top: 10), child: Text('Kecepatan aktual muncul setelah operator menekan Mulai dan Selesai di tugas.', style: tSmall)),
+              ];
+            }(),
           ]),
         ),
         daftar('Alasan telat', _telat, (l) => setState(() => _telat = l)),

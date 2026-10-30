@@ -966,6 +966,34 @@ void main() {
     expect(repo.kelengkapanBarang().values.expand((l) => l).map((p) => p.kodeBarang), isNot(contains('BARU')));
   });
 
+  test('queueOrdersByLeastSlackAndColoursDoubleDuration', () async {
+    // Owner 2026-10-30: tugas besar deadline lusa harus mulai sebelum tugas kecil deadline besok bila waktunya lebih mepet.
+    ProductionTaskEntity t(String id, int qty, String deadline) =>
+        ProductionTaskEntity(id: id, nomorTask: id, kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: qty, deadlineTanggal: deadline, logoBaru: false);
+    final a = repo.aturanJadwal(db.store.companyProfile);
+    final rabu = DateTime(2026, 10, 21, 9);
+    final kecil = t('KECIL', 1000, '2026-10-22'), besar = t('BESAR', 12000, '2026-10-23');
+    expect(repo.urutkanAntrean([kecil, besar], a, rabu).map((x) => x.id), ['BESAR', 'KECIL']);
+    expect(repo.urutkanAntrean([kecil, besar]).map((x) => x.id), ['KECIL', 'BESAR'], reason: 'tanpa aturan: deadline saja');
+
+    // 2 warna = 2 kali cetak.
+    final it = item('W1', 1000).copyWith(warnaSablon: 'Hitam', warnaSablon2: 'Merah');
+    db.store.invoiceItems[it.id] = it;
+    db.taskInvoiceRefs.add(ProductionTaskInvoiceCrossRef(taskId: 'KECIL', invoiceId: 'W1', qtyDefisit: 0));
+    expect(repo.jumlahWarnaTugas(kecil), 2);
+    expect(repo.jamTask(kecil, a), closeTo(1 + 2000 / a.pcsPerJamCup, 1e-9));
+  });
+
+  test('actualPrintSpeedFromStartFinishTimes', () async {
+    final a = repo.aturanJadwal(db.store.companyProfile);
+    final mulai = DateTime(2026, 10, 21, 9).millisecondsSinceEpoch, selesai = DateTime(2026, 10, 21, 12).millisecondsSinceEpoch;
+    db.store.productionTasks['A1'] = ProductionTaskEntity(id: 'A1', nomorTask: 'A1', kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: 1600, qtyJadi: 1600, deadlineTanggal: '2026-10-22',
+        status: 'Selesai', logoBaru: false, mulaiTimestamp: mulai, selesaiTimestamp: selesai);
+    // 3 jam kerja - 1 jam screen = 2 jam untuk 1.600 cup = 800 / jam.
+    final k = repo.kecepatanAktual(a);
+    expect((k.cup, k.nCup, k.bowl), (800, 1, null));
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');

@@ -85,6 +85,7 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
           title: 'Produksi',
           subtitle: '$jamKerja · ${desimal(a.jamKerjaPerHari)} jam/hari · Sen–Jum',
           actions: [
+            GkIconButton(icon: Icons.view_list_rounded, label: 'Papan status semua tugas', onTap: () => bukaRute(context, 'papan_produksi')),
             GkIconButton(icon: Icons.content_copy_rounded, label: 'Salin jadwal untuk WhatsApp', onTap: () => _salin(context, h)),
             GkIconButton(icon: Icons.insights_rounded, label: 'Laporan produksi', onTap: () => bukaRute(context, 'laporan_produksi')),
           ],

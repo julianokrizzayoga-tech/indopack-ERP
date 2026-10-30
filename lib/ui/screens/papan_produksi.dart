@@ -1,0 +1,135 @@
+// Papan Produksi (Fase 12, seperti daftar Manufacturing Order Odoo): semua tugas dalam satu daftar,
+// difilter per status. Status mengikuti kejadian di app (Mulai, Selesai, surat jalan, lunas), tidak diisi manual.
+import 'package:flutter/material.dart';
+
+import '../../core/akuntansi.dart' show normalTanggal;
+import '../../core/entities.dart';
+import '../app.dart';
+import '../data.dart';
+import '../format.dart';
+import '../kit.dart';
+import '../nav.dart';
+import '../widgets.dart';
+
+enum TahapTugas {
+  stokKurang('Stok kurang', Soft.amber),
+  antre('Antre', Soft.sky),
+  dikerjakan('Dikerjakan', Soft.red),
+  terkendala('Terkendala', Soft.red),
+  siapKirim('Selesai produksi', Soft.ok),
+  dikirim('Dikirim', Soft.ok),
+  selesai('Selesai', Soft.gray);
+
+  const TahapTugas(this.label, this.soft);
+  final String label;
+  final Soft soft;
+
+  bool get aktif => index <= TahapTugas.terkendala.index;
+}
+
+InvoiceEntity? _invoice(ProductionTaskEntity t) {
+  final ref = gk.db.taskInvoiceRefs.where((r) => r.taskId == t.id).firstOrNull;
+  return ref == null ? null : gk.db.store.invoices[ref.invoiceId];
+}
+
+/// Status satu tugas dari datanya: produksi (status tugas) lalu pengiriman (tahap pesanan).
+TahapTugas tahapTugas(ProductionTaskEntity t) {
+  final st = t.status.toLowerCase();
+  if (t.status == 'Terkendala') return TahapTugas.terkendala;
+  if (st == 'selesai') {
+    final inv = _invoice(t);
+    if (inv == null) return TahapTugas.selesai; // tugas stok, tanpa pesanan
+    return switch (tahapInvoice(inv)) {
+      Tahap.lunas => TahapTugas.selesai,
+      Tahap.dikirim => TahapTugas.dikirim,
+      _ => TahapTugas.siapKirim,
+    };
+  }
+  if (st == 'proses') return TahapTugas.dikerjakan;
+  // shortcut: stok cup dibanding sisa tugas ini saja, belum dikurangi tugas lain yang memakai cup sama.
+  final p = gk.db.store.products[t.kodeBarang];
+  if (p != null && p.stockQty < t.qtyTarget - t.qtyJadi) return TahapTugas.stokKurang;
+  return TahapTugas.antre;
+}
+
+class PapanProduksiScreen extends StatefulWidget {
+  const PapanProduksiScreen({super.key});
+
+  @override
+  State<PapanProduksiScreen> createState() => _PapanProduksiScreenState();
+}
+
+class _PapanProduksiScreenState extends State<PapanProduksiScreen> {
+  TahapTugas? _f; // null = semua yang masih aktif
+  String _q = '';
+
+  String _jamTgl(DateTime d) => '${tglPendek(d)} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        final repo = gk.repo, profil = gk.db.store.companyProfile;
+        final jadwal = repo.susunJadwal(repo.getActiveProductionTasks(), profil);
+        final urutan = {for (final (i, j) in jadwal.tugas.indexed) j.task.id: i};
+        final semua = [
+          for (final t in gk.db.store.productionTasks.values)
+            if (!t.status.toLowerCase().contains('batal')) (t, tahapTugas(t)),
+        ];
+        final jumlah = {for (final s in TahapTugas.values) s: semua.where((x) => x.$2 == s).length};
+        final q = _q.trim().toLowerCase();
+        final isi = semua.where((x) {
+          if (_f == null ? !x.$2.aktif : x.$2 != _f) return false;
+          if (q.isEmpty) return true;
+          final inv = _invoice(x.$1);
+          return '${x.$1.nomorTask} ${x.$1.namaBarang} ${inv == null ? '' : '${inv.nomorInvoice} ${namaCustomer(inv.customerId)}'}'.toLowerCase().contains(q);
+        }).toList()
+          ..sort((a, b) => a.$2.aktif
+              ? (urutan[a.$1.id] ?? 9999).compareTo(urutan[b.$1.id] ?? 9999)
+              : (b.$1.selesaiTimestamp ?? 0).compareTo(a.$1.selesaiTimestamp ?? 0));
+        return GkPage(
+          title: 'Papan produksi',
+          subtitle: '${semua.where((x) => x.$2.aktif).length} tugas aktif',
+          back: true,
+          children: [
+            FilterChips<TahapTugas?>(
+              items: [
+                (null, 'Aktif', semua.where((x) => x.$2.aktif).length),
+                for (final s in TahapTugas.values) (s, s.label, jumlah[s]),
+              ],
+              value: _f,
+              onChanged: (v) => setState(() => _f = v),
+            ),
+            gap10,
+            GkField(label: 'Cari customer, barang, no. tugas/invoice', onChanged: (v) => setState(() => _q = v), white: true, icon: Icons.search_rounded),
+            gap10,
+            if (isi.isEmpty)
+              const GkCard(child: Text('Tidak ada tugas di status ini.', style: tMuted))
+            else
+              GkList(children: [
+                for (final (t, s) in isi.take(150))
+                  () {
+                    final inv = _invoice(t);
+                    final rencana = jadwal.untuk(t.id)?.rencana;
+                    final selesaiRencana = rencana?.selesaiPada;
+                    final dl = DateTime.tryParse(normalTanggal(t.deadlineTanggal));
+                    final ket = s.aktif
+                        ? [
+                            if (dl != null) 'deadline ${tglPendek(dl)} ${t.deadlineJam}',
+                            if (selesaiRencana != null) 'perkiraan ${_jamTgl(selesaiRencana)}${rencana!.telat ? ' (lewat deadline)' : ''}',
+                            if (s == TahapTugas.terkendala && (t.alasanKendala ?? '').isNotEmpty) t.alasanKendala!,
+                          ].join(' · ')
+                        : t.selesaiTimestamp == null
+                            ? ''
+                            : 'selesai ${_jamTgl(DateTime.fromMillisecondsSinceEpoch(t.selesaiTimestamp!))}';
+                    return GkTile(
+                      title: inv == null ? '${t.namaBarang} · stok' : namaCustomer(inv.customerId),
+                      sub: '${t.namaBarang} × ${angka(t.qtyTarget)} · ${t.nomorTask}${ket.isEmpty ? '' : '\n$ket'}',
+                      trailing: Pill(rencana?.telat == true && s.aktif ? 'Telat' : s.label, soft: rencana?.telat == true && s.aktif ? Soft.red : s.soft),
+                      onTap: () => bukaRute(context, 'tugas:${t.id}'),
+                    );
+                  }(),
+              ]),
+            if (isi.length > 150) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Menampilkan 150 teratas. Persempit dengan pencarian.', style: tSmall)),
+          ],
+        );
+      });
+}
