@@ -6,7 +6,7 @@ import logoBulat from "../assets/logo_bulat.jpg";
 const FIREBASE_API_KEY = "AIzaSyA5HigEj9SkPh5XFxE133X76Z5y0sWjAD8";
 
 // Cloudflare Turnstile Official Sitekey (Production IndoPack)
-const TURNSTILE_SITEKEY = import.meta.env.VITE_CLOUDFLARE_SITEKEY || "0x4AAAAAAFmTEd8ThnN4FEfl";
+const TURNSTILE_SITEKEY = import.meta.env.VITE_CLOUDFLARE_SITEKEY || "0x4AAAAAAFmTEf_xDkNACarh1lU1-Co44W0";
 
 export default function AdminLogin({ onLoginSuccess }) {
   const [email, setEmail] = useState("");
