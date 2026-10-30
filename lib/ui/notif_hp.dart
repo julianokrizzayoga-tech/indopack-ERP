@@ -44,6 +44,12 @@ class NotifHp {
     }
   }
 
+  /// Notifikasi push yang datang saat app terbuka.
+  static Future<void> tampil(String judul, String isi, String? rute) async {
+    if (!_siap) return;
+    await _p.show(id: judul.hashCode & 0x0fffffff, title: judul, body: isi, notificationDetails: const NotificationDetails(android: _kanal), payload: rute);
+  }
+
   static Map<String, bool> _saklar(Box<dynamic> box) => {for (final k in JenisAlert.bawaan.keys) k: (box.get(k) as bool?) ?? JenisAlert.bawaan[k]!};
 
   /// Kirim peringatan baru (sekali per id per hari) sesuai saklar di pengaturan.

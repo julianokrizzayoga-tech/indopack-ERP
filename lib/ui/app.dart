@@ -20,6 +20,7 @@ import '../core/unified_storage_manager.dart';
 import 'format.dart';
 import 'kit.dart';
 import 'notif_hp.dart';
+import 'push_hp.dart';
 
 /// Satu objek untuk seluruh app; layar mendengarkan lewat `ListenableBuilder(listenable: gk, ...)`.
 final gk = Gk._();
@@ -136,6 +137,7 @@ class Gk extends ChangeNotifier {
       _unggahTertunda();
       _jadwalBackupOtomatis();
       _cekNotif();
+      unawaited(PushHp.daftar(u.email ?? ''));
     } else {
       await FirestoreSyncManager.stopRealtimeSync();
       await _meta?.cancel();
@@ -253,6 +255,7 @@ class Gk extends ChangeNotifier {
 
   Future<void> signOut() async {
     await local.flush();
+    await PushHp.lepas();
     await FirebaseAuthManager.signOut();
   }
 
