@@ -595,22 +595,24 @@ class PdfService {
               pw.SizedBox(height: 6),
               pw.Text('Jam Keluar : ${suratJalan.jamKeluar ?? '........................'}', style: const pw.TextStyle(fontSize: 8)),
               pw.SizedBox(height: 14),
+              // Sama dengan drawPerhatianBox Kotlin: kotak abu netral, judul hitam di baris sendiri.
               pw.Container(
-                padding: const pw.EdgeInsets.all(6),
+                width: double.infinity,
+                padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: pw.BoxDecoration(
-                  color: PdfColor.fromHex('#FEF3C7'),
-                  border: pw.Border.all(color: PdfColor.fromHex('#F59E0B'), width: 0.5),
-                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
+                  color: PdfColor.fromHex('#F9FAFB'),
+                  border: pw.Border.all(color: PdfColor.fromHex('#9CA3AF'), width: 0.75),
+                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
                 ),
-                child: pw.Text(
-                  'PERHATIAN : Barang yang sudah diterima tidak dapat ditukar / dikembalikan. '
-                  'Klaim hanya dilayani dalam waktu 3 (Tiga) hari setelah barang diterima',
-                  style: pw.TextStyle(
-                    fontSize: 7.5,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColor.fromHex('#B45309'),
+                child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                  pw.Text('PERHATIAN :', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.black)),
+                  pw.SizedBox(height: 3),
+                  pw.Text(
+                    'Barang yang sudah diterima tidak dapat ditukar / dikembalikan. '
+                    'Klaim hanya dilayani dalam waktu 3 (Tiga) hari setelah barang diterima',
+                    style: pw.TextStyle(fontSize: 8, color: PdfColor.fromHex('#1F2937')),
                   ),
-                ),
+                ]),
               ),
             ],
           );
