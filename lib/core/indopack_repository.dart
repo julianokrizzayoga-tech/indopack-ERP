@@ -2466,6 +2466,71 @@ class IndopackRepository {
     }
   }
 
+  /// Customer tidak jadi mengambil sisa pesanan yang sudah dikirim sebagian (Odoo: "no backorder").
+  /// Pesanan ditutup sebesar yang sudah terkirim: baris & total disesuaikan, tugas yang belum jalan dihapus,
+  /// cup yang sudah dicetak tapi tidak dikirim jadi sisa sablon customer, kelebihan bayar jadi kredit customer.
+  Future<void> tutupSisaPesanan(String invoiceId) async {
+    final inv = db.store.invoices[invoiceId];
+    if (inv == null) throw ArgumentError('Pesanan tidak ditemukan.');
+    final kiriman = kirimanSebagian(invoiceId);
+    if (kiriman.isEmpty || inv.tanggalKirim != null) throw StateError('Hanya untuk pesanan yang sudah dikirim sebagian.');
+    final terkirim = qtyTerkirim(inv);
+    final items = db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId).toList();
+    var subtotal = 0.0;
+    for (final it in items) {
+      final q = terkirim[it.id] ?? 0;
+      if (q <= 0) {
+        db.store.invoiceItems.remove(it.id);
+      } else {
+        db.store.invoiceItems[it.id] = it.copyWith(qty: q, subtotal: q * it.hargaSatuan, qtyTutup: it.qty > 0 ? (it.qtyTutup * q / it.qty).round() : 0);
+        subtotal += q * it.hargaSatuan;
+      }
+    }
+    final terkirimPerKode = <String, int>{};
+    for (final it in items) {
+      terkirimPerKode[it.kodeBarang] = (terkirimPerKode[it.kodeBarang] ?? 0) + (terkirim[it.id] ?? 0);
+    }
+    for (final r in db.taskInvoiceRefs.where((r) => r.invoiceId == invoiceId).toList()) {
+      final t = db.store.productionTasks[r.taskId];
+      if (t == null) continue;
+      final dicetak = t.status.toLowerCase() == 'selesai' ? t.qtyTarget : t.qtyJadi;
+      final dikirim = math.min(dicetak, terkirimPerKode[t.kodeBarang] ?? 0);
+      terkirimPerKode[t.kodeBarang] = (terkirimPerKode[t.kodeBarang] ?? 0) - dikirim;
+      if (dicetak <= 0) {
+        db.store.productionTasks.remove(t.id);
+        db.taskInvoiceRefs.removeWhere((x) => x.taskId == t.id);
+        continue;
+      }
+      final lebih = dicetak - dikirim;
+      final selesai = t.copyWith(status: 'Selesai', qtyTarget: dikirim, qtyJadi: dicetak, qtyLebih: t.qtyLebih + lebih, selesaiTimestamp: t.selesaiTimestamp ?? DateTime.now().millisecondsSinceEpoch);
+      db.store.productionTasks[t.id] = selesai;
+      if (lebih > 0) await _catatSablonLebih(selesai, lebih);
+    }
+    final total = kiriman.fold<double>(0.0, (a, s) => a + (s.nilaiKirim ?? 0.0));
+    final dibayar = db.store.payments.values.where((p) => p.invoiceId == invoiceId).fold<double>(0.0, (a, p) => a + p.jumlah);
+    final tglTerakhir = kiriman.last.tanggal;
+    db.store.invoices[invoiceId] = inv.copyWith(
+      subtotal: subtotal,
+      totalAkhir: total,
+      remainingAmount: math.max(0.0, total - dibayar),
+      tanggalKirim: tglTerakhir,
+      statusPesanan: dibayar >= total - 0.5 ? 'Lunas' : inv.statusPesanan,
+      catatan: [if ((inv.catatan ?? '').trim().isNotEmpty) inv.catatan!.trim(), 'Sisa pesanan ditutup (customer tidak mengambil sisa).'].join('\n'),
+    );
+    if (dibayar - total > 0.5) {
+      final id = 'HTG-LEBIH-TUTUP-$invoiceId';
+      db.store.hutangPiutangs[id] = HutangPiutangEntity(
+        id: id,
+        tipe: 'HUTANG',
+        pihak: db.store.customers[inv.customerId]?.namaCustomer ?? 'Customer',
+        keterangan: 'Kelebihan bayar ${inv.nomorInvoice} setelah sisa pesanan ditutup (refund atau potong ke pesanan berikutnya)',
+        nominal: dibayar - total,
+        tanggal: tglTerakhir,
+      );
+    }
+    logActivity(tipe: 'INVOICE', judul: 'Sisa pesanan ditutup', deskripsi: '${inv.nomorInvoice}: ditutup sebesar ${Formatters.formatRupiah(total)}', refId: invoiceId);
+  }
+
   /// Kiriman bertahap (SJ dengan rincian) sebuah pesanan, urut waktu.
   List<SuratJalanEntity> kirimanSebagian(String invoiceId) =>
       db.store.suratJalans.values.where((s) => s.invoiceId == invoiceId && s.rincian != null).toList()
@@ -5405,7 +5470,17 @@ class IndopackRepository {
 
   String _idJasaSablon(String taskId) => 'HTG-SABLON-$taskId';
 
+  /// Operator yang terdaftar sebagai karyawan aktif (dibayar lewat Gaji, mis. borongan per pcs).
+  bool operatorKaryawan(String? operator) {
+    final n = (operator ?? '').trim().toLowerCase();
+    if (n.isEmpty) return false;
+    return db.store.karyawans.values.any((k) =>
+        k.aktif && ((k.namaOperator ?? '').trim().toLowerCase() == n || k.nama.trim().toLowerCase() == n));
+  }
+
   void _catatJasaSablon(ProductionTaskEntity task, int qtyReject) {
+    // Dicetak operator sendiri: upahnya masuk slip gaji (borongan), bukan hutang ke mitra sablon. Mencegah biaya ganda.
+    if (operatorKaryawan(task.operator)) return;
     final mitra = db.store.suppliers.values
         .where((s) => s.tarifSablonPerPcs > 0)
         .firstOrNull;

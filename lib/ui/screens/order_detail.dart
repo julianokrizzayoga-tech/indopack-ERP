@@ -196,6 +196,20 @@ class OrderDetailScreen extends StatelessWidget {
                   ),
               ]),
               const SizedBox(height: 10),
+              if (x.d.invoice.tanggalKirim == null && !gk.isOperator) ...[
+                GkButton('Tutup pesanan (sisa tidak jadi)', icon: Icons.task_alt_rounded, kind: BtnKind.text, wide: true, onTap: () async {
+                  final ya = await confirmDialog(
+                    context,
+                    title: 'Tutup sisa pesanan?',
+                    message: 'Pesanan ditutup sebesar barang yang sudah dikirim. Total & tagihan disesuaikan, tugas yang belum dicetak dihapus, '
+                        'cup yang sudah dicetak tapi tidak dikirim jadi sisa sablon customer, kelebihan bayar jadi kredit customer.',
+                    yes: 'Tutup pesanan',
+                    icon: Icons.task_alt_rounded,
+                  );
+                  if (ya && context.mounted) await gk.act(context, (r) => r.tutupSisaPesanan(x.d.invoice.id), done: 'Pesanan ditutup sebesar yang terkirim');
+                }),
+                const SizedBox(height: 10),
+              ],
             ],
             if (!gk.isOperator) ...[
               SectionHeader('Pembayaran', trailing: Text('maks 3', style: tSmall)),

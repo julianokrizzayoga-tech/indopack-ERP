@@ -1090,6 +1090,32 @@ void main() {
     expect(j.where((x) => x.kunci.startsWith('INV-B1-')).map((x) => x.tanggal), ['2026-10-10', '2026-11-02']);
   });
 
+  test('closingRemainderAfterPartialShipment', () async {
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(stockQty: 50000);
+    await repo.createInvoiceAtomic(invoice('C9').copyWith(subtotal: 5000000, totalAkhir: 5000000), [item('C9', 5000).copyWith(printSablon: 'Sablon 1 sisi')]);
+    db.store.invoices['C9'] = db.store.invoices['C9']!.copyWith(statusApproval: 'Disetujui');
+    final it = itemsOf('C9').single;
+    final ada = db.taskInvoiceRefs.where((r) => r.invoiceId == 'C9').map((r) => r.taskId).toList();
+    final tb = ada.isNotEmpty ? ada.first : 'TC';
+    db.store.productionTasks[tb] = (db.store.productionTasks[tb] ??
+            const ProductionTaskEntity(id: 'TC', nomorTask: 'TC', kodeBarang: 'CUP', namaBarang: 'Cup', qtyTarget: 5000, deadlineTanggal: '2026-10-30'))
+        .copyWith(qtyJadi: 2000, status: 'Proses');
+    if (ada.isEmpty) db.taskInvoiceRefs.add(ProductionTaskInvoiceCrossRef(taskId: 'TC', invoiceId: 'C9', qtyDefisit: 5000));
+    await repo.kirimSebagian(invoiceId: 'C9', qty: {it.id: 1700}, namaKurir: 'K', fotoKurir: 'f', tanggal: '2026-10-10');
+    await repo.tutupSisaPesanan('C9');
+    final inv = db.store.invoices['C9']!;
+    expect((inv.totalAkhir, inv.tanggalKirim), (1700000.0, '2026-10-10'));
+    expect(itemsOf('C9').single.qty, 1700);
+    // 2.000 dicetak, 1.700 dikirim: 300 jadi sisa sablon customer.
+    expect((await repo.sisaSablonCustomer(inv.customerId)).fold(0, (a, s) => a + s.qty), 300);
+  });
+
+  test('inHouseOperatorIsPaidByPayrollNotPartnerHutang', () async {
+    db.store.karyawans['K1'] = const KaryawanEntity(id: 'K1', nama: 'Iqbal', skema: 'BORONGAN', tarifPcs: 50);
+    expect(repo.operatorKaryawan('iqbal'), isTrue);
+    expect(repo.operatorKaryawan('Mitra Luar'), isFalse);
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');
