@@ -360,6 +360,11 @@ void main() {
     expect(FirebaseAuthManager.determineRoleForEmail('gudang.produksi@gmail.com'), UserRole.SUPER_ADMIN);
     expect(FirebaseAuthManager.determineRoleForEmail(' IndopackLestari56@gmail.com '), UserRole.OPERATOR);
     expect(FirebaseAuthManager.determineRoleForEmail('rafkazrul@gmail.com'), UserRole.SUPER_ADMIN);
+    // Operator ke-2 yang ditambah owner dari app (menu Staf).
+    FirebaseAuthManager.stafTambahan = {'operator2@gmail.com': 'OPERATOR', 'admin2@gmail.com': 'ADMIN'};
+    expect(FirebaseAuthManager.determineRoleForEmail(' Operator2@gmail.com '), UserRole.OPERATOR);
+    expect(FirebaseAuthManager.determineRoleForEmail('admin2@gmail.com'), UserRole.SUPER_ADMIN);
+    FirebaseAuthManager.stafTambahan = {};
   });
 
   test('kodeSkuOtomatis sama dengan buildKodeAndNama Kotlin', () {

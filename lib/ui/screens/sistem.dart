@@ -821,16 +821,71 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
 
 // ───────────────────────── Staf ─────────────────────────
 
-class StafScreen extends StatelessWidget {
+class StafScreen extends StatefulWidget {
   const StafScreen({super.key});
 
+  @override
+  State<StafScreen> createState() => _StafScreenState();
+}
+
+class _StafScreenState extends State<StafScreen> {
   Future<List<(String, UserRole)>> _muat() async {
+    await FirebaseAuthManager.muatStaf();
     try {
       final q = await FirebaseFirestore.instance.collection('users').get();
-      return [for (final d in q.docs) (d.id, UserRole.fromString(d.data()['role'] as String?))]..sort((a, b) => a.$1.compareTo(b.$1));
+      final ada = {for (final d in q.docs) d.id: UserRole.fromString(d.data()['role'] as String?)};
+      for (final e in FirebaseAuthManager.stafTambahan.entries) {
+        ada.putIfAbsent(e.key, () => UserRole.fromString(e.value == 'OPERATOR' ? 'OPERATOR' : 'SUPER_ADMIN'));
+      }
+      return [for (final e in ada.entries) (e.key, e.value)]..sort((a, b) => a.$1.compareTo(b.$1));
     } catch (_) {
-      return const [];
+      return [for (final e in FirebaseAuthManager.stafTambahan.entries) (e.key, e.value == 'OPERATOR' ? UserRole.OPERATOR : UserRole.SUPER_ADMIN)];
     }
+  }
+
+  Future<void> _tambah() async {
+    final email = TextEditingController();
+    var peran = 'OPERATOR';
+    final ok = await showGkSheet<bool>(
+      context,
+      title: 'Tambah staf',
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkField(label: 'Email staf', controller: email, keyboard: TextInputType.emailAddress, white: true, autofocus: true),
+            gap10,
+            SegmentedTabs<String>(items: const [('OPERATOR', 'Operator'), ('ADMIN', 'Admin')], value: peran, onChanged: (v) => set(() => peran = v)),
+            gap10,
+            Text('Akun login dibuat otomatis dan staf menerima email untuk mengatur password sendiri. Operator hanya melihat jadwal & tugas, tanpa harga dan uang.', style: tSmall),
+            const SizedBox(height: 16),
+            GkButton('Tambah & kirim email', icon: Icons.person_add_alt_1_rounded, wide: true, onTap: () {
+              final e = email.text.trim().toLowerCase();
+              if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) {
+                toast(ctx, 'Email tidak valid');
+                return;
+              }
+              Navigator.pop(ctx, true);
+            }),
+          ])),
+    );
+    if (ok != true || !mounted) return;
+    final e = email.text.trim().toLowerCase();
+    final baru = await gk.act<bool>(context, (r) async {
+      await FirebaseAuthManager.simpanStaf({...FirebaseAuthManager.stafTambahan, e: peran});
+      return FirebaseAuthManager.buatAkunStaf(e);
+    });
+    if (baru != null && mounted) {
+      toast(context, baru ? 'Akun $e dibuat. Email atur password sudah dikirim.' : '$e sudah punya akun. Email atur password dikirim ulang.');
+      setState(() {});
+    }
+  }
+
+  Future<void> _hapus(String email) async {
+    final ya = await confirmDialog(context, title: 'Cabut akses $email?', message: 'Staf ini tidak bisa lagi membuka data Indopack.', yes: 'Cabut', danger: true);
+    if (!ya || !mounted) return;
+    final ok = await gk.act<bool>(context, (r) async {
+      await FirebaseAuthManager.simpanStaf({...FirebaseAuthManager.stafTambahan}..remove(email));
+      return true;
+    }, done: 'Akses $email dicabut');
+    if (ok == true && mounted) setState(() {});
   }
 
   @override
@@ -861,10 +916,18 @@ class StafScreen extends StatelessWidget {
                 GkTile(
                   leading: Monogram(email, tone: toneFor(email), small: true),
                   title: email,
-                  sub: email == gk.email ? 'kamu' : null,
-                  trailing: FirebaseAuthManager.isOwner(email) ? const OwnerTag() : Pill(role.displayName, soft: Soft.gray),
+                  sub: email == gk.email ? 'kamu' : (FirebaseAuthManager.stafTambahan.containsKey(email) ? 'ditambah dari app' : null),
+                  trailing: FirebaseAuthManager.isOwner(email)
+                      ? const OwnerTag()
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          Pill(role.displayName, soft: Soft.gray),
+                          if (FirebaseAuthManager.stafTambahan.containsKey(email))
+                            GkIconButton(icon: Icons.person_remove_outlined, label: 'Cabut akses', onTap: () => _hapus(email)),
+                        ]),
                 ),
             ]),
+          gap10,
+          GkButton('Tambah staf', icon: Icons.person_add_alt_1_rounded, kind: BtnKind.outline, wide: true, onTap: _tambah),
           const SectionHeader('Hak tiap peran'),
           GkCard(
             child: Column(children: [
@@ -888,7 +951,7 @@ class StafScreen extends StatelessWidget {
             ]),
           ),
           gap10,
-          const Note('Akun baru boleh masuk setelah emailnya ditambahkan ke daftar akses server (minta ke pengembang).'),
+          const Note('Staf yang ditambah di sini langsung bisa login setelah mengatur password dari email. Untuk gaji borongan, daftarkan juga di menu Gaji dengan nama operator yang sama.'),
         ],
       ),
     );

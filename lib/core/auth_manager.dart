@@ -1,6 +1,9 @@
 // FirebaseAuthManager (Flutter) — 1:1 dengan com.gudangku.admin.auth.FirebaseAuthManager di Kotlin.
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum UserRole {
@@ -84,8 +87,51 @@ class FirebaseAuthManager {
   static const Set<String> operatorEmails = {'indopacklestari56@gmail.com'};
 
   /// Peran dari daftar email, bukan tebakan kata di email dan bukan dokumen `users` (bisa diubah sendiri oleh staf).
-  static UserRole determineRoleForEmail(String email) =>
-      operatorEmails.contains(email.trim().toLowerCase()) ? UserRole.OPERATOR : UserRole.SUPER_ADMIN;
+  static UserRole determineRoleForEmail(String email) {
+    final e = email.trim().toLowerCase();
+    return operatorEmails.contains(e) || stafTambahan[e] == 'OPERATOR' ? UserRole.OPERATOR : UserRole.SUPER_ADMIN;
+  }
+
+  /// Staf yang ditambah owner dari app (Firestore staf/daftar): email → 'ADMIN' | 'OPERATOR'.
+  /// Aturan server (isStaff) membaca dokumen yang sama, jadi akses ikut terbuka tanpa deploy.
+  static Map<String, String> stafTambahan = {};
+
+  static Future<void> muatStaf() async {
+    final fs = _tryFirestore();
+    if (fs == null) return;
+    try {
+      final d = await fs.collection('staf').doc('daftar').get();
+      stafTambahan = {for (final e in ((d.data()?['emails'] as Map?) ?? const {}).entries) e.key.toString(): e.value.toString()};
+    } catch (_) {}
+  }
+
+  /// Owner: simpan daftar staf tambahan.
+  static Future<void> simpanStaf(Map<String, String> daftar) async {
+    await FirebaseFirestore.instance.collection('staf').doc('daftar').set({'emails': daftar, 'updatedAt': DateTime.now().millisecondsSinceEpoch});
+    stafTambahan = Map.of(daftar);
+  }
+
+  /// Buat akun login staf tanpa mengganti sesi owner (app Firebase kedua), lalu kirim email "atur password".
+  /// Password tidak pernah diketik owner. false = akun sudah ada (email atur password tetap dikirim).
+  static Future<bool> buatAkunStaf(String email) async {
+    final e = email.trim().toLowerCase();
+    final app = await Firebase.initializeApp(name: 'staf-${DateTime.now().millisecondsSinceEpoch}', options: Firebase.app().options);
+    try {
+      final r = Random.secure();
+      const huruf = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#';
+      var baru = true;
+      try {
+        await FirebaseAuth.instanceFor(app: app).createUserWithEmailAndPassword(email: e, password: List.generate(24, (_) => huruf[r.nextInt(huruf.length)]).join());
+      } on FirebaseAuthException catch (x) {
+        if (x.code != 'email-already-in-use') rethrow;
+        baru = false;
+      }
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: e);
+      return baru;
+    } finally {
+      await app.delete();
+    }
+  }
 
   static Future<UserRole> getCurrentRole() async {
     try {
