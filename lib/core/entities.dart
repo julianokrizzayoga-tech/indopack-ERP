@@ -2484,3 +2484,49 @@ class KaryawanEntity {
     );
   }
 }
+
+/// Penawaran harga dari supplier (Odoo: vendor pricelist): harga per barang, minimal qty, masa berlaku.
+/// [supplier] = nama supplier (sama dengan perbandingan harga & PO).
+class PenawaranSupplierEntity {
+  final String id;
+  final String supplier;
+  final String kodeBarang;
+  final double harga;
+  final int minQty;
+  /// yyyy-MM-dd, masih berlaku sampai tanggal ini.
+  final String berlakuSampai;
+  final String? catatan;
+  final String tanggal;
+
+  const PenawaranSupplierEntity({
+    required this.id,
+    required this.supplier,
+    required this.kodeBarang,
+    required this.harga,
+    this.minQty = 0,
+    required this.berlakuSampai,
+    this.catatan,
+    required this.tanggal,
+  });
+
+  Map<String, dynamic> toFirestoreMap() => {
+        'supplier': supplier,
+        'kodeBarang': kodeBarang,
+        'harga': harga,
+        'minQty': minQty,
+        'berlakuSampai': berlakuSampai,
+        'catatan': catatan,
+        'tanggal': tanggal,
+      };
+
+  factory PenawaranSupplierEntity.fromFirestore(String id, Map<String, dynamic> d) => PenawaranSupplierEntity(
+        id: id,
+        supplier: d['supplier'] as String? ?? '',
+        kodeBarang: d['kodeBarang'] as String? ?? '',
+        harga: (d['harga'] as num?)?.toDouble() ?? 0.0,
+        minQty: (d['minQty'] as num?)?.toInt() ?? 0,
+        berlakuSampai: d['berlakuSampai'] as String? ?? '',
+        catatan: d['catatan'] as String?,
+        tanggal: d['tanggal'] as String? ?? '',
+      );
+}

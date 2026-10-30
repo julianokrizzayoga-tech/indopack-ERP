@@ -976,3 +976,9 @@ extension KaryawanEntityJson on KaryawanEntity {
 }
 
 KaryawanEntity karyawanEntityFromJson(Map<String, dynamic> m) => KaryawanEntity.fromFirestore(m['id'] as String, m);
+
+extension PenawaranSupplierEntityJson on PenawaranSupplierEntity {
+  Map<String, Object?> toJson() => {'id': id, ...toFirestoreMap()};
+}
+
+PenawaranSupplierEntity penawaranSupplierEntityFromJson(Map<String, dynamic> m) => PenawaranSupplierEntity.fromFirestore(m['id'] as String, m);

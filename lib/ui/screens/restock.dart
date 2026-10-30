@@ -414,7 +414,7 @@ class _POBaruScreenState extends State<POBaruScreen> {
               ]),
               const SizedBox(height: 6),
               Text('Efektif ${rp(list[i].hargaEfektif)} / pcs bagus', style: tB),
-              Text('Terakhir ${tglDari(normalTanggal(list[i].tanggal))}', style: tSmall),
+              Text(list[i].penawaranSampai != null ? 'Penawaran berlaku s/d ${tglDari(list[i].penawaranSampai!)}' : 'Terakhir ${tglDari(normalTanggal(list[i].tanggal))}', style: tSmall),
             ]),
           ),
           gap10,
@@ -473,7 +473,11 @@ class _POBaruScreenState extends State<POBaruScreen> {
         ]);
       }),
     );
-    if (p != null) setState(() => _baris.add(_BarisPo(p, p.uomDusToPcs > 0 ? p.uomDusToPcs * 5 : 5000, p.hargaBeli)));
+    if (p == null) return;
+    final qty = p.uomDusToPcs > 0 ? p.uomDusToPcs * 5 : 5000;
+    // Harga dari penawaran supplier yang masih berlaku (Odoo: vendor pricelist), selain itu harga beli master.
+    final pw = _sup == null ? null : gk.repo.penawaranBerlaku(_sup!.nama, p.kodeBarang, qty: qty);
+    setState(() => _baris.add(_BarisPo(p, qty, pw?.harga ?? p.hargaBeli)));
   }
 }
 

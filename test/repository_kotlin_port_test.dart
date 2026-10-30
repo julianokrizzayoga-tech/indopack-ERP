@@ -908,6 +908,22 @@ void main() {
     expect(list.first.supplier, 'Bagus');
   });
 
+  test('supplierQuotesJoinPriceComparisonAndPoDefaults', () async {
+    // Odoo vendor pricelist: penawaran berlaku ikut perbandingan walau belum pernah PO.
+    await repo.simpanPenawaran(const PenawaranSupplierEntity(
+        id: 'Q1', supplier: 'Baru', kodeBarang: 'CUP', harga: 380, minQty: 5000, berlakuSampai: '2099-12-31', tanggal: '2026-10-30'));
+    await repo.simpanPenawaran(const PenawaranSupplierEntity(
+        id: 'Q2', supplier: 'Lama', kodeBarang: 'CUP', harga: 300, berlakuSampai: '2020-01-01', tanggal: '2019-12-01'));
+    final list = await repo.bandingHargaSupplier('CUP');
+    expect(list.first.supplier, 'Baru');
+    expect(list.first.penawaranSampai, '2099-12-31');
+    expect(list.any((h) => h.supplier == 'Lama'), isFalse, reason: 'penawaran kedaluwarsa tidak dipakai');
+    expect(repo.penawaranBerlaku('Baru', 'CUP', qty: 6000)?.harga, 380);
+    expect(repo.penawaranBerlaku('Baru', 'CUP', qty: 1000), isNull, reason: 'di bawah minimal qty');
+    await repo.hapusPenawaran('Q1');
+    expect(repo.penawaranBerlaku('Baru', 'CUP', qty: 6000), isNull);
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),

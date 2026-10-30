@@ -99,6 +99,9 @@ abstract class LocalSyncStore {
   void upsertKaryawan(KaryawanEntity k);
   void deleteKaryawanById(String id);
 
+  void upsertPenawaranSupplier(PenawaranSupplierEntity p);
+  void deletePenawaranSupplierById(String id);
+
   void upsertHppCustomer(HppCustomerEntity hpp);
   void deleteHppCustomerById(String id);
 
@@ -543,6 +546,25 @@ class FirestoreSyncManager {
               final d = change.doc.data();
               if (d == null) continue;
               store.upsertProspek(ProspekEntity.fromFirestore(change.doc.id, d));
+            }
+          } finally {
+            isApplyingRemoteChanges = false;
+          }
+        }, onError: (_) {}),
+      );
+
+      // 11f. Penawaran harga supplier (vendor pricelist).
+      _listeners.add(
+        fs.collection('penawaran_supplier').snapshots().listen((snapshot) {
+          isApplyingRemoteChanges = true;
+          try {
+            for (final change in snapshot.docChanges) {
+              if (change.type == DocumentChangeType.removed) {
+                store.deletePenawaranSupplierById(change.doc.id);
+                continue;
+              }
+              final d = change.doc.data();
+              if (d != null) store.upsertPenawaranSupplier(PenawaranSupplierEntity.fromFirestore(change.doc.id, d));
             }
           } finally {
             isApplyingRemoteChanges = false;

@@ -775,6 +775,25 @@ class SupplierDetailScreen extends StatelessWidget {
                 if ((s.catatan ?? '').isNotEmpty) KV('Catatan', s.catatan!),
               ]),
             ),
+            SectionHeader('Penawaran harga', action: 'Tambah', onAction: () => penawaranSheet(context, s.nama)),
+            () {
+              final hari = isoTgl(DateTime.now());
+              final l = gk.db.store.penawaranSuppliers.values.where((p) => p.supplier.trim().toLowerCase() == s.nama.trim().toLowerCase()).toList()
+                ..sort((a, b) => b.berlakuSampai.compareTo(a.berlakuSampai));
+              if (l.isEmpty) return const GkCard(child: Text('Belum ada penawaran. Catat harga yang dikirim supplier lewat WA supaya ikut dibandingkan.', style: tMuted));
+              return GkList(children: [
+                for (final p in l)
+                  GkTile(
+                    title: gk.db.store.products[p.kodeBarang]?.namaBarang ?? p.kodeBarang,
+                    sub: '${p.minQty > 0 ? 'min ${angka(p.minQty)} pcs · ' : ''}s/d ${tglDari(p.berlakuSampai)}',
+                    onTap: () => penawaranSheet(context, s.nama, lama: p),
+                    trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Text(rp(p.harga), style: tB),
+                      if (p.berlakuSampai.compareTo(hari) < 0) const Pill('Kedaluwarsa', soft: Soft.gray),
+                    ]),
+                  ),
+              ]);
+            }(),
             if ((ringkas?.hargaTerakhir ?? const []).isNotEmpty) ...[
               const SectionHeader('Barang & harga terakhir'),
               GkList(children: [
@@ -912,4 +931,84 @@ class _Label extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 6),
         child: Text(text, style: const TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
       );
+}
+
+/// Catat / ubah penawaran harga supplier (Odoo: vendor pricelist).
+Future<void> penawaranSheet(BuildContext context, String supplier, {PenawaranSupplierEntity? lama}) {
+  String? kode = lama?.kodeBarang;
+  final cari = TextEditingController();
+  final harga = TextEditingController(text: lama == null ? '' : angka(lama.harga));
+  final minQty = TextEditingController(text: lama == null || lama.minQty == 0 ? '' : angka(lama.minQty));
+  final catatan = TextEditingController(text: lama?.catatan);
+  var sampai = lama == null ? DateTime.now().add(const Duration(days: 30)) : (DateTime.tryParse(lama.berlakuSampai) ?? DateTime.now());
+  return showGkSheet<void>(
+    context,
+    title: lama == null ? 'Penawaran harga baru' : 'Ubah penawaran',
+    trailing: Text(supplier, style: tSmall),
+    builder: (context) => StatefulBuilder(builder: (context, set) {
+      final q = cari.text.trim().toLowerCase();
+      final barang = gk.db.store.products.values
+          .where((p) => !p.isArchived && (q.isEmpty || '${p.namaBarang} ${p.kodeBarang}'.toLowerCase().contains(q)))
+          .take(8)
+          .toList();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (kode == null) ...[
+          GkField(label: 'Cari barang', controller: cari, white: true, autofocus: true, onChanged: (_) => set(() {})),
+          gap10,
+          GkList(children: [
+            for (final p in barang) GkTile(title: p.namaBarang, sub: p.kodeBarang, onTap: () => set(() => kode = p.kodeBarang)),
+          ]),
+        ] else ...[
+          GkTile(
+            title: gk.db.store.products[kode]?.namaBarang ?? kode!,
+            sub: kode,
+            trailing: lama == null ? GkButton('Ganti', kind: BtnKind.text, small: true, onTap: () => set(() => kode = null)) : null,
+          ),
+          gap10,
+          Two(
+            GkField(label: 'Harga / pcs', controller: harga, white: true, prefix: 'Rp ', keyboard: TextInputType.number),
+            GkField(label: 'Minimal qty (opsional)', controller: minQty, white: true, keyboard: TextInputType.number),
+          ),
+          gap10,
+          GkTile(
+            title: 'Berlaku sampai',
+            trailing: Text(tglHari(sampai), style: tB),
+            onTap: () async {
+              final d = await showDatePicker(context: context, initialDate: sampai, firstDate: DateTime(2020), lastDate: DateTime.now().add(const Duration(days: 730)));
+              if (d != null) set(() => sampai = d);
+            },
+          ),
+          gap10,
+          GkField(label: 'Catatan (opsional)', controller: catatan, white: true),
+          const SizedBox(height: 16),
+          GkButton('Simpan penawaran', wide: true, onTap: () async {
+            final ok = await gk.act(context, (r) async {
+              await r.simpanPenawaran(PenawaranSupplierEntity(
+                id: lama?.id ?? 'PNW-${DateTime.now().millisecondsSinceEpoch}',
+                supplier: supplier,
+                kodeBarang: kode!,
+                harga: parseAngka(harga.text).toDouble(),
+                minQty: parseAngka(minQty.text),
+                berlakuSampai: isoTgl(sampai),
+                catatan: catatan.text.trim().isEmpty ? null : catatan.text.trim(),
+                tanggal: lama?.tanggal ?? isoTgl(DateTime.now()),
+              ));
+              return true;
+            }, done: 'Penawaran disimpan');
+            if (ok == true && context.mounted) Navigator.pop(context);
+          }),
+          if (lama != null) ...[
+            gap10,
+            GkButton('Hapus penawaran', kind: BtnKind.text, icon: Icons.delete_outline_rounded, wide: true, onTap: () async {
+              final ok = await gk.act(context, (r) async {
+                await r.hapusPenawaran(lama.id);
+                return true;
+              }, done: 'Penawaran dihapus');
+              if (ok == true && context.mounted) Navigator.pop(context);
+            }),
+          ],
+        ],
+      ]);
+    }),
+  );
 }

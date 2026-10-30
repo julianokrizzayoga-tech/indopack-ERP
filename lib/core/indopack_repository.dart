@@ -327,7 +327,11 @@ class HargaSupplierBarang {
     required this.ongkirPerPcs,
     required this.tanggal,
     this.rejectPersen,
+    this.penawaranSampai,
   });
+
+  /// Harga dari penawaran supplier yang berlaku sampai tanggal ini (null = dari PO / master).
+  final String? penawaranSampai;
 
   double get hargaSampaiGudang => hargaBeli + ongkirPerPcs;
 
@@ -499,6 +503,7 @@ class InMemorySyncStore implements LocalSyncStore {
   late final hppCustomers = TrackedMap<HppCustomerEntity>('hppCustomers', log);
   late final productBoms = TrackedMap<ProductBomEntity>('productBoms', log);
   late final karyawans = TrackedMap<KaryawanEntity>('karyawans', log);
+  late final penawaranSuppliers = TrackedMap<PenawaranSupplierEntity>('penawaranSuppliers', log);
   CompanyProfileEntity? _companyProfile;
   CompanyProfileEntity? get companyProfile => _companyProfile;
   set companyProfile(CompanyProfileEntity? p) {
@@ -526,6 +531,7 @@ class InMemorySyncStore implements LocalSyncStore {
     hppCustomers.clear();
     productBoms.clear();
     karyawans.clear();
+    penawaranSuppliers.clear();
     _companyProfile = null;
   }
 
@@ -669,6 +675,16 @@ class InMemorySyncStore implements LocalSyncStore {
   @override
   void deleteKaryawanById(String id) {
     karyawans.remove(id);
+  }
+
+  @override
+  void upsertPenawaranSupplier(PenawaranSupplierEntity p) {
+    penawaranSuppliers[p.id] = p;
+  }
+
+  @override
+  void deletePenawaranSupplierById(String id) {
+    penawaranSuppliers.remove(id);
   }
 
   @override
@@ -3923,6 +3939,34 @@ class IndopackRepository {
     await saveCompanyProfile(p.copyWith(perangkatJurnal: kodePerangkat, updatedAt: DateTime.now().millisecondsSinceEpoch));
   }
 
+  // ───────── Penawaran harga supplier (Odoo: vendor pricelist) ─────────
+
+  Future<void> simpanPenawaran(PenawaranSupplierEntity p) async {
+    if (p.supplier.trim().isEmpty || p.kodeBarang.trim().isEmpty) throw ArgumentError('Pilih supplier dan barang');
+    if (p.harga <= 0) throw ArgumentError('Harga penawaran harus lebih dari 0');
+    if (normalTanggal(p.berlakuSampai).isEmpty) throw ArgumentError('Isi tanggal berlaku');
+    db.store.penawaranSuppliers[p.id] = p;
+  }
+
+  Future<void> hapusPenawaran(String id) async {
+    db.store.penawaranSuppliers.remove(id);
+    await FirestoreSyncManager.deleteDocFromCloud('penawaran_supplier', id);
+  }
+
+  /// Penawaran supplier yang masih berlaku untuk [qty] (qty ≥ minimal), harga terendah.
+  PenawaranSupplierEntity? penawaranBerlaku(String supplier, String kodeBarang, {int qty = 0, String? hariIni}) {
+    final t = normalTanggal(hariIni ?? Formatters.getCurrentDateStr());
+    final l = db.store.penawaranSuppliers.values
+        .where((p) =>
+            p.supplier.trim().toLowerCase() == supplier.trim().toLowerCase() &&
+            p.kodeBarang == kodeBarang &&
+            p.berlakuSampai.compareTo(t) >= 0 &&
+            qty >= p.minQty)
+        .toList()
+      ..sort((a, b) => a.harga.compareTo(b.harga));
+    return l.firstOrNull;
+  }
+
   // ───────── 3-way match (Odoo: bill control PO · terima · faktur) ─────────
 
   /// Per baris PO: qty dipesan, diterima baik, dan reject, dari mutasi masuk berreferensi "Ref: nomorPO".
@@ -4426,6 +4470,14 @@ class IndopackRepository {
       'Pesanan belum dikirim > 7 hari',
       'Stok masih dipesan; isi kurir di surat jalan supaya stok keluar',
       'surat_jalan',
+    );
+
+    final seminggu = normalTanggal(_addDays(tgl, 7));
+    tambah(
+      db.store.penawaranSuppliers.values.where((p) => p.berlakuSampai.compareTo(normalTanggal(tgl)) >= 0 && p.berlakuSampai.compareTo(seminggu) <= 0).length,
+      'Penawaran supplier segera habis',
+      'Minta penawaran baru supaya harga PO tetap terbaru',
+      'suppliers',
     );
 
     tambah(
@@ -5649,6 +5701,23 @@ class IndopackRepository {
           ),
         );
       }
+    }
+    // Penawaran yang masih berlaku lebih baru dari harga PO lama: pakai harga terendahnya.
+    final hariIni = normalTanggal(Formatters.getCurrentDateStr());
+    for (final pw in db.store.penawaranSuppliers.values.where((p) => sejenis.containsKey(p.kodeBarang) && p.berlakuSampai.compareTo(hariIni) >= 0 && p.harga > 0)) {
+      final key = '${pw.supplier}|${pw.kodeBarang}';
+      final lama = hasil[key];
+      if (lama != null && lama.penawaranSampai != null && lama.hargaBeli <= pw.harga) continue;
+      hasil[key] = HargaSupplierBarang(
+        kodeBarang: pw.kodeBarang,
+        namaBarang: sejenis[pw.kodeBarang]!.namaBarang,
+        supplier: pw.supplier,
+        hargaBeli: pw.harga,
+        ongkirPerPcs: lama?.ongkirPerPcs ?? 0.0,
+        tanggal: pw.tanggal,
+        rejectPersen: rejectPersen(pw.supplier, pw.kodeBarang),
+        penawaranSampai: pw.berlakuSampai,
+      );
     }
     final sudahAda = hasil.values.map((h) => h.kodeBarang).toSet();
     for (final p in sejenis.values) {
