@@ -794,6 +794,19 @@ class SupplierDetailScreen extends StatelessWidget {
                   ),
               ]);
             }(),
+            const SectionHeader('Kinerja'),
+            () {
+              final k = gk.repo.skorSupplier(s);
+              if (k.poDiterima == 0) return const GkCard(child: Text('Belum ada PO yang diterima dari supplier ini.', style: tMuted));
+              return GkCard(
+                child: Column(children: [
+                  KV('PO diterima', '${k.poDiterima}'),
+                  KV('Tepat waktu', k.tepatWaktuPersen == null ? '— (tanpa estimasi)' : '${k.tepatWaktuPersen!.round()}%'),
+                  KV('Reject QC saat diterima', k.rejectPersen == null ? '—' : '${desimal(k.rejectPersen!)}%'),
+                  KV('Lead time rata-rata', k.leadTimeHari == null ? '—' : '${desimal(k.leadTimeHari!)} hari'),
+                ]),
+              );
+            }(),
             if ((ringkas?.hargaTerakhir ?? const []).isNotEmpty) ...[
               const SectionHeader('Barang & harga terakhir'),
               GkList(children: [

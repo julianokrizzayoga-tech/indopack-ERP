@@ -938,6 +938,21 @@ void main() {
     expect((await repo.penyesuaianHarga()).where((x) => x.customerId == 'C1' && x.kodeBarang == 'CUP'), isEmpty);
   });
 
+  test('supplierScoreCountsOnTimeReceiptsAndReceivingReject', () async {
+    const sup = SupplierEntity(id: 'S9', nama: 'Plastik Jaya', alamat: '');
+    db.store.suppliers[sup.id] = sup;
+    db.store.purchaseOrders['P1'] = const PurchaseOrderEntity(
+        id: 'P1', nomorPO: 'PO/1', supplierId: 'S9', tanggalPesan: '2026-10-01', estimasiTerima: '2026-10-05', status: 'Diterima', diterimaTanggal: '2026-10-04');
+    db.store.purchaseOrders['P2'] = const PurchaseOrderEntity(
+        id: 'P2', nomorPO: 'PO/2', supplierId: 'S9', tanggalPesan: '2026-10-10', estimasiTerima: '2026-10-12', status: 'Diterima', diterimaTanggal: '2026-10-15');
+    await repo.restockManual(kodeBarang: 'CUP', qty: 950, tanggal: '2026-10-04', catatan: 'Ref: PO/1 | Reject QC 50', hargaSatuan: 100, supplierId: 'Plastik Jaya');
+    final k = repo.skorSupplier(sup);
+    expect(k.poDiterima, 2);
+    expect(k.tepatWaktuPersen, 50);
+    expect(k.rejectPersen, closeTo(5, 0.01));
+    expect(k.ringkas, contains('50% tepat waktu'));
+  });
+
   test('mixedOrderWaitsForPrintedLines', () async {
     await repo.createInvoiceAtomic(invoice('M1'), [
       item('M1', 1000),

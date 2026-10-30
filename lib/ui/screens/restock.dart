@@ -442,7 +442,7 @@ class _POBaruScreenState extends State<POBaruScreen> {
               GkTile(
                 leading: Monogram(x.nama, tone: Tone.sky, small: true),
                 title: x.nama,
-                sub: x.terminHari > 0 ? 'Tempo ${x.terminHari} hari' : 'Tunai',
+                sub: [x.terminHari > 0 ? 'Tempo ${x.terminHari} hari' : 'Tunai', gk.repo.skorSupplier(x).ringkas].where((t) => t.isNotEmpty).join(' · '),
                 onTap: () => Navigator.pop(context, x),
               ),
           ]),

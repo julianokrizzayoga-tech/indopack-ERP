@@ -224,6 +224,19 @@ class PenyesuaianHarga {
   double get marginPersen => harga > 0 ? (harga - hpp) / harga * 100 : 0;
 }
 
+/// Kinerja supplier (Odoo: vendor evaluation): tepat waktu, reject QC saat diterima, lead time.
+class SkorSupplier {
+  const SkorSupplier({required this.poDiterima, this.tepatWaktuPersen, this.rejectPersen, this.leadTimeHari});
+  final int poDiterima;
+  final double? tepatWaktuPersen, rejectPersen, leadTimeHari;
+
+  String get ringkas => [
+        if (tepatWaktuPersen != null) '${tepatWaktuPersen!.round()}% tepat waktu',
+        if (rejectPersen != null) 'reject ${rejectPersen!.toStringAsFixed(1).replaceAll('.', ',')}%',
+        if (leadTimeHari != null) '±${leadTimeHari!.round()} hari',
+      ].join(' · ');
+}
+
 class AnalisisCustomer {
   final String customerId;
   final String nama;
@@ -3953,6 +3966,26 @@ class IndopackRepository {
   Future<void> jadikanHpPembukuan() async {
     final p = db.store.companyProfile ?? const CompanyProfileEntity();
     await saveCompanyProfile(p.copyWith(perangkatJurnal: kodePerangkat, updatedAt: DateTime.now().millisecondsSinceEpoch));
+  }
+
+  // ───────── Skor supplier (Odoo: vendor evaluation) ─────────
+
+  SkorSupplier skorSupplier(SupplierEntity s) {
+    bool milik(String id) => id == s.id || id.trim().toLowerCase() == s.nama.trim().toLowerCase();
+    final diterima = db.store.purchaseOrders.values.where((p) => milik(p.supplierId) && p.status == 'Diterima' && p.diterimaTanggal != null).toList();
+    final denganEstimasi = diterima.where((p) => (p.estimasiTerima ?? '').isNotEmpty).toList();
+    final tepat = denganEstimasi.where((p) => normalTanggal(p.diterimaTanggal!).compareTo(normalTanggal(p.estimasiTerima!)) <= 0).length;
+    var baik = 0, reject = 0;
+    for (final m in db.stockMovements.where((m) => m.tipe == 'MASUK' && m.supplierId != null && milik(m.supplierId!))) {
+      baik += m.qty;
+      reject += int.tryParse(RegExp(r'Reject QC (\d+)').firstMatch(m.catatan ?? '')?.group(1) ?? '') ?? 0;
+    }
+    return SkorSupplier(
+      poDiterima: diterima.length,
+      tepatWaktuPersen: denganEstimasi.isEmpty ? null : tepat * 100 / denganEstimasi.length,
+      rejectPersen: baik + reject == 0 ? null : reject * 100 / (baik + reject),
+      leadTimeHari: leadTimeSupplier()[s.nama],
+    );
   }
 
   // ───────── Penyesuaian harga customer saat HPP naik (Odoo: pricelist dihitung ulang) ─────────
