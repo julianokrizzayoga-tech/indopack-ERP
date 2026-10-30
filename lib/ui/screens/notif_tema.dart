@@ -95,8 +95,15 @@ class _NotifTemaScreenState extends State<NotifTemaScreen> {
           ),
         ),
 
-        // shortcut: tema gelap belum ada (kit Pine Ledger baru versi terang); pilihan Terang/Gelap/Sistem disembunyikan sampai dibuat.
         const SectionHeader('Tampilan'),
+        SegmentedTabs<String>(
+          items: const [('sistem', 'Ikuti HP'), ('terang', 'Terang'), ('gelap', 'Gelap')],
+          value: gk.tema,
+          onChanged: (v) async {
+            await gk.local.box.put('app_tema', v);
+            gk.ubahTampilan();
+          },
+        ),
         const SizedBox(height: 12),
         GkCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -116,21 +123,21 @@ class _NotifTemaScreenState extends State<NotifTemaScreen> {
               GkTile(
                 leading: const IconBox(Icons.policy_outlined, soft: Soft.gray),
                 title: 'Kebijakan privasi',
-                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
                 onTap: () => bukaRute(context, 'legal:privasi'),
               ),
               const Divider(height: 1),
               GkTile(
                 leading: const IconBox(Icons.gavel_rounded, soft: Soft.gray),
                 title: 'Syarat & ketentuan',
-                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
                 onTap: () => bukaRute(context, 'legal:syarat'),
               ),
               const Divider(height: 1),
               GkTile(
                 leading: const IconBox(Icons.description_outlined, soft: Soft.gray),
                 title: 'Lisensi open source',
-                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: 'Indopack Lestari',

@@ -122,19 +122,19 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${hariPanjang[_hari.weekday - 1]}, ${tglPendek(tglPilih)}', style: const TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
+                    Text('${hariPanjang[_hari.weekday - 1]}, ${tglPendek(tglPilih)}', style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
                     Text(kap <= 0 ? 'Libur' : '${desimal(beban)} / ${desimal(kap)} jam', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
                     Text(kap <= 0 ? 'Tidak ada jam kerja' : 'Sisa ${desimal(sisa)} jam · muat ±${angka(sisa * a.pcsPerJamCup)} cup',
-                        style: const TextStyle(color: GK.onRed, fontSize: 12)),
+                        style: TextStyle(color: GK.onRed, fontSize: 12)),
                     const SizedBox(height: 12),
                     if (gk.lihatSemua)
                       Material(
-                        color: Colors.white,
+                        color: GK.surface,
                         shape: const StadiumBorder(),
                         child: InkWell(
                           customBorder: const StadiumBorder(),
                           onTap: () => aturJamSheet(context, _hari),
-                          child: const Padding(
+                          child: Padding(
                             padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
                               Icon(Icons.more_time_rounded, color: GK.red, size: 20),
@@ -166,7 +166,7 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                     text: '${terancam.length} tugas diperkirakan lewat deadline: ${terancam.map((t) => t.task.nomorTask).take(4).join(', ')}${terancam.length > 4 ? ', …' : ''}.',
                   ),
                   const SizedBox(height: 6),
-                  const Text('Pilihan: tambah lembur (Atur jam), geser tugas yang prioritasnya rendah ke slot lain, atau kabari customer perkiraan baru.', style: tSmall),
+                  Text('Pilihan: tambah lembur (Atur jam), geser tugas yang prioritasnya rendah ke slot lain, atau kabari customer perkiraan baru.', style: tSmall),
                 ]),
               ),
             ],
@@ -207,7 +207,7 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
               }(),
             SectionHeader(_hari == LocalDate.now() ? 'Antrian hari ini' : 'Antrian ${tglPendek(tglPilih)}', action: 'Tugas', onAction: () => tugasManualSheet(context)),
             if (antri.isEmpty && (_hari != LocalDate.now() || selesai.isEmpty))
-              const GkCard(child: Text('Tidak ada tugas di hari ini.', style: tMuted))
+              GkCard(child: Text('Tidak ada tugas di hari ini.', style: tMuted))
             else
               _Antrian(
                 selesai: _hari == LocalDate.now() ? selesai : const [],
@@ -234,7 +234,7 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                               Text(s.$2, style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                             ]),
                           ),
-                          const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                          Icon(Icons.chevron_right_rounded, color: GK.hint),
                         ]),
                       ),
                     ]),
@@ -282,7 +282,7 @@ class _DayChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = on ? GK.red : (off ? GK.segBg : Colors.white);
+    final bg = on ? GK.red : (off ? GK.segBg : GK.surface);
     return Semantics(
       selected: on,
       button: true,
@@ -343,15 +343,15 @@ class _Antrian extends StatelessWidget {
                   height: 22,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: items[i].$2 == 2 ? GK.ok : Colors.white,
+                    color: items[i].$2 == 2 ? GK.ok : GK.surface,
                     shape: BoxShape.circle,
                     border: Border.all(width: 2, color: items[i].$2 == 2 ? GK.ok : (items[i].$2 == 1 ? GK.red : GK.line)),
                   ),
                   child: items[i].$2 == 2
                       ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
                       : items[i].$2 == 1
-                          ? const Icon(Icons.play_arrow_rounded, size: 14, color: GK.red)
-                          : Text('${i + 1}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: GK.muted)),
+                          ? Icon(Icons.play_arrow_rounded, size: 14, color: GK.red)
+                          : Text('${i + 1}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: GK.muted)),
                 ),
                 if (i < items.length - 1) Expanded(child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 3), color: GK.line)),
               ]),
@@ -503,7 +503,7 @@ class TugasSayaScreen extends StatelessWidget {
               GkCard(
                 leafL: true,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Belum ada tugas berjalan', style: tTitle),
+                  Text('Belum ada tugas berjalan', style: tTitle),
                   const SizedBox(height: 4),
                   Text(berikut.isEmpty ? 'Antrian kosong.' : 'Mulai tugas berikutnya dari daftar di bawah.', style: tMuted),
                 ]),
@@ -519,7 +519,7 @@ class TugasSayaScreen extends StatelessWidget {
               const SizedBox(height: 12),
               GkCard(
                 onTap: () => bukaRute(context, 'tugas:${jalan.task.id}'),
-                child: const Row(children: [
+                child: Row(children: [
                   IconBox(Icons.checklist_rounded, soft: Soft.sky, size: 36, tint: true),
                   SizedBox(width: 12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('QC sablon', style: tB), Text('Warna, posisi, cetakan, jumlah', style: tSmall)])),
@@ -527,14 +527,14 @@ class TugasSayaScreen extends StatelessWidget {
                 ]),
               ),
             ],
-            SectionHeader('Berikutnya', trailing: const Text('urut dari admin', style: tSmall)),
+            SectionHeader('Berikutnya', trailing: Text('urut dari admin', style: tSmall)),
             if (berikut.isEmpty)
-              const GkCard(child: Text('Tidak ada antrian.', style: tMuted))
+              GkCard(child: Text('Tidak ada antrian.', style: tMuted))
             else
               GkList(children: [
                 for (var i = 0; i < berikut.length; i++)
                   GkTile(
-                    leading: CircleAvatar(radius: 14, backgroundColor: GK.ground, child: Text('${i + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: GK.ink))),
+                    leading: CircleAvatar(radius: 14, backgroundColor: GK.ground, child: Text('${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: GK.ink))),
                     title: '${berikut[i].task.namaBarang} · ${angka(berikut[i].task.qtyTarget)}',
                     sub: '${_customerTask(berikut[i].task) ?? 'Manual'} · ${_jam(berikut[i].jam)}',
                     onTap: () => bukaRute(context, 'tugas:${berikut[i].task.id}'),
@@ -579,13 +579,13 @@ class _KartuJalan extends StatelessWidget {
         Row(children: [
           const Pill('Sedang jalan', soft: Soft.white, icon: Icons.play_arrow_rounded),
           const Spacer(),
-          Text(t.nomorTask, style: const TextStyle(fontFamily: GK.mono, fontSize: 12, color: GK.onRed, fontWeight: FontWeight.w600)),
+          Text(t.nomorTask, style: TextStyle(fontFamily: GK.mono, fontSize: 12, color: GK.onRed, fontWeight: FontWeight.w600)),
         ]),
         const SizedBox(height: 10),
         Text('${t.namaBarang}\n${angka(t.qtyTarget)} cup', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2)),
         const SizedBox(height: 4),
         Text([_customerTask(t) ?? 'Tugas manual', if (warna.isNotEmpty) warna, if (t.logoBaru) 'logo baru'].join(' · '),
-            style: const TextStyle(color: GK.onRed, fontSize: 12)),
+            style: TextStyle(color: GK.onRed, fontSize: 12)),
         Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 14, 0, 12)),
         Row(children: [
           GkRing(
@@ -600,7 +600,7 @@ class _KartuJalan extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(mulai == null ? 'Belum dimulai' : '${_jam(jalan)} berjalan', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              Text('Rencana ${_jam(j.jam)}${jalan > j.jam ? ' · telat ${_jam(jalan - j.jam)}' : ''}', style: const TextStyle(color: GK.onRed, fontSize: 12)),
+              Text('Rencana ${_jam(j.jam)}${jalan > j.jam ? ' · telat ${_jam(jalan - j.jam)}' : ''}', style: TextStyle(color: GK.onRed, fontSize: 12)),
             ]),
           ),
         ]),
@@ -687,7 +687,7 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(children: [
-                        const Text('dari ', style: tSmall),
+                        Text('dari ', style: tSmall),
                         DocNumber(inv.nomorInvoice),
                         if (t.deadlineTanggal.isNotEmpty)
                           Flexible(child: Text(' · deadline ${tglDari(normalTanggal(t.deadlineTanggal))}', style: tSmall, overflow: TextOverflow.ellipsis)),
@@ -702,7 +702,7 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
                     if ((item.ukuranLogo ?? '').isNotEmpty) Pill('Logo ${item.ukuranLogo} cm', soft: Soft.gray),
                   ]),
                 ],
-                const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: gkDivider),
+                Padding(padding: EdgeInsets.symmetric(vertical: 10), child: gkDivider),
                 SwitchRow(
                   title: t.logoBaru ? 'Logo baru · screening ${_jam(a.jamScreenBaru)}' : 'Screen sudah ada · ${_jam(a.jamScreenAda)}',
                   value: t.logoBaru,
@@ -819,7 +819,7 @@ Future<void> selesaiSheet(BuildContext context, ProductionTaskEntity t, {String?
           ),
         ),
         if (reject > 0) ...[
-          const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Alasan reject (wajib)', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+          Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Alasan reject (wajib)', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final a in daftar) ChoiceTag(a, selected: alasan.contains(a), onTap: () => set(() => alasan.contains(a) ? alasan.remove(a) : alasan.add(a))),
           ]),
@@ -843,9 +843,9 @@ Future<void> selesaiSheet(BuildContext context, ProductionTaskEntity t, {String?
           })
         else
           Row(children: [
-            const Icon(Icons.check_circle_rounded, color: GK.ok),
+            Icon(Icons.check_circle_rounded, color: GK.ok),
             const SizedBox(width: 8),
-            const Expanded(child: Text('Foto hasil terlampir', style: tB)),
+            Expanded(child: Text('Foto hasil terlampir', style: tB)),
             GkButton('Lihat', kind: BtnKind.tonal, small: true, onTap: () => lihatFotoBukti(context, foto!, judul: 'Hasil ${t.nomorTask}')),
           ]),
         const SizedBox(height: 18),
@@ -921,7 +921,7 @@ Future<void> urgentDialog(BuildContext context, ProductionTaskEntity t) async {
     context: context,
     barrierColor: const Color(0x7A2C2C2A),
     builder: (context) => Dialog(
-      backgroundColor: Colors.white,
+      backgroundColor: GK.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24),
       child: Padding(
@@ -935,7 +935,7 @@ Future<void> urgentDialog(BuildContext context, ProductionTaskEntity t) async {
             '${t.namaBarang} × ${angka(t.qtyTarget)} pindah ke urutan depan. '
             '${digeser == 0 ? 'Tidak ada tugas lain yang mundur' : '$digeser tugas lain mundur'} (slot yang dikunci tidak digeser). '
             '${terdampak.isEmpty ? 'Tidak ada pesanan yang jadi telat.' : '${terdampak.length} jadi lewat deadline:'}',
-            style: const TextStyle(color: GK.muted, height: 1.5),
+            style: TextStyle(color: GK.muted, height: 1.5),
           ),
           if (terdampak.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -981,7 +981,7 @@ Future<void> aturJamSheet(BuildContext context, LocalDate awal) {
         GkTile(
           title: 'Tanggal',
           sub: tglHari(tgl.toDateTime()),
-          trailing: const Icon(Icons.calendar_month_rounded, color: GK.muted),
+          trailing: Icon(Icons.calendar_month_rounded, color: GK.muted),
           onTap: () async {
             final d = await showDatePicker(context: context, initialDate: tgl.toDateTime(), firstDate: DateTime.now().subtract(const Duration(days: 1)), lastDate: DateTime.now().add(const Duration(days: 120)));
             if (d != null) {
@@ -1036,9 +1036,9 @@ Future<void> tugasManualSheet(BuildContext context) {
       final a = gk.repo.aturanJadwal(gk.db.store.companyProfile);
       final contoh = ProductionTaskEntity(id: 'X', nomorTask: '', kodeBarang: p?.kodeBarang ?? '', namaBarang: p?.namaBarang ?? '', qtyTarget: qty, deadlineTanggal: '', logoBaru: logoBaru);
       final jam = gk.repo.jamTask(contoh, a);
-      InputDecoration dekor(String label) => InputDecoration(labelText: label, filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)));
+      InputDecoration dekor(String label) => InputDecoration(labelText: label, filled: true, fillColor: GK.surface, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)));
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Sumber', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+        Text('Sumber', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         FilterChips<String>(
           items: const [('STOK', 'Stok', null), ('PESANAN', 'Tambahan pesanan', null), ('STOK_CUSTOMER', 'Stok customer', null), ('SAMPEL', 'Sampel', null)],
@@ -1074,7 +1074,7 @@ Future<void> tugasManualSheet(BuildContext context) {
         gap10,
         DropdownButtonFormField<String>(
           initialValue: p?.kodeBarang,
-          decoration: InputDecoration(labelText: 'Barang', filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+          decoration: InputDecoration(labelText: 'Barang', filled: true, fillColor: GK.surface, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
           items: [for (final x in produk) DropdownMenuItem(value: x.kodeBarang, child: Text(x.namaBarang, overflow: TextOverflow.ellipsis))],
           onChanged: (k) => set(() => p = produk.firstWhere((x) => x.kodeBarang == k)),
         ),
@@ -1082,7 +1082,7 @@ Future<void> tugasManualSheet(BuildContext context) {
         Two(
           GkCounter(label: 'Qty', value: qty, step: 50, min: 1, white: true, format: angka, onChanged: (v) => set(() => qty = v)),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Screen', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+            Text('Screen', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             SegmentedTabs<bool>(items: [(true, 'Baru ${_jam(a.jamScreenBaru)}'), (false, 'Ada ${_jam(a.jamScreenAda)}')], value: logoBaru, onChanged: (v) => set(() => logoBaru = v)),
           ]),
@@ -1165,7 +1165,7 @@ class SisaSablonScreen extends StatelessWidget {
                         Expanded(child: Text(namaCustomer(c.id), style: tB)),
                         Text(angka(sisa.fold(0, (a, s) => a + s.qty)), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                       ]),
-                      const Padding(padding: EdgeInsets.only(top: 12, bottom: 4), child: gkDivider),
+                      Padding(padding: EdgeInsets.only(top: 12, bottom: 4), child: gkDivider),
                       for (final s in sisa) KV(s.namaBarang, angka(s.qty)),
                     ]),
                   ),
@@ -1209,7 +1209,7 @@ Future<void> pindahSlotSheet(BuildContext context, JadwalTask j, HasilJadwal h) 
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${j.task.namaBarang} · ${angka(j.task.qtyTarget)} · butuh ${_jam(j.jam)}', style: tB),
         const SizedBox(height: 4),
-        const Text('Slot paling awal = paling urgent. Slot yang dipilih dikunci dan tidak digeser jadwal otomatis.', style: tSmall),
+        Text('Slot paling awal = paling urgent. Slot yang dipilih dikunci dan tidak digeser jadwal otomatis.', style: tSmall),
         gap14,
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final d in hariKerja)
@@ -1259,7 +1259,7 @@ Future<void> kendalaSheet(BuildContext context, ProductionTaskEntity t) {
     title: 'Ada kendala',
     trailing: DocNumber(t.nomorTask),
     builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Tugas keluar dari jadwal dan slotnya dipakai tugas lain. Tekan Lanjutkan setelah kendala beres.', style: tSmall),
+          Text('Tugas keluar dari jadwal dan slotnya dipakai tugas lain. Tekan Lanjutkan setelah kendala beres.', style: tSmall),
           gap14,
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final d in daftar) ChoiceTag(d, selected: pilih == d, onTap: () => set(() => pilih = d)),

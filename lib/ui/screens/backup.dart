@@ -95,7 +95,7 @@ class _BackupScreenState extends State<BackupScreen> {
       context,
       title: 'Impor barang dari Excel',
       builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Kolom wajib: Kode Barang dan Qty. Opsional: Nama, Merk, Material, Bottom, Model, Ukuran, Warna, Harga. Barang yang sudah ada ditambah stoknya; kode baru dibuat.', style: tMuted),
+        Text('Kolom wajib: Kode Barang dan Qty. Opsional: Nama, Merk, Material, Bottom, Model, Ukuran, Warna, Harga. Barang yang sudah ada ditambah stoknya; kode baru dibuat.', style: tMuted),
         gap10,
         GkField(label: 'Supplier (isi bila ini pembelian → jadi hutang)', controller: sup, white: true),
         const SizedBox(height: 16),
@@ -149,7 +149,7 @@ class _BackupScreenState extends State<BackupScreen> {
     return GkPage(
       title: 'Backup & data',
       back: true,
-      under: const Wrap(
+      under: Wrap(
         spacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
@@ -246,7 +246,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
+                    children: [
                       Text('Belum ada cadangan di cloud', style: tB),
                       Text('Tekan "Jalankan" untuk membuat cadangan pertama.', style: tMuted),
                     ],
@@ -288,7 +288,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 leading: const IconBox(Icons.upload_file_rounded, soft: Soft.sky),
                 title: 'Impor barang dari Excel',
                 sub: 'Restock atau pembelian dari file',
-                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
                 onTap: _imporBarang,
               ),
               const Divider(height: 1),
@@ -296,7 +296,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 leading: const IconBox(Icons.upload_file_rounded, soft: Soft.sky),
                 title: 'Impor customer / supplier',
                 sub: 'Daftar mitra dari Excel lama',
-                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
                 onTap: _imporCustomer,
               ),
               const Divider(height: 1),
@@ -304,7 +304,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 leading: const IconBox(Icons.download_rounded, soft: Soft.sky),
                 title: 'Ekspor semua data',
                 sub: '.xlsx multi-sheet akuntan & master',
-                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
                 onTap: () => bukaRute(context, 'ekspor'),
               ),
             ],
@@ -317,7 +317,7 @@ class _BackupScreenState extends State<BackupScreen> {
             leading: const IconBox(Icons.delete_sweep_outlined, soft: Soft.red),
             title: 'Hapus data uji',
             sub: 'Kosongkan transaksi percobaan di semua HP sebelum dipakai sungguhan',
-            trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+            trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
             onTap: _busy ? null : _hapusDataUji,
           ),
         ),

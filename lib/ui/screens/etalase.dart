@@ -105,7 +105,7 @@ Widget buildSmartCatalogImage(
     cleanAsset,
     key: key,
     fit: fit,
-    errorBuilder: (c, e, s) => const Center(
+    errorBuilder: (c, e, s) => Center(
       child: Icon(Icons.local_cafe_rounded, color: GK.muted, size: 32),
     ),
   );
@@ -660,7 +660,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
               leading: SizedBox(width: 48, height: 48, child: ClipRRect(borderRadius: BorderRadius.circular(8), child: buildSmartCatalogImage(src))),
               title: 'Foto ${i + 1}${i == 0 ? ' (utama)' : ''}',
               sub: src.startsWith('http') ? 'Foto sendiri' : 'Foto bawaan',
-              trailing: const Text('Ganti', style: TextStyle(color: GK.red, fontWeight: FontWeight.w700)),
+              trailing: Text('Ganti', style: TextStyle(color: GK.red, fontWeight: FontWeight.w700)),
               onTap: () async {
                 // ambilFotoBukti sudah mengunggah; hasilnya alamat online, atau path HP bila offline.
                 final url = await ambilFotoBukti(ctx, judul: 'Foto ${i + 1} ${p.nama}', folder: 'etalase');
@@ -707,7 +707,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Note('Centang tutup dan sedotan yang cocok dengan cup ini. Hanya yang dicentang tampil di web.'),
           const SectionHeader('Tutup'),
-          if (semuaTutup.isEmpty) const Text('Belum ada barang kategori TUTUP di stok.', style: tMuted),
+          if (semuaTutup.isEmpty) Text('Belum ada barang kategori TUTUP di stok.', style: tMuted),
           for (final t in semuaTutup) CheckRow(title: t, value: tutup.contains(t), onChanged: (v) => set(() => v ? tutup.add(t) : tutup.remove(t))),
           const SectionHeader('Sedotan'),
           for (final s in semuaSedotan) CheckRow(title: s, value: sedotan.contains(s), onChanged: (v) => set(() => v ? sedotan.add(s) : sedotan.remove(s))),
@@ -779,7 +779,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: GK.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -808,7 +808,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                       Expanded(
                         child: Text(
                           p.nama,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                             color: GK.ink,
@@ -817,7 +817,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(Icons.close_rounded, color: GK.muted),
+                        icon: Icon(Icons.close_rounded, color: GK.muted),
                       ),
                     ],
                   ),
@@ -896,7 +896,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                               ),
                               child: Text(
                                 p.material,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: GK.ink,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -988,7 +988,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                   const SizedBox(height: 16),
 
                   // 3. PILIH UKURAN CUP (Otomatis Mengubah Foto Produk)
-                  const Text(
+                  Text(
                     '1. PILIH UKURAN CUP (FOTO OTOMATIS BERUBAH)',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GK.ink),
                   ),
@@ -1008,7 +1008,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                           fontWeight: FontWeight.w700,
                         ),
                         selectedColor: GK.red,
-                        backgroundColor: Colors.white,
+                        backgroundColor: GK.surface,
                         checkmarkColor: Colors.white,
                         onSelected: (_) {
                           setDState(() {
@@ -1025,7 +1025,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                   const SizedBox(height: 16),
 
                   // 4. PASANGAN TUTUP CUP (LID)
-                  const Text(
+                  Text(
                     '2. PASANGAN TUTUP (LID)',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GK.ink),
                   ),
@@ -1047,7 +1047,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                           fontWeight: FontWeight.w700,
                         ),
                         selectedColor: GK.red,
-                        backgroundColor: Colors.white,
+                        backgroundColor: GK.surface,
                         checkmarkColor: Colors.white,
                         onSelected: (_) => setDState(() => selectedLid = lid),
                       );
@@ -1062,7 +1062,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                       children: [
                         Text(
                           'FOTO TUTUP CUP ($selectedLid)',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                             color: GK.ink,
@@ -1074,7 +1074,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                             color: GK.okSoft,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Food Grade 95mm',
                             style: TextStyle(
                               color: GK.okDeep,
@@ -1132,7 +1132,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                                 ),
                                 child: Text(
                                   selectedLid,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: GK.ink,
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
@@ -1169,7 +1169,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                             ),
                             Text(
                               '${angka(quantity)} pcs',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w800,
                                 color: GK.ink,
@@ -1307,7 +1307,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: GK.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -1337,18 +1337,18 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         'Tambah Produk ke Etalase',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: GK.ink),
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(Icons.close, color: GK.muted),
+                        icon: Icon(Icons.close, color: GK.muted),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     '1. Pilih cup dari master gudang (Foto otomatis berubah sesuai ukuran cup):',
                     style: TextStyle(fontSize: 12, color: GK.muted),
                   ),
@@ -1358,7 +1358,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                   TextField(
                     decoration: InputDecoration(
                       hintText: 'Cari nama atau kode cup...',
-                      prefixIcon: const Icon(Icons.search_rounded, size: 20, color: GK.muted),
+                      prefixIcon: Icon(Icons.search_rounded, size: 20, color: GK.muted),
                       filled: true,
                       fillColor: GK.ground,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1380,7 +1380,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                       border: Border.all(color: GK.line),
                     ),
                     child: listFilter.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: Text(
                               'Cup tidak ditemukan',
                               style: TextStyle(color: GK.muted, fontSize: 12),
@@ -1388,7 +1388,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                           )
                         : ListView.separated(
                             itemCount: listFilter.length,
-                            separatorBuilder: (c, i) => const Divider(height: 1, color: GK.line),
+                            separatorBuilder: (c, i) => Divider(height: 1, color: GK.line),
                             itemBuilder: (context, idx) {
                               final item = listFilter[idx];
                               final selected = item.kodeBarang == cupDipilih.kodeBarang;
@@ -1411,7 +1411,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                                 ),
                                 subtitle: Text(
                                   '${item.ukuran} · ${item.material} · Stok: ${angka(item.stockQty)}',
-                                  style: const TextStyle(fontSize: 11, color: GK.muted),
+                                  style: TextStyle(fontSize: 11, color: GK.muted),
                                 ),
                                 onTap: () {
                                   setMState(() {
@@ -1432,7 +1432,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                   const SizedBox(height: 14),
 
                   // Pemilih Ukuran Cup & Live Preview Foto Cup + Foto Tutup Cup (Kontainer 4:3 Sama Persis)
-                  const Text(
+                  Text(
                     '2. Pilih Ukuran Cup & Preview Foto Produk + Tutup Cup:',
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GK.ink),
                   ),
@@ -1474,7 +1474,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                           children: [
                             Text(
                               'Foto Cup ($ukuranDipilih)',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: GK.ink,
@@ -1528,7 +1528,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Foto Tutup Cup',
                               style: TextStyle(
                                 fontSize: 11,
@@ -1584,7 +1584,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                   const SizedBox(height: 14),
 
                   // Smart Match Tutup
-                  const Text(
+                  Text(
                     '3. Pasangan Tutup Cocok (Smart Matching):',
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GK.ink),
                   ),
@@ -1646,7 +1646,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                   // Pilihan Tag
                   Row(
                     children: [
-                      const Text(
+                      Text(
                         'Tag Produk: ',
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GK.ink),
                       ),
@@ -1719,7 +1719,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: GK.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -1738,13 +1738,13 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'Tambah Logo Mitra / Customer',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: GK.ink),
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close_rounded, color: GK.muted),
+                    icon: Icon(Icons.close_rounded, color: GK.muted),
                   ),
                 ],
               ),
@@ -1887,7 +1887,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Katalog Toko Online & E-Commerce',
                 style: TextStyle(color: GK.skySoft, fontSize: 12, fontWeight: FontWeight.w600),
               ),
@@ -1920,7 +1920,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                   fontWeight: FontWeight.w700,
                 ),
                 selectedColor: GK.red,
-                backgroundColor: Colors.white,
+                backgroundColor: GK.surface,
                 checkmarkColor: Colors.white,
                 onSelected: (_) => setState(() => _activeTab = 'produk'),
               ),
@@ -1937,7 +1937,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                   fontWeight: FontWeight.w700,
                 ),
                 selectedColor: GK.red,
-                backgroundColor: Colors.white,
+                backgroundColor: GK.surface,
                 checkmarkColor: Colors.white,
                 onSelected: (_) => setState(() => _activeTab = 'mitra'),
               ),
@@ -1956,7 +1956,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -2009,7 +2009,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                         const SizedBox(height: 6),
                         Text(
                           b.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: GK.ink,
@@ -2017,7 +2017,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                         ),
                         Text(
                           '${b.type} · ${b.city}',
-                          style: const TextStyle(fontSize: 10, color: GK.muted),
+                          style: TextStyle(fontSize: 10, color: GK.muted),
                         ),
                       ],
                     );
@@ -2056,7 +2056,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                     fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
                   ),
                   selectedColor: GK.red,
-                  backgroundColor: Colors.white,
+                  backgroundColor: GK.surface,
                   checkmarkColor: Colors.white,
                   onSelected: (_) {
                     setState(() {
@@ -2092,7 +2092,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                     fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
                   ),
                   selectedColor: GK.red,
-                  backgroundColor: Colors.white,
+                  backgroundColor: GK.surface,
                   checkmarkColor: Colors.white,
                   onSelected: (val) => setState(() => _filterKategori = kat),
                 ),
@@ -2232,7 +2232,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                                       Expanded(
                                         child: Text(
                                           p.nama,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w700,
                                             color: GK.ink,
@@ -2246,12 +2246,12 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     'Ukuran: $ukuranAktif · ${p.material} · ${p.moq}',
-                                    style: const TextStyle(fontSize: 11, color: GK.muted),
+                                    style: TextStyle(fontSize: 11, color: GK.muted),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     p.id.startsWith('STOK-') ? 'Dari stok · ${p.sizes.length} ukuran' : 'Kartu manual',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GK.ok),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GK.ok),
                                   ),
                                 ],
                               ),
@@ -2264,7 +2264,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                       // Pemilih Ukuran Cup Langsung pada Kartu (Ganti Ukuran -> Foto Otomatis Berubah)
                       Row(
                         children: [
-                          const Text(
+                          Text(
                             'Pilih Ukuran: ',
                             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: GK.ink),
                           ),
@@ -2323,7 +2323,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                               ),
                               child: Text(
                                 lid,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: GK.okDeep,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
@@ -2335,7 +2335,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                         const SizedBox(height: 10),
                       ],
 
-                      const Divider(height: 1, color: GK.line),
+                      Divider(height: 1, color: GK.line),
                       const SizedBox(height: 8),
 
                       // Baris Aksi: Switch, Detail & Hapus

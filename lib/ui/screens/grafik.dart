@@ -62,7 +62,7 @@ class _GrafikScreenState extends State<GrafikScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(
                   j == JenisGrafik.arusKas ? 'Selisih masuk − keluar' : (j == JenisGrafik.saldoKas ? 'Saldo per hari ini' : (j.deretWaktu ? 'Total ${_p.label}' : 'Total')),
-                  style: const TextStyle(color: GK.onRed, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
                 FittedBox(
@@ -74,7 +74,7 @@ class _GrafikScreenState extends State<GrafikScreen> {
                   const SizedBox(height: 8),
                   Text(
                     '${ch >= 0 ? '▲' : '▼'} ${persen(ch.abs())} vs ${_p.label} sebelumnya (${j.rupiah ? rpRingkas(s.totalSebelum!) : angka(s.totalSebelum!.round())})',
-                    style: const TextStyle(color: GK.onRed, fontWeight: FontWeight.w700, fontSize: 13),
+                    style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w700, fontSize: 13),
                   ),
                 ],
               ]),
@@ -85,7 +85,7 @@ class _GrafikScreenState extends State<GrafikScreen> {
               child: switch (j) {
                 JenisGrafik.arusKas => ArusChart(masuk: s.nilai, keluar: s.nilai2!, labels: s.label, labelMasuk: 'Uang masuk', labelKeluar: 'Uang keluar'),
                 _ when j.deretWaktu => LineChartCard(values: s.nilai, labels: s.label),
-                _ => s.nilai.every((v) => v.abs() < 0.5) ? const Text('Belum ada data.', style: tMuted) : _Batang(s.label, s.nilai, nilai),
+                _ => s.nilai.every((v) => v.abs() < 0.5) ? Text('Belum ada data.', style: tMuted) : _Batang(s.label, s.nilai, nilai),
               },
             ),
             if (s.keterangan != null) ...[gap10, Note(s.keterangan!)],

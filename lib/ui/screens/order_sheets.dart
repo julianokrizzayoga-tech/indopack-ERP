@@ -18,7 +18,7 @@ const _labelBayar = ['DP', 'Pembayaran 2', 'Pelunasan'];
 
 Widget _label(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-      child: Text(t, style: const TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+      child: Text(t, style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
     );
 
 /// Pilih tanggal; mengembalikan yyyy-MM-dd.
@@ -84,7 +84,7 @@ Future<void> catatBayarSheet(BuildContext context, InvoiceWithDetails d) {
             });
             if (p != null) set(() => bukti = p);
           }),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
             child: Text('Bukti transfer wajib. Cek lagi angkanya sebelum simpan.', style: tSmall),
           ),
@@ -172,7 +172,7 @@ class _BuktiBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final ada = path != null && path!.trim().isNotEmpty;
     return Material(
-      color: ada ? const Color(0xFFF3FBF7) : Colors.white,
+      color: ada ? GK.okSoft : GK.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: ada ? GK.ok : const Color(0xFFA5A29C), width: 1.5),
@@ -202,7 +202,7 @@ class _BuktiBox extends StatelessWidget {
               ),
               const SizedBox(width: 12),
             ] else ...[
-              const Icon(Icons.photo_camera_outlined, color: GK.muted),
+              Icon(Icons.photo_camera_outlined, color: GK.muted),
               const SizedBox(width: 12),
             ],
             Expanded(
@@ -216,7 +216,7 @@ class _BuktiBox extends StatelessWidget {
                   if (ada)
                     Text(
                       path!.split(RegExp(r'[\\/]')).last,
-                      style: const TextStyle(fontSize: 11, color: GK.muted),
+                      style: TextStyle(fontSize: 11, color: GK.muted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -378,15 +378,15 @@ Future<void> returSheet(BuildContext context, InvoiceWithDetails d) {
             Row(children: [
               const IconBox(Icons.recycling_rounded, soft: Soft.ok, size: 36, tint: true),
               const SizedBox(width: 12),
-              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Bisa dijual lagi', style: tB), Text('Kembali ke stok', style: tSmall)])),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Bisa dijual lagi', style: tB), Text('Kembali ke stok', style: tSmall)])),
             ]),
             const SizedBox(height: 10),
             GkCounter(label: 'Jumlah (pcs)', value: jual, step: 10, max: item.qty - rusak, onChanged: (v) => set(() => jual = v)),
-            const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: gkDivider),
+            Padding(padding: EdgeInsets.symmetric(vertical: 14), child: gkDivider),
             Row(children: [
               const IconBox(Icons.delete_outline_rounded, soft: Soft.red, size: 36, tint: true),
               const SizedBox(width: 12),
-              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Rusak', style: tB), Text('Masuk scrap · dicatat sebagai rugi', style: tSmall)])),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Rusak', style: tB), Text('Masuk scrap · dicatat sebagai rugi', style: tSmall)])),
             ]),
             const SizedBox(height: 10),
             GkCounter(label: 'Jumlah (pcs)', value: rusak, step: 10, max: item.qty - jual, onChanged: (v) => set(() => rusak = v)),
@@ -447,7 +447,7 @@ Future<void> batalDialog(BuildContext context, InvoiceWithDetails d) async {
       Widget opsi(bool v, String judul, String sub) => Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Material(
-              color: Colors.white,
+              color: GK.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
                 side: BorderSide(color: sudah == v ? GK.red : GK.line, width: 1.5),
@@ -456,7 +456,7 @@ Future<void> batalDialog(BuildContext context, InvoiceWithDetails d) async {
             ),
           );
       return Dialog(
-        backgroundColor: Colors.white,
+        backgroundColor: GK.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         insetPadding: const EdgeInsets.symmetric(horizontal: 24),
         child: SingleChildScrollView(
@@ -468,7 +468,7 @@ Future<void> batalDialog(BuildContext context, InvoiceWithDetails d) async {
             const SizedBox(height: 4),
             Row(children: [Flexible(child: Text('${namaCustomer(inv.customerId)} · ', style: tMuted)), DocNumber(inv.nomorInvoice)]),
             const SizedBox(height: 12),
-            const Text('Cup sudah disablon?', style: tB),
+            Text('Cup sudah disablon?', style: tB),
             opsi(false, 'Belum', 'Reservasi dilepas ke stok'),
             opsi(true, 'Sudah, sebagian / semua', 'Cup tersablon dicatat rusak (scrap) dengan modal FIFO'),
             if (sudah)

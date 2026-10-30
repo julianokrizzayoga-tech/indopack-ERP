@@ -29,7 +29,7 @@ Future<String?> pilihDariDaftar(BuildContext context, String judul, List<(String
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         GkSearch(hint: 'Cari', onChanged: (v) => set(() => q = v)),
         gap10,
-        if (list.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Tidak ada pilihan.', style: tMuted)),
+        if (list.isEmpty) Padding(padding: EdgeInsets.all(12), child: Text('Tidak ada pilihan.', style: tMuted)),
         for (final (k, l) in list) GkTile(title: l, onTap: () => Navigator.pop(context, k)),
       ]);
     }),
@@ -188,7 +188,7 @@ class _EditorHppState extends State<_EditorHpp> {
       back: true,
       bottom: StickyBar(children: [
         Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('HPP / pcs', style: tSmall), Text(rp(total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('HPP / pcs', style: tSmall), Text(rp(total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))])),
           if (margin != null) MarginBadge(margin, label: true),
         ]),
         Row(children: [
@@ -203,7 +203,7 @@ class _EditorHppState extends State<_EditorHpp> {
         GkCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             KV('Modal cup (dari stok)', '${rp(_produk?.hargaBeli ?? 0)}/pcs'),
-            const Text('Ubah lewat harga beli barang di Stok, bukan di sini.', style: tSmall),
+            Text('Ubah lewat harga beli barang di Stok, bukan di sini.', style: tSmall),
             gap10,
             GkButton(_tutupPilih == null ? 'Tanpa tutup' : 'Tutup: ${_tutupPilih!.namaBarang} · ${rp(_tutupPilih!.hargaBeli)}', kind: BtnKind.outline, small: true, wide: true, onTap: () async {
               final k = await pilihDariDaftar(context, 'Pilih tutup', [('-', 'Tanpa tutup'), for (final t in _tutupList) (t.kodeBarang, '${t.namaBarang} · ${rp(t.hargaBeli)}')]);
@@ -227,7 +227,7 @@ class _EditorHppState extends State<_EditorHpp> {
         }),
         GkCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Dipotong otomatis dari stok saat produksi selesai. Isi dalam satuan stok bahan, mis. 0,25 gram.', style: tSmall),
+            Text('Dipotong otomatis dari stok saat produksi selesai. Isi dalam satuan stok bahan, mis. 0,25 gram.', style: tSmall),
             for (final (i, (k, q)) in _bahanResep.indexed) ...[
               gap10,
               Row(children: [
@@ -241,7 +241,7 @@ class _EditorHppState extends State<_EditorHpp> {
         SectionHeader('Biaya tambahan', action: 'Biaya', onAction: () => setState(() => _tambahan.add((TextEditingController(), TextEditingController())))),
         GkCard(
           child: Column(children: [
-            if (_tambahan.isEmpty) const Text('Dus, sedotan, packing, dll.', style: tMuted),
+            if (_tambahan.isEmpty) Text('Dus, sedotan, packing, dll.', style: tMuted),
             for (final (i, (n, v)) in _tambahan.indexed) ...[
               if (i > 0) gap10,
               Row(children: [
@@ -368,7 +368,7 @@ class PenyesuaianHargaScreen extends StatelessWidget {
             children: [
               const Note('Harga customer yang margin-nya turun di bawah target karena HPP terbaru. Harga saran = HPP ÷ (1 − target margin), dibulatkan ke Rp 5.'),
               gap10,
-              if (l.isEmpty) const GkCard(child: Text('Semua harga customer masih di atas target margin.', style: tMuted)),
+              if (l.isEmpty) GkCard(child: Text('Semua harga customer masih di atas target margin.', style: tMuted)),
               for (final e in perCust.entries) ...[
                 SectionHeader(namaCustomer(e.key), action: 'Kirim penawaran WA', onAction: () => _kirimWa(context, e.key, e.value)),
                 GkList(children: [

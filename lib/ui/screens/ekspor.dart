@@ -149,12 +149,12 @@ class _EksporScreenState extends State<EksporScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: GK.surface,
                       border: Border.all(color: GK.line),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Dari', style: TextStyle(fontSize: 11, color: GK.muted)),
+                      Text('Dari', style: TextStyle(fontSize: 11, color: GK.muted)),
                       const SizedBox(height: 2),
                       Text(Formatters.formatDateIndo(_dari), style: const TextStyle(fontWeight: FontWeight.w600)),
                     ]),
@@ -176,12 +176,12 @@ class _EksporScreenState extends State<EksporScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: GK.surface,
                       border: Border.all(color: GK.line),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Sampai', style: TextStyle(fontSize: 11, color: GK.muted)),
+                      Text('Sampai', style: TextStyle(fontSize: 11, color: GK.muted)),
                       const SizedBox(height: 2),
                       Text(Formatters.formatDateIndo(_sampai), style: const TextStyle(fontWeight: FontWeight.w600)),
                     ]),

@@ -73,14 +73,14 @@ class _LoginScreenState extends State<LoginScreen> {
             Container(
               width: 88,
               height: 88,
-              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: GK.surface, shape: BoxShape.circle),
               clipBehavior: Clip.antiAlias,
               child: Image.asset('assets/logo_cupprint.png', fit: BoxFit.cover, semanticLabel: 'Logo Indopack Lestari'),
             ),
             const SizedBox(height: 24),
             const Text('Indopack\nLestari', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, height: 1.1)),
             const SizedBox(height: 10),
-            const Text('Pesanan sablon, produksi, stok,\ndan uang Indopack Lestari.', style: TextStyle(color: GK.onRed, fontSize: 15, height: 1.5)),
+            Text('Pesanan sablon, produksi, stok,\ndan uang Indopack Lestari.', style: TextStyle(color: GK.onRed, fontSize: 15, height: 1.5)),
           ]),
         ),
         Padding(
@@ -89,7 +89,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Masuk', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              const Text('Pakai akun yang sudah didaftarkan Owner. Peran (Owner, Admin, Operator) ikut akunnya.',
+              Text('Pakai akun yang sudah didaftarkan Owner. Peran (Owner, Admin, Operator) ikut akunnya.',
                   style: TextStyle(color: GK.muted, height: 1.5)),
               const SizedBox(height: 20),
               TextField(
@@ -132,9 +132,9 @@ class _LoginScreenState extends State<LoginScreen> {
         labelText: label,
         prefixIcon: Icon(icon, color: GK.muted),
         filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: GK.line)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: GK.line)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: GK.red, width: 1.5)),
+        fillColor: GK.surface,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: GK.line)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: GK.line)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: GK.red, width: 1.5)),
       );
 }

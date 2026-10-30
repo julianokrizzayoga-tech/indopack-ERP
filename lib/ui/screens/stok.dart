@@ -110,7 +110,7 @@ class _StokScreenState extends State<StokScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('Saran restock: ${d.saran.length} barang', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text('Dari stok min/maks + PO berjalan · ±${rpRingkas(nilaiSaran)}', style: const TextStyle(fontSize: 12, color: GK.okSoft)),
+                        Text('Dari stok min/maks + PO berjalan · ±${rpRingkas(nilaiSaran)}', style: TextStyle(fontSize: 12, color: GK.okSoft)),
                       ]),
                     ),
                     const Icon(Icons.chevron_right_rounded),
@@ -274,7 +274,7 @@ class _StokScreenState extends State<StokScreen> {
           Text('${h.berubah.length} berubah · ${h.tidakBerubah} sama${h.tidakDikenal.isEmpty ? '' : ' · ${h.tidakDikenal.length} kode tidak dikenal'}', style: tSmall),
           if (h.tidakDikenal.isNotEmpty) Note('Kode tidak ada di master: ${h.tidakDikenal.take(8).join(', ')}${h.tidakDikenal.length > 8 ? ', …' : ''}'),
           gap10,
-          if (h.berubah.isEmpty) const GkCard(child: Text('Tidak ada harga yang berubah.', style: tMuted)),
+          if (h.berubah.isEmpty) GkCard(child: Text('Tidak ada harga yang berubah.', style: tMuted)),
           for (final x in h.berubah)
             CheckRow(
               title: x.namaBarang,
@@ -323,7 +323,7 @@ class _StokScreenState extends State<StokScreen> {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 2),
-                      const Text(
+                      Text(
                         'Stok awal dan HPP otomatis dicatat ke batch FIFO & mutasi stok.',
                         style: TextStyle(fontSize: 12, color: GK.muted),
                       ),
@@ -353,7 +353,7 @@ class _StokScreenState extends State<StokScreen> {
                   child: Center(
                     child: Text(
                       '+ ${hasil.totalProcessed - 5} barang lainnya',
-                      style: const TextStyle(fontSize: 12, color: GK.muted),
+                      style: TextStyle(fontSize: 12, color: GK.muted),
                     ),
                   ),
                 ),
@@ -428,7 +428,7 @@ class _KartuStok extends StatelessWidget {
           lambat != null
               ? '${angka(p.stockQty)} pcs · ${lambat.hariDiam == null ? 'belum pernah keluar' : 'keluar terakhir ${lambat.hariDiam} hari lalu'}'
               : 'min ${angka(p.reorderPoint)}${p.stokMaks > 0 ? ' · maks ${angka(p.stokMaks)}' : ''}${saran != null ? ' · saran PO ${angka(saran.qtySaran)}' : ''}${saran != null && saran.masukPo > 0 ? ' · di PO ${angka(saran.masukPo)}' : ''}',
-          style: const TextStyle(fontSize: 11, color: GK.muted),
+          style: TextStyle(fontSize: 11, color: GK.muted),
         ),
       ]),
     );
@@ -442,7 +442,7 @@ class _Angka extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(l, style: const TextStyle(fontSize: 11, color: GK.muted)),
+        Text(l, style: TextStyle(fontSize: 11, color: GK.muted)),
         Text(v, style: TextStyle(fontWeight: FontWeight.w800, color: warna)),
       ]);
 }
@@ -491,7 +491,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
                 tone: tersedia <= 0 ? Tone.red : (tersedia < p.reorderPoint ? Tone.amber : Tone.ok),
                 padding: const EdgeInsets.all(18),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Tersedia untuk dijual', style: TextStyle(color: GK.okSoft, fontWeight: FontWeight.w600)),
+                  Text('Tersedia untuk dijual', style: TextStyle(color: GK.okSoft, fontWeight: FontWeight.w600)),
                   Text('${angka(tersedia)} pcs', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
                   Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 14, 0, 12)),
                   Row(children: [
@@ -576,7 +576,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
           final ok = await confirmDialog(context, title: 'Arsipkan barang?', message: 'Barang arsip tidak muncul di pilihan invoice. Riwayat tetap ada.', yes: 'Arsipkan');
           if (ok && context.mounted) await gk.act(context, (r) => r.deleteProduct(p), done: 'Barang diarsipkan');
         }),
-        const Padding(padding: EdgeInsets.only(top: 6), child: Center(child: Text('Barang yang belum pernah dipakai dihapus, yang sudah dipakai diarsip.', style: tSmall))),
+        Padding(padding: EdgeInsets.only(top: 6), child: Center(child: Text('Barang yang belum pernah dipakai dihapus, yang sudah dipakai diarsip.', style: tSmall))),
       ],
     ];
   }
@@ -678,13 +678,13 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
         ]),
         gap10,
       ],
-      if (b.isEmpty) const GkCard(child: Text('Belum ada batch. Batch dibuat saat barang masuk (terima PO / stok awal).', style: tMuted)),
+      if (b.isEmpty) GkCard(child: Text('Belum ada batch. Batch dibuat saat barang masuk (terima PO / stok awal).', style: tMuted)),
       for (var i = 0; i < b.length; i++) ...[
         kartu(b[i], i == 0 ? 'Dipakai dulu' : 'Antre', i == 0 ? Soft.ok : Soft.gray),
         const SizedBox(height: 10),
       ],
       if (habis.isNotEmpty) ...[
-        const SectionHeader('Batch habis', trailing: Text('5 terakhir', style: tSmall)),
+        SectionHeader('Batch habis', trailing: Text('5 terakhir', style: tSmall)),
         for (final x in habis) ...[kartu(x, 'Habis', Soft.gray), const SizedBox(height: 10)],
       ],
     ];
@@ -704,7 +704,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
     final masuk = {'MASUK', 'RETUR_MASUK', 'SABLON_PAKAI'};
     return [
       const SectionHeader('Pergerakan stok'),
-      if (m.isEmpty) const GkCard(child: Text('Belum ada pergerakan.', style: tMuted)),
+      if (m.isEmpty) GkCard(child: Text('Belum ada pergerakan.', style: tMuted)),
       if (m.isNotEmpty)
         GkList(children: [
           for (final x in m.take(40))
@@ -736,11 +736,11 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
           KV('HPP standar (${h.sumber})', rp(h.total)),
           KV('Harga beli', rp(p.hargaBeli)),
           KV('Harga jual standar', rp(jual)),
-          if (m != null) Row(children: [const Expanded(child: Text('Margin standar', style: tSmall)), MarginBadge(m)]),
+          if (m != null) Row(children: [Expanded(child: Text('Margin standar', style: tSmall)), MarginBadge(m)]),
         ]),
       ),
       const SectionHeader('Riwayat harga'),
-      if (riwayat.isEmpty) const GkCard(child: Text('Belum ada perubahan harga.', style: tMuted)),
+      if (riwayat.isEmpty) GkCard(child: Text('Belum ada perubahan harga.', style: tMuted)),
       if (riwayat.isNotEmpty)
         GkList(children: [
           for (final r in riwayat.take(20))
@@ -751,7 +751,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
             ),
         ]),
       const SectionHeader('Harga khusus customer'),
-      if (khusus.isEmpty) const GkCard(child: Text('Belum ada harga khusus. Atur dari detail customer.', style: tMuted)),
+      if (khusus.isEmpty) GkCard(child: Text('Belum ada harga khusus. Atur dari detail customer.', style: tMuted)),
       if (khusus.isNotEmpty)
         GkList(children: [
           for (final (cid, harga) in khusus)
@@ -777,7 +777,7 @@ class _Putih extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
-        Text(l, style: const TextStyle(fontSize: 12, color: GK.okSoft)),
+        Text(l, style: TextStyle(fontSize: 12, color: GK.okSoft)),
       ]);
 }
 
@@ -912,7 +912,7 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
                 GkField(label: 'Harga beli / pcs', controller: _beli, prefix: 'Rp ', keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
                 GkField(label: 'Harga jual / pcs', controller: _jual, prefix: 'Rp ', keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
               ),
-              if (m != null) ...[gap10, Row(children: [const Expanded(child: Text('Margin dari harga jual', style: tSmall)), MarginBadge(m)])],
+              if (m != null) ...[gap10, Row(children: [Expanded(child: Text('Margin dari harga jual', style: tSmall)), MarginBadge(m)])],
               gap10,
               const Note('Modal di invoice tetap dari batch FIFO; harga beli di sini hanya perkiraan sampai barang masuk.'),
             ]),
@@ -942,7 +942,7 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
           const SectionHeader('Ubah harga banyak barang'),
           GkCard(
             onTap: () => ubahHargaSheet(context),
-            child: const Row(children: [
+            child: Row(children: [
               IconBox(Icons.price_change_rounded, soft: Soft.sky, size: 36, tint: true),
               SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Ubah harga sekaligus', style: tB), Text('Pilih barang, naik/turun % atau Rp', style: tSmall)])),
@@ -1227,7 +1227,7 @@ class MasterListScreen extends StatelessWidget {
           actions: [GkIconButton(icon: Icons.calculate_outlined, label: 'HPP per customer', onTap: () => bukaRute(context, 'hpp_customer'))],
           children: [
             const SectionHeader('HPP standar (BOM)', trailing: OwnerTag()),
-            if (boms.isEmpty) const GkCard(child: Text('Belum ada HPP standar. Tambah lewat tombol HPP di atas.', style: tMuted)),
+            if (boms.isEmpty) GkCard(child: Text('Belum ada HPP standar. Tambah lewat tombol HPP di atas.', style: tMuted)),
             for (final b in boms) ...[
               GkCard(
                 leaf: true,
@@ -1237,7 +1237,7 @@ class MasterListScreen extends StatelessWidget {
                     Expanded(child: Text(gk.db.store.products[b.kodeBarang]?.namaBarang ?? b.kodeBarang, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
                     const Pill('per pcs', soft: Soft.gray),
                   ]),
-                  const Padding(padding: EdgeInsets.only(top: 10, bottom: 2), child: gkDivider),
+                  Padding(padding: EdgeInsets.only(top: 10, bottom: 2), child: gkDivider),
                   KV('Cup', rp(b.modalCup)),
                   if (b.modalTutup > 0) KV('Tutup', rp(b.modalTutup)),
                   if (b.modalSablon > 0) KV('Sablon', rp(b.modalSablon)),
@@ -1308,7 +1308,7 @@ class KelengkapanBarangScreen extends StatelessWidget {
           children: [
             const Note('Data yang kosong membuat HPP, saran restock, cek area cetak, dan spesifikasi di web memakai angka bawaan. Ketuk barang untuk mengisi.'),
             gap10,
-            if (m.isEmpty) const GkCard(child: Text('Semua data barang sudah lengkap.', style: tMuted)),
+            if (m.isEmpty) GkCard(child: Text('Semua data barang sudah lengkap.', style: tMuted)),
             for (final e in m.entries) ...[
               SectionHeader('${e.key} (${e.value.length})'),
               GkList(children: [
@@ -1316,7 +1316,7 @@ class KelengkapanBarangScreen extends StatelessWidget {
                   GkTile(
                     title: p.namaBarang,
                     sub: p.kodeBarang,
-                    trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                    trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
                     onTap: () => go(context, ProdukFormScreen(produk: p)),
                   ),
               ]),

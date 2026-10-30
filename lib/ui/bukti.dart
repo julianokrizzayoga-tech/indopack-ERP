@@ -38,7 +38,7 @@ class GambarBukti extends StatelessWidget {
           color: const Color(0xFFF3F1EC),
           borderRadius: BorderRadius.circular(borderRadius),
         ),
-        child: const Icon(Icons.broken_image_outlined, color: GK.muted, size: 28),
+        child: Icon(Icons.broken_image_outlined, color: GK.muted, size: 28),
       );
     }
 
@@ -58,7 +58,7 @@ class GambarBukti extends StatelessWidget {
             width: width,
             height: height,
             color: const Color(0xFFF3F1EC),
-            child: const Center(
+            child: Center(
               child: SizedBox(
                 width: 20,
                 height: 20,
@@ -71,7 +71,7 @@ class GambarBukti extends StatelessWidget {
           width: width,
           height: height,
           color: const Color(0xFFF3F1EC),
-          child: const Column(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.broken_image_rounded, color: GK.muted, size: 24),
@@ -93,7 +93,7 @@ class GambarBukti extends StatelessWidget {
             width: width,
             height: height,
             color: const Color(0xFFF3F1EC),
-            child: const Icon(Icons.broken_image_rounded, color: GK.muted, size: 24),
+            child: Icon(Icons.broken_image_rounded, color: GK.muted, size: 24),
           ),
         );
       } else {
@@ -101,7 +101,7 @@ class GambarBukti extends StatelessWidget {
           width: width,
           height: height,
           color: const Color(0xFFF3F1EC),
-          child: const Column(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.image_not_supported_rounded, color: GK.muted, size: 24),

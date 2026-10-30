@@ -221,10 +221,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(d.tutupBuku!, style: tB),
-                        const Text('Kunci agar transaksi lama tidak berubah', style: tSmall),
+                        Text('Kunci agar transaksi lama tidak berubah', style: tSmall),
                       ]),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                    Icon(Icons.chevron_right_rounded, color: GK.hint),
                   ]),
                 ),
               ],
@@ -448,7 +448,7 @@ class _HeroAdmin extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       onTap: () => bukaRute(context, 'grafik:penjualan'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Pesanan masuk · ${r.label.toLowerCase()}', style: const TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
+        Text('Pesanan masuk · ${r.label.toLowerCase()}', style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -484,7 +484,7 @@ class _HeroOwner extends StatelessWidget {
       onTap: () => bukaRute(context, 'grafik:penjualan'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Omset · ${r == Rentang.bulan ? bulanPanjang[DateTime.now().month - 1] : r.label.toLowerCase()}',
-            style: const TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
+            style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -542,9 +542,9 @@ class _Kekayaan extends StatelessWidget {
       onTap: () => bukaRute(context, 'neraca'),
       footer: Ribbon(label: 'Total kekayaan bersih', value: rp(n.ekuitas)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Total duit yang dimiliki', style: tB),
+        Text('Total duit yang dimiliki', style: tB),
         const SizedBox(height: 4),
-        const Text('Kalau semua stok terjual di harga beli, semua piutang tertagih, dan semua hutang dibayar.', style: tSmall),
+        Text('Kalau semua stok terjual di harga beli, semua piutang tertagih, dan semua hutang dibayar.', style: tSmall),
         const SizedBox(height: 8),
         KV('Uang (kas + bank)', rp(n.kas)),
         KV('Nilai stok cup (harga beli)', rp(n.persediaan)),
@@ -593,12 +593,12 @@ class _Delta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (before <= 0) return Text(vs == 'vs kemarin' ? 'Belum ada pembanding kemarin' : 'Belum ada pembanding', style: const TextStyle(color: GK.onRed, fontSize: 12));
+    if (before <= 0) return Text(vs == 'vs kemarin' ? 'Belum ada pembanding kemarin' : 'Belum ada pembanding', style: TextStyle(color: GK.onRed, fontSize: 12));
     final p = (now - before) / before;
     return Row(children: [
       Pill('${p >= 0 ? '+' : '−'}${persen(p.abs())}', soft: Soft.white, icon: p >= 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded),
       const SizedBox(width: 8),
-      Text(vs, style: const TextStyle(color: GK.onRed, fontSize: 12)),
+      Text(vs, style: TextStyle(color: GK.onRed, fontSize: 12)),
     ]);
   }
 }
@@ -616,7 +616,7 @@ class _Angka extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
-        Text(l, style: const TextStyle(color: GK.onRed, fontSize: 12)),
+        Text(l, style: TextStyle(color: GK.onRed, fontSize: 12)),
       ]);
 }
 
@@ -680,10 +680,10 @@ class _ProduksiHariIni extends StatelessWidget {
             const SizedBox(width: 16),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Sisa kapasitas', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+                Text('Sisa kapasitas', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
                 Text('${desimal(sisa)} jam', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 10),
-                const Text('Sedang dikerjakan', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+                Text('Sedang dikerjakan', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
                 Text(
                   d.dikerjakan == null ? 'Belum ada' : '${d.dikerjakan!.namaBarang} · ${angka(d.dikerjakan!.qtyTarget)}',
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
@@ -737,7 +737,7 @@ class _PesananTerbaru extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (list.isEmpty) {
-      return const GkCard(child: Text('Belum ada pesanan.', style: tMuted));
+      return GkCard(child: Text('Belum ada pesanan.', style: tMuted));
     }
     return GkList(children: [
       for (final inv in list)
@@ -770,7 +770,7 @@ class _KesehatanStok extends StatelessWidget {
           const SizedBox(width: 4),
           Text('$n', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
           const SizedBox(width: 4),
-          Text(l, style: const TextStyle(color: GK.muted, fontSize: 13)),
+          Text(l, style: TextStyle(color: GK.muted, fontSize: 13)),
         ]);
     final daftar = [...d.habis, ...d.tipis].take(2);
     return GkCard(
@@ -824,7 +824,7 @@ class _HariPertama extends StatelessWidget {
             center: Text('$selesai/${langkah.length}', style: const TextStyle(color: Colors.white)),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Siapkan gudang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
               Text('4 langkah, ±10 menit. Bisa dilewati.', style: TextStyle(color: GK.onRed, fontSize: 12)),
@@ -839,7 +839,7 @@ class _HariPertama extends StatelessWidget {
             leading: IconBox(done ? Icons.check_rounded : ikon, soft: done ? Soft.ok : Soft.red),
             title: judul,
             onTap: done ? null : () => bukaRute(context, rute),
-            trailing: done ? null : const Icon(Icons.chevron_right_rounded, color: GK.hint),
+            trailing: done ? null : Icon(Icons.chevron_right_rounded, color: GK.hint),
           ),
       ]),
       EmptyState(
@@ -904,7 +904,7 @@ class _LunasBar extends StatelessWidget {
       ),
       const SizedBox(height: 6),
       Text('Lunas ${(rasio * 100).round()}% · ${rpRingkas(d.omzetLunas)}   ·   Belum lunas ${rpRingkas(d.omzetBelum)}',
-          style: const TextStyle(color: GK.onRed, fontSize: 12, fontWeight: FontWeight.w600)),
+          style: TextStyle(color: GK.onRed, fontSize: 12, fontWeight: FontWeight.w600)),
     ]);
   }
 }
@@ -916,7 +916,7 @@ class _Teratas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => baris.isEmpty
-      ? const GkCard(child: Text('Belum ada data di periode ini.', style: tMuted))
+      ? GkCard(child: Text('Belum ada data di periode ini.', style: tMuted))
       : GkList(children: [
           for (final (i, (a, b, c)) in baris.take(5).indexed)
             GkTile(

@@ -360,7 +360,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Total invoice', style: tSmall),
+              Text('Total invoice', style: tSmall),
               FittedBox(fit: BoxFit.scaleDown, child: Text(rp(_total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
               if (_ppn > 0) Text('${_ppnTermasuk ? 'Termasuk' : 'Sudah ditambah'} PPN ${desimal(_tarifPpn)}% · ${rp(_ppn)}', style: tSmall),
             ]),
@@ -387,7 +387,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         if (c == null)
           GkCard(
             onTap: _bukaCustomer,
-            child: const Row(children: [
+            child: Row(children: [
               IconBox(Icons.person_search_rounded),
               SizedBox(width: 12),
               Expanded(child: Text('Pilih customer', style: tB)),
@@ -412,7 +412,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
             const SizedBox(height: 10),
             GkBanner(icon: Icons.history_rounded, soft: Soft.sky, text: 'Diisi dari $_sumberKebiasaan: harga, sablon, termin. Bisa diubah.'),
           ],
-          const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Alamat kirim', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+          Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Alamat kirim', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final a in c.semuaAlamat()) ChoiceTag(a, selected: (_alamat ?? c.alamat.trim()) == a, onTap: () => setState(() => _alamat = a)),
             ChoiceTag('Alamat baru', icon: Icons.add_rounded, selected: false, onTap: _alamatBaru),
@@ -431,7 +431,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: _bukaBarang,
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(16),
               child: Row(children: [
                 Icon(Icons.add_circle_rounded, color: GK.red),
@@ -558,9 +558,9 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
                 GkCounter(label: 'Harga / pcs', value: b.hargaTutup.round(), step: 10, white: true, format: angka, onChanged: (v) => setState(() => b.hargaTutup = v.toDouble())),
               ),
               if (b.tutup!.stockQty < b.qtyTutup)
-                Padding(padding: const EdgeInsets.only(top: 8), child: Text('Stok tutup tinggal ${angka(b.tutup!.stockQty)}', style: const TextStyle(color: GK.redDeep, fontSize: 12, fontWeight: FontWeight.w600))),
+                Padding(padding: const EdgeInsets.only(top: 8), child: Text('Stok tutup tinggal ${angka(b.tutup!.stockQty)}', style: TextStyle(color: GK.redDeep, fontSize: 12, fontWeight: FontWeight.w600))),
               if (b.qtyTutup != b.qty)
-                Padding(padding: const EdgeInsets.only(top: 6), child: Text('Qty tutup beda dengan qty cup (${angka(b.qty)})', style: const TextStyle(color: GK.amber, fontSize: 12, fontWeight: FontWeight.w600))),
+                Padding(padding: const EdgeInsets.only(top: 6), child: Text('Qty tutup beda dengan qty cup (${angka(b.qty)})', style: TextStyle(color: GK.amber, fontSize: 12, fontWeight: FontWeight.w600))),
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text('Per pcs: cup ${rp(b.harga)} + tutup ${rp(b.hargaTutup)} = ${rp(b.harga + b.hargaTutup)} · Total tutup ${rp(b.qtyTutup * b.hargaTutup)}', style: tSmall),
@@ -629,7 +629,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
                     ),
                   ]),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                Icon(Icons.chevron_right_rounded, color: GK.hint),
               ]),
             ),
           ),
@@ -666,7 +666,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
     final rekUtama = gk.rekening.utama;
     return GkCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Termin', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+        Text('Termin', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final t in Termin.values)
@@ -697,7 +697,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         KV('Rekening tujuan', rekUtama == null ? 'Belum diatur' : '${rekUtama.nama} · Utama'),
         if (namaMarketing().isNotEmpty) ...[
           gkDivider,
-          const Padding(padding: EdgeInsets.only(top: 10, bottom: 6), child: Text('Marketing (fee otomatis saat lunas)', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+          Padding(padding: EdgeInsets.only(top: 10, bottom: 6), child: Text('Marketing (fee otomatis saat lunas)', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final m in <String?>[null, ...namaMarketing()])
               ChoiceTag(m ?? 'Tanpa marketing', selected: _marketing == m, onTap: () => setState(() => _marketing = m)),
@@ -754,8 +754,8 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
                 ),
           ],
         ],
-        const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: gkDivider),
-        const Text('Catatan di invoice', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+        Padding(padding: EdgeInsets.symmetric(vertical: 8), child: gkDivider),
+        Text('Catatan di invoice', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
         for (final n in gk.setelan.catatan)
           CheckRow(title: n, value: _catatan.contains(n), onChanged: (v) => setState(() => v ? _catatan.add(n) : _catatan.remove(n))),
         const SizedBox(height: 8),
@@ -812,7 +812,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         for (final o in gk.setelan.opsiWarna.where((o) => o.aktif))
           GkTile(
             title: o.nama,
-            trailing: const Icon(Icons.delete_outline_rounded, color: GK.red),
+            trailing: Icon(Icons.delete_outline_rounded, color: GK.red),
             onTap: () => Navigator.pop(context, o.nama),
           ),
       ]),
@@ -982,7 +982,7 @@ class _PilihCustomerState extends State<_PilihCustomer> {
       GkSearch(hint: 'Cari nama, usaha, WA', onChanged: (v) => setState(() => _q = v)),
       const SizedBox(height: 12),
       if (list.isEmpty)
-        const Padding(padding: EdgeInsets.all(16), child: Text('Tidak ada customer yang cocok.', style: tMuted))
+        Padding(padding: EdgeInsets.all(16), child: Text('Tidak ada customer yang cocok.', style: tMuted))
       else
         GkList(children: [
           for (final c in list)

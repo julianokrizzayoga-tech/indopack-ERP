@@ -283,7 +283,7 @@ class _POBaruScreenState extends State<POBaruScreen> {
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Total PO', style: tSmall),
+              Text('Total PO', style: tSmall),
               Text(rp(_total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             ]),
           ),
@@ -304,7 +304,7 @@ class _POBaruScreenState extends State<POBaruScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: s == null
-                  ? const Text('Pilih supplier', style: tB)
+                  ? Text('Pilih supplier', style: tB)
                   : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(s.nama, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                       Text([if ((s.pic ?? '').isNotEmpty) s.pic!, s.terminHari > 0 ? 'tempo ${s.terminHari} hari' : 'tunai'].join(' · '), style: tMuted),
@@ -324,7 +324,7 @@ class _POBaruScreenState extends State<POBaruScreen> {
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: _tambahBarang,
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(16),
               child: Row(children: [
                 Icon(Icons.add_circle_rounded, color: GK.red),
@@ -396,7 +396,7 @@ class _POBaruScreenState extends State<POBaruScreen> {
       title: 'Bandingkan harga',
       trailing: Text(b.p.namaBarang, style: tSmall),
       builder: (context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (list.isEmpty) const Text('Belum ada riwayat pembelian barang ini.', style: tMuted),
+        if (list.isEmpty) Text('Belum ada riwayat pembelian barang ini.', style: tMuted),
         for (var i = 0; i < list.length; i++) ...[
           GkCard(
             leaf: true,
@@ -435,7 +435,7 @@ class _POBaruScreenState extends State<POBaruScreen> {
       context,
       title: 'Pilih supplier',
       builder: (context) => Column(children: [
-        if (list.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Belum ada supplier.', style: tMuted)),
+        if (list.isEmpty) Padding(padding: EdgeInsets.all(12), child: Text('Belum ada supplier.', style: tMuted)),
         if (list.isNotEmpty)
           GkList(children: [
             for (final x in list)
@@ -487,7 +487,7 @@ class _Kecil extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(l, style: const TextStyle(fontSize: 11, color: GK.muted)),
+        Text(l, style: TextStyle(fontSize: 11, color: GK.muted)),
         Text(v, style: const TextStyle(fontWeight: FontWeight.w800)),
       ]);
 }
@@ -554,7 +554,7 @@ class PODetailScreen extends StatelessWidget {
                       }, done: 'PO dibatalkan');
                     }
                   },
-                  itemBuilder: (_) => const [PopupMenuItem(value: 'batal', child: Text('Batalkan PO', style: TextStyle(color: GK.redDeep)))],
+                  itemBuilder: (_) => [PopupMenuItem(value: 'batal', child: Text('Batalkan PO', style: TextStyle(color: GK.redDeep)))],
                 ),
               if (po.status == 'Batal')
                 GkIconButton(
@@ -650,7 +650,7 @@ class PODetailScreen extends StatelessWidget {
                     children: [
                       const IconBox(Icons.picture_as_pdf_rounded, soft: Soft.red, size: 36, tint: true),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -699,7 +699,7 @@ class PODetailScreen extends StatelessWidget {
                 const SectionHeader('Cocokkan pembelian'),
                 GkCard(
                   child: selisih.isEmpty
-                      ? const Row(children: [Icon(Icons.check_circle_rounded, color: GK.ok), SizedBox(width: 10), Expanded(child: Text('PO, barang diterima, dan faktur cocok.', style: tB))])
+                      ? Row(children: [Icon(Icons.check_circle_rounded, color: GK.ok), SizedBox(width: 10), Expanded(child: Text('PO, barang diterima, dan faktur cocok.', style: tB))])
                       : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final m in selisih) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Note(m, icon: Icons.error_outline_rounded))]),
                 ),
               ],
@@ -828,7 +828,7 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
             action: GkButton('PO baru', icon: Icons.add_rounded, onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const POBaruScreen()))),
           ),
         if (menunggu.length > 1 || (po != null && widget.poId == null)) ...[
-          const Text('PO yang ditunggu', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+          Text('PO yang ditunggu', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final p in menunggu) ChoiceTag('${p.nomorPO.split('/').skip(2).join('/')} · ${_namaSupplier(p)}', selected: p.id == po?.id, onTap: () => _pilih(p)),
@@ -982,7 +982,7 @@ Future<void> fakturSheet(BuildContext context, PurchaseOrderEntity po) {
         gap10,
         GkField(label: 'Total tagihan di faktur', controller: tagihan, prefix: 'Rp ', keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
         gap14,
-        const Text('Cocokkan 3 arah: PO · barang diterima · faktur', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+        Text('Cocokkan 3 arah: PO · barang diterima · faktur', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -1147,7 +1147,7 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(b.p.namaBarang, style: tB), CodeTag(b.p.kodeBarang)])),
-                IconButton(tooltip: 'Hapus baris', icon: const Icon(Icons.close_rounded, color: GK.muted), onPressed: () => setState(() => _baris.remove(b))),
+                IconButton(tooltip: 'Hapus baris', icon: Icon(Icons.close_rounded, color: GK.muted), onPressed: () => setState(() => _baris.remove(b))),
               ]),
               gap10,
               Two(
@@ -1210,7 +1210,7 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
             ),
             GkTile(
               title: _foto == null ? 'Foto surat jalan / faktur (wajib)' : 'Foto terlampir',
-              trailing: Text(_foto == null ? 'Ambil' : 'Ganti', style: const TextStyle(color: GK.red, fontWeight: FontWeight.w700)),
+              trailing: Text(_foto == null ? 'Ambil' : 'Ganti', style: TextStyle(color: GK.red, fontWeight: FontWeight.w700)),
               onTap: () async {
                 final f = await ambilFotoBukti(context, judul: 'Surat jalan supplier');
                 if (f != null) setState(() => _foto = f);
@@ -1262,7 +1262,7 @@ class _RiwayatRestockScreenState extends State<RiwayatRestockScreen> {
               for (final p in const ['7 hari', '30 hari', 'Semua']) ChoiceTag(p, selected: _periode == p, onTap: () => setState(() => _periode = p)),
             ]),
             gap14,
-            if (list.isEmpty) const GkCard(child: Text('Belum ada barang masuk di periode ini.', style: tMuted)),
+            if (list.isEmpty) GkCard(child: Text('Belum ada barang masuk di periode ini.', style: tMuted)),
             for (final p in list) ...[
               GkCard(
                 leaf: true,
@@ -1271,7 +1271,7 @@ class _RiwayatRestockScreenState extends State<RiwayatRestockScreen> {
                     Expanded(child: Text('${tglPendek(p.waktu)} ${p.waktu.year} · ${jam(p.waktu)}', style: tB)),
                     if (p.foto != null)
                       IconButton(
-                        icon: const Icon(Icons.photo_rounded, color: GK.sky),
+                        icon: Icon(Icons.photo_rounded, color: GK.sky),
                         tooltip: 'Foto surat jalan / faktur',
                         onPressed: () => lihatFotoBukti(context, p.foto!, judul: 'Surat jalan / faktur supplier'),
                       )

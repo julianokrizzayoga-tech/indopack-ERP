@@ -63,6 +63,7 @@ final _lebar = double.tryParse(const String.fromEnvironment('LEBAR')) ?? 390;
 final _skala = double.tryParse(const String.fromEnvironment('SKALA')) ?? 1.0;
 
 Future<void> render(WidgetTester t, String nama, Widget w, {double h = 844, Future<void> Function(BuildContext)? buka}) async {
+  GK.gelap = const bool.fromEnvironment('GELAP'); // audit mode gelap: --dart-define=GELAP=true
   t.view.physicalSize = Size(_lebar * 2, h * 2);
   t.view.devicePixelRatio = 2;
   final key = GlobalKey();

@@ -240,9 +240,9 @@ class _KartuApprovalKas extends StatelessWidget {
               onTap: () => lihatFotoBukti(context, t.buktiPath!, judul: 'Bukti Kas: ${t.kategori}'),
               child: Row(
                 children: [
-                  const Icon(Icons.receipt_rounded, size: 16, color: GK.sky),
+                  Icon(Icons.receipt_rounded, size: 16, color: GK.sky),
                   const SizedBox(width: 4),
-                  Text('Lihat Foto Bukti (${rp(t.nominal)})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GK.sky)),
+                  Text('Lihat Foto Bukti (${rp(t.nominal)})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GK.sky)),
                 ],
               ),
             ),
@@ -287,7 +287,7 @@ class PengaturanScreen extends StatelessWidget {
               leading: IconBox(i, soft: Soft.gray),
               title: t,
               sub: s,
-              trailing: owner ? const OwnerTag() : const Icon(Icons.chevron_right_rounded, color: GK.hint),
+              trailing: owner ? const OwnerTag() : Icon(Icons.chevron_right_rounded, color: GK.hint),
               onTap: () => bukaRute(context, rute),
             );
         final rek = gk.rekening.all.where((r) => r.aktif).toList();
@@ -365,12 +365,12 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
             Container(
               width: 72,
               height: 72,
-              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: GK.surface, shape: BoxShape.circle),
               clipBehavior: Clip.antiAlias,
               child: Image.asset('assets/logo_cupprint.png', fit: BoxFit.cover, semanticLabel: 'Logo Indopack Lestari'),
             ),
             const SizedBox(width: 14),
-            const Expanded(
+            Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Logo di invoice & PDF', style: tB),
                 SizedBox(height: 2),
@@ -440,7 +440,7 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
               style: tB,
             ),
             const SizedBox(height: 2),
-            const Text('Hanya HP ini yang membuat jurnal otomatis (seperti satu server Odoo), supaya dua HP Owner tidak mencatat dobel. Pindahkan bila HP Owner ganti.', style: tSmall),
+            Text('Hanya HP ini yang membuat jurnal otomatis (seperti satu server Odoo), supaya dua HP Owner tidak mencatat dobel. Pindahkan bila HP Owner ganti.', style: tSmall),
             if ((gk.db.store.companyProfile?.perangkatJurnal ?? '') != IndopackRepository.kodePerangkat) ...[
               gap10,
               GkButton('Jadikan HP ini', kind: BtnKind.outline, small: true, onTap: () async {
@@ -640,7 +640,7 @@ class RekeningScreen extends StatelessWidget {
               gap10,
               Two(GkField(label: 'Nomor', controller: no, white: true, keyboard: TextInputType.number), GkField(label: 'Atas nama', controller: an, white: true)),
             ],
-            const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Dipakai untuk', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+            Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Dipakai untuk', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
             Wrap(spacing: 6, children: [for (final (v, l) in const [('SEMUA', 'Masuk & keluar'), ('MASUK', 'Terima saja'), ('KELUAR', 'Bayar saja')]) ChoiceTag(l, selected: tipe == v, onTap: () => set(() => tipe = v))]),
             gap10,
             SwitchRow(title: 'Aktif', value: aktif, onChanged: (v) => set(() => aktif = v)),
@@ -708,7 +708,7 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
         ]);
     return GkPage(
       title: 'Aturan produksi',
-      under: const Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [OwnerTag(), Text('dipakai menghitung jadwal', style: tSmall)]),
+      under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [OwnerTag(), Text('dipakai menghitung jadwal', style: tSmall)]),
       back: true,
       bottom: StickyBar(children: [GkButton('Simpan', wide: true, busy: _busy, onTap: _simpan)]),
       children: [
@@ -757,7 +757,7 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
                 saran('Cup', k.cup, k.nCup, (v) => _cup = v),
                 saran('Bowl', k.bowl, k.nBowl, (v) => _bowl = v),
                 if (k.cup == null && k.bowl == null)
-                  const Padding(padding: EdgeInsets.only(top: 10), child: Text('Kecepatan aktual muncul setelah operator menekan Mulai dan Selesai di tugas.', style: tSmall)),
+                  Padding(padding: EdgeInsets.only(top: 10), child: Text('Kecepatan aktual muncul setelah operator menekan Mulai dan Selesai di tugas.', style: tSmall)),
               ];
             }(),
           ]),
@@ -836,9 +836,9 @@ class StafScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!gk.isOwner) return _hanyaOwner('Staf & peran');
-    const ya = Icon(Icons.check_circle_rounded, color: GK.ok, size: 18), tidak = Icon(Icons.remove_rounded, color: GK.hint, size: 18);
-    const lihat = Icon(Icons.visibility_outlined, color: GK.muted, size: 18);
-    const hak = [
+    final ya = Icon(Icons.check_circle_rounded, color: GK.ok, size: 18), tidak = Icon(Icons.remove_rounded, color: GK.hint, size: 18);
+    final lihat = Icon(Icons.visibility_outlined, color: GK.muted, size: 18);
+    final hak = [
       ('Invoice & bayar', ya, ya, tidak),
       ('Lihat margin invoice', ya, ya, tidak),
       ('Laporan keuangan', ya, tidak, tidak),
@@ -854,7 +854,7 @@ class StafScreen extends StatelessWidget {
         under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [const OwnerTag(), Text('${users.length} akun', style: tSmall)]),
         back: true,
         children: [
-          if (users.isEmpty) const GkCard(child: Text('Daftar akun dimuat dari cloud (butuh internet).', style: tMuted)),
+          if (users.isEmpty) GkCard(child: Text('Daftar akun dimuat dari cloud (butuh internet).', style: tMuted)),
           if (users.isNotEmpty)
             GkList(children: [
               for (final (email, role) in users)
@@ -868,7 +868,7 @@ class StafScreen extends StatelessWidget {
           const SectionHeader('Hak tiap peran'),
           GkCard(
             child: Column(children: [
-              const Row(children: [
+              Row(children: [
                 Expanded(child: Text('Fitur', style: tSmall)),
                 SizedBox(width: 56, child: Text('Owner', style: tSmall, textAlign: TextAlign.center)),
                 SizedBox(width: 56, child: Text('Admin', style: tSmall, textAlign: TextAlign.center)),

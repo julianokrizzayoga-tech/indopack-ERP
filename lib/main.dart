@@ -1,6 +1,7 @@
 // GudangKu Admin (Flutter): tampilan Pine Ledger di atas logika yang sama dengan app Kotlin.
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/firebase_options.dart';
@@ -31,11 +32,49 @@ Future<void> main() async {
   runApp(const GudangKuApp());
 }
 
-class GudangKuApp extends StatelessWidget {
+class GudangKuApp extends StatefulWidget {
   const GudangKuApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  State<GudangKuApp> createState() => _GudangKuAppState();
+}
+
+class _GudangKuAppState extends State<GudangKuApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    gk.addListener(_ubah);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    gk.removeListener(_ubah);
+    super.dispose();
+  }
+
+  // Mode "Ikuti HP": ikut saat HP berganti terang/gelap.
+  @override
+  void didChangePlatformBrightness() => _ubah();
+
+  void _ubah() {
+    if (mounted && _gelap() != GK.gelap) setState(() {});
+  }
+
+  bool _gelap() => switch (gk.tema) {
+        'gelap' => true,
+        'terang' => false,
+        _ => WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    GK.gelap = _gelap();
+    SystemChrome.setSystemUIOverlayStyle(GK.gelap ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark);
+    // Warna GK dibaca saat build: ganti tema = bangun ulang seluruh app (kembali ke halaman awal).
+    return MaterialApp(
+        key: ValueKey(GK.gelap),
         title: 'IndoPack Lestari',
         debugShowCheckedModeBanner: false,
         theme: gkTheme(),
@@ -51,4 +90,5 @@ class GudangKuApp extends StatelessWidget {
               : child!,
         ),
       );
+  }
 }

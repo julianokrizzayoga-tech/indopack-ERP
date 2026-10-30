@@ -115,7 +115,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                         ]),
                       ],
                     ]),
-                    trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                    trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
                     onTap: () => bukaRute(context, 'customer:${c.id}'),
                   ),
               ]),
@@ -201,7 +201,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               UnderlineTabs<String>(items: const [('Ringkas', 'Ringkas'), ('Pesanan', 'Pesanan'), ('Harga', 'Harga khusus')], value: _tab, onChanged: (v) => setState(() => _tab = v)),
               gap10,
               if (_tab == 'Ringkas') ...[
-                SectionHeader('Kebiasaan', trailing: const Text('otomatis', style: tSmall)),
+                SectionHeader('Kebiasaan', trailing: Text('otomatis', style: tSmall)),
                 GkCard(
                   child: Column(children: [
                     if (kb.barang.isNotEmpty) KV('Produk favorit', gk.db.store.products[kb.barang.first]?.namaBarang ?? kb.barang.first),
@@ -209,7 +209,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                     KV('Pembayaran', c.bolehTanpaDp ? 'Boleh tanpa DP' : 'DP dulu'),
                     if (jeda != null) KV('Repeat', 'tiap ±$jeda hari'),
                     if (jeda != null && sejak != null) KV('Pesan lagi kira-kira', tgl(DateTime.now().add(Duration(days: (jeda - sejak).clamp(0, 365))))),
-                    if (kb.barang.isEmpty && jeda == null) const Text('Belum cukup riwayat pesanan.', style: tMuted),
+                    if (kb.barang.isEmpty && jeda == null) Text('Belum cukup riwayat pesanan.', style: tMuted),
                   ]),
                 ),
                 if (sisa.isNotEmpty) ...[
@@ -267,7 +267,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               if (_tab == 'Harga') ...[
                 GkButton('Atur HPP & harga customer ini', kind: BtnKind.outline, small: true, icon: Icons.calculate_outlined, wide: true, onTap: () => bukaRute(context, 'hpp_untuk:${c.id}')),
                 gap10,
-                if (harga.isEmpty) const GkCard(child: Text('Belum ada harga khusus. Harga khusus tersimpan otomatis saat invoice disetujui.', style: tMuted)),
+                if (harga.isEmpty) GkCard(child: Text('Belum ada harga khusus. Harga khusus tersimpan otomatis saat invoice disetujui.', style: tMuted)),
                 if (harga.isNotEmpty)
                   GkList(children: [
                     for (final h in harga)
@@ -358,7 +358,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
                 leading: const IconBox(Icons.contacts_rounded, soft: Soft.sky),
                 title: 'Ambil dari kontak HP',
                 sub: 'Isi nama & nomor otomatis',
-                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
                 onTap: _dariKontak,
               ),
             ]),
@@ -534,7 +534,7 @@ class _ProspekScreenState extends State<ProspekScreen> {
             Two(GkField(label: 'WhatsApp', controller: wa, keyboard: TextInputType.phone, white: true), GkField(label: 'Lokasi', controller: lokasi, white: true)),
             gap10,
             GkField(label: 'Minat (produk, jumlah)', controller: minat, white: true),
-            const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Sumber', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+            Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Sumber', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
             Wrap(spacing: 6, runSpacing: 6, children: [for (final s in const ['WA', 'Instagram', 'Referensi', 'Datang langsung', 'Lainnya']) ChoiceTag(s, selected: sumber == s, onTap: () => set(() => sumber = s))]),
             gap10,
             GkField(
@@ -711,7 +711,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                       ),
                       if (hutang[s.id]! > 0) ...[const SizedBox(height: 4), Pill('Hutang ${rpRingkas(hutang[s.id]!)}', soft: Soft.red)],
                     ]),
-                    trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                    trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
                     onTap: () => bukaRute(context, 'supplier:${s.id}'),
                   ),
               ]),
@@ -780,7 +780,7 @@ class SupplierDetailScreen extends StatelessWidget {
               final hari = isoTgl(DateTime.now());
               final l = gk.db.store.penawaranSuppliers.values.where((p) => p.supplier.trim().toLowerCase() == s.nama.trim().toLowerCase()).toList()
                 ..sort((a, b) => b.berlakuSampai.compareTo(a.berlakuSampai));
-              if (l.isEmpty) return const GkCard(child: Text('Belum ada penawaran. Catat harga yang dikirim supplier lewat WA supaya ikut dibandingkan.', style: tMuted));
+              if (l.isEmpty) return GkCard(child: Text('Belum ada penawaran. Catat harga yang dikirim supplier lewat WA supaya ikut dibandingkan.', style: tMuted));
               return GkList(children: [
                 for (final p in l)
                   GkTile(
@@ -797,7 +797,7 @@ class SupplierDetailScreen extends StatelessWidget {
             const SectionHeader('Kinerja'),
             () {
               final k = gk.repo.skorSupplier(s);
-              if (k.poDiterima == 0) return const GkCard(child: Text('Belum ada PO yang diterima dari supplier ini.', style: tMuted));
+              if (k.poDiterima == 0) return GkCard(child: Text('Belum ada PO yang diterima dari supplier ini.', style: tMuted));
               return GkCard(
                 child: Column(children: [
                   KV('PO diterima', '${k.poDiterima}'),
@@ -890,7 +890,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
           GkCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (_jenis == 'Barang') ...[
-                const Text('Termin', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+                Text('Termin', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, children: [for (final (v, l) in const [(0, 'COD'), (14, 'Tempo 14'), (30, 'Tempo 30'), (45, 'Tempo 45')]) ChoiceTag(l, selected: _termin == v, onTap: () => setState(() => _termin = v))]),
               ],
@@ -942,7 +942,7 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Text(text, style: const TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+        child: Text(text, style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
       );
 }
 

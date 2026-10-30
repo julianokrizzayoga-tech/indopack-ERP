@@ -157,14 +157,14 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         }
 
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Tanggal invoice', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+          Text('Tanggal invoice', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final p in _Periode.values)
               ChoiceTag((_Filter()..periode = p).label, selected: _f.periode == p, onTap: () => ubah(() => _f.periode = p)),
           ]),
           const SizedBox(height: 16),
-          const Text('Lainnya', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+          Text('Lainnya', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           GkCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
@@ -288,7 +288,7 @@ class KartuInvoice extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(rp(inv.totalAkhir), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                Text(keterangan, style: const TextStyle(fontSize: 11, color: GK.muted)),
+                Text(keterangan, style: TextStyle(fontSize: 11, color: GK.muted)),
               ]),
             ),
             if (m != null && t != Tahap.batal) MarginBadge(m),

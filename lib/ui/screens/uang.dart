@@ -105,7 +105,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
         for (final t in list) {
           perHari.putIfAbsent(normalTanggal(t.tanggal), () => []).add(t);
         }
-        const warna = [GK.red, GK.amberMid, GK.sky, Color(0xFFA5A29C)];
+        final warna = [GK.red, GK.amberMid, GK.sky, const Color(0xFFA5A29C)];
         final menunggu = gk.db.store.cashflowTransactions.values.where((t) => t.statusApproval == 'Menunggu Persetujuan').length;
         return GkPage(
           title: 'Cashflow',
@@ -159,7 +159,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                         ]),
                         const SizedBox(height: 8),
                         Text(rpRingkas(e.value), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                        if ((m?.nomorRekening ?? '').isNotEmpty) Text(m!.nomorRekening, style: const TextStyle(fontSize: 11, color: GK.muted)),
+                        if ((m?.nomorRekening ?? '').isNotEmpty) Text(m!.nomorRekening, style: TextStyle(fontSize: 11, color: GK.muted)),
                       ]),
                     ),
                   );
@@ -208,7 +208,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
                 leading: const IconBox(Icons.rule_rounded, soft: Soft.gray),
                 title: 'Rekonsiliasi bank',
                 sub: 'Cocokkan mutasi rekening',
-                trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
                 onTap: () => bukaRute(context, 'rekonsiliasi'),
               ),
             ]),
@@ -248,7 +248,7 @@ class _CashflowScreenState extends State<CashflowScreen> {
         children: [
           const Note('Isi uang yang ada di tiap rekening saat mulai pakai app. Tersimpan di cloud, sama di semua HP, dan tidak dihitung sebagai laba.'),
           gap10,
-          if (rekening.isEmpty) const Text('Tambah rekening dulu di Pengaturan > Rekening.', style: tMuted),
+          if (rekening.isEmpty) Text('Tambah rekening dulu di Pengaturan > Rekening.', style: tMuted),
           for (final n in rekening.keys) ...[
             GkField(label: n, controller: ctrl[n]!, prefix: 'Rp ', keyboard: TextInputType.number, white: true),
             gap10,
@@ -300,7 +300,7 @@ class _BarisKas extends StatelessWidget {
           ? Text.rich(
               TextSpan(
                 children: [
-                  TextSpan(text: inv.nomorInvoice, style: const TextStyle(fontFamily: GK.mono, fontSize: 12, fontWeight: FontWeight.w600, color: GK.redDeep)),
+                  TextSpan(text: inv.nomorInvoice, style: TextStyle(fontFamily: GK.mono, fontSize: 12, fontWeight: FontWeight.w600, color: GK.redDeep)),
                   TextSpan(text: ' · ${t.kategori} · ${rekeningTx(t)}', style: tSmall),
                 ],
               ),
@@ -320,7 +320,7 @@ class _BarisKas extends StatelessWidget {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => lihatFotoBukti(context, t.buktiPath!, judul: 'Foto Nota: ${t.kategori}'),
-                child: const Icon(Icons.receipt_rounded, size: 16, color: GK.amber),
+                child: Icon(Icons.receipt_rounded, size: 16, color: GK.amber),
               ),
             ),
           Text('${masuk ? '+' : '−'}${angka(t.nominal)}', style: TextStyle(fontWeight: FontWeight.w800, color: masuk ? GK.ok : GK.redDeep)),
@@ -361,7 +361,7 @@ Future<void> catatKasSheet(BuildContext context, {bool masukAwal = false, double
             })),
         gap14,
         GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true, autofocus: true),
-        const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Kategori', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+        Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Kategori', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final k in daftar) ChoiceTag(k, selected: kat == k, onTap: () => set(() => kat = k)),
           ChoiceTag('Baru', selected: false, icon: Icons.add_rounded, onTap: () async {
@@ -372,7 +372,7 @@ Future<void> catatKasSheet(BuildContext context, {bool masukAwal = false, double
         if (!masuk && gk.repo.kategoriBeban[kat] != null)
           Padding(padding: const EdgeInsets.only(top: 6, left: 4), child: Text('Kelompok: ${gk.repo.kategoriBeban[kat]}', style: tSmall)),
         if (kat == 'Lainnya') ...[gap10, GkField(label: 'Nama kategori', controller: katLain, white: true)],
-        const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Rekening', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+        Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Rekening', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
         Wrap(spacing: 6, runSpacing: 6, children: [for (final m in rekening) ChoiceTag(m.nama, selected: rek?.id == m.id, onTap: () => set(() => rek = m))]),
         gap10,
         Two(
@@ -469,7 +469,7 @@ Future<String?> _kategoriBaru(BuildContext context, bool masuk) async {
         GkField(label: 'Nama kategori', controller: c, white: true, autofocus: true),
         if (!masuk) ...[
           gap14,
-          const Text('Kelompok di Laba Rugi', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+          Text('Kelompok di Laba Rugi', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final k in KELOMPOK_BEBAN.keys) ChoiceTag(k, selected: kel == k, onTap: () => set(() => kel = k)),
@@ -506,7 +506,7 @@ Future<void> transferSheet(BuildContext context) {
     title: 'Pindah uang antar rekening',
     builder: (context) => StatefulBuilder(builder: (context, set) {
       Widget pilih(String label, PaymentMethod v, ValueChanged<PaymentMethod> on) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+            Text(label, style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final m in rekening) ChoiceTag('${m.nama} · ${rpRingkas(saldo[m.nama] ?? 0)}', selected: m.id == v.id, onTap: () => set(() => on(m))),
@@ -607,12 +607,12 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
         tone: Tone.red,
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Total hutang', style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
+          Text('Total hutang', style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
           Text(rp(total), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (lewat.isNotEmpty) Pill('${lewat.length} lewat tempo', soft: Soft.white, icon: Icons.error_rounded),
-            Text('${rpRingkas(segera)} jatuh tempo ≤ 7 hari', style: const TextStyle(color: GK.onRed, fontSize: 12)),
+            Text('${rpRingkas(segera)} jatuh tempo ≤ 7 hari', style: TextStyle(color: GK.onRed, fontSize: 12)),
           ]),
         ]),
       ),
@@ -641,7 +641,7 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.print_outlined, size: 20, color: GK.muted),
+                      icon: Icon(Icons.print_outlined, size: 20, color: GK.muted),
                       tooltip: 'Cetak / Bagikan Faktur Hutang',
                       onPressed: () => _cetakFakturHutangSheet(context, h),
                     ),
@@ -668,7 +668,7 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
         tone: Tone.amber,
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Piutang customer', style: TextStyle(color: GK.amberSoft, fontWeight: FontWeight.w600)),
+          Text('Piutang customer', style: TextStyle(color: GK.amberSoft, fontWeight: FontWeight.w600)),
           Text(rp(total), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
           Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 14, 0, 12)),
           Row(children: [
@@ -680,7 +680,7 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
       ),
       const SectionHeader('Umur piutang'),
       GkCard(child: StackedBar([(b1.round(), GK.ok), (b2.round(), GK.amberMid), (b3.round(), GK.redDeep)])),
-      const SectionHeader('Per customer', trailing: Text('urut terlama', style: tSmall)),
+      SectionHeader('Per customer', trailing: Text('urut terlama', style: tSmall)),
       if (list.isEmpty) const EmptyState(icon: Icons.check_circle_outline_rounded, title: 'Tidak ada piutang', message: 'Semua pesanan sudah lunas.'),
       for (final p in list) ...[
         GkCard(
@@ -802,7 +802,7 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(h.pihak, style: const TextStyle(color: GK.amberSoft, fontWeight: FontWeight.w600)),
+                Text(h.pihak, style: TextStyle(color: GK.amberSoft, fontWeight: FontWeight.w600)),
                 Text(rp(h.nominal), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
                 if (h.jatuhTempo != null && h.jatuhTempo!.isNotEmpty)
                   Text('Jatuh tempo: ${Formatters.formatDateIndo(h.jatuhTempo!)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
@@ -891,13 +891,13 @@ Future<void> bayarHutangSheet(BuildContext context, HutangPiutangEntity h) {
           ),
           gap10,
           GkField(label: 'Jumlah dibayar', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true),
-          const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Dari rekening', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+          Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Dari rekening', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final m in rekening) ChoiceTag('${m.nama} · ${rpRingkas(saldo[m.nama] ?? 0)}', selected: dari?.id == m.id, onTap: () => set(() => dari = m)),
           ]),
           if ((sup?.rekening ?? '').isNotEmpty) ...[
-            const Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Ke rekening penerima', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
-            GkCard(child: Row(children: [const Icon(Icons.account_balance_rounded, color: GK.sky), const SizedBox(width: 10), Expanded(child: Text(sup!.rekening!, style: tB))])),
+            Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Ke rekening penerima', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
+            GkCard(child: Row(children: [Icon(Icons.account_balance_rounded, color: GK.sky), const SizedBox(width: 10), Expanded(child: Text(sup!.rekening!, style: tB))])),
           ],
           gap10,
           if (bukti == null)
@@ -950,7 +950,7 @@ class ModalDividenScreen extends StatelessWidget {
         Future<void> catat(bool setoran) => _modalSheet(context, setoran);
         return GkPage(
           title: 'Modal & dividen',
-          under: const Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [OwnerTag(), Text('Di luar laba rugi', style: tSmall)]),
+          under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [OwnerTag(), Text('Di luar laba rugi', style: tSmall)]),
           back: true,
           bottom: StickyBar(children: [
             Row(children: [
@@ -965,7 +965,7 @@ class ModalDividenScreen extends StatelessWidget {
               StatCard(icon: Icons.north_east_rounded, soft: Soft.red, value: rpRingkas(dividen), label: 'Dividen / pengembalian'),
             ),
             const SectionHeader('Riwayat'),
-            if (tx.isEmpty) const GkCard(child: Text('Belum ada setoran atau dividen.', style: tMuted)),
+            if (tx.isEmpty) GkCard(child: Text('Belum ada setoran atau dividen.', style: tMuted)),
             if (tx.isNotEmpty)
               GkList(children: [for (final t in tx) _BarisKas(t)]),
           ],
@@ -1091,14 +1091,14 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
       title: 'Impor mutasi bank',
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Rekening', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+          Text('Rekening', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final m in bank) ChoiceTag(m.nama, selected: rek?.id == m.id, onTap: () => set(() => rek = m)),
           ]),
           if (bank.isEmpty) const Note('Belum ada rekening bank. Tambah di Pengaturan → Rekening.'),
           gap14,
-          const Text('Rekening koran / mutasi dari internet banking (BCA, Mandiri, BRI, BNI).', style: tMuted),
+          Text('Rekening koran / mutasi dari internet banking (BCA, Mandiri, BRI, BNI).', style: tMuted),
           const SizedBox(height: 12),
           GkButton('Pilih file (.csv / .txt / .xlsx)', kind: BtnKind.outline, icon: Icons.attach_file_rounded, wide: true, onTap: () async {
             final f = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['csv', 'txt', 'xlsx']);
@@ -1113,7 +1113,7 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
             await _impor(baris, rek?.nama);
           }),
           const SizedBox(height: 12),
-          const Text('Atau tempel isinya:', style: tSmall),
+          Text('Atau tempel isinya:', style: tSmall),
           const SizedBox(height: 6),
           GkField(label: 'Data CSV / Mutasi', controller: controller, white: true, lines: 5, hint: 'Tanggal, Keterangan, Nominal / Mutasi...'),
           const SizedBox(height: 16),
@@ -1195,7 +1195,7 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
               gap10,
               if (_filter == 'Belum tercatat' && belum.isNotEmpty)
                 const Padding(padding: EdgeInsets.only(bottom: 10), child: Note('Cek kategori & keterangan, lalu catat semua sekaligus. Kategori disarankan dari mutasi sebelumnya.')),
-              if (tampil.isEmpty) const GkCard(child: Text('Tidak ada mutasi di sini.', style: tMuted)),
+              if (tampil.isEmpty) GkCard(child: Text('Tidak ada mutasi di sini.', style: tMuted)),
             ],
             for (final x in tampil.take(100)) ...[
               switch (_filter) {
@@ -1268,7 +1268,7 @@ class _KartuCatatMutasi extends StatelessWidget {
                   onUbah();
                 }
               }),
-              if (isi.kategori != null && gk.repo.saranKategoriMutasi(x) == isi.kategori) const Text('saran', style: tSmall),
+              if (isi.kategori != null && gk.repo.saranKategoriMutasi(x) == isi.kategori) Text('saran', style: tSmall),
             ]),
             gap10,
             GkField(label: 'Keterangan', controller: isi.ket, white: true),
@@ -1293,9 +1293,9 @@ class _KartuSaranMutasi extends StatelessWidget {
         gap10,
         if (inv != null)
           Text('Sama dengan sisa tagihan ${inv.nomorInvoice} · ${namaCustomer(inv.customerId)}. Catat sebagai pelunasan supaya piutang tertutup.',
-              style: const TextStyle(fontSize: 12, color: GK.amber))
+              style: TextStyle(fontSize: 12, color: GK.amber))
         else if (h != null)
-          Text('Sama dengan sisa hutang ke ${h.pihak}. Catat dari Hutang Piutang supaya hutang tertutup.', style: const TextStyle(fontSize: 12, color: GK.amber)),
+          Text('Sama dengan sisa hutang ke ${h.pihak}. Catat dari Hutang Piutang supaya hutang tertutup.', style: TextStyle(fontSize: 12, color: GK.amber)),
         gap10,
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (inv != null) GkButton('Buka pesanan', kind: BtnKind.tonal, small: true, icon: Icons.receipt_long_rounded, onTap: () => bukaRute(context, 'order:${inv.id}')),
@@ -1319,9 +1319,9 @@ class _KartuMutasiCocok extends StatelessWidget {
         _KepalaMutasi(x),
         const SizedBox(height: 6),
         Row(children: [
-          const Icon(Icons.link_rounded, size: 16, color: GK.ok),
+          Icon(Icons.link_rounded, size: 16, color: GK.ok),
           const SizedBox(width: 4),
-          Expanded(child: Text(p == null ? 'Cocok' : '${p.kategori} · ${p.keterangan}', style: const TextStyle(fontSize: 12, color: GK.ok), maxLines: 2, overflow: TextOverflow.ellipsis)),
+          Expanded(child: Text(p == null ? 'Cocok' : '${p.kategori} · ${p.keterangan}', style: TextStyle(fontSize: 12, color: GK.ok), maxLines: 2, overflow: TextOverflow.ellipsis)),
         ]),
       ]),
     );
@@ -1358,7 +1358,7 @@ class _BebanRutinScreenState extends State<BebanRutinScreen> {
             GkField(label: 'Tanggal tiap bulan', controller: hari, white: true, keyboard: TextInputType.number),
           ),
           gap14,
-          const Text('Kategori beban', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+          Text('Kategori beban', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final k in kategori) ChoiceTag(k, selected: kat == k, onTap: () => set(() => kat = k)),
@@ -1409,7 +1409,7 @@ class _BebanRutinScreenState extends State<BebanRutinScreen> {
       children: [
         const Note('Gaji, sewa, listrik, internet: isi sekali. Tiap bulan yang sudah jatuh tempo muncul di Perlu tindakan, tinggal ketuk Catat (masuk kas dari rekening Utama).'),
         gap10,
-        if (l.isEmpty) const GkCard(child: Text('Belum ada beban rutin. Ketuk + untuk menambah.', style: tMuted)),
+        if (l.isEmpty) GkCard(child: Text('Belum ada beban rutin. Ketuk + untuk menambah.', style: tMuted)),
         if (l.isNotEmpty)
           GkList(children: [
             for (final b in l)
@@ -1448,7 +1448,7 @@ class _KategoriBebanScreenState extends State<KategoriBebanScreen> {
         builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           GkField(label: 'Nama kategori', controller: c, white: true, autofocus: nama == null),
           gap14,
-          const Text('Kelompok di Laba Rugi', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+          Text('Kelompok di Laba Rugi', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final k in KELOMPOK_BEBAN.keys) ChoiceTag(k, selected: kel == k, onTap: () => set(() => kel = k)),
@@ -1493,7 +1493,7 @@ class _KategoriBebanScreenState extends State<KategoriBebanScreen> {
             SectionHeader(kel),
             GkList(children: [
               for (final e in _m.entries.where((e) => e.value == kel))
-                GkTile(title: e.key, trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint), onTap: () => _ubah(e.key)),
+                GkTile(title: e.key, trailing: Icon(Icons.chevron_right_rounded, color: GK.hint), onTap: () => _ubah(e.key)),
               if (!_m.values.contains(kel)) const GkTile(title: 'Belum ada kategori'),
             ]),
           ],
@@ -1539,7 +1539,7 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
       ],
       bottom: StickyBar(children: [
         Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Total', style: tSmall), Text(rp(_total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Total', style: tSmall), Text(rp(_total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))])),
           if (_total - dp > 0) Pill('Piutang ${rpRingkas(_total - dp)}', soft: Soft.amber),
         ]),
         GkButton('Simpan & kirim WA', kind: BtnKind.ok, icon: Icons.chat_rounded, wide: true, busy: _busy, onTap: _simpan),

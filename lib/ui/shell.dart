@@ -14,7 +14,7 @@ class Gate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
-        if (!gk.ready) return const Scaffold(body: Center(child: CircularProgressIndicator(color: GK.red)));
+        if (!gk.ready) return Scaffold(body: Center(child: CircularProgressIndicator(color: GK.red)));
         if (!gk.loggedIn) return const LoginScreen();
         return const HomeShell();
       });
@@ -106,27 +106,27 @@ void showQuickAdd(BuildContext context) {
             leading: const IconBox(Icons.payments_outlined, soft: Soft.gray),
             title: 'Catat kas',
             sub: 'Uang masuk / keluar manual',
-            trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+            trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
             onTap: () => buka('catat_kas'),
           ),
           GkTile(
             leading: const IconBox(Icons.add_task_rounded, soft: Soft.gray),
             title: 'Tugas produksi manual',
             sub: 'Di luar invoice, mis. sampel',
-            trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+            trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
             onTap: () => buka('tugas_manual'),
           ),
           GkTile(
             leading: const IconBox(Icons.chat_outlined, soft: Soft.ok),
             title: 'Penawaran via WA',
             sub: 'Simpan sebagai draft invoice',
-            trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+            trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
             onTap: () => buka('penawaran'),
           ),
           GkTile(
             leading: const IconBox(Icons.person_add_outlined, soft: Soft.gray),
             title: 'Customer baru',
-            trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+            trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
             onTap: () => buka('customer_baru'),
           ),
         ]),

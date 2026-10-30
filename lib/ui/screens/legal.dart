@@ -137,7 +137,7 @@ class LegalScreen extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(judul, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              Text(isi, style: const TextStyle(fontSize: 13.5, height: 1.5, color: GK.muted)),
+              Text(isi, style: TextStyle(fontSize: 13.5, height: 1.5, color: GK.muted)),
             ]),
           ),
           gap14,

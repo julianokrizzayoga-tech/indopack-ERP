@@ -66,7 +66,7 @@ Widget _menu(BuildContext context, IconData i, String t, String? s, String rute)
       leading: IconBox(i, soft: Soft.sky),
       title: t,
       sub: s,
-      trailing: const Icon(Icons.chevron_right_rounded, color: GK.hint),
+      trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
       onTap: () => bukaRute(context, rute),
     );
 
@@ -92,7 +92,7 @@ class _LaporanScreenState extends State<LaporanScreen> {
         final kunci = _terkunci(d.$2, _p);
         return GkPage(
           title: 'Laporan',
-          under: const Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [OwnerTag(), Text('semua laporan di satu tempat', style: tSmall)]),
+          under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [OwnerTag(), Text('semua laporan di satu tempat', style: tSmall)]),
           back: true,
           actions: [
             GkIconButton(icon: Icons.ios_share_rounded, label: 'Ekspor', onTap: () => bukaRute(context, 'ekspor')),
@@ -130,7 +130,7 @@ class _LaporanScreenState extends State<LaporanScreen> {
               _menu(context, Icons.receipt_long_rounded, 'Laba per pesanan', 'Margin tiap invoice', 'laba_pesanan'),
               _menu(context, Icons.groups_rounded, 'Analisis customer', 'Omset, frekuensi, telat bayar', 'analisis_customer'),
             ]),
-            const SectionHeader('Operasional', trailing: Text('juga untuk staf', style: tSmall)),
+            SectionHeader('Operasional', trailing: Text('juga untuk staf', style: tSmall)),
             GkList(children: [
               _menu(context, Icons.precision_manufacturing_rounded, 'Produksi & kinerja operator', 'Jam, reject, telat', 'laporan_produksi'),
               _menu(context, Icons.hourglass_empty_rounded, 'Stok lambat laku', '> 30 hari tidak keluar', 'stok_lambat'),
@@ -167,7 +167,7 @@ class PpnScreen extends StatelessWidget {
       children: [
         const Note('Keluaran dari invoice yang sudah dikirim, masukan dari faktur pembelian. Lapor dan setor lewat e-Faktur/DJP; app ini bukan faktur pajak. Catat setoran di Kas dengan kategori "Setor PPN".'),
         gap10,
-        if (rekap.isEmpty) const GkCard(child: Text('Belum ada transaksi ber-PPN.', style: tMuted)),
+        if (rekap.isEmpty) GkCard(child: Text('Belum ada transaksi ber-PPN.', style: tMuted)),
         for (final (b, r) in rekap) ...[
           GkCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -252,13 +252,13 @@ class _LabaRugiScreenState extends State<LabaRugiScreen> {
               gap14,
               GkCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('6 bulan terakhir', style: tB),
+                  Text('6 bulan terakhir', style: tB),
                   const SizedBox(height: 8),
                   _BarDua(tren),
                 ]),
               ),
               SectionHeader('Rincian ${_p.label}', trailing: Pill(kunci ? 'Dikunci' : 'Berjalan', soft: Soft.gray, icon: kunci ? Icons.lock_rounded : Icons.lock_open_rounded)),
-              if (lap == null) const GkCard(child: Text('Belum ada jurnal pada periode ini.', style: tMuted)),
+              if (lap == null) GkCard(child: Text('Belum ada jurnal pada periode ini.', style: tMuted)),
               if (lap != null) ...[
                 GkCard(
                   child: Column(children: [
@@ -331,7 +331,7 @@ class _AnggaranState extends State<_Anggaran> {
     if (ang.isEmpty) {
       return GkCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Belum ada anggaran. Atur batas biaya per bulan untuk tiap kelompok beban, lalu bandingkan dengan realisasi.', style: tMuted),
+          Text('Belum ada anggaran. Atur batas biaya per bulan untuk tiap kelompok beban, lalu bandingkan dengan realisasi.', style: tMuted),
           gap10,
           GkButton('Atur anggaran', kind: BtnKind.outline, small: true, onTap: _atur),
         ]),
@@ -354,7 +354,7 @@ class _AnggaranState extends State<_Anggaran> {
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(value: batas <= 0 ? 0 : (real / batas).clamp(0.0, 1.0), minHeight: 6, color: lewat ? GK.red : GK.ok, backgroundColor: GK.line),
               ),
-              if (lewat) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Lewat ${rp(real - batas)}', style: const TextStyle(fontSize: 12, color: GK.red))),
+              if (lewat) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Lewat ${rp(real - batas)}', style: TextStyle(fontSize: 12, color: GK.red))),
               gap10,
             ]);
           }(),
@@ -406,7 +406,7 @@ class _NilaiStokScreenState extends State<NilaiStokScreen> {
           ]),
         ),
         SectionHeader('${r.barang.length} barang'),
-        if (r.barang.isEmpty) const GkCard(child: Text('Tidak ada stok pada tanggal ini.', style: tMuted)),
+        if (r.barang.isEmpty) GkCard(child: Text('Tidak ada stok pada tanggal ini.', style: tMuted)),
         if (r.barang.isNotEmpty)
           GkList(children: [
             for (final x in r.barang.take(300))
@@ -447,7 +447,7 @@ class _BarDua extends StatelessWidget {
       if (e.$3.abs() > maks) maks = e.$3.abs();
     }
     return Column(children: [
-      const Wrap(spacing: 14, children: [_Legenda(Color(0xFFD9D5CD), 'Omset'), _Legenda(GK.ok, 'Laba bersih')]),
+      Wrap(spacing: 14, children: [_Legenda(Color(0xFFD9D5CD), 'Omset'), _Legenda(GK.ok, 'Laba bersih')]),
       const SizedBox(height: 10),
       SizedBox(
         height: 150,
@@ -455,7 +455,7 @@ class _BarDua extends StatelessWidget {
           for (final (b, omset, laba) in data)
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                Text(omset > 0 ? ringkas(omset) : '', style: const TextStyle(fontSize: 10, color: GK.muted), textScaler: TextScaler.noScaling, maxLines: 1),
+                Text(omset > 0 ? ringkas(omset) : '', style: TextStyle(fontSize: 10, color: GK.muted), textScaler: TextScaler.noScaling, maxLines: 1),
                 const SizedBox(height: 2),
                 Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                   _Batang(omset / maks * 110, const Color(0xFFD9D5CD)),
@@ -501,7 +501,7 @@ class _JamMingguan extends StatelessWidget {
       final (s, c) = minggu[senin] ?? (0.0, 0.0);
       minggu[senin] = (s + screen.clamp(0, total), c + (total - screen).clamp(0, double.infinity));
     }
-    if (minggu.isEmpty) return const Text('Belum ada tugas selesai di periode ini.', style: tMuted);
+    if (minggu.isEmpty) return Text('Belum ada tugas selesai di periode ini.', style: tMuted);
     final kunci = minggu.keys.toList()..sort();
     final kapasitas = aturan.jamKerjaPerHari * 5;
     var maks = kapasitas;
@@ -510,8 +510,8 @@ class _JamMingguan extends StatelessWidget {
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(spacing: 14, children: [
-        const _Legenda(GK.amberMid, 'Screening'),
-        const _Legenda(GK.sky, 'Cetak'),
+        _Legenda(GK.amberMid, 'Screening'),
+        _Legenda(GK.sky, 'Cetak'),
         _Legenda(GK.hint, 'Kapasitas ${kapasitas.round()} j'),
       ]),
       const SizedBox(height: 10),
@@ -521,7 +521,7 @@ class _JamMingguan extends StatelessWidget {
           for (final k in kunci)
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                Text('${(minggu[k]!.$1 + minggu[k]!.$2).round()} j', style: const TextStyle(fontSize: 10, color: GK.muted), textScaler: TextScaler.noScaling, maxLines: 1),
+                Text('${(minggu[k]!.$1 + minggu[k]!.$2).round()} j', style: TextStyle(fontSize: 10, color: GK.muted), textScaler: TextScaler.noScaling, maxLines: 1),
                 const SizedBox(height: 2),
                 SizedBox(
                   height: 110,
@@ -587,7 +587,7 @@ class _NeracaScreenState extends State<NeracaScreen> {
           children: [
             SegmentedTabs<bool>(items: const [(false, 'Neraca'), (true, 'Neraca saldo')], value: _saldo, onChanged: (v) => setState(() => _saldo = v)),
             gap14,
-            if (lap == null) const GkCard(child: Text('Belum ada jurnal.', style: tMuted)),
+            if (lap == null) GkCard(child: Text('Belum ada jurnal.', style: tMuted)),
             if (lap != null && !_saldo) ...[
               GkBanner(
                 icon: selisih.abs() < 1 ? Icons.check_circle_rounded : Icons.error_rounded,
@@ -619,7 +619,7 @@ class _NeracaScreenState extends State<NeracaScreen> {
             if (lap != null && _saldo)
               GkCard(
                 child: Column(children: [
-                  const Row(children: [
+                  Row(children: [
                     Expanded(child: Text('Akun', style: tSmall)),
                     SizedBox(width: 88, child: Text('Debit', style: tSmall, textAlign: TextAlign.right)),
                     SizedBox(width: 88, child: Text('Kredit', style: tSmall, textAlign: TextAlign.right)),
@@ -637,7 +637,7 @@ class _NeracaScreenState extends State<NeracaScreen> {
                     ),
                   const Divider(),
                   Row(children: [
-                    const Expanded(child: Text('Jumlah', style: tB)),
+                    Expanded(child: Text('Jumlah', style: tB)),
                     SizedBox(width: 88, child: Text(angka(ns.where((s) => s.saldo > 0).fold(0.0, (a, s) => a + s.saldo)), style: tB, textAlign: TextAlign.right)),
                     SizedBox(width: 88, child: Text(angka(ns.where((s) => s.saldo < 0).fold(0.0, (a, s) => a - s.saldo)), style: tB, textAlign: TextAlign.right)),
                   ]),
@@ -731,7 +731,7 @@ class _JurnalScreenState extends State<JurnalScreen> {
                 SizedBox(width: 92, child: Text(angka(saldo += v), textAlign: TextAlign.right, style: const TextStyle(fontSize: 13))),
               ]),
             ),
-          if (mutasi.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Tidak ada mutasi.', style: tMuted)),
+          if (mutasi.isEmpty) Padding(padding: EdgeInsets.all(8), child: Text('Tidak ada mutasi.', style: tMuted)),
         ]),
       ),
     ];
@@ -834,7 +834,7 @@ class _LabaPesananScreenState extends State<LabaPesananScreen> {
                 gap14,
                 GkCard(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Sebaran margin', style: tB),
+                    Text('Sebaran margin', style: tB),
                     const SizedBox(height: 10),
                     StackedBar([for (final (_, c, v) in rentang) (v, c)]),
                     const SizedBox(height: 8),
@@ -842,7 +842,7 @@ class _LabaPesananScreenState extends State<LabaPesananScreen> {
                   ]),
                 ),
                 const SectionHeader('Margin terendah dulu'),
-                if (list.isEmpty) const GkCard(child: Text('Belum ada pesanan pada periode ini.', style: tMuted)),
+                if (list.isEmpty) GkCard(child: Text('Belum ada pesanan pada periode ini.', style: tMuted)),
                 if (list.isNotEmpty)
                   GkList(children: [
                     for (final (inv, l) in list)
@@ -855,12 +855,12 @@ class _LabaPesananScreenState extends State<LabaPesananScreen> {
                   ]),
               ],
               if (_cust) ...[
-                if (cust.isEmpty) const GkCard(child: Text('Belum ada pesanan.', style: tMuted)),
+                if (cust.isEmpty) GkCard(child: Text('Belum ada pesanan.', style: tMuted)),
                 // Seperti laporan penjualan per Industry di Odoo: jenis usaha mana yang paling banyak beli.
                 if (cust.any((c) => (gk.db.store.customers[c.customerId]?.jenisUsaha ?? '').isNotEmpty)) ...[
                   GkCard(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Omzet per jenis usaha', style: tB),
+                      Text('Omzet per jenis usaha', style: tB),
                       const SizedBox(height: 6),
                       for (final e in () {
                         final m = <String, double>{};
@@ -952,7 +952,7 @@ class _LaporanProduksiScreenState extends State<LaporanProduksiScreen> {
               const SectionHeader('Jam terpakai per minggu'),
               GkCard(child: _JamMingguan(selesai, gk.repo.aturanJadwal(gk.db.store.companyProfile))),
               const SectionHeader('Kinerja operator'),
-              if (op.isEmpty) const GkCard(child: Text('Belum ada tugas selesai.', style: tMuted)),
+              if (op.isEmpty) GkCard(child: Text('Belum ada tugas selesai.', style: tMuted)),
               if (op.isNotEmpty)
                 GkList(children: [
                   for (final e in op.entries)

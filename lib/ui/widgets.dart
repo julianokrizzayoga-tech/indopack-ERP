@@ -93,7 +93,7 @@ class _LiveFutureState<T> extends State<LiveFuture<T>> {
         action: GkButton('Coba lagi', icon: Icons.refresh_rounded, small: true, onTap: _reload),
       );
     }
-    return widget.loading ?? const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator(color: GK.red)));
+    return widget.loading ?? Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator(color: GK.red)));
   }
 }
 
@@ -136,7 +136,7 @@ class _LineChartCardState extends State<LineChartCard> {
   @override
   Widget build(BuildContext context) {
     final v = widget.values;
-    if (v.length < 2) return const SizedBox(height: 60, child: Center(child: Text('Belum ada data', style: tMuted)));
+    if (v.length < 2) return SizedBox(height: 60, child: Center(child: Text('Belum ada data', style: tMuted)));
     return LayoutBuilder(builder: (context, c) {
       void pick(Offset p) {
         final i = ((p.dx - left) / (c.maxWidth - left - 6) * (v.length - 1)).round().clamp(0, v.length - 1);
@@ -168,7 +168,8 @@ double _niceMax(double m) {
   return 10 * p;
 }
 
-void _text(Canvas c, String s, Offset at, {TextAlign align = TextAlign.left, bool bold = false, Color color = GK.muted}) {
+void _text(Canvas c, String s, Offset at, {TextAlign align = TextAlign.left, bool bold = false, Color? color}) {
+  color ??= GK.muted;
   final tp = TextPainter(
     text: TextSpan(text: s, style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: color)),
     textDirection: TextDirection.ltr,
@@ -321,7 +322,7 @@ class RiwayatList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (log.isEmpty) return const GkCard(child: Text('Belum ada riwayat.', style: tMuted));
+    if (log.isEmpty) return GkCard(child: Text('Belum ada riwayat.', style: tMuted));
     return GkCard(
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
       child: Column(children: [
@@ -344,10 +345,10 @@ class RiwayatList extends StatelessWidget {
                     if ((l.perubahan ?? '').isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(l.perubahan!, style: const TextStyle(fontSize: 13, height: 1.35, color: GK.ink)),
+                        child: Text(l.perubahan!, style: TextStyle(fontSize: 13, height: 1.35, color: GK.ink)),
                       )
                     else if (l.deskripsi.isNotEmpty && !l.judul.contains(l.deskripsi))
-                      Text(l.deskripsi, style: const TextStyle(fontSize: 13, color: GK.ink), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      Text(l.deskripsi, style: TextStyle(fontSize: 13, color: GK.ink), maxLines: 2, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 2),
                     Text('${pelakuPendek(l.pelaku)} · ${tglPendek(DateTime.fromMillisecondsSinceEpoch(l.timestamp))} ${jam(DateTime.fromMillisecondsSinceEpoch(l.timestamp))}',
                         style: tSmall),

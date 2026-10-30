@@ -57,6 +57,9 @@ class Gk extends ChangeNotifier {
 
   /// Teks besar (Pengaturan → Notifikasi & tampilan), dipasang di MaterialApp.builder.
   bool get teksBesar => ready && local.box.get('app_large_text') == true;
+
+  /// Tema: 'sistem' (ikuti HP), 'terang', atau 'gelap' (Pengaturan → Notifikasi & tampilan).
+  String get tema => (ready ? local.box.get('app_tema') as String? : null) ?? 'sistem';
   void ubahTampilan() => notifyListeners();
 
   String get peranLabel => isOwner ? 'Owner' : role.displayName;

@@ -20,7 +20,7 @@ class ErrorScreen extends StatelessWidget {
     return GkPage(
       title: title,
       back: true,
-      under: const Wrap(
+      under: Wrap(
         spacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [

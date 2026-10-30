@@ -56,7 +56,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   Text(
                     '${_step + 1} / ${_slides.length}',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: GK.muted),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: GK.muted),
                   ),
                   GkButton(
                     'Lewati',
@@ -113,7 +113,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: Text(
                   s.desc,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 15, color: GK.muted, height: 1.5),
+                  style: TextStyle(fontSize: 15, color: GK.muted, height: 1.5),
                 ),
               ),
               const SizedBox(height: 28),

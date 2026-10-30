@@ -103,7 +103,7 @@ class _PapanProduksiScreenState extends State<PapanProduksiScreen> {
             GkField(label: 'Cari customer, barang, no. tugas/invoice', onChanged: (v) => setState(() => _q = v), white: true, icon: Icons.search_rounded),
             gap10,
             if (isi.isEmpty)
-              const GkCard(child: Text('Tidak ada tugas di status ini.', style: tMuted))
+              GkCard(child: Text('Tidak ada tugas di status ini.', style: tMuted))
             else
               GkList(children: [
                 for (final (t, s) in isi.take(150))
@@ -139,7 +139,7 @@ class _PapanProduksiScreenState extends State<PapanProduksiScreen> {
                     );
                   }(),
               ]),
-            if (isi.length > 150) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Menampilkan 150 teratas. Persempit dengan pencarian.', style: tSmall)),
+            if (isi.length > 150) Padding(padding: EdgeInsets.only(top: 8), child: Text('Menampilkan 150 teratas. Persempit dengan pencarian.', style: tSmall)),
           ],
         );
       });

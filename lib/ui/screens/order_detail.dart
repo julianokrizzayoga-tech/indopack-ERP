@@ -115,10 +115,10 @@ class OrderDetailScreen extends StatelessWidget {
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(namaCustomer(inv.customerId), style: const TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
+                      Text(namaCustomer(inv.customerId), style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
                       Text(
                         [inv.alamatKirim ?? cust?.alamat, cust?.phone].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · '),
-                        style: const TextStyle(color: GK.onRed, fontSize: 12),
+                        style: TextStyle(color: GK.onRed, fontSize: 12),
                       ),
                     ]),
                   ),
@@ -169,7 +169,7 @@ class OrderDetailScreen extends StatelessWidget {
             SectionHeader('Barang', trailing: Text('${x.d.items.length} baris', style: tSmall)),
             for (final it in x.d.items) ...[_Barang(it, x.tugas.where((t) => t.kodeBarang == it.kodeBarang).toList()), const SizedBox(height: 10)],
             if (!gk.isOperator) ...[
-              SectionHeader('Pembayaran', trailing: const Text('maks 3', style: tSmall)),
+              SectionHeader('Pembayaran', trailing: Text('maks 3', style: tSmall)),
               _Pembayaran(x.d),
               const SizedBox(height: 10),
               _Rekening(),
@@ -198,7 +198,7 @@ class _Putih extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
-        Text(l, style: const TextStyle(color: GK.onRed, fontSize: 12)),
+        Text(l, style: TextStyle(color: GK.onRed, fontSize: 12)),
       ]);
 }
 
@@ -249,7 +249,7 @@ class _Barang extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   child: Row(children: [
-                    const Icon(Icons.precision_manufacturing_rounded, color: GK.sky),
+                    Icon(Icons.precision_manufacturing_rounded, color: GK.sky),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -259,11 +259,11 @@ class _Barang extends StatelessWidget {
                         ]),
                         Text(
                           '${t.status}${(t.operator ?? '').isNotEmpty ? ' · ${t.operator}' : ''}${t.logoBaru ? ' · logo baru' : ''}',
-                          style: const TextStyle(fontSize: 11, color: GK.muted),
+                          style: TextStyle(fontSize: 11, color: GK.muted),
                         ),
                       ]),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: GK.hint),
+                    Icon(Icons.chevron_right_rounded, color: GK.hint),
                   ]),
                 ),
               ),
@@ -305,7 +305,7 @@ class _Pembayaran extends StatelessWidget {
                           color: GK.skySoft,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.photo_rounded, size: 14, color: GK.sky),
@@ -335,7 +335,7 @@ class _Pembayaran extends StatelessWidget {
             leading: const IconBox(Icons.more_horiz_rounded, soft: Soft.gray),
             title: nama[i],
             sub: i == 1 ? 'Opsional' : 'Belum',
-            trailing: const Text('—', style: tMuted),
+            trailing: Text('—', style: tMuted),
           ),
       for (final p in d.payments.where((p) => p.metode == 'Kredit Retur'))
         GkTile(
@@ -355,13 +355,13 @@ class _Rekening extends StatelessWidget {
     return GkCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(children: [
-        const Icon(Icons.account_balance_rounded, color: GK.sky),
+        Icon(Icons.account_balance_rounded, color: GK.sky),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(u == null ? 'Rekening Utama belum diatur' : 'Rekening tujuan: ${u.nama} ${u.nomorRekening}',
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-            Text(u == null ? 'Atur di Pengaturan → Rekening' : 'a.n. ${u.atasNama} · Utama (otomatis)', style: const TextStyle(fontSize: 11, color: GK.muted)),
+            Text(u == null ? 'Atur di Pengaturan → Rekening' : 'a.n. ${u.atasNama} · Utama (otomatis)', style: TextStyle(fontSize: 11, color: GK.muted)),
           ]),
         ),
         GkButton('Atur', kind: BtnKind.text, onTap: () => bukaRute(context, 'rekening')),
@@ -443,13 +443,13 @@ class _Laba extends StatelessWidget {
           if (l.ongkirKirim > 0) KV('Ongkir', '− ${rp(l.ongkirKirim)}'),
           if (l.feeMarketing > 0) KV('Fee marketing (saat lunas)', '− ${rp(l.feeMarketing)}'),
           if (l.kerugian > 0) KV('Rugi (scrap/retur)', '− ${rp(l.kerugian)}'),
-          const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: gkDivider),
+          Padding(padding: EdgeInsets.symmetric(vertical: 6), child: gkDivider),
           Row(children: [
             const Expanded(child: Text('Laba bersih pesanan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
             Text(rp(l.laba), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 8),
-          Row(children: [const Expanded(child: Text('Margin', style: tSmall)), MarginBadge(l.marginPersen, label: true)]),
+          Row(children: [Expanded(child: Text('Margin', style: tSmall)), MarginBadge(l.marginPersen, label: true)]),
         ]),
       );
 }
@@ -552,9 +552,9 @@ class _Menu extends StatelessWidget {
         if (!gk.isOperator && (t == Tahap.dikirim || t == Tahap.lunas))
           const PopupMenuItem(value: 'retur', child: Text('Retur barang')),
         if (!gk.isOperator && t != Tahap.batal && t != Tahap.draft && t != Tahap.lunas)
-          const PopupMenuItem(value: 'batal', child: Text('Batalkan pesanan', style: TextStyle(color: GK.redDeep))),
+          PopupMenuItem(value: 'batal', child: Text('Batalkan pesanan', style: TextStyle(color: GK.redDeep))),
         if (!gk.isOperator && (t == Tahap.lunas || t == Tahap.batal))
-          const PopupMenuItem(value: 'hapus_selesai', child: Text('Hapus dari arsip', style: TextStyle(color: GK.redDeep))),
+          PopupMenuItem(value: 'hapus_selesai', child: Text('Hapus dari arsip', style: TextStyle(color: GK.redDeep))),
       ],
     );
   }

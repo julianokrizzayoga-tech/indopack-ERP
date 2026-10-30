@@ -152,11 +152,11 @@ class _GajiScreenState extends State<GajiScreen> {
         builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           GkField(label: 'Nama', controller: nama, white: true, autofocus: k == null),
           gap14,
-          const Text('Peran', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+          Text('Peran', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [for (final p in _peran) ChoiceTag(p, selected: peran == p, onTap: () => set(() => peran = p))]),
           gap14,
-          const Text('Skema gaji', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+          Text('Skema gaji', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final e in _namaSkema.entries) ChoiceTag(e.value, selected: skema == e.key, onTap: () => set(() => skema = e.key)),
@@ -176,9 +176,9 @@ class _GajiScreenState extends State<GajiScreen> {
           ),
           if (skema == 'BORONGAN') ...[
             gap10,
-            const Text('Nama operator di tugas produksi', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+            Text('Nama operator di tugas produksi', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
-            if (operatorTugas.isEmpty) const Text('Belum ada tugas dengan nama operator; dipakai nama karyawan.', style: tSmall),
+            if (operatorTugas.isEmpty) Text('Belum ada tugas dengan nama operator; dipakai nama karyawan.', style: tSmall),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final o in operatorTugas) ChoiceTag(o, selected: operator == o, onTap: () => set(() => operator = o)),
             ]),
@@ -240,12 +240,12 @@ class _GajiScreenState extends State<GajiScreen> {
                 Text('${k.peran} · ${_namaSkema[k.skema] ?? k.skema}', style: tSmall),
               ]),
             ),
-            if (dibayar != null) const Pill('Dibayar', soft: Soft.ok) else const Icon(Icons.edit_outlined, size: 18, color: GK.hint),
+            if (dibayar != null) const Pill('Dibayar', soft: Soft.ok) else Icon(Icons.edit_outlined, size: 18, color: GK.hint),
           ]),
         ),
         const Divider(height: 20),
         if (dibayar != null)
-          Text(dibayar, style: const TextStyle(fontSize: 13, height: 1.4, color: GK.ink))
+          Text(dibayar, style: TextStyle(fontSize: 13, height: 1.4, color: GK.ink))
         else ...[
           KV('Pokok · ${r.ketPokok}', rp(r.pokok)),
           if (r.tunjangan > 0) KV('Tunjangan', rp(r.tunjangan)),
@@ -290,7 +290,7 @@ class _GajiScreenState extends State<GajiScreen> {
               Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Belum dibayar', style: tSmall),
+                    Text('Belum dibayar', style: tSmall),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(rp(belum.fold(0.0, (a, r) => a + r.dibayar)), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),

@@ -35,7 +35,7 @@ class SuratJalanListScreen extends StatelessWidget {
           back: true,
           children: [
             SectionHeader('Siap kirim', trailing: Text('${siap.length}', style: tSmall)),
-            if (siap.isEmpty) const GkCard(child: Text('Tidak ada pesanan yang menunggu dikirim.', style: tMuted)),
+            if (siap.isEmpty) GkCard(child: Text('Tidak ada pesanan yang menunggu dikirim.', style: tMuted)),
             for (final inv in siap) ...[
               GkCard(
                 leaf: true,
@@ -58,7 +58,7 @@ class SuratJalanListScreen extends StatelessWidget {
               gap10,
             ],
             const SectionHeader('Dalam perjalanan'),
-            if (jalan.isEmpty) const GkCard(child: Text('Tidak ada pengiriman berjalan.', style: tMuted)),
+            if (jalan.isEmpty) GkCard(child: Text('Tidak ada pengiriman berjalan.', style: tMuted)),
             if (jalan.isNotEmpty)
               GkList(children: [
                 for (final s in jalan)
@@ -80,7 +80,7 @@ class SuratJalanListScreen extends StatelessWidget {
                         ),
                         if ((s.fotoKurir ?? '').isNotEmpty)
                           IconButton(
-                            icon: const Icon(Icons.photo_camera_back_outlined, size: 20, color: GK.sky),
+                            icon: Icon(Icons.photo_camera_back_outlined, size: 20, color: GK.sky),
                             tooltip: 'Foto kurir & barang',
                             onPressed: () => lihatFotoBukti(context, s.fotoKurir!, judul: 'Kurir ${s.nomorSuratJalan}'),
                           ),
@@ -90,7 +90,7 @@ class SuratJalanListScreen extends StatelessWidget {
                   ),
               ]),
             const SectionHeader('Diterima 7 hari terakhir'),
-            if (selesai.isEmpty) const GkCard(child: Text('Belum ada.', style: tMuted)),
+            if (selesai.isEmpty) GkCard(child: Text('Belum ada.', style: tMuted)),
             if (selesai.isNotEmpty)
               GkList(children: [
                 for (final s in selesai)
@@ -112,7 +112,7 @@ class SuratJalanListScreen extends StatelessWidget {
                       children: [
                         if ((s.buktiFotoPath ?? '').isNotEmpty)
                           IconButton(
-                            icon: const Icon(Icons.photo_rounded, size: 20, color: GK.sky),
+                            icon: Icon(Icons.photo_rounded, size: 20, color: GK.sky),
                             tooltip: 'Lihat Foto TTD Surat Jalan',
                             onPressed: () => lihatFotoBukti(context, s.buktiFotoPath!, judul: 'Foto TTD ${s.nomorSuratJalan}'),
                           ),
@@ -145,7 +145,7 @@ Future<void> terimaSheet(BuildContext context, SuratJalanEntity sj) {
     builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           GkField(label: 'Nama penerima', controller: penerima, white: true, autofocus: true),
           gap10,
-          const Text('Bukti diterima (wajib): foto surat jalan bertanda tangan atau screenshot chat WA.', style: tSmall),
+          Text('Bukti diterima (wajib): foto surat jalan bertanda tangan atau screenshot chat WA.', style: tSmall),
           const SizedBox(height: 6),
           if (foto == null)
             GkButton('Foto SJ / screenshot WA', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, wide: true, onTap: () async {
