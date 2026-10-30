@@ -4504,9 +4504,16 @@ class IndopackRepository {
     return n;
   }
 
-  /// Pcs cetak tugas produksi Selesai atas nama operator dalam periode (gaji borongan).
+  /// Karyawan aktif dengan email login ini (operator yang login → namanya di tugas produksi).
+  KaryawanEntity? karyawanUntukEmail(String email) {
+    final e = email.trim().toLowerCase();
+    if (e.isEmpty) return null;
+    return db.store.karyawans.values.where((k) => k.aktif && (k.email ?? '').trim().toLowerCase() == e).firstOrNull;
+  }
+
+  /// Pcs lolos QC (jadi + lebih, tanpa reject) tugas Selesai atas nama operator dalam periode (gaji borongan).
   int pcsBorongan(KaryawanEntity k, DateTime dari, DateTime sampai) {
-    final nama = ((k.namaOperator ?? '').trim().isEmpty ? k.nama : k.namaOperator!).trim().toLowerCase();
+    final nama = k.namaTugas.trim().toLowerCase();
     final a = DateTime(dari.year, dari.month, dari.day).millisecondsSinceEpoch;
     final b = DateTime(sampai.year, sampai.month, sampai.day + 1).millisecondsSinceEpoch;
     return db.store.productionTasks.values
@@ -4515,7 +4522,7 @@ class IndopackRepository {
             (t.operator ?? '').trim().toLowerCase() == nama &&
             (t.selesaiTimestamp ?? 0) >= a &&
             (t.selesaiTimestamp ?? 0) < b)
-        .fold(0, (s, t) => s + t.qtyTarget);
+        .fold(0, (s, t) => s + t.qtyTarget + t.qtyLebih);
   }
 
   /// Kasbon karyawan yang belum lunas, terlama dulu.

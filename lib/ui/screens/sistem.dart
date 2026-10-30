@@ -845,6 +845,8 @@ class _StafScreenState extends State<StafScreen> {
 
   Future<void> _tambah() async {
     final email = TextEditingController();
+    final nama = TextEditingController();
+    final tarif = TextEditingController(text: '50');
     var peran = 'OPERATOR';
     final ok = await showGkSheet<bool>(
       context,
@@ -853,6 +855,14 @@ class _StafScreenState extends State<StafScreen> {
             GkField(label: 'Email staf', controller: email, keyboard: TextInputType.emailAddress, white: true, autofocus: true),
             gap10,
             SegmentedTabs<String>(items: const [('OPERATOR', 'Operator'), ('ADMIN', 'Admin')], value: peran, onChanged: (v) => set(() => peran = v)),
+            if (peran == 'OPERATOR') ...[
+              gap10,
+              Two(
+                GkField(label: 'Nama operator', controller: nama, white: true),
+                GkField(label: 'Upah per pcs', controller: tarif, white: true, prefix: 'Rp ', keyboard: TextInputType.number),
+              ),
+              Text('Sekaligus didaftarkan di menu Gaji (borongan per pcs lolos QC).', style: tSmall),
+            ],
             gap10,
             Text('Akun login dibuat otomatis dan staf menerima email untuk mengatur password sendiri. Operator hanya melihat jadwal & tugas, tanpa harga dan uang.', style: tSmall),
             const SizedBox(height: 16),
@@ -870,6 +880,16 @@ class _StafScreenState extends State<StafScreen> {
     final e = email.text.trim().toLowerCase();
     final baru = await gk.act<bool>(context, (r) async {
       await FirebaseAuthManager.simpanStaf({...FirebaseAuthManager.stafTambahan, e: peran});
+      if (peran == 'OPERATOR' && nama.text.trim().isNotEmpty && r.karyawanUntukEmail(e) == null) {
+        await r.simpanKaryawan(KaryawanEntity(
+          id: 'KRY-${DateTime.now().millisecondsSinceEpoch}',
+          nama: nama.text.trim(),
+          skema: 'BORONGAN',
+          tarifPcs: parseAngka(tarif.text).toDouble(),
+          email: e,
+          createdAt: DateTime.now().millisecondsSinceEpoch,
+        ));
+      }
       return FirebaseAuthManager.buatAkunStaf(e);
     });
     if (baru != null && mounted) {

@@ -1111,9 +1111,15 @@ void main() {
   });
 
   test('inHouseOperatorIsPaidByPayrollNotPartnerHutang', () async {
-    db.store.karyawans['K1'] = const KaryawanEntity(id: 'K1', nama: 'Iqbal', skema: 'BORONGAN', tarifPcs: 50);
+    db.store.karyawans['K1'] = const KaryawanEntity(id: 'K1', nama: 'Iqbal', skema: 'BORONGAN', tarifPcs: 50, email: 'iqbal@gmail.com');
     expect(repo.operatorKaryawan('iqbal'), isTrue);
     expect(repo.operatorKaryawan('Mitra Luar'), isFalse);
+    expect(repo.karyawanUntukEmail(' Iqbal@gmail.com ')?.nama, 'Iqbal');
+    // Borongan dibayar dari pcs lolos QC: jadi + lebih, reject tidak dihitung.
+    final t = DateTime(2026, 10, 21, 12).millisecondsSinceEpoch;
+    db.store.productionTasks['B1'] = ProductionTaskEntity(id: 'B1', nomorTask: 'B1', kodeBarang: 'CUP', namaBarang: 'Cup', qtyTarget: 1000, qtyLebih: 20,
+        qtyReject: 30, deadlineTanggal: '2026-10-21', status: 'Selesai', operator: 'Iqbal', selesaiTimestamp: t);
+    expect(repo.pcsBorongan(db.store.karyawans['K1']!, DateTime(2026, 10, 1), DateTime(2026, 10, 31)), 1020);
   });
 
   test('testDataWipeKeepsMastersAndZeroesStock', () async {

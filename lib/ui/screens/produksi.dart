@@ -776,8 +776,11 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
 // ───────────────────────── Aksi & sheet ─────────────────────────
 
 Future<void> mulaiTugas(BuildContext context, ProductionTaskEntity t) async {
-  final lama = gk.db.store.productionTasks.values.map((x) => x.operator?.trim() ?? '').where((x) => x.isNotEmpty).toSet().toList();
-  var nama = gk.isOperator ? gk.namaPanggil : (lama.isNotEmpty ? lama.first : gk.namaPanggil);
+  // Nama operator dari menu Gaji (dasar borongan), lalu nama yang pernah dipakai; operator yang login = dirinya.
+  final karyawan = gk.db.store.karyawans.values.where((k) => k.aktif && k.peran == 'Operator').map((k) => k.namaTugas).toList()..sort();
+  final lama = {...karyawan, ...gk.db.store.productionTasks.values.map((x) => x.operator?.trim() ?? '').where((x) => x.isNotEmpty)}.toList();
+  final saya = gk.repo.karyawanUntukEmail(gk.email)?.namaTugas;
+  var nama = gk.isOperator ? (saya ?? gk.namaPanggil) : (lama.isNotEmpty ? lama.first : gk.namaPanggil);
   final ok = await showGkSheet<bool>(
     context,
     title: 'Mulai ${t.nomorTask}',

@@ -2468,6 +2468,9 @@ class KaryawanEntity {
   final bool aktif;
   final int createdAt;
 
+  /// Email login (menu Staf): operator yang login otomatis tercatat sebagai karyawan ini di tugas produksi.
+  final String? email;
+
   const KaryawanEntity({
     required this.id,
     required this.nama,
@@ -2484,7 +2487,11 @@ class KaryawanEntity {
     this.rekening,
     this.aktif = true,
     this.createdAt = 0,
+    this.email,
   });
+
+  /// Nama yang dipakai di tugas produksi (dasar borongan).
+  String get namaTugas => (namaOperator ?? '').trim().isEmpty ? nama : namaOperator!.trim();
 
   Map<String, dynamic> toFirestoreMap() => {
         'nama': nama,
@@ -2501,6 +2508,7 @@ class KaryawanEntity {
         'rekening': rekening,
         'aktif': aktif,
         'createdAt': createdAt,
+        'email': email,
       };
 
   factory KaryawanEntity.fromFirestore(String id, Map<String, dynamic> d) {
@@ -2521,6 +2529,7 @@ class KaryawanEntity {
       rekening: d['rekening'] as String?,
       aktif: d['aktif'] as bool? ?? true,
       createdAt: (d['createdAt'] as num?)?.toInt() ?? 0,
+      email: d['email'] as String?,
     );
   }
 }

@@ -137,6 +137,7 @@ class _GajiScreenState extends State<GajiScreen> {
     final lembur = TextEditingController(text: (k?.tarifLembur ?? 0) > 0 ? angka(k!.tarifLembur) : '');
     final wa = TextEditingController(text: k?.wa);
     final rekening = TextEditingController(text: k?.rekening);
+    final email = TextEditingController(text: k?.email);
     var peran = k?.peran ?? 'Operator', skema = k?.skema ?? 'BULANAN', siklus = k?.siklus ?? 'BULANAN';
     var operator = k?.namaOperator ?? '';
     var aktif = k?.aktif ?? true;
@@ -193,6 +194,8 @@ class _GajiScreenState extends State<GajiScreen> {
             GkField(label: 'WhatsApp', controller: wa, white: true, keyboard: TextInputType.phone),
             GkField(label: 'Rekening (bank · no)', controller: rekening, white: true),
           ),
+          gap10,
+          GkField(label: 'Email login (bila punya akun di app)', controller: email, white: true, keyboard: TextInputType.emailAddress),
           if (k != null) SwitchRow(title: 'Masih bekerja', value: aktif, onChanged: (v) => set(() => aktif = v)),
           const SizedBox(height: 16),
           GkButton('Simpan', wide: true, onTap: () => Navigator.pop(context, true)),
@@ -218,6 +221,7 @@ class _GajiScreenState extends State<GajiScreen> {
         rekening: rekening.text.trim().isEmpty ? null : rekening.text.trim(),
         aktif: aktif,
         createdAt: k?.createdAt ?? DateTime.now().millisecondsSinceEpoch,
+        email: email.text.trim().isEmpty ? null : email.text.trim().toLowerCase(),
       ));
       return true;
     }, done: 'Karyawan disimpan');
