@@ -211,5 +211,22 @@ void main() {
     expect(pp.spek['16 oz']!.containsKey('Diameter mulut'), isFalse, reason: 'nama tutup tanpa "mm"');
     expect((pp.toMap()['spek'] as Map).keys, ['12 oz', '16 oz']);
     expect(pp.toMap().toString().contains('1300'), isFalse, reason: 'harga jual tidak ikut ke web');
+
+    // Pasangan pilihan admin tidak ditimpa sinkron; tutup yang hilang dari stok dibuang; sedotan dari stok.
+    final stok2 = [
+      ...stok,
+      const ProductEntity(kodeBarang: 'LID-FLAT-90', namaBarang: 'Tutup Flat 90', material: 'PP', ukuran: '90 MM', kategori: 'TUTUP'),
+      const ProductEntity(kodeBarang: 'STR-6', namaBarang: 'Sedotan 6 mm Hitam', material: 'PP', bottomType: 'Flat', ukuran: '-', kategori: 'BODY'),
+    ];
+    final diatur = gabungDenganStok(hasil, stok2);
+    expect(diatur.map((x) => x.id), isNot(contains('STOK-PP-FLAT')), reason: 'sedotan bukan kartu cup');
+    expect(diatur[1].lids, ['Tutup Dome 95', 'Tutup Flat 90'], reason: 'belum diatur: semua tutup');
+    diatur[1]
+      ..lids = ['Tutup Flat 90', 'Tutup Hilang']
+      ..pasanganDiatur = true;
+    final lagi = gabungDenganStok(diatur, stok2);
+    expect(lagi[1].lids, ['Tutup Flat 90']);
+    expect(lagi[1].pasanganDiatur, isTrue);
+    expect(gabungDenganStok(const [], stok2).first.straws, ['Sedotan 6 mm Hitam']);
   });
 }

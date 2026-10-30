@@ -142,6 +142,7 @@ class ProdukEtalase {
     this.tag = '',
     this.aktif = true,
     this.spek = const {},
+    this.pasanganDiatur = false,
   })  : sizes = sizes ?? const ['12 oz', '14 oz', '16 oz', '18 oz', '22 oz'],
         sizeImages = sizeImages ?? Map<String, String>.from(kSizePresetAssets);
 
@@ -181,6 +182,7 @@ class ProdukEtalase {
           const ['12 oz', '14 oz', '16 oz', '18 oz', '22 oz'],
       tag: m['tag']?.toString() ?? '',
       aktif: (m['aktif'] as bool?) ?? (m['active'] as bool?) ?? true,
+      pasanganDiatur: m['pasanganDiatur'] == true,
       spek: {
         for (final e in ((m['spek'] as Map?) ?? const {}).entries)
           e.key.toString(): {for (final s in ((e.value as Map?) ?? const {}).entries) s.key.toString(): s.value.toString()},
@@ -205,6 +207,9 @@ class ProdukEtalase {
   List<String> sizes;
   String tag;
   bool aktif;
+
+  /// Admin sudah memilih tutup & sedotan yang cocok; sinkron stok tidak menimpanya lagi.
+  bool pasanganDiatur;
 
   /// Spesifikasi per ukuran dari master stok (label → nilai), tampil di halaman produk web. Tanpa harga.
   Map<String, Map<String, String>> spek;
@@ -264,6 +269,7 @@ class ProdukEtalase {
         'aktif': aktif,
         'active': aktif,
         'spek': spek,
+        'pasanganDiatur': pasanganDiatur,
       };
   }
 }
@@ -291,11 +297,18 @@ String _idKeluarga(String material, String bentuk) =>
 /// material + bentuk jadi satu kartu web dengan pilihan ukuran; tutup dari SKU tutup.
 /// Foto, deskripsi/label, sedotan, dan status tampil yang sudah diatur admin tetap dipakai.
 /// Kartu manual (bukan dari stok) dibiarkan.
+bool _sedotan(ProductEntity p) => RegExp(r'sedotan|straw', caseSensitive: false).hasMatch('${p.namaBarang} ${p.kodeBarang}');
+
+/// Sedotan dari master stok (nama/kode berisi "sedotan"/"straw"), dipakai sebagai pilihan pasangan.
+List<String> sedotanDariStok(Iterable<ProductEntity> stok) =>
+    stok.where((p) => !p.isArchived && _sedotan(p)).map((p) => p.namaBarang).toSet().toList()..sort();
+
 List<ProdukEtalase> gabungDenganStok(List<ProdukEtalase> lama, Iterable<ProductEntity> stok) {
   final aktif = stok.where((p) => !p.isArchived).toList();
   final tutup = (aktif.where((p) => p.kategori.toUpperCase() == 'TUTUP').map((p) => p.namaBarang).toSet().toList()..sort());
+  final sedotan = sedotanDariStok(aktif);
   final keluarga = <String, List<ProductEntity>>{};
-  for (final p in aktif.where((p) => p.kategori.toUpperCase() == 'BODY' && p.material.trim().isNotEmpty)) {
+  for (final p in aktif.where((p) => p.kategori.toUpperCase() == 'BODY' && p.material.trim().isNotEmpty && !_sedotan(p))) {
     keluarga.putIfAbsent(_idKeluarga(p.material, p.bottomType), () => []).add(p);
   }
   final lamaPerId = {for (final x in lama) x.id: x};
@@ -323,8 +336,10 @@ List<ProdukEtalase> gabungDenganStok(List<ProdukEtalase> lama, Iterable<ProductE
       material: mat,
       harga: 0,
       moq: 'MOQ ${angka(moq)} pcs',
-      lids: tutup,
-      straws: x?.straws ?? const ['Sedotan Plastik Higienis', 'Sedotan Kertas Eco-Friendly'],
+      // Pasangan pilihan admin dipertahankan (tutup yang sudah tidak ada di stok dibuang); belum diatur = semua tutup.
+      lids: x != null && x.pasanganDiatur ? x.lids.where(tutup.contains).toList() : tutup,
+      straws: x?.straws ?? (sedotan.isNotEmpty ? sedotan : const ['Sedotan Plastik Higienis', 'Sedotan Kertas Eco-Friendly']),
+      pasanganDiatur: x?.pasanganDiatur ?? false,
       fotoUrl: x?.fotoUrl ?? (kSizePresetAssets[uk] ?? 'assets/cup_16oz.jpeg'),
       fotoUrl2: x?.fotoUrl2 ?? 'assets/cup2.jpeg',
       fotoUrl3: x?.fotoUrl3 ?? 'assets/cup3.jpeg',
@@ -678,7 +693,59 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
     );
   }
 
+  /// Pilih tutup & sedotan yang cocok untuk kartu ini (cup A: tutup 95 mm, sedotan 6 mm, dst.).
+  Future<void> _aturPasangan(ProdukEtalase p) async {
+    final stok = gk.repo.getAllProducts().where((x) => !x.isArchived).toList();
+    final semuaTutup = stok.where((x) => x.kategori.toUpperCase() == 'TUTUP').map((x) => x.namaBarang).toSet().toList()..sort();
+    final semuaSedotan = {...sedotanDariStok(stok), ...p.straws}.toList()..sort();
+    final tutup = {...p.lids}, sedotan = {...p.straws};
+    final baru = TextEditingController();
+    final simpan = await showGkSheet<bool>(
+      context,
+      title: 'Pasangan ${p.nama}',
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Note('Centang tutup dan sedotan yang cocok dengan cup ini. Hanya yang dicentang tampil di web.'),
+          const SectionHeader('Tutup'),
+          if (semuaTutup.isEmpty) const Text('Belum ada barang kategori TUTUP di stok.', style: tMuted),
+          for (final t in semuaTutup) CheckRow(title: t, value: tutup.contains(t), onChanged: (v) => set(() => v ? tutup.add(t) : tutup.remove(t))),
+          const SectionHeader('Sedotan'),
+          for (final s in semuaSedotan) CheckRow(title: s, value: sedotan.contains(s), onChanged: (v) => set(() => v ? sedotan.add(s) : sedotan.remove(s))),
+          Row(children: [
+            Expanded(child: GkField(label: 'Sedotan lain (mis. Sedotan 6 mm hitam)', controller: baru, white: true)),
+            const SizedBox(width: 8),
+            GkButton('Tambah', kind: BtnKind.outline, onTap: () {
+              final v = baru.text.trim();
+              if (v.isEmpty) return;
+              set(() {
+                if (!semuaSedotan.contains(v)) semuaSedotan.add(v);
+                sedotan.add(v);
+                baru.clear();
+              });
+            }),
+          ]),
+          const SizedBox(height: 16),
+          GkButton('Simpan pasangan', wide: true, onTap: () => Navigator.pop(ctx, true)),
+        ]);
+      }),
+    );
+    if (simpan != true || !mounted) return;
+    setState(() {
+      p.lids = semuaTutup.where(tutup.contains).toList();
+      p.straws = semuaSedotan.where(sedotan.contains).toList();
+      p.pasanganDiatur = true;
+    });
+    final ok = await _simpanData();
+    if (mounted) toast(context, ok ? 'Pasangan tersimpan di web' : 'Tersimpan di HP, gagal dikirim ke web');
+  }
+
   Future<void> _konfirmasiHapus(ProdukEtalase p) async {
+    if (p.id.startsWith('STOK-')) {
+      setState(() => p.aktif = false);
+      final ok = await _simpanData();
+      if (mounted) toast(context, ok ? '${p.nama} disembunyikan dari web (barang stok tidak dihapus)' : 'Tersimpan di HP, gagal dikirim ke web');
+      return;
+    }
     final ok = await confirmDialog(
       context,
       title: 'Hapus Produk dari Toko?',
@@ -2295,25 +2362,18 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                               ),
                             ],
                           ),
-                          Row(
-                            children: [
-                              GkButton(
-                                'Detail',
-                                kind: BtnKind.outline,
-                                icon: Icons.visibility_outlined,
-                                onTap: () => _bukaDetailProduk(p, initialSize: ukuranAktif),
-                              ),
-                              const SizedBox(width: 8),
-                              GkButton('Foto', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, onTap: () => _aturFoto(p)),
-                              const SizedBox(width: 8),
-                              GkButton(
-                                'Hapus',
-                                kind: BtnKind.outline,
-                                icon: Icons.delete_outline,
-                                onTap: () => _konfirmasiHapus(p),
-                              ),
-                            ],
-                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          GkButton('Detail', kind: BtnKind.outline, icon: Icons.visibility_outlined, onTap: () => _bukaDetailProduk(p, initialSize: ukuranAktif)),
+                          GkButton('Foto', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, onTap: () => _aturFoto(p)),
+                          GkButton('Pasangan', kind: BtnKind.outline, icon: Icons.link_rounded, onTap: () => _aturPasangan(p)),
+                          if (!p.id.startsWith('STOK-'))
+                            GkButton('Hapus', kind: BtnKind.outline, icon: Icons.delete_outline, onTap: () => _konfirmasiHapus(p)),
                         ],
                       ),
                     ],
