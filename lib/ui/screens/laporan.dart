@@ -455,7 +455,7 @@ class _BarDua extends StatelessWidget {
           for (final (b, omset, laba) in data)
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                Text(omset > 0 ? ringkas(omset) : '', style: const TextStyle(fontSize: 10, color: GK.muted)),
+                Text(omset > 0 ? ringkas(omset) : '', style: const TextStyle(fontSize: 10, color: GK.muted), textScaler: TextScaler.noScaling, maxLines: 1),
                 const SizedBox(height: 2),
                 Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                   _Batang(omset / maks * 110, const Color(0xFFD9D5CD)),
@@ -463,7 +463,7 @@ class _BarDua extends StatelessWidget {
                   _Batang(laba.abs() / maks * 110, laba >= 0 ? GK.ok : GK.red),
                 ]),
                 const SizedBox(height: 4),
-                Text(b, style: tSmall),
+                Text(b, style: tSmall, textScaler: TextScaler.noScaling, maxLines: 1),
               ]),
             ),
         ]),
@@ -521,7 +521,7 @@ class _JamMingguan extends StatelessWidget {
           for (final k in kunci)
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                Text('${(minggu[k]!.$1 + minggu[k]!.$2).round()} j', style: const TextStyle(fontSize: 10, color: GK.muted)),
+                Text('${(minggu[k]!.$1 + minggu[k]!.$2).round()} j', style: const TextStyle(fontSize: 10, color: GK.muted), textScaler: TextScaler.noScaling, maxLines: 1),
                 const SizedBox(height: 2),
                 SizedBox(
                   height: 110,
@@ -534,7 +534,7 @@ class _JamMingguan extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(height: 4),
-                Text(tglPendek(k), style: tSmall),
+                Text(tglPendek(k), style: tSmall, textScaler: TextScaler.noScaling, maxLines: 1),
               ]),
             ),
         ]),

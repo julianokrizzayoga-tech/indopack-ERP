@@ -147,9 +147,11 @@ class OrderDetailScreen extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
                       child: GkBanner(
-                        icon: Icons.event_rounded,
-                        soft: Soft.sky,
+                        // Perkiraan selesai lewat deadline: tampil sebagai peringatan, bukan info.
+                        icon: telatDeadline(x.selesai?.toDateTime(), inv.deadlineTanggal) ? Icons.warning_amber_rounded : Icons.event_rounded,
+                        soft: telatDeadline(x.selesai?.toDateTime(), inv.deadlineTanggal) ? Soft.red : Soft.sky,
                         text: [
+                          if (telatDeadline(x.selesai?.toDateTime(), inv.deadlineTanggal)) 'Berisiko telat',
                           if (x.selesai != null) 'Selesai produksi ${tglHari(x.selesai!.toDateTime())}',
                           if ((inv.deadlineTanggal ?? '').isNotEmpty) 'deadline ${tglDari(normalTanggal(inv.deadlineTanggal!))}',
                         ].join(' · '),
@@ -253,7 +255,7 @@ class _Barang extends StatelessWidget {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Row(children: [
                           const Text('Tugas ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                          DocNumber(t.nomorTask),
+                          Flexible(child: DocNumber(t.nomorTask)),
                         ]),
                         Text(
                           '${t.status}${(t.operator ?? '').isNotEmpty ? ' · ${t.operator}' : ''}${t.logoBaru ? ' · logo baru' : ''}',
@@ -641,3 +643,7 @@ void _opsiPdf(BuildContext context, InvoiceWithDetails d, IndopackRepository r) 
     ]),
   );
 }
+
+/// Perkiraan selesai produksi melewati deadline pesanan.
+bool telatDeadline(DateTime? selesai, String? deadline) =>
+    selesai != null && (deadline ?? '').isNotEmpty && isoTgl(selesai).compareTo(normalTanggal(deadline!)) > 0;

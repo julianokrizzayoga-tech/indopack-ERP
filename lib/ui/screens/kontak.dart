@@ -781,7 +781,7 @@ class SupplierDetailScreen extends StatelessWidget {
                 for (final h in ringkas!.hargaTerakhir)
                   GkTile(
                     title: h.namaBarang,
-                    subWidget: Row(children: [CodeTag(h.kodeBarang), Text(' · ${tglDari(normalTanggal(h.tanggal))}', style: tSmall)]),
+                    subWidget: Row(children: [Flexible(child: CodeTag(h.kodeBarang)), Text(' · ${tglDari(normalTanggal(h.tanggal))}', style: tSmall)]),
                     trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                       Text(rp(h.hargaTerakhir), style: tB),
                       if (h.hargaSebelumnya != null && h.hargaSebelumnya != h.hargaTerakhir)

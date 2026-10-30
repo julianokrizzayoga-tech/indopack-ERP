@@ -688,7 +688,8 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
                       child: Row(children: [
                         const Text('dari ', style: tSmall),
                         DocNumber(inv.nomorInvoice),
-                        if (t.deadlineTanggal.isNotEmpty) Text(' · deadline ${tglDari(normalTanggal(t.deadlineTanggal))}', style: tSmall),
+                        if (t.deadlineTanggal.isNotEmpty)
+                          Flexible(child: Text(' · deadline ${tglDari(normalTanggal(t.deadlineTanggal))}', style: tSmall, overflow: TextOverflow.ellipsis)),
                       ]),
                     ),
                   ),

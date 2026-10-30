@@ -518,6 +518,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         const SizedBox(height: 14),
         // Tutup (Body + Tutup seperti app lama owner). Baris "tutup saja" tidak punya tutup lagi.
         if (!_isTutup(b.p)) Container(
+          width: double.infinity,
           padding: const EdgeInsets.fromLTRB(12, 4, 6, 12),
           decoration: BoxDecoration(border: Border.all(color: GK.line, width: 1.5), borderRadius: BorderRadius.circular(16)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

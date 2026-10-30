@@ -400,7 +400,9 @@ class TaskCard extends StatelessWidget {
       bottomLeft: Radius.circular(10),
       bottomRight: Radius.circular(10),
     );
-    return SizedBox(
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.1,
+      child: SizedBox(
       width: 148,
       height: 204,
       child: Stack(children: [
@@ -460,6 +462,7 @@ class TaskCard extends StatelessWidget {
           ),
         ),
       ]),
+    ),
     );
   }
 }
@@ -1796,8 +1799,10 @@ class MenuTile extends StatelessWidget {
       GkCard(
         onTap: onTap,
         padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
-        child: SizedBox(
-          height: 86,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.15,
+          child: SizedBox(
+          height: 92,
           width: double.infinity,
           child: Column(children: [
             Container(
@@ -1813,6 +1818,7 @@ class MenuTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.2)),
           ]),
+          ),
         ),
       ),
       if (badge > 0) Positioned(top: 8, right: 8, child: IgnorePointer(child: CountBadge(badge))),
@@ -1855,7 +1861,9 @@ class QuickTile extends StatelessWidget {
       bottomLeft: Radius.circular(10),
       bottomRight: Radius.circular(10),
     );
-    return Container(
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.0,
+      child: Container(
       decoration: BoxDecoration(gradient: tone.gradient, borderRadius: r, boxShadow: tone.shadows),
       child: Material(
         type: MaterialType.transparency,
@@ -1871,14 +1879,15 @@ class QuickTile extends StatelessWidget {
                 decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle),
                 child: Icon(icon, color: Colors.white),
               ),
-              const SizedBox(height: 12),
-              Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
-              Text(sub, style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 12, height: 1.3)),
+              Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 12, height: 1.3)),
             ]),
           ),
         ),
       ),
+    ),
     );
   }
 }

@@ -57,8 +57,12 @@ Future<void> _icons() async {
 
 /// Render layar ke `build/tampilan/<nama>.png` dan simpan semua teksnya ke `<nama>.txt` (untuk dibandingkan dengan artboard).
 /// [buka] dipanggil setelah frame pertama untuk membuka sheet/dialog di atas layar.
+// Audit tampilan HP kecil / huruf besar: flutter test --dart-define=LEBAR=360 --dart-define=SKALA=1.3
+final _lebar = double.tryParse(const String.fromEnvironment('LEBAR')) ?? 390;
+final _skala = double.tryParse(const String.fromEnvironment('SKALA')) ?? 1.0;
+
 Future<void> render(WidgetTester t, String nama, Widget w, {double h = 844, Future<void> Function(BuildContext)? buka}) async {
-  t.view.physicalSize = Size(390 * 2, h * 2);
+  t.view.physicalSize = Size(_lebar * 2, h * 2);
   t.view.devicePixelRatio = 2;
   final key = GlobalKey();
   await t.pumpWidget(RepaintBoundary(
@@ -66,6 +70,7 @@ Future<void> render(WidgetTester t, String nama, Widget w, {double h = 844, Futu
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: gkTheme(),
+      builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_skala)), child: child!),
       home: buka == null ? w : _Pembuka(w, buka),
     ),
   ));
