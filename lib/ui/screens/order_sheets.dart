@@ -35,6 +35,7 @@ Future<String?> pilihTanggal(BuildContext context, String awal) async {
 // ───────────────────────── Catat bayar ─────────────────────────
 
 Future<void> catatBayarSheet(BuildContext context, InvoiceWithDetails d) {
+  final asal = context;
   final inv = d.invoice;
   final ke = d.payments.where((p) => p.metode != METODE_KREDIT_RETUR).length;
   final rekening = gk.rekening.untuk('MASUK');
@@ -149,6 +150,7 @@ Future<void> catatBayarSheet(BuildContext context, InvoiceWithDetails d) {
                       if (!context.mounted) return;
                       if (ok == true) {
                         Navigator.pop(context);
+                        if (asal.mounted) await kabariCustomer(asal, inv.id, hanyaLunas: true);
                       } else {
                         set(() => busy = false);
                       }
@@ -237,6 +239,7 @@ class _BuktiBox extends StatelessWidget {
 
 /// Serahkan ke kurir: nama kurir + foto kurir & barang (wajib). Surat jalan terbit saat disimpan.
 Future<void> suratJalanSheet(BuildContext context, InvoiceWithDetails d) {
+  final asal = context;
   final sj = d.suratJalan;
   var diambil = false;
   String? foto;
@@ -310,6 +313,7 @@ Future<void> suratJalanSheet(BuildContext context, InvoiceWithDetails d) {
                     return true;
                   }, done: 'Dikirim · surat jalan terbit · stok keluar');
                   if (ok == true && context.mounted) Navigator.pop(context);
+                  if (ok == true && asal.mounted) await kabariCustomer(asal, d.invoice.id);
                 },
         ),
       ]);
@@ -507,7 +511,7 @@ Future<void> batalDialog(BuildContext context, InvoiceWithDetails d) async {
 
 // ───────────────────────── Kirim WA ─────────────────────────
 
-enum _JenisWa { penawaran, ingatDp, ingatLunas, invoice }
+enum _JenisWa { penawaran, ingatDp, ingatLunas, invoice, siapKirim, dikirim, terimaKasih }
 
 String _nomorWa(String? hp) {
   var n = (hp ?? '').replaceAll(RegExp(r'[^0-9]'), '');
@@ -537,7 +541,26 @@ String _templateWa(_JenisWa j, InvoiceWithDetails d, PaymentMethod? rek) {
       ),
     _JenisWa.invoice =>
       'Halo Kak $nama, berikut invoice ${inv.nomorInvoice}:\n$barang\nTotal ${rp(inv.totalAkhir)}, sudah dibayar ${rp(d.totalPaid)}, sisa ${rp(d.remainingBalance)}.$rekTeks\nTerima kasih.',
+    // Pesan per tahap pesanan (Fase 11.3): produksi selesai, dikirim, lunas.
+    _JenisWa.siapKirim =>
+      'Halo Kak $nama, pesanan $barang (${inv.nomorInvoice}) sudah selesai diproduksi dan siap dikirim.'
+          '${(inv.alamatTujuan(d.customer) ?? '').isEmpty ? '' : '\nAlamat kirim: ${inv.alamatTujuan(d.customer)}. Mohon konfirmasi bila ada perubahan.'}'
+          '${d.remainingBalance > 0.5 ? '\nSisa tagihan ${rp(d.remainingBalance)}.$rekTeks' : ''}\nTerima kasih.',
+    _JenisWa.dikirim =>
+      'Halo Kak $nama, pesanan ${inv.nomorInvoice} sudah dikirim${(d.suratJalan?.namaKurir ?? '').isEmpty ? '' : ' via ${d.suratJalan!.namaKurir}'}.'
+          '${d.remainingBalance > 0.5 ? '\nSisa tagihan ${rp(d.remainingBalance)} mohon ditransfer setelah barang diterima.$rekTeks' : ''}'
+          '\nMohon kirim foto saat barang sudah diterima ya. Terima kasih.',
+    _JenisWa.terimaKasih =>
+      'Halo Kak $nama, pembayaran pesanan ${inv.nomorInvoice} sudah kami terima lunas. Terima kasih atas kepercayaannya, ditunggu pesanan berikutnya.',
   };
+}
+
+/// Sesudah dikirim / lunas: buka sheet WA dengan pesan tahap terbaru (bisa ditutup bila tidak perlu).
+Future<void> kabariCustomer(BuildContext context, String invoiceId, {bool hanyaLunas = false}) async {
+  final d = await gk.repo.getInvoiceWithDetails(invoiceId);
+  if (d == null || !context.mounted || (d.customer?.phone ?? '').trim().isEmpty) return;
+  if (hanyaLunas && d.remainingBalance > 0.5) return;
+  await kirimWaSheet(context, d);
 }
 
 Future<void> kirimWaSheet(BuildContext context, InvoiceWithDetails d) {
@@ -545,6 +568,9 @@ Future<void> kirimWaSheet(BuildContext context, InvoiceWithDetails d) {
   var jenis = switch (t) {
     Tahap.draft => _JenisWa.penawaran,
     Tahap.menungguDp => _JenisWa.ingatDp,
+    Tahap.siapKirim => _JenisWa.siapKirim,
+    Tahap.dikirim => _JenisWa.dikirim,
+    Tahap.lunas => _JenisWa.terimaKasih,
     _ => d.remainingBalance > 0.5 ? _JenisWa.ingatLunas : _JenisWa.invoice,
   };
   final rek = gk.rekening.utama;
@@ -561,6 +587,9 @@ Future<void> kirimWaSheet(BuildContext context, InvoiceWithDetails d) {
               (_JenisWa.ingatDp, 'Ingatkan DP', null),
               (_JenisWa.ingatLunas, 'Ingatkan pelunasan', null),
               (_JenisWa.invoice, 'Invoice', null),
+              (_JenisWa.siapKirim, 'Siap kirim', null),
+              (_JenisWa.dikirim, 'Dikirim', null),
+              (_JenisWa.terimaKasih, 'Terima kasih', null),
             ],
             value: jenis,
             onChanged: (j) => set(() {
