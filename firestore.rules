@@ -5,16 +5,23 @@ service cloud.firestore {
     // Hanya akun yang terdaftar di sini yang boleh membaca/mengubah data Indopack.
     // Sebelumnya semua akun yang berhasil login punya akses penuh.
     // Tambah/hapus email di daftar ini lalu deploy ulang rules untuk mengatur akses.
+    // Staf yang ditambah owner dari app (menu Staf): email → 'ADMIN' | 'OPERATOR'.
+    function stafTambahan() {
+      return exists(/databases/$(database)/documents/staf/daftar)
+        ? get(/databases/$(database)/documents/staf/daftar).data.get('emails', {})
+        : {};
+    }
+
     function isStaff() {
       return request.auth != null
         && request.auth.token.email != null
-        && request.auth.token.email.lower() in [
+        && (request.auth.token.email.lower() in stafTambahan() || request.auth.token.email.lower() in [
           'andrisyah484@gmail.com',
           'julianokrizzayoga@gmail.com',
           'rafkazrul@gmail.com',
           // Operator (hanya jadwal produksi di app); samakan dengan operatorEmails di app Flutter
           'indopacklestari56@gmail.com'
-        ];
+        ]);
     }
 
     // Owner: yang boleh menyetujui/menolak, menghapus kas, dan mengizinkan customer tanpa DP.
@@ -104,7 +111,14 @@ service cloud.firestore {
     // Data karyawan & gaji (payroll app Flutter): staf kantor saja, akun operator tidak boleh membaca gaji.
     match /karyawan/{id} {
       allow read, write: if isStaff()
-        && request.auth.token.email.lower() != 'indopacklestari56@gmail.com';
+        && request.auth.token.email.lower() != 'indopacklestari56@gmail.com'
+        && stafTambahan().get(request.auth.token.email.lower(), '') != 'OPERATOR';
+    }
+
+    // Daftar staf tambahan: dibaca staf (untuk peran), diubah hanya Owner.
+    match /staf/{doc} {
+      allow read: if isStaff();
+      allow write: if isOwner();
     }
 
     // Semua koleksi lain (produk, kas, utang/piutang, peran user, sinyal reset, dll.).
@@ -112,7 +126,7 @@ service cloud.firestore {
     // jadi tanpa pengecualian ini blok umum akan membuka semuanya lagi.
     match /{collection}/{document=**} {
       allow read, write: if isStaff()
-        && !(collection in ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan']);
+        && !(collection in ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan', 'staf']);
     }
   }
 }
