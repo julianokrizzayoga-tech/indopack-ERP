@@ -966,6 +966,14 @@ void main() {
     expect(repo.kelengkapanBarang().values.expand((l) => l).map((p) => p.kodeBarang), isNot(contains('BARU')));
   });
 
+  test('purchaseOrderPastEstimateIsFlagged', () async {
+    db.store.purchaseOrders['P1'] = const PurchaseOrderEntity(id: 'P1', nomorPO: 'PO-1', supplierId: 'S', tanggalPesan: '2026-10-01', estimasiTerima: '2026-10-05', status: 'Dipesan', totalHarga: 1);
+    db.store.purchaseOrders['P2'] = const PurchaseOrderEntity(id: 'P2', nomorPO: 'PO-2', supplierId: 'S', tanggalPesan: '2026-10-01', estimasiTerima: '2026-10-20', status: 'Dipesan', totalHarga: 1);
+    db.store.purchaseOrders['P3'] = const PurchaseOrderEntity(id: 'P3', nomorPO: 'PO-3', supplierId: 'S', tanggalPesan: '2026-10-01', estimasiTerima: '2026-10-05', status: 'Diterima', totalHarga: 1);
+    expect(repo.poLewatEstimasi('2026-10-10').map((p) => p.id), ['P1']);
+    expect((await repo.perluTindakan('2026-10-10')).singleWhere((t) => t.judul == 'PO lewat estimasi datang').jumlah, 1);
+  });
+
   test('lidKeywordsCategorizeProducts', () async {
     expect(cocokTutup('CAP-16', 'Cup 16oz'), isTrue);
     expect(cocokTutup('X1', 'Tutup Dome 95'), isTrue);

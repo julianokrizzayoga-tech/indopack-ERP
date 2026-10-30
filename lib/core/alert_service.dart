@@ -98,6 +98,20 @@ class IndopackAlertService extends ChangeNotifier {
       ));
     }
 
+    // 2b. PO supplier lewat estimasi datang
+    final poTelat = _repo.poLewatEstimasi(todayIso);
+    if (poTelat.isNotEmpty) {
+      _activeAlerts.add(AlertNotification(
+        id: 'po_telat_${poTelat.length}',
+        jenis: JenisAlert.stok,
+        title: 'PO lewat estimasi datang (${poTelat.length})',
+        body: '${poTelat.take(2).map((p) => p.nomorPO).join(', ')} belum diterima. Tanyakan ke supplier.',
+        isUrgent: true,
+        route: 'stock/restock',
+        timestamp: now,
+      ));
+    }
+
     // 3. Pengiriman (deadline pesanan) hari ini
     final todayShipments = _repo.getAllInvoices().where((i) {
       final st = i.statusPesanan.toLowerCase();
