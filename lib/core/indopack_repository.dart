@@ -5021,6 +5021,13 @@ class IndopackRepository {
       );
     }
 
+    tambah(
+      db.store.suratJalans.values.where((s) => (s.ongkir ?? 0) > 0 && s.kasOngkirId == null).length,
+      'Ongkir ekspedisi belum dicatat',
+      'Catat bayar ongkir ke kas (atau tandai ditanggung customer) di surat jalan',
+      'surat_jalan',
+    );
+
     final batasKirim = _addDays(tgl, -7);
     tambah(
       aktif
@@ -5581,21 +5588,23 @@ class IndopackRepository {
   Future<void> catatOngkirPesanan(
     String invoiceId,
     double nominal,
-    String rekening,
-  ) async {
+    String rekening, {
+    String? id,
+    String? keterangan,
+  }) async {
     if (nominal <= 0.0) throw ArgumentError('Ongkir harus lebih dari 0');
     final inv = db.store.invoices[invoiceId];
     if (inv == null) throw ArgumentError('Pesanan tidak ditemukan');
     final tunai = rekening.toLowerCase().contains('tunai');
     await recordManualCashflow(CashflowTransactionEntity(
-      id: 'CSH-ONGKIR-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}',
+      id: id ?? 'CSH-ONGKIR-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}',
       tanggal: Formatters.getCurrentDateStr(),
       nominal: nominal,
       kategori: KATEGORI_ONGKIR_KIRIM,
       tipe: 'KELUAR',
       metodePembayaran: tunai ? 'Kas Tunai' : 'Transfer Bank',
       sumberDana: rekening,
-      keterangan: 'Ongkir kirim ${inv.nomorInvoice}',
+      keterangan: keterangan ?? 'Ongkir kirim ${inv.nomorInvoice}',
       referensiTransaksi: inv.nomorInvoice,
     ));
   }
@@ -6198,6 +6207,28 @@ class IndopackRepository {
       for (final e in perKode.entries)
         if (db.store.products[e.key] case final p?) susunKoli(p, e.value, pembagi),
     ];
+  }
+
+  /// Ekspedisi untuk satu surat jalan (Odoo: carrier & tracking ref di delivery order).
+  Future<void> simpanEkspedisiSj(String sjId, {required String ekspedisi, String layanan = '', double ongkir = 0, String resi = ''}) async {
+    final s = db.store.suratJalans[sjId];
+    if (s == null) return;
+    db.store.suratJalans[sjId] = s.copyWith(ekspedisi: ekspedisi.trim(), layananEkspedisi: layanan.trim(), ongkir: ongkir, noResi: resi.trim());
+  }
+
+  /// Bayar ongkir surat jalan lewat catatOngkirPesanan (biaya pesanan + kas keluar, jurnal 6100); id tetap per SJ supaya tidak dobel.
+  /// rekening null = ongkir ditanggung customer (tidak ada kas keluar).
+  Future<void> bayarOngkirSj(String sjId, String? rekening) async {
+    final s = db.store.suratJalans[sjId];
+    if (s == null || s.kasOngkirId != null || (s.ongkir ?? 0) <= 0) return;
+    if (rekening == null) {
+      db.store.suratJalans[sjId] = s.copyWith(kasOngkirId: 'CUSTOMER');
+      return;
+    }
+    final id = 'ONGKIR-$sjId';
+    await catatOngkirPesanan(s.invoiceId, s.ongkir!, rekening,
+        id: id, keterangan: 'Ongkir ${s.nomorSuratJalan} · ${[s.ekspedisi, s.layananEkspedisi, s.noResi].whereType<String>().where((x) => x.isNotEmpty).join(' ')}');
+    db.store.suratJalans[sjId] = s.copyWith(kasOngkirId: id);
   }
 
   /// Dus penuh dulu; sisa dikirim per pack bila data pack lengkap dan berat tertagihnya lebih ringan dari 1 dus tambahan.

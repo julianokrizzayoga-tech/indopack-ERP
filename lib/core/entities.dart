@@ -1070,6 +1070,11 @@ class SuratJalanEntity {
   final double? nilaiKirim;
   final double? hppKirim;
 
+  /// Ekspedisi pihak ketiga (Odoo: carrier + tracking ref): nama, layanan, ongkir, no. resi.
+  /// kasOngkirId = id transaksi kas bayar ongkir, atau 'CUSTOMER' bila ongkir ditanggung customer.
+  final String? ekspedisi, layananEkspedisi, noResi, kasOngkirId;
+  final double? ongkir;
+
   const SuratJalanEntity({
     required this.id,
     required this.nomorSuratJalan,
@@ -1089,6 +1094,11 @@ class SuratJalanEntity {
     this.rincian,
     this.nilaiKirim,
     this.hppKirim,
+    this.ekspedisi,
+    this.layananEkspedisi,
+    this.noResi,
+    this.kasOngkirId,
+    this.ongkir,
   }) : createdAt = createdAt ?? 0;
 
   SuratJalanEntity copyWith({
@@ -1110,6 +1120,11 @@ class SuratJalanEntity {
     Map<String, int>? rincian,
     double? nilaiKirim,
     double? hppKirim,
+    String? ekspedisi,
+    String? layananEkspedisi,
+    String? noResi,
+    String? kasOngkirId,
+    double? ongkir,
   }) =>
       SuratJalanEntity(
         id: id ?? this.id,
@@ -1130,6 +1145,11 @@ class SuratJalanEntity {
         rincian: rincian ?? this.rincian,
         nilaiKirim: nilaiKirim ?? this.nilaiKirim,
         hppKirim: hppKirim ?? this.hppKirim,
+        ekspedisi: ekspedisi ?? this.ekspedisi,
+        layananEkspedisi: layananEkspedisi ?? this.layananEkspedisi,
+        noResi: noResi ?? this.noResi,
+        kasOngkirId: kasOngkirId ?? this.kasOngkirId,
+        ongkir: ongkir ?? this.ongkir,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1152,6 +1172,11 @@ class SuratJalanEntity {
         'rincian': rincian,
         'nilaiKirim': nilaiKirim,
         'hppKirim': hppKirim,
+        'ekspedisi': ekspedisi,
+        'layananEkspedisi': layananEkspedisi,
+        'noResi': noResi,
+        'kasOngkirId': kasOngkirId,
+        'ongkir': ongkir,
       };
 
   factory SuratJalanEntity.fromFirestore(String id, Map<String, dynamic> data) => SuratJalanEntity(
@@ -1172,6 +1197,11 @@ class SuratJalanEntity {
         rincian: (data['rincian'] as Map?)?.map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
         nilaiKirim: (data['nilaiKirim'] as num?)?.toDouble(),
         hppKirim: (data['hppKirim'] as num?)?.toDouble(),
+        ekspedisi: data['ekspedisi'] as String?,
+        layananEkspedisi: data['layananEkspedisi'] as String?,
+        noResi: data['noResi'] as String?,
+        kasOngkirId: data['kasOngkirId'] as String?,
+        ongkir: (data['ongkir'] as num?)?.toDouble(),
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
       );
 }

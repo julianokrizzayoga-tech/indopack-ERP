@@ -1201,6 +1201,23 @@ void main() {
     expect(kodePosDari('Jl. Raya Pasar Kemis No.5, Tangerang 15560'), '15560');
   });
 
+  test('carrierCostOnDeliveryNoteGoesToCashOnceAndToActionList', () async {
+    await repo.createInvoiceAtomic(invoice('E1'), [item('E1', 1000)]);
+    await kirim('E1');
+    final sj = db.store.suratJalans.values.firstWhere((s) => s.invoiceId == 'E1');
+    await repo.simpanEkspedisiSj(sj.id, ekspedisi: 'J&T Cargo', layanan: 'Standar', ongkir: 85000, resi: 'JTC123');
+    expect((await repo.perluTindakan()).any((t) => t.judul == 'Ongkir ekspedisi belum dicatat'), isTrue);
+    await repo.bayarOngkirSj(sj.id, 'Kas Tunai');
+    await repo.bayarOngkirSj(sj.id, 'Kas Tunai');
+    expect(await repo.totalOngkirPesanan('E1'), 85000, reason: 'ongkir masuk biaya pesanan');
+    final kas = db.store.cashflowTransactions.values.where((t) => t.kategori == kategoriOngkirKirim).toList();
+    expect((kas.length, kas.single.nominal, kas.single.tipe), (1, 85000, 'KELUAR'));
+    expect(jurnalKas(kas.single, null, null)!.baris.any((b) => b.akun == Akun.ONGKIR_KIRIM && b.debit == 85000), isTrue);
+    expect((await repo.perluTindakan()).any((t) => t.judul == 'Ongkir ekspedisi belum dicatat'), isFalse);
+    expect(kodeKurirDari('J&T Cargo'), 'jntcargo');
+    expect(kodeKurirDari('JNE YES'), 'jne');
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');

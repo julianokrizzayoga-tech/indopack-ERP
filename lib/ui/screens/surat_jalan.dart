@@ -12,6 +12,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'ongkir_sheet.dart';
 import 'order_sheets.dart' show suratJalanSheet;
 
 /// Status surat jalan disimpan di `catatan` (sama dengan Kotlin): Kurir Belum Diisi → Siap Muat → DITERIMA.
@@ -67,12 +68,17 @@ class SuratJalanListScreen extends StatelessWidget {
                     title: namaCustomer(gk.db.store.invoices[s.invoiceId]?.customerId ?? ''),
                     subWidget: Row(children: [
                       DocNumber(s.nomorSuratJalan),
-                      Flexible(child: Text(' · ${s.namaKurir}${(s.jamKeluar ?? '').isEmpty ? '' : ' · keluar ${s.jamKeluar}'}', style: tSmall, overflow: TextOverflow.ellipsis)),
+                      Flexible(child: Text(' · ${s.ekspedisi ?? s.namaKurir}${(s.noResi ?? '').isEmpty ? '' : ' · resi ${s.noResi}'}${(s.jamKeluar ?? '').isEmpty ? '' : ' · keluar ${s.jamKeluar}'}', style: tSmall, overflow: TextOverflow.ellipsis)),
                     ]),
                     onTap: () => bukaRute(context, 'order:${s.invoiceId}'),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        IconButton(
+                          icon: Icon(Icons.local_shipping_outlined, size: 20, color: (s.ongkir ?? 0) > 0 && s.kasOngkirId == null ? GK.amberMid : null),
+                          tooltip: 'Ekspedisi, ongkir & resi',
+                          onPressed: () => ekspedisiSheet(context, s.invoiceId, sj: s),
+                        ),
                         IconButton(
                           icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
                           tooltip: 'PDF Surat Jalan',
@@ -116,6 +122,11 @@ class SuratJalanListScreen extends StatelessWidget {
                             tooltip: 'Lihat Foto TTD Surat Jalan',
                             onPressed: () => lihatFotoBukti(context, s.buktiFotoPath!, judul: 'Foto TTD ${s.nomorSuratJalan}'),
                           ),
+                        IconButton(
+                          icon: Icon(Icons.local_shipping_outlined, size: 20, color: (s.ongkir ?? 0) > 0 && s.kasOngkirId == null ? GK.amberMid : null),
+                          tooltip: 'Ekspedisi, ongkir & resi',
+                          onPressed: () => ekspedisiSheet(context, s.invoiceId, sj: s),
+                        ),
                         IconButton(
                           icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
                           tooltip: 'PDF Surat Jalan',

@@ -413,6 +413,11 @@ extension SuratJalanEntityJson on SuratJalanEntity {
         'rincian': rincian,
         'nilaiKirim': nilaiKirim,
         'hppKirim': hppKirim,
+        'ekspedisi': ekspedisi,
+        'layananEkspedisi': layananEkspedisi,
+        'noResi': noResi,
+        'kasOngkirId': kasOngkirId,
+        'ongkir': ongkir,
       };
 }
 
@@ -435,6 +440,11 @@ SuratJalanEntity suratJalanEntityFromJson(Map<String, dynamic> m) => SuratJalanE
       rincian: (m['rincian'] as Map?)?.map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
       nilaiKirim: (m['nilaiKirim'] as num?)?.toDouble(),
       hppKirim: (m['hppKirim'] as num?)?.toDouble(),
+      ekspedisi: m['ekspedisi'] as String?,
+      layananEkspedisi: m['layananEkspedisi'] as String?,
+      noResi: m['noResi'] as String?,
+      kasOngkirId: m['kasOngkirId'] as String?,
+      ongkir: (m['ongkir'] as num?)?.toDouble(),
     );
 
 extension ExpenseEntityJson on ExpenseEntity {

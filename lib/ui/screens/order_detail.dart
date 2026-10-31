@@ -1,5 +1,4 @@
 // Detail order (artboard C-OrderDetail).
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
@@ -7,7 +6,6 @@ import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
 import '../../core/indopack_repository.dart';
 import '../../core/jadwal_produksi.dart';
-import '../../core/ongkir.dart';
 import '../../core/pdf_service.dart';
 import '../app.dart';
 import '../bukti.dart';
@@ -16,6 +14,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'ongkir_sheet.dart';
 import 'order_sheets.dart';
 import 'surat_jalan.dart' show sjDiterima, terimaSheet;
 
@@ -195,7 +194,9 @@ class OrderDetailScreen extends StatelessWidget {
                   GkTile(
                     leading: const IconBox(Icons.local_shipping_outlined, soft: Soft.ok),
                     title: '${sj.nomorSuratJalan} · ${angka(sj.rincian!.values.fold(0, (a, b) => a + b))} pcs',
-                    sub: '${sj.tanggal} · ${sj.namaKurir ?? '-'}${sj.status == 'DITERIMA' ? ' · diterima' : ''}',
+                    sub: '${sj.tanggal} · ${sj.ekspedisi ?? sj.namaKurir ?? '-'}${(sj.noResi ?? '').isEmpty ? '' : ' · resi ${sj.noResi}'}${sj.status == 'DITERIMA' ? ' · diterima' : ''}',
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => ekspedisiSheet(context, x.d.invoice.id, sj: sj),
                   ),
               ]),
               const SizedBox(height: 10),
@@ -813,70 +814,13 @@ class _KardusPesananState extends State<_KardusPesanan> {
               final bytes = await PdfService.labelDusPdf(invoice: widget.d.invoice, customer: widget.d.customer, koli: koli, profile: gk.db.store.companyProfile);
               await Printing.layoutPdf(onLayout: (_) => bytes);
             }),
-            GkButton('Cek ongkir online', icon: Icons.local_shipping_outlined, kind: BtnKind.tonal, small: true, onTap: () => _cekOnline(koli)),
+            GkButton('Cek ongkir online', icon: Icons.local_shipping_outlined, kind: BtnKind.tonal, small: true, onTap: () => ekspedisiSheet(context, widget.d.invoice.id)),
             GkButton('Atur hitungan ongkir', icon: Icons.tune_rounded, kind: BtnKind.text, small: true, onTap: _atur),
           ]),
         ]),
       ),
       const SizedBox(height: 10),
     ]);
-  }
-
-  /// Tarif kurir (J&T Cargo dan lainnya) lewat Biteship; kode pos asal diingat di HP.
-  Future<void> _cekOnline(List<KoliBarang> koli) async {
-    final asal = TextEditingController(text: (gk.local.box.get('kode_pos_asal') as String?) ?? kodePosDari(gk.db.store.companyProfile?.alamat) ?? '');
-    final tujuan = TextEditingController(text: kodePosDari(widget.d.invoice.alamatTujuan(widget.d.customer) ?? widget.d.customer?.alamat) ?? '');
-    List<TarifKurir>? hasil;
-    String? galat;
-    var muat = false;
-    await showGkSheet<void>(
-      context,
-      title: 'Cek ongkir online',
-      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-        void ubah(VoidCallback f) {
-          if (ctx.mounted) set(f);
-        }
-
-        Future<void> cek() async {
-          final a = asal.text.trim(), t = tujuan.text.trim();
-          if (!RegExp(r'^\d{5}$').hasMatch(a) || !RegExp(r'^\d{5}$').hasMatch(t)) {
-            ubah(() => galat = 'Isi kode pos asal dan tujuan (5 angka)');
-            return;
-          }
-          ubah(() {
-            muat = true;
-            galat = null;
-          });
-          try {
-            await gk.local.box.put('kode_pos_asal', a);
-            final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-            final r = await cekTarifOnline(asal: a, tujuan: t, items: itemBiteship(koli), token: token);
-            ubah(() => hasil = r);
-          } catch (e) {
-            ubah(() => galat = '$e'.replaceFirst('Exception: ', ''));
-          } finally {
-            ubah(() => muat = false);
-          }
-        }
-
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: GkField(label: 'Kode pos asal', controller: asal, keyboard: TextInputType.number, white: true)),
-            const SizedBox(width: 8),
-            Expanded(child: GkField(label: 'Kode pos tujuan', controller: tujuan, keyboard: TextInputType.number, white: true)),
-          ]),
-          gap10,
-          GkButton('Cek tarif', wide: true, busy: muat, onTap: muat ? null : cek),
-          if (galat != null) ...[gap10, GkBanner(icon: Icons.error_outline_rounded, soft: Soft.red, text: galat!)],
-          if (hasil != null) ...[
-            gap10,
-            if (hasil!.isEmpty) Text('Tidak ada kurir yang melayani rute ini.', style: tSmall),
-            for (final t in hasil!)
-              KV('${t.kurir} ${t.layanan}${t.estimasi.isEmpty ? '' : ' · ${t.estimasi}'}', rp(t.harga), color: t.kode == 'jntcargo' ? GK.ok : null, strong: t.kode == 'jntcargo'),
-          ],
-        ]);
-      }),
-    );
   }
 
   Future<void> _atur() async {
