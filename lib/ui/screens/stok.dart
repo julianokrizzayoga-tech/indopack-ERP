@@ -534,6 +534,8 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
           KV('Kardus', p.dusLengkap
               ? '${desimal(p.dusPanjang)}×${desimal(p.dusLebar)}×${desimal(p.dusTinggi)} cm · ${desimal(p.dusBerat)} kg'
               : 'belum diisi', color: p.dusLengkap ? GK.ok : GK.muted),
+          if (p.packLengkap)
+            KV('Pack', '${angka(p.packIsi)} pcs · ${desimal(p.packPanjang)}×${desimal(p.packLebar)}×${desimal(p.packTinggi)} cm · ${angka((p.packBerat * 1000).round())} gr'),
         ]),
       ),
       const SectionHeader('Aturan jual'),
@@ -816,6 +818,11 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
   late final _dusL = TextEditingController(text: (p?.dusLebar ?? 0) > 0 ? desimal(p!.dusLebar) : '');
   late final _dusT = TextEditingController(text: (p?.dusTinggi ?? 0) > 0 ? desimal(p!.dusTinggi) : '');
   late final _dusB = TextEditingController(text: (p?.dusBerat ?? 0) > 0 ? desimal(p!.dusBerat) : '');
+  late final _packIsi = TextEditingController(text: (p?.packIsi ?? 0) > 0 ? '${p!.packIsi}' : '');
+  late final _packP = TextEditingController(text: (p?.packPanjang ?? 0) > 0 ? desimal(p!.packPanjang) : '');
+  late final _packL = TextEditingController(text: (p?.packLebar ?? 0) > 0 ? desimal(p!.packLebar) : '');
+  late final _packT = TextEditingController(text: (p?.packTinggi ?? 0) > 0 ? desimal(p!.packTinggi) : '');
+  late final _packGr = TextEditingController(text: (p?.packBerat ?? 0) > 0 ? '${(p!.packBerat * 1000).round()}' : '');
   double _d(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
   bool _busy = false;
 
@@ -947,6 +954,29 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
                   : 'Isi ukuran luar kardus; volume & berat volumetrik dihitung otomatis.',
               style: tSmall,
             ),
+            const Divider(height: 24),
+            Text('Pack di dalam dus (opsional): sisa pesanan dikirim per pack kalau ongkirnya lebih murah', style: tSmall),
+            gap10,
+            Row(children: [
+              Expanded(child: GkField(label: 'Isi per pack (pcs)', controller: _packIsi, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
+              const SizedBox(width: 8),
+              Expanded(child: GkField(label: 'Berat 1 pack (gram)', controller: _packGr, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
+            ]),
+            gap10,
+            Row(children: [
+              Expanded(child: GkField(label: 'P (cm)', controller: _packP, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
+              const SizedBox(width: 8),
+              Expanded(child: GkField(label: 'L (cm)', controller: _packL, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
+              const SizedBox(width: 8),
+              Expanded(child: GkField(label: 'T (cm)', controller: _packT, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
+            ]),
+            if (_d(_packIsi) > 0 && _d(_packP) * _d(_packL) * _d(_packT) > 0) ...[
+              gap10,
+              Text(
+                '1 dus = ${desimal(_isiDus / _d(_packIsi))} pack · berat volumetrik 1 pack ${(_d(_packP) * _d(_packL) * _d(_packT) / 6).round()} gr (÷6000)',
+                style: tSmall,
+              ),
+            ],
           ]),
         ),
         const SectionHeader('Stok & aturan'),
@@ -1011,6 +1041,11 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
       dusLebar: _d(_dusL),
       dusTinggi: _d(_dusT),
       dusBerat: _d(_dusB),
+      packIsi: _d(_packIsi).round(),
+      packPanjang: _d(_packP),
+      packLebar: _d(_packL),
+      packTinggi: _d(_packT),
+      packBerat: _d(_packGr) / 1000,
       updatedAt: DateTime.now().millisecondsSinceEpoch,
     );
     final ok = await gk.act(context, (r) async {

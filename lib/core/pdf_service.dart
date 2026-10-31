@@ -866,18 +866,28 @@ class PdfService {
     CompanyProfileEntity? profile,
   }) async {
     final pdf = pw.Document();
-    final total = koli.fold(0, (a, k) => a + k.koli);
+    final total = koli.fold(0, (a, k) => a + k.koli + (k.pack > 0 ? 1 : 0));
     final alamat = invoice.alamatTujuan(customer) ?? customer?.alamat ?? '-';
     var ke = 0;
     String dim(ProductEntity p) => p.dusLengkap
         ? '${Formatters.formatNumber(p.dusPanjang.round())} x ${Formatters.formatNumber(p.dusLebar.round())} x ${Formatters.formatNumber(p.dusTinggi.round())} cm'
         : 'ukuran belum diisi';
+    String dimPack(ProductEntity p) => '${p.packPanjang.round()} x ${p.packLebar.round()} x ${p.packTinggi.round()} cm';
+    // Satu label per dus, plus satu label untuk paket berisi pack lepas.
+    final halaman = <(ProductEntity, String, String, String, double)>[];
     for (final k in koli) {
-      final isi = k.produk.uomDusToPcs <= 0 ? k.qty : k.produk.uomDusToPcs;
+      final isi = k.produk.uomDusToPcs <= 0 ? k.pcsDus : k.produk.uomDusToPcs;
       for (var i = 0; i < k.koli; i++) {
+        final pcs = i == k.koli - 1 ? k.pcsDus - isi * (k.koli - 1) : isi;
+        halaman.add((k.produk, 'DUS', '${Formatters.formatNumber(pcs)} pcs', dim(k.produk), k.produk.uomDusToPcs <= 0 ? 0.0 : k.produk.dusBerat * pcs / k.produk.uomDusToPcs));
+      }
+      if (k.pack > 0) {
+        halaman.add((k.produk, 'PAKET', '${k.pack} pack · ${Formatters.formatNumber(k.pcsPack)} pcs', 'per pack ${dimPack(k.produk)}', k.produk.packBerat * k.pack));
+      }
+    }
+    {
+      for (final (produk, jenis, isiLabel, ukuran, berat) in halaman) {
         ke++;
-        final pcs = i == k.koli - 1 ? k.qty - isi * (k.koli - 1) : isi;
-        final berat = k.produk.uomDusToPcs <= 0 ? 0.0 : k.produk.dusBerat * pcs / k.produk.uomDusToPcs;
         final nomor = ke;
         pdf.addPage(pw.Page(
           pageFormat: PdfPageFormat.a6,
@@ -885,7 +895,7 @@ class PdfService {
           build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
             pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
               pw.Text(invoice.nomorInvoice, style: const pw.TextStyle(fontSize: 9)),
-              pw.Text('DUS $nomor / $total', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+              pw.Text('$jenis $nomor / $total', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
             ]),
             pw.Divider(),
             pw.Text('KEPADA', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
@@ -897,9 +907,9 @@ class PdfService {
             pw.Text((profile?.namaPerusahaan ?? '').isNotEmpty ? profile!.namaPerusahaan : 'Indopack Lestari', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
             if ((profile?.telepon ?? '').isNotEmpty) pw.Text('Telp ${profile!.telepon}', style: const pw.TextStyle(fontSize: 9)),
             pw.Divider(),
-            pw.Text('${k.produk.namaBarang} · ${Formatters.formatNumber(pcs)} pcs', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+            pw.Text('${produk.namaBarang} · $isiLabel', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 4),
-            pw.Text('Ukuran: ${dim(k.produk)}', style: const pw.TextStyle(fontSize: 10)),
+            pw.Text('Ukuran: $ukuran', style: const pw.TextStyle(fontSize: 10)),
             pw.Text('Berat: ${berat > 0 ? '${berat.toStringAsFixed(1)} kg' : 'belum diisi'}', style: const pw.TextStyle(fontSize: 10)),
             pw.Spacer(),
             pw.Text('Jangan dibanting · jangan ditumpuk terbalik', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),

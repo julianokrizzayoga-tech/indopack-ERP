@@ -28,6 +28,13 @@ class ProductEntity {
 
   double get volumeDusCm3 => dusPanjang * dusLebar * dusTinggi;
   bool get dusLengkap => dusPanjang > 0 && dusLebar > 0 && dusTinggi > 0 && dusBerat > 0;
+
+  /// Pack (kemasan kecil di dalam dus): isi pcs, ukuran luar cm, berat 1 pack kg. Sisa pesanan bisa dikirim per pack.
+  final int packIsi;
+  final double packPanjang, packLebar, packTinggi, packBerat;
+
+  double get volumePackCm3 => packPanjang * packLebar * packTinggi;
+  bool get packLengkap => packIsi > 0 && volumePackCm3 > 0 && packBerat > 0;
   final int? _moq;
   int get moq => _moq ?? (kategori.toUpperCase() == 'TUTUP' ? 0 : 1000);
   /// MOQ diisi sendiri (bukan angka bawaan).
@@ -61,6 +68,11 @@ class ProductEntity {
     this.dusLebar = 0,
     this.dusTinggi = 0,
     this.dusBerat = 0,
+    this.packIsi = 0,
+    this.packPanjang = 0,
+    this.packLebar = 0,
+    this.packTinggi = 0,
+    this.packBerat = 0,
     int? moq,
     this.stokMaks = 0,
     this.areaCetak,
@@ -93,6 +105,11 @@ class ProductEntity {
     double? dusLebar,
     double? dusTinggi,
     double? dusBerat,
+    int? packIsi,
+    double? packPanjang,
+    double? packLebar,
+    double? packTinggi,
+    double? packBerat,
     int? moq,
     int? stokMaks,
     Object? areaCetak = _sentinel,
@@ -123,6 +140,11 @@ class ProductEntity {
       dusLebar: dusLebar ?? this.dusLebar,
       dusTinggi: dusTinggi ?? this.dusTinggi,
       dusBerat: dusBerat ?? this.dusBerat,
+      packIsi: packIsi ?? this.packIsi,
+      packPanjang: packPanjang ?? this.packPanjang,
+      packLebar: packLebar ?? this.packLebar,
+      packTinggi: packTinggi ?? this.packTinggi,
+      packBerat: packBerat ?? this.packBerat,
       moq: moq ?? _moq,
       stokMaks: stokMaks ?? this.stokMaks,
       areaCetak: identical(areaCetak, _sentinel) ? this.areaCetak : areaCetak as String?,
@@ -156,6 +178,11 @@ class ProductEntity {
         'dusLebar': dusLebar,
         'dusTinggi': dusTinggi,
         'dusBerat': dusBerat,
+        'packIsi': packIsi,
+        'packPanjang': packPanjang,
+        'packLebar': packLebar,
+        'packTinggi': packTinggi,
+        'packBerat': packBerat,
         'moq': moq,
         'isArchived': isArchived,
         'updatedAt': updatedAt,
@@ -187,6 +214,11 @@ class ProductEntity {
       dusLebar: (data['dusLebar'] as num?)?.toDouble() ?? 0,
       dusTinggi: (data['dusTinggi'] as num?)?.toDouble() ?? 0,
       dusBerat: (data['dusBerat'] as num?)?.toDouble() ?? 0,
+      packIsi: (data['packIsi'] as num?)?.toInt() ?? 0,
+      packPanjang: (data['packPanjang'] as num?)?.toDouble() ?? 0,
+      packLebar: (data['packLebar'] as num?)?.toDouble() ?? 0,
+      packTinggi: (data['packTinggi'] as num?)?.toDouble() ?? 0,
+      packBerat: (data['packBerat'] as num?)?.toDouble() ?? 0,
       moq: (data['moq'] as num?)?.toInt() ?? (kat.toUpperCase() == 'TUTUP' ? 0 : 1000),
       isArchived: data['isArchived'] as bool? ?? false,
       updatedAt: (data['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,

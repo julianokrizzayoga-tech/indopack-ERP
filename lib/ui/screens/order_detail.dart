@@ -1,4 +1,5 @@
 // Detail order (artboard C-OrderDetail).
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
@@ -6,6 +7,7 @@ import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
 import '../../core/indopack_repository.dart';
 import '../../core/jadwal_produksi.dart';
+import '../../core/ongkir.dart';
 import '../../core/pdf_service.dart';
 import '../app.dart';
 import '../bukti.dart';
@@ -782,25 +784,25 @@ class _KardusPesananState extends State<_KardusPesanan> {
 
   @override
   Widget build(BuildContext context) {
-    final koli = gk.repo.kardusPesanan(widget.d.invoice.id);
+    final koli = gk.repo.kardusPesanan(widget.d.invoice.id, pembagi: _pembagi);
     if (koli.isEmpty) return const SizedBox.shrink();
-    final dus = koli.fold(0, (a, k) => a + k.koli);
+    String susunan(int dus, int pack) => [if (dus > 0) '$dus dus', if (pack > 0) '$pack pack'].join(' + ');
+    final dus = koli.fold(0, (a, k) => a + k.koli), pack = koli.fold(0, (a, k) => a + k.pack);
     final berat = koli.fold(0.0, (a, k) => a + k.beratKg);
     final vol = koli.fold(0.0, (a, k) => a + k.volumeCm3);
-    final volumetrik = vol / _pembagi;
-    final tertagih = berat > volumetrik ? berat : volumetrik;
+    final tertagih = koli.fold(0, (a, k) => a + k.beratTertagih);
     final kurang = koli.where((k) => !k.produk.dusLengkap).map((k) => k.produk.namaBarang).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SectionHeader('Kardus & ongkir', trailing: Text('$dus dus', style: tSmall)),
+      SectionHeader('Kardus & ongkir', trailing: Text(susunan(dus, pack), style: tSmall)),
       GkCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final k in koli) KV(k.produk.namaBarang, '${angka(k.qty)} pcs · ${k.koli} dus'),
+          for (final k in koli) KV(k.produk.namaBarang, '${angka(k.qty)} pcs · ${susunan(k.koli, k.pack)}'),
           const Divider(),
           KV('Berat asli', '${desimal(berat)} kg'),
           KV('Volume', '${(vol / 1e6).toStringAsFixed(3)} m³'),
-          KV('Berat volumetrik (÷$_pembagi)', '${desimal(volumetrik)} kg'),
-          KV('Berat tertagih', '${desimal(tertagih)} kg'),
-          if (_tarif > 0) KV('Estimasi ongkir', rp((tertagih.ceil() * _tarif).toDouble())),
+          KV('Berat volumetrik (÷$_pembagi)', '${desimal(vol / _pembagi)} kg'),
+          KV('Berat ditagih (per dus, dibulatkan)', '$tertagih kg', strong: true),
+          if (_tarif > 0) KV('Estimasi ongkir', rp(tertagih * _tarif)),
           if (kurang.isNotEmpty) ...[
             gap10,
             GkBanner(icon: Icons.straighten_rounded, soft: Soft.amber, text: 'Ukuran/berat kardus belum diisi: ${kurang.join(', ')}. Isi di data barang supaya berat & volume akurat.'),
@@ -811,12 +813,70 @@ class _KardusPesananState extends State<_KardusPesanan> {
               final bytes = await PdfService.labelDusPdf(invoice: widget.d.invoice, customer: widget.d.customer, koli: koli, profile: gk.db.store.companyProfile);
               await Printing.layoutPdf(onLayout: (_) => bytes);
             }),
+            GkButton('Cek ongkir online', icon: Icons.local_shipping_outlined, kind: BtnKind.tonal, small: true, onTap: () => _cekOnline(koli)),
             GkButton('Atur hitungan ongkir', icon: Icons.tune_rounded, kind: BtnKind.text, small: true, onTap: _atur),
           ]),
         ]),
       ),
       const SizedBox(height: 10),
     ]);
+  }
+
+  /// Tarif kurir (J&T Cargo dan lainnya) lewat Biteship; kode pos asal diingat di HP.
+  Future<void> _cekOnline(List<KoliBarang> koli) async {
+    final asal = TextEditingController(text: (gk.local.box.get('kode_pos_asal') as String?) ?? kodePosDari(gk.db.store.companyProfile?.alamat) ?? '');
+    final tujuan = TextEditingController(text: kodePosDari(widget.d.invoice.alamatTujuan(widget.d.customer) ?? widget.d.customer?.alamat) ?? '');
+    List<TarifKurir>? hasil;
+    String? galat;
+    var muat = false;
+    await showGkSheet<void>(
+      context,
+      title: 'Cek ongkir online',
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        void ubah(VoidCallback f) {
+          if (ctx.mounted) set(f);
+        }
+
+        Future<void> cek() async {
+          final a = asal.text.trim(), t = tujuan.text.trim();
+          if (!RegExp(r'^\d{5}$').hasMatch(a) || !RegExp(r'^\d{5}$').hasMatch(t)) {
+            ubah(() => galat = 'Isi kode pos asal dan tujuan (5 angka)');
+            return;
+          }
+          ubah(() {
+            muat = true;
+            galat = null;
+          });
+          try {
+            await gk.local.box.put('kode_pos_asal', a);
+            final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+            final r = await cekTarifOnline(asal: a, tujuan: t, items: itemBiteship(koli), token: token);
+            ubah(() => hasil = r);
+          } catch (e) {
+            ubah(() => galat = '$e'.replaceFirst('Exception: ', ''));
+          } finally {
+            ubah(() => muat = false);
+          }
+        }
+
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: GkField(label: 'Kode pos asal', controller: asal, keyboard: TextInputType.number, white: true)),
+            const SizedBox(width: 8),
+            Expanded(child: GkField(label: 'Kode pos tujuan', controller: tujuan, keyboard: TextInputType.number, white: true)),
+          ]),
+          gap10,
+          GkButton('Cek tarif', wide: true, busy: muat, onTap: muat ? null : cek),
+          if (galat != null) ...[gap10, GkBanner(icon: Icons.error_outline_rounded, soft: Soft.red, text: galat!)],
+          if (hasil != null) ...[
+            gap10,
+            if (hasil!.isEmpty) Text('Tidak ada kurir yang melayani rute ini.', style: tSmall),
+            for (final t in hasil!)
+              KV('${t.kurir} ${t.layanan}${t.estimasi.isEmpty ? '' : ' · ${t.estimasi}'}', rp(t.harga), color: t.kode == 'jntcargo' ? GK.ok : null, strong: t.kode == 'jntcargo'),
+          ],
+        ]);
+      }),
+    );
   }
 
   Future<void> _atur() async {

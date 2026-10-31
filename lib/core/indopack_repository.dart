@@ -456,11 +456,29 @@ class OeeMesin {
 
 /// Kardus satu barang dalam pengiriman: berapa dus, berat, volume (dari data kardus barang).
 class KoliBarang {
-  const KoliBarang(this.produk, this.qty, this.koli);
+  const KoliBarang(this.produk, this.qty, this.koli, {this.pack = 0, this.pembagi = 6000});
   final ProductEntity produk;
-  final int qty, koli;
-  double get beratKg => produk.uomDusToPcs <= 0 ? 0 : produk.dusBerat * qty / produk.uomDusToPcs;
-  double get volumeCm3 => produk.volumeDusCm3 * koli;
+
+  /// koli = jumlah dus; pack = pack lepas di luar dus; pembagi = pembagi volumetrik ekspedisi.
+  final int qty, koli, pack, pembagi;
+  int get pcsPack => math.min(qty, pack * produk.packIsi);
+  int get pcsDus => qty - pcsPack;
+  double get beratDusKg => produk.uomDusToPcs <= 0 ? 0 : produk.dusBerat * pcsDus / produk.uomDusToPcs;
+  double get beratKg => beratDusKg + produk.packBerat * pack;
+  double get volumeCm3 => produk.volumeDusCm3 * koli + produk.volumePackCm3 * pack;
+
+  /// Berat ditagih ekspedisi: tiap dus max(berat, volumetrik) dibulatkan; pack lepas digabung satu paket.
+  int get beratTertagih =>
+      (koli == 0 ? 0 : beratTagih(math.max(beratDusKg / koli, produk.volumeDusCm3 / pembagi)) * koli) +
+      (pack == 0 ? 0 : beratTagih(math.max(produk.packBerat * pack, produk.volumePackCm3 * pack / pembagi)));
+}
+
+/// Pembulatan berat ekspedisi: desimal di atas 0,3 kg naik, minimal 1 kg (4,9 -> 5; 13,69 -> 14; 1,08 -> 1).
+/// shortcut: toleransi 0,3 kg sama untuk semua kurir; jadikan pengaturan bila ada kurir dengan aturan lain.
+int beratTagih(double kg) {
+  if (kg <= 0) return 0;
+  final f = kg.floor();
+  return math.max(1, kg - f > 0.3 ? f + 1 : f);
 }
 
 class JadwalTask {
@@ -6165,7 +6183,7 @@ class IndopackRepository {
 
   /// Kardus untuk pesanan (atau qty kiriman sebagian [qtyPerBaris]): koli per barang, termasuk tutup yang dibundel.
   /// Barang yang ukuran kardusnya belum diisi tetap dihitung kolinya, berat/volumenya 0 (ditandai di layar).
-  List<KoliBarang> kardusPesanan(String invoiceId, {Map<String, int>? qtyPerBaris}) {
+  List<KoliBarang> kardusPesanan(String invoiceId, {Map<String, int>? qtyPerBaris, int pembagi = 6000}) {
     final perKode = <String, int>{};
     for (final it in db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId)) {
       final q = qtyPerBaris == null ? it.qty : (qtyPerBaris[it.id] ?? 0);
@@ -6178,8 +6196,19 @@ class IndopackRepository {
     }
     return [
       for (final e in perKode.entries)
-        if (db.store.products[e.key] case final p?) KoliBarang(p, e.value, (e.value / math.max(1, p.uomDusToPcs)).ceil()),
+        if (db.store.products[e.key] case final p?) susunKoli(p, e.value, pembagi),
     ];
+  }
+
+  /// Dus penuh dulu; sisa dikirim per pack bila data pack lengkap dan berat tertagihnya lebih ringan dari 1 dus tambahan.
+  KoliBarang susunKoli(ProductEntity p, int qty, [int pembagi = 6000]) {
+    final isi = math.max(1, p.uomDusToPcs);
+    final penuh = qty ~/ isi, sisa = qty - penuh * isi;
+    if (sisa == 0) return KoliBarang(p, qty, penuh, pembagi: pembagi);
+    final satuDus = KoliBarang(p, qty, penuh + 1, pembagi: pembagi);
+    if (!p.packLengkap) return satuDus;
+    final perPack = KoliBarang(p, qty, penuh, pack: (sisa / p.packIsi).ceil(), pembagi: pembagi);
+    return perPack.beratTertagih < satuDus.beratTertagih ? perPack : satuDus;
   }
 
   List<ProductionTaskEntity> _jadiTelat(

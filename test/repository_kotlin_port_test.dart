@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/core/analitik.dart';
 import 'package:gudangku/core/excel_service.dart';
 import 'package:gudangku/core/laporan_excel.dart';
+import 'package:gudangku/core/ongkir.dart';
 import 'package:gudangku/main.dart';
 
 late AppDatabase db;
@@ -1179,6 +1180,25 @@ void main() {
     expect(k.beratKg, closeTo(20, 1e-9));
     expect(k.volumeCm3, 60 * 40 * 45 * 3);
     expect(repo.kardusPesanan('K1', qtyPerBaris: {itemsOf('K1').single.id: 1000}).single.koli, 1, reason: 'kirim sebagian');
+  });
+
+  test('packsShipLooseWhenCheaperThanAnotherCarton', () async {
+    // Data owner: 1 dus = 40 pack x 50 pcs, dus 60x37x37 cm 4,9 kg, pack 33x7x7 cm 100 gr, pembagi 6000.
+    final p = db.store.products['CUP']!.copyWith(uomDusToPcs: 2000, dusPanjang: 60, dusLebar: 37, dusTinggi: 37, dusBerat: 4.9,
+        packIsi: 50, packPanjang: 33, packLebar: 7, packTinggi: 7, packBerat: 0.1);
+    expect(beratTagih(4.9), 5);
+    expect(beratTagih(13.69), 14);
+    final satuDus = repo.susunKoli(p, 2000);
+    expect((satuDus.koli, satuDus.pack, satuDus.beratTertagih), (1, 0, 14));
+    final dusPlusPack = repo.susunKoli(p, 2200); // 1 dus + 4 pack (4 x 269 gr volume = 1,08 -> 1 kg)
+    expect((dusPlusPack.koli, dusPlusPack.pack, dusPlusPack.beratTertagih), (1, 4, 15));
+    final sedikit = repo.susunKoli(p, 200);
+    expect((sedikit.koli, sedikit.pack, sedikit.beratTertagih), (0, 4, 1));
+    final hampirPenuh = repo.susunKoli(p, 3900); // sisa 1.900 = 38 pack ~10 kg < 14 kg 1 dus
+    expect((hampirPenuh.koli, hampirPenuh.pack), (1, 38));
+    final items = itemBiteship([dusPlusPack]);
+    expect(items.map((i) => (i['quantity'], i['weight'], i['length'])), [(1, 4900, 60), (4, 100, 33)]);
+    expect(kodePosDari('Jl. Raya Pasar Kemis No.5, Tangerang 15560'), '15560');
   });
 
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
