@@ -208,6 +208,9 @@ extension CustomerEntityJson on CustomerEntity {
         'jenisUsaha': jenisUsaha,
         'terminDefault': terminDefault,
         'marketing': marketing,
+        'email': email,
+        'npwp': npwp,
+        'kontakLain': kontakLain,
       };
 }
 
@@ -225,6 +228,9 @@ CustomerEntity customerEntityFromJson(Map<String, dynamic> m) => CustomerEntity(
       jenisUsaha: m['jenisUsaha'] as String?,
       terminDefault: m['terminDefault'] as String?,
       marketing: m['marketing'] as String?,
+      email: m['email'] as String?,
+      npwp: m['npwp'] as String?,
+      kontakLain: m['kontakLain'] as String?,
     );
 
 extension CustomerSpecialPriceEntityJson on CustomerSpecialPriceEntity {
@@ -679,6 +685,8 @@ extension SupplierEntityJson on SupplierEntity {
         'tarifSablonPerPcs': tarifSablonPerPcs,
         'isMarketing': isMarketing,
         'createdAt': createdAt,
+        'email': email,
+        'kontakLain': kontakLain,
       };
 }
 
@@ -695,6 +703,8 @@ SupplierEntity supplierEntityFromJson(Map<String, dynamic> m) => SupplierEntity(
       tarifSablonPerPcs: (m['tarifSablonPerPcs'] as num).toDouble(),
       isMarketing: m['isMarketing'] as bool,
       createdAt: (m['createdAt'] as num).toInt(),
+      email: m['email'] as String?,
+      kontakLain: m['kontakLain'] as String?,
     );
 
 extension PurchaseOrderEntityJson on PurchaseOrderEntity {

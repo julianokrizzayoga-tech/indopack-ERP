@@ -256,8 +256,11 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                     if ((c.jenisUsaha ?? '').isNotEmpty) KV('Jenis usaha', c.jenisUsaha!),
                     if (Termin.values.any((t) => t.name == c.terminDefault)) KV('Default pembayaran', Termin.values.firstWhere((t) => t.name == c.terminDefault).label),
                     if ((c.marketing ?? '').isNotEmpty) KV('Marketing', c.marketing!),
+                    if ((c.email ?? '').isNotEmpty) KV('Email', c.email!),
+                    if ((c.npwp ?? '').isNotEmpty) KV('NPWP', c.npwp!),
                   ])),
                 ],
+                OrangKontakSection(bacaOrangKontak(c.kontakLain), (l) => gk.repo.saveCustomer(c.copyWith(kontakLain: tulisOrangKontak(l)))),
                 const SectionHeader('Riwayat perubahan'),
                 RiwayatDokumen([c.id]),
               ],
@@ -333,6 +336,8 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
   late final _wa = TextEditingController(text: _lama?.phone ?? widget.dariProspek?.wa);
   late final _kota = TextEditingController(text: _lama?.lokasi ?? widget.dariProspek?.lokasi);
   late final _alamat = TextEditingController(text: _lama?.alamat);
+  late final _email = TextEditingController(text: _lama?.email);
+  late final _npwp = TextEditingController(text: _lama?.npwp);
   final _cabang = TextEditingController();
   late bool _tanpaDp = _lama?.bolehTanpaDp ?? false;
   late String? _jenis = _lama?.jenisUsaha;
@@ -373,6 +378,8 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
               Two(GkField(label: 'PIC', controller: _pic), GkField(label: 'WhatsApp *', controller: _wa, keyboard: TextInputType.phone)),
               gap10,
               GkField(label: 'Kota / area', controller: _kota),
+              gap10,
+              Two(GkField(label: 'Email', controller: _email, keyboard: TextInputType.emailAddress), GkField(label: 'NPWP (faktur pajak)', controller: _npwp)),
               const Note('Nomor WA wajib untuk kirim invoice & pengingat.'),
               gap10,
               const _Label('Jenis usaha'),
@@ -456,6 +463,9 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
       jenisUsaha: _jenis == null ? null : (jenisUsahaPilihan.contains(_jenis) ? _jenis : (_jenisLain.text.trim().isEmpty ? null : _jenisLain.text.trim())),
       terminDefault: _termin?.name,
       marketing: _marketing,
+      email: _email.text.trim().isEmpty ? null : _email.text.trim(),
+      npwp: _npwp.text.trim().isEmpty ? null : _npwp.text.trim(),
+      kontakLain: _lama?.kontakLain,
     );
     final ok = await gk.act(context, (r) async {
       await r.saveCustomer(c);
@@ -769,7 +779,9 @@ class SupplierDetailScreen extends StatelessWidget {
               GkTile(leading: const IconBox(Icons.location_on_outlined, soft: Soft.gray), title: s.alamat.isEmpty ? '—' : s.alamat),
               if ((s.npwp ?? '').isNotEmpty) GkTile(leading: const IconBox(Icons.badge_outlined, soft: Soft.gray), title: 'NPWP', sub: s.npwp),
               if ((s.rekening ?? '').isNotEmpty) GkTile(leading: const IconBox(Icons.account_balance_outlined, soft: Soft.gray), title: s.rekening!),
+              if ((s.email ?? '').isNotEmpty) GkTile(leading: const IconBox(Icons.mail_outline_rounded, soft: Soft.gray), title: s.email!),
             ]),
+            OrangKontakSection(bacaOrangKontak(s.kontakLain), (l) => gk.repo.saveSupplier(s.copyWith(kontakLain: tulisOrangKontak(l)))),
             const SectionHeader('Aturan beli'),
             GkCard(
               child: Column(children: [
@@ -858,6 +870,7 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
   late final _pic = TextEditingController(text: _lama?.pic);
   late final _wa = TextEditingController(text: _lama?.kontak);
   late final _alamat = TextEditingController(text: _lama?.alamat);
+  late final _email = TextEditingController(text: _lama?.email);
   late final _npwp = TextEditingController(text: _lama?.npwp);
   late final _rek = TextEditingController(text: _lama?.rekening);
   late final _catatan = TextEditingController(text: _lama?.catatan);
@@ -883,6 +896,9 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
               Two(GkField(label: 'PIC', controller: _pic), GkField(label: 'WhatsApp', controller: _wa, keyboard: TextInputType.phone)),
               gap10,
               GkField(label: 'Alamat', controller: _alamat, lines: 2),
+              TombolWilayah(alamat: _alamat),
+              gap10,
+              GkField(label: 'Email', controller: _email, keyboard: TextInputType.emailAddress),
               gap10,
               GkField(label: 'NPWP', controller: _npwp),
               gap10,
@@ -924,6 +940,8 @@ class _SupplierFormScreenState extends State<SupplierFormScreen> {
       tarifSablonPerPcs: _jenis == 'Jasa sablon' ? parseAngka(_tarif.text).toDouble() : 0,
       isMarketing: _jenis == 'Marketing',
       createdAt: _lama?.createdAt ?? DateTime.now().millisecondsSinceEpoch,
+      email: isi(_email),
+      kontakLain: _lama?.kontakLain,
     );
     final ok = await gk.act(context, (r) async {
       await r.saveSupplier(s);
@@ -1027,4 +1045,74 @@ Future<void> penawaranSheet(BuildContext context, String supplier, {PenawaranSup
       ]);
     }),
   );
+}
+
+
+/// Orang kontak tambahan (Odoo: Contacts & Addresses): owner, purchasing, keuangan, gudang; tiap orang bisa di-WA.
+class OrangKontakSection extends StatelessWidget {
+  const OrangKontakSection(this.daftar, this.simpan, {super.key});
+  final List<OrangKontak> daftar;
+  final Future<void> Function(List<OrangKontak>) simpan;
+
+  static const _jabatan = ['Owner', 'Purchasing', 'Keuangan', 'Gudang', 'Barista / outlet'];
+
+  Future<void> _ubah(BuildContext context, int? i) async {
+    final lama = i == null ? null : daftar[i];
+    final nama = TextEditingController(text: lama?.nama), wa = TextEditingController(text: lama?.wa), email = TextEditingController(text: lama?.email);
+    final jabatan = TextEditingController(text: lama?.jabatan);
+    await showGkSheet<void>(
+      context,
+      title: i == null ? 'Tambah orang kontak' : 'Ubah orang kontak',
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkField(label: 'Nama', controller: nama, white: true, autofocus: i == null),
+            gap10,
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final j in _jabatan) ChoiceTag(j, selected: jabatan.text == j, onTap: () => set(() => jabatan.text = j)),
+            ]),
+            gap10,
+            GkField(label: 'Jabatan', controller: jabatan, white: true, onChanged: (_) => set(() {})),
+            gap10,
+            Two(GkField(label: 'WhatsApp', controller: wa, keyboard: TextInputType.phone, white: true),
+                GkField(label: 'Email', controller: email, keyboard: TextInputType.emailAddress, white: true)),
+            const SizedBox(height: 16),
+            GkButton('Simpan', wide: true, onTap: () async {
+              if (nama.text.trim().isEmpty) return;
+              final baru = (nama: nama.text.trim(), jabatan: jabatan.text.trim(), wa: wa.text.trim(), email: email.text.trim());
+              final l = [...daftar];
+              i == null ? l.add(baru) : l[i] = baru;
+              final ok = await gk.act(ctx, (_) async {
+                await simpan(l);
+                return true;
+              }, done: 'Orang kontak disimpan');
+              if (ok == true && ctx.mounted) Navigator.pop(ctx);
+            }),
+            if (i != null)
+              GkButton('Hapus', kind: BtnKind.text, wide: true, onTap: () async {
+                final ok = await gk.act(ctx, (_) async {
+                  await simpan([...daftar]..removeAt(i));
+                  return true;
+                }, done: 'Orang kontak dihapus');
+                if (ok == true && ctx.mounted) Navigator.pop(ctx);
+              }),
+          ])),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SectionHeader('Orang kontak', action: 'Tambah', onAction: () => _ubah(context, null)),
+        if (daftar.isEmpty)
+          GkCard(child: Text('Simpan owner, purchasing, keuangan, dll. supaya jelas harus menghubungi siapa.', style: tMuted))
+        else
+          GkList(children: [
+            for (var i = 0; i < daftar.length; i++)
+              GkTile(
+                leading: const IconBox(Icons.person_outline_rounded, soft: Soft.gray),
+                title: daftar[i].nama,
+                sub: [daftar[i].jabatan, daftar[i].wa, daftar[i].email].where((x) => x.isNotEmpty).join(' · '),
+                trailing: daftar[i].wa.isEmpty ? null : IconButton(icon: const Icon(Icons.chat_outlined), tooltip: 'WhatsApp', onPressed: () => bukaWa(context, daftar[i].wa)),
+                onTap: () => _ubah(context, i),
+              ),
+          ]),
+      ]);
 }

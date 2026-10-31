@@ -1220,6 +1220,12 @@ void main() {
     expect(alamat, 'Jl. Raya No. 5\nPasar Kemis, Tangerang, Banten 15560', reason: 'baris wilayah lama diganti');
     expect(kodePosDari(alamat), '15560');
     expect(kodeKurirDari('JNE YES'), 'jne');
+    final orang = [(nama: 'Bu Rina', jabatan: 'Keuangan', wa: '0812', email: 'rina@x.id'), (nama: 'Pak A|B', jabatan: 'Owner', wa: '', email: '')];
+    final teks = tulisOrangKontak(orang);
+    expect(bacaOrangKontak(teks), [orang.first, (nama: 'Pak A/B', jabatan: 'Owner', wa: '', email: '')]);
+    final cust = db.store.customers.values.first;
+    await repo.saveCustomer(cust.copyWith(kontakLain: teks, npwp: '01.234'));
+    expect((db.store.customers[cust.id]!.kontakLain, db.store.customers[cust.id]!.npwp), (teks, '01.234'));
   });
 
   test('carrierRankingUsesPriceSpeedAndOwnOnTimeHistory', () async {

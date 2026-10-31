@@ -459,6 +459,21 @@ class StockBatchEntity {
       );
 }
 
+/// Orang kontak tambahan, satu baris per orang: "nama|jabatan|wa|email".
+typedef OrangKontak = ({String nama, String jabatan, String wa, String email});
+
+List<OrangKontak> bacaOrangKontak(String? teks) => [
+      for (final b in (teks ?? '').split('\n'))
+        if (b.trim().isNotEmpty)
+          (() {
+            final p = [...b.split('|'), '', '', ''];
+            return (nama: p[0].trim(), jabatan: p[1].trim(), wa: p[2].trim(), email: p[3].trim());
+          })(),
+    ];
+
+String tulisOrangKontak(List<OrangKontak> l) =>
+    l.map((o) => [o.nama, o.jabatan, o.wa, o.email].map((x) => x.replaceAll('|', '/').replaceAll('\n', ' ').trim()).join('|')).join('\n');
+
 class CustomerEntity {
   final String id;
   final String namaCustomer;
@@ -481,6 +496,9 @@ class CustomerEntity {
   /// Marketing yang membawa customer (kontak bertanda Marketing); otomatis terisi di invoice → fee marketing.
   final String? marketing;
 
+  /// Seperti Odoo res.partner: email & NPWP (faktur pajak), orang kontak tambahan (lihat bacaOrangKontak).
+  final String? email, npwp, kontakLain;
+
   const CustomerEntity({
     required this.id,
     required this.namaCustomer,
@@ -495,6 +513,9 @@ class CustomerEntity {
     this.jenisUsaha,
     this.terminDefault,
     this.marketing,
+    this.email,
+    this.npwp,
+    this.kontakLain,
   }) : createdAt = createdAt ?? 0;
 
   List<String> semuaAlamat() {
@@ -520,11 +541,17 @@ class CustomerEntity {
     Object? jenisUsaha = _sentinel,
     Object? terminDefault = _sentinel,
     Object? marketing = _sentinel,
+    String? email,
+    String? npwp,
+    String? kontakLain,
   }) =>
       CustomerEntity(
         jenisUsaha: identical(jenisUsaha, _sentinel) ? this.jenisUsaha : jenisUsaha as String?,
         terminDefault: identical(terminDefault, _sentinel) ? this.terminDefault : terminDefault as String?,
         marketing: identical(marketing, _sentinel) ? this.marketing : marketing as String?,
+        email: email ?? this.email,
+        npwp: npwp ?? this.npwp,
+        kontakLain: kontakLain ?? this.kontakLain,
         id: id ?? this.id,
         namaCustomer: namaCustomer ?? this.namaCustomer,
         namaBisnis: identical(namaBisnis, _sentinel) ? this.namaBisnis : namaBisnis as String?,
@@ -550,6 +577,9 @@ class CustomerEntity {
         'jenisUsaha': jenisUsaha,
         'terminDefault': terminDefault,
         'marketing': marketing,
+        'email': email,
+        'npwp': npwp,
+        'kontakLain': kontakLain,
       };
 
   factory CustomerEntity.fromFirestore(String id, Map<String, dynamic> data) => CustomerEntity(
@@ -565,6 +595,9 @@ class CustomerEntity {
         jenisUsaha: data['jenisUsaha'] as String?,
         terminDefault: data['terminDefault'] as String?,
         marketing: data['marketing'] as String?,
+        email: data['email'] as String?,
+        npwp: data['npwp'] as String?,
+        kontakLain: data['kontakLain'] as String?,
       );
 }
 
@@ -1728,6 +1761,9 @@ class SupplierEntity {
   final String? catatan;
   final double tarifSablonPerPcs;
   final bool isMarketing;
+
+  /// Email & orang kontak tambahan (Odoo: Contacts & Addresses), lihat bacaOrangKontak.
+  final String? email, kontakLain;
   final int createdAt;
 
   const SupplierEntity({
@@ -1742,6 +1778,8 @@ class SupplierEntity {
     this.catatan,
     this.tarifSablonPerPcs = 0.0,
     this.isMarketing = false,
+    this.email,
+    this.kontakLain,
     int? createdAt,
   }) : createdAt = createdAt ?? 0;
 
@@ -1757,6 +1795,8 @@ class SupplierEntity {
     Object? catatan = _sentinel,
     double? tarifSablonPerPcs,
     bool? isMarketing,
+    String? email,
+    String? kontakLain,
     int? createdAt,
   }) =>
       SupplierEntity(
@@ -1771,6 +1811,8 @@ class SupplierEntity {
         catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
         tarifSablonPerPcs: tarifSablonPerPcs ?? this.tarifSablonPerPcs,
         isMarketing: isMarketing ?? this.isMarketing,
+        email: email ?? this.email,
+        kontakLain: kontakLain ?? this.kontakLain,
         createdAt: createdAt ?? this.createdAt,
       );
 
@@ -1785,6 +1827,8 @@ class SupplierEntity {
         'terminHari': terminHari,
         'tarifSablonPerPcs': tarifSablonPerPcs,
         'isMarketing': isMarketing,
+        'email': email,
+        'kontakLain': kontakLain,
         'catatan': catatan,
         'createdAt': createdAt,
       };
@@ -1800,6 +1844,8 @@ class SupplierEntity {
         terminHari: (data['terminHari'] as num?)?.toInt() ?? 30,
         tarifSablonPerPcs: (data['tarifSablonPerPcs'] as num?)?.toDouble() ?? 0.0,
         isMarketing: data['isMarketing'] as bool? ?? false,
+        email: data['email'] as String?,
+        kontakLain: data['kontakLain'] as String?,
         catatan: data['catatan'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
       );
