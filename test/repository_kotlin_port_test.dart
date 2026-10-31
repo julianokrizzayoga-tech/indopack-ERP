@@ -1152,6 +1152,25 @@ void main() {
     expect(o.alasan.keys, ['Tinta habis']);
   });
 
+  test('sameDesignTasksSuggestedToMergeAndSkipScreen', () async {
+    final c = db.store.customers.values.first;
+    ProductionTaskEntity t(String id, String deadline) => ProductionTaskEntity(id: id, nomorTask: id, kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: 1000,
+        deadlineTanggal: deadline, logoBaru: true, sumber: 'STOK_CUSTOMER', customerId: c.id, desainPath: 'logo-a.png');
+    db.store.productionTasks['G1'] = t('G1', '2026-10-21');
+    db.store.productionTasks['G2'] = t('G2', '2026-10-29');
+    final a = repo.aturanJadwal(db.store.companyProfile);
+    final saran = repo.saranGabung(LocalDate.parse('2026-10-21'));
+    expect(saran.single.ikut.id, 'G2');
+    expect(saran.single.hematJam, a.jamScreenBaru);
+    final sebelum = repo.jamTask(db.store.productionTasks['G2']!, a);
+    await repo.gabungTugas('G2', 'G1');
+    expect(repo.jamTask(db.store.productionTasks['G2']!, a), closeTo(sebelum - a.jamScreenBaru, 1e-9));
+    final urut = repo.urutkanAntrean(db.store.productionTasks.values.toList()).map((x) => x.id).toList();
+    expect(urut.indexOf('G2'), urut.indexOf('G1') + 1);
+    await repo.gabungTugas('G2', null);
+    expect(db.store.productionTasks['G2']!.ikutTugas, isNull);
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');

@@ -5744,8 +5744,10 @@ class IndopackRepository {
         ? JadwalProduksi.kecepatan(task.namaBarang, a)
         : (bowl ? math.max(1, (a.pcsPerJamBowl * m.pcsPerJam / math.max(1, a.pcsPerJamCup)).round()) : m.pcsPerJam);
     final jam = JadwalProduksi.jamTask(sisa * jalan, task.logoBaru, kecepatan, a);
-    // Sebagian sudah dicetak: screen sudah jadi, tinggal sisa cetak.
-    return task.qtyJadi > 0 ? jam - (task.logoBaru ? a.jamScreenBaru : a.jamScreenAda) : jam;
+    // Sebagian sudah dicetak, atau digabung setelah tugas berdesain sama yang belum selesai: screen sudah terpasang.
+    final pemimpin = task.ikutTugas == null ? null : db.store.productionTasks[task.ikutTugas!];
+    final tanpaScreen = task.qtyJadi > 0 || (pemimpin != null && pemimpin.status.toLowerCase() != 'selesai');
+    return tanpaScreen ? jam - (task.logoBaru ? a.jamScreenBaru : a.jamScreenAda) : jam;
   }
 
   /// Kecepatan cetak nyata dari tugas selesai yang tercatat jam Mulai & Selesai (10 terakhir per jenis):
@@ -5819,7 +5821,23 @@ class IndopackRepository {
       if (cmpIdx != 0) return cmpIdx;
       return a.createdAt.compareTo(b.createdAt);
     });
-    return list;
+    // Tugas yang digabung ditaruh tepat setelah pemimpinnya (desain sama, satu kali pasang screen).
+    final ikut = list.where((t) => t.ikutTugas != null && list.any((x) => x.id == t.ikutTugas)).toList();
+    if (ikut.isEmpty) return list;
+    final urut = list.where((t) => !ikut.contains(t)).toList();
+    for (final t in ikut) {
+      final i = urut.indexWhere((x) => x.id == t.ikutTugas);
+      if (i < 0) {
+        urut.add(t);
+        continue;
+      }
+      var j = i + 1;
+      while (j < urut.length && urut[j].ikutTugas == t.ikutTugas) {
+        j++;
+      }
+      urut.insert(j, t);
+    }
+    return urut;
   }
 
   HasilJadwal susunJadwal(
@@ -5865,12 +5883,15 @@ class IndopackRepository {
   HasilJadwal _susunMultiMesin(List<ProductionTaskEntity> antrean, List<Mesin> mesin, JadwalAturan a, LocalDate start, LocalDate? dari) {
     final beban = {for (final m in mesin) m.id: 0.0};
     final perMesin = {for (final m in mesin) m.id: <ProductionTaskEntity>[]};
+    final pakai = <String, Mesin>{};
     for (final t in antrean) {
-      final kunci = mesin.where((m) => m.id == t.mesin).toList();
+      final ikutMesin = t.ikutTugas == null ? null : pakai[t.ikutTugas];
+      final kunci = ikutMesin != null ? [ikutMesin] : mesin.where((m) => m.id == t.mesin).toList();
       final pilihan = kunci.isNotEmpty ? kunci : mesin;
       final m = pilihan.reduce((x, y) => beban[x.id]! + jamTask(t, a, x) <= beban[y.id]! + jamTask(t, a, y) ? x : y);
       beban[m.id] = beban[m.id]! + jamTask(t, a, m);
       perMesin[m.id]!.add(t);
+      pakai[t.id] = m;
     }
     final mulaiOffset = dari == null ? JadwalProduksi.offsetDari(DateTime.now(), a) : 0.0;
     final hasil = <String, JadwalTask>{};
@@ -6066,6 +6087,60 @@ class IndopackRepository {
       final baru = t.rencana.selesaiPada;
       return t.task.id != taskId && !t.task.id.startsWith('CEK-') && lama != null && baru != null && baru.isAfter(lama);
     }).map((t) => t.task).toList();
+  }
+
+  /// Kunci desain tugas: customer + file desain (atau warna sablon bila tanpa file). null = tidak bisa digabung.
+  String? _kunciDesain(ProductionTaskEntity t) {
+    final ref = db.taskInvoiceRefs.where((r) => r.taskId == t.id).firstOrNull;
+    final inv = ref == null ? null : db.store.invoices[ref.invoiceId];
+    final customer = inv?.customerId ?? t.customerId;
+    if (customer == null || customer.isEmpty) return null;
+    final desain = (t.desainPath ?? inv?.desainPath ?? '').trim();
+    if (desain.isNotEmpty) return '$customer|$desain';
+    final it = inv == null ? null : db.store.invoiceItems.values.where((i) => i.invoiceId == inv.id && i.kodeBarang == t.kodeBarang).firstOrNull;
+    final warna = '${it?.warnaSablon ?? ''}/${it?.warnaSablon2 ?? ''}'.trim().toLowerCase();
+    return warna == '/' ? null : '$customer|$warna';
+  }
+
+  /// Saran gabung screen: tugas berdesain sama yang bisa dikerjakan tepat setelah tugas lain tanpa pasang screen
+  /// ulang, dan tanpa membuat pesanan lain telat. Tidak menyentuh Urgent manual, slot dikunci, atau yang sedang jalan.
+  List<({ProductionTaskEntity pemimpin, ProductionTaskEntity ikut, double hematJam})> saranGabung([LocalDate? dari]) {
+    final profil = db.store.companyProfile;
+    final a = aturanJadwal(profil);
+    final aktif = getActiveProductionTasks();
+    final antre = urutkanAntrean(aktif, a);
+    final start = dari ?? LocalDate.now();
+    final sekarang = susunJadwal(aktif, profil, start);
+    final hasil = <({ProductionTaskEntity pemimpin, ProductionTaskEntity ikut, double hematJam})>[];
+    final dipakai = <String>{};
+    for (var j = 0; j < antre.length; j++) {
+      final b = antre[j];
+      if (b.ikutTugas != null || b.status.toLowerCase() == 'proses' || b.urgency == 'Urgent' || (b.slotKunci ?? '').isNotEmpty || b.qtyJadi > 0) continue;
+      final kb = _kunciDesain(b);
+      if (kb == null) continue;
+      // Pemimpin = tugas yang lebih dulu di antrean; yang belakangan ditarik maju tepat setelahnya.
+      for (var i = 0; i < j; i++) {
+        final p = antre[i];
+        if (dipakai.contains(p.id) || p.ikutTugas == b.id || _kunciDesain(p) != kb) continue;
+        final coba = [for (final t in aktif) t.id == b.id ? t.copyWith(ikutTugas: p.id) : t];
+        // Simulasi: jamTask membaca pemimpin dari store, jadi b dipasang sementara lalu dikembalikan.
+        db.store.productionTasks[b.id] = b.copyWith(ikutTugas: p.id);
+        final sesudah = susunJadwal(coba, profil, start);
+        db.store.productionTasks[b.id] = b;
+        if (_jadiTelat(sekarang, sesudah).isNotEmpty) continue;
+        hasil.add((pemimpin: p, ikut: b, hematJam: b.logoBaru ? a.jamScreenBaru : a.jamScreenAda));
+        dipakai.add(b.id);
+        break;
+      }
+    }
+    return hasil;
+  }
+
+  /// Gabung (pemimpin != null) atau pisahkan tugas.
+  Future<void> gabungTugas(String taskId, String? pemimpin) async {
+    final t = db.store.productionTasks[taskId];
+    if (t == null) return;
+    db.store.productionTasks[taskId] = t.copyWith(ikutTugas: pemimpin);
   }
 
   List<ProductionTaskEntity> _jadiTelat(

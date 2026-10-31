@@ -227,6 +227,31 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                   ]),
                 ]);
               }(),
+            if (!gk.isOperator) ...() {
+              final saran = repo.saranGabung();
+              final gabung = gk.db.store.productionTasks.values.where((t) => t.ikutTugas != null && t.status.toLowerCase() != 'selesai').toList();
+              if (saran.isEmpty && gabung.isEmpty) return const <Widget>[];
+              return <Widget>[
+                const SectionHeader('Gabung screen (desain sama)'),
+                GkList(children: [
+                  for (final s in saran)
+                    GkTile(
+                      leading: const IconBox(Icons.merge_rounded, soft: Soft.ok),
+                      title: '${s.ikut.namaBarang} · ${_customerTask(s.ikut) ?? s.ikut.nomorTask}',
+                      sub: 'Kerjakan setelah ${s.pemimpin.nomorTask} · hemat ${_jam(s.hematJam)} screen · tidak ada yang jadi telat',
+                      trailing: GkButton('Gabung', kind: BtnKind.tonal, small: true,
+                          onTap: () => gk.act(context, (r) => r.gabungTugas(s.ikut.id, s.pemimpin.id), done: '${s.ikut.nomorTask} digabung setelah ${s.pemimpin.nomorTask}')),
+                    ),
+                  for (final t in gabung)
+                    GkTile(
+                      leading: const IconBox(Icons.link_rounded, soft: Soft.sky),
+                      title: '${t.namaBarang} · ${_customerTask(t) ?? t.nomorTask}',
+                      sub: 'Digabung setelah ${gk.db.store.productionTasks[t.ikutTugas]?.nomorTask ?? t.ikutTugas}',
+                      trailing: GkButton('Pisahkan', kind: BtnKind.text, small: true, onTap: () => gk.act(context, (r) => r.gabungTugas(t.id, null), done: '${t.nomorTask} dipisahkan')),
+                    ),
+                ]),
+              ];
+            }(),
             SectionHeader(_hari == LocalDate.now() ? 'Antrian hari ini' : 'Antrian ${tglPendek(tglPilih)}', action: 'Tugas', onAction: () => tugasManualSheet(context)),
             if (antri.isEmpty && (_hari != LocalDate.now() || selesai.isEmpty))
               GkCard(child: Text('Tidak ada tugas di hari ini.', style: tMuted))

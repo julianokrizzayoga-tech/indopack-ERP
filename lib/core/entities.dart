@@ -1427,6 +1427,9 @@ class ProductionTaskEntity {
   /// Mesin yang dipakai (dipilih saat Mulai); null = dibagi otomatis oleh penjadwal.
   final String? mesin;
 
+  /// Digabung: dikerjakan tepat setelah tugas ini (desain sama), screen tidak dipasang ulang.
+  final String? ikutTugas;
+
   const ProductionTaskEntity({
     required this.id,
     required this.nomorTask,
@@ -1458,6 +1461,7 @@ class ProductionTaskEntity {
     this.sumber = 'PESANAN',
     this.customerId,
     this.mesin,
+    this.ikutTugas,
   }) : createdAt = createdAt ?? 0;
 
   ProductionTaskEntity copyWith({
@@ -1491,6 +1495,7 @@ class ProductionTaskEntity {
     String? sumber,
     String? customerId,
     String? mesin,
+    Object? ikutTugas = _sentinel,
   }) =>
       ProductionTaskEntity(
         id: id ?? this.id,
@@ -1523,6 +1528,7 @@ class ProductionTaskEntity {
         sumber: sumber ?? this.sumber,
         customerId: customerId ?? this.customerId,
         mesin: mesin ?? this.mesin,
+        ikutTugas: identical(ikutTugas, _sentinel) ? this.ikutTugas : ikutTugas as String?,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1556,6 +1562,7 @@ class ProductionTaskEntity {
         'sumber': sumber,
         'customerId': customerId,
         'mesin': mesin,
+        'ikutTugas': ikutTugas,
       };
 
   factory ProductionTaskEntity.fromFirestore(String id, Map<String, dynamic> data) => ProductionTaskEntity(
@@ -1589,6 +1596,7 @@ class ProductionTaskEntity {
         sumber: data['sumber'] as String? ?? 'PESANAN',
         customerId: data['customerId'] as String?,
         mesin: data['mesin'] as String?,
+        ikutTugas: data['ikutTugas'] as String?,
       );
 }
 
