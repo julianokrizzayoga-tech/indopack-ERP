@@ -1258,6 +1258,18 @@ void main() {
     expect((k.kirim, k.rataHari, k.tepatWaktu), (1, 3.0, 1.0));
   });
 
+  test('vehicleFitFromWeightAndVolume', () async {
+    // 5 dus owner: 24,5 kg, 0,41 m3 -> motor 0,06 m3 tidak muat; MPV 1 m3 x 85% muat.
+    final m = muatKendaraan(24.5, 0.41, kendaraanBawaan);
+    expect(kendaraanPas(m)!.k.nama, 'MPV');
+    expect(m.first.rit, greaterThan(1));
+    expect(kendaraanPas(muatKendaraan(5000, 20, kendaraanBawaan)), isNull);
+    final l = [(nama: 'Pickup', kg: 800.0, m3: 3.0)];
+    await repo.simpanKendaraan(l);
+    expect(repo.kendaraan(), l);
+    expect(bacaKendaraan('rusak'), kendaraanBawaan);
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');

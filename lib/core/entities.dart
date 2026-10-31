@@ -2017,6 +2017,9 @@ class CompanyProfileEntity {
   /// Mesin sablon (Odoo: work center), satu per baris: id|nama|warna per jalan|pcs per jam|aktif.
   final String daftarMesin;
 
+  /// Kendaraan antar sendiri, satu per baris: nama|kapasitas kg|kapasitas m3 (kosong = bawaan).
+  final String daftarKendaraan;
+
   /// Riwayat mesin berhenti (OEE), satu per baris: mulaiMs|selesaiMs|idMesin|alasan.
   final String riwayatBerhenti;
   final double jamScreenBaru;
@@ -2060,6 +2063,7 @@ class CompanyProfileEntity {
     this.jamKerjaPerHari = 10.0,
     this.jamKerjaKhusus = '',
     this.daftarMesin = '',
+    this.daftarKendaraan = '',
     this.riwayatBerhenti = '',
     this.jamScreenBaru = 2.0,
     this.jamScreenAda = 1.0,
@@ -2098,6 +2102,7 @@ class CompanyProfileEntity {
     double? jamKerjaPerHari,
     String? jamKerjaKhusus,
     String? daftarMesin,
+    String? daftarKendaraan,
     String? riwayatBerhenti,
     double? jamScreenBaru,
     double? jamScreenAda,
@@ -2133,6 +2138,7 @@ class CompanyProfileEntity {
         jamKerjaPerHari: jamKerjaPerHari ?? this.jamKerjaPerHari,
         jamKerjaKhusus: jamKerjaKhusus ?? this.jamKerjaKhusus,
         daftarMesin: daftarMesin ?? this.daftarMesin,
+        daftarKendaraan: daftarKendaraan ?? this.daftarKendaraan,
         riwayatBerhenti: riwayatBerhenti ?? this.riwayatBerhenti,
         jamScreenBaru: jamScreenBaru ?? this.jamScreenBaru,
         jamScreenAda: jamScreenAda ?? this.jamScreenAda,
@@ -2167,6 +2173,7 @@ class CompanyProfileEntity {
         'jamKerjaPerHari': jamKerjaPerHari,
         'jamKerjaKhusus': jamKerjaKhusus,
         'daftarMesin': daftarMesin,
+        'daftarKendaraan': daftarKendaraan,
         'riwayatBerhenti': riwayatBerhenti,
         'jamScreenBaru': jamScreenBaru,
         'jamScreenAda': jamScreenAda,
@@ -2204,6 +2211,7 @@ class CompanyProfileEntity {
         jamKerjaPerHari: (data['jamKerjaPerHari'] as num?)?.toDouble() ?? 10.0,
         jamKerjaKhusus: data['jamKerjaKhusus'] as String? ?? '',
         daftarMesin: data['daftarMesin'] as String? ?? '',
+        daftarKendaraan: data['daftarKendaraan'] as String? ?? '',
         riwayatBerhenti: data['riwayatBerhenti'] as String? ?? '',
         jamScreenBaru: (data['jamScreenBaru'] as num?)?.toDouble() ?? 2.0,
         jamScreenAda: (data['jamScreenAda'] as num?)?.toDouble() ?? 1.0,

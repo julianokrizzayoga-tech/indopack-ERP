@@ -288,6 +288,8 @@ class PdfService {
                 padding: const pw.EdgeInsets.only(left: 15, top: 3),
                 child: pw.Text(alamatTujuan, style: kecil),
               ),
+              if ((cust?.npwp ?? '').isNotEmpty)
+                pw.Padding(padding: const pw.EdgeInsets.only(left: 15, top: 2), child: pw.Text('NPWP: ${cust!.npwp}', style: kecil)),
               pw.SizedBox(height: 6),
               putus(),
               pw.SizedBox(height: 10),

@@ -11,7 +11,7 @@ import 'excel_service.dart' show PerubahanHarga, cocokTutup;
 import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'jadwal_produksi.dart';
-import 'ongkir.dart' show KinerjaKurir, kunciKurir;
+import 'ongkir.dart' show Kendaraan, KinerjaKurir, bacaKendaraan, kunciKurir, tulisKendaraan;
 
 // ----------------------------------------------------
 // DOMAIN DATA CLASSES
@@ -5766,6 +5766,13 @@ class IndopackRepository {
 
   /// Mesin aktif dari Aturan produksi (kosong = satu mesin dengan kecepatan bawaan).
   List<Mesin> mesinAktif([CompanyProfileEntity? p]) => Mesin.baca((p ?? db.store.companyProfile)?.daftarMesin).where((m) => m.aktif).toList();
+
+  List<Kendaraan> kendaraan() => bacaKendaraan(db.store.companyProfile?.daftarKendaraan);
+
+  Future<void> simpanKendaraan(List<Kendaraan> daftar) async {
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    await saveCompanyProfile(p.copyWith(daftarKendaraan: tulisKendaraan(daftar), updatedAt: DateTime.now().millisecondsSinceEpoch));
+  }
 
   Future<void> simpanMesin(List<Mesin> daftar) async {
     final p = db.store.companyProfile ?? const CompanyProfileEntity();

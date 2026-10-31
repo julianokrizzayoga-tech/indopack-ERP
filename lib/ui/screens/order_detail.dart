@@ -779,31 +779,25 @@ class _KardusPesanan extends StatefulWidget {
 }
 
 class _KardusPesananState extends State<_KardusPesanan> {
-  // Pembagi volumetrik ekspedisi (umum 6000; sebagian cargo 4000). Disimpan di HP.
-  int get _pembagi => (gk.local.box.get('pembagi_volume') as int?) ?? 6000;
-  double get _tarif => (gk.local.box.get('tarif_ongkir_kg') as num?)?.toDouble() ?? 0;
-
   @override
   Widget build(BuildContext context) {
-    final koli = gk.repo.kardusPesanan(widget.d.invoice.id, pembagi: _pembagi);
+    final koli = gk.repo.kardusPesanan(widget.d.invoice.id);
     if (koli.isEmpty) return const SizedBox.shrink();
     String susunan(int dus, int pack) => [if (dus > 0) '$dus dus', if (pack > 0) '$pack pack'].join(' + ');
     final dus = koli.fold(0, (a, k) => a + k.koli), pack = koli.fold(0, (a, k) => a + k.pack);
     final berat = koli.fold(0.0, (a, k) => a + k.beratKg);
-    final vol = koli.fold(0.0, (a, k) => a + k.volumeCm3);
-    final tertagih = koli.fold(0, (a, k) => a + k.beratTertagih);
+    final vol = koli.fold(0.0, (a, k) => a + k.volumeCm3) / 1e6;
     final kurang = koli.where((k) => !k.produk.dusLengkap).map((k) => k.produk.namaBarang).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SectionHeader('Kardus & ongkir', trailing: Text(susunan(dus, pack), style: tSmall)),
+      SectionHeader('Muatan', trailing: Text(susunan(dus, pack), style: tSmall)),
       GkCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           for (final k in koli) KV(k.produk.namaBarang, '${angka(k.qty)} pcs · ${susunan(k.koli, k.pack)}'),
           const Divider(),
-          KV('Berat asli', '${desimal(berat)} kg'),
-          KV('Volume', '${(vol / 1e6).toStringAsFixed(3)} m³'),
-          KV('Berat volumetrik (÷$_pembagi)', '${desimal(vol / _pembagi)} kg'),
-          KV('Berat ditagih (per dus, dibulatkan)', '$tertagih kg', strong: true),
-          if (_tarif > 0) KV('Estimasi ongkir', rp(tertagih * _tarif)),
+          KV('Berat', '${desimal(berat)} kg', strong: true),
+          KV('Volume', '${vol.toStringAsFixed(3)} m³', strong: true),
+          gap10,
+          KendaraanMuat(berat, vol),
           if (kurang.isNotEmpty) ...[
             gap10,
             GkBanner(icon: Icons.straighten_rounded, soft: Soft.amber, text: 'Ukuran/berat kardus belum diisi: ${kurang.join(', ')}. Isi di data barang supaya berat & volume akurat.'),
@@ -814,35 +808,12 @@ class _KardusPesananState extends State<_KardusPesanan> {
               final bytes = await PdfService.labelDusPdf(invoice: widget.d.invoice, customer: widget.d.customer, koli: koli, profile: gk.db.store.companyProfile);
               await Printing.layoutPdf(onLayout: (_) => bytes);
             }),
-            GkButton('Cek ongkir online', icon: Icons.local_shipping_outlined, kind: BtnKind.tonal, small: true, onTap: () => ekspedisiSheet(context, widget.d.invoice.id)),
-            GkButton('Atur hitungan ongkir', icon: Icons.tune_rounded, kind: BtnKind.text, small: true, onTap: _atur),
+            GkButton('Ekspedisi (opsional)', icon: Icons.local_shipping_outlined, kind: BtnKind.text, small: true, onTap: () => ekspedisiSheet(context, widget.d.invoice.id)),
           ]),
         ]),
       ),
       const SizedBox(height: 10),
     ]);
-  }
-
-  Future<void> _atur() async {
-    var pembagi = _pembagi;
-    final tarif = TextEditingController(text: _tarif > 0 ? angka(_tarif.round()) : '');
-    final ok = await showGkSheet<bool>(
-      context,
-      title: 'Hitungan ongkir',
-      builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Pembagi volumetrik ekspedisi (lihat ketentuan ekspedisimu)', style: tSmall),
-            const SizedBox(height: 6),
-            Wrap(spacing: 6, children: [for (final p in [4000, 5000, 6000]) ChoiceTag('÷$p', selected: pembagi == p, onTap: () => set(() => pembagi = p))]),
-            gap10,
-            GkField(label: 'Tarif per kg ke tujuan ini (opsional)', controller: tarif, prefix: 'Rp ', keyboard: TextInputType.number, white: true),
-            const SizedBox(height: 16),
-            GkButton('Simpan', wide: true, onTap: () => Navigator.pop(ctx, true)),
-          ])),
-    );
-    if (ok != true) return;
-    await gk.local.box.put('pembagi_volume', pembagi);
-    await gk.local.box.put('tarif_ongkir_kg', parseAngka(tarif.text));
-    if (mounted) setState(() {});
   }
 }
 
