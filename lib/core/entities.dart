@@ -1128,6 +1128,12 @@ class SuratJalanEntity {
   /// ID order Biteship bila pengiriman dipesan dari aplikasi ('' = dibatalkan).
   final String? biteshipOrderId;
 
+  /// Hasil kemas (koli nyata) bila admin mengubah usulan; '' / null = usulan otomatis. Lihat bacaKoli.
+  final String? kemasanKirim;
+
+  /// Berat ditagih menurut resi ekspedisi (kg), untuk cek akurasi data kemasan.
+  final double? beratResi;
+
   const SuratJalanEntity({
     required this.id,
     required this.nomorSuratJalan,
@@ -1154,6 +1160,8 @@ class SuratJalanEntity {
     this.ongkir,
     this.estimasiHari,
     this.biteshipOrderId,
+    this.kemasanKirim,
+    this.beratResi,
   }) : createdAt = createdAt ?? 0;
 
   SuratJalanEntity copyWith({
@@ -1182,6 +1190,8 @@ class SuratJalanEntity {
     double? ongkir,
     int? estimasiHari,
     String? biteshipOrderId,
+    String? kemasanKirim,
+    double? beratResi,
   }) =>
       SuratJalanEntity(
         id: id ?? this.id,
@@ -1209,6 +1219,8 @@ class SuratJalanEntity {
         ongkir: ongkir ?? this.ongkir,
         estimasiHari: estimasiHari ?? this.estimasiHari,
         biteshipOrderId: biteshipOrderId ?? this.biteshipOrderId,
+        kemasanKirim: kemasanKirim ?? this.kemasanKirim,
+        beratResi: beratResi ?? this.beratResi,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1238,6 +1250,8 @@ class SuratJalanEntity {
         'ongkir': ongkir,
         'estimasiHari': estimasiHari,
         'biteshipOrderId': biteshipOrderId,
+        'kemasanKirim': kemasanKirim,
+        'beratResi': beratResi,
       };
 
   factory SuratJalanEntity.fromFirestore(String id, Map<String, dynamic> data) => SuratJalanEntity(
@@ -1265,6 +1279,8 @@ class SuratJalanEntity {
         ongkir: (data['ongkir'] as num?)?.toDouble(),
         estimasiHari: (data['estimasiHari'] as num?)?.toInt(),
         biteshipOrderId: data['biteshipOrderId'] as String?,
+        kemasanKirim: data['kemasanKirim'] as String?,
+        beratResi: (data['beratResi'] as num?)?.toDouble(),
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
       );
 }
@@ -2037,6 +2053,9 @@ class CompanyProfileEntity {
   /// Kemasan (Odoo: Package Type), satu per baris; lihat bacaKemasan.
   final String daftarKemasan;
 
+  /// Aturan berat per ekspedisi, satu per baris: kata kunci|pembagi volume|toleransi pembulatan kg.
+  final String aturanEkspedisi;
+
   /// Riwayat mesin berhenti (OEE), satu per baris: mulaiMs|selesaiMs|idMesin|alasan.
   final String riwayatBerhenti;
   final double jamScreenBaru;
@@ -2082,6 +2101,7 @@ class CompanyProfileEntity {
     this.daftarMesin = '',
     this.daftarKendaraan = '',
     this.daftarKemasan = '',
+    this.aturanEkspedisi = '',
     this.riwayatBerhenti = '',
     this.jamScreenBaru = 2.0,
     this.jamScreenAda = 1.0,
@@ -2122,6 +2142,7 @@ class CompanyProfileEntity {
     String? daftarMesin,
     String? daftarKendaraan,
     String? daftarKemasan,
+    String? aturanEkspedisi,
     String? riwayatBerhenti,
     double? jamScreenBaru,
     double? jamScreenAda,
@@ -2159,6 +2180,7 @@ class CompanyProfileEntity {
         daftarMesin: daftarMesin ?? this.daftarMesin,
         daftarKendaraan: daftarKendaraan ?? this.daftarKendaraan,
         daftarKemasan: daftarKemasan ?? this.daftarKemasan,
+        aturanEkspedisi: aturanEkspedisi ?? this.aturanEkspedisi,
         riwayatBerhenti: riwayatBerhenti ?? this.riwayatBerhenti,
         jamScreenBaru: jamScreenBaru ?? this.jamScreenBaru,
         jamScreenAda: jamScreenAda ?? this.jamScreenAda,
@@ -2195,6 +2217,7 @@ class CompanyProfileEntity {
         'daftarMesin': daftarMesin,
         'daftarKendaraan': daftarKendaraan,
         'daftarKemasan': daftarKemasan,
+        'aturanEkspedisi': aturanEkspedisi,
         'riwayatBerhenti': riwayatBerhenti,
         'jamScreenBaru': jamScreenBaru,
         'jamScreenAda': jamScreenAda,
@@ -2234,6 +2257,7 @@ class CompanyProfileEntity {
         daftarMesin: data['daftarMesin'] as String? ?? '',
         daftarKendaraan: data['daftarKendaraan'] as String? ?? '',
         daftarKemasan: data['daftarKemasan'] as String? ?? '',
+        aturanEkspedisi: data['aturanEkspedisi'] as String? ?? '',
         riwayatBerhenti: data['riwayatBerhenti'] as String? ?? '',
         jamScreenBaru: (data['jamScreenBaru'] as num?)?.toDouble() ?? 2.0,
         jamScreenAda: (data['jamScreenAda'] as num?)?.toDouble() ?? 1.0,

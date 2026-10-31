@@ -10,6 +10,8 @@ import 'package:gudangku/core/analitik.dart';
 import 'package:gudangku/core/excel_service.dart';
 import 'package:gudangku/core/laporan_excel.dart';
 import 'package:gudangku/core/ongkir.dart';
+import 'package:gudangku/core/xlsx.dart' show bacaBarisXlsx;
+import 'package:gudangku/core/kemas.dart';
 import 'package:gudangku/core/pdf_service.dart';
 import 'package:gudangku/main.dart';
 
@@ -1197,8 +1199,8 @@ void main() {
     expect((sedikit.koli, sedikit.pack, sedikit.beratTertagih), (0, 4, 1));
     final hampirPenuh = repo.susunKoli(p, 3900); // sisa 1.900 = 38 pack ~10 kg < 14 kg 1 dus
     expect((hampirPenuh.koli, hampirPenuh.pack), (1, 38));
-    final items = itemBiteship([dusPlusPack]);
-    expect(items.map((i) => (i['quantity'], i['weight'], i['length'])), [(1, 4900, 60), (4, 100, 33)]);
+    final items = itemBiteshipKoli(koliDariBarang([dusPlusPack]));
+    expect(items.map((i) => (i['quantity'], i['weight'], i['length'], i['height'])), [(1, 4900, 60, 37), (1, 400, 33, 28)]);
     expect(kodePosDari('Jl. Raya Pasar Kemis No.5, Tangerang 15560'), '15560');
   });
 
@@ -1265,7 +1267,7 @@ void main() {
     await repo.createInvoiceAtomic(invoice('L1'), [item('L1', 2200)]);
     final koli = repo.kardusPesanan('L1');
     final inv = db.store.invoices['L1']!;
-    final bytes = await PdfService.labelDusPdf(invoice: inv, customer: db.store.customers[inv.customerId], koli: koli, nomorSj: 'SJ-UJI');
+    final bytes = await PdfService.labelDusPdf(invoice: inv, customer: db.store.customers[inv.customerId], koli: koliDariBarang(koli), nomorSj: 'SJ-UJI');
     File('build/tampilan/label_dus.pdf')..createSync(recursive: true)..writeAsBytesSync(bytes);
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     expect(RegExp(r'/Type\s*/Page[^s]').allMatches(latin1.decode(bytes)).length, 3, reason: '1 dus + 1 paket pack + rekap');
@@ -1291,6 +1293,49 @@ void main() {
     expect((campur.koli, campur.pack), (1, 4));
     expect(campur.beratKg, closeTo(5.3, 1e-9));
     expect(bacaKemasan(tulisKemasan([k])), [k]);
+  });
+
+  test('packingMergeRulesAccuracyAndExcelImport', () async {
+    const k = (id: 'KMS-1', nama: 'Dus Cup Ulir 16oz', isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 50, pp: 33.0, pl: 7.0, pt: 7.0, kosongPack: 0.0);
+    await repo.simpanKemasan([k]);
+    await repo.pasangKemasan('KMS-1', ['CUP'], beratPerPcs: 2);
+    await repo.createInvoiceAtomic(invoice('M1'), [item('M1', 3000)]);
+    await kirim('M1');
+    final sj = db.store.suratJalans.values.firstWhere((s) => s.invoiceId == 'M1');
+    // Usulan: 1 dus penuh (4,9 kg) + paket 20 pack (1.000 x 2 gr = 2 kg) karena lebih ringan dari dus kedua.
+    final usul = repo.koliSj(sj);
+    expect(usul.length, 2);
+    expect(usul.fold(0.0, (a, x) => a + x.kg), closeTo(6.9, 1e-9));
+    // Admin gabung jadi 1 dus 60x37x37: berat = isi 6 kg + 1 kardus 0,9 kg; ditagih 14 kg (bukan 14 + 6).
+    final g = gabungKoli(usul, p: 60, l: 37, t: 37, kosongBaru: 0.9);
+    expect(g.kg, closeTo(6.9, 1e-9));
+    final a6000 = repo.aturanUntukEkspedisi(null);
+    expect((tagihTotal(usul, a6000), tagihKoli(g, a6000)), (20, 14)); // 14 + paket 5,39 -> 6
+    await repo.simpanKemasSj(sj.id, [g]);
+    expect(repo.koliSj(db.store.suratJalans[sj.id]!), [g]);
+    await repo.simpanKemasSj(sj.id, null);
+    expect(repo.koliSj(db.store.suratJalans[sj.id]!).length, 2, reason: 'kembali ke usulan');
+    // Aturan per ekspedisi: J&T Cargo /4000 -> dus 60x37x37 = 20,54 kg -> 21 kg.
+    await repo.simpanAturanEkspedisi([(kata: '', pembagi: 6000, toleransi: .3), (kata: 'j&t cargo', pembagi: 4000, toleransi: .3)]);
+    const dus = (isi: 'x', p: 60.0, l: 37.0, t: 37.0, kg: 4.9, kosong: 0.9, nilai: 0.0);
+    expect(tagihKoli(dus, repo.aturanUntukEkspedisi('J&T Cargo')), 21);
+    expect(tagihKoli(dus, repo.aturanUntukEkspedisi('JNE')), 14);
+    // Akurasi: resi 10% lebih berat dari label.
+    await repo.simpanEkspedisiSj(sj.id, ekspedisi: 'JNE', beratResi: 20 * 1.1);
+    expect(repo.akurasiKemasan()['KMS-1']!.selisihPersen, closeTo(10, 1e-6));
+    // Impor Excel: kemasan baru + berat per pcs; kode tak dikenal dilewati.
+    final h = parseImporKemasan([
+      kolomKemasan,
+      ['CUP', 'Cup', '2,5', 'Dus Baru', '1000', '50', '30', '30', '0,5', '', '', '', '', ''],
+      ['TIDAKADA', 'x', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ], repo.kemasan(), db.store.products.keys.toSet());
+    expect(h.galat.length, 1);
+    expect(h.kemasan.map((x) => x.nama), containsAll(['Dus Cup Ulir 16oz', 'Dus Baru']));
+    await repo.terapkanImporKemasan(h);
+    final cup = db.store.products['CUP']!;
+    expect((cup.beratPerPcs, cup.uomDusToPcs), (2.5, 1000));
+    expect(repo.produkKirim(cup).dusBerat, closeTo(3.0, 1e-9));
+    expect(bacaBarisXlsx(templateKemasan(repo.getAllProducts(), repo.kemasan())).first, kolomKemasan);
   });
 
   test('vehicleFitFromWeightAndVolume', () async {

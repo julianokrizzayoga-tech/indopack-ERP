@@ -1,12 +1,16 @@
 // Kemasan (Odoo: Package Type + Packaging): ukuran & berat kosong dus dan pack, dipakai banyak SKU.
 // Berat kirim = berat kemasan kosong + isi x berat per pcs SKU, jadi dus penuh, dus sisa, dan pack akurat.
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/entities.dart';
+import '../../core/kemas.dart';
+import '../../core/xlsx.dart' show bacaBarisXlsx;
 import '../../core/ongkir.dart';
 import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
+import 'ekspor.dart' show bagikanXlsx;
 
 double _d(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
 
@@ -15,7 +19,14 @@ Future<void> kelolaKemasanSheet(BuildContext context) => showGkSheet<void>(
       title: 'Kemasan',
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final daftar = gk.repo.kemasan();
+        final akurasi = gk.repo.akurasiKemasan();
         int pakai(Kemasan k) => gk.db.store.products.values.where((p) => p.kemasanId == k.id).length;
+        String cek(Kemasan k) {
+          final a = akurasi[k.id];
+          if (a == null) return '';
+          final s = a.selisihPersen;
+          return ' · ${a.n} resi, selisih ${s >= 0 ? '+' : ''}${s.round()}%${s.abs() > 5 ? ' (cek ukuran/berat)' : ''}';
+        }
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Satu kemasan dipakai semua SKU yang dusnya sama (mis. semua warna Cup Ulir 16oz).', style: tSmall),
           gap10,
@@ -25,7 +36,7 @@ Future<void> kelolaKemasanSheet(BuildContext context) => showGkSheet<void>(
                 GkTile(
                   leading: const IconBox(Icons.inventory_2_outlined, soft: Soft.sky),
                   title: k.nama,
-                  sub: '${angka(k.isiDus)} pcs · ${desimal(k.p)}×${desimal(k.l)}×${desimal(k.t)} cm${k.isiPack > 0 ? ' · pack ${angka(k.isiPack)}' : ''} · ${pakai(k)} SKU',
+                  sub: '${angka(k.isiDus)} pcs · ${desimal(k.p)}×${desimal(k.l)}×${desimal(k.t)} cm${k.isiPack > 0 ? ' · pack ${angka(k.isiPack)}' : ''} · ${pakai(k)} SKU${cek(k)}',
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () async {
                     await _ubahKemasan(ctx, k);
@@ -38,6 +49,20 @@ Future<void> kelolaKemasanSheet(BuildContext context) => showGkSheet<void>(
             await _ubahKemasan(ctx, null);
             set(() {});
           }),
+          gap10,
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            GkButton('Unduh template Excel', icon: Icons.download_rounded, kind: BtnKind.text, small: true, onTap: () async {
+              try {
+                await bagikanXlsx(templateKemasan(gk.repo.getAllProducts(), gk.repo.kemasan()), 'Template_Kemasan_Indopack.xlsx');
+              } catch (e) {
+                if (ctx.mounted) toast(ctx, 'Gagal membuat template: $e');
+              }
+            }),
+            GkButton('Impor Excel', icon: Icons.upload_file_rounded, kind: BtnKind.text, small: true, onTap: () async {
+              await _impor(ctx);
+              set(() {});
+            }),
+          ]),
         ]);
       }),
     );
@@ -207,3 +232,29 @@ List<Widget> ringkasKemasan(Kemasan k, double gramPerPcs) {
 
 /// Nama kemasan yang terpasang di barang (untuk detail barang).
 String? namaKemasan(ProductEntity p) => (p.kemasanId ?? '').isEmpty ? null : gk.repo.kemasan().where((k) => k.id == p.kemasanId).firstOrNull?.nama;
+
+
+/// Impor kemasan + berat per pcs semua SKU dari template Excel, dengan pratinjau sebelum disimpan.
+Future<void> _impor(BuildContext context) async {
+  try {
+    final f = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx']);
+    if (f.isEmpty || !context.mounted) return;
+    final h = parseImporKemasan(bacaBarisXlsx(await f.first.xFile.readAsBytes()), gk.repo.kemasan(), gk.db.store.products.keys.toSet());
+    if (!context.mounted) return;
+    final ya = await confirmDialog(
+      context,
+      title: 'Impor kemasan?',
+      message: '${h.kemasan.length} kemasan · ${h.sku.length} SKU diperbarui'
+          '${h.galat.isEmpty ? '' : '\n\n${h.galat.length} baris dilewati:\n${h.galat.take(8).join('\n')}'}',
+      yes: 'Impor',
+      icon: Icons.upload_file_rounded,
+    );
+    if (!ya || !context.mounted) return;
+    await gk.act(context, (r) async {
+      await r.terapkanImporKemasan(h);
+      return true;
+    }, done: '${h.sku.length} SKU diperbarui');
+  } catch (e) {
+    if (context.mounted) toast(context, 'Gagal membaca Excel: $e');
+  }
+}

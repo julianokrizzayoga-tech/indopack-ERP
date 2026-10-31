@@ -430,6 +430,8 @@ extension SuratJalanEntityJson on SuratJalanEntity {
         'ongkir': ongkir,
         'estimasiHari': estimasiHari,
         'biteshipOrderId': biteshipOrderId,
+        'kemasanKirim': kemasanKirim,
+        'beratResi': beratResi,
       };
 }
 
@@ -459,6 +461,8 @@ SuratJalanEntity suratJalanEntityFromJson(Map<String, dynamic> m) => SuratJalanE
       ongkir: (m['ongkir'] as num?)?.toDouble(),
       estimasiHari: (m['estimasiHari'] as num?)?.toInt(),
       biteshipOrderId: m['biteshipOrderId'] as String?,
+      kemasanKirim: m['kemasanKirim'] as String?,
+      beratResi: (m['beratResi'] as num?)?.toDouble(),
     );
 
 extension ExpenseEntityJson on ExpenseEntity {
@@ -799,6 +803,7 @@ extension CompanyProfileEntityJson on CompanyProfileEntity {
         'daftarMesin': daftarMesin,
         'daftarKendaraan': daftarKendaraan,
         'daftarKemasan': daftarKemasan,
+        'aturanEkspedisi': aturanEkspedisi,
         'riwayatBerhenti': riwayatBerhenti,
         'jamScreenBaru': jamScreenBaru,
         'jamScreenAda': jamScreenAda,
@@ -838,6 +843,7 @@ CompanyProfileEntity companyProfileEntityFromJson(Map<String, dynamic> m) => Com
       daftarMesin: m['daftarMesin'] as String? ?? '',
       daftarKendaraan: m['daftarKendaraan'] as String? ?? '',
       daftarKemasan: m['daftarKemasan'] as String? ?? '',
+      aturanEkspedisi: m['aturanEkspedisi'] as String? ?? '',
       riwayatBerhenti: m['riwayatBerhenti'] as String? ?? '',
       jamScreenBaru: (m['jamScreenBaru'] as num).toDouble(),
       jamScreenAda: (m['jamScreenAda'] as num).toDouble(),

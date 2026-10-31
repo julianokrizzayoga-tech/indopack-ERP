@@ -5,7 +5,6 @@ import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
-import 'indopack_repository.dart' show KoliBarang;
 
 const ongkirApi = 'https://indopack-cup-store.vercel.app/api/ongkir';
 
@@ -14,33 +13,6 @@ typedef TarifKurir = ({String kurir, String kode, String layanan, String kodeLay
 
 /// Kode pos 5 digit terakhir di teks alamat, null bila tidak ada.
 String? kodePosDari(String? alamat) => RegExp(r'\b\d{5}\b').allMatches(alamat ?? '').lastOrNull?.group(0);
-
-/// Barang untuk Biteship: satu baris per jenis koli (dus / pack) dengan ukuran luar dan berat asli per koli.
-/// Biteship menghitung berat volumetrik sendiri dari ukuran.
-List<Map<String, Object>> itemBiteship(List<KoliBarang> koli) => [
-      for (final k in koli) ...[
-        if (k.koli > 0)
-          {
-            'name': '${k.produk.namaBarang} (dus)',
-            'value': (k.produk.hargaJual * k.pcsDus / k.koli).round(),
-            'quantity': k.koli,
-            'weight': (k.beratDusKg / k.koli * 1000).round().clamp(1, 1 << 30),
-            'length': k.produk.dusPanjang.round(),
-            'width': k.produk.dusLebar.round(),
-            'height': k.produk.dusTinggi.round(),
-          },
-        if (k.pack > 0)
-          {
-            'name': '${k.produk.namaBarang} (pack)',
-            'value': (k.produk.hargaJual * k.pcsPack / k.pack).round(),
-            'quantity': k.pack,
-            'weight': (k.beratPackKg / k.pack * 1000).round().clamp(1, 1 << 30),
-            'length': k.produk.packPanjang.round(),
-            'width': k.produk.packLebar.round(),
-            'height': k.produk.packTinggi.round(),
-          },
-      ],
-    ];
 
 /// Estimasi hari maksimum dari teks ("2 - 4 Days", "1 - 1 days", "6 - 8 hours" = 1 hari); null bila tidak terbaca.
 int? hariMaks(String estimasi) {

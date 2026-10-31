@@ -11,6 +11,7 @@ import 'excel_service.dart' show PerubahanHarga, cocokTutup;
 import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'jadwal_produksi.dart';
+import 'kemas.dart';
 import 'ongkir.dart' show Kemasan, Kendaraan, KinerjaKurir, bacaKemasan, bacaKendaraan, kunciKurir, tulisKemasan, tulisKendaraan;
 
 // ----------------------------------------------------
@@ -469,7 +470,7 @@ class KoliBarang {
   double get _g => produk.beratPerPcs / 1000;
 
   /// Berat kardus kosong = dus penuh - isi x berat per pcs (Odoo: package base weight).
-  double? get _kosongDus {
+  double? get kosongDus {
     if (_g <= 0 || produk.uomDusToPcs <= 0) return null;
     final k = produk.dusBerat - produk.uomDusToPcs * _g;
     return k >= 0 ? k : null;
@@ -484,13 +485,13 @@ class KoliBarang {
   /// Berat satu dus berisi [pcs]: kardus kosong + isi (dus sisa tetap akurat).
   double beratSatuDus(int pcs) {
     if (produk.uomDusToPcs <= 0) return 0;
-    final k = _kosongDus;
+    final k = kosongDus;
     return k == null ? produk.dusBerat * pcs / produk.uomDusToPcs : k + pcs * _g;
   }
 
   double get beratDusKg {
     if (koli == 0 || produk.uomDusToPcs <= 0) return 0;
-    final k = _kosongDus;
+    final k = kosongDus;
     return k == null ? produk.dusBerat * pcsDus / produk.uomDusToPcs : koli * k + pcsDus * _g;
   }
 
@@ -5822,6 +5823,64 @@ class IndopackRepository {
     }
   }
 
+  /// Koli yang dikirim di surat jalan: hasil kemas admin, atau usulan otomatis dari kemasan SKU.
+  List<KoliKirim> koliSj(SuratJalanEntity s) =>
+      (s.kemasanKirim ?? '').isNotEmpty ? bacaKoli(s.kemasanKirim) : koliDariBarang(kardusPesanan(s.invoiceId, qtyPerBaris: s.rincian));
+
+  /// null = kembali ke usulan otomatis.
+  Future<void> simpanKemasSj(String sjId, List<KoliKirim>? koli) async {
+    final s = db.store.suratJalans[sjId];
+    if (s == null) return;
+    db.store.suratJalans[sjId] = s.copyWith(kemasanKirim: koli == null ? '' : tulisKoli(koli));
+  }
+
+  List<AturanEkspedisi> aturanEkspedisi() => bacaAturan(db.store.companyProfile?.aturanEkspedisi);
+
+  AturanEkspedisi aturanUntukEkspedisi(String? nama) => aturanUntuk(nama, aturanEkspedisi());
+
+  Future<void> simpanAturanEkspedisi(List<AturanEkspedisi> daftar) async {
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    await saveCompanyProfile(p.copyWith(aturanEkspedisi: tulisAturan(daftar), updatedAt: DateTime.now().millisecondsSinceEpoch));
+  }
+
+  /// Akurasi data kemasan dari resi: rata-rata selisih % berat ditagih resi terhadap hitungan aplikasi.
+  /// Hanya surat jalan berusulan otomatis yang semua barangnya satu kemasan.
+  Map<String, ({int n, double selisihPersen})> akurasiKemasan() {
+    final kumpul = <String, List<double>>{};
+    for (final s in db.store.suratJalans.values) {
+      final resi = s.beratResi ?? 0;
+      if (resi <= 0 || (s.kemasanKirim ?? '').isNotEmpty) continue;
+      final koli = kardusPesanan(s.invoiceId, qtyPerBaris: s.rincian);
+      final ids = koli.map((k) => k.produk.kemasanId ?? '').toSet();
+      if (ids.length != 1 || ids.first.isEmpty) continue;
+      final kita = tagihTotal(koliDariBarang(koli), aturanUntukEkspedisi(s.ekspedisi));
+      if (kita <= 0) continue;
+      kumpul.putIfAbsent(ids.first, () => []).add((resi - kita) / kita * 100);
+    }
+    return {for (final e in kumpul.entries) e.key: (n: e.value.length, selisihPersen: e.value.reduce((a, b) => a + b) / e.value.length)};
+  }
+
+  /// Terapkan hasil impor Excel kemasan: simpan kemasan, pasang ke SKU, isi berat per pcs. Mengembalikan jumlah SKU diubah.
+  Future<int> terapkanImporKemasan(HasilImporKemasan h) async {
+    await simpanKemasan(h.kemasan);
+    var n = 0;
+    for (final e in h.sku.entries) {
+      final p = db.store.products[e.key];
+      if (p == null) continue;
+      final k = h.kemasan.where((x) => x.id == e.value.kemasanId).firstOrNull;
+      await saveProduct(
+          p.copyWith(
+            kemasanId: e.value.kemasanId,
+            uomDusToPcs: k?.isiDus,
+            beratPerPcs: e.value.gram > 0 ? e.value.gram : null,
+            updatedAt: DateTime.now().millisecondsSinceEpoch,
+          ),
+          isNew: false);
+      n++;
+    }
+    return n;
+  }
+
   /// Barang dengan data kardus efektif untuk pengiriman: dari kemasan bila terpasang, berat = kosong + isi x berat per pcs.
   ProductEntity produkKirim(ProductEntity p) {
     final id = p.kemasanId ?? '';
@@ -6292,7 +6351,7 @@ class IndopackRepository {
 
   /// Ekspedisi untuk satu surat jalan (Odoo: carrier & tracking ref di delivery order).
   Future<void> simpanEkspedisiSj(String sjId,
-      {required String ekspedisi, String layanan = '', double ongkir = 0, String resi = '', int? estimasiHari, String? biteshipOrderId}) async {
+      {required String ekspedisi, String layanan = '', double ongkir = 0, String resi = '', int? estimasiHari, String? biteshipOrderId, double? beratResi}) async {
     final s = db.store.suratJalans[sjId];
     if (s == null) return;
     db.store.suratJalans[sjId] = s.copyWith(
@@ -6301,7 +6360,8 @@ class IndopackRepository {
         ongkir: ongkir,
         noResi: resi.trim(),
         estimasiHari: estimasiHari,
-        biteshipOrderId: biteshipOrderId);
+        biteshipOrderId: biteshipOrderId,
+        beratResi: beratResi);
   }
 
   /// Kinerja tiap ekspedisi + layanan dari surat jalan yang sudah diterima (Odoo: vendor rating):

@@ -16,6 +16,7 @@ import '../nav.dart';
 import '../widgets.dart';
 import 'ongkir_sheet.dart';
 import 'order_sheets.dart';
+import '../../core/kemas.dart' show koliDariBarang;
 import 'surat_jalan.dart' show sjDiterima, terimaSheet;
 
 class _Detail {
@@ -805,7 +806,8 @@ class _KardusPesananState extends State<_KardusPesanan> {
           gap10,
           Wrap(spacing: 8, runSpacing: 8, children: [
             GkButton('Cetak label dus', icon: Icons.label_outline_rounded, kind: BtnKind.outline, small: true, onTap: () async {
-              final bytes = await PdfService.labelDusPdf(invoice: widget.d.invoice, customer: widget.d.customer, koli: koli, profile: gk.db.store.companyProfile);
+              final bytes = await PdfService.labelDusPdf(
+                  invoice: widget.d.invoice, customer: widget.d.customer, koli: koliDariBarang(koli), profile: gk.db.store.companyProfile, aturan: gk.repo.aturanUntukEkspedisi(null));
               await Printing.layoutPdf(onLayout: (_) => bytes);
             }),
             GkButton('Ekspedisi (opsional)', icon: Icons.local_shipping_outlined, kind: BtnKind.text, small: true, onTap: () => ekspedisiSheet(context, widget.d.invoice.id)),

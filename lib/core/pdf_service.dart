@@ -10,6 +10,7 @@ import 'helpers.dart';
 import 'indopack_repository.dart';
 import 'local_db.dart';
 import 'payment_methods.dart';
+import 'kemas.dart';
 
 /// InvoiceTemplate
 /// Port dari InvoiceTemplateSettings.kt
@@ -866,32 +867,15 @@ class PdfService {
   static Future<Uint8List> labelDusPdf({
     required InvoiceEntity invoice,
     required CustomerEntity? customer,
-    required List<KoliBarang> koli,
+    required List<KoliKirim> koli,
     CompanyProfileEntity? profile,
     String? nomorSj,
-    int pembagi = 6000,
+    AturanEkspedisi aturan = aturanBawaan,
   }) async {
     final pdf = pw.Document();
     final alamat = invoice.alamatTujuan(customer) ?? customer?.alamat ?? '-';
     String kg(double v) => '${v.toStringAsFixed(v < 10 ? 2 : 1).replaceAll('.', ',')} kg';
-    String cm(double p, double l, double t) => '${p.round()} x ${l.round()} x ${t.round()} cm';
-    // (produk, jenis, isi, ukuran, berat timbang, volume cm3)
-    final halaman = <(ProductEntity, String, String, String, double, double)>[];
-    for (final k in koli) {
-      final p = k.produk;
-      final isi = p.uomDusToPcs <= 0 ? k.pcsDus : p.uomDusToPcs;
-      for (var i = 0; i < k.koli; i++) {
-        final pcs = i == k.koli - 1 ? k.pcsDus - isi * (k.koli - 1) : isi;
-        halaman.add((p, 'DUS', '${Formatters.formatNumber(pcs)} pcs', p.dusLengkap ? cm(p.dusPanjang, p.dusLebar, p.dusTinggi) : 'ukuran belum diisi',
-            k.beratSatuDus(pcs), p.volumeDusCm3));
-      }
-      // Pack lepas digabung satu paket; volume = jumlah volume pack.
-      if (k.pack > 0) {
-        halaman.add((p, 'PAKET', '${k.pack} pack · ${Formatters.formatNumber(k.pcsPack)} pcs', '${k.pack} pack @ ${cm(p.packPanjang, p.packLebar, p.packTinggi)}',
-            k.beratPackKg, p.volumePackCm3 * k.pack));
-      }
-    }
-    final total = halaman.length;
+    final total = koli.length;
     final pengirim = (profile?.namaPerusahaan ?? '').isNotEmpty ? profile!.namaPerusahaan : 'Indopack Lestari';
     const abu = pw.TextStyle(fontSize: 8, color: PdfColors.grey700);
     pw.Widget kotak(String label, String nilai, {bool besar = false}) => pw.Expanded(
@@ -905,19 +889,17 @@ class PdfService {
           ),
         );
 
-    var ke = 0;
-    for (final (produk, jenis, isiLabel, ukuran, berat, volume) in halaman) {
-      ke++;
-      final nomor = ke;
-      final volKg = volume / pembagi;
-      final tagih = beratTagih(berat > volKg ? berat : volKg);
+    for (var i = 0; i < koli.length; i++) {
+      final k = koli[i];
+      final volKg = volumeKoli(k) / aturan.pembagi;
+      final tagih = tagihKoli(k, aturan);
       pdf.addPage(pw.Page(
         pageFormat: PdfPageFormat.a6,
         margin: const pw.EdgeInsets.all(16),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
             pw.Text([invoice.nomorInvoice, ?nomorSj].join(' · '), style: const pw.TextStyle(fontSize: 8)),
-            pw.Text('KOLI $nomor / $total', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+            pw.Text('KOLI ${i + 1} / $total', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
           ]),
           pw.Divider(height: 8),
           pw.Text('KEPADA', style: abu),
@@ -928,14 +910,14 @@ class PdfService {
           pw.Text('DARI', style: abu),
           pw.Text([pengirim, if ((profile?.telepon ?? '').isNotEmpty) profile!.telepon].join(' · '), style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
           pw.Divider(height: 8),
-          pw.Text('$jenis · ${produk.namaBarang} · $isiLabel', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold), maxLines: 2),
+          pw.Text(k.isi, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold), maxLines: 3),
           pw.SizedBox(height: 4),
           pw.Text('DATA EKSPEDISI', style: abu),
           pw.SizedBox(height: 2),
-          pw.Row(children: [kotak('Ukuran (P x L x T)', ukuran)]),
+          pw.Row(children: [kotak('Ukuran (P x L x T)', ukuranKoli(k))]),
           pw.Row(children: [
-            kotak('Berat timbang', berat > 0 ? kg(berat) : '-'),
-            kotak('Berat volume (/$pembagi)', volume > 0 ? kg(volKg) : '-'),
+            kotak('Berat timbang', k.kg > 0 ? kg(k.kg) : '-'),
+            kotak('Berat volume (/${aturan.pembagi})', volumeKoli(k) > 0 ? kg(volKg) : '-'),
           ]),
           pw.Row(children: [kotak('BERAT DITAGIH', tagih > 0 ? '$tagih kg' : '-', besar: true)]),
           pw.Spacer(),
@@ -945,17 +927,14 @@ class PdfService {
     }
 
     // Rekap untuk petugas loket: semua koli dalam satu halaman.
-    if (halaman.isNotEmpty) {
-      var tBerat = 0.0, tVol = 0.0, tTagih = 0;
+    if (koli.isNotEmpty) {
+      var tBerat = 0.0, tVol = 0.0;
       final baris = <List<String>>[];
-      for (var i = 0; i < halaman.length; i++) {
-        final (produk, jenis, isiLabel, ukuran, berat, volume) = halaman[i];
-        final volKg = volume / pembagi;
-        final tagih = beratTagih(berat > volKg ? berat : volKg);
-        tBerat += berat;
-        tVol += volume;
-        tTagih += tagih;
-        baris.add(['${i + 1}', '$jenis · $isiLabel', ukuran, kg(berat), kg(volKg), '$tagih kg']);
+      for (var i = 0; i < koli.length; i++) {
+        final k = koli[i];
+        tBerat += k.kg;
+        tVol += volumeKoli(k);
+        baris.add(['${i + 1}', k.isi, ukuranKoli(k), kg(k.kg), kg(volumeKoli(k) / aturan.pembagi), '${tagihKoli(k, aturan)} kg']);
       }
       pdf.addPage(pw.Page(
         pageFormat: PdfPageFormat.a6.landscape,
@@ -968,7 +947,7 @@ class PdfService {
             headers: ['No', 'Isi', 'Ukuran', 'Timbang', 'Volume', 'Ditagih'],
             data: [
               ...baris,
-              ['', 'TOTAL', '${(tVol / 1e6).toStringAsFixed(3).replaceAll('.', ',')} m3', kg(tBerat), kg(tVol / pembagi), '$tTagih kg'],
+              ['', 'TOTAL', '${(tVol / 1e6).toStringAsFixed(3).replaceAll('.', ',')} m3', kg(tBerat), kg(tVol / aturan.pembagi), '${tagihTotal(koli, aturan)} kg'],
             ],
             headerStyle: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold),
             cellStyle: const pw.TextStyle(fontSize: 7),

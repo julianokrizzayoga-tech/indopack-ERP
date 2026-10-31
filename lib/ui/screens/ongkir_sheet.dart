@@ -8,12 +8,13 @@ import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/entities.dart';
-import '../../core/indopack_repository.dart' show KoliBarang;
+import '../../core/kemas.dart';
 import '../../core/ongkir.dart';
 import '../../core/pdf_service.dart';
 import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
+import 'kemas_sheet.dart';
 import 'surat_jalan.dart' show terimaSheet;
 import 'uang.dart' show nomorWa;
 import 'wilayah_sheet.dart' show pilihWilayah;
@@ -26,14 +27,14 @@ Future<String?> _token() async {
   }
 }
 
-int get _pembagi => (gk.local.box.get('pembagi_volume') as int?) ?? 6000;
+int get _pembagi => gk.repo.aturanUntukEkspedisi(null).pembagi;
 
 /// Tanpa [sj]: bandingkan tarif seluruh pesanan. Dengan [sj]: tarif sesuai isi SJ, lalu pilih, simpan, bayar, lacak.
 Future<void> ekspedisiSheet(BuildContext context, String invoiceId, {SuratJalanEntity? sj}) async {
   final inv = gk.db.store.invoices[invoiceId];
   if (inv == null) return;
   final customer = gk.db.store.customers[inv.customerId];
-  final koli = gk.repo.kardusPesanan(invoiceId, qtyPerBaris: sj?.rincian, pembagi: _pembagi);
+  final koli = sj == null ? koliDariBarang(gk.repo.kardusPesanan(invoiceId, pembagi: _pembagi)) : gk.repo.koliSj(sj);
   await _tarifSheet(
     context,
     koli: koli,
@@ -41,8 +42,14 @@ Future<void> ekspedisiSheet(BuildContext context, String invoiceId, {SuratJalanE
     cetakLabel: sj == null
         ? null
         : () async {
+            final s = gk.db.store.suratJalans[sj.id] ?? sj;
             final bytes = await PdfService.labelDusPdf(
-                invoice: inv, customer: customer, koli: koli, profile: gk.db.store.companyProfile, nomorSj: sj.nomorSuratJalan, pembagi: _pembagi);
+                invoice: inv,
+                customer: customer,
+                koli: gk.repo.koliSj(s),
+                profile: gk.db.store.companyProfile,
+                nomorSj: s.nomorSuratJalan,
+                aturan: gk.repo.aturanUntukEkspedisi(s.ekspedisi));
             await Printing.layoutPdf(onLayout: (_) => bytes);
           },
     judul: sj == null ? 'Bandingkan ongkir' : 'Ekspedisi ${sj.nomorSuratJalan}',
@@ -132,11 +139,11 @@ Future<void> bandingkanOngkirSheet(BuildContext context) async {
     }),
   );
   if (lanjut != true || !context.mounted) return;
-  await _tarifSheet(context, koli: [gk.repo.susunKoli(p, parseAngka(qty.text), _pembagi)], judul: 'Bandingkan ongkir', tujuan: tujuan.text.trim());
+  await _tarifSheet(context, koli: koliDariBarang([gk.repo.susunKoli(p, parseAngka(qty.text), _pembagi)]), judul: 'Bandingkan ongkir', tujuan: tujuan.text.trim());
 }
 
 Future<void> _tarifSheet(BuildContext context,
-    {required List<KoliBarang> koli,
+    {required List<KoliKirim> koli,
     required String judul,
     String tujuan = '',
     SuratJalanEntity? sj,
@@ -145,8 +152,6 @@ Future<void> _tarifSheet(BuildContext context,
     Future<void> Function()? cetakLabel,
     String nomorInvoice = ''}) async {
   var penerimaAktif = penerima;
-  final dus = koli.fold(0, (a, k) => a + k.koli), pack = koli.fold(0, (a, k) => a + k.pack);
-  final ditagih = koli.fold(0, (a, k) => a + k.beratTertagih);
   final kinerja = gk.repo.kinerjaEkspedisi();
 
   final asal = TextEditingController(text: kodePosDari(gk.db.store.companyProfile?.alamat) ?? (gk.local.box.get('kode_pos_asal') as String?) ?? '');
@@ -155,6 +160,10 @@ Future<void> _tarifSheet(BuildContext context,
   final layanan = TextEditingController(text: sj?.layananEkspedisi ?? '');
   final ongkir = TextEditingController(text: (sj?.ongkir ?? 0) > 0 ? angka(sj!.ongkir!.round()) : '');
   final resi = TextEditingController(text: sj?.noResi ?? '');
+  final beratResi = TextEditingController(text: (sj?.beratResi ?? 0) > 0 ? desimal(sj!.beratResi!) : '');
+  // Koli & aturan berat terkini: hasil kemas surat jalan bisa diubah dari sheet ini.
+  List<KoliKirim> koliKini() => sj == null ? koli : gk.repo.koliSj(gk.db.store.suratJalans[sj.id] ?? sj);
+  AturanEkspedisi aturanKini() => gk.repo.aturanUntukEkspedisi(ekspedisi.text.trim().isEmpty ? sj?.ekspedisi : ekspedisi.text);
   var estimasiHari = sj?.estimasiHari;
   TarifKurir? dipilih;
   final manualNama = TextEditingController(), manualHarga = TextEditingController(), manualHari = TextEditingController();
@@ -200,7 +209,7 @@ Future<void> _tarifSheet(BuildContext context,
         }
         await jalankan(() async {
           await gk.local.box.put('kode_pos_asal', a);
-          final r = await cekTarifOnline(asal: a, tujuan: t, items: itemBiteship(koli), token: await _token());
+          final r = await cekTarifOnline(asal: a, tujuan: t, items: itemBiteshipKoli(koliKini()), token: await _token());
           ubah(() => online = r);
         });
       }
@@ -210,7 +219,20 @@ Future<void> _tarifSheet(BuildContext context,
       final kodeKurir = kodeKurirDari(ekspedisi.text);
       final belumBayar = kini != null && (kini.ongkir ?? 0) > 0 && kini.kasOngkirId == null;
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${[if (dus > 0) '$dus dus', if (pack > 0) '$pack pack'].join(' + ')} · berat ditagih $ditagih kg', style: tB),
+        Text('${koliKini().length} koli · berat ditagih ${tagihTotal(koliKini(), aturanKini())} kg (÷${aturanKini().pembagi})', style: tB),
+        if (sj != null) ...[
+          gap10,
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            GkButton('Kemas (atur dus)', icon: Icons.inventory_2_outlined, kind: BtnKind.outline, small: true, onTap: () async {
+              await kemasSheet(ctx, gk.db.store.suratJalans[sj.id] ?? sj);
+              ubah(() {});
+            }),
+            GkButton('Aturan berat', icon: Icons.tune_rounded, kind: BtnKind.text, small: true, onTap: () async {
+              await aturanEkspedisiSheet(ctx);
+              ubah(() {});
+            }),
+          ]),
+        ],
         if (cetakLabel != null) ...[
           gap10,
           GkButton('Cetak label dus (ukuran & berat untuk loket)', icon: Icons.label_outline_rounded, kind: BtnKind.outline, wide: true, onTap: cetakLabel),
@@ -322,6 +344,18 @@ Future<void> _tarifSheet(BuildContext context,
           gap10,
           GkField(label: 'No. resi', controller: resi, white: true, onChanged: (_) => ubah(() {})),
           gap10,
+          GkField(label: 'Berat ditagih di resi (kg, opsional)', controller: beratResi, keyboard: TextInputType.number, white: true, onChanged: (_) => ubah(() {})),
+          if ((double.tryParse(beratResi.text.trim().replaceAll(',', '.')) ?? 0) > 0) ...() {
+            final r = double.parse(beratResi.text.trim().replaceAll(',', '.'));
+            final kita = tagihTotal(koliKini(), aturanKini());
+            final persen = kita <= 0 ? 0.0 : (r - kita) / kita * 100;
+            return [
+              const SizedBox(height: 6),
+              Text('Label $kita kg · resi ${desimal(r)} kg · selisih ${persen >= 0 ? '+' : ''}${persen.round()}%',
+                  style: TextStyle(color: persen.abs() <= 5 ? GK.ok : GK.amberMid, fontWeight: FontWeight.w700)),
+            ];
+          }(),
+          gap10,
           GkButton('Simpan', wide: true, onTap: () async {
             if (ekspedisi.text.trim().isEmpty) {
               ubah(() => galat = 'Isi nama ekspedisi');
@@ -330,7 +364,12 @@ Future<void> _tarifSheet(BuildContext context,
             await gk.act(
                 ctx,
                 (r) => r.simpanEkspedisiSj(sj.id,
-                    ekspedisi: ekspedisi.text, layanan: layanan.text, ongkir: parseAngka(ongkir.text).toDouble(), resi: resi.text, estimasiHari: estimasiHari),
+                    ekspedisi: ekspedisi.text,
+                    layanan: layanan.text,
+                    ongkir: parseAngka(ongkir.text).toDouble(),
+                    resi: resi.text,
+                    estimasiHari: estimasiHari,
+                    beratResi: double.tryParse(beratResi.text.trim().replaceAll(',', '.'))),
                 done: 'Ekspedisi disimpan');
             ubah(() {});
           }),
@@ -367,7 +406,7 @@ Future<void> _tarifSheet(BuildContext context,
                         if (!ya) return;
                         await jalankan(() async {
                           final o = await pesanBiteship(
-                              asal: pengirim, tujuan: ke2, tarif: t, items: itemBiteship(koli), referensi: sj.nomorSuratJalan, catatan: nomorInvoice, token: await _token());
+                              asal: pengirim, tujuan: ke2, tarif: t, items: itemBiteshipKoli(koliKini()), referensi: sj.nomorSuratJalan, catatan: nomorInvoice, token: await _token());
                           await gk.repo.simpanEkspedisiSj(sj.id,
                               ekspedisi: t.kurir, layanan: t.layanan, ongkir: o.harga, resi: o.resi, estimasiHari: hariMaks(t.estimasi), biteshipOrderId: o.id);
                           ubah(() {
