@@ -11,6 +11,7 @@ import 'excel_service.dart' show PerubahanHarga, cocokTutup;
 import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'jadwal_produksi.dart';
+import 'ongkir.dart' show KinerjaKurir, kunciKurir;
 
 // ----------------------------------------------------
 // DOMAIN DATA CLASSES
@@ -6210,10 +6211,33 @@ class IndopackRepository {
   }
 
   /// Ekspedisi untuk satu surat jalan (Odoo: carrier & tracking ref di delivery order).
-  Future<void> simpanEkspedisiSj(String sjId, {required String ekspedisi, String layanan = '', double ongkir = 0, String resi = ''}) async {
+  Future<void> simpanEkspedisiSj(String sjId, {required String ekspedisi, String layanan = '', double ongkir = 0, String resi = '', int? estimasiHari}) async {
     final s = db.store.suratJalans[sjId];
     if (s == null) return;
-    db.store.suratJalans[sjId] = s.copyWith(ekspedisi: ekspedisi.trim(), layananEkspedisi: layanan.trim(), ongkir: ongkir, noResi: resi.trim());
+    db.store.suratJalans[sjId] = s.copyWith(
+        ekspedisi: ekspedisi.trim(), layananEkspedisi: layanan.trim(), ongkir: ongkir, noResi: resi.trim(), estimasiHari: estimasiHari);
+  }
+
+  /// Kinerja tiap ekspedisi + layanan dari surat jalan yang sudah diterima (Odoo: vendor rating):
+  /// jumlah kiriman, rata-rata hari sampai, dan % tepat waktu dibanding janji estimasi saat dipilih.
+  Map<String, KinerjaKurir> kinerjaEkspedisi() {
+    final kelompok = <String, List<(int, int?)>>{};
+    for (final s in db.store.suratJalans.values) {
+      // Mulai = saat SJ dibuat (atau tanggal SJ untuk data lama tanpa createdAt).
+      final mulai = s.createdAt > 0 ? s.createdAt : DateTime.tryParse(normalTanggal(s.tanggal))?.millisecondsSinceEpoch;
+      if ((s.ekspedisi ?? '').isEmpty || s.diterimaTanggal == null || mulai == null) continue;
+      final hari = math.max(1, ((s.diterimaTanggal! - mulai) / 86400000).ceil());
+      kelompok.putIfAbsent(kunciKurir(s.ekspedisi!, s.layananEkspedisi ?? ''), () => []).add((hari, s.estimasiHari));
+    }
+    double? tepat(List<(int, int?)> l) {
+      final ada = l.where((x) => x.$2 != null).toList();
+      return ada.isEmpty ? null : ada.where((x) => x.$1 <= x.$2!).length / ada.length;
+    }
+
+    return {
+      for (final e in kelompok.entries)
+        e.key: (kirim: e.value.length, rataHari: e.value.fold(0, (a, x) => a + x.$1) / e.value.length, tepatWaktu: tepat(e.value)),
+    };
   }
 
   /// Bayar ongkir surat jalan lewat catatOngkirPesanan (biaya pesanan + kas keluar, jurnal 6100); id tetap per SJ supaya tidak dobel.

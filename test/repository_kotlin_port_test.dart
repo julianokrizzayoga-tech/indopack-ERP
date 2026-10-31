@@ -1218,6 +1218,36 @@ void main() {
     expect(kodeKurirDari('JNE YES'), 'jne');
   });
 
+  test('carrierRankingUsesPriceSpeedAndOwnOnTimeHistory', () async {
+    expect((hariMaks('2 - 4 Days'), hariMaks('1 - 1 days'), hariMaks('6 - 8 hours'), hariMaks('')), (4, 1, 1, null));
+    const tarif = <TarifKurir>[
+      (kurir: 'Sentral Cargo', kode: 'sentralcargo', layanan: 'Land', harga: 159800, estimasi: '1 - 3 Days'),
+      (kurir: 'JNE', kode: 'jne', layanan: 'JNE Trucking', harga: 310500, estimasi: '3 - 4 days'),
+      (kurir: 'JNE', kode: 'jne', layanan: 'YES', harga: 616000, estimasi: '1 - 1 days'),
+    ];
+    final r = rangkingTarif(tarif, {});
+    expect(r.first.tarif.layanan, 'Land');
+    expect(r.first.label, containsAll(['Rekomendasi', 'Termurah']));
+    expect(r.firstWhere((p) => p.tarif.layanan == 'YES').label, contains('Tercepat'));
+    // Riwayat: Sentral Cargo sering telat -> turun; JNE Trucking selalu tepat -> naik.
+    final buruk = {
+      kunciKurir('Sentral Cargo', 'Land'): (kirim: 5, rataHari: 6.0, tepatWaktu: 0.0),
+      kunciKurir('JNE', 'JNE Trucking'): (kirim: 5, rataHari: 3.0, tepatWaktu: 1.0),
+    };
+    final r2 = rangkingTarif(tarif, buruk, BobotOngkir.cepat);
+    expect(r2.firstWhere((p) => p.tarif.layanan == 'JNE Trucking').label, contains('Paling tepat waktu'));
+    expect(r2.indexWhere((p) => p.tarif.layanan == 'Land'), greaterThan(0));
+
+    await repo.createInvoiceAtomic(invoice('R1'), [item('R1', 1000)]);
+    await kirim('R1');
+    final sj = db.store.suratJalans.values.firstWhere((s) => s.invoiceId == 'R1');
+    await repo.simpanEkspedisiSj(sj.id, ekspedisi: 'JNE', layanan: 'JNE Trucking', ongkir: 40000, estimasiHari: 4);
+    final mulai = sj.createdAt > 0 ? sj.createdAt : DateTime.parse(normalTanggal(sj.tanggal)).millisecondsSinceEpoch;
+    db.store.suratJalans[sj.id] = db.store.suratJalans[sj.id]!.copyWith(diterimaTanggal: mulai + 3 * 86400000);
+    final k = repo.kinerjaEkspedisi()[kunciKurir('JNE', 'JNE Trucking')]!;
+    expect((k.kirim, k.rataHari, k.tepatWaktu), (1, 3.0, 1.0));
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');

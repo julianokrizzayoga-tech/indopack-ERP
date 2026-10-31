@@ -418,6 +418,7 @@ extension SuratJalanEntityJson on SuratJalanEntity {
         'noResi': noResi,
         'kasOngkirId': kasOngkirId,
         'ongkir': ongkir,
+        'estimasiHari': estimasiHari,
       };
 }
 
@@ -445,6 +446,7 @@ SuratJalanEntity suratJalanEntityFromJson(Map<String, dynamic> m) => SuratJalanE
       noResi: m['noResi'] as String?,
       kasOngkirId: m['kasOngkirId'] as String?,
       ongkir: (m['ongkir'] as num?)?.toDouble(),
+      estimasiHari: (m['estimasiHari'] as num?)?.toInt(),
     );
 
 extension ExpenseEntityJson on ExpenseEntity {

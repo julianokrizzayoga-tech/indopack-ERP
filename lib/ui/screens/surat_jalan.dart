@@ -34,6 +34,7 @@ class SuratJalanListScreen extends StatelessWidget {
           title: 'Surat jalan',
           subtitle: '${siap.length} siap kirim · ${jalan.length} jalan',
           back: true,
+          actions: [GkIconButton(icon: Icons.compare_arrows_rounded, label: 'Bandingkan ongkir ekspedisi', onTap: () => bandingkanOngkirSheet(context))],
           children: [
             SectionHeader('Siap kirim', trailing: Text('${siap.length}', style: tSmall)),
             if (siap.isEmpty) GkCard(child: Text('Tidak ada pesanan yang menunggu dikirim.', style: tMuted)),

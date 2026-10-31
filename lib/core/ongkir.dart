@@ -1,6 +1,7 @@
 // Cek ongkir online lewat Biteship (termasuk J&T Cargo). Kunci API hanya di server web (env BITESHIP_API_KEY);
 // HP mengirim token login staf, server yang memanggil Biteship.
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
@@ -39,6 +40,64 @@ List<Map<String, Object>> itemBiteship(List<KoliBarang> koli) => [
           },
       ],
     ];
+
+/// Estimasi hari maksimum dari teks ("2 - 4 Days", "1 - 1 days", "6 - 8 hours" = 1 hari); null bila tidak terbaca.
+int? hariMaks(String estimasi) {
+  final s = estimasi.toLowerCase();
+  if (s.contains('hour') || s.contains('jam')) return 1;
+  final n = RegExp(r'\d+').allMatches(s).map((m) => int.parse(m.group(0)!)).toList();
+  return n.isEmpty ? null : n.reduce(math.max);
+}
+
+String kunciKurir(String kurir, String layanan) => '${kurir.trim().toLowerCase()}|${layanan.trim().toLowerCase()}';
+
+/// Kinerja ekspedisi dari riwayat surat jalan sendiri (Odoo: vendor rating).
+typedef KinerjaKurir = ({int kirim, double rataHari, double? tepatWaktu});
+
+/// Bobot penilaian pilihan ekspedisi: harga, kecepatan janji, ketepatan nyata.
+enum BobotOngkir {
+  hemat('Paling hemat', .7, .15, .15),
+  seimbang('Seimbang', .5, .25, .25),
+  cepat('Paling cepat', .3, .45, .25);
+
+  const BobotOngkir(this.label, this.wHarga, this.wCepat, this.wTepat);
+  final String label;
+  final double wHarga, wCepat, wTepat;
+}
+
+typedef PilihanKirim = ({TarifKurir tarif, double skor, List<String> label, KinerjaKurir? kinerja});
+
+/// Urutkan tarif: skor = bobot harga x (termurah / harga) + bobot cepat x (tercepat / hari) + bobot tepat x ketepatan.
+/// Ketepatan memakai riwayat sendiri setelah >= 3 kiriman diterima; sebelumnya dianggap netral 80%.
+List<PilihanKirim> rangkingTarif(List<TarifKurir> tarif, Map<String, KinerjaKurir> kinerja, [BobotOngkir bobot = BobotOngkir.seimbang]) {
+  final ada = tarif.where((t) => t.harga > 0).toList();
+  if (ada.isEmpty) return [];
+  final hari = [for (final t in ada) hariMaks(t.estimasi)];
+  final murah = ada.map((t) => t.harga).reduce(math.min);
+  final cepat = hari.whereType<int>().fold<int?>(null, (a, b) => a == null || b < a ? b : a);
+  KinerjaKurir? riwayat(TarifKurir t) => kinerja[kunciKurir(t.kurir, t.layanan)];
+  double tepat(TarifKurir t) => (riwayat(t)?.kirim ?? 0) >= 3 ? riwayat(t)!.tepatWaktu ?? .8 : .8;
+  final hasil = [
+    for (var i = 0; i < ada.length; i++)
+      (
+        tarif: ada[i],
+        skor: bobot.wHarga * murah / ada[i].harga +
+            bobot.wCepat * (cepat == null || hari[i] == null ? .5 : math.max(1, cepat) / math.max(1, hari[i]!)) +
+            bobot.wTepat * tepat(ada[i]),
+        label: <String>[],
+        kinerja: riwayat(ada[i]),
+        hari: hari[i],
+      ),
+  ]..sort((a, b) => b.skor.compareTo(a.skor));
+  hasil.first.label.add('Rekomendasi');
+  hasil.where((p) => p.tarif.harga == murah).first.label.add('Termurah');
+  if (cepat != null) {
+    (hasil.where((p) => p.hari == cepat).toList()..sort((a, b) => a.tarif.harga.compareTo(b.tarif.harga))).first.label.add('Tercepat');
+  }
+  final teruji = hasil.where((p) => (p.kinerja?.kirim ?? 0) >= 3 && p.kinerja!.tepatWaktu != null).toList();
+  if (teruji.isNotEmpty) teruji.reduce((a, b) => b.kinerja!.tepatWaktu! > a.kinerja!.tepatWaktu! ? b : a).label.add('Paling tepat waktu');
+  return [for (final p in hasil) (tarif: p.tarif, skor: p.skor, label: p.label, kinerja: p.kinerja)];
+}
 
 /// Kode kurir Biteship dari nama ekspedisi yang diketik (untuk lacak resi); null bila tidak dikenal.
 String? kodeKurirDari(String? nama) {
