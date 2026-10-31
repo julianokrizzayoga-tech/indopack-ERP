@@ -427,7 +427,7 @@ class _KartuTugas extends StatelessWidget {
             const SizedBox(width: 4),
             Flexible(
               child: Text(
-                '${jamPadaHari(j.rencana, hari)}${j.rencana.dikunci ? ' · slot dikunci' : ''}${t.qtyJadi > 0 ? ' · ${angka(t.qtyJadi)} sudah jadi' : ''}',
+                '${jamPadaHari(j.rencana, hari)}${j.mesin == null ? '' : ' · ${j.mesin}'}${j.rencana.dikunci ? ' · slot dikunci' : ''}${t.qtyJadi > 0 ? ' · ${angka(t.qtyJadi)} sudah jadi' : ''}',
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
               ),
             ),
@@ -781,6 +781,8 @@ Future<void> mulaiTugas(BuildContext context, ProductionTaskEntity t) async {
   final lama = {...karyawan, ...gk.db.store.productionTasks.values.map((x) => x.operator?.trim() ?? '').where((x) => x.isNotEmpty)}.toList();
   final saya = gk.repo.karyawanUntukEmail(gk.email)?.namaTugas;
   var nama = gk.isOperator ? (saya ?? gk.namaPanggil) : (lama.isNotEmpty ? lama.first : gk.namaPanggil);
+  final mesin = gk.repo.mesinAktif();
+  String? mesinDipilih = t.mesin ?? (mesin.length > 1 ? null : mesin.firstOrNull?.id);
   final ok = await showGkSheet<bool>(
     context,
     title: 'Mulai ${t.nomorTask}',
@@ -793,13 +795,21 @@ Future<void> mulaiTugas(BuildContext context, ProductionTaskEntity t) async {
           Wrap(spacing: 6, runSpacing: 6, children: [for (final o in lama) ChoiceTag(o, selected: nama == o, onTap: () => set(() => nama = o))]),
         const SizedBox(height: 10),
         GkField(label: 'Operator', controller: ctrl, onChanged: (v) => nama = v),
+        if (mesin.length > 1) ...[
+          const SizedBox(height: 12),
+          Text('Mesin', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final m in mesin) ChoiceTag('${m.nama} · ${m.warna} warna', selected: mesinDipilih == m.id, onTap: () => set(() => mesinDipilih = m.id)),
+          ]),
+        ],
         const SizedBox(height: 16),
-        GkButton('Mulai sekarang', icon: Icons.play_arrow_rounded, wide: true, onTap: () => Navigator.pop(context, true)),
+        GkButton('Mulai sekarang', icon: Icons.play_arrow_rounded, wide: true, onTap: mesin.length > 1 && mesinDipilih == null ? null : () => Navigator.pop(context, true)),
       ]);
     }),
   );
   if (ok == true && context.mounted) {
-    await gk.act(context, (r) => r.startProductionTask(t.id, nama.trim().isEmpty ? gk.namaPanggil : nama.trim()), done: 'Tugas dimulai');
+    await gk.act(context, (r) => r.startProductionTask(t.id, nama.trim().isEmpty ? gk.namaPanggil : nama.trim(), mesin: mesinDipilih), done: 'Tugas dimulai');
   }
 }
 

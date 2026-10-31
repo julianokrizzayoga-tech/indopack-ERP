@@ -9,7 +9,7 @@ import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/auth_manager.dart';
 import '../../core/entities.dart';
 import '../../core/indopack_repository.dart';
-import '../../core/jadwal_produksi.dart' show JadwalAturan, JadwalProduksi;
+import '../../core/jadwal_produksi.dart' show JadwalAturan, JadwalProduksi, Mesin;
 import '../../core/helpers.dart' show ALASAN_REJECT_BAWAAN, ALASAN_TELAT_BAWAAN, daftarAlasan;
 import '../../core/payment_methods.dart';
 import '../../core/pdf_service.dart' show InvoiceTemplate;
@@ -723,7 +723,7 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
               _ => 'Jam kerja tidak valid: selesai harus setelah mulai, istirahat di dalam jam kerja.',
             }),
             gap10,
-            GkButton('Ambil libur nasional & cuti bersama', kind: BtnKind.outline, icon: Icons.event_busy_rounded, wide: true, onTap: _ambilLibur),
+            GkButton('Ambil libur nasional', kind: BtnKind.outline, icon: Icons.event_busy_rounded, wide: true, onTap: _ambilLibur),
           ]),
         ),
         const SectionHeader('Screening'),
@@ -734,6 +734,20 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
             GkCounter(label: 'Screen sudah ada', value: _ada.round(), min: 0, max: 12, onChanged: (v) => setState(() => _ada = v.toDouble()), format: (v) => '$v jam'),
           ]),
         ),
+        SectionHeader('Mesin', action: 'Tambah', onAction: () => _ubahMesin()),
+        GkList(children: [
+          for (final m in Mesin.baca(gk.db.store.companyProfile?.daftarMesin))
+            GkTile(
+              leading: IconBox(Icons.print_rounded, soft: m.aktif ? Soft.sky : Soft.gray),
+              title: m.nama,
+              sub: '${m.warna} warna sekali jalan · ${angka(m.pcsPerJam)} cup/jam${m.aktif ? '' : ' · nonaktif'}',
+              trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
+              onTap: () => _ubahMesin(m),
+            ),
+          if (Mesin.baca(gk.db.store.companyProfile?.daftarMesin).isEmpty)
+            const GkTile(title: 'Belum ada mesin', sub: 'Jadwal memakai satu mesin dengan kecepatan di bawah'),
+        ]),
+        const Note('Dengan 2 mesin atau lebih, tugas dibagi otomatis ke mesin yang paling cepat selesai. Pesanan 2 warna di mesin 1 warna dicetak 2 kali.'),
         const SectionHeader('Kecepatan cetak'),
         GkCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -782,6 +796,33 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
         }),
       ]),
     );
+  }
+
+  Future<void> _ubahMesin([Mesin? lama]) async {
+    final nama = TextEditingController(text: lama?.nama ?? 'Mesin ${Mesin.baca(gk.db.store.companyProfile?.daftarMesin).length + 1}');
+    var warna = lama?.warna ?? 1, pcs = lama?.pcsPerJam ?? _cup;
+    var aktif = lama?.aktif ?? true;
+    final ok = await showGkSheet<bool>(
+      context,
+      title: lama == null ? 'Mesin baru' : 'Ubah mesin',
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkField(label: 'Nama mesin', controller: nama, white: true),
+            gap10,
+            Text('Warna sekali jalan', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, children: [for (final w in [1, 2, 3, 4]) ChoiceTag('$w warna', selected: warna == w, onTap: () => set(() => warna = w))]),
+            gap10,
+            GkCounter(label: 'Cup per jam', value: pcs, min: 50, step: 50, white: true, format: (v) => '${angka(v)} / jam', onChanged: (v) => set(() => pcs = v)),
+            SwitchRow(title: 'Aktif', value: aktif, onChanged: (v) => set(() => aktif = v)),
+            const SizedBox(height: 16),
+            GkButton('Simpan', wide: true, onTap: () => Navigator.pop(ctx, true)),
+          ])),
+    );
+    if (ok != true || !mounted) return;
+    final daftar = Mesin.baca(gk.db.store.companyProfile?.daftarMesin);
+    final m = Mesin(lama?.id ?? 'M${DateTime.now().millisecondsSinceEpoch}', nama.text.trim().isEmpty ? 'Mesin' : nama.text.trim(), warna: warna, pcsPerJam: pcs, aktif: aktif);
+    await gk.act(context, (r) => r.simpanMesin([for (final x in daftar) x.id == m.id ? m : x, if (lama == null) m]), done: 'Mesin disimpan');
+    if (mounted) setState(() {});
   }
 
   /// Libur nasional + cuti bersama tahun ini & depan dari kalender Google Indonesia → 0 jam kerja di jadwal.

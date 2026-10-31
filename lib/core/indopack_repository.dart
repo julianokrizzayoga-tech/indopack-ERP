@@ -441,7 +441,10 @@ class JadwalTask {
   final double jam;
   final JadwalRencana rencana;
 
-  const JadwalTask(this.task, this.jam, this.rencana);
+  /// Nama mesin (bila mesin lebih dari satu).
+  final String? mesin;
+
+  const JadwalTask(this.task, this.jam, this.rencana, {this.mesin});
 }
 
 class HasilJadwal {
@@ -449,7 +452,10 @@ class HasilJadwal {
   final Map<LocalDate, double> beban;
   final JadwalAturan aturan;
 
-  const HasilJadwal(this.tugas, this.beban, this.aturan);
+  /// Jumlah mesin aktif: kapasitas harian = jam kerja × jumlah mesin.
+  final int jumlahMesin;
+
+  const HasilJadwal(this.tugas, this.beban, this.aturan, {this.jumlahMesin = 1});
 
   JadwalTask? untuk(String taskId) {
     for (final t in tugas) {
@@ -458,7 +464,7 @@ class HasilJadwal {
     return null;
   }
 
-  double kapasitas(LocalDate tgl) => JadwalProduksi.kapasitas(tgl, aturan);
+  double kapasitas(LocalDate tgl) => JadwalProduksi.kapasitas(tgl, aturan) * jumlahMesin;
 }
 
 class CekJadwal {
@@ -5234,9 +5240,10 @@ class IndopackRepository {
     db.store.productionTasks[task.id] = task;
   }
 
-  Future<void> startProductionTask(String taskId, String operatorName) async {
-    final task = db.store.productionTasks[taskId];
+  Future<void> startProductionTask(String taskId, String operatorName, {String? mesin}) async {
+    var task = db.store.productionTasks[taskId];
     if (task == null) return;
+    if (mesin != null) task = task.copyWith(mesin: mesin);
     final assignedOp = operatorName.trim().isEmpty
         ? (task.operator ?? 'Operator')
         : operatorName;
@@ -5701,10 +5708,24 @@ class IndopackRepository {
     return n;
   }
 
-  double jamTask(ProductionTaskEntity task, JadwalAturan a) {
+  /// Mesin aktif dari Aturan produksi (kosong = satu mesin dengan kecepatan bawaan).
+  List<Mesin> mesinAktif([CompanyProfileEntity? p]) => Mesin.baca((p ?? db.store.companyProfile)?.daftarMesin).where((m) => m.aktif).toList();
+
+  Future<void> simpanMesin(List<Mesin> daftar) async {
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    await saveCompanyProfile(p.copyWith(daftarMesin: Mesin.tulis(daftar), updatedAt: DateTime.now().millisecondsSinceEpoch));
+  }
+
+  double jamTask(ProductionTaskEntity task, JadwalAturan a, [Mesin? m]) {
     final sisa = task.qtyTarget - task.qtyJadi;
-    // 2 warna = 2 kali cetak: qty efektif dikali jumlah warna.
-    final jam = JadwalProduksi.jamTask(sisa * jumlahWarnaTugas(task), task.logoBaru, JadwalProduksi.kecepatan(task.namaBarang, a), a);
+    // Warna dicetak per jalan: 2 warna di mesin 1 warna = 2 kali; di mesin 2 warna = sekali.
+    final warna = jumlahWarnaTugas(task);
+    final jalan = m == null ? warna : m.jalan(warna);
+    final bowl = JadwalProduksi.isBowl(task.namaBarang);
+    final kecepatan = m == null
+        ? JadwalProduksi.kecepatan(task.namaBarang, a)
+        : (bowl ? math.max(1, (a.pcsPerJamBowl * m.pcsPerJam / math.max(1, a.pcsPerJamCup)).round()) : m.pcsPerJam);
+    final jam = JadwalProduksi.jamTask(sisa * jalan, task.logoBaru, kecepatan, a);
     // Sebagian sudah dicetak: screen sudah jadi, tinggal sisa cetak.
     return task.qtyJadi > 0 ? jam - (task.logoBaru ? a.jamScreenBaru : a.jamScreenAda) : jam;
   }
@@ -5792,7 +5813,10 @@ class IndopackRepository {
     final a = aturanJadwal(profil);
     final jamMulai = a.jamMulai.floor(), menitMulai = ((a.jamMulai - jamMulai) * 60).round();
     final antrean = urutkanAntrean(tasks, a, dari == null ? DateTime.now() : DateTime(start.year, start.month, start.day, jamMulai, menitMulai));
-    final jamMap = {for (final t in antrean) t.id: jamTask(t, a)};
+    final mesin = mesinAktif(profil);
+    if (mesin.length > 1) return _susunMultiMesin(antrean, mesin, a, start, dari);
+    final satu = mesin.firstOrNull;
+    final jamMap = {for (final t in antrean) t.id: jamTask(t, a, satu)};
     // Jadwal hari ini mulai dari jam sekarang (jam yang sudah lewat tidak bisa dipakai).
     final mulaiOffset = dari == null ? JadwalProduksi.offsetDari(DateTime.now(), a) : 0.0;
     final h = JadwalProduksi.susun(
@@ -5816,6 +5840,47 @@ class IndopackRepository {
       h.beban,
       a,
     );
+  }
+
+  /// Lebih dari satu mesin (Odoo: work center): tiap tugas, menurut urutan prioritas, masuk ke mesin yang paling
+  /// cepat menyelesaikannya (beban mesin + lama tugas di mesin itu). Tugas yang sudah dimulai tetap di mesinnya.
+  HasilJadwal _susunMultiMesin(List<ProductionTaskEntity> antrean, List<Mesin> mesin, JadwalAturan a, LocalDate start, LocalDate? dari) {
+    final beban = {for (final m in mesin) m.id: 0.0};
+    final perMesin = {for (final m in mesin) m.id: <ProductionTaskEntity>[]};
+    for (final t in antrean) {
+      final kunci = mesin.where((m) => m.id == t.mesin).toList();
+      final pilihan = kunci.isNotEmpty ? kunci : mesin;
+      final m = pilihan.reduce((x, y) => beban[x.id]! + jamTask(t, a, x) <= beban[y.id]! + jamTask(t, a, y) ? x : y);
+      beban[m.id] = beban[m.id]! + jamTask(t, a, m);
+      perMesin[m.id]!.add(t);
+    }
+    final mulaiOffset = dari == null ? JadwalProduksi.offsetDari(DateTime.now(), a) : 0.0;
+    final hasil = <String, JadwalTask>{};
+    final total = <LocalDate, double>{};
+    for (final m in mesin) {
+      final list = perMesin[m.id]!;
+      if (list.isEmpty) continue;
+      final h = JadwalProduksi.susun(
+        [
+          for (final t in list)
+            JadwalItem(
+              id: t.id,
+              jam: jamTask(t, a, m),
+              deadline: tanggalLokal(t.deadlineTanggal),
+              deadlineWaktu: deadlineWaktu(t),
+              kunci: t.status.toLowerCase() == 'proses' ? null : slotKunciWaktu(t),
+            ),
+        ],
+        start,
+        a,
+        mulaiOffset: mulaiOffset,
+      );
+      for (final t in list) {
+        hasil[t.id] = JadwalTask(t, jamTask(t, a, m), h.untuk(t.id)!, mesin: m.nama);
+      }
+      h.beban.forEach((d, v) => total[d] = (total[d] ?? 0) + v);
+    }
+    return HasilJadwal([for (final t in antrean) hasil[t.id]!], total, a, jumlahMesin: mesin.length);
   }
 
   Future<CekJadwal> cekJadwalPesanan(

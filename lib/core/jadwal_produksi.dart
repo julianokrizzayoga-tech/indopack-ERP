@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 // JadwalProduksi (Flutter) — 1:1 port dari com.gudangku.admin.utils.JadwalProduksi.kt.
 // Menghitung jam persiapan screen + sablon dan menyusun antrean kerja harian (Odoo Work Center).
 
@@ -443,3 +445,25 @@ class JadwalProduksi {
     }).join(';');
   }
 }
+
+/// Mesin sablon (Odoo: work center): berapa warna sekali jalan dan kecepatan cetaknya.
+class Mesin {
+  const Mesin(this.id, this.nama, {this.warna = 1, this.pcsPerJam = 1000, this.aktif = true});
+  final String id, nama;
+  final int warna, pcsPerJam;
+  final bool aktif;
+
+  String get teks => '$id|$nama|$warna|$pcsPerJam|${aktif ? 1 : 0}';
+
+  /// Berapa kali jalan untuk [jumlahWarna] warna (2 warna di mesin 1 warna = 2 kali).
+  int jalan(int jumlahWarna) => (jumlahWarna + warna - 1) ~/ warna;
+
+  static List<Mesin> baca(String? teks) => [
+        for (final b in (teks ?? '').split('\n'))
+          if (b.split('|') case [final id, final nama, final w, final p, final a] when id.trim().isNotEmpty)
+            Mesin(id.trim(), nama.trim(), warna: (int.tryParse(w.trim()) ?? 1).clamp(1, 8), pcsPerJam: math.max(1, int.tryParse(p.trim()) ?? 1000), aktif: a.trim() != '0'),
+      ];
+
+  static String tulis(List<Mesin> l) => l.map((m) => m.teks).join('\n');
+}
+

@@ -580,6 +580,7 @@ extension ProductionTaskEntityJson on ProductionTaskEntity {
         'qtyJadi': qtyJadi,
         'sumber': sumber,
         'customerId': customerId,
+        'mesin': mesin,
       };
 }
 
@@ -613,6 +614,7 @@ ProductionTaskEntity productionTaskEntityFromJson(Map<String, dynamic> m) => Pro
       qtyJadi: (m['qtyJadi'] as num?)?.toInt() ?? 0,
       sumber: m['sumber'] as String? ?? 'PESANAN',
       customerId: m['customerId'] as String?,
+      mesin: m['mesin'] as String?,
     );
 
 extension ProductionTaskInvoiceCrossRefJson on ProductionTaskInvoiceCrossRef {
@@ -746,6 +748,7 @@ extension CompanyProfileEntityJson on CompanyProfileEntity {
         'updatedAt': updatedAt,
         'jamKerjaPerHari': jamKerjaPerHari,
         'jamKerjaKhusus': jamKerjaKhusus,
+        'daftarMesin': daftarMesin,
         'jamScreenBaru': jamScreenBaru,
         'jamScreenAda': jamScreenAda,
         'pcsPerJamCup': pcsPerJamCup,
@@ -781,6 +784,7 @@ CompanyProfileEntity companyProfileEntityFromJson(Map<String, dynamic> m) => Com
       updatedAt: (m['updatedAt'] as num).toInt(),
       jamKerjaPerHari: (m['jamKerjaPerHari'] as num).toDouble(),
       jamKerjaKhusus: m['jamKerjaKhusus'] as String,
+      daftarMesin: m['daftarMesin'] as String? ?? '',
       jamScreenBaru: (m['jamScreenBaru'] as num).toDouble(),
       jamScreenAda: (m['jamScreenAda'] as num).toDouble(),
       pcsPerJamCup: (m['pcsPerJamCup'] as num).toInt(),

@@ -1424,6 +1424,9 @@ class ProductionTaskEntity {
   /// Untuk STOK_CUSTOMER: hasil cetak jadi sisa sablon customer ini.
   final String? customerId;
 
+  /// Mesin yang dipakai (dipilih saat Mulai); null = dibagi otomatis oleh penjadwal.
+  final String? mesin;
+
   const ProductionTaskEntity({
     required this.id,
     required this.nomorTask,
@@ -1454,6 +1457,7 @@ class ProductionTaskEntity {
     this.qtyJadi = 0,
     this.sumber = 'PESANAN',
     this.customerId,
+    this.mesin,
   }) : createdAt = createdAt ?? 0;
 
   ProductionTaskEntity copyWith({
@@ -1486,6 +1490,7 @@ class ProductionTaskEntity {
     int? qtyJadi,
     String? sumber,
     String? customerId,
+    String? mesin,
   }) =>
       ProductionTaskEntity(
         id: id ?? this.id,
@@ -1517,6 +1522,7 @@ class ProductionTaskEntity {
         qtyJadi: qtyJadi ?? this.qtyJadi,
         sumber: sumber ?? this.sumber,
         customerId: customerId ?? this.customerId,
+        mesin: mesin ?? this.mesin,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1549,6 +1555,7 @@ class ProductionTaskEntity {
         'qtyJadi': qtyJadi,
         'sumber': sumber,
         'customerId': customerId,
+        'mesin': mesin,
       };
 
   factory ProductionTaskEntity.fromFirestore(String id, Map<String, dynamic> data) => ProductionTaskEntity(
@@ -1581,6 +1588,7 @@ class ProductionTaskEntity {
         qtyJadi: (data['qtyJadi'] as num?)?.toInt() ?? 0,
         sumber: data['sumber'] as String? ?? 'PESANAN',
         customerId: data['customerId'] as String?,
+        mesin: data['mesin'] as String?,
       );
 }
 
@@ -1847,6 +1855,9 @@ class CompanyProfileEntity {
   final int updatedAt;
   final double jamKerjaPerHari;
   final String jamKerjaKhusus;
+
+  /// Mesin sablon (Odoo: work center), satu per baris: id|nama|warna per jalan|pcs per jam|aktif.
+  final String daftarMesin;
   final double jamScreenBaru;
   final double jamScreenAda;
   final int pcsPerJamCup;
@@ -1887,6 +1898,7 @@ class CompanyProfileEntity {
     this.updatedAt = 0,
     this.jamKerjaPerHari = 10.0,
     this.jamKerjaKhusus = '',
+    this.daftarMesin = '',
     this.jamScreenBaru = 2.0,
     this.jamScreenAda = 1.0,
     this.pcsPerJamCup = 1000,
@@ -1923,6 +1935,7 @@ class CompanyProfileEntity {
     int? updatedAt,
     double? jamKerjaPerHari,
     String? jamKerjaKhusus,
+    String? daftarMesin,
     double? jamScreenBaru,
     double? jamScreenAda,
     int? pcsPerJamCup,
@@ -1956,6 +1969,7 @@ class CompanyProfileEntity {
         updatedAt: updatedAt ?? this.updatedAt,
         jamKerjaPerHari: jamKerjaPerHari ?? this.jamKerjaPerHari,
         jamKerjaKhusus: jamKerjaKhusus ?? this.jamKerjaKhusus,
+        daftarMesin: daftarMesin ?? this.daftarMesin,
         jamScreenBaru: jamScreenBaru ?? this.jamScreenBaru,
         jamScreenAda: jamScreenAda ?? this.jamScreenAda,
         pcsPerJamCup: pcsPerJamCup ?? this.pcsPerJamCup,
@@ -1988,6 +2002,7 @@ class CompanyProfileEntity {
         'logoPath': logoPath,
         'jamKerjaPerHari': jamKerjaPerHari,
         'jamKerjaKhusus': jamKerjaKhusus,
+        'daftarMesin': daftarMesin,
         'jamScreenBaru': jamScreenBaru,
         'jamScreenAda': jamScreenAda,
         'pcsPerJamCup': pcsPerJamCup,
@@ -2023,6 +2038,7 @@ class CompanyProfileEntity {
         updatedAt: (data['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
         jamKerjaPerHari: (data['jamKerjaPerHari'] as num?)?.toDouble() ?? 10.0,
         jamKerjaKhusus: data['jamKerjaKhusus'] as String? ?? '',
+        daftarMesin: data['daftarMesin'] as String? ?? '',
         jamScreenBaru: (data['jamScreenBaru'] as num?)?.toDouble() ?? 2.0,
         jamScreenAda: (data['jamScreenAda'] as num?)?.toDouble() ?? 1.0,
         pcsPerJamCup: (data['pcsPerJamCup'] as num?)?.toInt() ?? 1000,

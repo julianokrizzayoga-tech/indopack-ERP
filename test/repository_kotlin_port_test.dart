@@ -1122,6 +1122,22 @@ void main() {
     expect(repo.pcsBorongan(db.store.karyawans['K1']!, DateTime(2026, 10, 1), DateTime(2026, 10, 31)), 1020);
   });
 
+  test('twoMachinesShareTheQueueAndTwoColourMachineRunsOnce', () async {
+    final a = repo.aturanJadwal(db.store.companyProfile);
+    const m1 = Mesin('M1', 'Mesin 1'), m2 = Mesin('M2', 'Mesin 2 warna', warna: 2);
+    expect((m1.jalan(2), m2.jalan(2), m2.jalan(3)), (2, 1, 2));
+    expect(Mesin.baca(Mesin.tulis([m1, m2])).map((m) => (m.id, m.warna)), [('M1', 1), ('M2', 2)]);
+    await repo.simpanMesin([m1, m2]);
+    ProductionTaskEntity t(String id) =>
+        ProductionTaskEntity(id: id, nomorTask: id, kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: 7000, deadlineTanggal: '2026-10-30', logoBaru: false);
+    db.store.productionTasks['A'] = t('A');
+    db.store.productionTasks['B'] = t('B');
+    final h = repo.susunJadwal([db.store.productionTasks['A']!, db.store.productionTasks['B']!], db.store.companyProfile, LocalDate.parse('2026-10-21'));
+    // Dua tugas 8 jam dibagi ke dua mesin, bukan antre di satu mesin.
+    expect(h.tugas.map((x) => x.mesin).toSet(), {'Mesin 1', 'Mesin 2 warna'});
+    expect(h.kapasitas(LocalDate.parse('2026-10-21')), closeTo(a.jamKerjaPerHari * 2, 1e-9));
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');
