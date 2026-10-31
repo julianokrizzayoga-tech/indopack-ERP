@@ -228,7 +228,7 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                   ]),
                 ]);
               }(),
-            if (!gk.isOperator) ...() {
+            ...() {
               final saran = repo.saranGabung();
               final gabung = gk.db.store.productionTasks.values.where((t) => t.ikutTugas != null && t.status.toLowerCase() != 'selesai').toList();
               if (saran.isEmpty && gabung.isEmpty) return const <Widget>[];
@@ -239,9 +239,20 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                     GkTile(
                       leading: const IconBox(Icons.merge_rounded, soft: Soft.ok),
                       title: '${s.ikut.namaBarang} · ${_customerTask(s.ikut) ?? s.ikut.nomorTask}',
-                      sub: 'Kerjakan setelah ${s.pemimpin.nomorTask} · hemat ${_jam(s.hematJam)} screen · tidak ada yang jadi telat',
-                      trailing: GkButton('Gabung', kind: BtnKind.tonal, small: true,
-                          onTap: () => gk.act(context, (r) => r.gabungTugas(s.ikut.id, s.pemimpin.id), done: '${s.ikut.nomorTask} digabung setelah ${s.pemimpin.nomorTask}')),
+                      sub: 'Kerjakan setelah ${s.pemimpin.nomorTask} · hemat ${_jam(s.hematJam)} screen · tidak ada yang jadi telat${s.pasti ? '' : ' · cek desain dulu'}',
+                      trailing: GkButton('Gabung', kind: BtnKind.tonal, small: true, onTap: () async {
+                        if (!s.pasti) {
+                          final ya = await confirmDialog(
+                            context,
+                            title: 'Apakah desain sama?',
+                            message: 'Desain ${s.ikut.nomorTask} belum tercatat. Gabung hanya bila logo & warnanya sama dengan ${s.pemimpin.nomorTask} (customer sama), supaya screen tidak dipasang ulang.',
+                            yes: 'Ya, sama',
+                            icon: Icons.merge_rounded,
+                          );
+                          if (!ya || !context.mounted) return;
+                        }
+                        await gk.act(context, (r) => r.gabungTugas(s.ikut.id, s.pemimpin.id), done: '${s.ikut.nomorTask} digabung setelah ${s.pemimpin.nomorTask}');
+                      }),
                     ),
                   for (final t in gabung)
                     GkTile(

@@ -22,6 +22,12 @@ class ProductEntity {
   final double hargaJual;
   final bool isHargaBeliEstimasi;
   final int uomDusToPcs;
+
+  /// Kardus (Odoo: product packaging): ukuran luar dalam cm dan berat 1 dus penuh dalam kg.
+  final double dusPanjang, dusLebar, dusTinggi, dusBerat;
+
+  double get volumeDusCm3 => dusPanjang * dusLebar * dusTinggi;
+  bool get dusLengkap => dusPanjang > 0 && dusLebar > 0 && dusTinggi > 0 && dusBerat > 0;
   final int? _moq;
   int get moq => _moq ?? (kategori.toUpperCase() == 'TUTUP' ? 0 : 1000);
   /// MOQ diisi sendiri (bukan angka bawaan).
@@ -51,6 +57,10 @@ class ProductEntity {
     this.hargaJual = 0.0,
     this.isHargaBeliEstimasi = false,
     this.uomDusToPcs = 1000,
+    this.dusPanjang = 0,
+    this.dusLebar = 0,
+    this.dusTinggi = 0,
+    this.dusBerat = 0,
     int? moq,
     this.stokMaks = 0,
     this.areaCetak,
@@ -79,6 +89,10 @@ class ProductEntity {
     double? hargaJual,
     bool? isHargaBeliEstimasi,
     int? uomDusToPcs,
+    double? dusPanjang,
+    double? dusLebar,
+    double? dusTinggi,
+    double? dusBerat,
     int? moq,
     int? stokMaks,
     Object? areaCetak = _sentinel,
@@ -105,6 +119,10 @@ class ProductEntity {
       hargaJual: hargaJual ?? this.hargaJual,
       isHargaBeliEstimasi: isHargaBeliEstimasi ?? this.isHargaBeliEstimasi,
       uomDusToPcs: uomDusToPcs ?? this.uomDusToPcs,
+      dusPanjang: dusPanjang ?? this.dusPanjang,
+      dusLebar: dusLebar ?? this.dusLebar,
+      dusTinggi: dusTinggi ?? this.dusTinggi,
+      dusBerat: dusBerat ?? this.dusBerat,
       moq: moq ?? _moq,
       stokMaks: stokMaks ?? this.stokMaks,
       areaCetak: identical(areaCetak, _sentinel) ? this.areaCetak : areaCetak as String?,
@@ -134,6 +152,10 @@ class ProductEntity {
         'hargaJual': hargaJual,
         'isHargaBeliEstimasi': isHargaBeliEstimasi,
         'uomDusToPcs': uomDusToPcs,
+        'dusPanjang': dusPanjang,
+        'dusLebar': dusLebar,
+        'dusTinggi': dusTinggi,
+        'dusBerat': dusBerat,
         'moq': moq,
         'isArchived': isArchived,
         'updatedAt': updatedAt,
@@ -161,6 +183,10 @@ class ProductEntity {
       hargaJual: (data['hargaJual'] as num?)?.toDouble() ?? 0.0,
       isHargaBeliEstimasi: data['isHargaBeliEstimasi'] as bool? ?? false,
       uomDusToPcs: (data['uomDusToPcs'] as num?)?.toInt() ?? 1000,
+      dusPanjang: (data['dusPanjang'] as num?)?.toDouble() ?? 0,
+      dusLebar: (data['dusLebar'] as num?)?.toDouble() ?? 0,
+      dusTinggi: (data['dusTinggi'] as num?)?.toDouble() ?? 0,
+      dusBerat: (data['dusBerat'] as num?)?.toDouble() ?? 0,
       moq: (data['moq'] as num?)?.toInt() ?? (kat.toUpperCase() == 'TUTUP' ? 0 : 1000),
       isArchived: data['isArchived'] as bool? ?? false,
       updatedAt: (data['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,

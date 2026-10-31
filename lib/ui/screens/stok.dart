@@ -531,6 +531,9 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
           if ((p.gramasi ?? '').isNotEmpty) KV('Gramasi', p.gramasi!),
           KV('Area cetak', (p.areaCetak ?? '').isEmpty ? 'belum diisi' : '${p.areaCetak} cm', color: (p.areaCetak ?? '').isEmpty ? GK.muted : GK.ok),
           KV('Isi per dus', '${angka(p.uomDusToPcs)} pcs'),
+          KV('Kardus', p.dusLengkap
+              ? '${desimal(p.dusPanjang)}×${desimal(p.dusLebar)}×${desimal(p.dusTinggi)} cm · ${desimal(p.dusBerat)} kg'
+              : 'belum diisi', color: p.dusLengkap ? GK.ok : GK.muted),
         ]),
       ),
       const SectionHeader('Aturan jual'),
@@ -809,6 +812,11 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
   late final _area = TextEditingController(text: p?.areaCetak ?? '');
   late int _stokAwal = 0;
   late int _isiDus = p?.uomDusToPcs ?? 1000;
+  late final _dusP = TextEditingController(text: (p?.dusPanjang ?? 0) > 0 ? desimal(p!.dusPanjang) : '');
+  late final _dusL = TextEditingController(text: (p?.dusLebar ?? 0) > 0 ? desimal(p!.dusLebar) : '');
+  late final _dusT = TextEditingController(text: (p?.dusTinggi ?? 0) > 0 ? desimal(p!.dusTinggi) : '');
+  late final _dusB = TextEditingController(text: (p?.dusBerat ?? 0) > 0 ? desimal(p!.dusBerat) : '');
+  double _d(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
   bool _busy = false;
 
   // SKU otomatis = buildKodeAndNama di ProductDialogs.kt:
@@ -918,14 +926,34 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
             ]),
           ),
         ],
+        const SectionHeader('Kardus'),
+        GkCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkCounter(label: 'Isi per dus (pcs)', value: _isiDus, step: 50, min: 1, format: angka, onChanged: (v) => setState(() => _isiDus = v)),
+            gap10,
+            Row(children: [
+              Expanded(child: GkField(label: 'P (cm)', controller: _dusP, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
+              const SizedBox(width: 8),
+              Expanded(child: GkField(label: 'L (cm)', controller: _dusL, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
+              const SizedBox(width: 8),
+              Expanded(child: GkField(label: 'T (cm)', controller: _dusT, keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
+            ]),
+            gap10,
+            GkField(label: 'Berat 1 dus penuh (kg)', controller: _dusB, keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+            gap10,
+            Text(
+              _d(_dusP) * _d(_dusL) * _d(_dusT) > 0
+                  ? 'Volume ${(_d(_dusP) * _d(_dusL) * _d(_dusT) / 1e6).toStringAsFixed(3)} m³ · berat volumetrik ${(_d(_dusP) * _d(_dusL) * _d(_dusT) / 6000).toStringAsFixed(1)} kg (÷6000)'
+                  : 'Isi ukuran luar kardus; volume & berat volumetrik dihitung otomatis.',
+              style: tSmall,
+            ),
+          ]),
+        ),
         const SectionHeader('Stok & aturan'),
         GkCard(
           child: Column(children: [
             if (baru) ...[
-              Two(
-                GkCounter(label: 'Stok awal (pcs)', value: _stokAwal, step: 500, format: angka, onChanged: (v) => setState(() => _stokAwal = v)),
-                GkCounter(label: 'Isi per dus', value: _isiDus, step: 50, min: 1, format: angka, onChanged: (v) => setState(() => _isiDus = v)),
-              ),
+              GkCounter(label: 'Stok awal (pcs)', value: _stokAwal, step: 500, format: angka, onChanged: (v) => setState(() => _stokAwal = v)),
               gap10,
             ],
             Row(children: [
@@ -978,7 +1006,11 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
       moq: parseAngka(_moq.text),
       areaCetak: _area.text.trim().isEmpty ? null : _area.text.trim(),
       stockQty: baru ? _stokAwal : null,
-      uomDusToPcs: baru ? _isiDus : null,
+      uomDusToPcs: _isiDus,
+      dusPanjang: _d(_dusP),
+      dusLebar: _d(_dusL),
+      dusTinggi: _d(_dusT),
+      dusBerat: _d(_dusB),
       updatedAt: DateTime.now().millisecondsSinceEpoch,
     );
     final ok = await gk.act(context, (r) async {

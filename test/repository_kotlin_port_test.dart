@@ -962,7 +962,7 @@ void main() {
     expect(m['Area cetak']!.map((p) => p.kodeBarang), contains('BARU'));
     expect(m['MOQ']!.map((p) => p.kodeBarang), contains('BARU'));
     db.store.products['BARU'] = const ProductEntity(
-        kodeBarang: 'BARU', namaBarang: 'Cup baru', kategori: 'BODY', hargaBeli: 300, hargaJual: 500, moq: 1000, stokMaks: 20000, uomDusToPcs: 1000, areaCetak: '7x6', gramasi: '9');
+        kodeBarang: 'BARU', namaBarang: 'Cup baru', kategori: 'BODY', hargaBeli: 300, hargaJual: 500, moq: 1000, stokMaks: 20000, uomDusToPcs: 1000, areaCetak: '7x6', gramasi: '9', dusPanjang: 60, dusLebar: 40, dusTinggi: 45, dusBerat: 8);
     expect(repo.kelengkapanBarang().values.expand((l) => l).map((p) => p.kodeBarang), isNot(contains('BARU')));
   });
 
@@ -1169,6 +1169,16 @@ void main() {
     expect(urut.indexOf('G2'), urut.indexOf('G1') + 1);
     await repo.gabungTugas('G2', null);
     expect(db.store.productionTasks['G2']!.ikutTugas, isNull);
+  });
+
+  test('cartonsWeightAndVolumePerOrder', () async {
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(uomDusToPcs: 1000, dusPanjang: 60, dusLebar: 40, dusTinggi: 45, dusBerat: 8);
+    await repo.createInvoiceAtomic(invoice('K1'), [item('K1', 2500)]);
+    final k = repo.kardusPesanan('K1').single;
+    expect(k.koli, 3); // 2.500 pcs ÷ 1.000 per dus = 3 dus (dus terakhir 500)
+    expect(k.beratKg, closeTo(20, 1e-9));
+    expect(k.volumeCm3, 60 * 40 * 45 * 3);
+    expect(repo.kardusPesanan('K1', qtyPerBaris: {itemsOf('K1').single.id: 1000}).single.koli, 1, reason: 'kirim sebagian');
   });
 
   test('testDataWipeKeepsMastersAndZeroesStock', () async {

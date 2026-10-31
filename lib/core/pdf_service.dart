@@ -858,6 +858,58 @@ class PdfService {
     await Printing.layoutPdf(onLayout: (_) => bytes);
   }
 
+  /// Label dus A6 untuk ekspedisi: satu halaman per dus (kepada, dari, isi, dus ke-n, ukuran & berat).
+  static Future<Uint8List> labelDusPdf({
+    required InvoiceEntity invoice,
+    required CustomerEntity? customer,
+    required List<KoliBarang> koli,
+    CompanyProfileEntity? profile,
+  }) async {
+    final pdf = pw.Document();
+    final total = koli.fold(0, (a, k) => a + k.koli);
+    final alamat = invoice.alamatTujuan(customer) ?? customer?.alamat ?? '-';
+    var ke = 0;
+    String dim(ProductEntity p) => p.dusLengkap
+        ? '${Formatters.formatNumber(p.dusPanjang.round())} x ${Formatters.formatNumber(p.dusLebar.round())} x ${Formatters.formatNumber(p.dusTinggi.round())} cm'
+        : 'ukuran belum diisi';
+    for (final k in koli) {
+      final isi = k.produk.uomDusToPcs <= 0 ? k.qty : k.produk.uomDusToPcs;
+      for (var i = 0; i < k.koli; i++) {
+        ke++;
+        final pcs = i == k.koli - 1 ? k.qty - isi * (k.koli - 1) : isi;
+        final berat = k.produk.uomDusToPcs <= 0 ? 0.0 : k.produk.dusBerat * pcs / k.produk.uomDusToPcs;
+        final nomor = ke;
+        pdf.addPage(pw.Page(
+          pageFormat: PdfPageFormat.a6,
+          margin: const pw.EdgeInsets.all(18),
+          build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+              pw.Text(invoice.nomorInvoice, style: const pw.TextStyle(fontSize: 9)),
+              pw.Text('DUS $nomor / $total', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+            ]),
+            pw.Divider(),
+            pw.Text('KEPADA', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+            pw.Text(customer?.namaCustomer ?? 'Pelanggan', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+            pw.Text(alamat, style: const pw.TextStyle(fontSize: 10), maxLines: 4),
+            if ((customer?.phone ?? '').isNotEmpty) pw.Text('Telp ${customer!.phone}', style: const pw.TextStyle(fontSize: 10)),
+            pw.SizedBox(height: 8),
+            pw.Text('DARI', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+            pw.Text((profile?.namaPerusahaan ?? '').isNotEmpty ? profile!.namaPerusahaan : 'Indopack Lestari', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+            if ((profile?.telepon ?? '').isNotEmpty) pw.Text('Telp ${profile!.telepon}', style: const pw.TextStyle(fontSize: 9)),
+            pw.Divider(),
+            pw.Text('${k.produk.namaBarang} · ${Formatters.formatNumber(pcs)} pcs', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 4),
+            pw.Text('Ukuran: ${dim(k.produk)}', style: const pw.TextStyle(fontSize: 10)),
+            pw.Text('Berat: ${berat > 0 ? '${berat.toStringAsFixed(1)} kg' : 'belum diisi'}', style: const pw.TextStyle(fontSize: 10)),
+            pw.Spacer(),
+            pw.Text('Jangan dibanting · jangan ditumpuk terbalik', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+          ]),
+        ));
+      }
+    }
+    return pdf.save();
+  }
+
   static Future<void> shareSuratJalanPdf({
     required SuratJalanEntity suratJalan,
     required InvoiceEntity invoice,

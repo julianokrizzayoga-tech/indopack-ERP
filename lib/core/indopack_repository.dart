@@ -454,6 +454,15 @@ class OeeMesin {
   double? get oee => ketersediaan == null || kinerja == null || kualitas == null ? null : ketersediaan! * kinerja! * kualitas!;
 }
 
+/// Kardus satu barang dalam pengiriman: berapa dus, berat, volume (dari data kardus barang).
+class KoliBarang {
+  const KoliBarang(this.produk, this.qty, this.koli);
+  final ProductEntity produk;
+  final int qty, koli;
+  double get beratKg => produk.uomDusToPcs <= 0 ? 0 : produk.dusBerat * qty / produk.uomDusToPcs;
+  double get volumeCm3 => produk.volumeDusCm3 * koli;
+}
+
 class JadwalTask {
   final ProductionTaskEntity task;
   final double jam;
@@ -4405,6 +4414,7 @@ class IndopackRepository {
       if (p.uomDusToPcs <= 1) kurang('Isi per dus', p);
       if (body && (p.areaCetak ?? '').trim().isEmpty) kurang('Area cetak', p);
       if (body && (p.gramasi ?? '').trim().isEmpty) kurang('Gramasi', p);
+      if (!p.dusLengkap) kurang('Ukuran & berat kardus', p);
     }
     return hasil;
   }
@@ -6099,19 +6109,26 @@ class IndopackRepository {
     if (desain.isNotEmpty) return '$customer|$desain';
     final it = inv == null ? null : db.store.invoiceItems.values.where((i) => i.invoiceId == inv.id && i.kodeBarang == t.kodeBarang).firstOrNull;
     final warna = '${it?.warnaSablon ?? ''}/${it?.warnaSablon2 ?? ''}'.trim().toLowerCase();
-    return warna == '/' ? null : '$customer|$warna';
+    return warna == '/' ? '$customer|?' : '$customer|$warna';
+  }
+
+  /// Sama pasti (kunci sama) atau mungkin sama (customer sama, salah satu desainnya tidak tercatat → tanya operator).
+  ({bool cocok, bool pasti}) _desainCocok(String a, String b) {
+    if (a == b && !a.endsWith('|?')) return (cocok: true, pasti: true);
+    final sama = a.split('|').first == b.split('|').first && (a.endsWith('|?') || b.endsWith('|?'));
+    return (cocok: sama, pasti: false);
   }
 
   /// Saran gabung screen: tugas berdesain sama yang bisa dikerjakan tepat setelah tugas lain tanpa pasang screen
   /// ulang, dan tanpa membuat pesanan lain telat. Tidak menyentuh Urgent manual, slot dikunci, atau yang sedang jalan.
-  List<({ProductionTaskEntity pemimpin, ProductionTaskEntity ikut, double hematJam})> saranGabung([LocalDate? dari]) {
+  List<({ProductionTaskEntity pemimpin, ProductionTaskEntity ikut, double hematJam, bool pasti})> saranGabung([LocalDate? dari]) {
     final profil = db.store.companyProfile;
     final a = aturanJadwal(profil);
     final aktif = getActiveProductionTasks();
     final antre = urutkanAntrean(aktif, a);
     final start = dari ?? LocalDate.now();
     final sekarang = susunJadwal(aktif, profil, start);
-    final hasil = <({ProductionTaskEntity pemimpin, ProductionTaskEntity ikut, double hematJam})>[];
+    final hasil = <({ProductionTaskEntity pemimpin, ProductionTaskEntity ikut, double hematJam, bool pasti})>[];
     final dipakai = <String>{};
     for (var j = 0; j < antre.length; j++) {
       final b = antre[j];
@@ -6121,14 +6138,17 @@ class IndopackRepository {
       // Pemimpin = tugas yang lebih dulu di antrean; yang belakangan ditarik maju tepat setelahnya.
       for (var i = 0; i < j; i++) {
         final p = antre[i];
-        if (dipakai.contains(p.id) || p.ikutTugas == b.id || _kunciDesain(p) != kb) continue;
+        final kp = _kunciDesain(p);
+        if (dipakai.contains(p.id) || p.ikutTugas == b.id || kp == null) continue;
+        final c = _desainCocok(kp, kb);
+        if (!c.cocok) continue;
         final coba = [for (final t in aktif) t.id == b.id ? t.copyWith(ikutTugas: p.id) : t];
         // Simulasi: jamTask membaca pemimpin dari store, jadi b dipasang sementara lalu dikembalikan.
         db.store.productionTasks[b.id] = b.copyWith(ikutTugas: p.id);
         final sesudah = susunJadwal(coba, profil, start);
         db.store.productionTasks[b.id] = b;
         if (_jadiTelat(sekarang, sesudah).isNotEmpty) continue;
-        hasil.add((pemimpin: p, ikut: b, hematJam: b.logoBaru ? a.jamScreenBaru : a.jamScreenAda));
+        hasil.add((pemimpin: p, ikut: b, hematJam: b.logoBaru ? a.jamScreenBaru : a.jamScreenAda, pasti: c.pasti));
         dipakai.add(b.id);
         break;
       }
@@ -6141,6 +6161,25 @@ class IndopackRepository {
     final t = db.store.productionTasks[taskId];
     if (t == null) return;
     db.store.productionTasks[taskId] = t.copyWith(ikutTugas: pemimpin);
+  }
+
+  /// Kardus untuk pesanan (atau qty kiriman sebagian [qtyPerBaris]): koli per barang, termasuk tutup yang dibundel.
+  /// Barang yang ukuran kardusnya belum diisi tetap dihitung kolinya, berat/volumenya 0 (ditandai di layar).
+  List<KoliBarang> kardusPesanan(String invoiceId, {Map<String, int>? qtyPerBaris}) {
+    final perKode = <String, int>{};
+    for (final it in db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId)) {
+      final q = qtyPerBaris == null ? it.qty : (qtyPerBaris[it.id] ?? 0);
+      if (q <= 0) continue;
+      perKode[it.kodeBarang] = (perKode[it.kodeBarang] ?? 0) + q;
+      final lid = it.pairedKodeBarang;
+      if (lid != null && it.qtyTutup > 0 && it.qty > 0) {
+        perKode[lid] = (perKode[lid] ?? 0) + (it.qtyTutup * q / it.qty).round();
+      }
+    }
+    return [
+      for (final e in perKode.entries)
+        if (db.store.products[e.key] case final p?) KoliBarang(p, e.value, (e.value / math.max(1, p.uomDusToPcs)).ceil()),
+    ];
   }
 
   List<ProductionTaskEntity> _jadiTelat(
