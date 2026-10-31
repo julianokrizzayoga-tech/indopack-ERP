@@ -1387,6 +1387,13 @@ void main() {
     expect(baris.where((r) => r.contains('CUP')).length, greaterThanOrEqualTo(1));
   });
 
+  test('stockAssetSummaryUsesFifoBatchValue', () async {
+    final awal = repo.ringkasanAsetStok();
+    expect(awal.pcs, db.store.products.values.where((p) => !p.isArchived && p.stockQty > 0).fold(0, (a, p) => a + p.stockQty));
+    expect(awal.modal, greaterThan(0));
+    expect(awal.jual, greaterThanOrEqualTo(0));
+  });
+
   test('vehicleFitFromWeightAndVolume', () async {
     // 5 dus owner: 24,5 kg, 0,41 m3 -> motor 0,06 m3 tidak muat; MPV 1 m3 x 85% muat.
     final m = muatKendaraan(24.5, 0.41, kendaraanBawaan);

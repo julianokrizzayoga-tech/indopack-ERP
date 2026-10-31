@@ -83,6 +83,30 @@ class _StokScreenState extends State<StokScreen> {
               if (!gk.isOperator) GkIconButton(icon: Icons.add_rounded, label: 'Barang baru', onTap: () => go(context, const ProdukFormScreen())),
             ],
             children: [
+              if (!gk.isOperator) ...() {
+                final a = gk.repo.ringkasanAsetStok();
+                final margin = a.jual > 0 ? (a.jual - a.modal) / a.jual : null;
+                return [
+                  GkCard(
+                    leafL: true,
+                    tone: Tone.ink,
+                    padding: const EdgeInsets.all(16),
+                    onTap: () => bukaRute(context, 'nilai_stok'),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Total nilai aset stok (modal FIFO)', style: TextStyle(color: Color(0xFFD9D5CD), fontWeight: FontWeight.w600)),
+                      Text(rp(a.modal), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: _Putih(angka(a.pcs), 'pcs')),
+                        Expanded(child: _Putih('±${angka(a.dus.round())}', 'setara dus')),
+                        Expanded(child: _Putih(rpRingkas(a.jual), 'potensi jual')),
+                        Expanded(child: _Putih(margin == null ? '—' : persen(margin), 'potensi margin')),
+                      ]),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                ];
+              }(),
               GkSearch(hint: 'Cari barang atau kode', onChanged: (v) => setState(() => _q = v)),
               const SizedBox(height: 12),
               FilterChips<_Saring>(

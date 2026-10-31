@@ -1043,10 +1043,17 @@ Future<void> fakturSheet(BuildContext context, PurchaseOrderEntity po) {
 class _BarisMasukForm {
   _BarisMasukForm(this.p)
       : qty = TextEditingController(),
+        dus = TextEditingController(),
         harga = TextEditingController(text: p.hargaBeli > 0 ? angka(p.hargaBeli.round()) : '');
   final ProductEntity p;
-  final TextEditingController qty, harga;
+  final TextEditingController qty, dus, harga;
   bool perbarui = false;
+
+  /// Harga diisi per dus (seperti nota supplier); disimpan per pcs.
+  bool hargaPerDus = false;
+  int get isi => p.uomDusToPcs > 0 ? p.uomDusToPcs : 1;
+  int get pcs => parseAngka(qty.text);
+  double get hargaPcs => hargaPerDus ? parseAngka(harga.text) / isi : parseAngka(harga.text).toDouble();
 }
 
 /// Barang masuk tanpa PO (Restock manual di Kotlin): sampel, retur pengganti, konsinyasi,
@@ -1078,7 +1085,7 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
     if (p != null) _baris.add(_BarisMasukForm(p));
   }
 
-  double get _nilai => _baris.fold(0.0, (a, b) => a + parseAngka(b.qty.text) * parseAngka(b.harga.text));
+  double get _nilai => _baris.fold(0.0, (a, b) => a + b.pcs * b.hargaPcs);
 
   Future<void> _tambah() async {
     var q = '';
@@ -1112,7 +1119,7 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
         r,
         baris: [
           for (final b in _baris)
-            BarisMasuk(b.p.kodeBarang, parseAngka(b.qty.text).toInt(), parseAngka(b.harga.text).toDouble(), perbaruiHargaBeli: b.perbarui),
+            BarisMasuk(b.p.kodeBarang, b.pcs, b.hargaPcs, perbaruiHargaBeli: b.perbarui),
         ],
         supplier: _supplier,
         pembayaran: _bayar,
@@ -1150,17 +1157,65 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
                 IconButton(tooltip: 'Hapus baris', icon: Icon(Icons.close_rounded, color: GK.muted), onPressed: () => setState(() => _baris.remove(b))),
               ]),
               gap10,
+              // Konversi dus <-> pcs (Kotlin RestockScreen): isi dus, pcs terisi otomatis; isi pcs, dus menyesuaikan.
               Two(
-                GkField(label: 'Jumlah (pcs)', controller: b.qty, keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
-                GkField(label: 'Harga beli / pcs', controller: b.harga, prefix: 'Rp ', keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+                GkField(
+                    label: b.isi > 1 ? 'Jumlah dus (1 dus = ${angka(b.isi)} pcs)' : 'Jumlah dus',
+                    controller: b.dus,
+                    keyboard: TextInputType.number,
+                    onChanged: (_) => setState(() {
+                          final d = parseAngka(b.dus.text);
+                          b.qty.text = d > 0 ? '${d * b.isi}' : '';
+                        })),
+                GkField(
+                    label: 'Jumlah (pcs)',
+                    controller: b.qty,
+                    keyboard: TextInputType.number,
+                    onChanged: (_) => setState(() => b.dus.text = b.pcs > 0 && b.pcs % b.isi == 0 ? '${b.pcs ~/ b.isi}' : '')),
               ),
-              if (b.p.uomDusToPcs > 1) Padding(padding: const EdgeInsets.only(top: 6), child: Text('1 dus = ${angka(b.p.uomDusToPcs)} pcs', style: tSmall)),
+              if (b.isi > 1 && b.pcs > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('= ${angka(b.pcs ~/ b.isi)} dus${b.pcs % b.isi > 0 ? ' + ${angka(b.pcs % b.isi)} pcs' : ''} · ${angka(b.pcs)} pcs',
+                      style: tSmall),
+                ),
+              gap10,
+              Wrap(spacing: 6, children: [
+                ChoiceTag('Harga per pcs', selected: !b.hargaPerDus, onTap: () => setState(() => b.hargaPerDus = false)),
+                if (b.isi > 1) ChoiceTag('Harga per dus', selected: b.hargaPerDus, onTap: () => setState(() => b.hargaPerDus = true)),
+              ]),
+              const SizedBox(height: 6),
+              GkField(
+                  label: b.hargaPerDus ? 'Harga beli / dus' : 'Harga beli / pcs',
+                  controller: b.harga,
+                  prefix: 'Rp ',
+                  keyboard: TextInputType.number,
+                  onChanged: (_) => setState(() {})),
+              if (b.hargaPerDus && b.hargaPcs > 0)
+                Padding(padding: const EdgeInsets.only(top: 6), child: Text('= ${rp(b.hargaPcs)} / pcs (HPP satuan)', style: tSmall)),
+              if (b.pcs > 0 && b.hargaPcs > 0)
+                Padding(padding: const EdgeInsets.only(top: 4), child: Text('Nilai baris ${rp(b.pcs * b.hargaPcs)}', style: tB)),
               CheckRow(title: 'Perbarui harga beli di master barang', value: b.perbarui, onChanged: (v) => setState(() => b.perbarui = v)),
             ]),
           ),
           gap10,
         ],
         GkButton('Tambah barang', kind: BtnKind.outline, icon: Icons.add_rounded, wide: true, onTap: _tambah),
+        if (_baris.isNotEmpty) ...() {
+          final pcs = _baris.fold(0, (a, b) => a + b.pcs);
+          final dus = _baris.fold(0.0, (a, b) => a + (b.isi > 1 ? b.pcs / b.isi : 0));
+          return [
+            const SectionHeader('Ringkasan penilaian aset'),
+            GkCard(
+              child: Column(children: [
+                KV('Jenis barang', '${_baris.length}'),
+                KV('Total fisik masuk', '+${angka(pcs)} pcs${dus > 0 ? ' (±${desimal(double.parse(dus.toStringAsFixed(1)))} dus)' : ''}'),
+                KV('Rata-rata HPP / pcs', pcs > 0 ? rp(_nilai / pcs) : '—'),
+                KV('Nilai aset masuk (persediaan)', rp(_nilai), strong: true, color: GK.ok),
+              ]),
+            ),
+          ];
+        }(),
         const SectionHeader('Dari supplier'),
         Wrap(spacing: 6, runSpacing: 6, children: [
           ChoiceTag('Tanpa supplier', selected: _supplier.isEmpty, onTap: () => setState(() {

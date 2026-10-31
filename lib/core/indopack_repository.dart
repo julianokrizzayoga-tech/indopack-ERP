@@ -5809,6 +5809,27 @@ class IndopackRepository {
 
   List<Kendaraan> kendaraan() => bacaKendaraan(db.store.companyProfile?.daftarKendaraan);
 
+  /// Ringkasan nilai aset stok: modal FIFO (sisa batch x harga beli batch; stok di luar batch pakai harga beli master),
+  /// potensi nilai jual, total pcs dan setara dus.
+  ({int pcs, double dus, double modal, double jual}) ringkasanAsetStok() {
+    final nilaiBatch = <String, double>{};
+    final qtyBatch = <String, int>{};
+    for (final b in db.stockBatches.where((b) => b.qtyTersisa > 0)) {
+      nilaiBatch[b.kodeBarang] = (nilaiBatch[b.kodeBarang] ?? 0) + b.qtyTersisa * b.hargaBeliPabrik;
+      qtyBatch[b.kodeBarang] = (qtyBatch[b.kodeBarang] ?? 0) + b.qtyTersisa;
+    }
+    var pcs = 0, dus = 0.0, modal = 0.0, jual = 0.0;
+    for (final p in db.store.products.values.where((p) => !p.isArchived && p.stockQty > 0)) {
+      pcs += p.stockQty;
+      if (p.uomDusToPcs > 0) dus += p.stockQty / p.uomDusToPcs;
+      final q = qtyBatch[p.kodeBarang] ?? 0;
+      final diBatch = math.min(p.stockQty, q);
+      modal += (diBatch > 0 ? (nilaiBatch[p.kodeBarang] ?? 0) * diBatch / q : 0) + (p.stockQty - diBatch) * p.hargaBeli;
+      jual += p.stockQty * (p.hargaJual > 0 ? p.hargaJual : p.harga);
+    }
+    return (pcs: pcs, dus: dus, modal: modal, jual: jual);
+  }
+
   List<Kemasan> kemasan() => bacaKemasan(db.store.companyProfile?.daftarKemasan);
 
   Future<void> simpanKemasan(List<Kemasan> daftar) async {
