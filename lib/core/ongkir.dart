@@ -139,6 +139,26 @@ Future<StatusResi> lacakResi({required String resi, required String kodeKurir, S
 
 typedef PihakKirim = ({String nama, String telp, String alamat, String kodePos});
 
+/// Wilayah tingkat kecamatan + kode pos (Maps API Biteship).
+typedef Wilayah = ({String id, String kecamatan, String kota, String provinsi, String kodePos});
+
+String barisWilayah(Wilayah w) => '${w.kecamatan}, ${w.kota}, ${w.provinsi} ${w.kodePos}';
+
+/// Alamat tetap satu teks: baris terakhir = kecamatan, kota, provinsi, kode pos. Baris wilayah lama diganti.
+String gabungAlamat(String alamat, Wilayah w) {
+  final baris = alamat.trim().split('\n').where((b) => b.trim().isNotEmpty).toList();
+  if (baris.isNotEmpty && RegExp(r'\b\d{5}\s*$').hasMatch(baris.last)) baris.removeLast();
+  return [...baris, barisWilayah(w)].join('\n');
+}
+
+Future<List<Wilayah>> cariWilayah(String q, {String? token}) async {
+  final m = await _post({'area': true, 'q': q}, token);
+  return [
+    for (final w in (m['wilayah'] as List? ?? const []).cast<Map<String, dynamic>>())
+      (id: '${w['id'] ?? ''}', kecamatan: '${w['kecamatan'] ?? ''}', kota: '${w['kota'] ?? ''}', provinsi: '${w['provinsi'] ?? ''}', kodePos: '${w['kodePos'] ?? ''}'),
+  ];
+}
+
 /// Pesan pengiriman + jemput lewat Biteship (ongkir dipotong dari saldo Biteship).
 Future<({String id, String resi, double harga, String status})> pesanBiteship({
   required PihakKirim asal,

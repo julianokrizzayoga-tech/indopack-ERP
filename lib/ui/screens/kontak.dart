@@ -12,7 +12,8 @@ import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
-import '../widgets.dart';
+import '../widgets.dart';
+import 'wilayah_sheet.dart' show TombolWilayah;
 import 'buat_invoice.dart' show Termin, TerminX, namaMarketing;
 import 'ekspor.dart' show bagikanXlsx;
 import 'invoices.dart' show KartuInvoice;
@@ -290,6 +291,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       title: 'Tambah alamat kirim',
       builder: (context) => Column(children: [
         GkField(label: 'Alamat (cabang, jalan, kota)', controller: a, lines: 3, autofocus: true),
+        TombolWilayah(alamat: a),
         const SizedBox(height: 16),
         GkButton('Simpan', wide: true, onTap: () async {
           if (a.text.trim().isEmpty) return;
@@ -387,6 +389,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
             child: Column(children: [
               if (_lama == null) ...[GkField(label: 'Nama cabang (opsional)', controller: _cabang, hint: 'mis. Pamulang'), gap10],
               GkField(label: 'Alamat kirim', controller: _alamat, lines: 3),
+              TombolWilayah(alamat: _alamat, kota: _kota),
               if (_lama == null) const Note('Cabang lain bisa ditambah dari detail customer → Alamat.'),
             ]),
           ),

@@ -14,6 +14,7 @@ import '../format.dart';
 import '../kit.dart';
 import 'surat_jalan.dart' show terimaSheet;
 import 'uang.dart' show nomorWa;
+import 'wilayah_sheet.dart' show pilihWilayah;
 
 Future<String?> _token() async {
   try {
@@ -120,7 +121,7 @@ Future<void> _tarifSheet(BuildContext context,
   final ditagih = koli.fold(0, (a, k) => a + k.beratTertagih);
   final kinerja = gk.repo.kinerjaEkspedisi();
 
-  final asal = TextEditingController(text: (gk.local.box.get('kode_pos_asal') as String?) ?? kodePosDari(gk.db.store.companyProfile?.alamat) ?? '');
+  final asal = TextEditingController(text: kodePosDari(gk.db.store.companyProfile?.alamat) ?? (gk.local.box.get('kode_pos_asal') as String?) ?? '');
   final ke = TextEditingController(text: tujuan);
   final ekspedisi = TextEditingController(text: sj?.ekspedisi ?? '');
   final layanan = TextEditingController(text: sj?.layananEkspedisi ?? '');
@@ -187,6 +188,14 @@ Future<void> _tarifSheet(BuildContext context,
           Expanded(child: GkField(label: 'Kode pos asal', controller: asal, keyboard: TextInputType.number, white: true)),
           const SizedBox(width: 8),
           Expanded(child: GkField(label: 'Kode pos tujuan', controller: ke, keyboard: TextInputType.number, white: true)),
+          IconButton(
+            tooltip: 'Cari kecamatan tujuan',
+            icon: const Icon(Icons.search_rounded),
+            onPressed: () async {
+              final w = await pilihWilayah(ctx);
+              if (w != null) ubah(() => ke.text = w.kodePos);
+            },
+          ),
         ]),
         gap10,
         GkButton('Cek tarif ekspedisi', kind: BtnKind.tonal, wide: true, busy: muat, onTap: muat ? null : cekTarif),

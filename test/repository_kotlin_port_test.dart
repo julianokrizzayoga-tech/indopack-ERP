@@ -1215,6 +1215,10 @@ void main() {
     expect(jurnalKas(kas.single, null, null)!.baris.any((b) => b.akun == Akun.ONGKIR_KIRIM && b.debit == 85000), isTrue);
     expect((await repo.perluTindakan()).any((t) => t.judul == 'Ongkir ekspedisi belum dicatat'), isFalse);
     expect(kodeKurirDari('J&T Cargo'), 'jntcargo');
+    const w = (id: 'X', kecamatan: 'Pasar Kemis', kota: 'Tangerang', provinsi: 'Banten', kodePos: '15560');
+    final alamat = gabungAlamat('Jl. Raya No. 5\nCikupa, Tangerang, Banten 15710', w);
+    expect(alamat, 'Jl. Raya No. 5\nPasar Kemis, Tangerang, Banten 15560', reason: 'baris wilayah lama diganti');
+    expect(kodePosDari(alamat), '15560');
     expect(kodeKurirDari('JNE YES'), 'jne');
   });
 

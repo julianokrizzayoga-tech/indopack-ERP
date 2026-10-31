@@ -21,6 +21,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'wilayah_sheet.dart' show TombolWilayah;
 import 'invoices.dart' show marginInvoice;
 import 'lainnya.dart' show KartuAkun;
 
@@ -387,6 +388,7 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
             GkField(label: 'Tagline', controller: _tagline),
             gap10,
             GkField(label: 'Alamat', controller: _alamat, lines: 2),
+            TombolWilayah(alamat: _alamat),
             gap10,
             Two(GkField(label: 'WhatsApp / telepon', controller: _telp, keyboard: TextInputType.phone), GkField(label: 'Email', controller: _email, keyboard: TextInputType.emailAddress)),
           ]),
