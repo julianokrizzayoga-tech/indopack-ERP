@@ -85,6 +85,17 @@ void main() {
     });
   });
 
+  group('Sinkron profil', () {
+    test('gabungBaris keeps both admins item edits and local deletes', () {
+      const dasar = 'A|1\nB|1\nC|1';
+      const lokal = 'A|2\nB|1'; // HP ini: ubah A, hapus C
+      const awan = 'A|1\nB|9\nC|1\nD|1'; // HP lain: ubah B, tambah D
+      expect(gabungBaris(dasar, lokal, awan), 'A|2\nB|9\nD|1');
+      expect(gabungBaris('', 'X|1', ''), 'X|1');
+      expect(gabungBaris('X|1', 'X|1', 'X|1\nY|2'), 'X|1\nY|2', reason: 'tanpa perubahan lokal: ikut awan');
+    });
+  });
+
   group('ImporMasterList Tests', () {
     test('bacaCustomer parses CSV format with Customer and Lokasi headers', () {
       const csv = '''

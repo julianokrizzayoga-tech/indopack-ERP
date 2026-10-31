@@ -2,6 +2,7 @@
 // Menggunakan nama koleksi dan nama field yang SAMA PERSIS agar Kotlin & Flutter
 // bisa berjalan berbarengan di database `indopack-lestari` tanpa merusak data.
 import 'dart:async';
+import 'dart:convert' show jsonEncode;
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -116,8 +117,29 @@ abstract class LocalSyncStore {
   void purgeOperationalTables();
 }
 
+/// Field profil berupa daftar baris "kunci|..." (kunci = kolom pertama) yang digabung per baris saat sinkron.
+const daftarBarisProfil = {'daftarMesin', 'daftarKendaraan', 'daftarKemasan', 'aturanEkspedisi', 'riwayatBerhenti'};
+
+/// Gabung 3 arah per baris: perubahan HP ini (lokal dibanding dasar) diterapkan ke versi awan terbaru,
+/// jadi dua admin yang mengubah item berbeda tidak saling menghapus. Urutan mengikuti lokal, lalu baris baru dari awan.
+String gabungBaris(String dasar, String lokal, String awan) {
+  Map<String, String> peta(String t) => {for (final b in t.split('\n')) if (b.trim().isNotEmpty) b.split('|').first: b};
+  final d = peta(dasar), l = peta(lokal), hasil = peta(awan);
+  for (final e in l.entries) {
+    if (d[e.key] != e.value) hasil[e.key] = e.value;
+  }
+  for (final k in d.keys) {
+    if (!l.containsKey(k)) hasil.remove(k);
+  }
+  final urut = [...l.keys.where(hasil.containsKey), ...hasil.keys.where((k) => !l.containsKey(k))];
+  return urut.map((k) => hasil[k]!).join('\n');
+}
+
 class FirestoreSyncManager {
   static final List<StreamSubscription<dynamic>> _listeners = [];
+
+  /// Versi profil terakhir yang diketahui di awan; dasar untuk kirim field yang berubah saja.
+  static Map<String, dynamic>? _profilAwan;
   static bool isListening = false;
   static bool isApplyingRemoteChanges = false;
 
@@ -637,6 +659,21 @@ class FirestoreSyncManager {
         }, onError: (_) {}),
       );
 
+      // 11g. Profil perusahaan (setelan, mesin, kendaraan, kemasan, aturan ekspedisi) dari HP lain langsung masuk.
+      _listeners.add(
+        fs.collection('company_profile').doc('main').snapshots().listen((snap) {
+          final d = snap.data();
+          if (d == null) return;
+          _profilAwan = Map.of(d);
+          isApplyingRemoteChanges = true;
+          try {
+            store.saveCompanyProfile(CompanyProfileEntity.fromFirestore(d));
+          } finally {
+            isApplyingRemoteChanges = false;
+          }
+        }, onError: (_) {}),
+      );
+
       // 12. Listen Global System Reset (system/meta)
       _listeners.add(
         fs.collection('system').doc('meta').snapshots().listen((snapshot) async {
@@ -1034,15 +1071,40 @@ class FirestoreSyncManager {
     } catch (_) {}
   }
 
+  /// Kirim hanya field profil yang berubah (HP dengan data basi tidak menimpa field lain), dan gabung per baris
+  /// untuk daftar (mesin, kendaraan, kemasan, aturan ekspedisi, riwayat berhenti) di dalam transaksi.
   static Future<void> syncCompanyProfile(CompanyProfileEntity profile) async {
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
+    final ref = fs.collection('company_profile').doc('main');
+    final baru = profile.toFirestoreMap();
     try {
-      await fs
-          .collection('company_profile')
-          .doc('main')
-          .set(profile.toFirestoreMap(), SetOptions(merge: true));
+      var dasar = _profilAwan;
+      if (dasar == null) {
+        final snap = await ref.get();
+        dasar = snap.data();
+        if (dasar == null) {
+          await ref.set(baru, SetOptions(merge: true));
+          _profilAwan = {...baru};
+          return;
+        }
+      }
+      String teks(Object? v) => v is String || v is num || v is bool || v == null ? '$v' : jsonEncode(v);
+      final ubah = {for (final e in baru.entries) if (teks(e.value) != teks(dasar[e.key])) e.key: e.value};
+      if (ubah.isEmpty) return;
+      final tulis = <String, dynamic>{};
+      await fs.runTransaction((tx) async {
+        final awan = (await tx.get(ref)).data() ?? const <String, dynamic>{};
+        tulis
+          ..clear()
+          ..addAll(ubah);
+        for (final k in ubah.keys.where(daftarBarisProfil.contains)) {
+          tulis[k] = gabungBaris('${dasar![k] ?? ''}', '${ubah[k] ?? ''}', '${awan[k] ?? ''}');
+        }
+        tx.set(ref, tulis, SetOptions(merge: true));
+      });
+      _profilAwan = {...dasar, ...tulis};
     } catch (_) {}
   }
 
@@ -1068,6 +1130,7 @@ class FirestoreSyncManager {
       try {
         final cpDoc = await fs.collection('company_profile').doc('main').get();
         if (cpDoc.exists && cpDoc.data() != null) {
+          _profilAwan = Map.of(cpDoc.data()!);
           store.saveCompanyProfile(CompanyProfileEntity.fromFirestore(cpDoc.data()!));
         }
       } catch (_) {}
