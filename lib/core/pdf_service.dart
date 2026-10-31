@@ -871,6 +871,7 @@ class PdfService {
     CompanyProfileEntity? profile,
     String? nomorSj,
     AturanEkspedisi aturan = aturanBawaan,
+    bool ongkirDibayarPenerima = false,
   }) async {
     final pdf = pw.Document();
     final alamat = invoice.alamatTujuan(customer) ?? customer?.alamat ?? '-';
@@ -912,6 +913,14 @@ class PdfService {
           pw.Divider(height: 8),
           pw.Text(k.isi, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold), maxLines: 3),
           pw.SizedBox(height: 4),
+          if (ongkirDibayarPenerima)
+            pw.Container(
+              width: double.infinity,
+              margin: const pw.EdgeInsets.only(bottom: 4),
+              padding: const pw.EdgeInsets.all(4),
+              color: PdfColors.black,
+              child: pw.Text('ONGKIR DIBAYAR PENERIMA', textAlign: pw.TextAlign.center, style: pw.TextStyle(color: PdfColors.white, fontSize: 11, fontWeight: pw.FontWeight.bold)),
+            ),
           pw.Text('DATA EKSPEDISI', style: abu),
           pw.SizedBox(height: 2),
           pw.Row(children: [kotak('Ukuran (P x L x T)', ukuranKoli(k))]),
@@ -941,7 +950,7 @@ class PdfService {
         margin: const pw.EdgeInsets.all(14),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           pw.Text('REKAP KOLI · ${invoice.nomorInvoice}${nomorSj == null ? '' : ' · $nomorSj'}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-          pw.Text('${customer?.namaCustomer ?? 'Pelanggan'} · $total koli', style: const pw.TextStyle(fontSize: 8)),
+          pw.Text('${customer?.namaCustomer ?? 'Pelanggan'} · $total koli${ongkirDibayarPenerima ? ' · ONGKIR DIBAYAR PENERIMA' : ''}', style: const pw.TextStyle(fontSize: 8)),
           pw.SizedBox(height: 6),
           pw.TableHelper.fromTextArray(
             headers: ['No', 'Isi', 'Ukuran', 'Timbang', 'Volume', 'Ditagih'],

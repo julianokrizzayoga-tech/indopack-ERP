@@ -5061,7 +5061,7 @@ class IndopackRepository {
     }
 
     tambah(
-      db.store.suratJalans.values.where((s) => (s.ongkir ?? 0) > 0 && s.kasOngkirId == null).length,
+      db.store.suratJalans.values.where((s) => (s.ongkir ?? 0) > 0 && (s.kasOngkirId ?? '').isEmpty).length,
       'Ongkir ekspedisi belum dicatat',
       'Catat bayar ongkir ke kas (atau tandai ditanggung customer) di surat jalan',
       'surat_jalan',
@@ -6395,7 +6395,7 @@ class IndopackRepository {
   /// jurnalnya Piutang lain / Ongkir Pengiriman, jadi biaya ongkir pesanan impas. Umumnya ongkir gratis (tanpa tagihan).
   Future<void> bayarOngkirSj(String sjId, String? rekening, {bool tagihCustomer = false}) async {
     final s = db.store.suratJalans[sjId];
-    if (s == null || s.kasOngkirId != null || (s.ongkir ?? 0) <= 0) return;
+    if (s == null || (s.kasOngkirId ?? '').isNotEmpty || (s.ongkir ?? 0) <= 0) return;
     if (rekening == null) {
       db.store.suratJalans[sjId] = s.copyWith(kasOngkirId: 'CUSTOMER');
       return;
@@ -6417,6 +6417,16 @@ class IndopackRepository {
       ));
     }
     db.store.suratJalans[sjId] = s.copyWith(kasOngkirId: id);
+  }
+
+  /// Ongkir dibayar penerima ke ekspedisi saat barang tiba (bayar di tujuan): tanpa kas keluar, tanpa tagihan.
+  /// Bisa diatur sebelum ongkir diketahui; dibatalkan selama ongkir belum dibayar dari kas.
+  Future<void> ongkirDibayarPenerima(String sjId, bool ya) async {
+    final s = db.store.suratJalans[sjId];
+    if (s == null) return;
+    final k = s.kasOngkirId ?? '';
+    if (ya && k.isEmpty) db.store.suratJalans[sjId] = s.copyWith(kasOngkirId: 'CUSTOMER');
+    if (!ya && k == 'CUSTOMER') db.store.suratJalans[sjId] = s.copyWith(kasOngkirId: '');
   }
 
   /// Ongkir surat jalan ini ditagihkan ke customer (piutang)?

@@ -49,7 +49,8 @@ Future<void> ekspedisiSheet(BuildContext context, String invoiceId, {SuratJalanE
                 koli: gk.repo.koliSj(s),
                 profile: gk.db.store.companyProfile,
                 nomorSj: s.nomorSuratJalan,
-                aturan: gk.repo.aturanUntukEkspedisi(s.ekspedisi));
+                aturan: gk.repo.aturanUntukEkspedisi(s.ekspedisi),
+                ongkirDibayarPenerima: s.kasOngkirId == 'CUSTOMER');
             await Printing.layoutPdf(onLayout: (_) => bytes);
           },
     judul: sj == null ? 'Bandingkan ongkir' : 'Ekspedisi ${sj.nomorSuratJalan}',
@@ -218,7 +219,8 @@ Future<void> _tarifSheet(BuildContext context,
       final pilihan = rangkingTarif([...?online, ...manual], kinerja, bobot);
       final kini = sj == null ? null : gk.db.store.suratJalans[sj.id] ?? sj;
       final kodeKurir = kodeKurirDari(ekspedisi.text);
-      final belumBayar = kini != null && (kini.ongkir ?? 0) > 0 && kini.kasOngkirId == null;
+      final belumBayar = kini != null && (kini.ongkir ?? 0) > 0 && (kini.kasOngkirId ?? '').isEmpty;
+      final bayarDiTujuan = kini?.kasOngkirId == 'CUSTOMER';
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${koliKini().length} koli · berat ditagih ${tagihTotal(koliKini(), aturanKini())} kg (÷${aturanKini().pembagi})', style: tB),
         if (sj != null) ...[
@@ -326,6 +328,19 @@ Future<void> _tarifSheet(BuildContext context,
         ],
         if (sj != null) ...[
           const Divider(height: 28),
+          if ((kini?.kasOngkirId ?? '').isEmpty || bayarDiTujuan) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: bayarDiTujuan,
+              title: const Text('Ongkir dibayar penerima saat tiba'),
+              subtitle: Text('Tanpa kas keluar; label dus diberi tanda untuk ekspedisi', style: tSmall),
+              onChanged: (v) async {
+                await gk.repo.ongkirDibayarPenerima(sj.id, v);
+                ubah(() {});
+              },
+            ),
+            gap10,
+          ],
           if (penerima != null && pilihanPenerima.isNotEmpty) ...[
             Text('Penerima', style: tSmall),
             const SizedBox(height: 6),
@@ -374,7 +389,11 @@ Future<void> _tarifSheet(BuildContext context,
                 done: 'Ekspedisi disimpan');
             ubah(() {});
           }),
-          if (dipilih != null && dipilih!.kodeLayanan.isNotEmpty && (kini?.biteshipOrderId ?? '').isEmpty && penerimaAktif != null) ...[
+          if (dipilih != null && dipilih!.kodeLayanan.isNotEmpty && bayarDiTujuan) ...[
+            gap10,
+            Text('Order Biteship dibayar dari saldo kita. Untuk ongkir dibayar penerima, pesan lewat loket / web ekspedisi.', style: tSmall),
+          ],
+          if (dipilih != null && dipilih!.kodeLayanan.isNotEmpty && !bayarDiTujuan && (kini?.biteshipOrderId ?? '').isEmpty && penerimaAktif != null) ...[
             gap10,
             GkButton('Pesan & jemput lewat Biteship (${rp(dipilih!.harga)})', icon: Icons.local_shipping_rounded, kind: BtnKind.tonal, wide: true, busy: muat,
                 onTap: muat
@@ -423,7 +442,7 @@ Future<void> _tarifSheet(BuildContext context,
           if ((kini?.biteshipOrderId ?? '').isNotEmpty) ...[
             gap10,
             Text('Dipesan lewat Biteship · order ${kini!.biteshipOrderId}', style: tSmall),
-            if (kini.kasOngkirId == null)
+            if ((kini.kasOngkirId ?? '').isEmpty)
               GkButton('Batalkan order Biteship', icon: Icons.cancel_outlined, kind: BtnKind.text, small: true, onTap: () async {
                 final ya = await confirmDialog(ctx,
                     title: 'Batalkan order?', message: 'Hanya bisa sebelum kurir menjemput.', yes: 'Batalkan order', danger: true, icon: Icons.cancel_outlined);
@@ -458,18 +477,12 @@ Future<void> _tarifSheet(BuildContext context,
                       done: tagihCustomer ? 'Ongkir dicatat & ditagihkan ke customer' : 'Ongkir dicatat ke kas ($r)');
                   ubah(() {});
                 }),
-              ChoiceTag('Customer bayar langsung ke ekspedisi', selected: false, onTap: () async {
-                await gk.act(ctx, (x) => x.bayarOngkirSj(sj.id, null), done: 'Ongkir dibayar customer');
-                ubah(() {});
-              }),
             ]),
           ],
-          if (kini?.kasOngkirId != null) ...[
+          if ((kini?.kasOngkirId ?? '').isNotEmpty && !bayarDiTujuan) ...[
             gap10,
             Text(
-                kini!.kasOngkirId == 'CUSTOMER'
-                    ? 'Ongkir dibayar customer langsung ke ekspedisi'
-                    : gk.repo.ongkirDitagih(sj.id)
+                gk.repo.ongkirDitagih(sj.id)
                         ? 'Ongkir sudah dibayar & ditagihkan ke customer (piutang)'
                         : 'Ongkir sudah dicatat di kas (gratis untuk customer)',
                 style: tSmall),
@@ -478,7 +491,8 @@ Future<void> _tarifSheet(BuildContext context,
             gap10,
             GkButton('Kirim resi ke customer (WA)', icon: Icons.chat_outlined, kind: BtnKind.outline, wide: true, onTap: () {
               final teks = 'Halo ${penerimaAktif!.nama}, pesanan $nomorInvoice sudah dikirim via ${ekspedisi.text.trim()} ${layanan.text.trim()}.\n'
-                  'No. resi: ${resi.text.trim()}\nTerima kasih - ${gk.db.store.companyProfile?.namaPerusahaan ?? 'Indopack Lestari'}';
+                  'No. resi: ${resi.text.trim()}\n${bayarDiTujuan ? 'Ongkir dibayar saat barang tiba ke petugas ekspedisi.\n' : ''}'
+                  'Terima kasih - ${gk.db.store.companyProfile?.namaPerusahaan ?? 'Indopack Lestari'}';
               launchUrl(Uri.parse('https://wa.me/${nomorWa(penerimaAktif!.telp)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
             }),
           ],

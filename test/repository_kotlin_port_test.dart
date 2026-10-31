@@ -1231,6 +1231,16 @@ void main() {
     await repo.bayarOngkirSj(sj2.id, 'Kas Tunai', tagihCustomer: true);
     final ptg = db.store.hutangPiutangs['PTG-ONGKIR-${sj2.id}']!;
     expect((ptg.tipe, ptg.nominal, repo.ongkirDitagih(sj2.id)), ('PIUTANG', 120000, true));
+    // Ongkir dibayar penerima saat tiba: tanpa kas & tanpa pengingat, bisa dibatalkan.
+    await repo.createInvoiceAtomic(invoice('E3'), [item('E3', 1000)]);
+    await kirim('E3');
+    final sj3 = db.store.suratJalans.values.firstWhere((s) => s.invoiceId == 'E3');
+    await repo.ongkirDibayarPenerima(sj3.id, true);
+    await repo.simpanEkspedisiSj(sj3.id, ekspedisi: 'J&T Cargo', ongkir: 90000);
+    expect(db.store.suratJalans[sj3.id]!.kasOngkirId, 'CUSTOMER');
+    expect((await repo.perluTindakan()).any((t) => t.judul == 'Ongkir ekspedisi belum dicatat'), isFalse);
+    await repo.ongkirDibayarPenerima(sj3.id, false);
+    expect((await repo.perluTindakan()).any((t) => t.judul == 'Ongkir ekspedisi belum dicatat'), isTrue);
     final j = jurnalHutangPiutang(ptg)!;
     expect(j.baris.any((b) => b.akun == Akun.ONGKIR_KIRIM && b.kredit == 120000), isTrue);
     final orang = [(nama: 'Bu Rina', jabatan: 'Keuangan', wa: '0812', email: 'rina@x.id'), (nama: 'Pak A|B', jabatan: 'Owner', wa: '', email: '')];

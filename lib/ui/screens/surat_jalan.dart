@@ -81,7 +81,7 @@ class SuratJalanListScreen extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          icon: Icon(Icons.local_shipping_outlined, size: 20, color: (s.ongkir ?? 0) > 0 && s.kasOngkirId == null ? GK.amberMid : null),
+                          icon: Icon(Icons.local_shipping_outlined, size: 20, color: (s.ongkir ?? 0) > 0 && (s.kasOngkirId ?? '').isEmpty ? GK.amberMid : null),
                           tooltip: 'Ekspedisi, ongkir & resi',
                           onPressed: () => ekspedisiSheet(context, s.invoiceId, sj: s),
                         ),
@@ -129,7 +129,7 @@ class SuratJalanListScreen extends StatelessWidget {
                             onPressed: () => lihatFotoBukti(context, s.buktiFotoPath!, judul: 'Foto TTD ${s.nomorSuratJalan}'),
                           ),
                         IconButton(
-                          icon: Icon(Icons.local_shipping_outlined, size: 20, color: (s.ongkir ?? 0) > 0 && s.kasOngkirId == null ? GK.amberMid : null),
+                          icon: Icon(Icons.local_shipping_outlined, size: 20, color: (s.ongkir ?? 0) > 0 && (s.kasOngkirId ?? '').isEmpty ? GK.amberMid : null),
                           tooltip: 'Ekspedisi, ongkir & resi',
                           onPressed: () => ekspedisiSheet(context, s.invoiceId, sj: s),
                         ),
