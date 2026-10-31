@@ -1221,9 +1221,9 @@ void main() {
   test('carrierRankingUsesPriceSpeedAndOwnOnTimeHistory', () async {
     expect((hariMaks('2 - 4 Days'), hariMaks('1 - 1 days'), hariMaks('6 - 8 hours'), hariMaks('')), (4, 1, 1, null));
     const tarif = <TarifKurir>[
-      (kurir: 'Sentral Cargo', kode: 'sentralcargo', layanan: 'Land', harga: 159800, estimasi: '1 - 3 Days'),
-      (kurir: 'JNE', kode: 'jne', layanan: 'JNE Trucking', harga: 310500, estimasi: '3 - 4 days'),
-      (kurir: 'JNE', kode: 'jne', layanan: 'YES', harga: 616000, estimasi: '1 - 1 days'),
+      (kurir: 'Sentral Cargo', kode: 'sentralcargo', layanan: 'Land', kodeLayanan: 'land', harga: 159800, estimasi: '1 - 3 Days'),
+      (kurir: 'JNE', kode: 'jne', layanan: 'JNE Trucking', kodeLayanan: 'jtr', harga: 310500, estimasi: '3 - 4 days'),
+      (kurir: 'JNE', kode: 'jne', layanan: 'YES', kodeLayanan: 'yes', harga: 616000, estimasi: '1 - 1 days'),
     ];
     final r = rangkingTarif(tarif, {});
     expect(r.first.tarif.layanan, 'Land');

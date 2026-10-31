@@ -3,6 +3,8 @@
 // catat bayar ongkir ke kas (biaya pesanan, akun 6100), lacak resi.
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/entities.dart';
 import '../../core/indopack_repository.dart' show KoliBarang;
@@ -11,6 +13,7 @@ import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
 import 'surat_jalan.dart' show terimaSheet;
+import 'uang.dart' show nomorWa;
 
 Future<String?> _token() async {
   try {
@@ -33,7 +36,39 @@ Future<void> ekspedisiSheet(BuildContext context, String invoiceId, {SuratJalanE
     judul: sj == null ? 'Bandingkan ongkir' : 'Ekspedisi ${sj.nomorSuratJalan}',
     tujuan: kodePosDari(inv.alamatTujuan(customer) ?? customer?.alamat) ?? '',
     sj: sj,
+    penerima: (
+      nama: customer?.namaCustomer ?? '',
+      telp: customer?.phone ?? '',
+      alamat: inv.alamatTujuan(customer) ?? customer?.alamat ?? '',
+      kodePos: '',
+    ),
+    nomorInvoice: inv.nomorInvoice,
   );
+}
+
+/// Web J&T Cargo yang biasa dipakai admin (cek tarif, pesan, lacak). Disimpan di HP; diisi sekali.
+Future<void> _bukaWebJntCargo(BuildContext context, String resi) async {
+  var url = (gk.local.box.get('url_jtcargo') as String?) ?? '';
+  if (url.isEmpty) {
+    final c = TextEditingController(text: 'https://');
+    final ok = await showGkSheet<bool>(
+      context,
+      title: 'Alamat web J&T Cargo',
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Tempel alamat web J&T Cargo yang biasa dipakai (cukup sekali).', style: tSmall),
+        gap10,
+        GkField(label: 'Alamat web', controller: c, keyboard: TextInputType.url, white: true),
+        const SizedBox(height: 16),
+        GkButton('Simpan', wide: true, onTap: () => Navigator.pop(ctx, true)),
+      ]),
+    );
+    url = c.text.trim();
+    if (ok != true || !url.startsWith('http')) return;
+    await gk.local.box.put('url_jtcargo', url);
+  }
+  if (resi.isNotEmpty) await Clipboard.setData(ClipboardData(text: resi));
+  await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  if (resi.isNotEmpty && context.mounted) toast(context, 'No. resi disalin, tempel di kolom lacak');
 }
 
 /// Kalkulator tanpa pesanan: pilih barang + jumlah + kode pos tujuan, lalu bandingkan ekspedisi.
@@ -79,7 +114,8 @@ Future<void> bandingkanOngkirSheet(BuildContext context) async {
   await _tarifSheet(context, koli: [gk.repo.susunKoli(p, parseAngka(qty.text), _pembagi)], judul: 'Bandingkan ongkir', tujuan: tujuan.text.trim());
 }
 
-Future<void> _tarifSheet(BuildContext context, {required List<KoliBarang> koli, required String judul, String tujuan = '', SuratJalanEntity? sj}) async {
+Future<void> _tarifSheet(BuildContext context,
+    {required List<KoliBarang> koli, required String judul, String tujuan = '', SuratJalanEntity? sj, PihakKirim? penerima, String nomorInvoice = ''}) async {
   final dus = koli.fold(0, (a, k) => a + k.koli), pack = koli.fold(0, (a, k) => a + k.pack);
   final ditagih = koli.fold(0, (a, k) => a + k.beratTertagih);
   final kinerja = gk.repo.kinerjaEkspedisi();
@@ -91,6 +127,7 @@ Future<void> _tarifSheet(BuildContext context, {required List<KoliBarang> koli, 
   final ongkir = TextEditingController(text: (sj?.ongkir ?? 0) > 0 ? angka(sj!.ongkir!.round()) : '');
   final resi = TextEditingController(text: sj?.noResi ?? '');
   var estimasiHari = sj?.estimasiHari;
+  TarifKurir? dipilih;
   final manualNama = TextEditingController(), manualHarga = TextEditingController(), manualHari = TextEditingController();
   var bobot = BobotOngkir.values.firstWhere((b) => b.name == gk.local.box.get('bobot_ongkir'), orElse: () => BobotOngkir.seimbang);
   List<TarifKurir>? online;
@@ -186,6 +223,7 @@ Future<void> _tarifSheet(BuildContext context, {required List<KoliBarang> koli, 
                           layanan.text = p.tarif.layanan;
                           ongkir.text = angka(p.tarif.harga.round());
                           estimasiHari = hariMaks(p.tarif.estimasi);
+                          dipilih = p.tarif;
                         }),
               ),
           ]),
@@ -213,7 +251,7 @@ Future<void> _tarifSheet(BuildContext context, {required List<KoliBarang> koli, 
             }
             final hari = parseAngka(manualHari.text);
             ubah(() {
-              manual.add((kurir: nama, kode: kodeKurirDari(nama) ?? '', layanan: 'Manual', harga: harga.toDouble(), estimasi: hari > 0 ? '$hari hari' : ''));
+              manual.add((kurir: nama, kode: kodeKurirDari(nama) ?? '', layanan: 'Manual', kodeLayanan: '', harga: harga.toDouble(), estimasi: hari > 0 ? '$hari hari' : ''));
               manualNama.clear();
               manualHarga.clear();
               manualHari.clear();
@@ -246,6 +284,70 @@ Future<void> _tarifSheet(BuildContext context, {required List<KoliBarang> koli, 
                 done: 'Ekspedisi disimpan');
             ubah(() {});
           }),
+          if (dipilih != null && dipilih!.kodeLayanan.isNotEmpty && (kini?.biteshipOrderId ?? '').isEmpty && penerima != null) ...[
+            gap10,
+            GkButton('Pesan & jemput lewat Biteship (${rp(dipilih!.harga)})', icon: Icons.local_shipping_rounded, kind: BtnKind.tonal, wide: true, busy: muat,
+                onTap: muat
+                    ? null
+                    : () async {
+                        final t = dipilih!;
+                        final profil = gk.db.store.companyProfile;
+                        final pengirim = (
+                          nama: (profil?.namaPerusahaan ?? '').trim().isEmpty ? 'Indopack Lestari' : profil!.namaPerusahaan.trim(),
+                          telp: profil?.telepon ?? '',
+                          alamat: profil?.alamat ?? '',
+                          kodePos: asal.text.trim(),
+                        );
+                        final ke2 = (nama: penerima.nama, telp: penerima.telp, alamat: penerima.alamat, kodePos: ke.text.trim());
+                        final kurang = [
+                          if (pengirim.telp.trim().isEmpty || pengirim.alamat.trim().isEmpty) 'telepon & alamat usaha (Profil perusahaan)',
+                          if (ke2.telp.trim().isEmpty || ke2.alamat.trim().isEmpty) 'telepon & alamat customer',
+                          if (!RegExp(r'^\d{5}$').hasMatch(pengirim.kodePos) || !RegExp(r'^\d{5}$').hasMatch(ke2.kodePos)) 'kode pos asal & tujuan',
+                        ];
+                        if (kurang.isNotEmpty) {
+                          ubah(() => galat = 'Lengkapi dulu: ${kurang.join(', ')}');
+                          return;
+                        }
+                        final ya = await confirmDialog(ctx,
+                            title: 'Pesan ${t.kurir} ${t.layanan}?',
+                            message: 'Kurir akan dijemput ke alamat usaha. Ongkir ${rp(t.harga)} dipotong dari saldo Biteship. '
+                                'Pastikan barang & label dus sudah siap.',
+                            yes: 'Pesan sekarang',
+                            icon: Icons.local_shipping_rounded);
+                        if (!ya) return;
+                        await jalankan(() async {
+                          final o = await pesanBiteship(
+                              asal: pengirim, tujuan: ke2, tarif: t, items: itemBiteship(koli), referensi: sj.nomorSuratJalan, catatan: nomorInvoice, token: await _token());
+                          await gk.repo.simpanEkspedisiSj(sj.id,
+                              ekspedisi: t.kurir, layanan: t.layanan, ongkir: o.harga, resi: o.resi, estimasiHari: hariMaks(t.estimasi), biteshipOrderId: o.id);
+                          ubah(() {
+                            ekspedisi.text = t.kurir;
+                            layanan.text = t.layanan;
+                            ongkir.text = angka(o.harga.round());
+                            resi.text = o.resi;
+                          });
+                          if (ctx.mounted) toast(ctx, o.resi.isEmpty ? 'Order dibuat, resi menyusul (cek Lacak nanti)' : 'Order dibuat · resi ${o.resi}');
+                        });
+                      }),
+          ],
+          if ((kini?.biteshipOrderId ?? '').isNotEmpty) ...[
+            gap10,
+            Text('Dipesan lewat Biteship · order ${kini!.biteshipOrderId}', style: tSmall),
+            if (kini.kasOngkirId == null)
+              GkButton('Batalkan order Biteship', icon: Icons.cancel_outlined, kind: BtnKind.text, small: true, onTap: () async {
+                final ya = await confirmDialog(ctx,
+                    title: 'Batalkan order?', message: 'Hanya bisa sebelum kurir menjemput.', yes: 'Batalkan order', danger: true, icon: Icons.cancel_outlined);
+                if (!ya) return;
+                await jalankan(() async {
+                  await batalBiteship(kini.biteshipOrderId!, token: await _token());
+                  await gk.repo.simpanEkspedisiSj(sj.id, ekspedisi: ekspedisi.text, layanan: layanan.text, ongkir: 0, resi: '', biteshipOrderId: '');
+                  ubah(() {
+                    resi.clear();
+                    ongkir.clear();
+                  });
+                });
+              }),
+          ],
           if (belumBayar) ...[
             gap10,
             GkBanner(icon: Icons.payments_outlined, soft: Soft.amber, text: 'Ongkir ${rp(kini.ongkir!)} belum dicatat. Bayar dari rekening mana?'),
@@ -265,6 +367,18 @@ Future<void> _tarifSheet(BuildContext context, {required List<KoliBarang> koli, 
           if (kini?.kasOngkirId != null) ...[
             gap10,
             Text(kini!.kasOngkirId == 'CUSTOMER' ? 'Ongkir ditanggung customer' : 'Ongkir sudah dicatat di kas', style: tSmall),
+          ],
+          if (resi.text.trim().isNotEmpty && (penerima?.telp ?? '').isNotEmpty) ...[
+            gap10,
+            GkButton('Kirim resi ke customer (WA)', icon: Icons.chat_outlined, kind: BtnKind.outline, wide: true, onTap: () {
+              final teks = 'Halo ${penerima!.nama}, pesanan $nomorInvoice sudah dikirim via ${ekspedisi.text.trim()} ${layanan.text.trim()}.\n'
+                  'No. resi: ${resi.text.trim()}\nTerima kasih - ${gk.db.store.companyProfile?.namaPerusahaan ?? 'Indopack Lestari'}';
+              launchUrl(Uri.parse('https://wa.me/${nomorWa(penerima.telp)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
+            }),
+          ],
+          if (kodeKurir == 'jntcargo') ...[
+            gap10,
+            GkButton('Buka web J&T Cargo', icon: Icons.open_in_new_rounded, kind: BtnKind.text, small: true, onTap: () => _bukaWebJntCargo(ctx, resi.text.trim())),
           ],
           if (resi.text.trim().isNotEmpty) ...[
             gap10,

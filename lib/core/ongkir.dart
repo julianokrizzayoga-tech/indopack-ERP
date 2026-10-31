@@ -9,7 +9,8 @@ import 'indopack_repository.dart' show KoliBarang;
 
 const ongkirApi = 'https://indopack-cup-store.vercel.app/api/ongkir';
 
-typedef TarifKurir = ({String kurir, String kode, String layanan, double harga, String estimasi});
+/// kode/kodeLayanan = kode kurir & layanan Biteship (kosong untuk tarif manual: tidak bisa dipesan dari aplikasi).
+typedef TarifKurir = ({String kurir, String kode, String layanan, String kodeLayanan, double harga, String estimasi});
 
 /// Kode pos 5 digit terakhir di teks alamat, null bila tidak ada.
 String? kodePosDari(String? alamat) => RegExp(r'\b\d{5}\b').allMatches(alamat ?? '').lastOrNull?.group(0);
@@ -136,6 +137,34 @@ Future<StatusResi> lacakResi({required String resi, required String kodeKurir, S
   );
 }
 
+typedef PihakKirim = ({String nama, String telp, String alamat, String kodePos});
+
+/// Pesan pengiriman + jemput lewat Biteship (ongkir dipotong dari saldo Biteship).
+Future<({String id, String resi, double harga, String status})> pesanBiteship({
+  required PihakKirim asal,
+  required PihakKirim tujuan,
+  required TarifKurir tarif,
+  required List<Map<String, Object>> items,
+  required String referensi,
+  String catatan = '',
+  String? token,
+}) async {
+  Map<String, String> m(PihakKirim p) => {'nama': p.nama, 'telp': p.telp, 'alamat': p.alamat, 'kodePos': p.kodePos};
+  final r = await _post({
+    'pesan': true,
+    'asal': m(asal),
+    'tujuan': m(tujuan),
+    'kurir': tarif.kode,
+    'layanan': tarif.kodeLayanan,
+    'items': items,
+    'referensi': referensi,
+    'catatan': catatan,
+  }, token);
+  return (id: '${r['id'] ?? ''}', resi: '${r['resi'] ?? ''}', harga: (r['harga'] as num?)?.toDouble() ?? tarif.harga, status: '${r['status'] ?? ''}');
+}
+
+Future<void> batalBiteship(String id, {String alasan = 'Dibatalkan admin', String? token}) => _post({'batal': true, 'id': id, 'alasan': alasan}, token);
+
 Future<List<TarifKurir>> cekTarifOnline({required String asal, required String tujuan, required List<Map<String, Object>> items, String? token}) async {
   final m = await _post({'asal': asal, 'tujuan': tujuan, 'items': items}, token);
   return [
@@ -144,6 +173,7 @@ Future<List<TarifKurir>> cekTarifOnline({required String asal, required String t
         kurir: '${t['kurir'] ?? ''}',
         kode: '${t['kode'] ?? ''}',
         layanan: '${t['layanan'] ?? ''}',
+        kodeLayanan: '${t['kodeLayanan'] ?? ''}',
         harga: (t['harga'] as num?)?.toDouble() ?? 0,
         estimasi: '${t['estimasi'] ?? ''}',
       ),

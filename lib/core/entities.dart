@@ -1078,6 +1078,9 @@ class SuratJalanEntity {
   /// Janji ekspedisi (hari maksimum) saat dipilih; dibandingkan dengan tanggal diterima untuk ketepatan waktu.
   final int? estimasiHari;
 
+  /// ID order Biteship bila pengiriman dipesan dari aplikasi ('' = dibatalkan).
+  final String? biteshipOrderId;
+
   const SuratJalanEntity({
     required this.id,
     required this.nomorSuratJalan,
@@ -1103,6 +1106,7 @@ class SuratJalanEntity {
     this.kasOngkirId,
     this.ongkir,
     this.estimasiHari,
+    this.biteshipOrderId,
   }) : createdAt = createdAt ?? 0;
 
   SuratJalanEntity copyWith({
@@ -1130,6 +1134,7 @@ class SuratJalanEntity {
     String? kasOngkirId,
     double? ongkir,
     int? estimasiHari,
+    String? biteshipOrderId,
   }) =>
       SuratJalanEntity(
         id: id ?? this.id,
@@ -1156,6 +1161,7 @@ class SuratJalanEntity {
         kasOngkirId: kasOngkirId ?? this.kasOngkirId,
         ongkir: ongkir ?? this.ongkir,
         estimasiHari: estimasiHari ?? this.estimasiHari,
+        biteshipOrderId: biteshipOrderId ?? this.biteshipOrderId,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1184,6 +1190,7 @@ class SuratJalanEntity {
         'kasOngkirId': kasOngkirId,
         'ongkir': ongkir,
         'estimasiHari': estimasiHari,
+        'biteshipOrderId': biteshipOrderId,
       };
 
   factory SuratJalanEntity.fromFirestore(String id, Map<String, dynamic> data) => SuratJalanEntity(
@@ -1210,6 +1217,7 @@ class SuratJalanEntity {
         kasOngkirId: data['kasOngkirId'] as String?,
         ongkir: (data['ongkir'] as num?)?.toDouble(),
         estimasiHari: (data['estimasiHari'] as num?)?.toInt(),
+        biteshipOrderId: data['biteshipOrderId'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
       );
 }

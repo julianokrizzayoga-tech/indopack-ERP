@@ -6211,11 +6211,17 @@ class IndopackRepository {
   }
 
   /// Ekspedisi untuk satu surat jalan (Odoo: carrier & tracking ref di delivery order).
-  Future<void> simpanEkspedisiSj(String sjId, {required String ekspedisi, String layanan = '', double ongkir = 0, String resi = '', int? estimasiHari}) async {
+  Future<void> simpanEkspedisiSj(String sjId,
+      {required String ekspedisi, String layanan = '', double ongkir = 0, String resi = '', int? estimasiHari, String? biteshipOrderId}) async {
     final s = db.store.suratJalans[sjId];
     if (s == null) return;
     db.store.suratJalans[sjId] = s.copyWith(
-        ekspedisi: ekspedisi.trim(), layananEkspedisi: layanan.trim(), ongkir: ongkir, noResi: resi.trim(), estimasiHari: estimasiHari);
+        ekspedisi: ekspedisi.trim(),
+        layananEkspedisi: layanan.trim(),
+        ongkir: ongkir,
+        noResi: resi.trim(),
+        estimasiHari: estimasiHari,
+        biteshipOrderId: biteshipOrderId);
   }
 
   /// Kinerja tiap ekspedisi + layanan dari surat jalan yang sudah diterima (Odoo: vendor rating):
