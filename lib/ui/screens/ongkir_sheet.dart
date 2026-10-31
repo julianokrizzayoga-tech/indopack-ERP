@@ -174,6 +174,7 @@ Future<void> _tarifSheet(BuildContext context,
   StatusResi? lacak;
   String? galat;
   var muat = false;
+  var tagihCustomer = false;
   final rekening = gk.rekening.untuk('KELUAR').map((m) => m.nama).toList();
 
   String kinerjaTeks(KinerjaKurir k) =>
@@ -439,23 +440,39 @@ Future<void> _tarifSheet(BuildContext context,
           ],
           if (belumBayar) ...[
             gap10,
-            GkBanner(icon: Icons.payments_outlined, soft: Soft.amber, text: 'Ongkir ${rp(kini.ongkir!)} belum dicatat. Bayar dari rekening mana?'),
+            GkBanner(icon: Icons.payments_outlined, soft: Soft.amber, text: 'Ongkir ${rp(kini.ongkir!)} belum dicatat.'),
             const SizedBox(height: 8),
+            Text('Siapa yang menanggung?', style: tSmall),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              ChoiceTag('Gratis (kita tanggung)', selected: !tagihCustomer, onTap: () => ubah(() => tagihCustomer = false)),
+              ChoiceTag('Tagihkan ke customer', selected: tagihCustomer, onTap: () => ubah(() => tagihCustomer = true)),
+            ]),
+            const SizedBox(height: 8),
+            Text('Kita bayar ke ekspedisi dari:', style: tSmall),
+            const SizedBox(height: 6),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final r in rekening)
                 ChoiceTag(r, selected: false, onTap: () async {
-                  await gk.act(ctx, (x) => x.bayarOngkirSj(sj.id, r), done: 'Ongkir dicatat ke kas ($r)');
+                  await gk.act(ctx, (x) => x.bayarOngkirSj(sj.id, r, tagihCustomer: tagihCustomer),
+                      done: tagihCustomer ? 'Ongkir dicatat & ditagihkan ke customer' : 'Ongkir dicatat ke kas ($r)');
                   ubah(() {});
                 }),
-              ChoiceTag('Ditanggung customer', selected: false, onTap: () async {
-                await gk.act(ctx, (x) => x.bayarOngkirSj(sj.id, null), done: 'Ongkir ditanggung customer');
+              ChoiceTag('Customer bayar langsung ke ekspedisi', selected: false, onTap: () async {
+                await gk.act(ctx, (x) => x.bayarOngkirSj(sj.id, null), done: 'Ongkir dibayar customer');
                 ubah(() {});
               }),
             ]),
           ],
           if (kini?.kasOngkirId != null) ...[
             gap10,
-            Text(kini!.kasOngkirId == 'CUSTOMER' ? 'Ongkir ditanggung customer' : 'Ongkir sudah dicatat di kas', style: tSmall),
+            Text(
+                kini!.kasOngkirId == 'CUSTOMER'
+                    ? 'Ongkir dibayar customer langsung ke ekspedisi'
+                    : gk.repo.ongkirDitagih(sj.id)
+                        ? 'Ongkir sudah dibayar & ditagihkan ke customer (piutang)'
+                        : 'Ongkir sudah dicatat di kas (gratis untuk customer)',
+                style: tSmall),
           ],
           if (resi.text.trim().isNotEmpty && (penerimaAktif?.telp ?? '').isNotEmpty) ...[
             gap10,

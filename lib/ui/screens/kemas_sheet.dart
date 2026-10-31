@@ -92,19 +92,23 @@ Future<void> kemasSheet(BuildContext context, SuratJalanEntity sj) async {
 /// Pilih dus untuk gabungan: kemasan yang ada, dus terbesar yang dipilih, atau ukuran manual.
 Future<KoliKirim?> _gabung(BuildContext context, List<KoliKirim> dipilih, AturanEkspedisi aturan) {
   final terbesar = dipilih.reduce((a, b) => volumeKoli(b) > volumeKoli(a) ? b : a);
-  final opsi = <(String, double, double, double, double)>[
-    ('Dus terbesar yang dipilih (${ukuranKoli(terbesar)})', terbesar.p, terbesar.l, terbesar.t, terbesar.kosong),
-    for (final k in gk.repo.kemasan()) ('${k.nama} (${k.p.round()}x${k.l.round()}x${k.t.round()})', k.p, k.l, k.t, k.kosong),
+  // (label, P, L, T, berat kosong, berat maks; 0 = tanpa batas)
+  final opsi = <(String, double, double, double, double, double)>[
+    ('Dus terbesar yang dipilih (${ukuranKoli(terbesar)})', terbesar.p, terbesar.l, terbesar.t, terbesar.kosong, 0),
+    for (final k in gk.repo.kemasan())
+      ('${k.nama} (${k.p.round()}x${k.l.round()}x${k.t.round()}${k.maxKg > 0 ? ', maks ${desimal(k.maxKg)} kg' : ''})', k.p, k.l, k.t, k.kosong, k.maxKg),
   ];
   var i = 0;
-  final p = TextEditingController(), l = TextEditingController(), t = TextEditingController(), kosong = TextEditingController();
+  final p = TextEditingController(), l = TextEditingController(), t = TextEditingController(), kosong = TextEditingController(), maks = TextEditingController();
   return showGkSheet<KoliKirim>(
     context,
     title: 'Gabung ${dipilih.length} koli',
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
       final manual = i == opsi.length;
-      final (_, op, ol, ot, ok) = manual ? ('', _d(p), _d(l), _d(t), _d(kosong)) : opsi[i];
+      final (_, op, ol, ot, ok, om) = manual ? ('', _d(p), _d(l), _d(t), _d(kosong), _d(maks)) : opsi[i];
       final hasil = op * ol * ot > 0 ? gabungKoli(dipilih, p: op, l: ol, t: ot, kosongBaru: ok) : null;
+      // Odoo: package type max weight. Dus kelebihan beban bisa jebol: gabung ditolak.
+      final kelebihan = hasil != null && om > 0 && hasil.kg > om;
       final sebelum = tagihTotal(dipilih, aturan);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Pastikan isinya memang muat di dus yang dipilih.', style: tSmall),
@@ -124,6 +128,8 @@ Future<KoliKirim?> _gabung(BuildContext context, List<KoliKirim> dipilih, Aturan
           ]),
           gap10,
           GkField(label: 'Berat dus kosong (kg)', controller: kosong, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
+          gap10,
+          GkField(label: 'Berat maksimal dus (kg, opsional)', controller: maks, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
         ],
         if (hasil != null) ...[
           gap10,
@@ -131,8 +137,12 @@ Future<KoliKirim?> _gabung(BuildContext context, List<KoliKirim> dipilih, Aturan
           KV('Sesudah', '1 koli · ${desimal(double.parse(hasil.kg.toStringAsFixed(2)))} kg · ditagih ${tagihKoli(hasil, aturan)} kg', strong: true,
               color: tagihKoli(hasil, aturan) < sebelum ? GK.ok : null),
         ],
+        if (kelebihan) ...[
+          gap10,
+          GkBanner(icon: Icons.warning_amber_rounded, soft: Soft.red, text: 'Melebihi berat maksimal dus ${desimal(om)} kg. Pilih dus lain atau pisahkan.'),
+        ],
         const SizedBox(height: 16),
-        GkButton('Gabung', wide: true, onTap: hasil == null ? null : () => Navigator.pop(ctx, hasil)),
+        GkButton('Gabung', wide: true, onTap: hasil == null || kelebihan ? null : () => Navigator.pop(ctx, hasil)),
       ]);
     }),
   );

@@ -3982,6 +3982,9 @@ class IndopackRepository {
       if (hp.id.startsWith('PTG-FEE-')) {
         return invoicePerRetur[hp.id.substring('PTG-FEE-'.length)];
       }
+      if (hp.id.startsWith('PTG-ONGKIR-')) {
+        return db.store.suratJalans[hp.id.substring('PTG-ONGKIR-'.length)]?.invoiceId;
+      }
       if (hp.id.startsWith('HTG-LEBIH-')) {
         return invoicePerPayment[hp.id.substring('HTG-LEBIH-'.length)];
       }
@@ -6388,7 +6391,9 @@ class IndopackRepository {
 
   /// Bayar ongkir surat jalan lewat catatOngkirPesanan (biaya pesanan + kas keluar, jurnal 6100); id tetap per SJ supaya tidak dobel.
   /// rekening null = ongkir ditanggung customer (tidak ada kas keluar).
-  Future<void> bayarOngkirSj(String sjId, String? rekening) async {
+  /// [tagihCustomer]: ongkir kita bayar lalu ditagihkan ke customer (mis. luar pulau) sebagai piutang `PTG-ONGKIR-<sj>`;
+  /// jurnalnya Piutang lain / Ongkir Pengiriman, jadi biaya ongkir pesanan impas. Umumnya ongkir gratis (tanpa tagihan).
+  Future<void> bayarOngkirSj(String sjId, String? rekening, {bool tagihCustomer = false}) async {
     final s = db.store.suratJalans[sjId];
     if (s == null || s.kasOngkirId != null || (s.ongkir ?? 0) <= 0) return;
     if (rekening == null) {
@@ -6396,10 +6401,26 @@ class IndopackRepository {
       return;
     }
     final id = 'ONGKIR-$sjId';
-    await catatOngkirPesanan(s.invoiceId, s.ongkir!, rekening,
-        id: id, keterangan: 'Ongkir ${s.nomorSuratJalan} · ${[s.ekspedisi, s.layananEkspedisi, s.noResi].whereType<String>().where((x) => x.isNotEmpty).join(' ')}');
+    final ket = 'Ongkir ${s.nomorSuratJalan} · ${[s.ekspedisi, s.layananEkspedisi, s.noResi].whereType<String>().where((x) => x.isNotEmpty).join(' ')}';
+    await catatOngkirPesanan(s.invoiceId, s.ongkir!, rekening, id: id, keterangan: ket);
+    if (tagihCustomer) {
+      final inv = db.store.invoices[s.invoiceId];
+      final c = inv == null ? null : db.store.customers[inv.customerId];
+      await saveHutangPiutang(HutangPiutangEntity(
+        id: 'PTG-ONGKIR-$sjId',
+        tipe: 'PIUTANG',
+        pihak: c?.namaBisnis ?? c?.namaCustomer ?? 'Customer',
+        keterangan: '$ket (${inv?.nomorInvoice ?? s.invoiceId})',
+        nominal: s.ongkir!,
+        tanggal: Formatters.getCurrentDateStr(),
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      ));
+    }
     db.store.suratJalans[sjId] = s.copyWith(kasOngkirId: id);
   }
+
+  /// Ongkir surat jalan ini ditagihkan ke customer (piutang)?
+  bool ongkirDitagih(String sjId) => db.store.hutangPiutangs.containsKey('PTG-ONGKIR-$sjId');
 
   /// Dus penuh dulu; sisa dikirim per pack bila data pack lengkap dan berat tertagihnya lebih ringan dari 1 dus tambahan.
   KoliBarang susunKoli(ProductEntity p, int qty, [int pembagi = 6000]) {

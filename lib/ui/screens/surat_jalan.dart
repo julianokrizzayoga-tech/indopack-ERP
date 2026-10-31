@@ -1,5 +1,6 @@
 // Surat jalan (artboard C-SuratJalanList) & notifikasi (B-Notifikasi).
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
@@ -13,6 +14,7 @@ import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 import 'ongkir_sheet.dart';
+import '../../core/kemas.dart' show volumeKoli;
 import 'order_sheets.dart' show suratJalanSheet;
 
 /// Status surat jalan disimpan di `catatan` (sama dengan Kotlin): Kurir Belum Diisi → Siap Muat → DITERIMA.
@@ -34,7 +36,10 @@ class SuratJalanListScreen extends StatelessWidget {
           title: 'Surat jalan',
           subtitle: '${siap.length} siap kirim · ${jalan.length} jalan',
           back: true,
-          actions: [GkIconButton(icon: Icons.local_shipping_outlined, label: 'Hitung muatan & kendaraan', onTap: () => bandingkanOngkirSheet(context))],
+          actions: [
+            GkIconButton(icon: Icons.checklist_rounded, label: 'Rencana muat (beberapa surat jalan)', onTap: () => _rencanaMuat(context)),
+            GkIconButton(icon: Icons.local_shipping_outlined, label: 'Hitung muatan & kendaraan', onTap: () => bandingkanOngkirSheet(context)),
+          ],
           children: [
             SectionHeader('Siap kirim', trailing: Text('${siap.length}', style: tSmall)),
             if (siap.isEmpty) GkCard(child: Text('Tidak ada pesanan yang menunggu dikirim.', style: tMuted)),
@@ -286,5 +291,67 @@ void _cetakSj(BuildContext context, SuratJalanEntity s) {
         },
       ),
     ]),
+  );
+}
+
+
+/// Rencana muat harian (Odoo: batch transfer): pilih surat jalan yang searah / dijemput ekspedisi bersamaan,
+/// lihat total koli, berat, volume, kendaraan yang pas, lalu bagikan daftar muat ke sopir atau ekspedisi.
+Future<void> _rencanaMuat(BuildContext context) {
+  final calon = gk.db.store.suratJalans.values.where((s) => !sjDiterima(s)).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  if (calon.isEmpty) {
+    toast(context, 'Belum ada surat jalan yang belum diterima');
+    return Future.value();
+  }
+  final pilih = <String>{for (final s in calon) if (sjJalan(s)) s.id};
+  return showGkSheet<void>(
+    context,
+    title: 'Rencana muat',
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      final dipilih = calon.where((s) => pilih.contains(s.id)).toList();
+      final koli = {for (final s in dipilih) s.id: gk.repo.koliSj(s)};
+      final semua = koli.values.expand((k) => k).toList();
+      final kg = semua.fold(0.0, (a, k) => a + k.kg), m3 = semua.fold(0.0, (a, k) => a + volumeKoli(k)) / 1e6;
+      String teks() {
+        final b = StringBuffer('DAFTAR MUAT ${tglPendek(DateTime.now())}\n');
+        for (final s in dipilih) {
+          final inv = gk.db.store.invoices[s.invoiceId];
+          final c = inv == null ? null : gk.db.store.customers[inv.customerId];
+          final k = koli[s.id]!;
+          b.writeln('\n${s.nomorSuratJalan} · ${c?.namaCustomer ?? '-'}${(c?.phone ?? '').isEmpty ? '' : ' (${c!.phone})'}');
+          b.writeln((inv?.alamatTujuan(c) ?? c?.alamat ?? '-').replaceAll('\n', ', '));
+          b.writeln('${k.length} koli · ${desimal(double.parse(k.fold(0.0, (a, x) => a + x.kg).toStringAsFixed(1)))} kg');
+        }
+        b.writeln('\nTOTAL ${semua.length} koli · ${desimal(double.parse(kg.toStringAsFixed(1)))} kg · ${m3.toStringAsFixed(2).replaceAll('.', ',')} m³');
+        return b.toString();
+      }
+
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Centang surat jalan yang diangkut bersama (antar sendiri atau dijemput ekspedisi).', style: tSmall),
+        gap10,
+        GkList(children: [
+          for (final s in calon)
+            () {
+              final inv = gk.db.store.invoices[s.invoiceId];
+              final k = gk.repo.koliSj(s);
+              return GkTile(
+                leading: Checkbox(value: pilih.contains(s.id), onChanged: (v) => set(() => v == true ? pilih.add(s.id) : pilih.remove(s.id))),
+                title: '${s.nomorSuratJalan} · ${namaCustomer(inv?.customerId ?? '')}',
+                sub: '${k.length} koli · ${desimal(double.parse(k.fold(0.0, (a, x) => a + x.kg).toStringAsFixed(1)))} kg${(s.ekspedisi ?? '').isEmpty ? '' : ' · ${s.ekspedisi}'}',
+              );
+            }(),
+        ]),
+        if (dipilih.isNotEmpty) ...[
+          gap10,
+          KV('Total', '${dipilih.length} surat jalan · ${semua.length} koli', strong: true),
+          KV('Berat', '${desimal(double.parse(kg.toStringAsFixed(1)))} kg'),
+          KV('Volume', '${m3.toStringAsFixed(3)} m³'),
+          gap10,
+          KendaraanMuat(kg, m3),
+          const SizedBox(height: 12),
+          GkButton('Bagikan daftar muat', icon: Icons.share_rounded, wide: true, onTap: () => SharePlus.instance.share(ShareParams(text: teks()))),
+        ],
+      ]);
+    }),
   );
 }

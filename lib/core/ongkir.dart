@@ -72,7 +72,7 @@ List<PilihanKirim> rangkingTarif(List<TarifKurir> tarif, Map<String, KinerjaKuri
   return [for (final p in hasil) (tarif: p.tarif, skor: p.skor, label: p.label, kinerja: p.kinerja)];
 }
 
-/// Kemasan (Odoo: Package Type): dus & pack dengan ukuran luar (cm) dan berat kosong (kg), dipakai banyak SKU.
+/// Kemasan (Odoo: Package Type): dus & pack dengan ukuran luar (cm), berat kosong (kg), dan berat maksimal isi dus (kg, 0 = bebas).
 typedef Kemasan = ({
   String id,
   String nama,
@@ -86,31 +86,32 @@ typedef Kemasan = ({
   double pl,
   double pt,
   double kosongPack,
+  double maxKg,
 });
 
-/// Satu kemasan per baris: id|nama|isiDus|P|L|T|kosong kg|isiPack|P|L|T|plastik pack kg.
+/// Satu kemasan per baris: id|nama|isiDus|P|L|T|kosong kg|isiPack|P|L|T|plastik pack kg|maks kg (kolom terakhir boleh tidak ada).
 List<Kemasan> bacaKemasan(String? teks) => [
       for (final b in (teks ?? '').split('\n'))
-        if (b.split('|') case [final id, final nama, final isi, final p, final l, final t, final ks, final ip, final pp, final pl, final pt, final kp]
-            when id.isNotEmpty && (int.tryParse(isi) ?? 0) > 0)
+        if (b.split('|') case final f when f.length >= 12 && f[0].isNotEmpty && (int.tryParse(f[2]) ?? 0) > 0)
           (
-            id: id,
-            nama: nama,
-            isiDus: int.parse(isi),
-            p: double.tryParse(p) ?? 0,
-            l: double.tryParse(l) ?? 0,
-            t: double.tryParse(t) ?? 0,
-            kosong: double.tryParse(ks) ?? 0,
-            isiPack: int.tryParse(ip) ?? 0,
-            pp: double.tryParse(pp) ?? 0,
-            pl: double.tryParse(pl) ?? 0,
-            pt: double.tryParse(pt) ?? 0,
-            kosongPack: double.tryParse(kp) ?? 0,
+            id: f[0],
+            nama: f[1],
+            isiDus: int.parse(f[2]),
+            p: double.tryParse(f[3]) ?? 0,
+            l: double.tryParse(f[4]) ?? 0,
+            t: double.tryParse(f[5]) ?? 0,
+            kosong: double.tryParse(f[6]) ?? 0,
+            isiPack: int.tryParse(f[7]) ?? 0,
+            pp: double.tryParse(f[8]) ?? 0,
+            pl: double.tryParse(f[9]) ?? 0,
+            pt: double.tryParse(f[10]) ?? 0,
+            kosongPack: double.tryParse(f[11]) ?? 0,
+            maxKg: f.length > 12 ? double.tryParse(f[12]) ?? 0 : 0,
           ),
     ];
 
 String tulisKemasan(List<Kemasan> l) => l
-    .map((k) => [k.id, k.nama.replaceAll('|', '/'), k.isiDus, k.p, k.l, k.t, k.kosong, k.isiPack, k.pp, k.pl, k.pt, k.kosongPack].join('|'))
+    .map((k) => [k.id, k.nama.replaceAll('|', '/'), k.isiDus, k.p, k.l, k.t, k.kosong, k.isiPack, k.pp, k.pl, k.pt, k.kosongPack, k.maxKg].join('|'))
     .join('\n');
 
 /// Kendaraan antar sendiri: kapasitas berat (kg) dan ruang muat (m3).

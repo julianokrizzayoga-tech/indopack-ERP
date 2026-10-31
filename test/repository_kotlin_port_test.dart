@@ -1223,6 +1223,16 @@ void main() {
     expect(alamat, 'Jl. Raya No. 5\nPasar Kemis, Tangerang, Banten 15560', reason: 'baris wilayah lama diganti');
     expect(kodePosDari(alamat), '15560');
     expect(kodeKurirDari('JNE YES'), 'jne');
+    // Ongkir luar pulau ditagihkan ke customer: kas keluar + piutang, beban ongkir impas di jurnal.
+    await repo.createInvoiceAtomic(invoice('E2'), [item('E2', 1000)]);
+    await kirim('E2');
+    final sj2 = db.store.suratJalans.values.firstWhere((s) => s.invoiceId == 'E2');
+    await repo.simpanEkspedisiSj(sj2.id, ekspedisi: 'Sentral Cargo', ongkir: 120000);
+    await repo.bayarOngkirSj(sj2.id, 'Kas Tunai', tagihCustomer: true);
+    final ptg = db.store.hutangPiutangs['PTG-ONGKIR-${sj2.id}']!;
+    expect((ptg.tipe, ptg.nominal, repo.ongkirDitagih(sj2.id)), ('PIUTANG', 120000, true));
+    final j = jurnalHutangPiutang(ptg)!;
+    expect(j.baris.any((b) => b.akun == Akun.ONGKIR_KIRIM && b.kredit == 120000), isTrue);
     final orang = [(nama: 'Bu Rina', jabatan: 'Keuangan', wa: '0812', email: 'rina@x.id'), (nama: 'Pak A|B', jabatan: 'Owner', wa: '', email: '')];
     final teks = tulisOrangKontak(orang);
     expect(bacaOrangKontak(teks), [orang.first, (nama: 'Pak A/B', jabatan: 'Owner', wa: '', email: '')]);
@@ -1275,7 +1285,7 @@ void main() {
 
   test('packageTypeGivesExactWeightForFullPartialAndPacks', () async {
     // Foto owner: 2 gr/pcs, dus 60x37x37 isi 2000 penuh 4,9 kg (kosong 0,9 kg), pack 50 pcs 33x7x7 100 gr.
-    const k = (id: 'KMS-1', nama: 'Dus Cup Ulir 16oz', isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 50, pp: 33.0, pl: 7.0, pt: 7.0, kosongPack: 0.0);
+    const k = (id: 'KMS-1', nama: 'Dus Cup Ulir 16oz', isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 50, pp: 33.0, pl: 7.0, pt: 7.0, kosongPack: 0.0, maxKg: 20.0);
     await repo.simpanKemasan([k]);
     expect(repo.kemasan(), [k]);
     await repo.pasangKemasan('KMS-1', ['CUP'], beratPerPcs: 2);
@@ -1296,7 +1306,7 @@ void main() {
   });
 
   test('packingMergeRulesAccuracyAndExcelImport', () async {
-    const k = (id: 'KMS-1', nama: 'Dus Cup Ulir 16oz', isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 50, pp: 33.0, pl: 7.0, pt: 7.0, kosongPack: 0.0);
+    const k = (id: 'KMS-1', nama: 'Dus Cup Ulir 16oz', isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 50, pp: 33.0, pl: 7.0, pt: 7.0, kosongPack: 0.0, maxKg: 20.0);
     await repo.simpanKemasan([k]);
     await repo.pasangKemasan('KMS-1', ['CUP'], beratPerPcs: 2);
     await repo.createInvoiceAtomic(invoice('M1'), [item('M1', 3000)]);

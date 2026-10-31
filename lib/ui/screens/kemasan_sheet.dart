@@ -76,6 +76,7 @@ Future<void> _ubahKemasan(BuildContext context, Kemasan? lama) async {
   final isiPack = TextEditingController(text: (lama?.isiPack ?? 0) > 0 ? '${lama!.isiPack}' : '');
   final pp = TextEditingController(text: isi(lama?.pp ?? 0)), pl = TextEditingController(text: isi(lama?.pl ?? 0)), pt = TextEditingController(text: isi(lama?.pt ?? 0));
   final plastik = TextEditingController(text: (lama?.kosongPack ?? 0) > 0 ? '${(lama!.kosongPack * 1000).round()}' : '');
+  final maks = TextEditingController(text: isi(lama?.maxKg ?? 0));
   // Bantu hitung berat dus kosong dari data seperti foto owner: dus penuh 4,9 kg, 2.000 pcs x 2 gr -> kosong 0,9 kg.
   final penuh = TextEditingController(), perPcs = TextEditingController();
   await showGkSheet<void>(
@@ -113,6 +114,8 @@ Future<void> _ubahKemasan(BuildContext context, Kemasan? lama) async {
             child: const Text('Hitung'),
           ),
         ]),
+        gap10,
+        GkField(label: 'Berat maksimal 1 dus (kg, opsional)', controller: maks, keyboard: TextInputType.number, white: true),
         const Divider(height: 24),
         Text('Pack di dalam dus (opsional)', style: tSmall),
         gap10,
@@ -149,6 +152,7 @@ Future<void> _ubahKemasan(BuildContext context, Kemasan? lama) async {
             pl: _d(pl),
             pt: _d(pt),
             kosongPack: _d(plastik) / 1000,
+            maxKg: _d(maks),
           );
           final l2 = [for (final x in gk.repo.kemasan()) x.id == k.id ? k : x];
           if (lama == null) l2.add(k);
