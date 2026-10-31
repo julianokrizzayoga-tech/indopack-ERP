@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/entities.dart';
+import '../../core/indopack_repository.dart' show IndopackRepository;
 import '../../core/kemas.dart';
 import '../../core/ongkir.dart';
 import '../../core/pdf_service.dart';
@@ -221,6 +222,7 @@ Future<void> _tarifSheet(BuildContext context,
       final kodeKurir = kodeKurirDari(ekspedisi.text);
       final belumBayar = kini != null && (kini.ongkir ?? 0) > 0 && (kini.kasOngkirId ?? '').isEmpty;
       final bayarDiTujuan = kini?.kasOngkirId == 'CUSTOMER';
+      final pickup = kini != null && IndopackRepository.diambilSendiri(kini);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${koliKini().length} koli · berat ditagih ${tagihTotal(koliKini(), aturanKini())} kg (÷${aturanKini().pembagi})', style: tB),
         if (sj != null) ...[
@@ -326,8 +328,11 @@ Future<void> _tarifSheet(BuildContext context,
             });
           }),
         ],
-        if (sj != null) ...[
+        if (pickup) ...[
           const Divider(height: 28),
+          const GkBanner(icon: Icons.storefront_rounded, soft: Soft.ok, text: 'Diambil sendiri oleh customer: tanpa ongkir, ekspedisi, dan kendaraan.'),
+        ],
+        if (sj != null && !pickup) ...[
           if ((kini?.kasOngkirId ?? '').isEmpty || bayarDiTujuan) ...[
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

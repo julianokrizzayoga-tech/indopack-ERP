@@ -303,7 +303,7 @@ Future<void> _rencanaMuat(BuildContext context) {
     toast(context, 'Belum ada surat jalan yang belum diterima');
     return Future.value();
   }
-  final pilih = <String>{for (final s in calon) if (sjJalan(s)) s.id};
+  final pilih = <String>{for (final s in calon) if (sjJalan(s) && !IndopackRepository.diambilSendiri(s)) s.id};
   return showGkSheet<void>(
     context,
     title: 'Rencana muat',

@@ -6454,7 +6454,7 @@ class IndopackRepository {
   /// Aturan ongkir (Odoo: delivery price rule): tujuan di luar provinsi gratis otomatis "dibayar penerima saat tiba".
   void _ongkirOtomatis(String sjId) {
     final s = db.store.suratJalans[sjId];
-    if (s == null || (s.kasOngkirId ?? '').isNotEmpty) return;
+    if (s == null || (s.kasOngkirId ?? '').isNotEmpty || diambilSendiri(s)) return;
     final p = provinsiTujuan(s.invoiceId);
     if (p != null && !provinsiOngkirGratis(p)) db.store.suratJalans[sjId] = s.copyWith(kasOngkirId: 'CUSTOMER');
   }
@@ -6528,6 +6528,9 @@ class IndopackRepository {
       perCustomer: baris('cust'),
     );
   }
+
+  /// Barang diambil sendiri oleh customer (pickup): tanpa ongkir, ekspedisi, dan kendaraan.
+  static bool diambilSendiri(SuratJalanEntity s) => (s.namaKurir ?? '').trim().toLowerCase() == 'diambil sendiri';
 
   /// Ongkir surat jalan ini ditagihkan ke customer (piutang)?
   bool ongkirDitagih(String sjId) => db.store.hutangPiutangs.containsKey('PTG-ONGKIR-$sjId');
@@ -7328,7 +7331,10 @@ class IndopackRepository {
   ]) async {
     final sj = db.store.suratJalans[id];
     if (sj == null) return;
+    // Ganti ke pickup: tanda "ongkir dibayar penerima" dari aturan otomatis tidak berlaku lagi.
+    final pickup = namaKurir.trim().toLowerCase() == 'diambil sendiri';
     db.store.suratJalans[id] = sj.copyWith(
+      kasOngkirId: pickup && sj.kasOngkirId == 'CUSTOMER' ? '' : null,
       namaKurir: namaKurir.trim(),
       catatan: catatan ??
           (sj.catatan == 'Kurir Belum Diisi' ? 'Siap Muat' : sj.catatan),

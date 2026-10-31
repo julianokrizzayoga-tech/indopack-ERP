@@ -1257,6 +1257,10 @@ void main() {
     expect((lap.ongkir, lap.ditagih), (205000, 120000));
     expect(lap.dibayarPenerima, greaterThanOrEqualTo(1));
     expect(lap.perEkspedisi.firstWhere((b) => b.nama == 'J&T Cargo').ongkir, 85000);
+    // Pickup: tanpa ongkir walau tujuan luar Jawa.
+    await repo.updateSuratJalanKurir(sj4.id, 'Diambil sendiri');
+    expect(db.store.suratJalans[sj4.id]!.kasOngkirId, '');
+    expect(IndopackRepository.diambilSendiri(db.store.suratJalans[sj4.id]!), isTrue);
     final j = jurnalHutangPiutang(ptg)!;
     expect(j.baris.any((b) => b.akun == Akun.ONGKIR_KIRIM && b.kredit == 120000), isTrue);
     final orang = [(nama: 'Bu Rina', jabatan: 'Keuangan', wa: '0812', email: 'rina@x.id'), (nama: 'Pak A|B', jabatan: 'Owner', wa: '', email: '')];
