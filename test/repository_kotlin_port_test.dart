@@ -1271,6 +1271,28 @@ void main() {
     expect(RegExp(r'/Type\s*/Page[^s]').allMatches(latin1.decode(bytes)).length, 3, reason: '1 dus + 1 paket pack + rekap');
   });
 
+  test('packageTypeGivesExactWeightForFullPartialAndPacks', () async {
+    // Foto owner: 2 gr/pcs, dus 60x37x37 isi 2000 penuh 4,9 kg (kosong 0,9 kg), pack 50 pcs 33x7x7 100 gr.
+    const k = (id: 'KMS-1', nama: 'Dus Cup Ulir 16oz', isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 50, pp: 33.0, pl: 7.0, pt: 7.0, kosongPack: 0.0);
+    await repo.simpanKemasan([k]);
+    expect(repo.kemasan(), [k]);
+    await repo.pasangKemasan('KMS-1', ['CUP'], beratPerPcs: 2);
+    final cup = db.store.products['CUP']!;
+    expect((cup.kemasanId, cup.uomDusToPcs, cup.beratPerPcs), ('KMS-1', 2000, 2.0));
+    final e = repo.produkKirim(cup);
+    expect(e.dusBerat, closeTo(4.9, 1e-9));
+    expect(e.packBerat, closeTo(0.1, 1e-9));
+    expect(repo.susunKoli(e, 2000).beratTertagih, 14);
+    // Dus sisa 1.000 pcs: 0,9 + 1.000 x 2 gr = 2,9 kg (bukan 2,45 proporsional).
+    final sisa = KoliBarang(e, 1000, 1);
+    expect(sisa.beratKg, closeTo(2.9, 1e-9));
+    expect(sisa.beratSatuDus(1000), closeTo(2.9, 1e-9));
+    final campur = repo.susunKoli(e, 2200);
+    expect((campur.koli, campur.pack), (1, 4));
+    expect(campur.beratKg, closeTo(5.3, 1e-9));
+    expect(bacaKemasan(tulisKemasan([k])), [k]);
+  });
+
   test('vehicleFitFromWeightAndVolume', () async {
     // 5 dus owner: 24,5 kg, 0,41 m3 -> motor 0,06 m3 tidak muat; MPV 1 m3 x 85% muat.
     final m = muatKendaraan(24.5, 0.41, kendaraanBawaan);

@@ -11,7 +11,7 @@ import 'excel_service.dart' show PerubahanHarga, cocokTutup;
 import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'jadwal_produksi.dart';
-import 'ongkir.dart' show Kendaraan, KinerjaKurir, bacaKendaraan, kunciKurir, tulisKendaraan;
+import 'ongkir.dart' show Kemasan, Kendaraan, KinerjaKurir, bacaKemasan, bacaKendaraan, kunciKurir, tulisKemasan, tulisKendaraan;
 
 // ----------------------------------------------------
 // DOMAIN DATA CLASSES
@@ -464,14 +464,48 @@ class KoliBarang {
   final int qty, koli, pack, pembagi;
   int get pcsPack => math.min(qty, pack * produk.packIsi);
   int get pcsDus => qty - pcsPack;
-  double get beratDusKg => produk.uomDusToPcs <= 0 ? 0 : produk.dusBerat * pcsDus / produk.uomDusToPcs;
-  double get beratKg => beratDusKg + produk.packBerat * pack;
+
+  /// Berat per pcs (kg); 0 = belum diisi, berat dihitung proporsional dari dus penuh.
+  double get _g => produk.beratPerPcs / 1000;
+
+  /// Berat kardus kosong = dus penuh - isi x berat per pcs (Odoo: package base weight).
+  double? get _kosongDus {
+    if (_g <= 0 || produk.uomDusToPcs <= 0) return null;
+    final k = produk.dusBerat - produk.uomDusToPcs * _g;
+    return k >= 0 ? k : null;
+  }
+
+  double? get _kosongPack {
+    if (_g <= 0 || produk.packIsi <= 0) return null;
+    final k = produk.packBerat - produk.packIsi * _g;
+    return k >= 0 ? k : null;
+  }
+
+  /// Berat satu dus berisi [pcs]: kardus kosong + isi (dus sisa tetap akurat).
+  double beratSatuDus(int pcs) {
+    if (produk.uomDusToPcs <= 0) return 0;
+    final k = _kosongDus;
+    return k == null ? produk.dusBerat * pcs / produk.uomDusToPcs : k + pcs * _g;
+  }
+
+  double get beratDusKg {
+    if (koli == 0 || produk.uomDusToPcs <= 0) return 0;
+    final k = _kosongDus;
+    return k == null ? produk.dusBerat * pcsDus / produk.uomDusToPcs : koli * k + pcsDus * _g;
+  }
+
+  double get beratPackKg {
+    final k = _kosongPack;
+    return k == null ? produk.packBerat * pack : pack * k + pcsPack * _g;
+  }
+
+  double get beratKg => beratDusKg + beratPackKg;
   double get volumeCm3 => produk.volumeDusCm3 * koli + produk.volumePackCm3 * pack;
 
   /// Berat ditagih ekspedisi: tiap dus max(berat, volumetrik) dibulatkan; pack lepas digabung satu paket.
   int get beratTertagih =>
       (koli == 0 ? 0 : beratTagih(math.max(beratDusKg / koli, produk.volumeDusCm3 / pembagi)) * koli) +
-      (pack == 0 ? 0 : beratTagih(math.max(produk.packBerat * pack, produk.volumePackCm3 * pack / pembagi)));
+      (pack == 0 ? 0 : beratTagih(math.max(beratPackKg, produk.volumePackCm3 * pack / pembagi)));
 }
 
 /// Pembulatan berat ekspedisi: desimal di atas 0,3 kg naik, minimal 1 kg (4,9 -> 5; 13,69 -> 14; 1,08 -> 1).
@@ -4433,7 +4467,7 @@ class IndopackRepository {
       if (p.uomDusToPcs <= 1) kurang('Isi per dus', p);
       if (body && (p.areaCetak ?? '').trim().isEmpty) kurang('Area cetak', p);
       if (body && (p.gramasi ?? '').trim().isEmpty) kurang('Gramasi', p);
-      if (!p.dusLengkap) kurang('Ukuran & berat kardus', p);
+      if (!produkKirim(p).dusLengkap) kurang('Ukuran & berat kardus', p);
     }
     return hasil;
   }
@@ -5769,6 +5803,45 @@ class IndopackRepository {
 
   List<Kendaraan> kendaraan() => bacaKendaraan(db.store.companyProfile?.daftarKendaraan);
 
+  List<Kemasan> kemasan() => bacaKemasan(db.store.companyProfile?.daftarKemasan);
+
+  Future<void> simpanKemasan(List<Kemasan> daftar) async {
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    await saveCompanyProfile(p.copyWith(daftarKemasan: tulisKemasan(daftar), updatedAt: DateTime.now().millisecondsSinceEpoch));
+  }
+
+  /// Pasang kemasan ke banyak SKU; isi per dus SKU ikut kemasan supaya konversi dus-pcs stok tetap sama.
+  Future<void> pasangKemasan(String kemasanId, List<String> kodeBarang, {double? beratPerPcs}) async {
+    final k = kemasan().where((x) => x.id == kemasanId).firstOrNull;
+    if (k == null) return;
+    for (final kode in kodeBarang) {
+      final p = db.store.products[kode];
+      if (p == null) continue;
+      await saveProduct(p.copyWith(kemasanId: kemasanId, uomDusToPcs: k.isiDus, beratPerPcs: beratPerPcs, updatedAt: DateTime.now().millisecondsSinceEpoch),
+          isNew: false);
+    }
+  }
+
+  /// Barang dengan data kardus efektif untuk pengiriman: dari kemasan bila terpasang, berat = kosong + isi x berat per pcs.
+  ProductEntity produkKirim(ProductEntity p) {
+    final id = p.kemasanId ?? '';
+    final k = id.isEmpty ? null : kemasan().where((x) => x.id == id).firstOrNull;
+    if (k == null) return p;
+    final g = p.beratPerPcs / 1000;
+    return p.copyWith(
+      uomDusToPcs: k.isiDus,
+      dusPanjang: k.p,
+      dusLebar: k.l,
+      dusTinggi: k.t,
+      dusBerat: g > 0 ? k.kosong + k.isiDus * g : 0,
+      packIsi: k.isiPack,
+      packPanjang: k.pp,
+      packLebar: k.pl,
+      packTinggi: k.pt,
+      packBerat: g > 0 && k.isiPack > 0 ? k.kosongPack + k.isiPack * g : 0,
+    );
+  }
+
   Future<void> simpanKendaraan(List<Kendaraan> daftar) async {
     final p = db.store.companyProfile ?? const CompanyProfileEntity();
     await saveCompanyProfile(p.copyWith(daftarKendaraan: tulisKendaraan(daftar), updatedAt: DateTime.now().millisecondsSinceEpoch));
@@ -6213,7 +6286,7 @@ class IndopackRepository {
     }
     return [
       for (final e in perKode.entries)
-        if (db.store.products[e.key] case final p?) susunKoli(p, e.value, pembagi),
+        if (db.store.products[e.key] case final p?) susunKoli(produkKirim(p), e.value, pembagi),
     ];
   }
 

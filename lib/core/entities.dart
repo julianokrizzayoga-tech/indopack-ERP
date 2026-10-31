@@ -35,6 +35,10 @@ class ProductEntity {
 
   double get volumePackCm3 => packPanjang * packLebar * packTinggi;
   bool get packLengkap => packIsi > 0 && volumePackCm3 > 0 && packBerat > 0;
+
+  /// Odoo: product weight (gram per pcs) + packaging (kemasan bersama). '' / null = data kardus diisi manual di atas.
+  final String? kemasanId;
+  final double beratPerPcs;
   final int? _moq;
   int get moq => _moq ?? (kategori.toUpperCase() == 'TUTUP' ? 0 : 1000);
   /// MOQ diisi sendiri (bukan angka bawaan).
@@ -73,6 +77,8 @@ class ProductEntity {
     this.packLebar = 0,
     this.packTinggi = 0,
     this.packBerat = 0,
+    this.kemasanId,
+    this.beratPerPcs = 0,
     int? moq,
     this.stokMaks = 0,
     this.areaCetak,
@@ -110,6 +116,8 @@ class ProductEntity {
     double? packLebar,
     double? packTinggi,
     double? packBerat,
+    String? kemasanId,
+    double? beratPerPcs,
     int? moq,
     int? stokMaks,
     Object? areaCetak = _sentinel,
@@ -145,6 +153,8 @@ class ProductEntity {
       packLebar: packLebar ?? this.packLebar,
       packTinggi: packTinggi ?? this.packTinggi,
       packBerat: packBerat ?? this.packBerat,
+      kemasanId: kemasanId ?? this.kemasanId,
+      beratPerPcs: beratPerPcs ?? this.beratPerPcs,
       moq: moq ?? _moq,
       stokMaks: stokMaks ?? this.stokMaks,
       areaCetak: identical(areaCetak, _sentinel) ? this.areaCetak : areaCetak as String?,
@@ -183,6 +193,8 @@ class ProductEntity {
         'packLebar': packLebar,
         'packTinggi': packTinggi,
         'packBerat': packBerat,
+        'kemasanId': kemasanId,
+        'beratPerPcs': beratPerPcs,
         'moq': moq,
         'isArchived': isArchived,
         'updatedAt': updatedAt,
@@ -219,6 +231,8 @@ class ProductEntity {
       packLebar: (data['packLebar'] as num?)?.toDouble() ?? 0,
       packTinggi: (data['packTinggi'] as num?)?.toDouble() ?? 0,
       packBerat: (data['packBerat'] as num?)?.toDouble() ?? 0,
+      kemasanId: data['kemasanId'] as String?,
+      beratPerPcs: (data['beratPerPcs'] as num?)?.toDouble() ?? 0,
       moq: (data['moq'] as num?)?.toInt() ?? (kat.toUpperCase() == 'TUTUP' ? 0 : 1000),
       isArchived: data['isArchived'] as bool? ?? false,
       updatedAt: (data['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
@@ -2020,6 +2034,9 @@ class CompanyProfileEntity {
   /// Kendaraan antar sendiri, satu per baris: nama|kapasitas kg|kapasitas m3 (kosong = bawaan).
   final String daftarKendaraan;
 
+  /// Kemasan (Odoo: Package Type), satu per baris; lihat bacaKemasan.
+  final String daftarKemasan;
+
   /// Riwayat mesin berhenti (OEE), satu per baris: mulaiMs|selesaiMs|idMesin|alasan.
   final String riwayatBerhenti;
   final double jamScreenBaru;
@@ -2064,6 +2081,7 @@ class CompanyProfileEntity {
     this.jamKerjaKhusus = '',
     this.daftarMesin = '',
     this.daftarKendaraan = '',
+    this.daftarKemasan = '',
     this.riwayatBerhenti = '',
     this.jamScreenBaru = 2.0,
     this.jamScreenAda = 1.0,
@@ -2103,6 +2121,7 @@ class CompanyProfileEntity {
     String? jamKerjaKhusus,
     String? daftarMesin,
     String? daftarKendaraan,
+    String? daftarKemasan,
     String? riwayatBerhenti,
     double? jamScreenBaru,
     double? jamScreenAda,
@@ -2139,6 +2158,7 @@ class CompanyProfileEntity {
         jamKerjaKhusus: jamKerjaKhusus ?? this.jamKerjaKhusus,
         daftarMesin: daftarMesin ?? this.daftarMesin,
         daftarKendaraan: daftarKendaraan ?? this.daftarKendaraan,
+        daftarKemasan: daftarKemasan ?? this.daftarKemasan,
         riwayatBerhenti: riwayatBerhenti ?? this.riwayatBerhenti,
         jamScreenBaru: jamScreenBaru ?? this.jamScreenBaru,
         jamScreenAda: jamScreenAda ?? this.jamScreenAda,
@@ -2174,6 +2194,7 @@ class CompanyProfileEntity {
         'jamKerjaKhusus': jamKerjaKhusus,
         'daftarMesin': daftarMesin,
         'daftarKendaraan': daftarKendaraan,
+        'daftarKemasan': daftarKemasan,
         'riwayatBerhenti': riwayatBerhenti,
         'jamScreenBaru': jamScreenBaru,
         'jamScreenAda': jamScreenAda,
@@ -2212,6 +2233,7 @@ class CompanyProfileEntity {
         jamKerjaKhusus: data['jamKerjaKhusus'] as String? ?? '',
         daftarMesin: data['daftarMesin'] as String? ?? '',
         daftarKendaraan: data['daftarKendaraan'] as String? ?? '',
+        daftarKemasan: data['daftarKemasan'] as String? ?? '',
         riwayatBerhenti: data['riwayatBerhenti'] as String? ?? '',
         jamScreenBaru: (data['jamScreenBaru'] as num?)?.toDouble() ?? 2.0,
         jamScreenAda: (data['jamScreenAda'] as num?)?.toDouble() ?? 1.0,

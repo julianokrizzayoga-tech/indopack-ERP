@@ -34,7 +34,7 @@ List<Map<String, Object>> itemBiteship(List<KoliBarang> koli) => [
             'name': '${k.produk.namaBarang} (pack)',
             'value': (k.produk.hargaJual * k.pcsPack / k.pack).round(),
             'quantity': k.pack,
-            'weight': (k.produk.packBerat * 1000).round().clamp(1, 1 << 30),
+            'weight': (k.beratPackKg / k.pack * 1000).round().clamp(1, 1 << 30),
             'length': k.produk.packPanjang.round(),
             'width': k.produk.packLebar.round(),
             'height': k.produk.packTinggi.round(),
@@ -99,6 +99,47 @@ List<PilihanKirim> rangkingTarif(List<TarifKurir> tarif, Map<String, KinerjaKuri
   if (teruji.isNotEmpty) teruji.reduce((a, b) => b.kinerja!.tepatWaktu! > a.kinerja!.tepatWaktu! ? b : a).label.add('Paling tepat waktu');
   return [for (final p in hasil) (tarif: p.tarif, skor: p.skor, label: p.label, kinerja: p.kinerja)];
 }
+
+/// Kemasan (Odoo: Package Type): dus & pack dengan ukuran luar (cm) dan berat kosong (kg), dipakai banyak SKU.
+typedef Kemasan = ({
+  String id,
+  String nama,
+  int isiDus,
+  double p,
+  double l,
+  double t,
+  double kosong,
+  int isiPack,
+  double pp,
+  double pl,
+  double pt,
+  double kosongPack,
+});
+
+/// Satu kemasan per baris: id|nama|isiDus|P|L|T|kosong kg|isiPack|P|L|T|plastik pack kg.
+List<Kemasan> bacaKemasan(String? teks) => [
+      for (final b in (teks ?? '').split('\n'))
+        if (b.split('|') case [final id, final nama, final isi, final p, final l, final t, final ks, final ip, final pp, final pl, final pt, final kp]
+            when id.isNotEmpty && (int.tryParse(isi) ?? 0) > 0)
+          (
+            id: id,
+            nama: nama,
+            isiDus: int.parse(isi),
+            p: double.tryParse(p) ?? 0,
+            l: double.tryParse(l) ?? 0,
+            t: double.tryParse(t) ?? 0,
+            kosong: double.tryParse(ks) ?? 0,
+            isiPack: int.tryParse(ip) ?? 0,
+            pp: double.tryParse(pp) ?? 0,
+            pl: double.tryParse(pl) ?? 0,
+            pt: double.tryParse(pt) ?? 0,
+            kosongPack: double.tryParse(kp) ?? 0,
+          ),
+    ];
+
+String tulisKemasan(List<Kemasan> l) => l
+    .map((k) => [k.id, k.nama.replaceAll('|', '/'), k.isiDus, k.p, k.l, k.t, k.kosong, k.isiPack, k.pp, k.pl, k.pt, k.kosongPack].join('|'))
+    .join('\n');
 
 /// Kendaraan antar sendiri: kapasitas berat (kg) dan ruang muat (m3).
 typedef Kendaraan = ({String nama, double kg, double m3});

@@ -15,6 +15,8 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../../core/ongkir.dart' show Kemasan;
+import 'kemasan_sheet.dart';
 import 'ekspor.dart' show bagikanXlsx, pilihPeriodeEkspor;
 import 'restock.dart' show BarangMasukScreen;
 
@@ -531,11 +533,18 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
           if ((p.gramasi ?? '').isNotEmpty) KV('Gramasi', p.gramasi!),
           KV('Area cetak', (p.areaCetak ?? '').isEmpty ? 'belum diisi' : '${p.areaCetak} cm', color: (p.areaCetak ?? '').isEmpty ? GK.muted : GK.ok),
           KV('Isi per dus', '${angka(p.uomDusToPcs)} pcs'),
-          KV('Kardus', p.dusLengkap
-              ? '${desimal(p.dusPanjang)}×${desimal(p.dusLebar)}×${desimal(p.dusTinggi)} cm · ${desimal(p.dusBerat)} kg'
-              : 'belum diisi', color: p.dusLengkap ? GK.ok : GK.muted),
-          if (p.packLengkap)
-            KV('Pack', '${angka(p.packIsi)} pcs · ${desimal(p.packPanjang)}×${desimal(p.packLebar)}×${desimal(p.packTinggi)} cm · ${angka((p.packBerat * 1000).round())} gr'),
+          ...() {
+            final e = gk.repo.produkKirim(p);
+            return [
+              if (namaKemasan(p) case final n?) KV('Kemasan', n),
+              if (p.beratPerPcs > 0) KV('Berat per pcs', '${desimal(p.beratPerPcs)} gr'),
+              KV('Kardus', e.dusLengkap
+                  ? '${desimal(e.dusPanjang)}×${desimal(e.dusLebar)}×${desimal(e.dusTinggi)} cm · ${desimal(double.parse(e.dusBerat.toStringAsFixed(2)))} kg'
+                  : 'belum diisi', color: e.dusLengkap ? GK.ok : GK.muted),
+              if (e.packLengkap)
+                KV('Pack', '${angka(e.packIsi)} pcs · ${desimal(e.packPanjang)}×${desimal(e.packLebar)}×${desimal(e.packTinggi)} cm · ${angka((e.packBerat * 1000).round())} gr'),
+            ];
+          }(),
         ]),
       ),
       const SectionHeader('Aturan jual'),
@@ -823,6 +832,9 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
   late final _packL = TextEditingController(text: (p?.packLebar ?? 0) > 0 ? desimal(p!.packLebar) : '');
   late final _packT = TextEditingController(text: (p?.packTinggi ?? 0) > 0 ? desimal(p!.packTinggi) : '');
   late final _packGr = TextEditingController(text: (p?.packBerat ?? 0) > 0 ? '${(p!.packBerat * 1000).round()}' : '');
+  late String _kemasan = p?.kemasanId ?? '';
+  late final _gr = TextEditingController(text: (p?.beratPerPcs ?? 0) > 0 ? desimal(p!.beratPerPcs) : '');
+  Kemasan? get _km => _kemasan.isEmpty ? null : gk.repo.kemasan().where((k) => k.id == _kemasan).firstOrNull;
   double _d(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
   bool _busy = false;
 
@@ -933,9 +945,38 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
             ]),
           ),
         ],
-        const SectionHeader('Kardus'),
+        const SectionHeader('Kardus & kemasan'),
         GkCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkField(label: 'Berat per pcs (gram)', controller: _gr, keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+            gap10,
+            Row(children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _km == null ? '' : _kemasan,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: 'Kemasan', filled: true, fillColor: GK.surface, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('Isi manual di bawah')),
+                    for (final k in gk.repo.kemasan()) DropdownMenuItem(value: k.id, child: Text(k.nama, overflow: TextOverflow.ellipsis)),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _kemasan = v ?? '';
+                    if (_km != null) _isiDus = _km!.isiDus;
+                  }),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Kelola kemasan',
+                icon: const Icon(Icons.inventory_2_outlined),
+                onPressed: () async {
+                  await kelolaKemasanSheet(context);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ]),
+            if (_km != null) ...[gap10, ...ringkasKemasan(_km!, _d(_gr))] else ...[
+            gap10,
             GkCounter(label: 'Isi per dus (pcs)', value: _isiDus, step: 50, min: 1, format: angka, onChanged: (v) => setState(() => _isiDus = v)),
             gap10,
             Row(children: [
@@ -976,6 +1017,7 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
                 '1 dus = ${desimal(_isiDus / _d(_packIsi))} pack · berat volumetrik 1 pack ${(_d(_packP) * _d(_packL) * _d(_packT) / 6).round()} gr (÷6000)',
                 style: tSmall,
               ),
+            ],
             ],
           ]),
         ),
@@ -1046,6 +1088,8 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
       packLebar: _d(_packL),
       packTinggi: _d(_packT),
       packBerat: _d(_packGr) / 1000,
+      kemasanId: _kemasan,
+      beratPerPcs: _d(_gr),
       updatedAt: DateTime.now().millisecondsSinceEpoch,
     );
     final ok = await gk.act(context, (r) async {

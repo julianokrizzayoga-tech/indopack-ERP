@@ -883,12 +883,12 @@ class PdfService {
       for (var i = 0; i < k.koli; i++) {
         final pcs = i == k.koli - 1 ? k.pcsDus - isi * (k.koli - 1) : isi;
         halaman.add((p, 'DUS', '${Formatters.formatNumber(pcs)} pcs', p.dusLengkap ? cm(p.dusPanjang, p.dusLebar, p.dusTinggi) : 'ukuran belum diisi',
-            p.uomDusToPcs <= 0 ? 0.0 : p.dusBerat * pcs / p.uomDusToPcs, p.volumeDusCm3));
+            k.beratSatuDus(pcs), p.volumeDusCm3));
       }
       // Pack lepas digabung satu paket; volume = jumlah volume pack.
       if (k.pack > 0) {
         halaman.add((p, 'PAKET', '${k.pack} pack · ${Formatters.formatNumber(k.pcsPack)} pcs', '${k.pack} pack @ ${cm(p.packPanjang, p.packLebar, p.packTinggi)}',
-            p.packBerat * k.pack, p.volumePackCm3 * k.pack));
+            k.beratPackKg, p.volumePackCm3 * k.pack));
       }
     }
     final total = halaman.length;

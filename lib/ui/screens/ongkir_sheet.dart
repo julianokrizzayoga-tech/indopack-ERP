@@ -90,7 +90,7 @@ Future<void> _bukaWebJntCargo(BuildContext context, String resi) async {
 
 /// Kalkulator tanpa pesanan: pilih barang + jumlah + kode pos tujuan, lalu bandingkan ekspedisi.
 Future<void> bandingkanOngkirSheet(BuildContext context) async {
-  final produk = gk.repo.getAllProducts().where((p) => p.dusLengkap).toList()..sort((a, b) => a.namaBarang.compareTo(b.namaBarang));
+  final produk = gk.repo.getAllProducts().map(gk.repo.produkKirim).where((p) => p.dusLengkap).toList()..sort((a, b) => a.namaBarang.compareTo(b.namaBarang));
   if (produk.isEmpty) {
     toast(context, 'Isi ukuran & berat kardus di data barang dulu');
     return;

@@ -1,0 +1,209 @@
+// Kemasan (Odoo: Package Type + Packaging): ukuran & berat kosong dus dan pack, dipakai banyak SKU.
+// Berat kirim = berat kemasan kosong + isi x berat per pcs SKU, jadi dus penuh, dus sisa, dan pack akurat.
+import 'package:flutter/material.dart';
+
+import '../../core/entities.dart';
+import '../../core/ongkir.dart';
+import '../app.dart';
+import '../format.dart';
+import '../kit.dart';
+
+double _d(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
+
+Future<void> kelolaKemasanSheet(BuildContext context) => showGkSheet<void>(
+      context,
+      title: 'Kemasan',
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final daftar = gk.repo.kemasan();
+        int pakai(Kemasan k) => gk.db.store.products.values.where((p) => p.kemasanId == k.id).length;
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Satu kemasan dipakai semua SKU yang dusnya sama (mis. semua warna Cup Ulir 16oz).', style: tSmall),
+          gap10,
+          if (daftar.isNotEmpty)
+            GkList(children: [
+              for (final k in daftar)
+                GkTile(
+                  leading: const IconBox(Icons.inventory_2_outlined, soft: Soft.sky),
+                  title: k.nama,
+                  sub: '${angka(k.isiDus)} pcs · ${desimal(k.p)}×${desimal(k.l)}×${desimal(k.t)} cm${k.isiPack > 0 ? ' · pack ${angka(k.isiPack)}' : ''} · ${pakai(k)} SKU',
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    await _ubahKemasan(ctx, k);
+                    set(() {});
+                  },
+                ),
+            ]),
+          gap10,
+          GkButton('Tambah kemasan', icon: Icons.add_rounded, kind: BtnKind.tonal, wide: true, onTap: () async {
+            await _ubahKemasan(ctx, null);
+            set(() {});
+          }),
+        ]);
+      }),
+    );
+
+Future<void> _ubahKemasan(BuildContext context, Kemasan? lama) async {
+  String isi(double v) => v > 0 ? desimal(v) : '';
+  final nama = TextEditingController(text: lama?.nama);
+  final isiDus = TextEditingController(text: lama == null ? '' : '${lama.isiDus}');
+  final p = TextEditingController(text: isi(lama?.p ?? 0)), l = TextEditingController(text: isi(lama?.l ?? 0)), t = TextEditingController(text: isi(lama?.t ?? 0));
+  final kosong = TextEditingController(text: isi(lama?.kosong ?? 0));
+  final isiPack = TextEditingController(text: (lama?.isiPack ?? 0) > 0 ? '${lama!.isiPack}' : '');
+  final pp = TextEditingController(text: isi(lama?.pp ?? 0)), pl = TextEditingController(text: isi(lama?.pl ?? 0)), pt = TextEditingController(text: isi(lama?.pt ?? 0));
+  final plastik = TextEditingController(text: (lama?.kosongPack ?? 0) > 0 ? '${(lama!.kosongPack * 1000).round()}' : '');
+  // Bantu hitung berat dus kosong dari data seperti foto owner: dus penuh 4,9 kg, 2.000 pcs x 2 gr -> kosong 0,9 kg.
+  final penuh = TextEditingController(), perPcs = TextEditingController();
+  await showGkSheet<void>(
+    context,
+    title: lama == null ? 'Kemasan baru' : lama.nama,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      final vol = _d(p) * _d(l) * _d(t);
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        GkField(label: 'Nama kemasan, mis. Dus Cup Ulir 16oz', controller: nama, white: true),
+        gap10,
+        Text('Ukur dus yang sudah terisi & dilakban, sisi terluar, bulatkan ke atas per cm.', style: tSmall),
+        gap10,
+        GkField(label: 'Isi per dus (pcs)', controller: isiDus, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
+        gap10,
+        Row(children: [
+          Expanded(child: GkField(label: 'P (cm)', controller: p, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {}))),
+          const SizedBox(width: 6),
+          Expanded(child: GkField(label: 'L (cm)', controller: l, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {}))),
+          const SizedBox(width: 6),
+          Expanded(child: GkField(label: 'T (cm)', controller: t, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {}))),
+        ]),
+        if (vol > 0) ...[const SizedBox(height: 6), Text('Volume ${(vol / 1e6).toStringAsFixed(3)} m³ · berat volume ${desimal(vol / 6000)} kg (÷6000)', style: tSmall)],
+        gap10,
+        GkField(label: 'Berat dus kosong + lakban (kg)', controller: kosong, keyboard: TextInputType.number, white: true),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: GkField(label: 'atau: dus penuh (kg)', controller: penuh, keyboard: TextInputType.number, white: true)),
+          const SizedBox(width: 6),
+          Expanded(child: GkField(label: 'berat per pcs (gr)', controller: perPcs, keyboard: TextInputType.number, white: true)),
+          TextButton(
+            onPressed: () {
+              final k = _d(penuh) - _d(isiDus) * _d(perPcs) / 1000;
+              if (k > 0) set(() => kosong.text = desimal(double.parse(k.toStringAsFixed(3))));
+            },
+            child: const Text('Hitung'),
+          ),
+        ]),
+        const Divider(height: 24),
+        Text('Pack di dalam dus (opsional)', style: tSmall),
+        gap10,
+        Row(children: [
+          Expanded(child: GkField(label: 'Isi per pack (pcs)', controller: isiPack, keyboard: TextInputType.number, white: true)),
+          const SizedBox(width: 6),
+          Expanded(child: GkField(label: 'Plastik pack (gr)', controller: plastik, keyboard: TextInputType.number, white: true)),
+        ]),
+        gap10,
+        Row(children: [
+          Expanded(child: GkField(label: 'P (cm)', controller: pp, keyboard: TextInputType.number, white: true)),
+          const SizedBox(width: 6),
+          Expanded(child: GkField(label: 'L (cm)', controller: pl, keyboard: TextInputType.number, white: true)),
+          const SizedBox(width: 6),
+          Expanded(child: GkField(label: 'T (cm)', controller: pt, keyboard: TextInputType.number, white: true)),
+        ]),
+        const SizedBox(height: 16),
+        GkButton('Simpan', wide: true, onTap: () async {
+          final n = _d(isiDus).round();
+          if (nama.text.trim().isEmpty || n <= 0 || vol <= 0) {
+            toast(ctx, 'Isi nama, isi per dus, dan ukuran dus');
+            return;
+          }
+          final k = (
+            id: lama?.id ?? 'KMS-${DateTime.now().millisecondsSinceEpoch}',
+            nama: nama.text.trim(),
+            isiDus: n,
+            p: _d(p),
+            l: _d(l),
+            t: _d(t),
+            kosong: _d(kosong),
+            isiPack: _d(isiPack).round(),
+            pp: _d(pp),
+            pl: _d(pl),
+            pt: _d(pt),
+            kosongPack: _d(plastik) / 1000,
+          );
+          final l2 = [for (final x in gk.repo.kemasan()) x.id == k.id ? k : x];
+          if (lama == null) l2.add(k);
+          final ok = await gk.act(ctx, (r) async {
+            await r.simpanKemasan(l2);
+            return true;
+          }, done: 'Kemasan disimpan');
+          if (ok == true && ctx.mounted) Navigator.pop(ctx);
+        }),
+        if (lama != null) ...[
+          gap10,
+          GkButton('Pasang ke SKU…', icon: Icons.checklist_rounded, kind: BtnKind.outline, wide: true, onTap: () => _pasangSheet(ctx, lama)),
+        ],
+      ]);
+    }),
+  );
+}
+
+/// Pilih banyak SKU sekaligus (cari "16oz ulir" lalu pilih semua) dan pasang kemasan ini.
+Future<void> _pasangSheet(BuildContext context, Kemasan k) {
+  final cari = TextEditingController(), perPcs = TextEditingController();
+  final pilih = <String>{for (final p in gk.db.store.products.values) if (p.kemasanId == k.id) p.kodeBarang};
+  return showGkSheet<void>(
+    context,
+    title: 'Pasang ${k.nama}',
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      final q = cari.text.trim().toLowerCase();
+      final hasil = gk.db.store.products.values
+          .where((p) => q.isEmpty || '${p.namaBarang} ${p.kodeBarang} ${p.ukuran}'.toLowerCase().contains(q))
+          .toList()
+        ..sort((a, b) => a.namaBarang.compareTo(b.namaBarang));
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        GkField(label: 'Cari SKU, mis. "ulir 16oz"', controller: cari, white: true, onChanged: (_) => set(() {})),
+        gap10,
+        Row(children: [
+          Expanded(child: Text('${pilih.length} dipilih', style: tSmall)),
+          TextButton(onPressed: () => set(() => pilih.addAll(hasil.map((p) => p.kodeBarang))), child: Text('Pilih ${hasil.length} hasil')),
+          TextButton(onPressed: () => set(pilih.clear), child: const Text('Kosongkan')),
+        ]),
+        for (final p in hasil.take(60))
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            value: pilih.contains(p.kodeBarang),
+            title: Text(p.namaBarang, overflow: TextOverflow.ellipsis),
+            subtitle: Text([p.kodeBarang, if (p.beratPerPcs > 0) '${desimal(p.beratPerPcs)} gr/pcs'].join(' · ')),
+            onChanged: (v) => set(() => v == true ? pilih.add(p.kodeBarang) : pilih.remove(p.kodeBarang)),
+          ),
+        if (hasil.length > 60) Text('Tampil 60 dari ${hasil.length}; persempit pencarian.', style: tSmall),
+        gap10,
+        GkField(label: 'Berat per pcs (gr) untuk semua yang dipilih (opsional)', controller: perPcs, keyboard: TextInputType.number, white: true),
+        const SizedBox(height: 16),
+        GkButton('Pasang ke ${pilih.length} SKU', wide: true, onTap: pilih.isEmpty
+            ? null
+            : () async {
+                final g = _d(perPcs);
+                final ok = await gk.act(ctx, (r) async {
+                  await r.pasangKemasan(k.id, pilih.toList(), beratPerPcs: g > 0 ? g : null);
+                  return true;
+                }, done: 'Kemasan dipasang ke ${pilih.length} SKU');
+                if (ok == true && ctx.mounted) Navigator.pop(ctx);
+              }),
+      ]);
+    }),
+  );
+}
+
+/// Ringkasan kemasan untuk form barang.
+List<Widget> ringkasKemasan(Kemasan k, double gramPerPcs) {
+  final g = gramPerPcs / 1000;
+  final vol = k.p * k.l * k.t;
+  return [
+    KV('Dus', '${angka(k.isiDus)} pcs · ${desimal(k.p)}×${desimal(k.l)}×${desimal(k.t)} cm'),
+    KV('Berat dus penuh', g > 0 ? '${desimal(double.parse((k.kosong + k.isiDus * g).toStringAsFixed(2)))} kg (kosong ${desimal(k.kosong)} kg)' : 'isi berat per pcs',
+        color: g > 0 ? null : GK.amberMid),
+    if (k.isiPack > 0)
+      KV('Pack', '${angka(k.isiPack)} pcs · ${desimal(k.pp)}×${desimal(k.pl)}×${desimal(k.pt)} cm${g > 0 ? ' · ${((k.kosongPack + k.isiPack * g) * 1000).round()} gr' : ''}'),
+    Text('Volume dus ${(vol / 1e6).toStringAsFixed(3)} m³ · berat volume ${desimal(double.parse((vol / 6000).toStringAsFixed(2)))} kg (÷6000)', style: tSmall),
+  ];
+}
+
+/// Nama kemasan yang terpasang di barang (untuk detail barang).
+String? namaKemasan(ProductEntity p) => (p.kemasanId ?? '').isEmpty ? null : gk.repo.kemasan().where((k) => k.id == p.kemasanId).firstOrNull?.nama;
