@@ -584,19 +584,19 @@ void main() {
   });
 
   test('bukuKasExportHasAccountantStatements', () async {
-    // Kotlin: ExcelReportExporter.exportBukuKas. Flutter: ExcelService.exportAkuntanWorkbook (sheet & angka laba sama).
+    // Kotlin: ExcelReportExporter.exportBukuKas. Flutter: modul Buku Kas & Laporan Keuangan (sheet & angka laba sama).
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');
     await repo.recordPayment('I1', 400000, '05/10/2026', 'Kas Tunai', null);
     await repo.postingJurnal('2026-10-06');
-    final bytes = await ExcelService.exportAkuntanWorkbook(repo: repo, dariIso: '2026-10-01', sampaiIso: '2026-10-31');
+    final bytes = await LaporanExcel.buat(repo, ModulLaporan.bukuKas, '2026-10-01', '2026-10-31');
     final arsip = ZipDecoder().decodeBytes(bytes);
     final wb = utf8.decode(arsip.findFile('xl/workbook.xml')!.content as List<int>);
-    for (final s in ['Jurnal Umum', 'Buku Besar', 'Neraca Saldo', 'Laba Rugi &amp; Neraca']) {
+    for (final s in ['Jurnal Umum', 'Buku Besar', 'Neraca Saldo', 'Laba Rugi', 'Neraca']) {
       expect(wb, contains('name="$s"'));
     }
-    final semua = arsip.files.where((f) => f.name.startsWith('xl/worksheets/')).map((f) => utf8.decode(f.content as List<int>)).join();
-    expect(semua, contains('LABA BERSIH'));
+    final semua = arsip.files.where((f) => f.name.contains('sharedStrings') || f.name.startsWith('xl/worksheets/')).map((f) => utf8.decode(f.content as List<int>)).join();
+    expect(semua, contains('LABA (RUGI) BERSIH'));
     expect(semua, contains('<v>900000.0</v>'));
   });
 
@@ -610,7 +610,7 @@ void main() {
       ModulLaporan.masterKatalog: (['Master Katalog Barang'], 'Rasio UOM (Dus:Pcs)'),
       ModulLaporan.rekapMutasi: (['Rekap Mutasi Stok'], 'Potensi Margin'),
       ModulLaporan.kartuStok: (['Kartu Stok'], 'Saldo Berjalan'),
-      ModulLaporan.bukuKas: (['Laba Rugi', 'Neraca', 'Neraca Saldo', 'Jurnal Umum', 'Buku Besar', 'Cek Konsistensi', 'Persediaan FIFO', 'Ringkasan', 'Oktober 2026'], 'Akun Kas'),
+      ModulLaporan.bukuKas: (['Laba Rugi', 'Neraca', 'Neraca Saldo', 'Jurnal Umum', 'Buku Besar', 'Cek Konsistensi', 'Persediaan FIFO', 'Rekap Tahunan', 'Oktober 2026'], 'Akun Lawan'),
       ModulLaporan.masterlist: (['Ringkasan Bisnis &amp; Piutang', 'Master List of Customer', 'Audit &amp; Kontrol Margin Kritis'], 'Pembayaran 1 (DP)'),
       ModulLaporan.restockMasuk: (['Restock Barang Masuk'], 'Sumber Dana Kas'),
       ModulLaporan.stockOpname: (['Stock Opname'], 'Dampak Finansial (Rp)'),

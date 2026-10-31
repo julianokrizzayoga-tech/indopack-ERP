@@ -69,19 +69,7 @@ void main() {
         kredit: 1500000,
       ));
 
-      final bytes = await ExcelService.exportAkuntanWorkbook(
-        repo: repo,
-        dariIso: '2026-10-01',
-        sampaiIso: '2026-10-31',
-        sheets: const {
-          'jurnal',
-          'buku_besar',
-          'buku_kas',
-          'laba_rugi_neraca',
-          'neraca_saldo',
-          'fifo',
-        },
-      );
+      final bytes = await LaporanExcel.buat(repo, ModulLaporan.bukuKas, '2026-10-01', '2026-10-31');
 
       expect(bytes.isNotEmpty, isTrue);
       Directory("build").createSync(recursive: true);
@@ -91,7 +79,7 @@ void main() {
       // Setiap sheet yang dicentang harus benar-benar ada (dulu "Buku besar" diam-diam tidak dibuat).
       final wb = ZipDecoder().decodeBytes(bytes).files.firstWhere((f) => f.name == 'xl/workbook.xml');
       final xml = utf8.decode(wb.content as List<int>);
-      for (final nama in ['Jurnal Umum', 'Buku Besar', 'Buku Kas']) {
+      for (final nama in ['Jurnal Umum', 'Buku Besar', 'Rekap Tahunan']) {
         expect(xml, contains('name="$nama"'));
       }
     });

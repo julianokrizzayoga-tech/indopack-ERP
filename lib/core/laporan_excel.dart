@@ -6,7 +6,6 @@ import 'dart:typed_data';
 
 import 'akuntansi.dart';
 import 'entities.dart';
-import 'helpers.dart' show KATEGORI_EKUITAS, dihitungDiLaba;
 import 'indopack_repository.dart';
 import 'jadwal_produksi.dart';
 import 'xlsx.dart' as xls;
@@ -239,6 +238,8 @@ class _Penulis {
       final range = ws.getRangeByIndex(baris, i + 1);
       if (v is num) {
         range.setNumber(v.toDouble());
+      } else if (v is DateTime) {
+        range.setNumber(_serial(v));
       } else if (v != null) {
         range.setText(v.toString());
       }
@@ -289,6 +290,7 @@ void _tulisLaporanKeuangan(xls.Workbook wb, LaporanJurnal lj, String perusahaan)
   String nama(String akun) => Akun.NAMA[akun] ?? akun;
   final kepala = _lk(_J.kepala), kepalaAngka = _lk(_J.kepala, angka: true);
   final teks = _lk(_J.baris), angka = _lk(_J.baris, angka: true), kel = _lk(_J.kelompok);
+  const tgl = _G(rata: xls.HAlignType.center, fmt: _tanggal);
 
   // LABA RUGI
   {
@@ -416,7 +418,7 @@ void _tulisLaporanKeuangan(xls.Workbook wb, LaporanJurnal lj, String perusahaan)
         tk += b.kredit;
         final akunGaya = _lk(_J.baris, indent: b.kredit > 0 ? 2 : 0);
         if (i == 0) {
-          p.tulis([(_tanggalPanjang(j.jurnal.tanggal), teks), (j.jurnal.id, tebal), (j.jurnal.referensi, teks), (j.jurnal.keterangan, teks), (b.akun, teks), (nama(b.akun), akunGaya), (b.debit, angka), (b.kredit, angka)]);
+          p.tulis([(_tgl(j.jurnal.tanggal), tgl), (j.jurnal.id, tebal), (j.jurnal.referensi, teks), (j.jurnal.keterangan, teks), (b.akun, teks), (nama(b.akun), akunGaya), (b.debit, angka), (b.kredit, angka)]);
         } else {
           p.tulis([(null, null), (null, null), (null, null), (null, null), (b.akun, teks), (nama(b.akun), akunGaya), (b.debit, angka), (b.kredit, angka)]);
         }
@@ -446,13 +448,13 @@ void _tulisLaporanKeuangan(xls.Workbook wb, LaporanJurnal lj, String perusahaan)
       if (baris.isEmpty && saldo.abs() < 0.005) continue;
       p.tulis([('$akun  ${nama(akun)}', kel), (null, kel), (null, kel), (null, kel), (null, kel), (null, kel)]);
       p.ws.merge(p.baris - 1, 1, p.baris - 1, 6);
-      p.tulis([(_tanggalPanjang(lap.dari), teks), (null, null), ('Saldo awal', _lk(_J.kecil)), (null, null), (null, null), (saldo, angka)]);
+      p.tulis([(_tgl(lap.dari), tgl), (null, null), ('Saldo awal', _lk(_J.kecil)), (null, null), (null, null), (saldo, angka)]);
       var d = 0.0, k = 0.0;
       for (final (j, b) in baris) {
         saldo += b.debit - b.kredit;
         d += b.debit;
         k += b.kredit;
-        p.tulis([(_tanggalPanjang(j.tanggal), teks), (j.id, teks), (j.keterangan, teks), (b.debit, angka), (b.kredit, angka), (saldo, angka)]);
+        p.tulis([(_tgl(j.tanggal), tgl), (j.id, teks), (j.keterangan, teks), (b.debit, angka), (b.kredit, angka), (saldo, angka)]);
       }
       final sub = _lk(_J.subtotal, angka: true);
       p.tulis([(null, null), (null, null), ('Saldo akhir', _lk(_J.subtotal)), (d, sub), (k, sub), (saldo, sub)]);
@@ -606,41 +608,9 @@ class LaporanExcel {
   static Future<void> _bukuKas(xls.Workbook wb, IndopackRepository repo, String dari, String sampai) async {
     bool sah(CashflowTransactionEntity t) => !const {'Menunggu Persetujuan', 'Ditolak', 'PENDING', 'REJECTED'}.contains(t.statusApproval);
     final semua = repo.db.store.cashflowTransactions.values.where(sah).where((t) => _tglIso(t.tanggal).compareTo(sampai) <= 0).toList();
-    final transaksi = semua.where((t) => _tglIso(t.tanggal).compareTo(dari) >= 0).toList()..sort((a, b) => _tglIso(a.tanggal).compareTo(_tglIso(b.tanggal)));
+    final transaksi = semua.where((t) => _tglIso(t.tanggal).compareTo(dari) >= 0).toList();
     // Tutup buku otomatis: sisa kas sebelum periode = saldo awal
-    var saldo = semua.where((t) => _tglIso(t.tanggal).compareTo(dari) < 0).fold(0.0, (a, t) => a + (t.tipe == 'MASUK' ? t.nominal : -t.nominal)).truncateToDouble();
-    String bulanDari(DateTime d) => '${_bulanId[d.month - 1]} ${d.year}';
-    final baris = <_BarisKas>[];
-    String? bulanJalan;
-    if (transaksi.isNotEmpty) {
-      for (final tx in transaksi) {
-        final tgl = _tgl(tx.tanggal);
-        final bulan = bulanDari(tgl);
-        if (bulan != bulanJalan) {
-          // Tiap bulan dibuka dengan Saldo Awal = sisa kas bulan sebelumnya (seperti Pencatatan Bulanan)
-          bulanJalan = bulan;
-          baris.add(_BarisKas(tgl, 'Saldo Awal', 'Sisa kas bulan sebelumnya', '-', 0, 0, saldo));
-        }
-        final debit = tx.tipe == 'MASUK' ? tx.nominal.truncateToDouble() : 0.0;
-        final kredit = tx.tipe == 'KELUAR' ? tx.nominal.truncateToDouble() : 0.0;
-        saldo += debit - kredit;
-        baris.add(_BarisKas(tgl, tx.kategori, tx.keterangan.trim().isEmpty ? 'Transaksi Kas' : tx.keterangan, tx.sumberDana ?? tx.metodePembayaran, debit, kredit, saldo));
-      }
-    } else {
-      final bayar = repo.db.store.payments.values.where((p) => _diRentang(p.tanggal, dari, sampai)).toList()..sort((a, b) => _tglIso(a.tanggal).compareTo(_tglIso(b.tanggal)));
-      for (final p in bayar) {
-        saldo += p.jumlah.truncateToDouble();
-        baris.add(_BarisKas(_tgl(p.tanggal), 'Penerimaan Kas', 'Pelunasan Invoice - ${p.metode}', 'Kas Utama', p.jumlah.truncateToDouble(), 0, saldo));
-      }
-    }
-    final perBulan = <String, List<_BarisKas>>{};
-    for (final b in baris) {
-      perBulan.putIfAbsent(bulanDari(b.tanggal), () => []).add(b);
-    }
-    if (perBulan.isEmpty) {
-      final n = DateTime.now();
-      perBulan[bulanDari(n)] = [_BarisKas(n, 'Saldo Awal', 'Kas Saldo Awal', 'Kas Utama', 0, 0, 0)];
-    }
+    final saldoAwal = semua.where((t) => _tglIso(t.tanggal).compareTo(dari) < 0).fold(0.0, (a, t) => a + (t.tipe == 'MASUK' ? t.nominal : -t.nominal));
 
     final lj = await repo.laporanJurnal(dari, sampai);
     final perusahaan = repo.getCompanyProfile()?.namaPerusahaan ?? 'INDOPACK LESTARI';
@@ -680,39 +650,13 @@ class LaporanExcel {
       t.autosize(kolom.length);
     }
 
-    // Ringkasan per bulan: laba kas tanpa modal (Setoran / Pengembalian Modal) & tanpa pindah dana antar rekening
-    {
-      final t = _Tabel(_sheetBaru(wb, 'Ringkasan'));
-      const kolom = ['Bulan', 'Saldo Awal', 'Pendapatan', 'Biaya', 'Laba Kas', 'Modal Masuk', 'Modal Keluar / Bagi Hasil', 'Saldo Akhir'];
-      t.header(kolom);
-      var i = 0;
-      for (final e in perBulan.entries) {
-        final tx = e.value.where((b) => b.kategori != 'Saldo Awal').toList();
-        final laba = tx.where((b) => dihitungDiLaba(b.kategori));
-        final ekuitas = tx.where((b) => KATEGORI_EKUITAS.contains(b.kategori));
-        final pendapatan = laba.fold(0.0, (a, b) => a + b.debit), biaya = laba.fold(0.0, (a, b) => a + b.kredit);
-        _baris(t, i + 3, [
-          (e.key, _teks),
-          (e.value.where((b) => b.kategori == 'Saldo Awal').firstOrNull?.saldo ?? 0.0, _uang),
-          (pendapatan, _uang), (biaya, _uang), (pendapatan - biaya, _uang),
-          (ekuitas.fold<double>(0, (a, b) => a + b.debit), _uang), (ekuitas.fold<double>(0, (a, b) => a + b.kredit), _uang),
-          (e.value.lastOrNull?.saldo ?? 0.0, _uang),
-        ]);
-        i++;
-      }
-      t.autosize(kolom.length);
-    }
-
-    const kolom = ['Tanggal', 'Kategori', 'Item/Keterangan', 'Akun Kas', 'Debit', 'Kredit', 'Saldo Berjalan'];
-    for (final e in perBulan.entries) {
-      final t = _Tabel(_sheetBaru(wb, e.key.length > 31 ? e.key.substring(0, 31) : e.key))..header(kolom);
-      for (var i = 0; i < e.value.length; i++) {
-        final b = e.value[i];
-        _baris(t, i + 3, [(b.tanggal, _tgal), (b.kategori, _teks), (b.item, _teks), (b.akun, _teks), (b.debit, _uang), (b.kredit, _uang), (b.saldo, _uang)]);
-      }
-      if (e.value.isNotEmpty) t.total(e.value.length + 3, 3, e.value.length + 2, 2, rupiah: {5, 6});
-      t.autosize(kolom.length);
-    }
+    // Buku Kas & Bank per bulan + Rekap Tahunan: format yang sama dengan ekspor Buku Kas di menu Uang.
+    final profil = repo.getCompanyProfile();
+    cashflowBukuKas(transaksi, saldoAwal,
+        workbook: wb,
+        namaUsaha: perusahaan,
+        hutangPiutang: repo.db.store.hutangPiutangs,
+        kelompokBeban: bacaKategoriBeban(profil?.kategoriBeban));
   }
 
   // MODUL 1: Master List of Customer + Ringkasan Bisnis & Piutang + Audit Margin (ExcelService.exportMasterlistIndopack)
@@ -1090,8 +1034,9 @@ class LaporanExcel {
     Map<String, String>? kelompokBeban,
     List<(String, double)> alokasi = alokasiSurplusBawaan,
     DateTime? dicetak,
+    xls.Workbook? workbook,
   }) {
-    final wb = xls.Workbook();
+    final wb = workbook ?? xls.Workbook();
     const angka = '#,##0;(#,##0);"-"';
     const tgl = 'dd/mm/yyyy';
     const abu = '595959';
@@ -1447,6 +1392,8 @@ class LaporanExcel {
       tulis(rekap, rr, 5, 0, nilai, rumus: 'B$rJ+C$rJ-D$rJ-E$rJ');
       tulis(rekap, rr, 6, 'Sesuai', status, rumus: 'IF(ABS(E$rr)<1,"Sesuai","Periksa")');
     }
+    // Ditulis ke workbook pemanggil: pemanggil yang menyimpan.
+    if (workbook != null) return Uint8List(0);
     return Uint8List.fromList(wb.saveAsStream());
   }
 
@@ -1486,11 +1433,4 @@ class LaporanExcel {
     t.autosize(kolom.length);
     return Uint8List.fromList(wb.saveAsStream());
   }
-}
-
-class _BarisKas {
-  const _BarisKas(this.tanggal, this.kategori, this.item, this.akun, this.debit, this.kredit, this.saldo);
-  final DateTime tanggal;
-  final String kategori, item, akun;
-  final double debit, kredit, saldo;
 }
