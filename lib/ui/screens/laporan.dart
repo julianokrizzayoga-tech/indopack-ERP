@@ -951,6 +951,26 @@ class _LaporanProduksiScreenState extends State<LaporanProduksiScreen> {
               ),
               const SectionHeader('Jam terpakai per minggu'),
               GkCard(child: _JamMingguan(selesai, gk.repo.aturanJadwal(gk.db.store.companyProfile))),
+              const SectionHeader('Efektivitas mesin (OEE)'),
+              for (final o in gk.repo.oee(_p.dari, _p.sampai)) ...[
+                GkCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text(o.nama, style: tB)),
+                      Text(o.oee == null ? '—' : persen(o.oee!), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: o.oee == null ? GK.muted : (o.oee! >= 0.6 ? GK.ok : GK.red))),
+                    ]),
+                    gap10,
+                    KV('Ketersediaan', o.ketersediaan == null ? '—' : persen(o.ketersediaan!)),
+                    KV('Kinerja (kecepatan)', o.kinerja == null ? '—' : persen(o.kinerja!)),
+                    KV('Kualitas (lolos QC)', o.kualitas == null ? '—' : persen(o.kualitas!)),
+                    KV('Mesin berhenti', '${desimal(o.jamBerhenti)} jam'),
+                    if (o.alasan.isNotEmpty)
+                      Text('Terbanyak: ${(o.alasan.entries.toList()..sort((x, y) => y.value.compareTo(x.value))).take(3).map((e) => '${e.key} ${desimal(e.value)} j').join(' · ')}', style: tSmall),
+                  ]),
+                ),
+                gap10,
+              ],
+              const Note('OEE = ketersediaan × kinerja × kualitas. Rata-rata industri ±60%, kelas dunia ±85%. Catat "Mesin berhenti" di Produksi dan tap Mulai/Selesai supaya angkanya terukur.'),
               const SectionHeader('Kinerja operator'),
               if (op.isEmpty) GkCard(child: Text('Belum ada tugas selesai.', style: tMuted)),
               if (op.isNotEmpty)

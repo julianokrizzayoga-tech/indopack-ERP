@@ -436,6 +436,24 @@ class KebiasaanCustomer {
   });
 }
 
+/// Satu kejadian mesin berhenti (OEE: availability loss).
+class Berhenti {
+  const Berhenti(this.mulai, this.selesai, this.mesin, this.alasan);
+  final int mulai, selesai;
+  final String mesin, alasan;
+  String get teks => '$mulai|$selesai|$mesin|${alasan.replaceAll('|', '/').replaceAll('\n', ' ')}';
+}
+
+/// OEE satu mesin dalam periode; null = belum ada data untuk komponen itu.
+class OeeMesin {
+  const OeeMesin(this.nama, this.ketersediaan, this.kinerja, this.kualitas, this.jamBerhenti, this.alasan);
+  final String nama;
+  final double? ketersediaan, kinerja, kualitas;
+  final double jamBerhenti;
+  final Map<String, double> alasan;
+  double? get oee => ketersediaan == null || kinerja == null || kualitas == null ? null : ketersediaan! * kinerja! * kualitas!;
+}
+
 class JadwalTask {
   final ProductionTaskEntity task;
   final double jam;
@@ -5881,6 +5899,81 @@ class IndopackRepository {
       h.beban.forEach((d, v) => total[d] = (total[d] ?? 0) + v);
     }
     return HasilJadwal([for (final t in antrean) hasil[t.id]!], total, a, jumlahMesin: mesin.length);
+  }
+
+  List<Berhenti> riwayatBerhenti() => [
+        for (final b in (db.store.companyProfile?.riwayatBerhenti ?? '').split('\n'))
+          if (b.split('|') case [final m, final s, final id, final al] when int.tryParse(m) != null && int.tryParse(s) != null)
+            Berhenti(int.parse(m), int.parse(s), id, al),
+      ];
+
+  /// Catat mesin berhenti (dari tombol Mesin berhenti → Jalan lagi). Riwayat > 120 hari dibuang.
+  /// shortcut: disimpan di profil usaha; dua HP yang mencatat di detik yang sama bisa saling menimpa. Pindah ke koleksi sendiri bila sering.
+  Future<void> catatBerhenti(String mesin, DateTime mulai, DateTime selesai, String alasan) async {
+    if (!selesai.isAfter(mulai)) return;
+    final batas = DateTime.now().subtract(const Duration(days: 120)).millisecondsSinceEpoch;
+    final semua = [
+      ...riwayatBerhenti().where((b) => b.mulai >= batas),
+      Berhenti(mulai.millisecondsSinceEpoch, selesai.millisecondsSinceEpoch, mesin, alasan),
+    ];
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    await saveCompanyProfile(p.copyWith(riwayatBerhenti: semua.map((b) => b.teks).join('\n'), updatedAt: DateTime.now().millisecondsSinceEpoch));
+  }
+
+  /// OEE per mesin (Odoo: work center efficiency). Ketersediaan = jalan ÷ (jalan + berhenti); kinerja = waktu ideal
+  /// (pcs × jalan warna ÷ kecepatan) ÷ waktu jalan; kualitas = lolos QC ÷ total cetak. Waktu jalan dari Mulai–Selesai
+  /// dikurangi screen dan berhenti yang terjadi di dalamnya; semua dihitung dalam jam kerja.
+  List<OeeMesin> oee(DateTime dari, DateTime sampai) {
+    final a = aturanJadwal(db.store.companyProfile);
+    final mesin = mesinAktif();
+    final daftar = mesin.isEmpty ? [const Mesin('', 'Mesin')] : mesin;
+    final awal = DateTime(dari.year, dari.month, dari.day).millisecondsSinceEpoch;
+    final akhir = DateTime(sampai.year, sampai.month, sampai.day + 1).millisecondsSinceEpoch;
+    final semuaBerhenti = riwayatBerhenti().where((b) => b.mulai >= awal && b.mulai < akhir).toList();
+    double jam(int x, int y) => y <= x ? 0 : JadwalProduksi.jamKerjaAntara(DateTime.fromMillisecondsSinceEpoch(x), DateTime.fromMillisecondsSinceEpoch(y), a);
+    final hasil = <OeeMesin>[];
+    for (final m in daftar) {
+      final milikMesin = mesin.length <= 1;
+      final tugas = db.store.productionTasks.values.where((t) =>
+          t.status.toLowerCase() == 'selesai' &&
+          t.mulaiTimestamp != null &&
+          t.selesaiTimestamp != null &&
+          t.selesaiTimestamp! >= awal &&
+          t.selesaiTimestamp! < akhir &&
+          (milikMesin || t.mesin == m.id));
+      final berhenti = semuaBerhenti.where((b) => milikMesin || b.mesin == m.id).toList();
+      final turun = berhenti.fold(0.0, (s, b) => s + jam(b.mulai, b.selesai));
+      final alasan = <String, double>{};
+      for (final b in berhenti) {
+        alasan[b.alasan] = (alasan[b.alasan] ?? 0) + jam(b.mulai, b.selesai);
+      }
+      var waktuTugas = 0.0, turunDalam = 0.0, ideal = 0.0;
+      var cetak = 0, bagus = 0;
+      for (final t in tugas) {
+        final w = jam(t.mulaiTimestamp!, t.selesaiTimestamp!) - (t.logoBaru ? a.jamScreenBaru : a.jamScreenAda);
+        waktuTugas += math.max(0, w);
+        for (final b in berhenti) {
+          turunDalam += jam(math.max(b.mulai, t.mulaiTimestamp!), math.min(b.selesai, t.selesaiTimestamp!));
+        }
+        final p = t.qtyTarget + t.qtyLebih + t.qtyReject;
+        cetak += p;
+        bagus += t.qtyTarget + t.qtyLebih;
+        final warna = jumlahWarnaTugas(t);
+        final kecepatan = m.id.isEmpty ? JadwalProduksi.kecepatan(t.namaBarang, a) : m.pcsPerJam;
+        ideal += p * (m.id.isEmpty ? warna : m.jalan(warna)) / math.max(1, kecepatan);
+      }
+      final jalan = math.max(0.0, waktuTugas - turunDalam);
+      final rencana = jalan + turun;
+      hasil.add(OeeMesin(
+        m.nama,
+        rencana > 0 ? jalan / rencana : null,
+        jalan > 0 ? math.min(1.0, ideal / jalan) : null,
+        cetak > 0 ? bagus / cetak : null,
+        turun,
+        alasan,
+      ));
+    }
+    return hasil;
   }
 
   Future<CekJadwal> cekJadwalPesanan(

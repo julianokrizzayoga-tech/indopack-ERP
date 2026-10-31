@@ -1138,6 +1138,20 @@ void main() {
     expect(h.kapasitas(LocalDate.parse('2026-10-21')), closeTo(a.jamKerjaPerHari * 2, 1e-9));
   });
 
+  test('oeeFromRunTimeDowntimeAndQuality', () async {
+    // Rabu 09.00–12.00 = 3 jam kerja, screen 1 jam → 2 jam; berhenti 10.00–10.30 di dalamnya → jalan 1,5 jam.
+    final mulai = DateTime(2026, 10, 21, 9), selesai = DateTime(2026, 10, 21, 12);
+    db.store.productionTasks['O1'] = ProductionTaskEntity(id: 'O1', nomorTask: 'O1', kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: 900, qtyReject: 100,
+        deadlineTanggal: '2026-10-21', status: 'Selesai', logoBaru: false, mulaiTimestamp: mulai.millisecondsSinceEpoch, selesaiTimestamp: selesai.millisecondsSinceEpoch);
+    await repo.catatBerhenti('', DateTime(2026, 10, 21, 10), DateTime(2026, 10, 21, 10, 30), 'Tinta habis');
+    final o = repo.oee(DateTime(2026, 10, 21), DateTime(2026, 10, 21)).single;
+    expect(o.ketersediaan, closeTo(1.5 / 2.0, 1e-9));
+    expect(o.kinerja, closeTo(1.0 / 1.5, 1e-9)); // 1.000 cetak ÷ 1.000/jam = 1 jam ideal
+    expect(o.kualitas, closeTo(0.9, 1e-9));
+    expect(o.oee, closeTo(0.75 * (1 / 1.5) * 0.9, 1e-9));
+    expect(o.alasan.keys, ['Tinta habis']);
+  });
+
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');

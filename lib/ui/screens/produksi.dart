@@ -85,6 +85,7 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
           title: 'Produksi',
           subtitle: '$jamKerja · ${desimal(a.jamKerjaPerHari)} jam/hari · Sen–Jum',
           actions: [
+            GkIconButton(icon: Icons.power_settings_new_rounded, label: 'Mesin berhenti', onTap: () => mesinBerhentiSheet(context)),
             GkIconButton(icon: Icons.view_list_rounded, label: 'Papan status semua tugas', onTap: () => bukaRute(context, 'papan_produksi')),
             GkIconButton(icon: Icons.content_copy_rounded, label: 'Salin jadwal untuk WhatsApp', onTap: () => _salin(context, h)),
             GkIconButton(icon: Icons.insights_rounded, label: 'Laporan produksi', onTap: () => bukaRute(context, 'laporan_produksi')),
@@ -114,6 +115,27 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                 },
               ),
             ),
+            if (gk.local.box.get('mesin_berhenti') case final Map b) ...[
+              gap10,
+              GkCard(
+                child: Row(children: [
+                  const IconBox(Icons.power_off_rounded, soft: Soft.red),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '${gk.repo.mesinAktif().where((m) => m.id == b['mesin']).firstOrNull?.nama ?? 'Mesin'} berhenti sejak ${_jamMenit(DateTime.fromMillisecondsSinceEpoch(b['mulai'] as int))} · ${b['alasan']}',
+                      style: tB,
+                    ),
+                  ),
+                  GkButton('Jalan lagi', kind: BtnKind.tonal, small: true, onTap: () async {
+                    await gk.act(context, (r) => r.catatBerhenti(b['mesin'] as String, DateTime.fromMillisecondsSinceEpoch(b['mulai'] as int), DateTime.now(), b['alasan'] as String),
+                        done: 'Mesin jalan lagi · waktu berhenti tercatat');
+                    await gk.local.box.delete('mesin_berhenti');
+                    gk.ubahTampilan();
+                  }),
+                ]),
+              ),
+            ],
             gap14,
             GkCard(
               leafL: true,
@@ -774,6 +796,35 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
 }
 
 // ───────────────────────── Aksi & sheet ─────────────────────────
+
+String _jamMenit(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// Mulai catat mesin berhenti (OEE). Disimpan di HP sampai ditekan "Jalan lagi".
+Future<void> mesinBerhentiSheet(BuildContext context) async {
+  if (gk.local.box.get('mesin_berhenti') != null) return toast(context, 'Mesin sudah tercatat berhenti. Tekan "Jalan lagi" bila sudah jalan.');
+  final mesin = gk.repo.mesinAktif();
+  var pilih = mesin.firstOrNull?.id ?? '';
+  var alasan = 'Screen bermasalah';
+  const daftar = ['Screen bermasalah', 'Tinta habis', 'Cup/bahan habis', 'Mesin rusak', 'Listrik mati', 'Ganti warna/desain', 'Lainnya'];
+  final ok = await showGkSheet<bool>(
+    context,
+    title: 'Mesin berhenti',
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Dicatat sampai ditekan "Jalan lagi". Waktunya masuk laporan efektivitas mesin (OEE).', style: tSmall),
+          if (mesin.length > 1) ...[
+            gap10,
+            Wrap(spacing: 6, runSpacing: 6, children: [for (final m in mesin) ChoiceTag(m.nama, selected: pilih == m.id, onTap: () => set(() => pilih = m.id))]),
+          ],
+          gap10,
+          Wrap(spacing: 6, runSpacing: 6, children: [for (final a in daftar) ChoiceTag(a, selected: alasan == a, onTap: () => set(() => alasan = a))]),
+          const SizedBox(height: 16),
+          GkButton('Catat mesin berhenti', icon: Icons.power_off_rounded, wide: true, onTap: () => Navigator.pop(ctx, true)),
+        ])),
+  );
+  if (ok != true) return;
+  await gk.local.box.put('mesin_berhenti', {'mesin': pilih, 'mulai': DateTime.now().millisecondsSinceEpoch, 'alasan': alasan});
+  gk.ubahTampilan();
+}
 
 Future<void> mulaiTugas(BuildContext context, ProductionTaskEntity t) async {
   // Nama operator dari menu Gaji (dasar borongan), lalu nama yang pernah dipakai; operator yang login = dirinya.
