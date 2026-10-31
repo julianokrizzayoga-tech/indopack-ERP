@@ -87,6 +87,7 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
           actions: [
             GkIconButton(icon: Icons.power_settings_new_rounded, label: 'Mesin berhenti', onTap: () => mesinBerhentiSheet(context)),
             GkIconButton(icon: Icons.view_list_rounded, label: 'Papan status semua tugas', onTap: () => bukaRute(context, 'papan_produksi')),
+            GkIconButton(icon: Icons.view_timeline_rounded, label: 'Jadwal per mesin (Gantt)', onTap: () => bukaRute(context, 'gantt_produksi')),
             GkIconButton(icon: Icons.content_copy_rounded, label: 'Salin jadwal untuk WhatsApp', onTap: () => _salin(context, h)),
             GkIconButton(icon: Icons.insights_rounded, label: 'Laporan produksi', onTap: () => bukaRute(context, 'laporan_produksi')),
           ],

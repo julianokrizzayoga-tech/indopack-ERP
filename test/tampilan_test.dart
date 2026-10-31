@@ -15,6 +15,7 @@ import 'package:gudangku/ui/screens/dashboard.dart';
 import 'package:gudangku/ui/screens/hpp.dart';
 import 'package:gudangku/ui/screens/invoices.dart';
 import 'package:gudangku/ui/screens/order_detail.dart';
+import 'package:gudangku/ui/screens/gantt_produksi.dart';
 import 'package:gudangku/ui/screens/papan_produksi.dart';
 import 'package:gudangku/ui/screens/produksi.dart';
 import 'package:gudangku/ui/screens/restock.dart';
@@ -177,6 +178,7 @@ void main() {
   testWidgets('ppn bulanan', (t) async => render(t, 'ppn', const PpnScreen(), h: 900));
   testWidgets('kelengkapan barang', (t) async => render(t, 'kelengkapan_barang', const KelengkapanBarangScreen(), h: 1400));
   testWidgets('papan produksi', (t) async => render(t, 'papan_produksi', const PapanProduksiScreen(), h: 1400));
+  testWidgets('gantt produksi', (t) async => render(t, 'gantt_produksi', const GanttProduksiScreen(), h: 900));
   testWidgets('penyesuaian harga', (t) async {
     final sp = gk.db.specialPrices.values.firstOrNull;
     if (sp != null) await t.runAsync(() => gk.repo.saveCustomerSpecialPrice(sp.customerId, sp.kodeBarang, 1));
