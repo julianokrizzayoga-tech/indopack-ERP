@@ -2782,6 +2782,7 @@ class IndopackRepository {
       hppKirim: hpp,
     );
     db.store.suratJalans[sj.id] = sj;
+    _ongkirOtomatis(sj.id);
     if (tuntas) db.store.invoices[invoiceId] = db.store.invoices[invoiceId]!.copyWith(tanggalKirim: tgl);
     logActivity(
       tipe: 'DELIVERY',
@@ -2840,6 +2841,7 @@ class IndopackRepository {
       status: 'DALAM_PENGIRIMAN',
     );
     db.store.suratJalans[sj.id] = sj;
+    _ongkirOtomatis(sj.id);
     await keluarkanStokTerkirim(tanggal);
     logActivity(
       tipe: 'DELIVERY',
@@ -6429,6 +6431,104 @@ class IndopackRepository {
     if (!ya && k == 'CUSTOMER') db.store.suratJalans[sjId] = s.copyWith(kasOngkirId: '');
   }
 
+  List<String> provinsiGratis() {
+    final l = (db.store.companyProfile?.provinsiGratis ?? '').split('\n').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
+    return l.isEmpty ? provinsiGratisBawaan : l;
+  }
+
+  Future<void> simpanProvinsiGratis(List<String> daftar) async {
+    final p = db.store.companyProfile ?? const CompanyProfileEntity();
+    await saveCompanyProfile(p.copyWith(provinsiGratis: daftar.join('\n'), updatedAt: DateTime.now().millisecondsSinceEpoch));
+  }
+
+  bool provinsiOngkirGratis(String provinsi) => provinsiGratis().any((g) => provinsiSama(g, provinsi));
+
+  /// Provinsi tujuan pesanan dari baris wilayah alamat kirim; null bila wilayah belum dipilih.
+  String? provinsiTujuan(String invoiceId) {
+    final inv = db.store.invoices[invoiceId];
+    if (inv == null) return null;
+    final c = db.store.customers[inv.customerId];
+    return provinsiDari(inv.alamatTujuan(c) ?? c?.alamat);
+  }
+
+  /// Aturan ongkir (Odoo: delivery price rule): tujuan di luar provinsi gratis otomatis "dibayar penerima saat tiba".
+  void _ongkirOtomatis(String sjId) {
+    final s = db.store.suratJalans[sjId];
+    if (s == null || (s.kasOngkirId ?? '').isNotEmpty) return;
+    final p = provinsiTujuan(s.invoiceId);
+    if (p != null && !provinsiOngkirGratis(p)) db.store.suratJalans[sjId] = s.copyWith(kasOngkirId: 'CUSTOMER');
+  }
+
+  /// Laporan biaya kirim: ongkir dibayar (kas), ditagihkan ke customer, penjualan terkirim; per bulan/ekspedisi/provinsi/customer.
+  LaporanOngkir laporanBiayaKirim(String dari, String sampai) {
+    bool dalam(String t) {
+      final x = normalTanggal(t);
+      return x.compareTo(dari) >= 0 && x.compareTo(sampai) <= 0;
+    }
+
+    final grup = {for (final g in ['bulan', 'eksp', 'prov', 'cust']) g: <String, List<double>>{}};
+    final invPerNomor = {for (final i in db.store.invoices.values) i.nomorInvoice: i};
+    String eksp(SuratJalanEntity? s) => (s?.ekspedisi ?? '').trim().isEmpty ? 'Kurir sendiri / lainnya' : s!.ekspedisi!.trim();
+    void catat(String tgl, InvoiceEntity? inv, SuratJalanEntity? sj, int i, double v) {
+      final c = inv == null ? null : db.store.customers[inv.customerId];
+      final t = normalTanggal(tgl);
+      for (final (g, k) in [
+        ('bulan', t.length >= 7 ? t.substring(0, 7) : t),
+        ('eksp', eksp(sj)),
+        ('prov', inv == null ? 'Belum diisi' : provinsiTujuan(inv.id) ?? 'Belum diisi'),
+        ('cust', c?.namaBisnis ?? c?.namaCustomer ?? '-'),
+      ]) {
+        grup[g]!.putIfAbsent(k, () => [0, 0, 0, 0])[i] += v;
+      }
+    }
+
+    var ongkir = 0.0, ditagih = 0.0, penjualan = 0.0;
+    var kirim = 0, penerima = 0;
+    for (final s in db.store.suratJalans.values) {
+      if (!dalam(s.tanggal)) continue;
+      final inv = db.store.invoices[s.invoiceId];
+      final nilai = s.nilaiKirim ?? inv?.totalAkhir ?? 0.0;
+      kirim++;
+      if (s.kasOngkirId == 'CUSTOMER') penerima++;
+      penjualan += nilai;
+      catat(s.tanggal, inv, s, 0, 1);
+      catat(s.tanggal, inv, s, 3, nilai);
+    }
+    for (final t in db.store.cashflowTransactions.values) {
+      if (t.kategori != KATEGORI_ONGKIR_KIRIM || t.tipe != 'KELUAR' || !dalam(t.tanggal)) continue;
+      if (const {'Menunggu Persetujuan', 'Ditolak', 'PENDING', 'REJECTED'}.contains(t.statusApproval)) continue;
+      final sj = t.id.startsWith('ONGKIR-') ? db.store.suratJalans[t.id.substring('ONGKIR-'.length)] : null;
+      final inv = sj == null ? invPerNomor[t.referensiTransaksi] : db.store.invoices[sj.invoiceId];
+      ongkir += t.nominal;
+      catat(t.tanggal, inv, sj, 1, t.nominal);
+    }
+    for (final h in db.store.hutangPiutangs.values) {
+      if (!h.id.startsWith('PTG-ONGKIR-') || !dalam(h.tanggal)) continue;
+      final sj = db.store.suratJalans[h.id.substring('PTG-ONGKIR-'.length)];
+      ditagih += h.nominal;
+      catat(h.tanggal, sj == null ? null : db.store.invoices[sj.invoiceId], sj, 2, h.nominal);
+    }
+    List<BarisOngkir> baris(String g, {bool menurutNama = false}) {
+      final l = [
+        for (final e in grup[g]!.entries) (nama: e.key, kirim: e.value[0].round(), ongkir: e.value[1], ditagih: e.value[2], penjualan: e.value[3]),
+      ];
+      l.sort(menurutNama ? (a, b) => a.nama.compareTo(b.nama) : (a, b) => (b.ongkir - b.ditagih).compareTo(a.ongkir - a.ditagih));
+      return l;
+    }
+
+    return (
+      ongkir: ongkir,
+      ditagih: ditagih,
+      penjualan: penjualan,
+      kirim: kirim,
+      dibayarPenerima: penerima,
+      perBulan: baris('bulan', menurutNama: true),
+      perEkspedisi: baris('eksp'),
+      perProvinsi: baris('prov'),
+      perCustomer: baris('cust'),
+    );
+  }
+
   /// Ongkir surat jalan ini ditagihkan ke customer (piutang)?
   bool ongkirDitagih(String sjId) => db.store.hutangPiutangs.containsKey('PTG-ONGKIR-$sjId');
 
@@ -7218,6 +7318,7 @@ class IndopackRepository {
           : suratJalan;
     }
     db.store.suratJalans[target.id] = target;
+    _ongkirOtomatis(target.id);
   }
 
   Future<void> updateSuratJalanKurir(

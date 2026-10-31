@@ -2056,6 +2056,9 @@ class CompanyProfileEntity {
   /// Aturan berat per ekspedisi, satu per baris: kata kunci|pembagi volume|toleransi pembulatan kg.
   final String aturanEkspedisi;
 
+  /// Provinsi tujuan yang ongkirnya gratis, satu per baris (kosong = Pulau Jawa). Lainnya: dibayar penerima saat tiba.
+  final String provinsiGratis;
+
   /// Riwayat mesin berhenti (OEE), satu per baris: mulaiMs|selesaiMs|idMesin|alasan.
   final String riwayatBerhenti;
   final double jamScreenBaru;
@@ -2102,6 +2105,7 @@ class CompanyProfileEntity {
     this.daftarKendaraan = '',
     this.daftarKemasan = '',
     this.aturanEkspedisi = '',
+    this.provinsiGratis = '',
     this.riwayatBerhenti = '',
     this.jamScreenBaru = 2.0,
     this.jamScreenAda = 1.0,
@@ -2143,6 +2147,7 @@ class CompanyProfileEntity {
     String? daftarKendaraan,
     String? daftarKemasan,
     String? aturanEkspedisi,
+    String? provinsiGratis,
     String? riwayatBerhenti,
     double? jamScreenBaru,
     double? jamScreenAda,
@@ -2181,6 +2186,7 @@ class CompanyProfileEntity {
         daftarKendaraan: daftarKendaraan ?? this.daftarKendaraan,
         daftarKemasan: daftarKemasan ?? this.daftarKemasan,
         aturanEkspedisi: aturanEkspedisi ?? this.aturanEkspedisi,
+        provinsiGratis: provinsiGratis ?? this.provinsiGratis,
         riwayatBerhenti: riwayatBerhenti ?? this.riwayatBerhenti,
         jamScreenBaru: jamScreenBaru ?? this.jamScreenBaru,
         jamScreenAda: jamScreenAda ?? this.jamScreenAda,
@@ -2218,6 +2224,7 @@ class CompanyProfileEntity {
         'daftarKendaraan': daftarKendaraan,
         'daftarKemasan': daftarKemasan,
         'aturanEkspedisi': aturanEkspedisi,
+        'provinsiGratis': provinsiGratis,
         'riwayatBerhenti': riwayatBerhenti,
         'jamScreenBaru': jamScreenBaru,
         'jamScreenAda': jamScreenAda,
@@ -2258,6 +2265,7 @@ class CompanyProfileEntity {
         daftarKendaraan: data['daftarKendaraan'] as String? ?? '',
         daftarKemasan: data['daftarKemasan'] as String? ?? '',
         aturanEkspedisi: data['aturanEkspedisi'] as String? ?? '',
+        provinsiGratis: data['provinsiGratis'] as String? ?? '',
         riwayatBerhenti: data['riwayatBerhenti'] as String? ?? '',
         jamScreenBaru: (data['jamScreenBaru'] as num?)?.toDouble() ?? 2.0,
         jamScreenAda: (data['jamScreenAda'] as num?)?.toDouble() ?? 1.0,

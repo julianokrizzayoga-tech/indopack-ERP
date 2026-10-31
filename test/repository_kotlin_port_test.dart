@@ -1241,6 +1241,22 @@ void main() {
     expect((await repo.perluTindakan()).any((t) => t.judul == 'Ongkir ekspedisi belum dicatat'), isFalse);
     await repo.ongkirDibayarPenerima(sj3.id, false);
     expect((await repo.perluTindakan()).any((t) => t.judul == 'Ongkir ekspedisi belum dicatat'), isTrue);
+    // Aturan ongkir per provinsi: tujuan luar Jawa otomatis dibayar penerima saat surat jalan dibuat.
+    expect(provinsiDari('Jl. Gatot Subroto 1\nMedan Kota, Medan, Sumatera Utara 20212'), 'Sumatera Utara');
+    expect(provinsiDari('Jl. tanpa wilayah'), isNull);
+    expect((provinsiSama('Yogyakarta', 'DI Yogyakarta'), provinsiSama('Jakarta', 'DKI Jakarta'), provinsiSama('Papua', 'Papua Barat')), (true, true, false));
+    await repo.createInvoiceAtomic(invoice('E4'), [item('E4', 1000)]);
+    final inv4 = db.store.invoices['E4']!;
+    db.store.invoices['E4'] = inv4.copyWith(alamatKirim: 'Jl. Gatot Subroto 1\nMedan Kota, Medan, Sumatera Utara 20212');
+    await kirim('E4');
+    final sj4 = db.store.suratJalans.values.firstWhere((s) => s.invoiceId == 'E4');
+    expect(db.store.suratJalans[sj4.id]!.kasOngkirId, 'CUSTOMER');
+    expect(repo.provinsiOngkirGratis('Jawa Barat'), isTrue);
+    // Laporan biaya kirim: E1 85.000 gratis (J&T Cargo); E2 120.000 dibayar lalu ditagihkan.
+    final lap = repo.laporanBiayaKirim('2000-01-01', '2100-12-31');
+    expect((lap.ongkir, lap.ditagih), (205000, 120000));
+    expect(lap.dibayarPenerima, greaterThanOrEqualTo(1));
+    expect(lap.perEkspedisi.firstWhere((b) => b.nama == 'J&T Cargo').ongkir, 85000);
     final j = jurnalHutangPiutang(ptg)!;
     expect(j.baris.any((b) => b.akun == Akun.ONGKIR_KIRIM && b.kredit == 120000), isTrue);
     final orang = [(nama: 'Bu Rina', jabatan: 'Keuangan', wa: '0812', email: 'rina@x.id'), (nama: 'Pak A|B', jabatan: 'Owner', wa: '', email: '')];

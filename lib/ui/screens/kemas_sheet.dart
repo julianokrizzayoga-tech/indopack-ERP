@@ -227,3 +227,39 @@ Future<void> aturanEkspedisiSheet(BuildContext context) async {
         ])),
   );
 }
+
+
+/// Aturan ongkir per provinsi: provinsi yang dicentang gratis; selain itu otomatis "dibayar penerima saat tiba".
+Future<void> aturanOngkirSheet(BuildContext context) async {
+  final gratis = {...gk.repo.provinsiGratis()};
+  await showGkSheet<void>(
+    context,
+    title: 'Aturan ongkir',
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Centang provinsi tujuan yang ongkirnya gratis. Surat jalan ke provinsi lain otomatis "ongkir dibayar penerima saat tiba". '
+              'Provinsi dibaca dari pilihan kecamatan di alamat customer.', style: tSmall),
+          gap10,
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final p in provinsiIndonesia)
+              ChoiceTag(p, selected: gratis.any((g) => provinsiSama(g, p)), onTap: () => set(() {
+                    final ada = gratis.where((g) => provinsiSama(g, p)).toList();
+                    ada.isEmpty ? gratis.add(p) : gratis.removeAll(ada);
+                  })),
+          ]),
+          gap10,
+          GkButton('Pulau Jawa saja', kind: BtnKind.text, small: true, onTap: () => set(() {
+                gratis
+                  ..clear()
+                  ..addAll(provinsiGratisBawaan);
+              })),
+          const SizedBox(height: 12),
+          GkButton('Simpan (${gratis.length} provinsi gratis)', wide: true, onTap: () async {
+            final ok = await gk.act(ctx, (r) async {
+              await r.simpanProvinsiGratis(gratis.toList());
+              return true;
+            }, done: 'Aturan ongkir disimpan');
+            if (ok == true && ctx.mounted) Navigator.pop(ctx);
+          }),
+        ])),
+  );
+}

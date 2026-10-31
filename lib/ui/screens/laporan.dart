@@ -13,6 +13,7 @@ import '../nav.dart';
 import '../widgets.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/excel_service.dart';
+import '../../core/kemas.dart' show BarisOngkir;
 import '../../core/helpers.dart' show Formatters;
 
 /// Rentang laporan: bulan lalu, bulan berjalan, atau tahun berjalan.
@@ -129,6 +130,7 @@ class _LaporanScreenState extends State<LaporanScreen> {
             GkList(children: [
               _menu(context, Icons.receipt_long_rounded, 'Laba per pesanan', 'Margin tiap invoice', 'laba_pesanan'),
               _menu(context, Icons.groups_rounded, 'Analisis customer', 'Omset, frekuensi, telat bayar', 'analisis_customer'),
+              _menu(context, Icons.local_shipping_rounded, 'Biaya kirim', 'Ongkir per bulan, ekspedisi, provinsi, customer · % penjualan', 'laporan_ongkir'),
             ]),
             SectionHeader('Operasional', trailing: Text('juga untuk staf', style: tSmall)),
             GkList(children: [
@@ -1157,4 +1159,79 @@ class _Cek extends StatelessWidget {
           ),
         ]),
       );
+}
+
+
+/// Laporan biaya kirim (Odoo: shipping cost analysis): ongkir dibayar, ditagihkan ke customer, bersih, dan % penjualan terkirim.
+class LaporanOngkirScreen extends StatefulWidget {
+  const LaporanOngkirScreen({super.key});
+
+  @override
+  State<LaporanOngkirScreen> createState() => _LaporanOngkirScreenState();
+}
+
+class _LaporanOngkirScreenState extends State<LaporanOngkirScreen> {
+  Periode _p = Periode.bulanIni();
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context) {
+        final l = gk.repo.laporanBiayaKirim(_p.dariIso, _p.sampaiIso);
+        final bersih = l.ongkir - l.ditagih;
+        String pct(double a, double b) => b <= 0 ? '—' : persen(a / b);
+        String namaBulan(String k) {
+          final m = RegExp(r'^(\d{4})-(\d{2})$').firstMatch(k);
+          return m == null ? k : '${bulanPendek[int.parse(m.group(2)!) - 1]} ${m.group(1)}';
+        }
+
+        List<Widget> tabel(String judul, List<BarisOngkir> baris, {bool bulan = false}) => baris.isEmpty
+            ? const []
+            : [
+                SectionHeader(judul),
+                GkList(children: [
+                  for (final b in baris)
+                    GkTile(
+                      title: bulan ? namaBulan(b.nama) : b.nama,
+                      sub: [
+                        '${b.kirim} kiriman',
+                        if (b.ditagih > 0) 'ditagih ${rp(b.ditagih)}',
+                        if (b.penjualan > 0) '${pct(b.ongkir - b.ditagih, b.penjualan)} dari penjualan',
+                      ].join(' · '),
+                      trailing: Text(rp(b.ongkir - b.ditagih), style: tB),
+                    ),
+                ]),
+              ];
+        return GkPage(
+          title: 'Biaya kirim',
+          subtitle: _p.label,
+          back: true,
+          children: [
+            _PilihPeriode(_p, (v) => setState(() => _p = v)),
+            gap14,
+            GkCard(
+              leafL: true,
+              tone: Tone.ink,
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Biaya ongkir bersih', style: TextStyle(color: Color(0xFFD9D5CD), fontWeight: FontWeight.w600)),
+                Text(rp(bersih), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+                Text('${pct(bersih, l.penjualan)} dari penjualan terkirim ${rpRingkas(l.penjualan)}', style: const TextStyle(color: Color(0xFFD9D5CD), fontSize: 12)),
+              ]),
+            ),
+            gap10,
+            GkCard(
+              child: Column(children: [
+                KV('Ongkir dibayar dari kas', rp(l.ongkir)),
+                KV('Ditagihkan ke customer', rp(l.ditagih)),
+                KV('Kiriman', '${l.kirim}'),
+                KV('Ongkir dibayar penerima', '${l.dibayarPenerima} kiriman'),
+              ]),
+            ),
+            if (l.kirim == 0 && l.ongkir == 0) ...[gap10, const Note('Belum ada kiriman atau ongkir di periode ini.')],
+            ...tabel('Per bulan', l.perBulan, bulan: true),
+            ...tabel('Per ekspedisi', l.perEkspedisi),
+            ...tabel('Per provinsi tujuan', l.perProvinsi),
+            ...tabel('Customer dengan ongkir terbesar', l.perCustomer.take(10).toList()),
+          ],
+        );
+      });
 }

@@ -221,3 +221,46 @@ HasilImporKemasan parseImporKemasan(List<List<String>> baris, List<Kemasan> ada,
   }
   return (kemasan: {...kemasan, ...baru}.values.toList(), sku: sku, galat: galat);
 }
+
+
+// ───────────────────────── Aturan ongkir per provinsi & laporan biaya kirim ─────────────────────────
+
+const provinsiIndonesia = [
+  'Aceh', 'Sumatera Utara', 'Sumatera Barat', 'Riau', 'Kepulauan Riau', 'Jambi', 'Sumatera Selatan', 'Kepulauan Bangka Belitung',
+  'Bengkulu', 'Lampung', 'DKI Jakarta', 'Banten', 'Jawa Barat', 'Jawa Tengah', 'DI Yogyakarta', 'Jawa Timur', 'Bali',
+  'Nusa Tenggara Barat', 'Nusa Tenggara Timur', 'Kalimantan Barat', 'Kalimantan Tengah', 'Kalimantan Selatan', 'Kalimantan Timur',
+  'Kalimantan Utara', 'Sulawesi Utara', 'Gorontalo', 'Sulawesi Tengah', 'Sulawesi Barat', 'Sulawesi Selatan', 'Sulawesi Tenggara',
+  'Maluku', 'Maluku Utara', 'Papua', 'Papua Barat', 'Papua Barat Daya', 'Papua Tengah', 'Papua Pegunungan', 'Papua Selatan',
+];
+
+/// Bawaan owner: ongkir gratis se-Pulau Jawa; luar pulau dibayar penerima saat tiba.
+const provinsiGratisBawaan = ['DKI Jakarta', 'Banten', 'Jawa Barat', 'Jawa Tengah', 'DI Yogyakarta', 'Jawa Timur'];
+
+/// Provinsi dari baris wilayah alamat ("kecamatan, kota, provinsi 12345"); null bila wilayah belum dipilih.
+String? provinsiDari(String? alamat) {
+  final baris = (alamat ?? '').trim().split('\n').where((b) => b.trim().isNotEmpty).toList();
+  if (baris.isEmpty) return null;
+  return RegExp(r',\s*([^,]+?)\s+\d{5}\s*$').firstMatch(baris.last.trim())?.group(1)?.trim();
+}
+
+/// Sama-tidaknya nama provinsi (abaikan huruf besar, spasi, "Provinsi", awalan DI/DKI).
+bool provinsiSama(String a, String b) {
+  String n(String s) => s.toLowerCase().replaceAll('provinsi', '').replaceAll('daerah istimewa', 'di').replaceAll(RegExp('[^a-z]'), '');
+  String tanpaAwalan(String s) => s.replaceFirst(RegExp('^(dki|di)'), '');
+  final x = n(a), y = n(b);
+  return x == y || tanpaAwalan(x) == tanpaAwalan(y);
+}
+
+typedef BarisOngkir = ({String nama, int kirim, double ongkir, double ditagih, double penjualan});
+
+typedef LaporanOngkir = ({
+  double ongkir,
+  double ditagih,
+  double penjualan,
+  int kirim,
+  int dibayarPenerima,
+  List<BarisOngkir> perBulan,
+  List<BarisOngkir> perEkspedisi,
+  List<BarisOngkir> perProvinsi,
+  List<BarisOngkir> perCustomer,
+});

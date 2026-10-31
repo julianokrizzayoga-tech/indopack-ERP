@@ -339,6 +339,22 @@ Future<void> _tarifSheet(BuildContext context,
                 ubah(() {});
               },
             ),
+            Row(children: [
+              Expanded(
+                child: Text(
+                  () {
+                    final p = gk.repo.provinsiTujuan(sj.invoiceId);
+                    if (p == null) return 'Provinsi tujuan belum diketahui: pilih kecamatan di alamat customer supaya otomatis.';
+                    return 'Tujuan $p · aturan: ${gk.repo.provinsiOngkirGratis(p) ? 'ongkir gratis' : 'dibayar penerima'}';
+                  }(),
+                  style: tSmall,
+                ),
+              ),
+              GkButton('Aturan ongkir', kind: BtnKind.text, small: true, onTap: () async {
+                await aturanOngkirSheet(ctx);
+                ubah(() {});
+              }),
+            ]),
             gap10,
           ],
           if (penerima != null && pilihanPenerima.isNotEmpty) ...[

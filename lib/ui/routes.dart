@@ -66,6 +66,7 @@ void daftarRute() {
     'neraca': () => const NeracaScreen(),
     'jurnal': () => const JurnalScreen(),
     'laba_pesanan': () => const LabaPesananScreen(),
+    'laporan_ongkir': () => const LaporanOngkirScreen(),
     'analisis_customer': () => const LabaPesananScreen(customer: true),
     'laporan_produksi': () => const LaporanProduksiScreen(),
     'stok_lambat': () => const StokLambatScreen(),
