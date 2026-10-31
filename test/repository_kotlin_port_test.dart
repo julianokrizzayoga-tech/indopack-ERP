@@ -10,6 +10,7 @@ import 'package:gudangku/core/analitik.dart';
 import 'package:gudangku/core/excel_service.dart';
 import 'package:gudangku/core/laporan_excel.dart';
 import 'package:gudangku/core/ongkir.dart';
+import 'package:gudangku/core/pdf_service.dart';
 import 'package:gudangku/main.dart';
 
 late AppDatabase db;
@@ -1256,6 +1257,18 @@ void main() {
     db.store.suratJalans[sj.id] = db.store.suratJalans[sj.id]!.copyWith(diterimaTanggal: mulai + 3 * 86400000);
     final k = repo.kinerjaEkspedisi()[kunciKurir('JNE', 'JNE Trucking')]!;
     expect((k.kirim, k.rataHari, k.tepatWaktu), (1, 3.0, 1.0));
+  });
+
+  test('cartonLabelPdfForCounterHasAllKoliPlusSummary', () async {
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(uomDusToPcs: 2000, dusPanjang: 60, dusLebar: 37, dusTinggi: 37, dusBerat: 4.9,
+        packIsi: 50, packPanjang: 33, packLebar: 7, packTinggi: 7, packBerat: 0.1);
+    await repo.createInvoiceAtomic(invoice('L1'), [item('L1', 2200)]);
+    final koli = repo.kardusPesanan('L1');
+    final inv = db.store.invoices['L1']!;
+    final bytes = await PdfService.labelDusPdf(invoice: inv, customer: db.store.customers[inv.customerId], koli: koli, nomorSj: 'SJ-UJI');
+    File('build/tampilan/label_dus.pdf')..createSync(recursive: true)..writeAsBytesSync(bytes);
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    expect(RegExp(r'/Type\s*/Page[^s]').allMatches(latin1.decode(bytes)).length, 3, reason: '1 dus + 1 paket pack + rekap');
   });
 
   test('vehicleFitFromWeightAndVolume', () async {

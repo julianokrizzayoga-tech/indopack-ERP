@@ -861,63 +861,121 @@ class PdfService {
   }
 
   /// Label dus A6 untuk ekspedisi: satu halaman per dus (kepada, dari, isi, dus ke-n, ukuran & berat).
+  /// Stiker dus untuk loket ekspedisi: ukuran, berat timbang, berat volume (P x L x T / pembagi) dan berat ditagih,
+  /// supaya petugas tinggal tempel tanpa mengukur & menimbang lagi. Halaman terakhir = rekap semua koli.
   static Future<Uint8List> labelDusPdf({
     required InvoiceEntity invoice,
     required CustomerEntity? customer,
     required List<KoliBarang> koli,
     CompanyProfileEntity? profile,
+    String? nomorSj,
+    int pembagi = 6000,
   }) async {
     final pdf = pw.Document();
-    final total = koli.fold(0, (a, k) => a + k.koli + (k.pack > 0 ? 1 : 0));
     final alamat = invoice.alamatTujuan(customer) ?? customer?.alamat ?? '-';
-    var ke = 0;
-    String dim(ProductEntity p) => p.dusLengkap
-        ? '${Formatters.formatNumber(p.dusPanjang.round())} x ${Formatters.formatNumber(p.dusLebar.round())} x ${Formatters.formatNumber(p.dusTinggi.round())} cm'
-        : 'ukuran belum diisi';
-    String dimPack(ProductEntity p) => '${p.packPanjang.round()} x ${p.packLebar.round()} x ${p.packTinggi.round()} cm';
-    // Satu label per dus, plus satu label untuk paket berisi pack lepas.
-    final halaman = <(ProductEntity, String, String, String, double)>[];
+    String kg(double v) => '${v.toStringAsFixed(v < 10 ? 2 : 1).replaceAll('.', ',')} kg';
+    String cm(double p, double l, double t) => '${p.round()} x ${l.round()} x ${t.round()} cm';
+    // (produk, jenis, isi, ukuran, berat timbang, volume cm3)
+    final halaman = <(ProductEntity, String, String, String, double, double)>[];
     for (final k in koli) {
-      final isi = k.produk.uomDusToPcs <= 0 ? k.pcsDus : k.produk.uomDusToPcs;
+      final p = k.produk;
+      final isi = p.uomDusToPcs <= 0 ? k.pcsDus : p.uomDusToPcs;
       for (var i = 0; i < k.koli; i++) {
         final pcs = i == k.koli - 1 ? k.pcsDus - isi * (k.koli - 1) : isi;
-        halaman.add((k.produk, 'DUS', '${Formatters.formatNumber(pcs)} pcs', dim(k.produk), k.produk.uomDusToPcs <= 0 ? 0.0 : k.produk.dusBerat * pcs / k.produk.uomDusToPcs));
+        halaman.add((p, 'DUS', '${Formatters.formatNumber(pcs)} pcs', p.dusLengkap ? cm(p.dusPanjang, p.dusLebar, p.dusTinggi) : 'ukuran belum diisi',
+            p.uomDusToPcs <= 0 ? 0.0 : p.dusBerat * pcs / p.uomDusToPcs, p.volumeDusCm3));
       }
+      // Pack lepas digabung satu paket; volume = jumlah volume pack.
       if (k.pack > 0) {
-        halaman.add((k.produk, 'PAKET', '${k.pack} pack · ${Formatters.formatNumber(k.pcsPack)} pcs', 'per pack ${dimPack(k.produk)}', k.produk.packBerat * k.pack));
+        halaman.add((p, 'PAKET', '${k.pack} pack · ${Formatters.formatNumber(k.pcsPack)} pcs', '${k.pack} pack @ ${cm(p.packPanjang, p.packLebar, p.packTinggi)}',
+            p.packBerat * k.pack, p.volumePackCm3 * k.pack));
       }
     }
-    {
-      for (final (produk, jenis, isiLabel, ukuran, berat) in halaman) {
-        ke++;
-        final nomor = ke;
-        pdf.addPage(pw.Page(
-          pageFormat: PdfPageFormat.a6,
-          margin: const pw.EdgeInsets.all(18),
-          build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-              pw.Text(invoice.nomorInvoice, style: const pw.TextStyle(fontSize: 9)),
-              pw.Text('$jenis $nomor / $total', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+    final total = halaman.length;
+    final pengirim = (profile?.namaPerusahaan ?? '').isNotEmpty ? profile!.namaPerusahaan : 'Indopack Lestari';
+    const abu = pw.TextStyle(fontSize: 8, color: PdfColors.grey700);
+    pw.Widget kotak(String label, String nilai, {bool besar = false}) => pw.Expanded(
+          child: pw.Container(
+            padding: const pw.EdgeInsets.all(5),
+            decoration: pw.BoxDecoration(border: pw.Border.all(width: besar ? 1.6 : 0.8)),
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              pw.Text(label, style: abu),
+              pw.Text(nilai, style: pw.TextStyle(fontSize: besar ? 15 : 11, fontWeight: pw.FontWeight.bold)),
             ]),
-            pw.Divider(),
-            pw.Text('KEPADA', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
-            pw.Text(customer?.namaCustomer ?? 'Pelanggan', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
-            pw.Text(alamat, style: const pw.TextStyle(fontSize: 10), maxLines: 4),
-            if ((customer?.phone ?? '').isNotEmpty) pw.Text('Telp ${customer!.phone}', style: const pw.TextStyle(fontSize: 10)),
-            pw.SizedBox(height: 8),
-            pw.Text('DARI', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
-            pw.Text((profile?.namaPerusahaan ?? '').isNotEmpty ? profile!.namaPerusahaan : 'Indopack Lestari', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-            if ((profile?.telepon ?? '').isNotEmpty) pw.Text('Telp ${profile!.telepon}', style: const pw.TextStyle(fontSize: 9)),
-            pw.Divider(),
-            pw.Text('${produk.namaBarang} · $isiLabel', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
-            pw.SizedBox(height: 4),
-            pw.Text('Ukuran: $ukuran', style: const pw.TextStyle(fontSize: 10)),
-            pw.Text('Berat: ${berat > 0 ? '${berat.toStringAsFixed(1)} kg' : 'belum diisi'}', style: const pw.TextStyle(fontSize: 10)),
-            pw.Spacer(),
-            pw.Text('Jangan dibanting · jangan ditumpuk terbalik', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+          ),
+        );
+
+    var ke = 0;
+    for (final (produk, jenis, isiLabel, ukuran, berat, volume) in halaman) {
+      ke++;
+      final nomor = ke;
+      final volKg = volume / pembagi;
+      final tagih = beratTagih(berat > volKg ? berat : volKg);
+      pdf.addPage(pw.Page(
+        pageFormat: PdfPageFormat.a6,
+        margin: const pw.EdgeInsets.all(16),
+        build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+            pw.Text([invoice.nomorInvoice, ?nomorSj].join(' · '), style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('KOLI $nomor / $total', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
           ]),
-        ));
+          pw.Divider(height: 8),
+          pw.Text('KEPADA', style: abu),
+          pw.Text(customer?.namaCustomer ?? 'Pelanggan', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+          pw.Text(alamat, style: const pw.TextStyle(fontSize: 9), maxLines: 4),
+          if ((customer?.phone ?? '').isNotEmpty) pw.Text('Telp ${customer!.phone}', style: const pw.TextStyle(fontSize: 9)),
+          pw.SizedBox(height: 5),
+          pw.Text('DARI', style: abu),
+          pw.Text([pengirim, if ((profile?.telepon ?? '').isNotEmpty) profile!.telepon].join(' · '), style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+          pw.Divider(height: 8),
+          pw.Text('$jenis · ${produk.namaBarang} · $isiLabel', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold), maxLines: 2),
+          pw.SizedBox(height: 4),
+          pw.Text('DATA EKSPEDISI', style: abu),
+          pw.SizedBox(height: 2),
+          pw.Row(children: [kotak('Ukuran (P x L x T)', ukuran)]),
+          pw.Row(children: [
+            kotak('Berat timbang', berat > 0 ? kg(berat) : '-'),
+            kotak('Berat volume (/$pembagi)', volume > 0 ? kg(volKg) : '-'),
+          ]),
+          pw.Row(children: [kotak('BERAT DITAGIH', tagih > 0 ? '$tagih kg' : '-', besar: true)]),
+          pw.Spacer(),
+          pw.Text('Jangan dibanting · jangan ditumpuk terbalik', style: abu),
+        ]),
+      ));
+    }
+
+    // Rekap untuk petugas loket: semua koli dalam satu halaman.
+    if (halaman.isNotEmpty) {
+      var tBerat = 0.0, tVol = 0.0, tTagih = 0;
+      final baris = <List<String>>[];
+      for (var i = 0; i < halaman.length; i++) {
+        final (produk, jenis, isiLabel, ukuran, berat, volume) = halaman[i];
+        final volKg = volume / pembagi;
+        final tagih = beratTagih(berat > volKg ? berat : volKg);
+        tBerat += berat;
+        tVol += volume;
+        tTagih += tagih;
+        baris.add(['${i + 1}', '$jenis · $isiLabel', ukuran, kg(berat), kg(volKg), '$tagih kg']);
       }
+      pdf.addPage(pw.Page(
+        pageFormat: PdfPageFormat.a6.landscape,
+        margin: const pw.EdgeInsets.all(14),
+        build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Text('REKAP KOLI · ${invoice.nomorInvoice}${nomorSj == null ? '' : ' · $nomorSj'}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+          pw.Text('${customer?.namaCustomer ?? 'Pelanggan'} · $total koli', style: const pw.TextStyle(fontSize: 8)),
+          pw.SizedBox(height: 6),
+          pw.TableHelper.fromTextArray(
+            headers: ['No', 'Isi', 'Ukuran', 'Timbang', 'Volume', 'Ditagih'],
+            data: [
+              ...baris,
+              ['', 'TOTAL', '${(tVol / 1e6).toStringAsFixed(3).replaceAll('.', ',')} m3', kg(tBerat), kg(tVol / pembagi), '$tTagih kg'],
+            ],
+            headerStyle: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold),
+            cellStyle: const pw.TextStyle(fontSize: 7),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+          ),
+        ]),
+      ));
     }
     return pdf.save();
   }

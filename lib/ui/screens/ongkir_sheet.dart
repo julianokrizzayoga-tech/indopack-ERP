@@ -4,11 +4,13 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/entities.dart';
 import '../../core/indopack_repository.dart' show KoliBarang;
 import '../../core/ongkir.dart';
+import '../../core/pdf_service.dart';
 import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
@@ -31,9 +33,18 @@ Future<void> ekspedisiSheet(BuildContext context, String invoiceId, {SuratJalanE
   final inv = gk.db.store.invoices[invoiceId];
   if (inv == null) return;
   final customer = gk.db.store.customers[inv.customerId];
+  final koli = gk.repo.kardusPesanan(invoiceId, qtyPerBaris: sj?.rincian, pembagi: _pembagi);
   await _tarifSheet(
     context,
-    koli: gk.repo.kardusPesanan(invoiceId, qtyPerBaris: sj?.rincian, pembagi: _pembagi),
+    koli: koli,
+    // Label sesuai isi surat jalan ini (kirim sebagian ikut benar).
+    cetakLabel: sj == null
+        ? null
+        : () async {
+            final bytes = await PdfService.labelDusPdf(
+                invoice: inv, customer: customer, koli: koli, profile: gk.db.store.companyProfile, nomorSj: sj.nomorSuratJalan, pembagi: _pembagi);
+            await Printing.layoutPdf(onLayout: (_) => bytes);
+          },
     judul: sj == null ? 'Bandingkan ongkir' : 'Ekspedisi ${sj.nomorSuratJalan}',
     tujuan: kodePosDari(inv.alamatTujuan(customer) ?? customer?.alamat) ?? '',
     sj: sj,
@@ -131,6 +142,7 @@ Future<void> _tarifSheet(BuildContext context,
     SuratJalanEntity? sj,
     PihakKirim? penerima,
     List<PihakKirim> pilihanPenerima = const [],
+    Future<void> Function()? cetakLabel,
     String nomorInvoice = ''}) async {
   var penerimaAktif = penerima;
   final dus = koli.fold(0, (a, k) => a + k.koli), pack = koli.fold(0, (a, k) => a + k.pack);
@@ -199,6 +211,10 @@ Future<void> _tarifSheet(BuildContext context,
       final belumBayar = kini != null && (kini.ongkir ?? 0) > 0 && kini.kasOngkirId == null;
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${[if (dus > 0) '$dus dus', if (pack > 0) '$pack pack'].join(' + ')} · berat ditagih $ditagih kg', style: tB),
+        if (cetakLabel != null) ...[
+          gap10,
+          GkButton('Cetak label dus (ukuran & berat untuk loket)', icon: Icons.label_outline_rounded, kind: BtnKind.outline, wide: true, onTap: cetakLabel),
+        ],
         gap10,
         Row(children: [
           Expanded(child: GkField(label: 'Kode pos asal', controller: asal, keyboard: TextInputType.number, white: true)),
