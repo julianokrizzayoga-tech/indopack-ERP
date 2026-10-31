@@ -1378,6 +1378,15 @@ void main() {
     expect(bacaBarisXlsx(templateKemasan(repo.getAllProducts(), repo.kemasan())).first, kolomKemasan);
   });
 
+  test('stockCardExportPerProductHasRunningBalance', () async {
+    await repo.createInvoiceAtomic(invoice('KS1'), [item('KS1', 1000)]);
+    await kirim('KS1');
+    final bytes = LaporanExcel.kartuStokBarang(repo, 'CUP');
+    final baris = bacaBarisXlsx(bytes);
+    expect(baris.any((r) => r.contains('Saldo Berjalan')), isTrue);
+    expect(baris.where((r) => r.contains('CUP')).length, greaterThanOrEqualTo(1));
+  });
+
   test('vehicleFitFromWeightAndVolume', () async {
     // 5 dus owner: 24,5 kg, 0,41 m3 -> motor 0,06 m3 tidak muat; MPV 1 m3 x 85% muat.
     final m = muatKendaraan(24.5, 0.41, kendaraanBawaan);

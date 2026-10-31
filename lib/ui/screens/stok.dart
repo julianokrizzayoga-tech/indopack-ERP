@@ -462,6 +462,7 @@ class ProdukDetailScreen extends StatefulWidget {
 }
 
 class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
+  bool _semuaMutasi = false;
   var _tab = _Tab.info;
 
   @override
@@ -505,7 +506,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
               ),
               const SizedBox(height: 12),
               UnderlineTabs<_Tab>(
-                items: [(_Tab.info, 'Info'), if (owner) (_Tab.batch, 'Batch FIFO'), (_Tab.riwayat, 'Riwayat'), if (owner) (_Tab.harga, 'Harga')],
+                items: [(_Tab.info, 'Info'), if (owner) (_Tab.batch, 'Batch FIFO'), (_Tab.riwayat, 'Kartu stok'), if (owner) (_Tab.harga, 'Harga & HPP')],
                 value: _tab,
                 onChanged: (t) => setState(() => _tab = t),
               ),
@@ -716,22 +717,55 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
           _ => (Icons.swap_vert_rounded, Soft.gray, t),
         };
     final masuk = {'MASUK', 'RETUR_MASUK', 'SABLON_PAKAI'};
+    final sebulan = isoTgl(DateTime.now().subtract(const Duration(days: 30)));
+    final baru = m.where((x) => normalTanggal(x.tanggal).compareTo(sebulan) >= 0);
+    final totalMasuk = baru.where((x) => masuk.contains(x.tipe)).fold(0, (a, x) => a + x.qty);
+    final totalKeluar = baru.where((x) => !masuk.contains(x.tipe) && x.tipe != 'OPNAME').fold(0, (a, x) => a + x.qty);
+    final tampil = _semuaMutasi ? m : m.take(40).toList();
     return [
-      const SectionHeader('Pergerakan stok'),
+      SectionHeader('Kartu stok', trailing: Text('${m.length} mutasi', style: tSmall)),
+      GkCard(
+        child: Column(children: [
+          KV('Stok sekarang', '${angka(p.stockQty)} pcs', strong: true),
+          KV('Masuk 30 hari', '+${angka(totalMasuk)}'),
+          KV('Keluar 30 hari', '−${angka(totalKeluar)}'),
+        ]),
+      ),
+      gap10,
+      Align(
+        alignment: Alignment.centerLeft,
+        child: GkButton('Ekspor kartu stok (Excel)', icon: Icons.table_chart_outlined, kind: BtnKind.text, small: true, onTap: () async {
+          try {
+            await bagikanXlsx(LaporanExcel.kartuStokBarang(gk.repo, p.kodeBarang), 'Kartu_Stok_${p.kodeBarang}_${DateTime.now().millisecondsSinceEpoch}.xlsx');
+          } catch (e) {
+            if (mounted) toast(context, 'Gagal export: $e');
+          }
+        }),
+      ),
       if (m.isEmpty) GkCard(child: Text('Belum ada pergerakan.', style: tMuted)),
       if (m.isNotEmpty)
         GkList(children: [
-          for (final x in m.take(40))
+          for (final x in tampil)
             GkTile(
               leading: IconBox(gaya(x.tipe).$1, soft: gaya(x.tipe).$2),
               title: gaya(x.tipe).$3,
-              sub: '${x.referensi} · ${tglDari(normalTanggal(x.tanggal))}',
-              trailing: Text(
-                x.tipe == 'OPNAME' ? 'saldo ${angka(x.saldoSetelah)}' : '${masuk.contains(x.tipe) ? '+' : '−'}${angka(x.qty)}',
-                style: TextStyle(fontWeight: FontWeight.w800, color: masuk.contains(x.tipe) ? GK.ok : (x.tipe == 'OPNAME' ? GK.ink : GK.redDeep)),
-              ),
+              sub: [
+                x.referensi,
+                tglDari(normalTanggal(x.tanggal)),
+                if (x.hargaSatuan > 0) '@ ${rp(x.hargaSatuan)}',
+                if ((x.catatan ?? '').trim().isNotEmpty) x.catatan!.trim(),
+              ].join(' · '),
+              trailing: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(
+                  x.tipe == 'OPNAME' ? 'opname' : '${masuk.contains(x.tipe) ? '+' : '−'}${angka(x.qty)}',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: masuk.contains(x.tipe) ? GK.ok : (x.tipe == 'OPNAME' ? GK.ink : GK.redDeep)),
+                ),
+                Text('saldo ${angka(x.saldoSetelah)}', style: tSmall),
+              ]),
             ),
         ]),
+      if (m.length > 40 && !_semuaMutasi)
+        GkButton('Tampilkan semua ${m.length} mutasi', kind: BtnKind.text, wide: true, onTap: () => setState(() => _semuaMutasi = true)),
     ];
   }
 
@@ -744,13 +778,26 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
       for (final sp in gk.db.specialPrices.values.where((x) => x.kodeBarang == p.kodeBarang)) (sp.customerId, sp.hargaKhusus),
     ];
     return [
-      const SectionHeader('HPP', trailing: OwnerTag()),
+      const SectionHeader('HPP (masterlist)', trailing: OwnerTag()),
       GkCard(
         child: Column(children: [
-          KV('HPP standar (${h.sumber})', rp(h.total)),
+          for (final (l, v) in [
+            ('Modal cup', h.modalCup),
+            ('Modal tutup', h.modalTutup),
+            ('Modal sablon', h.modalSablon),
+            ('Bahan', h.bahan),
+            ('Fee marketing', h.feeMarketing),
+            ('Ongkir', h.ongkirKirim),
+            ('Biaya lain', h.biayaLain),
+          ])
+            if (v.abs() > 0.004) KV(l, rp(v)),
+          if (h.diskon.abs() > 0.004) KV('Diskon', '−${rp(h.diskon)}'),
+          const Divider(),
+          KV('HPP per pcs (${h.sumber})', rp(h.total), strong: true),
           KV('Harga beli', rp(p.hargaBeli)),
           KV('Harga jual standar', rp(jual)),
           if (m != null) Row(children: [Expanded(child: Text('Margin standar', style: tSmall)), MarginBadge(m)]),
+          KV('Harga saran (target ${desimal(h.targetMargin)}%)', rp(h.hargaSaran)),
         ]),
       ),
       const SectionHeader('Riwayat harga'),

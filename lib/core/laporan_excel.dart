@@ -579,6 +579,14 @@ class LaporanExcel {
   }
 
   // MODUL 3: Kartu Stok
+  /// Kartu stok satu barang (audit): semua mutasi dengan saldo berjalan, format sama dengan modul Kartu Stok.
+  static Uint8List kartuStokBarang(IndopackRepository repo, String kodeBarang) {
+    final wb = xls.Workbook();
+    final p = repo.db.store.products[kodeBarang];
+    _kartuStok(wb, repo, {kodeBarang: ?p}, repo.getStockMovementsByProduct(kodeBarang).toList());
+    return Uint8List.fromList(wb.saveAsStream());
+  }
+
   static void _kartuStok(xls.Workbook wb, IndopackRepository repo, Map<String, ProductEntity> produk, List<StockMovementEntity> mutasi) {
     final t = _Tabel(_sheetBaru(wb, 'Kartu Stok'));
     const kolom = ['Tanggal & Waktu', 'Kode Barang', 'Nama Barang', 'Tipe Mutasi', 'Qty', 'Harga Beli', 'Total Modal', 'Harga Jual', 'Total Nilai Jual',
