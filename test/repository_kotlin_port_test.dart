@@ -966,7 +966,7 @@ void main() {
     expect(m['Area cetak']!.map((p) => p.kodeBarang), contains('BARU'));
     expect(m['MOQ']!.map((p) => p.kodeBarang), contains('BARU'));
     db.store.products['BARU'] = const ProductEntity(
-        kodeBarang: 'BARU', namaBarang: 'Cup baru', kategori: 'BODY', hargaBeli: 300, hargaJual: 500, moq: 1000, stokMaks: 20000, uomDusToPcs: 1000, areaCetak: '7x6', gramasi: '9', dusPanjang: 60, dusLebar: 40, dusTinggi: 45, dusBerat: 8);
+        kodeBarang: 'BARU', namaBarang: 'Cup baru', kategori: 'BODY', hargaBeli: 300, hargaJual: 500, moq: 1000, stokMaks: 20000, uomDusToPcs: 1000, areaCetak: '7x6', gramasi: '9', dusPanjang: 60, dusLebar: 40, dusTinggi: 45, dusBerat: 8, diameterAtas: 93, tinggiCup: 155);
     expect(repo.kelengkapanBarang().values.expand((l) => l).map((p) => p.kodeBarang), isNot(contains('BARU')));
   });
 
@@ -1425,6 +1425,13 @@ void main() {
       ['CUP', 'Cup', '13,5', '', '', '', '', '', '', '', '', '', '', '', '', '93', '60', '155'],
     ], repo.kemasan(), db.store.products.keys.toSet());
     expect((h.sku['CUP']!.dAtas, h.sku['CUP']!.tinggi), (93.0, 155.0));
+    // Isi sekali per model: semua warna ikut, nilai kosong tidak menghapus data lama.
+    await repo.isiSpesifikasiModel(['CUP', 'CUP2'], gram: 9, tinggi: 120);
+    for (final k in ['CUP', 'CUP2']) {
+      final p = db.store.products[k]!;
+      expect((p.beratPerPcs, p.tinggiCup), (9.0, 120.0));
+    }
+    expect(db.store.products['CUP2']!.diameterAtas, 93.0);
   });
 
   test('vehicleFitFromWeightAndVolume', () async {

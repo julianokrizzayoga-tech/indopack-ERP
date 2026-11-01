@@ -2997,16 +2997,38 @@ class IndopackRepository {
     return n;
   }
 
-  /// SKU sejenis = kategori, material, ukuran, dan bentuk sama (biasanya hanya beda warna).
-  List<ProductEntity> skuSejenis(ProductEntity p) => db.store.products.values
-      .where((x) =>
-          x.kodeBarang != p.kodeBarang &&
-          !x.isArchived &&
-          x.kategori == p.kategori &&
-          x.material.toLowerCase() == p.material.toLowerCase() &&
-          x.ukuran.toLowerCase() == p.ukuran.toLowerCase() &&
-          x.bottomType.toLowerCase() == p.bottomType.toLowerCase())
-      .toList();
+  /// Model = kategori, material, ukuran, dan bentuk sama (SKU satu model biasanya hanya beda warna).
+  String kunciModel(ProductEntity p) => [p.kategori, p.material, p.ukuran, p.bottomType].map((x) => x.trim().toLowerCase()).join('|');
+
+  /// SKU sejenis = satu model dengan [p].
+  List<ProductEntity> skuSejenis(ProductEntity p) {
+    final k = kunciModel(p);
+    return db.store.products.values.where((x) => x.kodeBarang != p.kodeBarang && !x.isArchived && kunciModel(x) == k).toList();
+  }
+
+  /// Isi data kirim & spesifikasi sekali untuk semua SKU satu model. Nilai 0 / kosong tidak mengubah data lama.
+  Future<int> isiSpesifikasiModel(List<String> kodeBarang,
+      {String kemasanId = '', double gram = 0, double dAtas = 0, double dBawah = 0, double tinggi = 0}) async {
+    final k = kemasanId.isEmpty ? null : kemasan().where((x) => x.id == kemasanId).firstOrNull;
+    var n = 0;
+    for (final kode in kodeBarang) {
+      final p = db.store.products[kode];
+      if (p == null) continue;
+      await saveProduct(
+          p.copyWith(
+            kemasanId: k?.id,
+            uomDusToPcs: k?.isiDus,
+            beratPerPcs: gram > 0 ? gram : null,
+            diameterAtas: dAtas > 0 ? dAtas : null,
+            diameterBawah: dBawah > 0 ? dBawah : null,
+            tinggiCup: tinggi > 0 ? tinggi : null,
+            updatedAt: DateTime.now().millisecondsSinceEpoch,
+          ),
+          isNew: false);
+      n++;
+    }
+    return n;
+  }
 
   Future<void> setBolehTanpaDp(String customerId, bool boleh) async {
     final cust = db.store.customers[customerId];
@@ -4526,6 +4548,7 @@ class IndopackRepository {
       if (body && (p.areaCetak ?? '').trim().isEmpty) kurang('Area cetak', p);
       if (body && (p.gramasi ?? '').trim().isEmpty) kurang('Gramasi', p);
       if (!produkKirim(p).dusLengkap) kurang('Ukuran & berat kardus', p);
+      if (body && (p.diameterAtas <= 0 || p.tinggiCup <= 0)) kurang('Spesifikasi cup (Ø, tinggi)', p);
     }
     return hasil;
   }

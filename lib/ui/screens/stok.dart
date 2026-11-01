@@ -1530,22 +1530,103 @@ class KelengkapanBarangScreen extends StatelessWidget {
           subtitle: total == 0 ? 'Semua lengkap' : '$total barang perlu dilengkapi',
           back: true,
           children: [
-            const Note('Data yang kosong membuat HPP, saran restock, cek area cetak, dan spesifikasi di web memakai angka bawaan. Ketuk barang untuk mengisi.'),
+            const Note('Data yang kosong membuat HPP, saran restock, cek area cetak, berat kirim, dan spesifikasi di web memakai angka bawaan. '
+                'Barang dikelompokkan per model (beda warna saja): isi sekali untuk semua SKU-nya.'),
             gap10,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: GkButton('Isi banyak lewat Excel', icon: Icons.table_chart_outlined, kind: BtnKind.text, small: true, onTap: () => kelolaKemasanSheet(context)),
+            ),
             if (m.isEmpty) GkCard(child: Text('Semua data barang sudah lengkap.', style: tMuted)),
-            for (final e in m.entries) ...[
-              SectionHeader('${e.key} (${e.value.length})'),
-              GkList(children: [
-                for (final p in e.value.take(30))
-                  GkTile(
-                    title: p.namaBarang,
-                    sub: p.kodeBarang,
-                    trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
-                    onTap: () => go(context, ProdukFormScreen(produk: p)),
-                  ),
-              ]),
-            ],
+            for (final e in m.entries) ...() {
+              final grup = <String, List<ProductEntity>>{};
+              for (final p in e.value) {
+                grup.putIfAbsent(gk.repo.kunciModel(p), () => []).add(p);
+              }
+              return [
+                SectionHeader('${e.key} (${e.value.length})'),
+                GkList(children: [
+                  for (final g in grup.values.take(30))
+                    if (g.length == 1)
+                      GkTile(
+                        title: g.first.namaBarang,
+                        sub: g.first.kodeBarang,
+                        trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
+                        onTap: () => go(context, ProdukFormScreen(produk: g.first)),
+                      )
+                    else
+                      GkTile(
+                        leading: const IconBox(Icons.copy_all_rounded, soft: Soft.sky),
+                        title: _namaModel(g.first),
+                        sub: '${g.length} SKU · ${g.take(3).map((p) => _labelVarian(p, g)).join(', ')}${g.length > 3 ? ', …' : ''}',
+                        trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
+                        onTap: () => isiModelSheet(context, [g.first, ...gk.repo.skuSejenis(g.first)]),
+                      ),
+                ]),
+              ];
+            }(),
           ],
         );
       });
+}
+
+/// Warna sebagai pembeda varian; kode SKU bila warna kosong atau sama dengan varian lain.
+String _labelVarian(ProductEntity p, List<ProductEntity> grup) =>
+    p.warna.isEmpty || grup.where((x) => x.warna == p.warna).length > 1 ? p.kodeBarang : p.warna;
+
+String _namaModel(ProductEntity p) {
+  final n = [p.ukuran, p.material, p.bottomType].where((x) => x.trim().isNotEmpty).join(' ');
+  return n.isEmpty ? p.namaBarang : '${p.kategori.isEmpty ? '' : '${p.kategori} '}$n';
+}
+
+/// Isi kemasan, gramatur, dan spesifikasi sekali untuk semua SKU satu model.
+Future<void> isiModelSheet(BuildContext context, List<ProductEntity> grup) async {
+  double ada(double Function(ProductEntity) f) => grup.map(f).firstWhere((v) => v > 0, orElse: () => 0);
+  String isi(double v) => v > 0 ? desimal(v) : '';
+  double d(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
+  final gr = TextEditingController(text: isi(ada((p) => p.beratPerPcs)));
+  final dA = TextEditingController(text: isi(ada((p) => p.diameterAtas)));
+  final dB = TextEditingController(text: isi(ada((p) => p.diameterBawah)));
+  final t = TextEditingController(text: isi(ada((p) => p.tinggiCup)));
+  var kemasanId = grup.map((p) => p.kemasanId ?? '').firstWhere((v) => v.isNotEmpty, orElse: () => '');
+  final ok = await showGkSheet<bool>(
+    context,
+    title: _namaModel(grup.first),
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      final daftar = gk.repo.kemasan();
+      final km = daftar.where((k) => k.id == kemasanId).firstOrNull;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Berlaku untuk ${grup.length} SKU: ${grup.map((p) => _labelVarian(p, grup)).join(', ')}', style: tSmall),
+        gap10,
+        Text('Kemasan (dus)', style: tB),
+        const SizedBox(height: 6),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final k in daftar) ChoiceTag(k.nama, selected: k.id == kemasanId, onTap: () => set(() => kemasanId = k.id)),
+          ChoiceTag('+ Kemasan', selected: false, onTap: () async {
+            await kelolaKemasanSheet(ctx);
+            set(() {});
+          }),
+        ]),
+        gap10,
+        GkField(label: 'Gramatur / berat per pcs (gram)', controller: gr, keyboard: TextInputType.number, onChanged: (_) => set(() {})),
+        if (km != null) ...[gap10, ...ringkasKemasan(km, d(gr))],
+        gap10,
+        Row(children: [
+          Expanded(child: GkField(label: 'Ø atas (mm)', controller: dA, keyboard: TextInputType.number)),
+          const SizedBox(width: 8),
+          Expanded(child: GkField(label: 'Ø bawah (mm)', controller: dB, keyboard: TextInputType.number)),
+          const SizedBox(width: 8),
+          Expanded(child: GkField(label: 'Tinggi (mm)', controller: t, keyboard: TextInputType.number)),
+        ]),
+        const SizedBox(height: 16),
+        GkButton('Simpan ke ${grup.length} SKU', icon: Icons.done_all_rounded, wide: true, onTap: () => Navigator.pop(ctx, true)),
+      ]);
+    }),
+  );
+  if (ok != true || !context.mounted) return;
+  await gk.act(
+      context,
+      (r) => r.isiSpesifikasiModel(grup.map((p) => p.kodeBarang).toList(),
+          kemasanId: kemasanId, gram: d(gr), dAtas: d(dA), dBawah: d(dB), tinggi: d(t)),
+      done: '${grup.length} SKU diperbarui');
 }
