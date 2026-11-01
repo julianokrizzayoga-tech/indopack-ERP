@@ -142,6 +142,9 @@ const kolomKemasan = [
   'Pack T (cm)',
   'Plastik pack (gr)',
   'Berat maks dus (kg)',
+  'Diameter atas (mm)',
+  'Diameter bawah (mm)',
+  'Tinggi cup (mm)',
 ];
 
 /// Template berisi semua barang dengan data yang sudah ada; kosongkan kolom kemasan bila belum tahu.
@@ -159,6 +162,9 @@ Uint8List templateKemasan(List<ProductEntity> produk, List<Kemasan> kemasan) {
     ws.getRangeByIndex(r, 1).setText(p.kodeBarang);
     ws.getRangeByIndex(r, 2).setText(p.namaBarang);
     if (p.beratPerPcs > 0) ws.getRangeByIndex(r, 3).setNumber(p.beratPerPcs);
+    for (final (c, v) in [(16, p.diameterAtas), (17, p.diameterBawah), (18, p.tinggiCup)]) {
+      if (v > 0) ws.getRangeByIndex(r, c).setNumber(v);
+    }
     if (k != null) {
       ws.getRangeByIndex(r, 4).setText(k.nama);
       for (final (c, v) in [(5, k.isiDus * 1.0), (6, k.p), (7, k.l), (8, k.t), (9, k.kosong), (10, k.isiPack * 1.0), (11, k.pp), (12, k.pl), (13, k.pt), (14, k.kosongPack * 1000), (15, k.maxKg)]) {
@@ -169,7 +175,9 @@ Uint8List templateKemasan(List<ProductEntity> produk, List<Kemasan> kemasan) {
   return Uint8List.fromList(wb.saveAsStream());
 }
 
-typedef HasilImporKemasan = ({List<Kemasan> kemasan, Map<String, ({String? kemasanId, double gram})> sku, List<String> galat});
+typedef SpekImpor = ({String? kemasanId, double gram, double dAtas, double dBawah, double tinggi});
+
+typedef HasilImporKemasan = ({List<Kemasan> kemasan, Map<String, SpekImpor> sku, List<String> galat});
 
 /// Baca baris Excel (baris 1 = judul). Baris dengan Nama Kemasan sama memakai kemasan yang sama;
 /// ukuran diambil dari baris pertama yang mengisinya. Kemasan lama bernama sama diperbarui (id tetap).
@@ -179,7 +187,7 @@ HasilImporKemasan parseImporKemasan(List<List<String>> baris, List<Kemasan> ada,
   final galat = <String>[];
   final kemasan = <String, Kemasan>{for (final k in ada) k.nama.toLowerCase(): k};
   final baru = <String, Kemasan>{};
-  final sku = <String, ({String? kemasanId, double gram})>{};
+  final sku = <String, SpekImpor>{};
   final dasar = DateTime.now().millisecondsSinceEpoch;
   for (var i = 1; i < baris.length; i++) {
     final r = baris[i];
@@ -217,7 +225,7 @@ HasilImporKemasan parseImporKemasan(List<List<String>> baris, List<Kemasan> ada,
       }
       kemasanId = k.id;
     }
-    sku[kode] = (kemasanId: kemasanId, gram: n(r, 2));
+    sku[kode] = (kemasanId: kemasanId, gram: n(r, 2), dAtas: n(r, 15), dBawah: n(r, 16), tinggi: n(r, 17));
   }
   return (kemasan: {...kemasan, ...baru}.values.toList(), sku: sku, galat: galat);
 }

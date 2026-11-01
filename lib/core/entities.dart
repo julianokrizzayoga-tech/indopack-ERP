@@ -39,6 +39,9 @@ class ProductEntity {
   /// Odoo: product weight (gram per pcs) + packaging (kemasan bersama). '' / null = data kardus diisi manual di atas.
   final String? kemasanId;
   final double beratPerPcs;
+
+  /// Spesifikasi cup (mm): diameter atas/bawah dan tinggi. Gramatur = [beratPerPcs].
+  final double diameterAtas, diameterBawah, tinggiCup;
   final int? _moq;
   int get moq => _moq ?? (kategori.toUpperCase() == 'TUTUP' ? 0 : 1000);
   /// MOQ diisi sendiri (bukan angka bawaan).
@@ -79,6 +82,9 @@ class ProductEntity {
     this.packBerat = 0,
     this.kemasanId,
     this.beratPerPcs = 0,
+    this.diameterAtas = 0,
+    this.diameterBawah = 0,
+    this.tinggiCup = 0,
     int? moq,
     this.stokMaks = 0,
     this.areaCetak,
@@ -118,6 +124,9 @@ class ProductEntity {
     double? packBerat,
     String? kemasanId,
     double? beratPerPcs,
+    double? diameterAtas,
+    double? diameterBawah,
+    double? tinggiCup,
     int? moq,
     int? stokMaks,
     Object? areaCetak = _sentinel,
@@ -155,6 +164,9 @@ class ProductEntity {
       packBerat: packBerat ?? this.packBerat,
       kemasanId: kemasanId ?? this.kemasanId,
       beratPerPcs: beratPerPcs ?? this.beratPerPcs,
+      diameterAtas: diameterAtas ?? this.diameterAtas,
+      diameterBawah: diameterBawah ?? this.diameterBawah,
+      tinggiCup: tinggiCup ?? this.tinggiCup,
       moq: moq ?? _moq,
       stokMaks: stokMaks ?? this.stokMaks,
       areaCetak: identical(areaCetak, _sentinel) ? this.areaCetak : areaCetak as String?,
@@ -195,6 +207,9 @@ class ProductEntity {
         'packBerat': packBerat,
         'kemasanId': kemasanId,
         'beratPerPcs': beratPerPcs,
+        'diameterAtas': diameterAtas,
+        'diameterBawah': diameterBawah,
+        'tinggiCup': tinggiCup,
         'moq': moq,
         'isArchived': isArchived,
         'updatedAt': updatedAt,
@@ -233,6 +248,9 @@ class ProductEntity {
       packBerat: (data['packBerat'] as num?)?.toDouble() ?? 0,
       kemasanId: data['kemasanId'] as String?,
       beratPerPcs: (data['beratPerPcs'] as num?)?.toDouble() ?? 0,
+      diameterAtas: (data['diameterAtas'] as num?)?.toDouble() ?? 0,
+      diameterBawah: (data['diameterBawah'] as num?)?.toDouble() ?? 0,
+      tinggiCup: (data['tinggiCup'] as num?)?.toDouble() ?? 0,
       moq: (data['moq'] as num?)?.toInt() ?? (kat.toUpperCase() == 'TUTUP' ? 0 : 1000),
       isArchived: data['isArchived'] as bool? ?? false,
       updatedAt: (data['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
@@ -656,6 +674,9 @@ class InvoiceEntity {
   final String? marketing;
   final String? tanggalKirim;
   final bool accOwner;
+
+  /// Produksi boleh jalan sebelum DP untuk invoice ini (perlu ACC Owner bila customer tidak bertanda boleh tanpa DP).
+  final bool produksiTanpaDp;
   final int createdAt;
   /// Tarif PPN efektif saat invoice dibuat (0 = tanpa PPN). totalAkhir selalu sudah termasuk PPN.
   final double ppnPersen;
@@ -689,6 +710,7 @@ class InvoiceEntity {
     this.marketing,
     this.tanggalKirim,
     this.accOwner = false,
+    this.produksiTanpaDp = false,
     int? createdAt,
     this.ppnPersen = 0.0,
     this.ppnTermasuk = false,
@@ -734,6 +756,7 @@ class InvoiceEntity {
     Object? marketing = _sentinel,
     Object? tanggalKirim = _sentinel,
     bool? accOwner,
+    bool? produksiTanpaDp,
     int? createdAt,
     double? ppnPersen,
     bool? ppnTermasuk,
@@ -765,6 +788,7 @@ class InvoiceEntity {
         marketing: identical(marketing, _sentinel) ? this.marketing : marketing as String?,
         tanggalKirim: identical(tanggalKirim, _sentinel) ? this.tanggalKirim : tanggalKirim as String?,
         accOwner: accOwner ?? this.accOwner,
+        produksiTanpaDp: produksiTanpaDp ?? this.produksiTanpaDp,
         createdAt: createdAt ?? this.createdAt,
         ppnPersen: ppnPersen ?? this.ppnPersen,
         ppnTermasuk: ppnTermasuk ?? this.ppnTermasuk,
@@ -797,6 +821,7 @@ class InvoiceEntity {
         'marketing': marketing,
         'tanggalKirim': tanggalKirim,
         'accOwner': accOwner,
+        'produksiTanpaDp': produksiTanpaDp,
         'createdAt': createdAt,
         'ppnPersen': ppnPersen,
         'ppnTermasuk': ppnTermasuk,
@@ -837,6 +862,7 @@ class InvoiceEntity {
           ? data['tanggalKirim'] as String?
           : (local?.tanggalKirim ?? (base.statusApproval == 'Disetujui' ? base.tanggal : null)),
       accOwner: data['accOwner'] as bool? ?? local?.accOwner ?? (base.statusApproval == 'Disetujui'),
+      produksiTanpaDp: data['produksiTanpaDp'] as bool? ?? false,
       ppnPersen: (data['ppnPersen'] as num?)?.toDouble() ?? local?.ppnPersen ?? 0.0,
       ppnTermasuk: data['ppnTermasuk'] as bool? ?? local?.ppnTermasuk ?? false,
     );

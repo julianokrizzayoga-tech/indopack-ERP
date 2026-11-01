@@ -92,6 +92,9 @@ class BuatInvoiceScreen extends StatefulWidget {
 
 class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   CustomerEntity? _cust;
+
+  /// Produksi tanpa menunggu DP untuk invoice ini (perlu ACC Owner bila customer tidak bertanda boleh tanpa DP).
+  bool _tanpaDp = false;
   KebiasaanCustomer? _kebiasaan;
   String? _sumberKebiasaan;
   String? _alamat;
@@ -322,6 +325,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         alamatKirim: (_alamat == null || _alamat == c.alamat.trim()) ? null : _alamat,
         paymentTerms: _termin.kode,
         marketing: _marketing,
+        produksiTanpaDp: _tanpaDp && _cust?.bolehTanpaDp != true,
         createdAt: DateTime.now().millisecondsSinceEpoch,
       );
       if (draft) {
@@ -493,81 +497,64 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
             min: 0,
             format: angka,
             onChanged: (v) {
-              setState(() => b.qty = v);
+              setState(() {
+                // Qty tutup ikut qty cup selama belum dibuat berbeda.
+                if (b.tutup != null && b.qtyTutup == b.qty) b.qtyTutup = v;
+                b.qty = v;
+              });
               _cekJadwal();
             },
           ),
-          GkCounter(
-            label: 'Harga / pcs',
-            value: b.harga.round(),
-            step: 50,
-            white: true,
-            format: (v) => angka(v),
-            onChanged: (v) => setState(() => b.harga = v.toDouble()),
-          ),
+          _KotakHarga(label: 'Harga / pcs', nilai: rp(b.harga), onTap: () => _ketik(b)),
         ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: GkButton('Ketik jumlah / harga', kind: BtnKind.text, onTap: () => _ketik(b)),
-        ),
-        if (b.dibawahMoq) GkBanner(icon: Icons.error_rounded, soft: Soft.red, text: 'Di bawah MOQ ${angka(b.p.moq)} pcs · konfirmasi butuh persetujuan Owner'),
+        if (b.dibawahMoq) ...[
+          const SizedBox(height: 8),
+          GkBanner(icon: Icons.error_rounded, soft: Soft.red, text: 'Di bawah MOQ ${angka(b.p.moq)} pcs · konfirmasi butuh persetujuan Owner'),
+        ],
         if (tersedia < b.qty) ...[
           const SizedBox(height: 8),
           GkBanner(icon: Icons.inventory_2_outlined, text: 'Stok kurang ${angka(b.qty - tersedia)} pcs · produksi menunggu barang (buat PO)'),
         ],
-        const SizedBox(height: 14),
-        // Tutup (Body + Tutup seperti app lama owner). Baris "tutup saja" tidak punya tutup lagi.
-        if (!_isTutup(b.p)) Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(12, 4, 6, 12),
-          decoration: BoxDecoration(border: Border.all(color: GK.line, width: 1.5), borderRadius: BorderRadius.circular(16)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Padding(padding: EdgeInsets.only(top: 8, bottom: 8), child: Text('Tutup', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              ChoiceTag('Body saja', selected: b.tutup == null, onTap: () => setState(() {
+        // Tutup (bundling seperti app lama owner): satu tombol, lalu satu baris ringkas.
+        if (!_isTutup(b.p)) ...[
+          const SizedBox(height: 12),
+          if (b.tutup == null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: GkButton('Pakai tutup', icon: Icons.add_rounded, kind: BtnKind.outline, small: true, onTap: tutupOpsi.isEmpty ? null : () => _pilihTutup(b, tutupOpsi)),
+            )
+          else ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(12, 10, 2, 10),
+              decoration: BoxDecoration(color: GK.ground, borderRadius: BorderRadius.circular(14)),
+              child: Row(children: [
+                const IconBox(Icons.layers_outlined, soft: Soft.sky, size: 34),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Tutup · ${b.tutup!.namaBarang}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Text('${angka(b.qtyTutup)} pcs × ${rp(b.hargaTutup)}${b.qtyTutup != b.qty ? ' · beda dari cup' : ''}', style: tSmall),
+                    if (b.tutup!.stockQty < b.qtyTutup)
+                      Text('Stok tutup tinggal ${angka(b.tutup!.stockQty)}', style: TextStyle(color: GK.redDeep, fontSize: 12, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+                IconButton(tooltip: 'Ubah jumlah & harga tutup', icon: const Icon(Icons.edit_outlined, size: 20), onPressed: () => _ketik(b)),
+                IconButton(
+                  tooltip: 'Lepas tutup',
+                  icon: Icon(Icons.close_rounded, size: 20, color: GK.muted),
+                  onPressed: () => setState(() {
                     b.tutup = null;
                     b.tutupBundling = null;
-                  })),
-              ChoiceTag('Body + Tutup', selected: b.tutup != null, onTap: tutupOpsi.isEmpty
-                  ? null
-                  : () async {
-                      // Tutup bawaan: yang materialnya sama dengan cup (pilih manual bila beda).
-                      final t = b.tutupBundling ?? tutupOpsi.firstWhere((x) => x.material == b.p.material, orElse: () => tutupOpsi.first);
-                      b
-                        ..tutupBundling = null
-                        ..tutup = t
-                        ..qtyTutup = b.qty
-                        ..hargaTutup = await _hargaAwal(t);
-                      await _hitungModal(b);
-                    }),
-            ]),
-            if (b.tutup != null) ...[
-              const SizedBox(height: 10),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final t in tutupOpsi)
-                  ChoiceTag(t.namaBarang, selected: b.tutup?.kodeBarang == t.kodeBarang, onTap: () async {
-                    b
-                      ..tutup = t
-                      ..hargaTutup = await _hargaAwal(t);
-                    await _hitungModal(b);
                   }),
+                ),
               ]),
-              const SizedBox(height: 12),
-              Two(
-                GkCounter(label: 'Qty tutup', value: b.qtyTutup, step: 500, format: angka, onChanged: (v) => setState(() => b.qtyTutup = v)),
-                GkCounter(label: 'Harga / pcs', value: b.hargaTutup.round(), step: 10, white: true, format: angka, onChanged: (v) => setState(() => b.hargaTutup = v.toDouble())),
-              ),
-              if (b.tutup!.stockQty < b.qtyTutup)
-                Padding(padding: const EdgeInsets.only(top: 8), child: Text('Stok tutup tinggal ${angka(b.tutup!.stockQty)}', style: TextStyle(color: GK.redDeep, fontSize: 12, fontWeight: FontWeight.w600))),
-              if (b.qtyTutup != b.qty)
-                Padding(padding: const EdgeInsets.only(top: 6), child: Text('Qty tutup beda dengan qty cup (${angka(b.qty)})', style: TextStyle(color: GK.amber, fontSize: 12, fontWeight: FontWeight.w600))),
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text('Per pcs: cup ${rp(b.harga)} + tutup ${rp(b.hargaTutup)} = ${rp(b.harga + b.hargaTutup)} · Total tutup ${rp(b.qtyTutup * b.hargaTutup)}', style: tSmall),
-              ),
-            ],
-          ]),
-        ),
+            ),
+            const SizedBox(height: 8),
+            Text('Per pcs ${rp(b.harga + b.hargaTutup)}  ·  cup ${rp(b.harga)} + tutup ${rp(b.hargaTutup)}', style: tB),
+          ],
+        ],
         const SizedBox(height: 14),
         // Sablon
         const Text('Jenis sablon', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
@@ -673,8 +660,19 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
             ChoiceTag(t.label, selected: _termin == t, onTap: () => setState(() {
                   _termin = t;
                   _dpManual = null;
+                  // Tempo biasanya tanpa DP: centang otomatis, tetap bisa dilepas.
+                  if (t.dpPersen == 0 && t != Termin.lunas) _tanpaDp = true;
                 })),
         ]),
+        if (_cust?.bolehTanpaDp == true)
+          const Padding(padding: EdgeInsets.only(top: 8), child: Note('Customer ini boleh produksi tanpa DP (izin Owner).'))
+        else
+          CheckRow(
+            title: 'Produksi tanpa DP',
+            sub: gk.isOwner ? 'Langsung diproduksi setelah Owner menyetujui pesanan' : 'Pesanan masuk persetujuan Owner dulu, lalu langsung diproduksi',
+            value: _tanpaDp,
+            onChanged: (v) => setState(() => _tanpaDp = v),
+          ),
         const SizedBox(height: 10),
         if (_termin.dpPersen > 0) ...[
           KV('DP sebelum produksi', rp(_dp)),
@@ -768,25 +766,73 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   Future<void> _ketik(_Baris b) async {
     final q = TextEditingController(text: '${b.qty}');
     final h = TextEditingController(text: b.harga.round().toString());
+    final qt = TextEditingController(text: '${b.qtyTutup}');
+    final ht = TextEditingController(text: b.hargaTutup.round().toString());
     final ok = await showGkSheet<bool>(
       context,
       title: b.p.namaBarang,
-      builder: (context) => Column(children: [
+      builder: (context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Two(
           GkField(label: 'Jumlah (pcs)', controller: q, keyboard: TextInputType.number, autofocus: true),
           GkField(label: 'Harga / pcs', controller: h, prefix: 'Rp ', keyboard: TextInputType.number),
         ),
+        if (b.tutup != null) ...[
+          const SizedBox(height: 14),
+          Text('Tutup · ${b.tutup!.namaBarang}', style: tB),
+          const SizedBox(height: 8),
+          Two(
+            GkField(label: 'Jumlah tutup (pcs)', controller: qt, keyboard: TextInputType.number),
+            GkField(label: 'Harga tutup / pcs', controller: ht, prefix: 'Rp ', keyboard: TextInputType.number),
+          ),
+        ],
         const SizedBox(height: 16),
         GkButton('Pakai', wide: true, onTap: () => Navigator.pop(context, true)),
       ]),
     );
     if (ok == true) {
       setState(() {
+        final lama = b.qty;
         b.qty = parseAngka(q.text);
         b.harga = parseAngka(h.text).toDouble();
+        if (b.tutup != null) {
+          final t = parseAngka(qt.text);
+          // Jumlah tutup tidak diubah: ikut jumlah cup yang baru.
+          b.qtyTutup = t == lama ? b.qty : t;
+          b.hargaTutup = parseAngka(ht.text).toDouble();
+        }
       });
       _cekJadwal();
     }
+  }
+
+  /// Pilih tutup: yang materialnya sama dengan cup dan cocok ukurannya ditaruh paling atas.
+  Future<void> _pilihTutup(_Baris b, List<ProductEntity> opsi) async {
+    int skor(ProductEntity t) =>
+        (t.material.toLowerCase() == b.p.material.toLowerCase() ? 2 : 0) +
+        (b.p.ukuran.isNotEmpty && '${t.namaBarang} ${t.ukuran}'.toLowerCase().contains(b.p.ukuran.toLowerCase()) ? 1 : 0);
+    final urut = [...opsi]..sort((x, y) => skor(y).compareTo(skor(x)));
+    final t = await showGkSheet<ProductEntity>(
+      context,
+      title: 'Pilih tutup',
+      builder: (ctx) => GkList(children: [
+        for (final x in urut)
+          GkTile(
+            leading: IconBox(Icons.layers_outlined, soft: skor(x) >= 2 ? Soft.ok : Soft.gray),
+            title: x.namaBarang,
+            sub: '${x.kodeBarang} · stok ${angka(x.stockQty)}${skor(x) >= 2 ? ' · cocok' : ''}',
+            trailing: b.tutup?.kodeBarang == x.kodeBarang ? Icon(Icons.check_rounded, color: GK.ok) : null,
+            onTap: () => Navigator.pop(ctx, x),
+          ),
+      ]),
+    );
+    if (t == null) return;
+    final baru = b.tutup == null;
+    b
+      ..tutup = t
+      ..tutupBundling = null
+      ..qtyTutup = baru ? b.qty : b.qtyTutup
+      ..hargaTutup = await _hargaAwal(t);
+    await _hitungModal(b);
   }
 
   Future<void> _ubahDp() async {
@@ -1122,3 +1168,32 @@ class _PilihBarangState extends State<_PilihBarang> {
 
 /// Nama kontak bertanda Marketing (penerima fee), seperti marketingList di Kotlin.
 List<String> namaMarketing() => (gk.db.store.suppliers.values.where((s) => s.isMarketing).map((s) => s.nama).toList()..sort());
+
+
+/// Kotak harga: ketuk untuk mengetik (harga tidak cocok pakai tombol tambah/kurang).
+class _KotakHarga extends StatelessWidget {
+  const _KotakHarga({required this.label, required this.nilai, required this.onTap});
+  final String label, nilai;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Material(
+          color: GK.surface,
+          shape: StadiumBorder(side: BorderSide(color: GK.line, width: 1.5)),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(children: [
+                Expanded(child: Text(nilai, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800), overflow: TextOverflow.ellipsis)),
+                Icon(Icons.edit_outlined, size: 18, color: GK.muted),
+              ]),
+            ),
+          ),
+        ),
+      ]);
+}

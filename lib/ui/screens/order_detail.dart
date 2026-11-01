@@ -161,9 +161,33 @@ class OrderDetailScreen extends StatelessWidget {
                       ),
                     ),
                   if (t == Tahap.menungguDp)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+                      child: Column(children: [
+                        const GkBanner(icon: Icons.hourglass_top_rounded, text: 'Produksi menunggu DP. Catat DP dengan bukti transfer untuk mulai.'),
+                        const SizedBox(height: 8),
+                        GkButton(gk.isOwner ? 'Izinkan produksi tanpa DP' : 'Minta ACC Owner: produksi tanpa DP',
+                            icon: Icons.factory_outlined, kind: BtnKind.outline, small: true, wide: true, onTap: () async {
+                          final ya = await confirmDialog(
+                            context,
+                            title: 'Produksi tanpa DP?',
+                            message: gk.isOwner
+                                ? 'Pesanan langsung masuk produksi tanpa menunggu DP. Seluruh tagihan tetap jadi piutang customer.'
+                                : 'Pesanan dikirim ke Owner untuk disetujui. Setelah disetujui, produksi jalan tanpa menunggu DP.',
+                            yes: gk.isOwner ? 'Izinkan' : 'Kirim ke Owner',
+                            icon: Icons.factory_outlined,
+                          );
+                          if (ya && context.mounted) {
+                            await gk.act(context, (r) => r.izinProduksiTanpaDp(inv.id, owner: gk.isOwner),
+                                done: gk.isOwner ? 'Produksi dimulai tanpa DP' : 'Menunggu ACC Owner');
+                          }
+                        }),
+                      ]),
+                    ),
+                  if (inv.produksiTanpaDp && t == Tahap.diproses)
                     const Padding(
                       padding: EdgeInsets.fromLTRB(8, 10, 8, 0),
-                      child: GkBanner(icon: Icons.hourglass_top_rounded, text: 'Produksi menunggu DP. Catat DP dengan bukti transfer untuk mulai.'),
+                      child: GkBanner(icon: Icons.verified_rounded, soft: Soft.ok, text: 'Produksi tanpa DP (disetujui Owner). Tagihan ditagih setelah kirim.'),
                     ),
                 ]),
               )

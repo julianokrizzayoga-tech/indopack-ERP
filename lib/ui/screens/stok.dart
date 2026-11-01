@@ -556,6 +556,13 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
           KV('Bentuk', p.bottomType),
           KV('Warna', p.warna),
           if ((p.gramasi ?? '').isNotEmpty) KV('Gramasi', p.gramasi!),
+          if (p.diameterAtas > 0 || p.diameterBawah > 0 || p.tinggiCup > 0 || p.beratPerPcs > 0)
+            KV('Spesifikasi', [
+              if (p.diameterAtas > 0) 'Ø atas ${desimal(p.diameterAtas)} mm',
+              if (p.diameterBawah > 0) 'Ø bawah ${desimal(p.diameterBawah)} mm',
+              if (p.tinggiCup > 0) 'tinggi ${desimal(p.tinggiCup)} mm',
+              if (p.beratPerPcs > 0) '${desimal(p.beratPerPcs)} gr',
+            ].join(' · ')),
           KV('Area cetak', (p.areaCetak ?? '').isEmpty ? 'belum diisi' : '${p.areaCetak} cm', color: (p.areaCetak ?? '').isEmpty ? GK.muted : GK.ok),
           KV('Isi per dus', '${angka(p.uomDusToPcs)} pcs'),
           ...() {
@@ -904,6 +911,9 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
   late final _packT = TextEditingController(text: (p?.packTinggi ?? 0) > 0 ? desimal(p!.packTinggi) : '');
   late final _packGr = TextEditingController(text: (p?.packBerat ?? 0) > 0 ? '${(p!.packBerat * 1000).round()}' : '');
   late String _kemasan = p?.kemasanId ?? '';
+  late final _dAtas = TextEditingController(text: (p?.diameterAtas ?? 0) > 0 ? desimal(p!.diameterAtas) : '');
+  late final _dBawah = TextEditingController(text: (p?.diameterBawah ?? 0) > 0 ? desimal(p!.diameterBawah) : '');
+  late final _tinggi = TextEditingController(text: (p?.tinggiCup ?? 0) > 0 ? desimal(p!.tinggiCup) : '');
   late final _gr = TextEditingController(text: (p?.beratPerPcs ?? 0) > 0 ? desimal(p!.beratPerPcs) : '');
   Kemasan? get _km => _kemasan.isEmpty ? null : gk.repo.kemasan().where((k) => k.id == _kemasan).firstOrNull;
   double _d(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
@@ -1016,10 +1026,24 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
             ]),
           ),
         ],
+        const SectionHeader('Spesifikasi'),
+        GkCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: GkField(label: 'Ø atas (mm)', controller: _dAtas, keyboard: TextInputType.number)),
+              const SizedBox(width: 8),
+              Expanded(child: GkField(label: 'Ø bawah (mm)', controller: _dBawah, keyboard: TextInputType.number)),
+              const SizedBox(width: 8),
+              Expanded(child: GkField(label: 'Tinggi (mm)', controller: _tinggi, keyboard: TextInputType.number)),
+            ]),
+            const SizedBox(height: 6),
+            Text('Gramatur diisi di "Berat per pcs" bagian kardus. Bisa disalin ke SKU sejenis saat disimpan.', style: tSmall),
+          ]),
+        ),
         const SectionHeader('Kardus & kemasan'),
         GkCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            GkField(label: 'Berat per pcs (gram)', controller: _gr, keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+            GkField(label: 'Gramatur / berat per pcs (gram)', controller: _gr, keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
             gap10,
             Row(children: [
               Expanded(
@@ -1161,6 +1185,9 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
       packBerat: _d(_packGr) / 1000,
       kemasanId: _kemasan,
       beratPerPcs: _d(_gr),
+      diameterAtas: _d(_dAtas),
+      diameterBawah: _d(_dBawah),
+      tinggiCup: _d(_tinggi),
       updatedAt: DateTime.now().millisecondsSinceEpoch,
     );
     final ok = await gk.act(context, (r) async {
@@ -1169,7 +1196,22 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
     }, done: 'Barang disimpan');
     if (!mounted) return;
     setState(() => _busy = false);
-    if (ok == true) Navigator.pop(context);
+    // Spesifikasi sama untuk varian warna lain: tawarkan salin supaya tidak diisi satu per satu.
+    final sejenis = ok == true && (data.diameterAtas > 0 || data.tinggiCup > 0 || data.beratPerPcs > 0) ? gk.repo.skuSejenis(data) : <ProductEntity>[];
+    final beda = sejenis
+        .where((x) => x.diameterAtas != data.diameterAtas || x.diameterBawah != data.diameterBawah || x.tinggiCup != data.tinggiCup || x.beratPerPcs != data.beratPerPcs)
+        .toList();
+    if (beda.isNotEmpty) {
+      final ya = await confirmDialog(
+        context,
+        title: 'Salin ke ${beda.length} SKU sejenis?',
+        message: 'Spesifikasi, gramatur, area cetak, dan kemasan disalin ke: ${beda.take(5).map((x) => x.namaBarang).join(', ')}${beda.length > 5 ? ', …' : ''}',
+        yes: 'Salin',
+        icon: Icons.copy_all_rounded,
+      );
+      if (ya && mounted) await gk.act(context, (r) => r.terapkanSpesifikasi(data, beda.map((x) => x.kodeBarang).toList()), done: '${beda.length} SKU diperbarui');
+    }
+    if (ok == true && mounted) Navigator.pop(context);
   }
 }
 

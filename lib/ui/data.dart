@@ -53,7 +53,7 @@ Tahap tahapInvoice(InvoiceEntity i) {
   if (lunas && i.statusPesanan == 'Lunas') return Tahap.lunas;
   final adaTask = gk.db.taskInvoiceRefs.any((r) => r.invoiceId == i.id);
   final adaBayar = _s.payments.any((p) => p.invoiceId == i.id);
-  final bebasDp = gk.db.store.customers[i.customerId]?.bolehTanpaDp == true;
+  final bebasDp = gk.db.store.customers[i.customerId]?.bolehTanpaDp == true || i.produksiTanpaDp;
   if (!adaTask && !adaBayar && !bebasDp) return Tahap.menungguDp;
   return Tahap.diproses;
 }

@@ -1394,6 +1394,39 @@ void main() {
     expect(awal.jual, greaterThanOrEqualTo(0));
   });
 
+  test('productionWithoutDpPerInvoiceNeedsOwnerApproval', () async {
+    db.store.customers['C1'] = db.store.customers['C1']!.copyWith(bolehTanpaDp: false);
+    await repo.createInvoiceAtomic(invoice('TD1').copyWith(produksiTanpaDp: true), [item('TD1', 1000)]);
+    var inv = db.store.invoices['TD1']!;
+    expect(inv.statusApproval, 'Menunggu Persetujuan');
+    expect(await repo.alasanPerluApproval('TD1'), contains('Produksi tanpa DP (belum ada pembayaran)'));
+    expect(db.taskInvoiceRefs.any((r) => r.invoiceId == 'TD1'), isFalse);
+    await repo.approveInvoice('TD1');
+    expect(db.taskInvoiceRefs.any((r) => r.invoiceId == 'TD1'), isTrue, reason: 'disetujui Owner -> produksi tanpa DP');
+    // Invoice yang menunggu DP: Admin minta ACC, Owner izinkan langsung.
+    await repo.createInvoiceAtomic(invoice('TD2'), [item('TD2', 1000)]);
+    expect(db.taskInvoiceRefs.any((r) => r.invoiceId == 'TD2'), isFalse);
+    await repo.izinProduksiTanpaDp('TD2', owner: false);
+    inv = db.store.invoices['TD2']!;
+    expect((inv.statusApproval, inv.produksiTanpaDp), ('Menunggu Persetujuan', true));
+    await repo.izinProduksiTanpaDp('TD2', owner: true);
+    expect(db.taskInvoiceRefs.any((r) => r.invoiceId == 'TD2'), isTrue);
+  });
+
+  test('specsCopiedToSameModelSkus', () async {
+    final a = db.store.products['CUP']!.copyWith(diameterAtas: 93, diameterBawah: 60, tinggiCup: 155, beratPerPcs: 13.5);
+    db.store.products['CUP2'] = db.store.products['CUP']!.copyWith(kodeBarang: 'CUP2', namaBarang: 'Cup hitam', warna: 'HITAM');
+    expect(repo.skuSejenis(a).map((x) => x.kodeBarang), contains('CUP2'));
+    await repo.terapkanSpesifikasi(a, ['CUP2']);
+    final b = db.store.products['CUP2']!;
+    expect((b.diameterAtas, b.diameterBawah, b.tinggiCup, b.beratPerPcs), (93.0, 60.0, 155.0, 13.5));
+    final h = parseImporKemasan([
+      kolomKemasan,
+      ['CUP', 'Cup', '13,5', '', '', '', '', '', '', '', '', '', '', '', '', '93', '60', '155'],
+    ], repo.kemasan(), db.store.products.keys.toSet());
+    expect((h.sku['CUP']!.dAtas, h.sku['CUP']!.tinggi), (93.0, 155.0));
+  });
+
   test('vehicleFitFromWeightAndVolume', () async {
     // 5 dus owner: 24,5 kg, 0,41 m3 -> motor 0,06 m3 tidak muat; MPV 1 m3 x 85% muat.
     final m = muatKendaraan(24.5, 0.41, kendaraanBawaan);

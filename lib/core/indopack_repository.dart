@@ -2339,7 +2339,8 @@ class IndopackRepository {
       final p = db.store.products[item.kodeBarang];
       return p != null && p.moq > 0 && item.qty < p.moq;
     });
-    return invoice.diskonPersen >= thresholdDiskon || marginRendah || dibawahMoq;
+    final tanpaDp = invoice.produksiTanpaDp && db.store.customers[invoice.customerId]?.bolehTanpaDp != true;
+    return invoice.diskonPersen >= thresholdDiskon || marginRendah || dibawahMoq || tanpaDp;
   }
 
   void _requireBuktiTransfer(String metodeAtauRekening, String? buktiPath) {
@@ -2461,7 +2462,7 @@ class IndopackRepository {
     final items = db.store.invoiceItems.values.where((i) => i.invoiceId == inv.id).toList();
     if (items.isEmpty || items.any(perluProduksi)) return false;
     final sudahBayar = db.store.payments.values.any((p) => p.invoiceId == inv.id && p.jumlah > 0);
-    return sudahBayar || db.store.customers[inv.customerId]?.bolehTanpaDp == true;
+    return sudahBayar || inv.produksiTanpaDp || db.store.customers[inv.customerId]?.bolehTanpaDp == true;
   }
 
   /// Barang polos/tutup (tanpa sablon) yang stoknya belum cukup untuk pesanan ini → kurang berapa pcs.
@@ -2867,7 +2868,7 @@ class IndopackRepository {
         0.0;
     final bolehTanpaDp =
         db.store.customers[invoice.customerId]?.bolehTanpaDp == true;
-    if (!sudahBayar && !bolehTanpaDp) return;
+    if (!sudahBayar && !bolehTanpaDp && !invoice.produksiTanpaDp) return;
 
     final items = db.store.invoiceItems.values
         .where((i) => i.invoiceId == invoiceId)
@@ -2958,6 +2959,54 @@ class IndopackRepository {
       await FirestoreSyncManager.syncDoc('task_invoice_refs', '${ref.taskId}__${ref.invoiceId}', ref.toJson());
     }
   }
+
+  /// Produksi tanpa DP untuk satu invoice. Owner: langsung berlaku dan produksi dimulai.
+  /// Admin: invoice kembali menunggu ACC Owner (pembayaran ditahan sampai disetujui).
+  Future<void> izinProduksiTanpaDp(String invoiceId, {required bool owner}) async {
+    final inv = db.store.invoices[invoiceId];
+    if (inv == null || inv.statusPesanan.toLowerCase() == 'batal') return;
+    if (owner) {
+      db.store.invoices[invoiceId] = inv.copyWith(produksiTanpaDp: true, accOwner: true, statusApproval: 'Disetujui');
+      await _mulaiProduksiJikaSiap(invoiceId);
+    } else {
+      db.store.invoices[invoiceId] = inv.copyWith(produksiTanpaDp: true, accOwner: false, statusApproval: 'Menunggu Persetujuan');
+    }
+  }
+
+  /// Salin spesifikasi (diameter, tinggi, gramatur, area cetak, kemasan) ke SKU sejenis (beda warna).
+  Future<int> terapkanSpesifikasi(ProductEntity sumber, List<String> kodeBarang) async {
+    var n = 0;
+    final adaKemasan = (sumber.kemasanId ?? '').isNotEmpty;
+    for (final kode in kodeBarang) {
+      final p = db.store.products[kode];
+      if (p == null || kode == sumber.kodeBarang) continue;
+      await saveProduct(
+          p.copyWith(
+            diameterAtas: sumber.diameterAtas,
+            diameterBawah: sumber.diameterBawah,
+            tinggiCup: sumber.tinggiCup,
+            beratPerPcs: sumber.beratPerPcs,
+            areaCetak: sumber.areaCetak,
+            kemasanId: adaKemasan ? sumber.kemasanId : null,
+            uomDusToPcs: adaKemasan ? sumber.uomDusToPcs : null,
+            updatedAt: DateTime.now().millisecondsSinceEpoch,
+          ),
+          isNew: false);
+      n++;
+    }
+    return n;
+  }
+
+  /// SKU sejenis = kategori, material, ukuran, dan bentuk sama (biasanya hanya beda warna).
+  List<ProductEntity> skuSejenis(ProductEntity p) => db.store.products.values
+      .where((x) =>
+          x.kodeBarang != p.kodeBarang &&
+          !x.isArchived &&
+          x.kategori == p.kategori &&
+          x.material.toLowerCase() == p.material.toLowerCase() &&
+          x.ukuran.toLowerCase() == p.ukuran.toLowerCase() &&
+          x.bottomType.toLowerCase() == p.bottomType.toLowerCase())
+      .toList();
 
   Future<void> setBolehTanpaDp(String customerId, bool boleh) async {
     final cust = db.store.customers[customerId];
@@ -3353,6 +3402,9 @@ class IndopackRepository {
         out.add(
             '${item.namaBarang}: ${Formatters.formatNumber(item.qty)} pcs < MOQ ${Formatters.formatNumber(p.moq)}');
       }
+    }
+    if (inv.produksiTanpaDp && db.store.customers[inv.customerId]?.bolehTanpaDp != true) {
+      out.add('Produksi tanpa DP (belum ada pembayaran)');
     }
     return out;
   }
@@ -4955,6 +5007,7 @@ class IndopackRepository {
               .contains(inv.statusPesanan) &&
           !db.taskInvoiceRefs.any((r) => r.invoiceId == inv.id) &&
           !db.store.payments.values.any((p) => p.invoiceId == inv.id) &&
+          !inv.produksiTanpaDp &&
           db.store.customers[inv.customerId]?.bolehTanpaDp != true;
     }).length;
     tambah(
@@ -5894,11 +5947,15 @@ class IndopackRepository {
       final p = db.store.products[e.key];
       if (p == null) continue;
       final k = h.kemasan.where((x) => x.id == e.value.kemasanId).firstOrNull;
+      final v = e.value;
       await saveProduct(
           p.copyWith(
-            kemasanId: e.value.kemasanId,
+            kemasanId: v.kemasanId,
             uomDusToPcs: k?.isiDus,
-            beratPerPcs: e.value.gram > 0 ? e.value.gram : null,
+            beratPerPcs: v.gram > 0 ? v.gram : null,
+            diameterAtas: v.dAtas > 0 ? v.dAtas : null,
+            diameterBawah: v.dBawah > 0 ? v.dBawah : null,
+            tinggiCup: v.tinggi > 0 ? v.tinggi : null,
             updatedAt: DateTime.now().millisecondsSinceEpoch,
           ),
           isNew: false);
