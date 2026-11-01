@@ -145,6 +145,7 @@ const kolomKemasan = [
   'Diameter atas (mm)',
   'Diameter bawah (mm)',
   'Tinggi cup (mm)',
+  'Berat dus penuh ditimbang (kg)',
 ];
 
 /// Template berisi semua barang dengan data yang sudah ada; kosongkan kolom kemasan bila belum tahu.
@@ -167,7 +168,7 @@ Uint8List templateKemasan(List<ProductEntity> produk, List<Kemasan> kemasan) {
     }
     if (k != null) {
       ws.getRangeByIndex(r, 4).setText(k.nama);
-      for (final (c, v) in [(5, k.isiDus * 1.0), (6, k.p), (7, k.l), (8, k.t), (9, k.kosong), (10, k.isiPack * 1.0), (11, k.pp), (12, k.pl), (13, k.pt), (14, k.kosongPack * 1000), (15, k.maxKg)]) {
+      for (final (c, v) in [(5, k.isiDus * 1.0), (6, k.p), (7, k.l), (8, k.t), (9, k.kosong), (10, k.isiPack * 1.0), (11, k.pp), (12, k.pl), (13, k.pt), (14, k.kosongPack * 1000), (15, k.maxKg), (19, k.penuh)]) {
         if (v > 0) ws.getRangeByIndex(r, c).setNumber(v);
       }
     }
@@ -216,6 +217,7 @@ HasilImporKemasan parseImporKemasan(List<List<String>> baris, List<Kemasan> ada,
           pt: n(r, 12),
           kosongPack: n(r, 13) / 1000,
           maxKg: n(r, 14),
+          penuh: n(r, 18),
         );
       }
       final k = baru[kunci] ?? kemasan[kunci];

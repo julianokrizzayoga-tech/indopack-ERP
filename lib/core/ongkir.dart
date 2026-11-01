@@ -87,9 +87,11 @@ typedef Kemasan = ({
   double pt,
   double kosongPack,
   double maxKg,
+  // Berat 1 dus penuh hasil timbang (kg); 0 = belum ditimbang, berat kirim masih perkiraan.
+  double penuh,
 });
 
-/// Satu kemasan per baris: id|nama|isiDus|P|L|T|kosong kg|isiPack|P|L|T|plastik pack kg|maks kg (kolom terakhir boleh tidak ada).
+/// Satu kemasan per baris: id|nama|isiDus|P|L|T|kosong kg|isiPack|P|L|T|plastik pack kg|maks kg|penuh kg (dua kolom terakhir boleh tidak ada).
 List<Kemasan> bacaKemasan(String? teks) => [
       for (final b in (teks ?? '').split('\n'))
         if (b.split('|') case final f when f.length >= 12 && f[0].isNotEmpty && (int.tryParse(f[2]) ?? 0) > 0)
@@ -107,11 +109,12 @@ List<Kemasan> bacaKemasan(String? teks) => [
             pt: double.tryParse(f[10]) ?? 0,
             kosongPack: double.tryParse(f[11]) ?? 0,
             maxKg: f.length > 12 ? double.tryParse(f[12]) ?? 0 : 0,
+            penuh: f.length > 13 ? double.tryParse(f[13]) ?? 0 : 0,
           ),
     ];
 
 String tulisKemasan(List<Kemasan> l) => l
-    .map((k) => [k.id, k.nama.replaceAll('|', '/'), k.isiDus, k.p, k.l, k.t, k.kosong, k.isiPack, k.pp, k.pl, k.pt, k.kosongPack, k.maxKg].join('|'))
+    .map((k) => [k.id, k.nama.replaceAll('|', '/'), k.isiDus, k.p, k.l, k.t, k.kosong, k.isiPack, k.pp, k.pl, k.pt, k.kosongPack, k.maxKg, k.penuh].join('|'))
     .join('\n');
 
 /// Kendaraan antar sendiri: kapasitas berat (kg) dan ruang muat (m3).

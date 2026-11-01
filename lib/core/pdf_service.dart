@@ -872,6 +872,7 @@ class PdfService {
     String? nomorSj,
     AturanEkspedisi aturan = aturanBawaan,
     bool ongkirDibayarPenerima = false,
+    bool beratPerkiraan = false,
   }) async {
     final pdf = pw.Document();
     final alamat = invoice.alamatTujuan(customer) ?? customer?.alamat ?? '-';
@@ -925,10 +926,11 @@ class PdfService {
           pw.SizedBox(height: 2),
           pw.Row(children: [kotak('Ukuran (P x L x T)', ukuranKoli(k))]),
           pw.Row(children: [
-            kotak('Berat timbang', k.kg > 0 ? kg(k.kg) : '-'),
+            kotak(beratPerkiraan ? 'Berat (perkiraan)' : 'Berat timbang', k.kg > 0 ? kg(k.kg) : '-'),
             kotak('Berat volume (/${aturan.pembagi})', volumeKoli(k) > 0 ? kg(volKg) : '-'),
           ]),
           pw.Row(children: [kotak('BERAT DITAGIH', tagih > 0 ? '$tagih kg' : '-', besar: true)]),
+          if (beratPerkiraan) pw.Text('Berat dihitung, belum dari timbangan: mohon ditimbang di loket.', style: abu),
           pw.Spacer(),
           pw.Text('Jangan dibanting · jangan ditumpuk terbalik', style: abu),
         ]),

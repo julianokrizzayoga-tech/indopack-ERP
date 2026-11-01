@@ -4547,7 +4547,11 @@ class IndopackRepository {
       if (p.uomDusToPcs <= 1) kurang('Isi per dus', p);
       if (body && (p.areaCetak ?? '').trim().isEmpty) kurang('Area cetak', p);
       if (body && (p.gramasi ?? '').trim().isEmpty) kurang('Gramasi', p);
-      if (!produkKirim(p).dusLengkap) kurang('Ukuran & berat kardus', p);
+      if (!produkKirim(p).dusLengkap) {
+        kurang('Ukuran & berat kardus', p);
+      } else if ((p.kemasanId ?? '').isNotEmpty && !beratDitimbang(p)) {
+        kurang('Berat dus penuh (timbang)', p);
+      }
       if (body && (p.diameterAtas <= 0 || p.tinggiCup <= 0)) kurang('Spesifikasi cup (Ø, tinggi)', p);
     }
     return hasil;
@@ -5987,18 +5991,35 @@ class IndopackRepository {
     return n;
   }
 
-  /// Barang dengan data kardus efektif untuk pengiriman: dari kemasan bila terpasang, berat = kosong + isi x berat per pcs.
-  ProductEntity produkKirim(ProductEntity p) {
+  Kemasan? _kemasanBarang(ProductEntity p) {
     final id = p.kemasanId ?? '';
-    final k = id.isEmpty ? null : kemasan().where((x) => x.id == id).firstOrNull;
+    return id.isEmpty ? null : kemasan().where((x) => x.id == id).firstOrNull;
+  }
+
+  /// Berat kirim barang ini dari timbangan dus penuh (bukan hitungan gramatur).
+  bool beratDitimbang(ProductEntity p) => (_kemasanBarang(p)?.penuh ?? 0) > 0;
+
+  /// Barang di pesanan yang berat kirimnya masih perkiraan (kemasan belum ditimbang).
+  List<ProductEntity> beratPerkiraan(String invoiceId) => {
+        for (final i in db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId))
+          if (db.store.products[i.kodeBarang] case final p? when !beratDitimbang(p)) p.kodeBarang: p,
+      }.values.toList();
+
+  /// Barang dengan data kardus efektif untuk pengiriman: dari kemasan bila terpasang.
+  /// Dus penuh = berat timbang bila ada; berat per pcs untuk dus sisa & pack = (penuh - kosong) / isi, jadi ikut timbangan.
+  /// Tanpa timbangan: kosong + isi x gramatur.
+  ProductEntity produkKirim(ProductEntity p) {
+    final k = _kemasanBarang(p);
     if (k == null) return p;
-    final g = p.beratPerPcs / 1000;
+    final dariTimbang = k.penuh > k.kosong && k.kosong > 0 ? (k.penuh - k.kosong) / k.isiDus : 0.0;
+    final g = dariTimbang > 0 ? dariTimbang : p.beratPerPcs / 1000;
     return p.copyWith(
+      beratPerPcs: g * 1000,
       uomDusToPcs: k.isiDus,
       dusPanjang: k.p,
       dusLebar: k.l,
       dusTinggi: k.t,
-      dusBerat: g > 0 ? k.kosong + k.isiDus * g : 0,
+      dusBerat: k.penuh > 0 ? k.penuh : (g > 0 ? k.kosong + k.isiDus * g : 0),
       packIsi: k.isiPack,
       packPanjang: k.pp,
       packLebar: k.pl,

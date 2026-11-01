@@ -51,7 +51,8 @@ Future<void> ekspedisiSheet(BuildContext context, String invoiceId, {SuratJalanE
                 profile: gk.db.store.companyProfile,
                 nomorSj: s.nomorSuratJalan,
                 aturan: gk.repo.aturanUntukEkspedisi(s.ekspedisi),
-                ongkirDibayarPenerima: s.kasOngkirId == 'CUSTOMER');
+                ongkirDibayarPenerima: s.kasOngkirId == 'CUSTOMER',
+                beratPerkiraan: gk.repo.beratPerkiraan(inv.id).isNotEmpty);
             await Printing.layoutPdf(onLayout: (_) => bytes);
           },
     judul: sj == null ? 'Bandingkan ongkir' : 'Ekspedisi ${sj.nomorSuratJalan}',

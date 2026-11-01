@@ -1315,7 +1315,7 @@ void main() {
 
   test('packageTypeGivesExactWeightForFullPartialAndPacks', () async {
     // Foto owner: 2 gr/pcs, dus 60x37x37 isi 2000 penuh 4,9 kg (kosong 0,9 kg), pack 50 pcs 33x7x7 100 gr.
-    const k = (id: 'KMS-1', nama: 'Dus Cup Ulir 16oz', isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 50, pp: 33.0, pl: 7.0, pt: 7.0, kosongPack: 0.0, maxKg: 20.0);
+    const k = (id: 'KMS-1', nama: 'Dus Cup Ulir 16oz', isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 50, pp: 33.0, pl: 7.0, pt: 7.0, kosongPack: 0.0, maxKg: 20.0, penuh: 0.0);
     await repo.simpanKemasan([k]);
     expect(repo.kemasan(), [k]);
     await repo.pasangKemasan('KMS-1', ['CUP'], beratPerPcs: 2);
@@ -1335,8 +1335,27 @@ void main() {
     expect(bacaKemasan(tulisKemasan([k])), [k]);
   });
 
+  test('weighedFullCartonOverridesGramaturForLabelWeight', () async {
+    // Gramatur brosur 2 gr, timbangan: dus penuh 2000 pcs = 5,1 kg, kosong 0,9 kg -> 2,1 gr/pcs nyata.
+    const k = (id: 'KMS-1', nama: 'Dus Cup Ulir 16oz', isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 0, pp: 0.0, pl: 0.0, pt: 0.0, kosongPack: 0.0, maxKg: 0.0, penuh: 5.1);
+    await repo.simpanKemasan([k]);
+    expect(bacaKemasan(tulisKemasan([k])), [k]);
+    await repo.pasangKemasan('KMS-1', ['CUP'], beratPerPcs: 2);
+    final cup = db.store.products['CUP']!;
+    expect(repo.beratDitimbang(cup), isTrue);
+    final e = repo.produkKirim(cup);
+    expect(e.dusBerat, closeTo(5.1, 1e-9));
+    expect(KoliBarang(e, 1000, 1).beratKg, closeTo(0.9 + 1000 * 0.0021, 1e-9), reason: 'dus sisa ikut gramatur hasil timbang');
+    await repo.simpanKemasan([(id: k.id, nama: k.nama, isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 0, pp: 0.0, pl: 0.0, pt: 0.0, kosongPack: 0.0, maxKg: 0.0, penuh: 0.0)]);
+    expect(repo.beratDitimbang(cup), isFalse);
+    expect(repo.produkKirim(cup).dusBerat, closeTo(4.9, 1e-9));
+    await repo.createInvoiceAtomic(invoice('W1'), [item('W1', 1000)]);
+    expect(repo.beratPerkiraan('W1').map((p) => p.kodeBarang), ['CUP']);
+    expect(repo.kelengkapanBarang()['Berat dus penuh (timbang)']!.map((p) => p.kodeBarang), contains('CUP'));
+  });
+
   test('packingMergeRulesAccuracyAndExcelImport', () async {
-    const k = (id: 'KMS-1', nama: 'Dus Cup Ulir 16oz', isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 50, pp: 33.0, pl: 7.0, pt: 7.0, kosongPack: 0.0, maxKg: 20.0);
+    const k = (id: 'KMS-1', nama: 'Dus Cup Ulir 16oz', isiDus: 2000, p: 60.0, l: 37.0, t: 37.0, kosong: 0.9, isiPack: 50, pp: 33.0, pl: 7.0, pt: 7.0, kosongPack: 0.0, maxKg: 20.0, penuh: 0.0);
     await repo.simpanKemasan([k]);
     await repo.pasangKemasan('KMS-1', ['CUP'], beratPerPcs: 2);
     await repo.createInvoiceAtomic(invoice('M1'), [item('M1', 3000)]);

@@ -826,12 +826,23 @@ class _KardusPesananState extends State<_KardusPesanan> {
           if (kurang.isNotEmpty) ...[
             gap10,
             GkBanner(icon: Icons.straighten_rounded, soft: Soft.amber, text: 'Ukuran/berat kardus belum diisi: ${kurang.join(', ')}. Isi di data barang supaya berat & volume akurat.'),
+          ] else if (gk.repo.beratPerkiraan(widget.d.invoice.id) case final p when p.isNotEmpty) ...[
+            gap10,
+            GkBanner(
+                icon: Icons.scale_outlined,
+                soft: Soft.amber,
+                text: 'Berat masih perkiraan (${p.map((x) => x.namaBarang).take(3).join(', ')}). Timbang 1 dus penuh dan isi di Kemasan supaya label sama dengan timbangan ekspedisi.'),
           ],
           gap10,
           Wrap(spacing: 8, runSpacing: 8, children: [
             GkButton('Cetak label dus', icon: Icons.label_outline_rounded, kind: BtnKind.outline, small: true, onTap: () async {
               final bytes = await PdfService.labelDusPdf(
-                  invoice: widget.d.invoice, customer: widget.d.customer, koli: koliDariBarang(koli), profile: gk.db.store.companyProfile, aturan: gk.repo.aturanUntukEkspedisi(null));
+                  invoice: widget.d.invoice,
+                  customer: widget.d.customer,
+                  koli: koliDariBarang(koli),
+                  profile: gk.db.store.companyProfile,
+                  aturan: gk.repo.aturanUntukEkspedisi(null),
+                  beratPerkiraan: gk.repo.beratPerkiraan(widget.d.invoice.id).isNotEmpty);
               await Printing.layoutPdf(onLayout: (_) => bytes);
             }),
             GkButton('Ekspedisi (opsional)', icon: Icons.local_shipping_outlined, kind: BtnKind.text, small: true, onTap: () => ekspedisiSheet(context, widget.d.invoice.id)),

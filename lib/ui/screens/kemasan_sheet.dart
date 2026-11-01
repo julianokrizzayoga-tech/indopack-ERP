@@ -36,7 +36,8 @@ Future<void> kelolaKemasanSheet(BuildContext context) => showGkSheet<void>(
                 GkTile(
                   leading: const IconBox(Icons.inventory_2_outlined, soft: Soft.sky),
                   title: k.nama,
-                  sub: '${angka(k.isiDus)} pcs · ${desimal(k.p)}×${desimal(k.l)}×${desimal(k.t)} cm${k.isiPack > 0 ? ' · pack ${angka(k.isiPack)}' : ''} · ${pakai(k)} SKU${cek(k)}',
+                  sub: '${angka(k.isiDus)} pcs · ${desimal(k.p)}×${desimal(k.l)}×${desimal(k.t)} cm${k.isiPack > 0 ? ' · pack ${angka(k.isiPack)}' : ''}'
+                      ' · ${k.penuh > 0 ? '${desimal(k.penuh)} kg ditimbang' : 'belum ditimbang'} · ${pakai(k)} SKU${cek(k)}',
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () async {
                     await _ubahKemasan(ctx, k);
@@ -78,7 +79,7 @@ Future<void> _ubahKemasan(BuildContext context, Kemasan? lama) async {
   final plastik = TextEditingController(text: (lama?.kosongPack ?? 0) > 0 ? '${(lama!.kosongPack * 1000).round()}' : '');
   final maks = TextEditingController(text: isi(lama?.maxKg ?? 0));
   // Bantu hitung berat dus kosong dari data seperti foto owner: dus penuh 4,9 kg, 2.000 pcs x 2 gr -> kosong 0,9 kg.
-  final penuh = TextEditingController(), perPcs = TextEditingController();
+  final penuh = TextEditingController(text: isi(lama?.penuh ?? 0)), perPcs = TextEditingController();
   await showGkSheet<void>(
     context,
     title: lama == null ? 'Kemasan baru' : lama.nama,
@@ -100,12 +101,20 @@ Future<void> _ubahKemasan(BuildContext context, Kemasan? lama) async {
         ]),
         if (vol > 0) ...[const SizedBox(height: 6), Text('Volume ${(vol / 1e6).toStringAsFixed(3)} m³ · berat volume ${desimal(vol / 6000)} kg (÷6000)', style: tSmall)],
         gap10,
-        GkField(label: 'Berat dus kosong + lakban (kg)', controller: kosong, keyboard: TextInputType.number, white: true),
+        GkField(label: 'Berat 1 dus penuh, ditimbang (kg)', controller: penuh, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
+        const SizedBox(height: 4),
+        Text(
+            _d(penuh) > 0
+                ? 'Label & ongkir memakai angka timbangan ini.'
+                : 'Timbang 1 dus penuh yang sudah dilakban. Tanpa ini berat dihitung dari gramatur dan label ditandai perkiraan.',
+            style: TextStyle(fontSize: 12, color: _d(penuh) > 0 ? GK.ok : GK.amberMid, fontWeight: FontWeight.w600)),
+        gap10,
+        Text('Berat dus kosong dipakai untuk dus sisa (tidak penuh).', style: tSmall),
         const SizedBox(height: 6),
         Row(children: [
-          Expanded(child: GkField(label: 'atau: dus penuh (kg)', controller: penuh, keyboard: TextInputType.number, white: true)),
+          Expanded(child: GkField(label: 'Dus kosong + lakban (kg)', controller: kosong, keyboard: TextInputType.number, white: true)),
           const SizedBox(width: 6),
-          Expanded(child: GkField(label: 'berat per pcs (gr)', controller: perPcs, keyboard: TextInputType.number, white: true)),
+          Expanded(child: GkField(label: 'atau hitung: gr/pcs', controller: perPcs, keyboard: TextInputType.number, white: true)),
           TextButton(
             onPressed: () {
               final k = _d(penuh) - _d(isiDus) * _d(perPcs) / 1000;
@@ -139,6 +148,10 @@ Future<void> _ubahKemasan(BuildContext context, Kemasan? lama) async {
             toast(ctx, 'Isi nama, isi per dus, dan ukuran dus');
             return;
           }
+          if (_d(penuh) > 0 && _d(kosong) >= _d(penuh)) {
+            toast(ctx, 'Berat dus kosong harus lebih kecil dari dus penuh');
+            return;
+          }
           final k = (
             id: lama?.id ?? 'KMS-${DateTime.now().millisecondsSinceEpoch}',
             nama: nama.text.trim(),
@@ -153,6 +166,7 @@ Future<void> _ubahKemasan(BuildContext context, Kemasan? lama) async {
             pt: _d(pt),
             kosongPack: _d(plastik) / 1000,
             maxKg: _d(maks),
+            penuh: _d(penuh),
           );
           final l2 = [for (final x in gk.repo.kemasan()) x.id == k.id ? k : x];
           if (lama == null) l2.add(k);
@@ -226,8 +240,11 @@ List<Widget> ringkasKemasan(Kemasan k, double gramPerPcs) {
   final vol = k.p * k.l * k.t;
   return [
     KV('Dus', '${angka(k.isiDus)} pcs · ${desimal(k.p)}×${desimal(k.l)}×${desimal(k.t)} cm'),
-    KV('Berat dus penuh', g > 0 ? '${desimal(double.parse((k.kosong + k.isiDus * g).toStringAsFixed(2)))} kg (kosong ${desimal(k.kosong)} kg)' : 'isi berat per pcs',
-        color: g > 0 ? null : GK.amberMid),
+    if (k.penuh > 0)
+      KV('Berat dus penuh', '${desimal(k.penuh)} kg · ditimbang', color: GK.ok)
+    else
+      KV('Berat dus penuh', g > 0 ? '${desimal(double.parse((k.kosong + k.isiDus * g).toStringAsFixed(2)))} kg · perkiraan (belum ditimbang)' : 'isi berat per pcs',
+          color: GK.amberMid),
     if (k.isiPack > 0)
       KV('Pack', '${angka(k.isiPack)} pcs · ${desimal(k.pp)}×${desimal(k.pl)}×${desimal(k.pt)} cm${g > 0 ? ' · ${((k.kosongPack + k.isiPack * g) * 1000).round()} gr' : ''}'),
     Text('Volume dus ${(vol / 1e6).toStringAsFixed(3)} m³ · berat volume ${desimal(double.parse((vol / 6000).toStringAsFixed(2)))} kg (÷6000)', style: tSmall),
