@@ -108,6 +108,23 @@ service cloud.firestore {
       allow write: if isStaff();
     }
 
+    // Prospek (CRM). Formulir pesanan website (api/orders.js, tanpa login) hanya boleh MEMBUAT prospek baru
+    // bersumber "Website" dengan kolom terbatas; tidak bisa membaca, mengubah, atau menghapus.
+    match /prospek/{id} {
+      allow read, update, delete: if isStaff();
+      allow create: if isStaff() || (
+        request.auth == null
+        && request.resource.data.keys().hasOnly(['nama', 'sumber', 'tahap', 'catatan', 'createdAt', 'updatedAt'])
+        && request.resource.data.sumber == 'Website'
+        && request.resource.data.tahap == 'Baru'
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 0 && request.resource.data.nama.size() <= 100
+        && request.resource.data.get('catatan', '') is string
+        && request.resource.data.get('catatan', '').size() <= 1000
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int);
+    }
+
     // Data karyawan & gaji (payroll app Flutter): staf kantor saja, akun operator tidak boleh membaca gaji.
     match /karyawan/{id} {
       allow read, write: if isStaff()
