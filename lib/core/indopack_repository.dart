@@ -5072,6 +5072,13 @@ class IndopackRepository {
     );
 
     tambah(
+      kemasanBelumDitimbang().length,
+      'Kemasan belum ditimbang',
+      'Timbang 1 dus penuh per kemasan supaya label sama dengan timbangan ekspedisi',
+      'kelengkapan_barang',
+    );
+
+    tambah(
       {for (final l in kelengkapanBarang().values) ...l.map((p) => p.kodeBarang)}.length,
       'Data barang belum lengkap',
       'Lengkapi supaya HPP, saran restock, dan web akurat',
@@ -5931,7 +5938,9 @@ class IndopackRepository {
 
   /// Koli yang dikirim di surat jalan: hasil kemas admin, atau usulan otomatis dari kemasan SKU.
   List<KoliKirim> koliSj(SuratJalanEntity s) =>
-      (s.kemasanKirim ?? '').isNotEmpty ? bacaKoli(s.kemasanKirim) : koliDariBarang(kardusPesanan(s.invoiceId, qtyPerBaris: s.rincian));
+      (s.kemasanKirim ?? '').isNotEmpty
+          ? bacaKoli(s.kemasanKirim)
+          : koliDariBarang(kardusPesanan(s.invoiceId, qtyPerBaris: s.rincian), ditimbang: kodeDitimbang());
 
   /// null = kembali ke usulan otomatis.
   Future<void> simpanKemasSj(String sjId, List<KoliKirim>? koli) async {
@@ -5998,6 +6007,15 @@ class IndopackRepository {
 
   /// Berat kirim barang ini dari timbangan dus penuh (bukan hitungan gramatur).
   bool beratDitimbang(ProductEntity p) => (_kemasanBarang(p)?.penuh ?? 0) > 0;
+
+  /// Kode barang yang berat kirimnya dari timbangan (untuk tanda per koli).
+  Set<String> kodeDitimbang() => {for (final p in db.store.products.values) if (beratDitimbang(p)) p.kodeBarang};
+
+  /// Kemasan terpakai yang belum ditimbang (label barangnya masih perkiraan).
+  List<Kemasan> kemasanBelumDitimbang() {
+    final dipakai = {for (final p in db.store.products.values) if (!p.isArchived) p.kemasanId ?? ''};
+    return kemasan().where((k) => k.penuh <= 0 && dipakai.contains(k.id)).toList();
+  }
 
   /// Barang di pesanan yang berat kirimnya masih perkiraan (kemasan belum ditimbang).
   List<ProductEntity> beratPerkiraan(String invoiceId) => {

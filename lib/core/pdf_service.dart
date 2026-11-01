@@ -872,7 +872,6 @@ class PdfService {
     String? nomorSj,
     AturanEkspedisi aturan = aturanBawaan,
     bool ongkirDibayarPenerima = false,
-    bool beratPerkiraan = false,
   }) async {
     final pdf = pw.Document();
     final alamat = invoice.alamatTujuan(customer) ?? customer?.alamat ?? '-';
@@ -895,6 +894,7 @@ class PdfService {
       final k = koli[i];
       final volKg = volumeKoli(k) / aturan.pembagi;
       final tagih = tagihKoli(k, aturan);
+      final beratPerkiraan = !k.timbang;
       pdf.addPage(pw.Page(
         pageFormat: PdfPageFormat.a6,
         margin: const pw.EdgeInsets.all(16),

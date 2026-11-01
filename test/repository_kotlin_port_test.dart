@@ -1351,6 +1351,14 @@ void main() {
     expect(repo.produkKirim(cup).dusBerat, closeTo(4.9, 1e-9));
     await repo.createInvoiceAtomic(invoice('W1'), [item('W1', 1000)]);
     expect(repo.beratPerkiraan('W1').map((p) => p.kodeBarang), ['CUP']);
+    expect(repo.kemasanBelumDitimbang().map((k) => k.id), ['KMS-1']);
+    expect((await repo.perluTindakan()).map((t) => t.judul), contains('Kemasan belum ditimbang'));
+    // Tanda per koli: dari kemasan ditimbang, ikut gabungan, dan tersimpan di surat jalan.
+    final kol = koliDariBarang([KoliBarang(e, 2000, 1)], ditimbang: {'CUP'});
+    expect(kol.single.timbang, isTrue);
+    expect(bacaKoli(tulisKoli(kol)).single.timbang, isTrue);
+    expect(koliDariBarang([KoliBarang(e, 2000, 1)]).single.timbang, isFalse);
+    expect(bacaKoli('x|60|37|37|4.9|0.9|0').single.timbang, isFalse, reason: 'baris lama tanpa kolom timbang');
     expect(repo.kelengkapanBarang()['Berat dus penuh (timbang)']!.map((p) => p.kodeBarang), contains('CUP'));
   });
 
@@ -1376,7 +1384,7 @@ void main() {
     expect(repo.koliSj(db.store.suratJalans[sj.id]!).length, 2, reason: 'kembali ke usulan');
     // Aturan per ekspedisi: J&T Cargo /4000 -> dus 60x37x37 = 20,54 kg -> 21 kg.
     await repo.simpanAturanEkspedisi([(kata: '', pembagi: 6000, toleransi: .3), (kata: 'j&t cargo', pembagi: 4000, toleransi: .3)]);
-    const dus = (isi: 'x', p: 60.0, l: 37.0, t: 37.0, kg: 4.9, kosong: 0.9, nilai: 0.0);
+    const dus = (isi: 'x', p: 60.0, l: 37.0, t: 37.0, kg: 4.9, kosong: 0.9, nilai: 0.0, timbang: false);
     expect(tagihKoli(dus, repo.aturanUntukEkspedisi('J&T Cargo')), 21);
     expect(tagihKoli(dus, repo.aturanUntukEkspedisi('JNE')), 14);
     // Akurasi: resi 10% lebih berat dari label.

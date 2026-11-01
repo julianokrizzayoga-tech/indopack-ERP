@@ -839,10 +839,9 @@ class _KardusPesananState extends State<_KardusPesanan> {
               final bytes = await PdfService.labelDusPdf(
                   invoice: widget.d.invoice,
                   customer: widget.d.customer,
-                  koli: koliDariBarang(koli),
+                  koli: koliDariBarang(koli, ditimbang: gk.repo.kodeDitimbang()),
                   profile: gk.db.store.companyProfile,
-                  aturan: gk.repo.aturanUntukEkspedisi(null),
-                  beratPerkiraan: gk.repo.beratPerkiraan(widget.d.invoice.id).isNotEmpty);
+                  aturan: gk.repo.aturanUntukEkspedisi(null));
               await Printing.layoutPdf(onLayout: (_) => bytes);
             }),
             GkButton('Ekspedisi (opsional)', icon: Icons.local_shipping_outlined, kind: BtnKind.text, small: true, onTap: () => ekspedisiSheet(context, widget.d.invoice.id)),

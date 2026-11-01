@@ -10,14 +10,16 @@ import 'ongkir.dart' show Kemasan;
 import 'xlsx.dart' as xls;
 
 /// Satu koli fisik: isi, ukuran luar (cm), berat (kg), berat kardus kosong di dalamnya (kg), nilai barang (Rp).
-typedef KoliKirim = ({String isi, double p, double l, double t, double kg, double kosong, double nilai});
+/// [timbang] = berat dari timbangan (kemasan ditimbang atau diisi manual), bukan hitungan gramatur.
+typedef KoliKirim = ({String isi, double p, double l, double t, double kg, double kosong, double nilai, bool timbang});
 
 double volumeKoli(KoliKirim k) => k.p * k.l * k.t;
 
 String ukuranKoli(KoliKirim k) => '${k.p.round()} x ${k.l.round()} x ${k.t.round()} cm';
 
 /// Usulan otomatis: satu koli per dus; pack lepas jadi satu paket (pack ditumpuk).
-List<KoliKirim> koliDariBarang(List<KoliBarang> daftar) => [
+/// [ditimbang] = kode barang yang kemasannya sudah ditimbang (IndopackRepository.kodeDitimbang).
+List<KoliKirim> koliDariBarang(List<KoliBarang> daftar, {Set<String> ditimbang = const {}}) => [
       for (final k in daftar) ...[
         for (var i = 0; i < k.koli; i++)
           (() {
@@ -31,6 +33,7 @@ List<KoliKirim> koliDariBarang(List<KoliBarang> daftar) => [
               kg: k.beratSatuDus(pcs),
               kosong: k.kosongDus ?? 0.0,
               nilai: k.produk.hargaJual * pcs,
+              timbang: ditimbang.contains(k.produk.kodeBarang),
             );
           })(),
         if (k.pack > 0)
@@ -42,17 +45,19 @@ List<KoliKirim> koliDariBarang(List<KoliBarang> daftar) => [
             kg: k.beratPackKg,
             kosong: 0.0,
             nilai: k.produk.hargaJual * k.pcsPack,
+            timbang: ditimbang.contains(k.produk.kodeBarang),
           ),
       ],
     ];
 
-/// Simpan di surat jalan, satu koli per baris: isi|P|L|T|kg|kosong|nilai.
-String tulisKoli(List<KoliKirim> l) =>
-    l.map((k) => [k.isi.replaceAll('|', '/').replaceAll('\n', ' '), k.p, k.l, k.t, k.kg, k.kosong, k.nilai].join('|')).join('\n');
+/// Simpan di surat jalan, satu koli per baris: isi|P|L|T|kg|kosong|nilai|timbang(1/0).
+String tulisKoli(List<KoliKirim> l) => l
+    .map((k) => [k.isi.replaceAll('|', '/').replaceAll('\n', ' '), k.p, k.l, k.t, k.kg, k.kosong, k.nilai, k.timbang ? 1 : 0].join('|'))
+    .join('\n');
 
 List<KoliKirim> bacaKoli(String? teks) => [
       for (final b in (teks ?? '').split('\n'))
-        if (b.split('|') case [final isi, final p, final l, final t, final kg, final ks, final n])
+        if (b.split('|') case [final isi, final p, final l, final t, final kg, final ks, final n, ...final sisa])
           (
             isi: isi,
             p: double.tryParse(p) ?? 0,
@@ -61,6 +66,7 @@ List<KoliKirim> bacaKoli(String? teks) => [
             kg: double.tryParse(kg) ?? 0,
             kosong: double.tryParse(ks) ?? 0,
             nilai: double.tryParse(n) ?? 0,
+            timbang: sisa.isNotEmpty && sisa.first == '1',
           ),
     ];
 
@@ -74,6 +80,7 @@ KoliKirim gabungKoli(List<KoliKirim> pilih, {required double p, required double 
       kg: pilih.fold(0.0, (a, k) => a + k.kg - k.kosong) + kosongBaru,
       kosong: kosongBaru,
       nilai: pilih.fold(0.0, (a, k) => a + k.nilai),
+      timbang: pilih.every((k) => k.timbang),
     );
 
 /// Aturan berat ekspedisi: kata kunci nama ekspedisi ('' = bawaan), pembagi volume, toleransi pembulatan (kg).

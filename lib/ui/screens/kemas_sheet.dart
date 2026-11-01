@@ -12,7 +12,7 @@ import 'ongkir_sheet.dart' show KendaraanMuat;
 double _d(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
 
 Future<void> kemasSheet(BuildContext context, SuratJalanEntity sj) async {
-  final otomatis = koliDariBarang(gk.repo.kardusPesanan(sj.invoiceId, qtyPerBaris: sj.rincian));
+  final otomatis = koliDariBarang(gk.repo.kardusPesanan(sj.invoiceId, qtyPerBaris: sj.rincian), ditimbang: gk.repo.kodeDitimbang());
   var koli = [...gk.repo.koliSj(sj)];
   final aturan = gk.repo.aturanUntukEkspedisi(sj.ekspedisi);
   final pilih = <int>{};
@@ -176,7 +176,17 @@ Future<({KoliKirim? koli, bool hapus})?> _ubahKoli(BuildContext context, KoliKir
           return;
         }
         Navigator.pop(ctx, (
-          koli: (isi: nama.text.trim(), p: _d(p), l: _d(l), t: _d(t), kg: _d(kg), kosong: lama?.kosong ?? 0.0, nilai: lama?.nilai ?? 0.0),
+          koli: (
+            isi: nama.text.trim(),
+            p: _d(p),
+            l: _d(l),
+            t: _d(t),
+            kg: _d(kg),
+            kosong: lama?.kosong ?? 0.0,
+            nilai: lama?.nilai ?? 0.0,
+            // Berat diketik sendiri (baru atau diubah) = hasil timbang; tidak diubah = ikut status lama.
+            timbang: lama == null || _d(kg) != lama.kg || lama.timbang,
+          ),
           hapus: false,
         ));
       }),

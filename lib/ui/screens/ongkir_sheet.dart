@@ -35,7 +35,7 @@ Future<void> ekspedisiSheet(BuildContext context, String invoiceId, {SuratJalanE
   final inv = gk.db.store.invoices[invoiceId];
   if (inv == null) return;
   final customer = gk.db.store.customers[inv.customerId];
-  final koli = sj == null ? koliDariBarang(gk.repo.kardusPesanan(invoiceId, pembagi: _pembagi)) : gk.repo.koliSj(sj);
+  final koli = sj == null ? koliDariBarang(gk.repo.kardusPesanan(invoiceId, pembagi: _pembagi), ditimbang: gk.repo.kodeDitimbang()) : gk.repo.koliSj(sj);
   await _tarifSheet(
     context,
     koli: koli,
@@ -51,8 +51,7 @@ Future<void> ekspedisiSheet(BuildContext context, String invoiceId, {SuratJalanE
                 profile: gk.db.store.companyProfile,
                 nomorSj: s.nomorSuratJalan,
                 aturan: gk.repo.aturanUntukEkspedisi(s.ekspedisi),
-                ongkirDibayarPenerima: s.kasOngkirId == 'CUSTOMER',
-                beratPerkiraan: gk.repo.beratPerkiraan(inv.id).isNotEmpty);
+                ongkirDibayarPenerima: s.kasOngkirId == 'CUSTOMER');
             await Printing.layoutPdf(onLayout: (_) => bytes);
           },
     judul: sj == null ? 'Bandingkan ongkir' : 'Ekspedisi ${sj.nomorSuratJalan}',
@@ -142,7 +141,7 @@ Future<void> bandingkanOngkirSheet(BuildContext context) async {
     }),
   );
   if (lanjut != true || !context.mounted) return;
-  await _tarifSheet(context, koli: koliDariBarang([gk.repo.susunKoli(p, parseAngka(qty.text), _pembagi)]), judul: 'Bandingkan ongkir', tujuan: tujuan.text.trim());
+  await _tarifSheet(context, koli: koliDariBarang([gk.repo.susunKoli(p, parseAngka(qty.text), _pembagi)], ditimbang: gk.repo.kodeDitimbang()), judul: 'Bandingkan ongkir', tujuan: tujuan.text.trim());
 }
 
 Future<void> _tarifSheet(BuildContext context,
