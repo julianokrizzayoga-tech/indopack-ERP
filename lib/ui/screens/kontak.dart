@@ -1,4 +1,5 @@
 // Kontak (artboard H-*): customer, prospek, supplier — daftar, detail, form.
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,7 +13,7 @@ import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
-import '../widgets.dart';
+import '../widgets.dart';
 import 'wilayah_sheet.dart' show TombolWilayah;
 import 'buat_invoice.dart' show Termin, TerminX, namaMarketing;
 import 'ekspor.dart' show bagikanXlsx;
@@ -358,7 +359,8 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
           ]),
         ]),
         children: [
-          if (_lama == null) ...[
+          // Pemilih kontak HP tidak ada di versi web.
+          if (_lama == null && !kIsWeb) ...[
             gap10,
             GkList(children: [
               GkTile(

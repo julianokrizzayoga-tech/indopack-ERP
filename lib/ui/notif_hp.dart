@@ -1,5 +1,6 @@
 // Notifikasi ke HP (pengganti IndopackAlertWorker.kt): peringatan saat data berubah + pengingat terjadwal
 // jatuh tempo (H-1 & hari H 08.00) dan ringkasan harian 17.00 yang tetap muncul walau app ditutup.
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:hive_ce/hive.dart';
@@ -29,6 +30,8 @@ class NotifHp {
   );
 
   static Future<void> init() async {
+    // Versi web: tidak ada notifikasi lokal/terjadwal (plugin hanya Android/iOS).
+    if (kIsWeb) return;
     try {
       tzdata.initializeTimeZones();
       // shortcut: zona tetap WIB (gudang di Tangerang); pakai zona HP bila ada staf di WITA/WIT.

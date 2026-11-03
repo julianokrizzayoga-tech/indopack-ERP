@@ -2,6 +2,7 @@
 // Otomatis mengunggah ke Cloudinary via UnifiedStorageManager (Failover + Offline-first).
 // Mengembalikan HTTPS URL jika online, atau local path jika offline.
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -82,8 +83,9 @@ class GambarBukti extends StatelessWidget {
         ),
       );
     } else {
-      final f = File(path);
-      if (f.existsSync()) {
+      // Web (iPhone lewat browser) tidak bisa membaca file lokal: tampilkan placeholder.
+      final f = kIsWeb ? null : File(path);
+      if (f != null && f.existsSync()) {
         imageWidget = Image.file(
           f,
           width: width,
@@ -194,7 +196,9 @@ Future<String?> ambilFotoBukti(
 
     // Upload with failover to Cloudinary
     final result = await UnifiedStorageManager.uploadImageWithFailover(
-      filePath: f.path,
+      // Web: path berupa blob URL, jadi kirim isi foto langsung.
+      bytes: kIsWeb ? await f.readAsBytes() : null,
+      filePath: kIsWeb ? null : f.path,
       folder: folder,
       entityType: entityType,
       entityId: entityId,
