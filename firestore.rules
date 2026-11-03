@@ -138,12 +138,18 @@ service cloud.firestore {
       allow write: if isOwner();
     }
 
-    // Semua koleksi lain (produk, kas, utang/piutang, peran user, sinyal reset, dll.).
+    // Sistem (penomoran, sinyal reset). Kunci enkripsi backup cloud hanya untuk Owner:
+    // backup otomatis dan menu Backup memang hanya dijalankan Owner.
+    match /system/{doc} {
+      allow read, write: if isStaff() && (doc != 'kunci_backup' || isOwner());
+    }
+
+    // Semua koleksi lain (produk, kas, utang/piutang, peran user, dll.).
     // Koleksi yang punya blok sendiri di atas dikecualikan: aturan Firestore digabung OR,
     // jadi tanpa pengecualian ini blok umum akan membuka semuanya lagi.
     match /{collection}/{document=**} {
       allow read, write: if isStaff()
-        && !(collection in ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan', 'staf']);
+        && !(collection in ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan', 'staf', 'system']);
     }
   }
 }
