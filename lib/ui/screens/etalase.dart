@@ -306,7 +306,6 @@ List<String> sedotanDariStok(Iterable<ProductEntity> stok) =>
 List<ProdukEtalase> gabungDenganStok(List<ProdukEtalase> lama, Iterable<ProductEntity> stok) {
   final aktif = stok.where((p) => !p.isArchived).toList();
   final tutup = (aktif.where((p) => p.kategori.toUpperCase() == 'TUTUP').map((p) => p.namaBarang).toSet().toList()..sort());
-  final sedotan = sedotanDariStok(aktif);
   final keluarga = <String, List<ProductEntity>>{};
   for (final p in aktif.where((p) => p.kategori.toUpperCase() == 'BODY' && p.material.trim().isNotEmpty && !_sedotan(p))) {
     keluarga.putIfAbsent(_idKeluarga(p.material, p.bottomType), () => []).add(p);
@@ -338,7 +337,8 @@ List<ProdukEtalase> gabungDenganStok(List<ProdukEtalase> lama, Iterable<ProductE
       moq: 'MOQ ${angka(moq)} pcs',
       // Pasangan pilihan admin dipertahankan (tutup yang sudah tidak ada di stok dibuang); belum diatur = semua tutup.
       lids: x != null && x.pasanganDiatur ? x.lids.where(tutup.contains).toList() : tutup,
-      straws: x?.straws ?? (sedotan.isNotEmpty ? sedotan : const ['Sedotan Plastik Higienis', 'Sedotan Kertas Eco-Friendly']),
+      // Indopack tidak menjual sedotan: kartu web tanpa pilihan sedotan.
+      straws: const [],
       pasanganDiatur: x?.pasanganDiatur ?? false,
       fotoUrl: x?.fotoUrl ?? (kSizePresetAssets[uk] ?? 'assets/cup_16oz.jpeg'),
       fotoUrl2: x?.fotoUrl2 ?? 'assets/cup2.jpeg',
@@ -374,7 +374,7 @@ final List<ProdukEtalase> _defaultEtalase = [
       'Flat Lid 95mm (Datar)',
       'Strawless Lid (Kopi Panas/Cold Foam)',
     ],
-    straws: const ['Sedotan Plastik Higienis', 'Sedotan Kertas Eco-Friendly'],
+    straws: const [],
     fotoUrl: 'assets/cup_16oz.jpeg',
     fotoUrl2: 'assets/cup2.jpeg',
     fotoUrl3: 'assets/cup3.jpeg',
@@ -697,33 +697,16 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
   Future<void> _aturPasangan(ProdukEtalase p) async {
     final stok = gk.repo.getAllProducts().where((x) => !x.isArchived).toList();
     final semuaTutup = stok.where((x) => x.kategori.toUpperCase() == 'TUTUP').map((x) => x.namaBarang).toSet().toList()..sort();
-    final semuaSedotan = {...sedotanDariStok(stok), ...p.straws}.toList()..sort();
-    final tutup = {...p.lids}, sedotan = {...p.straws};
-    final baru = TextEditingController();
+    final tutup = {...p.lids};
     final simpan = await showGkSheet<bool>(
       context,
       title: 'Pasangan ${p.nama}',
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Note('Centang tutup dan sedotan yang cocok dengan cup ini. Hanya yang dicentang tampil di web.'),
+          const Note('Centang tutup yang cocok dengan cup ini. Hanya yang dicentang tampil di web.'),
           const SectionHeader('Tutup'),
           if (semuaTutup.isEmpty) Text('Belum ada barang kategori TUTUP di stok.', style: tMuted),
           for (final t in semuaTutup) CheckRow(title: t, value: tutup.contains(t), onChanged: (v) => set(() => v ? tutup.add(t) : tutup.remove(t))),
-          const SectionHeader('Sedotan'),
-          for (final s in semuaSedotan) CheckRow(title: s, value: sedotan.contains(s), onChanged: (v) => set(() => v ? sedotan.add(s) : sedotan.remove(s))),
-          Row(children: [
-            Expanded(child: GkField(label: 'Sedotan lain (mis. Sedotan 6 mm hitam)', controller: baru, white: true)),
-            const SizedBox(width: 8),
-            GkButton('Tambah', kind: BtnKind.outline, onTap: () {
-              final v = baru.text.trim();
-              if (v.isEmpty) return;
-              set(() {
-                if (!semuaSedotan.contains(v)) semuaSedotan.add(v);
-                sedotan.add(v);
-                baru.clear();
-              });
-            }),
-          ]),
           const SizedBox(height: 16),
           GkButton('Simpan pasangan', wide: true, onTap: () => Navigator.pop(ctx, true)),
         ]);
@@ -732,7 +715,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
     if (simpan != true || !mounted) return;
     setState(() {
       p.lids = semuaTutup.where(tutup.contains).toList();
-      p.straws = semuaSedotan.where(sedotan.contains).toList();
+      p.straws = const [];
       p.pasanganDiatur = true;
     });
     final ok = await _simpanData();
@@ -772,7 +755,6 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
       selectedSize = p.sizes.isNotEmpty ? p.sizes.first : '16 oz';
     }
     String selectedLid = p.lids.isNotEmpty ? p.lids.first : 'Flat Lid 95mm (Datar)';
-    String selectedStraw = p.straws.isNotEmpty ? p.straws.first : 'Sedotan Plastik Higienis';
     int activePhotoIdx = 0;
     int quantity = 1000;
 
@@ -1199,7 +1181,6 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                               '• Ukuran: $selectedSize\n'
                               '• Material: ${p.material}\n'
                               '• Pasangan Tutup: $selectedLid\n'
-                              '• Pilihan Sedotan: $selectedStraw\n'
                               '• Jumlah Pesanan: ${angka(quantity)} pcs\n\n'
                               'Mohon info penawaran harga resmi. Terima kasih!',
                             );
@@ -1685,7 +1666,7 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                         harga: harga,
                         moq: moq,
                         lids: tutupDipilih.toList(),
-                        straws: ['Sedotan Plastik Higienis'],
+                        straws: [],
                         fotoUrl: fotoUrl,
                         sizeImages: Map<String, String>.from(sizePhotos),
                         tag: tagDipilih,
