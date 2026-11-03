@@ -200,7 +200,7 @@ void main() {
     expect(pp.moq, 'MOQ 500 pcs');
     expect(pp.lids, ['Tutup Dome 95']);
     expect((pp.nama, pp.fotoUrl, pp.aktif), ('Cup PP Oval Terlaris', 'https://res.cloudinary.com/x/a.jpg', false));
-    expect(pp.straws, ['Sedotan Kertas']);
+    expect(pp.straws, isEmpty, reason: 'Indopack tidak menjual sedotan');
     final web = hasil[1].toMap();
     expect((web['price'], web['harga']), (0, 0));
     expect(web['img'], '/assets/cup_16oz.jpeg', reason: 'aset app dikirim sebagai jalur web absolut');
@@ -227,6 +227,6 @@ void main() {
     final lagi = gabungDenganStok(diatur, stok2);
     expect(lagi[1].lids, ['Tutup Flat 90']);
     expect(lagi[1].pasanganDiatur, isTrue);
-    expect(gabungDenganStok(const [], stok2).first.straws, ['Sedotan 6 mm Hitam']);
+    expect(gabungDenganStok(const [], stok2).first.straws, isEmpty);
   });
 }
