@@ -357,6 +357,7 @@ Map<String, double> bacaAnggaran(String? teks) => {
 String tulisAnggaran(Map<String, double> m) => [for (final e in m.entries) if (e.value > 0) '${e.key}=${e.value.round()}'].join('\n');
 
 const String KATEGORI_BEBAN_BAWAAN = 'Tinta & bahan=Produksi\n'
+    'Bahan kemas=Produksi\n'
     'Listrik=Produksi\n'
     'Perawatan mesin=Produksi\n'
     'Operasional=Operasional\n'

@@ -1477,6 +1477,25 @@ void main() {
     expect(repo.penawaranBerlaku('Polipack', 'CUP', hariIni: '2026-11-03')?.harga, 380.0);
   });
 
+  test('monthlyInkAndPackingCostPerPieceFeedsHpp', () async {
+    // Oktober: tinta Rp 1,2 jt untuk 60.000 pcs disablon = Rp 20/pcs; plastik Rp 50 rb untuk 5.000 pcs dikirim = Rp 10/pcs.
+    db.store.cashflowTransactions['T-INK'] = const CashflowTransactionEntity(
+        id: 'T-INK', tanggal: '2026-10-10', timestamp: 0, nominal: 1200000, kategori: 'Tinta & bahan', tipe: 'KELUAR', metodePembayaran: 'Kas Tunai');
+    db.store.cashflowTransactions['T-PLS'] = const CashflowTransactionEntity(
+        id: 'T-PLS', tanggal: '2026-10-12', timestamp: 0, nominal: 50000, kategori: 'Bahan kemas', tipe: 'KELUAR', metodePembayaran: 'Kas Tunai');
+    db.store.cashflowTransactions['T-NOV'] = const CashflowTransactionEntity(
+        id: 'T-NOV', tanggal: '2026-11-02', timestamp: 0, nominal: 999999, kategori: 'Tinta & bahan', tipe: 'KELUAR', metodePembayaran: 'Kas Tunai');
+    final selesai = DateTime(2026, 10, 20).millisecondsSinceEpoch;
+    db.store.productionTasks['TK-1'] = ProductionTaskEntity(
+        id: 'TK-1', nomorTask: 'PRD-1', kodeBarang: 'CUP', namaBarang: 'Cup', qtyTarget: 60000, deadlineTanggal: '2026-10-20', status: 'Selesai', selesaiTimestamp: selesai);
+    await repo.createInvoiceAtomic(invoice('BB1'), [item('BB1', 5000)]);
+    db.store.suratJalans['SJ-BB1'] = const SuratJalanEntity(id: 'SJ-BB1', invoiceId: 'BB1', nomorSuratJalan: 'OUT/1', tanggal: '2026-10-25');
+    final b = repo.biayaBahanBulanan('2026-11-03');
+    expect((b.bulan, b.pcsSablon, b.pcsKirim), ('2026-10', 60000, 5000));
+    expect((b.sablon, b.kemas), (20.0, 10.0));
+    expect(repo.biayaBahanBulanan('2026-12-01').sablon, 0.0, reason: 'November belum ada produksi selesai');
+  });
+
   test('vehicleFitFromWeightAndVolume', () async {
     // 5 dus owner: 24,5 kg, 0,41 m3 -> motor 0,06 m3 tidak muat; MPV 1 m3 x 85% muat.
     final m = muatKendaraan(24.5, 0.41, kendaraanBawaan);

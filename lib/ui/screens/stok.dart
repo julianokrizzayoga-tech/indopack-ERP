@@ -817,6 +817,8 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
             ('Modal tutup', h.modalTutup),
             ('Modal sablon', h.modalSablon),
             ('Bahan', h.bahan),
+            ('Tinta/cat (belanja bulan lalu)', h.bahanSablon),
+            ('Bahan kemas (belanja bulan lalu)', h.bahanKemas),
             ('Fee marketing', h.feeMarketing),
             ('Ongkir', h.ongkirKirim),
             ('Biaya lain', h.biayaLain),

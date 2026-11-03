@@ -197,6 +197,9 @@ class RincianHpp {
   final double bahan;
   final double targetMargin;
 
+  /// Dari belanja bulan lalu (biayaBahanBulanan): tinta/cat per pcs disablon, plastik/lakban per pcs dikirim.
+  final double bahanSablon, bahanKemas;
+
   const RincianHpp({
     required this.sumber,
     required this.modalCup,
@@ -209,10 +212,12 @@ class RincianHpp {
     required this.hargaJual,
     this.bahan = 0.0,
     this.targetMargin = TARGET_MARGIN_BAWAAN,
+    this.bahanSablon = 0.0,
+    this.bahanKemas = 0.0,
   });
 
   double get total =>
-      modalCup + modalTutup + modalSablon + feeMarketing + ongkirKirim + biayaLain + bahan - diskon;
+      modalCup + modalTutup + modalSablon + feeMarketing + ongkirKirim + biayaLain + bahan + bahanSablon + bahanKemas - diskon;
   double? get marginPersen =>
       (hargaJual != null && hargaJual! > 0.0) ? (hargaJual! - total) / hargaJual! * 100.0 : null;
   double get hargaSaran => (total / (1 - targetMargin / 100.0) / 5.0).ceilToDouble() * 5.0;
@@ -1269,6 +1274,7 @@ class IndopackRepository {
             0.0,
             (a, b) =>
                 a + b.perPcs * (db.store.products[b.kode]?.hargaBeli ?? 0.0));
+    final bb = biayaBahanBulanan();
 
     if (customerId != null) {
       final h = db.store.hppCustomers['$customerId|$kodeBarang'] ??
@@ -1292,6 +1298,8 @@ class IndopackRepository {
           hargaJual: h.hargaJual > 0.0 ? h.hargaJual : null,
           bahan: biayaBahan(h.catatan),
           targetMargin: h.targetMargin > 0.0 ? h.targetMargin : TARGET_MARGIN_BAWAAN,
+          bahanSablon: bb.sablon,
+          bahanKemas: bb.kemas,
         );
       }
     }
@@ -1308,6 +1316,8 @@ class IndopackRepository {
         biayaLain: biayaKustom(b.catatan),
         hargaJual: null,
         bahan: biayaBahan(b.catatan),
+        bahanSablon: bb.sablon,
+        bahanKemas: bb.kemas,
       );
     }
     return RincianHpp(
@@ -1320,6 +1330,52 @@ class IndopackRepository {
       diskon: 0.0,
       biayaLain: 0.0,
       hargaJual: null,
+      bahanSablon: bb.sablon,
+      bahanKemas: bb.kemas,
+    );
+  }
+
+  /// Biaya bahan per pcs dari belanja bulan lalu (tanpa menimbang): kas keluar berkategori tinta/cat/sablon dibagi
+  /// pcs yang selesai disablon; berkategori kemas/plastik/lakban dibagi pcs yang dikirim. Kardus pakai ulang = Rp 0.
+  ({double sablon, double kemas, double belanjaSablon, double belanjaKemas, int pcsSablon, int pcsKirim, String bulan})
+      biayaBahanBulanan([String? hariIni]) {
+    final t = DateTime.parse(normalTanggal(hariIni ?? Formatters.getCurrentDateStr()));
+    final awal = DateTime(t.year, t.month - 1), akhir = DateTime(t.year, t.month);
+    final bulan = isoTanggal(awal).substring(0, 7);
+    bool diBulan(String tgl) => normalTanggal(tgl).startsWith(bulan);
+    final reSablon = RegExp(r'tinta|\bcat\b|sablon', caseSensitive: false), reKemas = RegExp(r'kemas|plastik|lakban', caseSensitive: false);
+    var bs = 0.0, bk = 0.0;
+    for (final tx in db.store.cashflowTransactions.values) {
+      if (tx.tipe != 'KELUAR' || !diBulan(tx.tanggal)) continue;
+      if (const {'Ditolak', 'REJECTED', 'Menunggu Persetujuan', 'PENDING'}.contains(tx.statusApproval)) continue;
+      if (reSablon.hasMatch(tx.kategori)) {
+        bs += tx.nominal;
+      } else if (reKemas.hasMatch(tx.kategori)) {
+        bk += tx.nominal;
+      }
+    }
+    var pcsSablon = 0;
+    for (final task in db.store.productionTasks.values) {
+      final s = task.selesaiTimestamp;
+      if (task.status != 'Selesai' || s == null) continue;
+      if (s < awal.millisecondsSinceEpoch || s >= akhir.millisecondsSinceEpoch) continue;
+      pcsSablon += task.qtyJadi > 0 ? task.qtyJadi : task.qtyTarget;
+    }
+    var pcsKirim = 0;
+    for (final sj in db.store.suratJalans.values.where((s) => diBulan(s.tanggal))) {
+      final r = sj.rincian;
+      pcsKirim += r != null
+          ? r.values.fold(0, (a, q) => a + q)
+          : db.store.invoiceItems.values.where((i) => i.invoiceId == sj.invoiceId).fold(0, (a, i) => a + i.qty);
+    }
+    return (
+      sablon: pcsSablon > 0 ? bs / pcsSablon : 0.0,
+      kemas: pcsKirim > 0 ? bk / pcsKirim : 0.0,
+      belanjaSablon: bs,
+      belanjaKemas: bk,
+      pcsSablon: pcsSablon,
+      pcsKirim: pcsKirim,
+      bulan: bulan,
     );
   }
 
@@ -2370,7 +2426,7 @@ class IndopackRepository {
         enrichedItems.add(it.copyWith(
           modalCup: h.modalCup,
           modalTutup: tutupTerpisah ? 0.0 : h.modalTutup,
-          modalSablon: h.modalSablon,
+          modalSablon: h.modalSablon + h.bahanSablon,
           feeMarketing: h.feeMarketing,
           ongkirKirim: h.ongkirKirim,
           diskonItem: h.diskon,
@@ -2513,11 +2569,11 @@ class IndopackRepository {
       subtotal: item.qty * item.hargaSatuan,
       modalCup: h.modalCup,
       modalTutup: h.modalTutup,
-      modalSablon: perluProduksi(item) ? h.modalSablon : 0.0,
+      modalSablon: perluProduksi(item) ? h.modalSablon + h.bahanSablon : 0.0,
       feeMarketing: h.feeMarketing,
       ongkirKirim: h.ongkirKirim,
       diskonItem: h.diskon,
-      totalModalPerPcs: perluProduksi(item) ? h.total : h.total - h.modalSablon,
+      totalModalPerPcs: perluProduksi(item) ? h.total : h.total - h.modalSablon - h.bahanSablon,
     );
     // Total ikut aturan invoice: diskon persen dan PPN (bila tidak termasuk harga).
     final kenaPpn = inv.ppnPersen > 0 && !inv.ppnTermasuk ? 1 + inv.ppnPersen / 100 : 1.0;
