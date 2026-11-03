@@ -802,7 +802,7 @@ class SupplierDetailScreen extends StatelessWidget {
                 for (final p in l)
                   GkTile(
                     title: gk.db.store.products[p.kodeBarang]?.namaBarang ?? p.kodeBarang,
-                    sub: '${p.minQty > 0 ? 'min ${angka(p.minQty)} pcs · ' : ''}s/d ${tglDari(p.berlakuSampai)}',
+                    sub: '${p.minQty > 0 ? 'min ${angka(p.minQty)} pcs · ' : ''}${p.leadTimeHari > 0 ? 'sampai ${p.leadTimeHari} hari · ' : ''}s/d ${tglDari(p.berlakuSampai)}',
                     onTap: () => penawaranSheet(context, s.nama, lama: p),
                     trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                       Text(rp(p.harga), style: tB),
@@ -976,6 +976,7 @@ Future<void> penawaranSheet(BuildContext context, String supplier, {PenawaranSup
   final harga = TextEditingController(text: lama == null ? '' : angka(lama.harga));
   final minQty = TextEditingController(text: lama == null || lama.minQty == 0 ? '' : angka(lama.minQty));
   final catatan = TextEditingController(text: lama?.catatan);
+  final lead = TextEditingController(text: (lama?.leadTimeHari ?? 0) > 0 ? '${lama!.leadTimeHari}' : '');
   var sampai = lama == null ? DateTime.now().add(const Duration(days: 30)) : (DateTime.tryParse(lama.berlakuSampai) ?? DateTime.now());
   return showGkSheet<void>(
     context,
@@ -1015,6 +1016,8 @@ Future<void> penawaranSheet(BuildContext context, String supplier, {PenawaranSup
             },
           ),
           gap10,
+          GkField(label: 'Lead time: barang sampai berapa hari sejak PO (opsional)', controller: lead, white: true, keyboard: TextInputType.number, suffix: 'hari'),
+          gap10,
           GkField(label: 'Catatan (opsional)', controller: catatan, white: true),
           const SizedBox(height: 16),
           GkButton('Simpan penawaran', wide: true, onTap: () async {
@@ -1028,6 +1031,7 @@ Future<void> penawaranSheet(BuildContext context, String supplier, {PenawaranSup
                 berlakuSampai: isoTgl(sampai),
                 catatan: catatan.text.trim().isEmpty ? null : catatan.text.trim(),
                 tanggal: lama?.tanggal ?? isoTgl(DateTime.now()),
+                leadTimeHari: parseAngka(lead.text),
               ));
               return true;
             }, done: 'Penawaran disimpan');

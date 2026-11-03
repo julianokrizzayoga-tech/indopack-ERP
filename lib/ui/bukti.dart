@@ -176,14 +176,16 @@ Future<String?> ambilFotoBukti(
     context,
     title: judul,
     builder: (context) => GkList(children: [
-      GkTile(
-        leading: const IconBox(Icons.photo_camera_rounded, soft: Soft.red),
-        title: 'Kamera',
-        onTap: () => Navigator.pop(context, ImageSource.camera),
-      ),
+      // Versi web (laptop/iPhone browser): cukup unggah file/foto.
+      if (!kIsWeb)
+        GkTile(
+          leading: const IconBox(Icons.photo_camera_rounded, soft: Soft.red),
+          title: 'Kamera',
+          onTap: () => Navigator.pop(context, ImageSource.camera),
+        ),
       GkTile(
         leading: const IconBox(Icons.photo_library_rounded, soft: Soft.sky),
-        title: 'Galeri / screenshot',
+        title: kIsWeb ? 'Pilih file / foto' : 'Galeri / screenshot',
         onTap: () => Navigator.pop(context, ImageSource.gallery),
       ),
     ]),

@@ -2817,6 +2817,9 @@ class PenawaranSupplierEntity {
   final String? catatan;
   final String tanggal;
 
+  /// Janji supplier: barang sampai berapa hari sejak PO (0 = belum diisi).
+  final int leadTimeHari;
+
   const PenawaranSupplierEntity({
     required this.id,
     required this.supplier,
@@ -2826,6 +2829,7 @@ class PenawaranSupplierEntity {
     required this.berlakuSampai,
     this.catatan,
     required this.tanggal,
+    this.leadTimeHari = 0,
   });
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -2836,6 +2840,7 @@ class PenawaranSupplierEntity {
         'berlakuSampai': berlakuSampai,
         'catatan': catatan,
         'tanggal': tanggal,
+        'leadTimeHari': leadTimeHari,
       };
 
   factory PenawaranSupplierEntity.fromFirestore(String id, Map<String, dynamic> d) => PenawaranSupplierEntity(
@@ -2847,5 +2852,6 @@ class PenawaranSupplierEntity {
         berlakuSampai: d['berlakuSampai'] as String? ?? '',
         catatan: d['catatan'] as String?,
         tanggal: d['tanggal'] as String? ?? '',
+        leadTimeHari: (d['leadTimeHari'] as num?)?.toInt() ?? 0,
       );
 }

@@ -1461,6 +1461,22 @@ void main() {
     expect(db.store.products['CUP2']!.diameterAtas, 93.0);
   });
 
+  test('offerLeadTimeAndPriceUpdateFromGoodsReceipt', () async {
+    await repo.simpanPenawaran(const PenawaranSupplierEntity(
+        id: 'PNW-1', supplier: 'Polyindo', kodeBarang: 'CUP', harga: 400, berlakuSampai: '2099-12-31', tanggal: '2026-11-01', leadTimeHari: 3));
+    await repo.simpanPenawaran(const PenawaranSupplierEntity(
+        id: 'PNW-2', supplier: 'Polyindo', kodeBarang: 'TUTUP', harga: 200, berlakuSampai: '2099-12-31', tanggal: '2026-11-01', leadTimeHari: 7));
+    expect(repo.leadTimePenawaran('polyindo', kodeBarang: 'CUP'), 3.0);
+    expect(repo.leadTimePenawaran('Polyindo', kodeBarangs: ['CUP', 'TUTUP']), 7.0, reason: 'PO lengkap saat barang terlama datang');
+    expect(repo.leadTimePenawaran('Polipack'), isNull);
+    // Opsi barang masuk: harga nota jadi penawaran terbaru, lead time tetap.
+    await repo.perbaruiPenawaranDariMasuk('Polyindo', 'CUP', 420, hariIni: '2026-11-03');
+    final p = db.store.penawaranSuppliers['PNW-1']!;
+    expect((p.harga, p.leadTimeHari, p.berlakuSampai), (420.0, 3, '2099-12-31'));
+    await repo.perbaruiPenawaranDariMasuk('Polipack', 'CUP', 380, hariIni: '2026-11-03');
+    expect(repo.penawaranBerlaku('Polipack', 'CUP', hariIni: '2026-11-03')?.harga, 380.0);
+  });
+
   test('vehicleFitFromWeightAndVolume', () async {
     // 5 dus owner: 24,5 kg, 0,41 m3 -> motor 0,06 m3 tidak muat; MPV 1 m3 x 85% muat.
     final m = muatKendaraan(24.5, 0.41, kendaraanBawaan);

@@ -98,11 +98,14 @@ Future<void> terimaPo(
 
 /// Satu baris barang masuk tanpa PO.
 class BarisMasuk {
-  const BarisMasuk(this.kodeBarang, this.qty, this.harga, {this.perbaruiHargaBeli = false});
+  const BarisMasuk(this.kodeBarang, this.qty, this.harga, {this.perbaruiHargaBeli = false, this.perbaruiPenawaran = false});
   final String kodeBarang;
   final int qty;
   final double harga;
   final bool perbaruiHargaBeli;
+
+  /// Opsi: harga nota ini jadi penawaran terbaru supplier (dipakai otomatis di PO berikutnya).
+  final bool perbaruiPenawaran;
 }
 
 /// Barang masuk tanpa PO: port restockBatchDetailed + recordRestockFinancials di Kotlin.
@@ -146,6 +149,7 @@ Future<void> barangMasukManual(
     if (b.perbaruiHargaBeli && b.harga > 0 && p != null && p.hargaBeli != b.harga) {
       await r.saveProduct(p.copyWith(hargaBeli: b.harga), isNew: false);
     }
+    if (b.perbaruiPenawaran && nama.isNotEmpty) await r.perbaruiPenawaranDariMasuk(nama, b.kodeBarang, b.harga, hariIni: tgl);
   }
 
   final nilai = isi.fold(0.0, (a, b) => a + b.qty * b.harga);

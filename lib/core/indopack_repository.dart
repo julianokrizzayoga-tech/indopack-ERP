@@ -4641,6 +4641,45 @@ class IndopackRepository {
     return l.firstOrNull;
   }
 
+  /// Lead time janji supplier dari penawaran yang masih berlaku (hari). Dipakai bila belum ada riwayat PO diterima.
+  /// Beberapa barang: ambil yang paling lama, karena PO baru lengkap saat barang terakhir datang.
+  double? leadTimePenawaran(String supplier, {String? kodeBarang, Iterable<String>? kodeBarangs, String? hariIni}) {
+    final t = normalTanggal(hariIni ?? Formatters.getCurrentDateStr());
+    final kode = {?kodeBarang, ...?kodeBarangs};
+    final l = db.store.penawaranSuppliers.values
+        .where((p) =>
+            p.leadTimeHari > 0 &&
+            p.supplier.trim().toLowerCase() == supplier.trim().toLowerCase() &&
+            p.berlakuSampai.compareTo(t) >= 0 &&
+            (kode.isEmpty || kode.contains(p.kodeBarang)))
+        .map((p) => p.leadTimeHari);
+    return l.isEmpty ? null : l.reduce((a, b) => a > b ? a : b).toDouble();
+  }
+
+  /// Opsi saat barang masuk: harga di nota supplier dipakai sebagai penawaran terbaru (yang lama diganti,
+  /// atau dibuat baru berlaku 30 hari). Lead time, minimal qty, dan catatan lama dipertahankan.
+  Future<void> perbaruiPenawaranDariMasuk(String supplier, String kodeBarang, double harga, {String? hariIni}) async {
+    if (supplier.trim().isEmpty || harga <= 0) return;
+    final tgl = normalTanggal(hariIni ?? Formatters.getCurrentDateStr());
+    final lama = db.store.penawaranSuppliers.values
+        .where((p) => p.supplier.trim().toLowerCase() == supplier.trim().toLowerCase() && p.kodeBarang == kodeBarang)
+        .fold<PenawaranSupplierEntity?>(null, (a, p) => a == null || p.berlakuSampai.compareTo(a.berlakuSampai) > 0 ? p : a);
+    if (lama != null && lama.harga == harga && lama.berlakuSampai.compareTo(tgl) >= 0) return;
+    final sampai = DateTime.parse(tgl).add(const Duration(days: 30));
+    final berlaku = lama != null && lama.berlakuSampai.compareTo(tgl) >= 0 ? lama.berlakuSampai : isoTanggal(sampai);
+    await simpanPenawaran(PenawaranSupplierEntity(
+      id: lama?.id ?? 'PNW-${DateTime.now().millisecondsSinceEpoch}-$kodeBarang',
+      supplier: lama?.supplier ?? supplier.trim(),
+      kodeBarang: kodeBarang,
+      harga: harga,
+      minQty: lama?.minQty ?? 0,
+      berlakuSampai: berlaku,
+      catatan: [if ((lama?.catatan ?? '').isNotEmpty) lama!.catatan!, 'Harga dari barang masuk $tgl'].join(' · '),
+      tanggal: tgl,
+      leadTimeHari: lama?.leadTimeHari ?? 0,
+    ));
+  }
+
   // ───────── 3-way match (Odoo: bill control PO · terima · faktur) ─────────
 
   /// Per baris PO: qty dipesan, diterima baik, dan reject, dari mutasi masuk berreferensi "Ref: nomorPO".
@@ -4929,7 +4968,7 @@ class IndopackRepository {
         supplier: termurah?.supplier,
         kodeBeli: termurah?.kodeBarang ?? p.kodeBarang,
         hargaBeli: termurah?.hargaBeli ?? p.hargaBeli,
-        leadTimeHari: termurah == null ? null : lead[termurah.supplier],
+        leadTimeHari: termurah == null ? null : lead[termurah.supplier] ?? leadTimePenawaran(termurah.supplier, kodeBarang: p.kodeBarang),
       ));
     }
     return out;

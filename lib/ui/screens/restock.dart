@@ -206,8 +206,8 @@ class _POBaruScreenState extends State<POBaruScreen> {
   void _pakaiSupplier(SupplierEntity s) {
     setState(() {
       _sup = s;
-      // Lead time nyata dari PO yang sudah diterima; 3 hari bila supplier belum punya riwayat.
-      _lead = gk.repo.leadTimeSupplier()[s.nama];
+      // Lead time nyata dari PO yang sudah diterima; belum ada riwayat: janji di penawaran; tidak ada: 3 hari.
+      _lead = gk.repo.leadTimeSupplier()[s.nama] ?? gk.repo.leadTimePenawaran(s.nama, kodeBarangs: _baris.map((b) => b.p.kodeBarang));
       _datang = DateTime.now().add(Duration(days: _lead?.ceil() ?? 3));
     });
   }
@@ -1047,7 +1047,7 @@ class _BarisMasukForm {
         harga = TextEditingController(text: p.hargaBeli > 0 ? angka(p.hargaBeli.round()) : '');
   final ProductEntity p;
   final TextEditingController qty, dus, harga;
-  bool perbarui = false;
+  bool perbarui = false, perbaruiPenawaran = false;
 
   /// Harga diisi per dus (seperti nota supplier); disimpan per pcs.
   bool hargaPerDus = false;
@@ -1119,7 +1119,7 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
         r,
         baris: [
           for (final b in _baris)
-            BarisMasuk(b.p.kodeBarang, b.pcs, b.hargaPcs, perbaruiHargaBeli: b.perbarui),
+            BarisMasuk(b.p.kodeBarang, b.pcs, b.hargaPcs, perbaruiHargaBeli: b.perbarui, perbaruiPenawaran: b.perbaruiPenawaran),
         ],
         supplier: _supplier,
         pembayaran: _bayar,
@@ -1196,6 +1196,16 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
               if (b.pcs > 0 && b.hargaPcs > 0)
                 Padding(padding: const EdgeInsets.only(top: 4), child: Text('Nilai baris ${rp(b.pcs * b.hargaPcs)}', style: tB)),
               CheckRow(title: 'Perbarui harga beli di master barang', value: b.perbarui, onChanged: (v) => setState(() => b.perbarui = v)),
+              if (_supplier.isNotEmpty)
+                CheckRow(
+                  title: 'Jadikan penawaran terbaru $_supplier',
+                  sub: () {
+                    final pw = gk.repo.penawaranBerlaku(_supplier, b.p.kodeBarang);
+                    return pw == null ? 'Harga ini dipakai otomatis di PO berikutnya' : 'Penawaran sekarang ${rp(pw.harga)}';
+                  }(),
+                  value: b.perbaruiPenawaran,
+                  onChanged: (v) => setState(() => b.perbaruiPenawaran = v),
+                ),
             ]),
           ),
           gap10,
