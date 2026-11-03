@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Warna aksen notifikasi (merah Indopack). -->
+    <color name="notif_merah">#B61722</color>
+</resources>

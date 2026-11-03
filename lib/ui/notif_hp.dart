@@ -23,6 +23,9 @@ class NotifHp {
     channelDescription: 'Jatuh tempo, pembayaran, persetujuan, stok, produksi',
     importance: Importance.high,
     priority: Priority.high,
+    // Ikon kecil wajib putih (aturan Android); warna merah Indopack + logo berwarna di samping teks, seperti app lama.
+    color: Color(0xFFB61722),
+    largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
   );
 
   static Future<void> init() async {
