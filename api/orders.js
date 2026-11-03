@@ -37,7 +37,6 @@ export default async function handler(req, res) {
     teks(body.cupType, 40),
     teks(body.material, 40),
     `Tutup: ${teks(body.lidType, 60) || "-"}`,
-    `Sedotan: ${teks(body.strawType, 60) || "-"}`,
   ].filter(Boolean).join(" · ");
   const sekarang = String(Date.now());
 

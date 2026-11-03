@@ -536,26 +536,8 @@ function ProductDetailPage({ cup, onBack, initialSize = null, allCups = [] }) {
   const spekUkuran = (cup.spek && cup.spek[selectedSize]) || null;
   const [selectedLid, setSelectedLid] = useState(availableLids[0]);
 
-  // Pilihan Sedotan: yang dipasangkan admin di app (Etalase > Pasangan); daftar bawaan bila belum ada.
-  const warnaSedotan = (n) => {
-    const t = n.toLowerCase();
-    if (t.includes("hijau")) return "#16a34a";
-    if (t.includes("hitam")) return "#0f172a";
-    if (t.includes("merah")) return "#b91c1c";
-    if (t.includes("kertas") || t.includes("paper")) return "#d6b98c";
-    return "#cbd5e1";
-  };
-  const availableStraws = [
-    ...(Array.isArray(cup.straws) && cup.straws.length > 0
-      ? cup.straws.map((n) => ({ id: n, name: n, color: warnaSedotan(n), label: n }))
-      : [
-          { id: "boba-hijau", name: "Sedotan Boba Hijau (12mm)", color: "#16a34a", label: "Hijau Boba (12mm)" },
-          { id: "bening", name: "Sedotan Bening Steril (5mm)", color: "#cbd5e1", label: "Bening Steril (5mm)" },
-          { id: "hitam", name: "Sedotan Hitam Cafe (5mm)", color: "#0f172a", label: "Hitam Cafe (5mm)" },
-        ]),
-    { id: "tanpa", name: "Tanpa Sedotan", color: "#94a3b8", label: "Tanpa Sedotan" },
-  ];
-  const [selectedStraw, setSelectedStraw] = useState(availableStraws[0].name);
+  // Indopack tidak menyediakan sedotan: pilihan sedotan tidak ditampilkan.
+  const selectedStraw = "Tanpa Sedotan";
 
   // MOQ & Kuantiti
   const minQty = useMemo(() => {
@@ -579,7 +561,6 @@ function ProductDetailPage({ cup, onBack, initialSize = null, allCups = [] }) {
     `• Ukuran: ${selectedSize}\n` +
     `• Material: ${cup.material || "PP Food Grade"}\n` +
     `• Pasangan Tutup: ${selectedLid}\n` +
-    `• Pilihan Sedotan: ${selectedStraw}\n` +
     `• Jumlah Pesanan: ${quantity.toLocaleString('id-ID')} pcs\n\n` +
     `Mohon info penawaran harga resmi dan langkah pemesanan selanjutnya. Terima kasih!`
   );
@@ -740,33 +721,6 @@ function ProductDetailPage({ cup, onBack, initialSize = null, allCups = [] }) {
                       }`}
                     >
                       {lid}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 3. Pilihan Sedotan */}
-            <div>
-              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-2">
-                3. Pilihan Sedotan
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {availableStraws.map((st) => {
-                  const isActive = selectedStraw === st.name;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => setSelectedStraw(st.name)}
-                      className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs flex items-center gap-2 ${
-                        isActive
-                          ? "bg-red-700 text-white border-2 border-red-700 shadow-md"
-                          : "bg-white text-slate-700 border border-slate-200 hover:border-red-300 hover:text-red-700"
-                      }`}
-                    >
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: st.color }} />
-                      <span>{st.label}</span>
                     </button>
                   );
                 })}

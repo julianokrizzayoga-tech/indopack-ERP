@@ -198,13 +198,14 @@ export default function AdminDashboard() {
           } catch (e) {}
         }
         
-        // Simpan data produk yang diinput user ke API backend
-        if (currentReal.length > 0) {
+        // Server = sumber data. Salinan di browser hanya dikirim bila server masih kosong, supaya
+        // produk yang sudah dihapus dari HP/browser lain tidak muncul lagi.
+        const res = await getLiveProducts(true);
+        const serverAda = res && res.success && Array.isArray(res.data) && res.data.length > 0;
+        if (!serverAda && currentReal.length > 0) {
           await syncAllProducts(currentReal);
         } else {
-          // Cek apakah API memiliki produk yang pernah diinput
-          const res = await getLiveProducts(true);
-          if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
+          if (serverAda) {
             const apiReal = res.data.filter(
               (p) => p && p.id !== 1 && p.id !== 2 && p.id !== 3 && p.isDummy !== true &&
                 !(typeof p.id === 'string' && (p.id.startsWith('dummy-') || p.id.startsWith('prod-pp-') || p.id.startsWith('prod-pet-') || p.id.startsWith('prod-paper-')))
@@ -687,15 +688,28 @@ export default function AdminDashboard() {
   };
 
   // Hapus Produk
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!productToDelete) return;
-    const updated = products.filter((p) => p.id !== productToDelete.id);
-    saveToStorage(updated);
-    try {
-      deleteLiveProduct(productToDelete.id).catch(() => {});
-    } catch (e) {}
-    showToast(`Produk "${productToDelete.name}" berhasil dihapus.`);
+    const target = productToDelete;
     setProductToDelete(null);
+    // Kartu dari master stok app (id STOK-...) dibuat ulang oleh app setiap sinkron, jadi disembunyikan.
+    // Untuk menghapusnya permanen, arsipkan/hapus barangnya di app (Stok).
+    const dariStok = typeof target.id === "string" && target.id.startsWith("STOK-");
+    const updated = dariStok
+      ? products.map((p) => (p.id === target.id ? { ...p, active: false, aktif: false } : p))
+      : products.filter((p) => p.id !== target.id);
+    try {
+      const r = dariStok ? await syncAllProducts(updated) : await deleteLiveProduct(target.id);
+      if (r && r.success === false) throw new Error(r.error || "gagal");
+      saveToStorage(updated);
+      showToast(
+        dariStok
+          ? `"${target.name}" disembunyikan dari toko. Barangnya masih ada di stok app.`
+          : `Produk "${target.name}" berhasil dihapus.`
+      );
+    } catch (e) {
+      showToast(`Gagal menghapus "${target.name}": ${e.message || e}. Cek koneksi lalu coba lagi.`);
+    }
   };
 
   // Tambah Produk
@@ -720,7 +734,7 @@ export default function AdminDashboard() {
       tag: productTag || "Baru",
       desc: productDesc,
       lids: selectedLids.length > 0 ? selectedLids : ["Tanpa Tutup"],
-      straws: selectedStraws.length > 0 ? selectedStraws : ["Tanpa Sedotan"],
+      straws: [],
       img: photoPreview || finalSizeImages[primarySize] || presetImages.bening,
       img2: photoPreview2 || "",
       img3: photoPreview3 || "",
@@ -1623,33 +1637,6 @@ export default function AdminDashboard() {
                           {isSelected && <Check className="w-3.5 h-3.5 text-emerald-700" />}
                         </div>
                         <p className="text-xs font-bold text-slate-900 mt-1 leading-snug">{lid.name}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 4. Pilihan Sedotan */}
-              <div>
-                <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-2">
-                  4. Pilihan Sedotan yang Tersedia
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {availableStraws.map((straw) => {
-                    const isSelected = selectedStraws.includes(straw);
-                    return (
-                      <button
-                        key={straw}
-                        type="button"
-                        onClick={() => toggleStraw(straw)}
-                        className={`cursor-pointer text-xs font-semibold px-4 py-2 rounded-full border transition-colors ${
-                          isSelected
-                            ? "bg-red-700 text-white border-red-700 shadow-sm"
-                            : "bg-white text-slate-600 border-slate-200 hover:border-red-300"
-                        }`}
-                      >
-                        {isSelected && <Check className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />}
-                        {straw}
                       </button>
                     );
                   })}

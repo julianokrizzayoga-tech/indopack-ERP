@@ -126,7 +126,7 @@ function CupCard({ c }) {
 
   return (
     <div className="group relative flex flex-col rounded-2xl bg-white border border-slate-200 overflow-hidden hover:shadow-lg hover:-translate-y-0.5 hover:border-red-200 transition-all duration-300">
-      <div className="relative aspect-[4/3] bg-gradient-to-br from-red-50 to-white overflow-hidden">
+      <div className="relative aspect-[16/10] sm:aspect-[4/3] bg-gradient-to-br from-red-50 to-white overflow-hidden">
         {c.tag && (
           <span className="absolute top-3 left-3 sm:top-4 sm:left-4 z-10 rounded-full bg-red-700 text-white text-xs sm:text-sm font-semibold px-2.5 py-1 sm:px-3 sm:py-1.5 shadow">
             {c.tag}
@@ -141,12 +141,12 @@ function CupCard({ c }) {
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
       </div>
-      <div className="flex flex-col gap-2 p-5 sm:p-6 flex-1 justify-between">
+      <div className="flex flex-col gap-2 p-4 sm:p-6 flex-1 justify-between">
         <div>
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs font-bold text-red-700 uppercase tracking-wider">{c.material || "PP Food Grade"}</span>
           </div>
-          <h3 className="font-display font-bold text-xl text-slate-900">{c.name || selectedCardSize}</h3>
+          <h3 className="font-display font-bold text-lg sm:text-xl text-slate-900">{c.name || selectedCardSize}</h3>
           <p className="text-sm text-slate-500 leading-snug mt-1">{c.desc}</p>
           {/* Pilihan Ukuran Cup Langsung Ganti Foto */}
           <div className="mt-3">
@@ -563,7 +563,7 @@ export default function IndopackCupPrintingUI() {
           </div>
 
           <div className="relative flex items-center justify-center w-full max-w-md mx-auto lg:max-w-none">
-            <div className="relative w-full aspect-[4/3] rounded-[2rem] sm:rounded-[2.5rem] overflow-hidden border border-red-200 shadow-xl bg-white">
+            <div className="relative w-full aspect-[16/10] sm:aspect-[4/3] rounded-[1.5rem] sm:rounded-[2.5rem] overflow-hidden border border-red-200 shadow-xl bg-white">
               <img
                 src={heroCups}
                 alt="IndoPack Custom Cup Printing"
@@ -576,19 +576,19 @@ export default function IndopackCupPrintingUI() {
 
       {/* Trust badges */}
       <section className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-10">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6">
+        <div className="grid grid-cols-3 gap-2 sm:gap-6">
           {[
             { icon: ShieldCheck, title: "Food Grade", sub: "Aman untuk pangan & sertifikasi BPOM" },
             { icon: Printer, title: "Full Color Print", sub: "Hasil cetak tajam, presisi & anti luntur" },
             { icon: Truck, title: "Kirim Cepat", sub: "Siap kirim ke seluruh kota Indonesia" },
           ].map(({ icon: Icon, title, sub }) => (
-            <div key={title} className="flex items-center gap-3 sm:gap-4 rounded-2xl bg-slate-50 border border-slate-100 p-4 sm:p-5">
+            <div key={title} className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-2 sm:gap-4 rounded-2xl bg-slate-50 border border-slate-100 p-3 sm:p-5">
               <div className="h-11 w-11 sm:h-14 sm:w-14 shrink-0 rounded-xl bg-white border border-red-100 flex items-center justify-center">
                 <Icon className="h-5 w-5 sm:h-7 sm:w-7 text-red-700" />
               </div>
               <div>
                 <p className="text-sm sm:text-base font-bold text-slate-800">{title}</p>
-                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">{sub}</p>
+                <p className="hidden sm:block text-sm text-slate-500 mt-0.5">{sub}</p>
               </div>
             </div>
           ))}
@@ -601,13 +601,13 @@ export default function IndopackCupPrintingUI() {
           Cara Pesan Cup Custom
         </h2>
         <p className="text-center text-slate-500 text-sm sm:text-base mt-2 mb-8 sm:mb-12">6 langkah mudah dari pemilihan produk sampai cup jadi</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
           {steps.map((s) => (
-            <div key={s.title} className="flex flex-col items-center text-center rounded-2xl border border-slate-200 p-6 sm:p-8 hover:border-red-200 hover:shadow-sm transition-all bg-white">
-              <div className="h-12 w-12 sm:h-16 sm:w-16 rounded-2xl bg-red-50 flex items-center justify-center mb-4 sm:mb-5">
-                <s.icon className="h-6 w-6 sm:h-8 sm:w-8 text-red-700" />
+            <div key={s.title} className="flex flex-col items-center text-center rounded-2xl border border-slate-200 p-3.5 sm:p-8 hover:border-red-200 hover:shadow-sm transition-all bg-white">
+              <div className="h-10 w-10 sm:h-16 sm:w-16 rounded-xl sm:rounded-2xl bg-red-50 flex items-center justify-center mb-2.5 sm:mb-5">
+                <s.icon className="h-5 w-5 sm:h-8 sm:w-8 text-red-700" />
               </div>
-              <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 mb-2">{s.title}</h3>
+              <h3 className="font-display font-bold text-sm sm:text-lg text-slate-900 mb-1 sm:mb-2">{s.title}</h3>
               <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">{s.desc}</p>
             </div>
           ))}

@@ -9,7 +9,6 @@ const WHATSAPP_NUMBER = "6285228107178";
 const cupSizeOptions = ["8 oz", "12 oz", "14 oz", "16 oz", "18 oz", "22 oz"];
 const cupTypeOptions = ["Single Wall Cup", "Double Wall Cup"];
 const lidOptions = ["Flat Lid 95mm (Datar)", "Dome Lid 95mm (Cembung)", "Strawless Lid 95mm", "Tanpa Lid Cup"];
-const strawOptions = ["Sedotan Plastik", "Sedotan Kertas", "Tanpa Sedotan"];
 const materialOptions = ["PP Cup Bening", "Paper Cup", "PP Cup Dof"];
 
 const MIN_QTY = 1000;
@@ -62,7 +61,6 @@ export default function OrderPage() {
   const [cupSize, setCupSize] = useState(prefill.cupSize || "16 oz");
   const [cupType, setCupType] = useState(prefill.cupType || "Single Wall Cup");
   const [lidType, setLidType] = useState(prefill.lidType || "Flat Lid 95mm (Datar)");
-  const [strawType, setStrawType] = useState(prefill.strawType || "Sedotan Plastik");
   const [material, setMaterial] = useState(prefill.material || "PP Cup Bening");
   const [quantity, setQuantity] = useState(prefill.quantity ? String(prefill.quantity) : "");
   const [touched, setTouched] = useState(false);
@@ -76,11 +74,10 @@ export default function OrderPage() {
       cupSize !== "" &&
       cupType !== "" &&
       lidType !== "" &&
-      strawType !== "" &&
       material !== "" &&
       qtyNumber >= MIN_QTY
     );
-  }, [nama, cupSize, cupType, lidType, strawType, material, qtyNumber]);
+  }, [nama, cupSize, cupType, lidType, material, qtyNumber]);
 
   const adjustQty = (delta) => {
     const next = Math.max(0, qtyNumber + delta);
@@ -98,7 +95,6 @@ export default function OrderPage() {
         cupSize,
         cupType,
         lidType,
-        strawType,
         material,
         quantity: qtyNumber
       });
@@ -114,7 +110,6 @@ export default function OrderPage() {
       `Tipe Cup: ${cupType}`,
       `Material: ${material}`,
       `Tutup (Lid): ${lidType}`,
-      `Sedotan: ${strawType}`,
     ].join("\n");
 
     const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
@@ -234,15 +229,6 @@ export default function OrderPage() {
               <div className="flex flex-wrap gap-2">
                 {lidOptions.map((s) => (
                   <OptionPill key={s} label={s} active={lidType === s} onClick={() => setLidType(s)} />
-                ))}
-              </div>
-            </FieldGroup>
-
-            {/* Straw Type */}
-            <FieldGroup label="Pilihan Sedotan (Straw)">
-              <div className="flex flex-wrap gap-2">
-                {strawOptions.map((s) => (
-                  <OptionPill key={s} label={s} active={strawType === s} onClick={() => setStrawType(s)} />
                 ))}
               </div>
             </FieldGroup>

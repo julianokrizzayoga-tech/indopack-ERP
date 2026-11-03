@@ -34,7 +34,7 @@ const INITIAL_DEFAULT_PRODUCTS = [
     tag: "Baru",
     desc: "Cup berkualitas tinggi food grade untuk cafe & UMKM.",
     lids: ["Dome Lid 95mm (Cembung)", "Flat Lid 95mm (Datar)", "Strawless Lid (Kopi Panas/Cold Foam)"],
-    straws: ["Sedotan Plastik Higienis", "Sedotan Kertas Eco-Friendly"],
+    straws: [],
     img: "/assets/cup_16oz.jpeg",
     fotoUrl: "/assets/cup_16oz.jpeg",
     img2: "/assets/cup2.jpeg",
@@ -178,10 +178,7 @@ export default async function handler(req, res) {
           Array.isArray(body.lids) && body.lids.length > 0
             ? body.lids
             : ["Flat Lid 95mm", "Dome Lid 95mm"],
-        straws:
-          Array.isArray(body.straws) && body.straws.length > 0
-            ? body.straws
-            : ["Sedotan Plastik Higienis"],
+        straws: [],
         img: imgVal,
         fotoUrl: imgVal,
         img2: img2Val,
