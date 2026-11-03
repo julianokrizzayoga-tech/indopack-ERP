@@ -7,3 +7,6 @@ dist
 
 .vercel
 .claude
+
+# Build app Flutter web (dari C:/src/gudangku_flutter: flutter build web --base-href /app/)
+public/app/
