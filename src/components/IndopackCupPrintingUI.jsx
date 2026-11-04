@@ -1,3 +1,4 @@
+import { urlKecil } from "../utils/gambar";
 import { useState, useEffect } from "react";
 import { getLiveBrands, getLiveProducts, syncAllBrands, syncAllProducts } from "../utils/api";
 import { Link } from "react-router-dom";
@@ -136,7 +137,7 @@ function CupCard({ c }) {
           Ukuran: {selectedCardSize}
         </span>
         <img
-          src={activePhoto}
+          src={urlKecil(activePhoto, 800)}
           alt={`Cup ${selectedCardSize} ${c.name || ""}`}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />

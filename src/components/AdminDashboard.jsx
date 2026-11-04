@@ -1,3 +1,4 @@
+import { unggahDataUrl, urlKecil } from "../utils/gambar";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -525,6 +526,13 @@ export default function AdminDashboard() {
     });
   };
 
+  // Foto produk & logo ke Cloudinary. Gagal = tampil pesan, tidak jatuh ke base64 di dokumen Firestore (batas 1 MB).
+  const fotoKeCloud = async (file) => {
+    showToast("Mengunggah foto...");
+    return unggahDataUrl(await compressImage(file, 1200, 1200, 0.8));
+  };
+  const toastGagalFoto = (err) => showToast(`${err?.message || "Upload foto gagal"}. Cek koneksi lalu coba lagi.`);
+
   const handleBrandLogoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -533,18 +541,13 @@ export default function AdminDashboard() {
         return;
       }
       try {
+        showToast("Mengunggah logo...");
         const compressed = await compressImage(file);
         const cleaned = await cleanAndTrimLogo(compressed);
-        setBrandLogoPreview(cleaned);
+        setBrandLogoPreview(await unggahDataUrl(cleaned));
         showToast("Logo berhasil dimuat & disesuaikan tanpa bingkai!");
       } catch (err) {
-        console.warn("Logo compression error:", err);
-        const reader = new FileReader();
-        reader.onloadend = async () => {
-          const cleaned = await cleanAndTrimLogo(reader.result);
-          setBrandLogoPreview(cleaned);
-        };
-        reader.readAsDataURL(file);
+        toastGagalFoto(err);
       }
       e.target.value = "";
     }
@@ -599,14 +602,16 @@ export default function AdminDashboard() {
     const file = e.target.files?.[0];
     if (file && editingSizeKey) {
       try {
-        const compressed = await compressImage(file, 600, 450, 0.85);
+        const compressed = await fotoKeCloud(file);
         setSizeImages((prev) => ({ ...prev, [editingSizeKey]: compressed }));
         const currentCup = cupGudangOptions.find((c) => c.id === selectedCupCode);
         if (currentCup && currentCup.size === editingSizeKey) {
           setPhotoPreview(compressed);
         }
         showToast(`Foto ukuran ${editingSizeKey} berhasil diperbarui!`);
-      } catch (err) {}
+      } catch (err) {
+        toastGagalFoto(err);
+      }
       e.target.value = "";
     }
   };
@@ -616,7 +621,7 @@ export default function AdminDashboard() {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 600, 450, 0.85);
+        const compressed = await fotoKeCloud(file);
         setPhotoPreview(compressed);
         const currentCup = cupGudangOptions.find((c) => c.id === selectedCupCode);
         if (currentCup?.size) {
@@ -624,16 +629,7 @@ export default function AdminDashboard() {
         }
         showToast("Foto berhasil dimuat & otomatis disesuaikan (auto-fit 4:3)!");
       } catch (err) {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setPhotoPreview(reader.result);
-          const currentCup = cupGudangOptions.find((c) => c.id === selectedCupCode);
-          if (currentCup?.size) {
-            setSizeImages((prev) => ({ ...prev, [currentCup.size]: reader.result }));
-          }
-          showToast("Foto berhasil dimuat & otomatis disesuaikan (auto-fit 4:3)!");
-        };
-        reader.readAsDataURL(file);
+        toastGagalFoto(err);
       }
       e.target.value = "";
     }
@@ -643,10 +639,12 @@ export default function AdminDashboard() {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 600, 450, 0.85);
+        const compressed = await fotoKeCloud(file);
         setPhotoPreview2(compressed);
         showToast("Foto 2 berhasil dimuat!");
-      } catch (err) {}
+      } catch (err) {
+        toastGagalFoto(err);
+      }
       e.target.value = "";
     }
   };
@@ -655,10 +653,12 @@ export default function AdminDashboard() {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 600, 450, 0.85);
+        const compressed = await fotoKeCloud(file);
         setPhotoPreview3(compressed);
         showToast("Foto 3 berhasil dimuat!");
-      } catch (err) {}
+      } catch (err) {
+        toastGagalFoto(err);
+      }
       e.target.value = "";
     }
   };
@@ -667,10 +667,12 @@ export default function AdminDashboard() {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const compressed = await compressImage(file, 600, 450, 0.85);
+        const compressed = await fotoKeCloud(file);
         setLidPhotoPreview(compressed);
         showToast("Foto tutup berhasil dimuat!");
-      } catch (err) {}
+      } catch (err) {
+        toastGagalFoto(err);
+      }
       e.target.value = "";
     }
   };
@@ -918,7 +920,7 @@ export default function AdminDashboard() {
                     {/* Photo Preview Auto-fit */}
                     <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
                       <img
-                        src={p.img}
+                        src={urlKecil(p.img, 600)}
                         alt={p.name}
                         className="w-full h-full object-cover"
                       />

@@ -1,3 +1,4 @@
+import { urlKecil } from "../utils/gambar";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { getLiveProducts, syncAllProducts } from "../utils/api";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -100,7 +101,7 @@ function CatalogCard({ c, onOpenDetail, selectedFilterSize }) {
           Ukuran: {displaySize}
         </span>
         <img
-          src={displayImg}
+          src={urlKecil(displayImg, 800)}
           alt={`Cup ${displaySize} ${c.material}`}
           loading="lazy"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -884,7 +885,7 @@ function DynamicCupPreview({
         {/* Gambar Cup Full Dimensi Sesuai Ukuran yang Dipilih */}
         <img
           data-testid="main-cup-photo"
-          src={cupPhotos[activePhotoIdx] || activeSizePhoto}
+          src={urlKecil(cupPhotos[activePhotoIdx] || activeSizePhoto, 1200)}
           alt={`${cup.name} Ukuran ${selectedSize} foto ${activePhotoIdx + 1}`}
           className="w-full h-full object-cover transition-all duration-300"
         />
@@ -929,7 +930,7 @@ function DynamicCupPreview({
                   : "border-slate-200 opacity-70 hover:opacity-100 hover:border-slate-300"
               }`}
             >
-              <img src={src} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
+              <img src={urlKecil(src, 200)} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
               <span className="absolute bottom-1 right-1 text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/60 text-white">
                 {idx === 0 ? ` Cup ${selectedSize}` : `Sudut ${idx + 1}`}
               </span>
