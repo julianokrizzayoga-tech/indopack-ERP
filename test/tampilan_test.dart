@@ -10,6 +10,8 @@ import 'package:gudangku/main.dart';
 import 'package:gudangku/ui/app.dart';
 import 'package:gudangku/ui/kit.dart';
 import 'package:gudangku/ui/routes.dart';
+import 'package:gudangku/core/aturan_mutasi.dart';
+import 'package:gudangku/ui/screens/aturan_mutasi.dart';
 import 'package:gudangku/ui/screens/tindak_lanjut.dart';
 import 'package:gudangku/ui/screens/buat_invoice.dart';
 import 'package:gudangku/ui/screens/dashboard.dart';
@@ -179,6 +181,21 @@ void main() {
   testWidgets('ppn bulanan', (t) async => render(t, 'ppn', const PpnScreen(), h: 900));
   testWidgets('kelengkapan barang', (t) async => render(t, 'kelengkapan_barang', const KelengkapanBarangScreen(), h: 1400));
   testWidgets('tindak lanjut', (t) async => render(t, 'tindak_lanjut', const TindakLanjutScreen(), h: 1000));
+  testWidgets('aturan mutasi', (t) async {
+    await t.runAsync(() async {
+      await gk.repo.simpanAturanMutasi(const [
+        AturanMutasi(kata: 'PLN', masuk: false, kategori: 'Listrik', keterangan: 'Bayar listrik'),
+        AturanMutasi(kata: 'SPBU', masuk: false, kategori: 'Bensin & ongkir'),
+      ]);
+      await gk.repo.imporMutasiBank(const [
+        BarisMutasiBank(tanggal: '2026-11-03', nominal: 512345, masuk: false, keterangan: 'TRSF E-BANKING DB PLN 88123'),
+        BarisMutasiBank(tanggal: '2026-11-03', nominal: 150125, masuk: false, keterangan: 'DEBIT SPBU PERTAMINA 3412'),
+        BarisMutasiBank(tanggal: '2026-11-03', nominal: 77777, masuk: false, keterangan: 'TRSF KE BUDI SANTOSO'),
+      ], rekening: 'BCA Utama');
+    });
+    await render(t, 'aturan_mutasi', const RekonsiliasiScreen(), h: 1400);
+    await render(t, 'aturan_mutasi_sheet', const RekonsiliasiScreen(), h: 900, buka: aturanMutasiSheet);
+  });
   testWidgets('tindak lanjut terisi', (t) async {
     final kini = DateTime.now();
     await t.runAsync(() async {

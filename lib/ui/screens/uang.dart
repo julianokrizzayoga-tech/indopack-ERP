@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/aturan_mutasi.dart';
 import '../../core/akuntansi.dart' show BebanRutin, KELOMPOK_BEBAN, bacaKategoriBeban, normalTanggal, refBebanRutin;
 import '../../core/entities.dart';
 import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK, KATEGORI_EKUITAS, KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
@@ -20,6 +21,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'aturan_mutasi.dart';
 import 'ekspor.dart' show bagikanXlsx, pilihPeriodeEkspor;
 import 'order_sheets.dart' show pilihTanggal;
 
@@ -1163,7 +1165,10 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
           title: 'Rekonsiliasi bank',
           subtitle: '${_rekening ?? 'Semua rekening'} · ${m.length} mutasi',
           back: true,
-          actions: [GkIconButton(icon: Icons.upload_file_rounded, label: 'Impor mutasi', onTap: _bukaSheetImpor)],
+          actions: [
+            GkIconButton(icon: Icons.rule_rounded, label: 'Aturan otomatis', onTap: () => aturanMutasiSheet(context)),
+            GkIconButton(icon: Icons.upload_file_rounded, label: 'Impor mutasi', onTap: _bukaSheetImpor),
+          ],
           bottom: _filter == 'Belum tercatat' && dipilih.isNotEmpty
               ? StickyBar(children: [
                   GkButton('Catat ${dipilih.length} ke buku kas · ${rpRingkas(totalPilih)}', wide: true, busy: _busy, icon: Icons.playlist_add_check_rounded, onTap: () => _catat(belum)),
@@ -1193,6 +1198,7 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
                 onChanged: (v) => setState(() => _filter = v),
               ),
               gap10,
+              if (_filter == 'Belum tercatat') KartuAturanSiap(belum: belum, rekening: _rekening),
               if (_filter == 'Belum tercatat' && belum.isNotEmpty)
                 const Padding(padding: EdgeInsets.only(bottom: 10), child: Note('Cek kategori & keterangan, lalu catat semua sekaligus. Kategori disarankan dari mutasi sebelumnya.')),
               if (tampil.isEmpty) GkCard(child: Text('Tidak ada mutasi di sini.', style: tMuted)),
@@ -1269,6 +1275,10 @@ class _KartuCatatMutasi extends StatelessWidget {
                 }
               }),
               if (isi.kategori != null && gk.repo.saranKategoriMutasi(x) == isi.kategori) Text('saran', style: tSmall),
+              if (isi.kategori != null && gk.repo.aturanUntukMutasi(x) == null)
+                GkButton('Jadikan aturan', kind: BtnKind.text, small: true, onTap: () {
+                  ubahAturanSheet(context, kataAwal: IndopackRepository.kataKunciMutasi(x.keterangan), masukAwal: _mutasiMasuk(x), kategoriAwal: isi.kategori);
+                }),
             ]),
             gap10,
             GkField(label: 'Keterangan', controller: isi.ket, white: true),
