@@ -7,6 +7,8 @@ import '../../core/entities.dart';
 import '../../core/indopack_repository.dart';
 import '../../core/jadwal_produksi.dart';
 import '../../core/pdf_service.dart';
+import '../../core/tindak_lanjut.dart';
+import 'tindak_lanjut.dart' show TugasSection;
 import '../app.dart';
 import '../bukti.dart';
 import '../data.dart';
@@ -253,6 +255,7 @@ class OrderDetailScreen extends StatelessWidget {
                 _Laba(x.laba!),
               ],
             ],
+            if (!gk.isOperator) TugasSection(refTipe: refInvoice, refId: inv.id),
             if (x.riwayat.isNotEmpty) ...[
               const SectionHeader('Riwayat'),
               RiwayatList(x.riwayat.take(15).toList()),

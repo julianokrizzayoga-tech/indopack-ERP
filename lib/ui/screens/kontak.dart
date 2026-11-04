@@ -9,6 +9,8 @@ import '../../core/entities.dart';
 import '../../core/helpers.dart' show TAHAP_PROSPEK, galeriDesain;
 import '../../core/indopack_repository.dart';
 import '../../core/laporan_excel.dart';
+import '../../core/tindak_lanjut.dart';
+import 'tindak_lanjut.dart' show TugasSection;
 import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
@@ -262,6 +264,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                   ])),
                 ],
                 OrangKontakSection(bacaOrangKontak(c.kontakLain), (l) => gk.repo.saveCustomer(c.copyWith(kontakLain: tulisOrangKontak(l)))),
+                TugasSection(refTipe: refCustomer, refId: c.id),
                 const SectionHeader('Riwayat perubahan'),
                 RiwayatDokumen([c.id]),
               ],

@@ -12,6 +12,7 @@ import 'screens/restock.dart';
 import 'screens/sistem.dart';
 import 'screens/stok.dart';
 import 'screens/surat_jalan.dart';
+import 'screens/tindak_lanjut.dart';
 import 'screens/kontak.dart';
 import '../core/analitik.dart' show JenisGrafik;
 import 'screens/grafik.dart';
@@ -39,6 +40,7 @@ void daftarRute() {
     'papan_produksi': () => const PapanProduksiScreen(),
     'gantt_produksi': () => const GanttProduksiScreen(),
     'kelengkapan_barang': () => const KelengkapanBarangScreen(),
+    'tindak_lanjut': () => const TindakLanjutScreen(),
     'etalase': () => const EtalaseScreen(),
     'opname': () => const StokOpnameScreen(),
     'master_list': () => const MasterListScreen(),

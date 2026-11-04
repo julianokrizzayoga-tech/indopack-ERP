@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
+import '../../core/tindak_lanjut.dart';
 import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
@@ -56,6 +57,7 @@ class LainnyaScreen extends StatelessWidget {
             MenuGrid(children: [
               t('Cashflow', Icons.account_balance_wallet_rounded, Tone.ink, 'cashflow'),
               t('Hutang Piutang', Icons.request_quote_outlined, Tone.amber, 'hutang_piutang', badge: lewat),
+              t('Tindak lanjut', Icons.task_alt_rounded, Tone.red, 'tindak_lanjut', badge: gk.repo.antreanTagih().length + gk.repo.tugasJatuhTempo()),
               t('Laporan', Icons.insights_rounded, Tone.sky, 'laporan'),
             ]),
             const SectionHeader('Sistem'),

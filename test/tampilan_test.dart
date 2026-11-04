@@ -10,6 +10,7 @@ import 'package:gudangku/main.dart';
 import 'package:gudangku/ui/app.dart';
 import 'package:gudangku/ui/kit.dart';
 import 'package:gudangku/ui/routes.dart';
+import 'package:gudangku/ui/screens/tindak_lanjut.dart';
 import 'package:gudangku/ui/screens/buat_invoice.dart';
 import 'package:gudangku/ui/screens/dashboard.dart';
 import 'package:gudangku/ui/screens/hpp.dart';
@@ -177,6 +178,24 @@ void main() {
   testWidgets('nilai stok per tanggal', (t) async => render(t, 'nilai_stok', const NilaiStokScreen(), h: 1300));
   testWidgets('ppn bulanan', (t) async => render(t, 'ppn', const PpnScreen(), h: 900));
   testWidgets('kelengkapan barang', (t) async => render(t, 'kelengkapan_barang', const KelengkapanBarangScreen(), h: 1400));
+  testWidgets('tindak lanjut', (t) async => render(t, 'tindak_lanjut', const TindakLanjutScreen(), h: 1000));
+  testWidgets('tindak lanjut terisi', (t) async {
+    final kini = DateTime.now();
+    await t.runAsync(() async {
+      for (final (id, telat) in [('TL-1', 20), ('TL-2', 8), ('TL-3', -1)]) {
+        gk.db.store.invoices[id] = InvoiceEntity(
+          id: id, nomorInvoice: 'INV/IPL/11/26/$id', customerId: gk.db.store.customers.keys.first, tanggal: '2026-10-01',
+          subtotal: 2500000, totalAkhir: 2500000, remainingAmount: 2500000, statusApproval: 'Disetujui', statusPesanan: 'Dikirim',
+          tanggalKirim: '2026-10-05', dueDate: kini.subtract(Duration(days: telat)).millisecondsSinceEpoch);
+      }
+    });
+    await render(t, 'tindak_lanjut_isi', const TindakLanjutScreen(), h: 1000);
+    await t.runAsync(() async {
+      for (final id in ['TL-1', 'TL-2', 'TL-3']) {
+        gk.db.store.invoices.remove(id);
+      }
+    });
+  });
   testWidgets('papan produksi', (t) async => render(t, 'papan_produksi', const PapanProduksiScreen(), h: 1400));
   testWidgets('gantt produksi', (t) async => render(t, 'gantt_produksi', const GanttProduksiScreen(), h: 900));
   testWidgets('penyesuaian harga', (t) async {
