@@ -122,7 +122,7 @@ abstract class LocalSyncStore {
 }
 
 /// Field profil berupa daftar baris "kunci|..." (kunci = kolom pertama) yang digabung per baris saat sinkron.
-const daftarBarisProfil = {'daftarMesin', 'daftarKendaraan', 'daftarKemasan', 'aturanEkspedisi', 'riwayatBerhenti', 'provinsiGratis'};
+const daftarBarisProfil = {'daftarMesin', 'daftarKendaraan', 'daftarKemasan', 'aturanEkspedisi', 'aturanMutasi', 'riwayatBerhenti', 'provinsiGratis'};
 
 /// Gabung 3 arah per baris: perubahan HP ini (lokal dibanding dasar) diterapkan ke versi awan terbaru,
 /// jadi dua admin yang mengubah item berbeda tidak saling menghapus. Urutan mengikuti lokal, lalu baris baru dari awan.

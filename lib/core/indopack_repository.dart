@@ -12,6 +12,7 @@ import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'jadwal_produksi.dart';
 import 'kemas.dart';
+import 'aturan_mutasi.dart';
 import 'tindak_lanjut.dart';
 import 'ongkir.dart' show Kemasan, Kendaraan, KinerjaKurir, bacaKemasan, bacaKendaraan, kunciKurir, tulisKemasan, tulisKendaraan;
 
@@ -8090,6 +8091,8 @@ class IndopackRepository {
 
   /// Saran kategori: belajar dari mutasi sebelumnya dengan kata kunci sama yang sudah tercatat, lalu aturan bawaan.
   String? saranKategoriMutasi(BankMutationEntity m) {
+    final aturan = aturanUntukMutasi(m);
+    if (aturan != null) return aturan.kategori;
     final masuk = m.keterangan.startsWith(PREFIX_MUTASI_MASUK);
     final kunci = kataKunciMutasi(m.keterangan);
     if (kunci != null) {
