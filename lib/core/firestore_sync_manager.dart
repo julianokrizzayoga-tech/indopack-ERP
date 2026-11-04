@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_manager.dart';
 import 'entities.dart';
+import 'opname.dart';
 import 'tindak_lanjut.dart';
 
 /// Stok gabungan: nilai cloud + perubahan lokal yang belum terkirim
@@ -106,6 +107,9 @@ abstract class LocalSyncStore {
 
   void upsertAktivitas(AktivitasEntity a);
   void deleteAktivitasById(String id);
+
+  void upsertPermintaanOpname(PermintaanOpname p);
+  void deletePermintaanOpnameById(String id);
 
   void upsertHppCustomer(HppCustomerEntity hpp);
   void deleteHppCustomerById(String id);
@@ -577,6 +581,25 @@ class FirestoreSyncManager {
               final d = change.doc.data();
               if (d == null) continue;
               store.upsertProspek(ProspekEntity.fromFirestore(change.doc.id, d));
+            }
+          } finally {
+            isApplyingRemoteChanges = false;
+          }
+        }, onError: (_) {}),
+      );
+
+      // Selisih opname yang menunggu ACC Owner.
+      _listeners.add(
+        fs.collection('opname_permintaan').snapshots().listen((snapshot) {
+          isApplyingRemoteChanges = true;
+          try {
+            for (final change in snapshot.docChanges) {
+              if (change.type == DocumentChangeType.removed) {
+                store.deletePermintaanOpnameById(change.doc.id);
+                continue;
+              }
+              final d = change.doc.data();
+              if (d != null) store.upsertPermintaanOpname(PermintaanOpname.fromFirestore(change.doc.id, d));
             }
           } finally {
             isApplyingRemoteChanges = false;
@@ -1317,7 +1340,7 @@ class FirestoreSyncManager {
   static const koleksiDataUji = [
     'invoices', 'invoice_items', 'payments', 'surat_jalan', 'cashflow_transactions', 'debts', 'production_tasks',
     'retur_barang', 'purchase_orders', 'stock_movements', 'stock_batches', 'task_invoice_refs', 'jurnal',
-    'activity_logs', 'hpp_customer', 'prospek', 'penawaran_supplier', 'aktivitas',
+    'activity_logs', 'hpp_customer', 'prospek', 'penawaran_supplier', 'aktivitas', 'opname_permintaan',
   ];
 
   /// Owner: hapus data uji di cloud. Semua HP ikut mengosongkan datanya lewat sinyal `system/meta`.

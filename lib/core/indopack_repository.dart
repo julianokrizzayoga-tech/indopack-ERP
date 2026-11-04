@@ -13,6 +13,7 @@ import 'helpers.dart';
 import 'jadwal_produksi.dart';
 import 'kemas.dart';
 import 'aturan_mutasi.dart';
+import 'opname.dart';
 import 'tindak_lanjut.dart';
 import 'ongkir.dart' show Kemasan, Kendaraan, KinerjaKurir, bacaKemasan, bacaKendaraan, kunciKurir, tulisKemasan, tulisKendaraan;
 
@@ -629,6 +630,7 @@ class InMemorySyncStore implements LocalSyncStore {
   late final karyawans = TrackedMap<KaryawanEntity>('karyawans', log);
   late final penawaranSuppliers = TrackedMap<PenawaranSupplierEntity>('penawaranSuppliers', log);
   late final aktivitas = TrackedMap<AktivitasEntity>('aktivitas', log);
+  late final permintaanOpname = TrackedMap<PermintaanOpname>('permintaanOpname', log);
   CompanyProfileEntity? _companyProfile;
   CompanyProfileEntity? get companyProfile => _companyProfile;
   set companyProfile(CompanyProfileEntity? p) {
@@ -658,6 +660,7 @@ class InMemorySyncStore implements LocalSyncStore {
     karyawans.clear();
     penawaranSuppliers.clear();
     aktivitas.clear();
+    permintaanOpname.clear();
     _companyProfile = null;
   }
 
@@ -824,6 +827,16 @@ class InMemorySyncStore implements LocalSyncStore {
   }
 
   @override
+  void upsertPermintaanOpname(PermintaanOpname p) {
+    permintaanOpname[p.id] = p;
+  }
+
+  @override
+  void deletePermintaanOpnameById(String id) {
+    permintaanOpname.remove(id);
+  }
+
+  @override
   void upsertHppCustomer(HppCustomerEntity hpp) {
     hppCustomers[hpp.id] = hpp;
   }
@@ -923,6 +936,7 @@ class AppDatabase {
       store.hppCustomers.clear();
       store.penawaranSuppliers.clear();
       store.aktivitas.clear();
+      store.permintaanOpname.clear();
       stockMovements.clear();
       stockBatches.clear();
       priceHistories.clear();
@@ -5314,6 +5328,12 @@ class IndopackRepository {
       'Pesanan menunggu stok polos',
       'Cup/tutup polos kurang untuk dikirim, restock dulu',
       'stock/restock',
+    );
+    tambah(
+      permintaanOpnameMenunggu.length,
+      'Selisih opname menunggu ACC',
+      'Selisih stok besar yang perlu diputuskan Owner',
+      'approvals',
     );
     tambah(
       antreanTagih(tgl).length,

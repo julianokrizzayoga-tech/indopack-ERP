@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
 import 'entities.dart';
+import 'opname.dart';
 import 'tindak_lanjut.dart';
 import 'firestore_sync_manager.dart';
 import 'indopack_repository.dart';
@@ -60,6 +61,7 @@ class LocalDb {
     'karyawans': _map(db.store.karyawans, (e) => e.toJson(), karyawanEntityFromJson, (e) => e.id),
     'penawaranSuppliers': _map(db.store.penawaranSuppliers, (e) => e.toJson(), penawaranSupplierEntityFromJson, (e) => e.id),
     'aktivitas': _map(db.store.aktivitas, (e) => e.toJson(), aktivitasFromJson, (e) => e.id),
+    'permintaanOpname': _map(db.store.permintaanOpname, (e) => e.toJson(), permintaanOpnameFromJson, (e) => e.id),
     'hppCustomers': _map(db.store.hppCustomers, (e) => e.toJson(), hppCustomerEntityFromJson, (e) => e.id),
     'productBoms': _map(db.store.productBoms, (e) => e.toJson(), productBomEntityFromJson, (e) => e.kodeBarang),
     'companyProfile': (
@@ -234,6 +236,9 @@ class LocalDb {
           case 'penawaranSuppliers':
             final v = s.penawaranSuppliers[k];
             if (v != null) FirestoreSyncManager.syncDoc('penawaran_supplier', v.id, v.toFirestoreMap());
+          case 'permintaanOpname':
+            final v = s.permintaanOpname[k];
+            if (v != null) FirestoreSyncManager.syncDoc('opname_permintaan', v.id, v.toFirestoreMap());
           case 'aktivitas':
             final v = s.aktivitas[k];
             if (v != null) FirestoreSyncManager.syncDoc('aktivitas', v.id, v.toFirestoreMap());
