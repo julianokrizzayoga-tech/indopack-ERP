@@ -12,6 +12,7 @@ import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'jadwal_produksi.dart';
 import 'kemas.dart';
+import 'tindak_lanjut.dart';
 import 'ongkir.dart' show Kemasan, Kendaraan, KinerjaKurir, bacaKemasan, bacaKendaraan, kunciKurir, tulisKemasan, tulisKendaraan;
 
 // ----------------------------------------------------
@@ -177,7 +178,7 @@ class Tindakan {
   /// Urutan kerja harian (Fase 11.9): 0 pagi (ACC, produksi, DP, restock), 1 siang (kirim, tagih, supplier), 2 sore (beban, data).
   int get waktu => switch (rute) {
         'approvals' || 'production' || 'tugas_saya' || 'invoices' || 'stock' || 'stock/restock' => 0,
-        'surat_jalan' || 'umur_piutang' || 'hutang_piutang' || 'prospek' || 'penyesuaian_harga' || 'suppliers' || 'cocok_pembelian' => 1,
+        'surat_jalan' || 'umur_piutang' || 'hutang_piutang' || 'tindak_lanjut' || 'prospek' || 'penyesuaian_harga' || 'suppliers' || 'cocok_pembelian' => 1,
         _ => 2,
       };
 
@@ -626,6 +627,7 @@ class InMemorySyncStore implements LocalSyncStore {
   late final productBoms = TrackedMap<ProductBomEntity>('productBoms', log);
   late final karyawans = TrackedMap<KaryawanEntity>('karyawans', log);
   late final penawaranSuppliers = TrackedMap<PenawaranSupplierEntity>('penawaranSuppliers', log);
+  late final aktivitas = TrackedMap<AktivitasEntity>('aktivitas', log);
   CompanyProfileEntity? _companyProfile;
   CompanyProfileEntity? get companyProfile => _companyProfile;
   set companyProfile(CompanyProfileEntity? p) {
@@ -654,6 +656,7 @@ class InMemorySyncStore implements LocalSyncStore {
     productBoms.clear();
     karyawans.clear();
     penawaranSuppliers.clear();
+    aktivitas.clear();
     _companyProfile = null;
   }
 
@@ -810,6 +813,16 @@ class InMemorySyncStore implements LocalSyncStore {
   }
 
   @override
+  void upsertAktivitas(AktivitasEntity a) {
+    aktivitas[a.id] = a;
+  }
+
+  @override
+  void deleteAktivitasById(String id) {
+    aktivitas.remove(id);
+  }
+
+  @override
   void upsertHppCustomer(HppCustomerEntity hpp) {
     hppCustomers[hpp.id] = hpp;
   }
@@ -908,6 +921,7 @@ class AppDatabase {
       store.purgeOperationalTables();
       store.hppCustomers.clear();
       store.penawaranSuppliers.clear();
+      store.aktivitas.clear();
       stockMovements.clear();
       stockBatches.clear();
       priceHistories.clear();
@@ -5299,6 +5313,18 @@ class IndopackRepository {
       'Pesanan menunggu stok polos',
       'Cup/tutup polos kurang untuk dikirim, restock dulu',
       'stock/restock',
+    );
+    tambah(
+      antreanTagih(tgl).length,
+      'Tagihan perlu diingatkan',
+      'Penagihan bertingkat: kirim pengingat ke customer',
+      'tindak_lanjut',
+    );
+    tambah(
+      tugasJatuhTempo(tgl),
+      'Tugas tindak lanjut',
+      'Tenggatnya hari ini atau sudah lewat',
+      'tindak_lanjut',
     );
     tambah(
       followUp,

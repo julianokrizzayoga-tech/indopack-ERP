@@ -91,6 +91,17 @@ class PengingatTagihan {
     return sb.toString();
   }
 
+  /// Teks per tingkat penagihan: 0-1 pengingat biasa, 2 lebih tegas, 3 minta kepastian hari ini.
+  static String pesanTingkat(int tingkat, String pihak, String keterangan, double sisa, String jatuhTempo, int telatHari, String hariIni, RekeningWa? rekening) {
+    if (tingkat <= 1) return pesanPengingat(pihak, keterangan, sisa, jatuhTempo, hariIni, rekening);
+    final t = _tujuanTransfer(rekening);
+    final minta = tingkat == 2
+        ? 'Mohon segera diselesaikan, atau kabari kami jadwal pembayarannya.'
+        : 'Mohon konfirmasi jadwal pembayaran hari ini supaya bisa kami bantu.';
+    return 'Halo $pihak, tagihan $keterangan sebesar *${Formatters.formatRupiah(sisa)}* sudah lewat $telatHari hari dari jatuh tempo $jatuhTempo.\n'
+        '$minta${t == null ? '' : '\n$t'}\nAbaikan pesan ini jika sudah membayar. Terima kasih.';
+  }
+
   /// [tagihan] = (nomor invoice, tanggal, sisa).
   static String pesanRekap(String namaCustomer, List<(String, String, double)> tagihan, RekeningWa? rekening) {
     final sb = StringBuffer()
