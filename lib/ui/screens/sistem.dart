@@ -14,6 +14,8 @@ import '../../core/helpers.dart' show ALASAN_REJECT_BAWAAN, ALASAN_TELAT_BAWAAN,
 import '../../core/payment_methods.dart';
 import '../../core/pdf_service.dart' show InvoiceTemplate;
 import '../../core/pengaturan_lokal.dart';
+import '../../core/opname.dart';
+import 'opname_acc.dart';
 import '../app.dart';
 import '../bukti.dart';
 import '../data.dart';
@@ -56,23 +58,26 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
         final inv = gk.db.store.invoices.values.where((i) => i.statusApproval == 'Menunggu Persetujuan').toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
         final kas = gk.db.store.cashflowTransactions.values.where((t) => t.statusApproval == 'Menunggu Persetujuan' || t.statusApproval == 'PENDING').toList()
           ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-        final total = inv.length + kas.length;
+        final opname = gk.repo.permintaanOpnameMenunggu;
+        final total = inv.length + kas.length + opname.length;
         return GkPage(
           title: 'Persetujuan',
           under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [const OwnerTag(), Text('$total menunggu', style: tSmall)]),
           back: true,
           children: [
             FilterChips<String>(
-              items: [('Semua', 'Semua', total), ('Invoice', 'Invoice', inv.length), ('Kas', 'Kas', kas.length)],
+              items: [('Semua', 'Semua', total), ('Invoice', 'Invoice', inv.length), ('Kas', 'Kas', kas.length), ('Opname', 'Opname', opname.length)],
               value: _f,
               onChanged: (v) => setState(() => _f = v),
             ),
             gap10,
             if (total == 0) const EmptyState(icon: Icons.verified_user_outlined, title: 'Tidak ada yang menunggu', message: 'Semua permintaan sudah diputuskan.'),
-            if (_f != 'Kas')
+            if (_f == 'Semua' || _f == 'Invoice')
               for (final i in inv) ...[_KartuApprovalInvoice(i, alasan[i.id] ?? const []), gap10],
-            if (_f != 'Invoice')
+            if (_f == 'Semua' || _f == 'Kas')
               for (final t in kas) ...[_KartuApprovalKas(t), gap10],
+            if (_f == 'Semua' || _f == 'Opname')
+              for (final p in opname) ...[KartuAccOpname(p), gap10],
           ],
         );
       },

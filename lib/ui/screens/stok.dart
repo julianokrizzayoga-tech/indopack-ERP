@@ -17,6 +17,8 @@ import '../nav.dart';
 import '../widgets.dart';
 import '../../core/ongkir.dart' show Kemasan;
 import 'kemasan_sheet.dart';
+import 'opname_acc.dart';
+import '../../core/opname.dart';
 import 'ekspor.dart' show bagikanXlsx, pilihPeriodeEkspor;
 import 'restock.dart' show BarangMasukScreen;
 
@@ -1285,16 +1287,25 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
   late final Map<String, int> _hitung = {
     for (final e in ((gk.local.box.get('opname_sesi') as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt(),
   };
+  // Stok sistem saat barang dihitung, supaya mutasi sesudahnya tidak tertimpa saat sesi ditutup.
+  late final Map<String, int> _sistem = {
+    for (final e in ((gk.local.box.get('opname_sistem') as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt(),
+  };
   var _tab = _TabOpname.belum;
   String _q = '';
 
-  Future<void> _simpanSesi() => gk.local.box.put('opname_sesi', Map<String, int>.of(_hitung));
+  Future<void> _simpanSesi() async {
+    await gk.local.box.put('opname_sesi', Map<String, int>.of(_hitung));
+    await gk.local.box.put('opname_sistem', Map<String, int>.of(_sistem));
+  }
 
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
         final semua = gk.repo.getAllProducts();
-        final selisih = semua.where((p) => _hitung.containsKey(p.kodeBarang) && _hitung[p.kodeBarang] != p.stockQty).toList();
-        final cocok = semua.where((p) => _hitung[p.kodeBarang] == p.stockQty).toList();
+        // Operator menghitung buta: tidak melihat stok sistem maupun selisih.
+        final buta = gk.isOperator;
+        final selisih = buta ? <ProductEntity>[] : semua.where((p) => _hitung.containsKey(p.kodeBarang) && _hitung[p.kodeBarang] != p.stockQty).toList();
+        final cocok = semua.where((p) => buta ? _hitung.containsKey(p.kodeBarang) : _hitung[p.kodeBarang] == p.stockQty).toList();
         final belum = semua.where((p) => !_hitung.containsKey(p.kodeBarang)).toList();
         final list = switch (_tab) { _TabOpname.belum => belum, _TabOpname.selisih => selisih, _TabOpname.cocok => cocok }
             .where((p) => _q.isEmpty || p.namaBarang.toLowerCase().contains(_q.toLowerCase()))
@@ -1316,20 +1327,12 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
                 child: GkButton('Tutup & sesuaikan', onTap: _hitung.isEmpty
                     ? null
                     : () async {
-                        final ok = await confirmDialog(context,
-                            title: 'Tutup sesi opname?',
-                            message: '${selisih.length} barang selisih akan disesuaikan ke hasil hitung. Selisih masuk jurnal penyesuaian persediaan.',
-                            yes: 'Tutup & sesuaikan');
-                        if (!ok || !context.mounted) return;
-                        final n = await gk.act(context, (r) => r.terapkanSesiOpname(Map.of(_hitung), 'Stok opname ${bulanPanjang[DateTime.now().month - 1]}'));
-                        if (n != null) {
-                          _hitung.clear();
-                          await _simpanSesi();
-                          if (context.mounted) {
-                            toast(context, '$n barang disesuaikan');
-                            Navigator.pop(context);
-                          }
-                        }
+                        final selesai = await tutupOpnameSheet(context, gk.repo.barisOpname(_hitung, _sistem));
+                        if (!selesai) return;
+                        _hitung.clear();
+                        _sistem.clear();
+                        await _simpanSesi();
+                        if (context.mounted) Navigator.pop(context);
                       }),
               ),
             ]),
@@ -1343,14 +1346,18 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${_hitung.length} dari ${semua.length} barang dihitung', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    Text('${selisih.length} selisih', style: tMuted),
+                    if (!buta) Text('${selisih.length} selisih', style: tMuted),
                   ]),
                 ),
               ]),
             ),
             gap14,
             SegmentedTabs<_TabOpname>(
-              items: [(_TabOpname.belum, 'Belum · ${belum.length}'), (_TabOpname.selisih, 'Selisih · ${selisih.length}'), (_TabOpname.cocok, 'Cocok · ${cocok.length}')],
+              items: [
+                (_TabOpname.belum, 'Belum · ${belum.length}'),
+                if (!buta) (_TabOpname.selisih, 'Selisih · ${selisih.length}'),
+                (_TabOpname.cocok, '${buta ? 'Dihitung' : 'Cocok'} · ${cocok.length}'),
+              ],
               value: _tab,
               onChanged: (t) => setState(() => _tab = t),
             ),
@@ -1363,13 +1370,16 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
                 p: p,
                 nilai: _hitung[p.kodeBarang],
                 onSimpan: (v) {
-                  setState(() => _hitung[p.kodeBarang] = v);
+                  setState(() {
+                    _hitung[p.kodeBarang] = v;
+                    _sistem[p.kodeBarang] = p.stockQty;
+                  });
                   _simpanSesi();
                 },
               ),
               gap10,
             ],
-            const Note('Selisih jadi penyesuaian stok saat sesi ditutup. Hindari keluar-masuk barang selama menghitung.'),
+            const Note('Selisih jadi penyesuaian stok saat sesi ditutup. Barang keluar-masuk sesudah dihitung tetap diperhitungkan.'),
           ],
         );
       });
@@ -1404,11 +1414,13 @@ class _BarisOpnameState extends State<_BarisOpname> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(p.namaBarang, style: tB),
-              Text('Sistem ${angka(p.stockQty)}', style: tSmall),
+              if (!gk.isOperator) Text('Sistem ${angka(p.stockQty)}', style: tSmall),
             ]),
           ),
           if (beda == null)
             const Pill('Belum', soft: Soft.gray)
+          else if (gk.isOperator)
+            const Pill('Dihitung', icon: Icons.check_rounded)
           else if (beda == 0)
             const Pill('Cocok', icon: Icons.check_rounded)
           else

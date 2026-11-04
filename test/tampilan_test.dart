@@ -12,6 +12,8 @@ import 'package:gudangku/ui/kit.dart';
 import 'package:gudangku/ui/routes.dart';
 import 'package:gudangku/core/aturan_mutasi.dart';
 import 'package:gudangku/ui/screens/aturan_mutasi.dart';
+import 'package:gudangku/core/opname.dart';
+import 'package:gudangku/ui/screens/opname_acc.dart';
 import 'package:gudangku/ui/screens/tindak_lanjut.dart';
 import 'package:gudangku/ui/screens/buat_invoice.dart';
 import 'package:gudangku/ui/screens/dashboard.dart';
@@ -181,6 +183,17 @@ void main() {
   testWidgets('ppn bulanan', (t) async => render(t, 'ppn', const PpnScreen(), h: 900));
   testWidgets('kelengkapan barang', (t) async => render(t, 'kelengkapan_barang', const KelengkapanBarangScreen(), h: 1400));
   testWidgets('tindak lanjut', (t) async => render(t, 'tindak_lanjut', const TindakLanjutScreen(), h: 1000));
+  testWidgets('acc opname', (t) async {
+    final kode = gk.db.store.products.keys.first;
+    final stok = gk.db.store.products[kode]!.stockQty;
+    final p = PermintaanOpname(id: 'OPN-UJI', kodeBarang: kode, hitungan: stok - 300, sistemSaatHitung: stok, alasan: 'Rusak', nilai: 120000, oleh: 'admin@indopack', tanggal: '2026-11-04');
+    await render(t, 'acc_opname', Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: Align(alignment: Alignment.topCenter, child: KartuAccOpname(p)))), h: 500);
+  });
+  testWidgets('tutup opname', (t) async {
+    final kode = gk.db.store.products.keys.first;
+    final stok = gk.db.store.products[kode]!.stockQty;
+    await render(t, 'tutup_opname', const SizedBox(), h: 700, buka: (c) => tutupOpnameSheet(c, gk.repo.barisOpname({kode: stok - 300}, {kode: stok})));
+  });
   testWidgets('aturan mutasi', (t) async {
     await t.runAsync(() async {
       await gk.repo.simpanAturanMutasi(const [
