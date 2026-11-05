@@ -1443,7 +1443,7 @@ class FirestoreSyncManager {
   static const koleksiDataUji = [
     'invoices', 'invoice_items', 'payments', 'surat_jalan', 'cashflow_transactions', 'debts', 'production_tasks',
     'retur_barang', 'purchase_orders', 'stock_movements', 'stock_batches', 'task_invoice_refs', 'jurnal',
-    'activity_logs', 'hpp_customer', 'prospek', 'penawaran_supplier', 'aktivitas', 'opname_permintaan',
+    'activity_logs', 'hpp_customer', 'prospek', 'penawaran_supplier', 'aktivitas', 'opname_permintaan', 'opname_bersama',
   ];
 
   /// Owner: hapus data uji di cloud. Semua HP ikut mengosongkan datanya lewat sinyal `system/meta`.

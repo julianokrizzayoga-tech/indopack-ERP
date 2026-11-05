@@ -10,7 +10,7 @@ import '../kit.dart';
 double? get _batasAcc => gk.isOwner ? null : (gk.isOperator ? 0 : batasAccOpnameAdmin);
 
 /// Ringkasan sebelum menutup sesi. Mengembalikan true bila sesi sudah ditutup.
-Future<bool> tutupOpnameSheet(BuildContext context, List<BarisOpname> baris) async {
+Future<bool> tutupOpnameSheet(BuildContext context, List<BarisOpname> baris, {Future<void> Function()? sebelumTutup}) async {
   final selisih = baris.where((b) => b.selisih != 0).toList();
   final batas = _batasAcc;
   final keAcc = batas == null ? 0 : selisih.where((b) => b.nilai >= batas).length;
@@ -48,7 +48,10 @@ Future<bool> tutupOpnameSheet(BuildContext context, List<BarisOpname> baris) asy
           const SizedBox(height: 16),
           GkButton('Tutup sesi', icon: Icons.fact_check_rounded, wide: true, onTap: () async {
             if (selisih.isNotEmpty && alasan.isEmpty) return toast(ctx, 'Pilih alasan selisih.');
-            final h = await gk.act(ctx, (r) => r.tutupSesiOpname(baris, alasan: alasan, oleh: gk.email, batasAcc: batas));
+            final h = await gk.act(ctx, (r) async {
+              await sebelumTutup?.call();
+              return r.tutupSesiOpname(baris, alasan: alasan, oleh: gk.email, batasAcc: batas);
+            });
             if (h == null || !ctx.mounted) return;
             toast(ctx, gk.isOperator ? 'Hasil hitung dikirim ke Owner' : '${h.disesuaikan} barang disesuaikan${h.menunggu > 0 ? ', ${h.menunggu} menunggu ACC' : ''}');
             Navigator.pop(ctx, true);

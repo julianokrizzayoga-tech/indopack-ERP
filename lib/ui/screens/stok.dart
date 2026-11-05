@@ -1,5 +1,7 @@
 // Stok (artboard E-Stok, E-ProdukDetail, E-ProdukForm, E-StokOpname, E-MasterList).
 import 'package:file_picker/file_picker.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -19,6 +21,8 @@ import '../../core/ongkir.dart' show Kemasan;
 import 'kemasan_sheet.dart';
 import 'opname_acc.dart';
 import '../../core/opname.dart';
+import '../../core/catat_galat.dart';
+import '../../core/opname_bersama.dart';
 import '../../core/opname_berkala.dart';
 import 'ekspor.dart' show bagikanXlsx, pilihPeriodeEkspor;
 import 'restock.dart' show BarangMasukScreen;
@@ -1303,6 +1307,95 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
     await gk.local.box.put('opname_sistem', Map<String, int>.of(_sistem));
   }
 
+  // Opsi hitung bersama (bawaan mati): selama nyala, isi sesi mengikuti dokumen cloud.
+  bool _bersama = false;
+  Map<String, HitungBersama> _awan = const {};
+  StreamSubscription<Map<String, HitungBersama>>? _langganan;
+
+  @override
+  void initState() {
+    super.initState();
+    if (gk.local.box.get('opname_bersama') == true) _mulaiBersama();
+  }
+
+  @override
+  void dispose() {
+    _langganan?.cancel();
+    super.dispose();
+  }
+
+  void _mulaiBersama() {
+    _bersama = true;
+    _langganan = SesiOpnameBersama.dengar().listen((baris) {
+      if (!mounted) return;
+      setState(() {
+        _awan = baris;
+        _hitung
+          ..clear()
+          ..addAll(baris.map((k, v) => MapEntry(k, v.hitungan)));
+        _sistem
+          ..clear()
+          ..addAll(baris.map((k, v) => MapEntry(k, v.sistem)));
+      });
+      unawaited(_simpanSesi());
+    }, onError: (Object e) => catatGalat('dengar opname_bersama', e));
+  }
+
+  Future<void> _gantiBersama() async {
+    final nyala = !_bersama;
+    final ya = await confirmDialog(
+      context,
+      title: nyala ? 'Nyalakan hitung bersama?' : 'Matikan hitung bersama?',
+      message: nyala
+          ? 'Beberapa HP mengisi satu sesi opname lewat cloud. Semua penghitung harus menyalakan opsi ini, dan menutup sesi perlu internet.'
+          : 'HP ini kembali menyimpan hitungan sendiri. Hitungan yang sudah masuk tetap ada.',
+      yes: nyala ? 'Nyalakan' : 'Matikan',
+      icon: Icons.groups_outlined,
+    );
+    if (!ya || !mounted) return;
+    if (nyala) {
+      final ok = await gk.act(context, (_) async {
+        final awan = await SesiOpnameBersama.baca();
+        final unggah = barisUntukDiunggah(_hitung, _sistem, awan, gk.email);
+        if (unggah.isNotEmpty) await SesiOpnameBersama.simpan(unggah);
+        return true;
+      });
+      if (ok != true || !mounted) return;
+      _mulaiBersama();
+    } else {
+      await _langganan?.cancel();
+      _langganan = null;
+      _bersama = false;
+      _awan = const {};
+    }
+    await gk.local.box.put('opname_bersama', nyala);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _simpanHitungan(ProductEntity p, int nilai) async {
+    final ada = _awan[p.kodeBarang];
+    if (_bersama && konflikHitung(ada, nilai, gk.email)) {
+      final ganti = await confirmDialog(
+        context,
+        title: 'Sudah dihitung ${ada!.oleh}',
+        message: 'Hitungannya ${angka(ada.hitungan)}, hitunganmu ${angka(nilai)}. Pakai hitunganmu?',
+        yes: 'Pakai hitunganku',
+      );
+      if (!ganti || !mounted) return;
+    }
+    setState(() {
+      _hitung[p.kodeBarang] = nilai;
+      _sistem[p.kodeBarang] = p.stockQty;
+    });
+    unawaited(_simpanSesi());
+    if (!_bersama) return;
+    try {
+      await SesiOpnameBersama.simpan({p.kodeBarang: HitungBersama(hitungan: nilai, sistem: p.stockQty, oleh: gk.email)});
+    } catch (e) {
+      catatGalat('simpan opname_bersama', e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
         final semua = gk.repo.getAllProducts();
@@ -1318,8 +1411,16 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
         final progress = semua.isEmpty ? 0.0 : _hitung.length / semua.length;
         return GkPage(
           title: 'Stok opname',
-          subtitle: 'Sesi ${bulanPanjang[DateTime.now().month - 1]} · hitungan tersimpan di HP ini',
+          subtitle: 'Sesi ${bulanPanjang[DateTime.now().month - 1]} · ${_bersama ? 'hitung bersama aktif' : 'hitungan tersimpan di HP ini'}',
           back: true,
+          actions: [
+            GkIconButton(
+              icon: _bersama ? Icons.groups_rounded : Icons.groups_outlined,
+              label: 'Hitung bersama',
+              color: _bersama ? GK.red : GK.ink,
+              onTap: _gantiBersama,
+            ),
+          ],
           bottom: StickyBar(children: [
             Row(children: [
               Expanded(flex: 10, child: GkButton('Jeda sesi', kind: BtnKind.outline, onTap: () async {
@@ -1332,7 +1433,7 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
                 child: GkButton('Tutup & sesuaikan', onTap: _hitung.isEmpty
                     ? null
                     : () async {
-                        final selesai = await tutupOpnameSheet(context, gk.repo.barisOpname(_hitung, _sistem));
+                        final selesai = await tutupOpnameSheet(context, gk.repo.barisOpname(_hitung, _sistem), sebelumTutup: _bersama ? SesiOpnameBersama.klaimTutup : null);
                         if (!selesai) return;
                         _hitung.clear();
                         _sistem.clear();
@@ -1379,13 +1480,8 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
                 key: ValueKey(p.kodeBarang),
                 p: p,
                 nilai: _hitung[p.kodeBarang],
-                onSimpan: (v) {
-                  setState(() {
-                    _hitung[p.kodeBarang] = v;
-                    _sistem[p.kodeBarang] = p.stockQty;
-                  });
-                  _simpanSesi();
-                },
+                oleh: _awan[p.kodeBarang]?.oleh,
+                onSimpan: (v) => _simpanHitungan(p, v),
               ),
               gap10,
             ],
@@ -1396,7 +1492,8 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
 }
 
 class _BarisOpname extends StatefulWidget {
-  const _BarisOpname({super.key, required this.p, required this.nilai, required this.onSimpan});
+  const _BarisOpname({super.key, required this.p, required this.nilai, required this.onSimpan, this.oleh});
+  final String? oleh;
   final ProductEntity p;
   final int? nilai;
   final ValueChanged<int> onSimpan;
@@ -1425,6 +1522,7 @@ class _BarisOpnameState extends State<_BarisOpname> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(p.namaBarang, style: tB),
               if (!gk.isOperator) Text('Sistem ${angka(p.stockQty)}', style: tSmall),
+              if (widget.oleh != null && widget.oleh != gk.email) Text('Dihitung ${widget.oleh}', style: tSmall),
             ]),
           ),
           if (beda == null)
