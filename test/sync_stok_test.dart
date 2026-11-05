@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 // Unit test Stage 2 (Data & Sync): port dari SyncStokTest.kt, AutoIncrementModelTest.kt,
 // serta verifikasi skema Firestore (nama field & koleksi) dan FirebaseAuthManager.
 import 'package:flutter_test/flutter_test.dart';
@@ -139,5 +140,13 @@ void main() {
       final itemRoundtrip = InvoiceItemEntity.fromFirestore('ITEM-1', itemMap);
       expect(itemRoundtrip.modalAktualPerPcs(), 380.0);
     });
+  });
+
+  test('daftar staf dari HP dipakai saat cloud tidak bisa dibaca', () async {
+    SharedPreferences.setMockInitialValues({'staf_tambahan': '{"op@indopack.id":"OPERATOR"}'});
+    FirebaseAuthManager.stafTambahan = {};
+    await FirebaseAuthManager.muatStaf();
+    expect(FirebaseAuthManager.determineRoleForEmail('op@indopack.id'), UserRole.OPERATOR);
+    FirebaseAuthManager.stafTambahan = {};
   });
 }

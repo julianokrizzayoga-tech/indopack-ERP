@@ -1,4 +1,5 @@
 // FirebaseAuthManager (Flutter) — 1:1 dengan com.gudangku.admin.auth.FirebaseAuthManager di Kotlin.
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -39,6 +40,7 @@ enum UserRole {
 
 class FirebaseAuthManager {
   static const String _keyRole = 'user_role';
+  static const String _keyStaf = 'staf_tambahan';
   static const Set<String> ownerEmails = {
     'andrisyah484@gmail.com',
     'julianokrizzayoga@gmail.com',
@@ -98,21 +100,39 @@ class FirebaseAuthManager {
   /// Aturan server (isStaff) membaca dokumen yang sama, jadi akses ikut terbuka tanpa deploy.
   static Map<String, String> stafTambahan = {};
 
+  /// Daftar terakhir disimpan di HP: kalau cloud gagal dibaca, Operator tidak boleh mendadak jadi Admin.
   static Future<void> muatStaf() async {
     final fs = _tryFirestore();
-    if (fs == null) return;
     try {
+      if (fs == null) throw StateError('Firebase belum siap');
       final d = await fs.collection('staf').doc('daftar').get();
       stafTambahan = {for (final e in ((d.data()?['emails'] as Map?) ?? const {}).entries) e.key.toString(): e.value.toString()};
+      await _simpanStafDiHp();
     } catch (e) {
-      catatGalat('muat daftar staf', e);
+      if (fs != null) catatGalat('muat daftar staf', e);
+      await _muatStafDariHp();
     }
   }
 
-  /// Owner: simpan daftar staf tambahan.
+  static Future<void> _simpanStafDiHp() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyStaf, jsonEncode(stafTambahan));
+  }
+
+  static Future<void> _muatStafDariHp() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final s = prefs.getString(_keyStaf);
+      if (s != null) stafTambahan = Map<String, String>.from(jsonDecode(s) as Map);
+    } catch (e) {
+      catatGalat('baca daftar staf', e);
+    }
+  }
+
   static Future<void> simpanStaf(Map<String, String> daftar) async {
     await FirebaseFirestore.instance.collection('staf').doc('daftar').set({'emails': daftar, 'updatedAt': DateTime.now().millisecondsSinceEpoch});
     stafTambahan = Map.of(daftar);
+    await _simpanStafDiHp();
   }
 
   /// Buat akun login staf tanpa mengganti sesi owner (app Firebase kedua), lalu kirim email "atur password".
@@ -134,32 +154,6 @@ class FirebaseAuthManager {
       return baru;
     } finally {
       await app.delete();
-    }
-  }
-
-  static Future<UserRole> getCurrentRole() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final roleStr = prefs.getString(_keyRole);
-      if (roleStr != null) {
-        currentCachedRole = UserRole.fromString(roleStr);
-        return currentCachedRole;
-      }
-      await prefs.setString(_keyRole, UserRole.SUPER_ADMIN.name);
-    } catch (e) {
-      catatGalat('baca peran', e);
-    }
-    currentCachedRole = UserRole.SUPER_ADMIN;
-    return currentCachedRole;
-  }
-
-  static Future<void> resetRoleToSuperAdmin() async {
-    currentCachedRole = UserRole.SUPER_ADMIN;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_keyRole, UserRole.SUPER_ADMIN.name);
-    } catch (e) {
-      catatGalat('simpan peran', e);
     }
   }
 
