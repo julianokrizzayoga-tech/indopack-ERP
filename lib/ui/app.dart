@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/catat_galat.dart';
 import '../core/auth_manager.dart';
 import '../core/backup_service.dart';
 import '../core/firestore_sync_manager.dart';
@@ -210,7 +211,9 @@ class Gk extends ChangeNotifier {
             await setelan.simpanLastBackup('Terakhir $tanggal · ${(zip.length / (1024 * 1024)).toStringAsFixed(1)} MB');
           }
           await local.box.put('last_auto_backup_date', today);
-        } catch (_) {}
+        } catch (e) {
+          catatGalat('backup otomatis', e);
+        }
       });
     }
   }
@@ -238,7 +241,7 @@ class Gk extends ChangeNotifier {
       pendingWrites = s.metadata.hasPendingWrites;
       if (online) lastSync = DateTime.now();
       notifyListeners();
-    }, onError: (_) {});
+    }, onError: (Object e) => catatGalat('dengar status sinkron', e));
   }
 
   /// Masuk dengan akun yang sama dengan app Kotlin. Mengembalikan pesan galat, atau null bila berhasil.

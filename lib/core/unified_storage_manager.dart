@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'catat_galat.dart';
 import 'cloudinary_helper.dart';
 import 'indopack_repository.dart';
 import 'local_db.dart';
@@ -171,7 +172,9 @@ class UnifiedStorageManager {
           isRemote: true,
         );
       }
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('unggah Cloudinary', e);
+    }
 
     lastUsedProvider = StorageProvider.localOnly;
     return UploadResult(
@@ -192,7 +195,9 @@ class UnifiedStorageManager {
         final current = await getPendingUploads(localDb: localDb);
         current.add(item);
         await localDb.box.put(_pendingUploadsKey, current.map((e) => jsonEncode(e.toJson())).toList());
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('simpan antrean foto', e);
+      }
     }
   }
 
@@ -205,7 +210,9 @@ class UnifiedStorageManager {
               .map((e) => PendingUpload.fromJson(jsonDecode(e.toString()) as Map<String, dynamic>))
               .toList();
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('baca antrean foto', e);
+      }
     }
     return List.from(_inMemoryQueue);
   }
@@ -238,7 +245,9 @@ class UnifiedStorageManager {
             continue;
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('unggah foto tertunda', e);
+      }
       remaining.add(item);
     }
 
@@ -249,7 +258,9 @@ class UnifiedStorageManager {
     if (localDb != null) {
       try {
         await localDb.box.put(_pendingUploadsKey, remaining.map((e) => jsonEncode(e.toJson())).toList());
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('simpan antrean foto', e);
+      }
     }
 
     return successCount;

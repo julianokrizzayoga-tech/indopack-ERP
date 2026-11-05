@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'catat_galat.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -102,7 +103,9 @@ class FirebaseAuthManager {
     try {
       final d = await fs.collection('staf').doc('daftar').get();
       stafTambahan = {for (final e in ((d.data()?['emails'] as Map?) ?? const {}).entries) e.key.toString(): e.value.toString()};
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('muat daftar staf', e);
+    }
   }
 
   /// Owner: simpan daftar staf tambahan.
@@ -142,7 +145,9 @@ class FirebaseAuthManager {
         return currentCachedRole;
       }
       await prefs.setString(_keyRole, UserRole.SUPER_ADMIN.name);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('baca peran', e);
+    }
     currentCachedRole = UserRole.SUPER_ADMIN;
     return currentCachedRole;
   }
@@ -152,7 +157,9 @@ class FirebaseAuthManager {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_keyRole, UserRole.SUPER_ADMIN.name);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('simpan peran', e);
+    }
   }
 
   static Future<void> setCurrentRole(UserRole role) async {
@@ -160,7 +167,9 @@ class FirebaseAuthManager {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_keyRole, role.name);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('simpan peran', e);
+    }
 
     final email = getCurrentUserEmail();
     if (email.isNotEmpty && email != 'Guest') {
@@ -175,7 +184,9 @@ class FirebaseAuthManager {
             },
             SetOptions(merge: true),
           );
-        } catch (_) {}
+        } catch (e) {
+          catatGalat('kirim peran', e);
+        }
       }
     }
   }
@@ -225,6 +236,8 @@ class FirebaseAuthManager {
       await _tryAuth()?.signOut();
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_keyRole);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('keluar akun', e);
+    }
   }
 }

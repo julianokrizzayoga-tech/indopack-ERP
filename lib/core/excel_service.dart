@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'xlsx.dart' as xls;
 import 'package:xml/xml.dart';
 
@@ -192,7 +193,9 @@ class ImporMasterList {
           return hasil.values.toList();
         }
       }
-    } catch (_) {}
+    } catch (_) {
+      // Bukan berkas Excel: lanjut dibaca sebagai CSV di bawah.
+    }
 
     // 2. Fallback: parse sebagai plain text CSV
     try {
@@ -225,7 +228,9 @@ class ImporMasterList {
         }
       }
       return hasil.values.toList();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Berkas customer tidak terbaca: $e');
+    }
 
     return const [];
   }

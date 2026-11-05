@@ -88,7 +88,9 @@ Widget buildSmartCatalogImage(
           errorBuilder: (c, e, s) => Image.asset('assets/cup_16oz.jpeg', fit: fit),
         );
       }
-    } catch (_) {}
+    } catch (_) {
+      // Base64 rusak: jatuh ke gambar di bawah.
+    }
   }
   if (src.startsWith('http://') || src.startsWith('https://')) {
     return Image.network(
@@ -501,7 +503,9 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
         final parsedB = rawB.map((e) => MitraBrand.fromMap(e as Map)).toList();
         if (parsedB.isNotEmpty) _brands = parsedB;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Etalase: $e');
+    }
 
     for (final p in _produk) {
       _selectedCardSize[p.id] = p.ukuran;
@@ -569,11 +573,15 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                 'etalase_produk_list',
                 _produk.map((e) => e.toMap()).toList(),
               );
-            } catch (_) {}
+            } catch (e) {
+              debugPrint('Etalase: $e');
+            }
           }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Etalase: $e');
+    }
 
     try {
       final bRes = await http
@@ -595,11 +603,15 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                 'etalase_brands_list',
                 _brands.map((e) => e.toMap()).toList(),
               );
-            } catch (_) {}
+            } catch (e) {
+              debugPrint('Etalase: $e');
+            }
           }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Etalase: $e');
+    }
   }
 
   /// Simpan lokal lalu kirim ke toko web. false = web gagal menerima (data tetap di HP).
@@ -610,7 +622,9 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
           'etalase_brands_list',
           _brands.map((e) => e.toMap()).toList(),
         );
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Etalase: $e');
+      }
     }
     try {
       final res = await http
@@ -634,7 +648,9 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
           'etalase_produk_list',
           _produk.map((e) => e.toMap()).toList(),
         );
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Etalase: $e');
+      }
     }
     try {
       final res = await http
@@ -1187,7 +1203,9 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
                             final uri = Uri.parse('https://wa.me/6285228107178?text=$msg');
                             try {
                               await launchUrl(uri, mode: LaunchMode.externalApplication);
-                            } catch (_) {}
+                            } catch (e) {
+                              debugPrint('Etalase: $e');
+                            }
                           },
                           icon: const Icon(Icons.shopping_cart_outlined, size: 16),
                           label: const Text(
@@ -1211,7 +1229,9 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
     List<ProductEntity> semuaBarang = [];
     try {
       semuaBarang = gk.repo.getAllProducts();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Etalase: $e');
+    }
 
     final daftarCup = semuaBarang.where((b) {
       final kat = b.kategori.toUpperCase();

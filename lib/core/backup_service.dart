@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 
 import 'helpers.dart';
@@ -161,7 +162,9 @@ class BackupHelper {
       if (name == 'gudangku_data.json') {
         try {
           jsonData = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>?;
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('gudangku_data.json rusak: $e');
+        }
       } else if (name == 'indopack_gudang.db' || name.endsWith('/indopack_gudang.db')) {
         dbBytes = bytes;
       } else {
