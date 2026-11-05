@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 
+import 'catat_galat.dart';
+
 class MitraRekening {
   const MitraRekening({
     required this.id,
@@ -214,7 +216,9 @@ class MitraRekeningStore extends ChangeNotifier {
         'updatedAt': now,
         'items': current.map((m) => m.toJson()).toList(),
       });
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('simpan rekening mitra', e);
+    }
   }
 
   void startSync() {
@@ -230,7 +234,9 @@ class MitraRekeningStore extends ChangeNotifier {
           notifyListeners();
           onChanged?.call();
         }
-      }, onError: (_) {});
-    } catch (_) {}
+      }, onError: (Object e) => catatGalat('dengar rekening mitra', e));
+    } catch (e) {
+      catatGalat('dengar rekening mitra', e);
+    }
   }
 }

@@ -4,6 +4,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:hive_ce/hive.dart';
 
+import 'catat_galat.dart';
+
 class PaymentMethod {
   const PaymentMethod({
     required this.id,
@@ -99,7 +101,9 @@ class PaymentMethodStore {
         'updatedAt': now,
         'items': methods.map((m) => m.toMap()).toList(),
       });
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('simpan rekening', e);
+    }
   }
 
   Future<void> _simpanLokal(List<PaymentMethod> methods, int updatedAt) async {
@@ -118,8 +122,10 @@ class PaymentMethodStore {
         if (remote > _updatedAt && items is List && items.isNotEmpty) {
           _simpanLokal(items.map((m) => PaymentMethod.fromMap(m as Map)).toList(), remote);
         }
-      }, onError: (_) {});
-    } catch (_) {}
+      }, onError: (Object e) => catatGalat('dengar rekening', e));
+    } catch (e) {
+      catatGalat('dengar rekening', e);
+    }
   }
 
   void stop() => _sub?.cancel();

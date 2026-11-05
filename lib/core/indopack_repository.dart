@@ -13,6 +13,7 @@ import 'helpers.dart';
 import 'jadwal_produksi.dart';
 import 'kemas.dart';
 import 'aturan_mutasi.dart';
+import 'catat_galat.dart';
 import 'opname.dart';
 import 'tindak_lanjut.dart';
 import 'ongkir.dart' show Kemasan, Kendaraan, KinerjaKurir, bacaKemasan, bacaKendaraan, kunciKurir, tulisKemasan, tulisKendaraan;
@@ -1131,7 +1132,9 @@ class IndopackRepository {
         db.store.products[kodeBarang]!,
         d,
       );
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('repo.syncProduct', e);
+    }
   }
 
   /// Terapkan update harga dari Excel (batchUpdatePricesFromExcel Kotlin); riwayat harga bersumber IMPORT.
@@ -1245,7 +1248,9 @@ class IndopackRepository {
       );
       try {
         await FirestoreSyncManager.deleteProductFromCloud(product.kodeBarang);
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('repo.deleteProductFromCloud', e);
+      }
       return false;
     }
     if (current.stockQty != 0) {
@@ -1433,7 +1438,9 @@ class IndopackRepository {
     }
     try {
       await FirestoreSyncManager.syncHppCustomer(bersih);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('repo.syncHppCustomer', e);
+    }
     logActivity(
       tipe: 'PRODUCT',
       judul: 'HPP Customer Disimpan',
@@ -1446,7 +1453,9 @@ class IndopackRepository {
     db.store.hppCustomers.remove(id);
     try {
       await FirestoreSyncManager.deleteHppCustomerFromCloud(id);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('repo.deleteHppCustomerFromCloud', e);
+    }
   }
 
   Future<int> salinHppCustomer(String dariCustomerId, String keCustomerId) async {
@@ -1538,7 +1547,9 @@ class IndopackRepository {
     db.store.productBoms[bom.kodeBarang] = bom;
     try {
       await FirestoreSyncManager.syncHppStandar(bom);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('repo.syncHppStandar', e);
+    }
     logActivity(
       tipe: 'PRODUCT',
       judul: 'Update Resep BOM / HPP',
@@ -1551,7 +1562,9 @@ class IndopackRepository {
     db.store.productBoms.remove(kodeBarang);
     try {
       await FirestoreSyncManager.deleteHppStandarFromCloud(kodeBarang);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('repo.deleteHppStandarFromCloud', e);
+    }
   }
 
   // ----------------------------------------------------
@@ -2043,7 +2056,9 @@ class IndopackRepository {
         try {
           final lastDt = LocalDate.parse(lastStr).toDateTime();
           diam = acuan.toDateTime().difference(lastDt).inDays;
-        } catch (_) {}
+        } catch (_) {
+          // Tanggal rusak dilewati: hanya memengaruhi statistik, bukan data.
+        }
       }
       if (diam != null && diam < hari) continue;
       out.add(StokLambat(
@@ -2103,7 +2118,9 @@ class IndopackRepository {
     }
     try {
       await FirestoreSyncManager.syncCustomer(customer);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('repo.syncCustomer', e);
+    }
   }
 
   Future<int> imporCustomerLama(List<CustomerLama> daftar) async {
@@ -2129,14 +2146,18 @@ class IndopackRepository {
     db.store.prospeks[baru.id] = baru;
     try {
       await FirestoreSyncManager.syncProspek(baru);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('repo.syncProspek', e);
+    }
   }
 
   Future<void> hapusProspek(ProspekEntity p) async {
     db.store.prospeks.remove(p.id);
     try {
       await FirestoreSyncManager.deleteProspekFromCloud(p.id);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('repo.deleteProspekFromCloud', e);
+    }
   }
 
   Future<String> jadikanCustomer(ProspekEntity p) async {
@@ -3930,7 +3951,9 @@ class IndopackRepository {
     db.store.hutangPiutangs[item.id] = item;
     try {
       await FirestoreSyncManager.syncHutangPiutang(item);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('repo.syncHutangPiutang', e);
+    }
   }
 
   Future<HutangPiutangEntity> recordSupplierDebtOnReceipt(
@@ -4281,7 +4304,9 @@ class IndopackRepository {
       db.store.jurnalBaris.addAll(j.baris);
       try {
         await FirestoreSyncManager.syncJurnal(j.jurnal, j.baris);
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('repo.syncJurnal', e);
+      }
     }
     return baru.length;
   }
@@ -4454,7 +4479,9 @@ class IndopackRepository {
             }
             final lunas = LocalDate.parse(maxPayTgl).toDateTime();
             hariBayar.add(math.max(0, lunas.difference(mulai).inDays).toDouble());
-          } catch (_) {}
+          } catch (_) {
+            // Tanggal rusak dilewati: hanya memengaruhi statistik, bukan data.
+          }
         }
       }
       double totalLaba = 0.0;

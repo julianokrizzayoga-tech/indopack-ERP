@@ -509,7 +509,7 @@ class FirestoreSyncManager {
             } finally {
               isApplyingRemoteChanges = false;
             }
-          }, onError: (Object e) => catatGalat('dengar stock_batches', e)),
+          }, onError: (Object e) => catatGalat('dengar $koleksi', e)),
         );
       }
 
