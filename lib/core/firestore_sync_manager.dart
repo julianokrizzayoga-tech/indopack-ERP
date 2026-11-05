@@ -5,8 +5,10 @@ import 'dart:async';
 import 'dart:convert' show jsonEncode;
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_manager.dart';
+import 'catat_galat.dart';
 import 'entities.dart';
 import 'opname.dart';
 import 'tindak_lanjut.dart';
@@ -217,12 +219,16 @@ class FirestoreSyncManager {
       if (!prefs.containsKey('first_sync_timestamp')) {
         await prefs.setInt('first_sync_timestamp', DateTime.now().millisecondsSinceEpoch);
       }
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('startRealtimeSync', e);
+    }
 
     // Reset data uji dari owner diterapkan dulu, sebelum app mengunggah ulang data lokal ke cloud.
     try {
       await _terapkanReset((await fs.collection('system').doc('meta').get().timeout(const Duration(seconds: 5))).data(), store);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('startRealtimeSync', e);
+    }
 
     try {
       // 1. Listen Products
@@ -240,7 +246,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar products', e)),
       );
 
       // 2. Listen Invoices
@@ -267,7 +273,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar invoices', e)),
       );
 
       // 3. Listen Invoice Items
@@ -288,7 +294,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar invoice_items', e)),
       );
 
       // 4. Listen Payments
@@ -304,7 +310,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar payments', e)),
       );
 
       // 5. Listen Surat Jalan
@@ -320,7 +326,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar surat_jalan', e)),
       );
 
       // 6. Listen Cashflow Transactions
@@ -338,7 +344,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar cashflow_transactions', e)),
       );
 
       // 7. Listen Customers
@@ -354,7 +360,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar customers', e)),
       );
 
       // 8. Listen Debts
@@ -376,7 +382,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar debts', e)),
       );
 
       // 9. Listen Suppliers
@@ -396,7 +402,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar suppliers', e)),
       );
 
       // 10. Listen Production Tasks
@@ -418,7 +424,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar production_tasks', e)),
       );
 
       // 11. Listen Retur Barang
@@ -438,7 +444,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar retur_barang', e)),
       );
 
       // 11. Listen log aktivitas (300 terbaru) dari semua HP
@@ -482,7 +488,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar stock_batches', e)),
       );
 
       // 11e. Data yang hanya ditambah dari HP lain: mutasi stok, tautan tugas↔invoice, harga khusus customer.
@@ -503,7 +509,7 @@ class FirestoreSyncManager {
             } finally {
               isApplyingRemoteChanges = false;
             }
-          }, onError: (_) {}),
+          }, onError: (Object e) => catatGalat('dengar stock_batches', e)),
         );
       }
 
@@ -546,7 +552,7 @@ class FirestoreSyncManager {
             }
             store.upsertJurnal(jurnal, baris);
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar jurnal', e)),
       );
 
       // 11b. Listen Purchase Orders
@@ -565,7 +571,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar purchase_orders', e)),
       );
 
       // 11c. Listen Prospek (CRM)
@@ -585,7 +591,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar prospek', e)),
       );
 
       // Selisih opname yang menunggu ACC Owner.
@@ -604,7 +610,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar opname_permintaan', e)),
       );
 
       // Tugas tindak lanjut dan riwayat penagihan.
@@ -623,7 +629,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar aktivitas', e)),
       );
 
       // 11f. Penawaran harga supplier (vendor pricelist).
@@ -642,7 +648,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar penawaran_supplier', e)),
       );
 
       // 11d. Karyawan (payroll). Aturan Firestore menolak akun operator, jadi di HP operator listener ini kosong.
@@ -661,7 +667,8 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, // Operator memang ditolak membaca gaji, jadi bukan kegagalan yang perlu ditampilkan.
+        onError: (Object e) => debugPrint('Galat dengar karyawan: $e')),
       );
 
       // 11d. Listen HPP per customer
@@ -682,7 +689,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar hpp_customer', e)),
       );
 
       // 11e. Listen HPP standar (product_bom)
@@ -702,7 +709,7 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar hpp_standar', e)),
       );
 
       // 11g. Profil perusahaan (setelan, mesin, kendaraan, kemasan, aturan ekspedisi) dari HP lain langsung masuk.
@@ -717,18 +724,20 @@ class FirestoreSyncManager {
           } finally {
             isApplyingRemoteChanges = false;
           }
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar company_profile', e)),
       );
 
       // 12. Listen Global System Reset (system/meta)
       _listeners.add(
         fs.collection('system').doc('meta').snapshots().listen((snapshot) async {
           if (snapshot.exists) await _terapkanReset(snapshot.data(), store);
-        }, onError: (_) {}),
+        }, onError: (Object e) => catatGalat('dengar system', e)),
       );
 
       unawaited(uploadLocalOnlyPurchaseOrders(store));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('startRealtimeSync', e);
+    }
   }
 
   static Future<void> stopRealtimeSync() async {
@@ -782,7 +791,9 @@ class FirestoreSyncManager {
       final map = product.toFirestoreMap();
       map['stockQty'] = FieldValue.increment(deltaStok);
       await fs.collection('products').doc(product.kodeBarang).set(map, SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncProduct', e);
+    }
   }
 
   static Future<void> syncInvoice(InvoiceEntity invoice) async {
@@ -794,7 +805,9 @@ class FirestoreSyncManager {
           .collection('invoices')
           .doc(invoice.id)
           .set(invoice.toFirestoreMap(), SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncInvoice', e);
+    }
   }
 
   static Future<void> syncInvoiceItem(InvoiceItemEntity item) async {
@@ -806,7 +819,9 @@ class FirestoreSyncManager {
           .collection('invoice_items')
           .doc(item.id)
           .set(item.toFirestoreMap(), SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncInvoiceItem', e);
+    }
   }
 
   static Future<void> syncPayment(PaymentEntity payment) async {
@@ -818,7 +833,9 @@ class FirestoreSyncManager {
           .collection('payments')
           .doc(payment.id)
           .set(payment.toFirestoreMap(), SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncPayment', e);
+    }
   }
 
   static Future<void> syncSuratJalan(SuratJalanEntity sj) async {
@@ -830,7 +847,9 @@ class FirestoreSyncManager {
           .collection('surat_jalan')
           .doc(sj.id)
           .set(sj.toFirestoreMap(), SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncSuratJalan', e);
+    }
   }
 
   static Future<void> syncCashflowTransaction(CashflowTransactionEntity tx) async {
@@ -842,7 +861,9 @@ class FirestoreSyncManager {
           .collection('cashflow_transactions')
           .doc(tx.id)
           .set(tx.toFirestoreMap(), SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncCashflowTransaction', e);
+    }
   }
 
   static Future<void> syncCustomer(CustomerEntity customer) async {
@@ -854,7 +875,9 @@ class FirestoreSyncManager {
           .collection('customers')
           .doc(customer.id)
           .set(customer.toFirestoreMap(), SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncCustomer', e);
+    }
   }
 
   static Future<void> deleteProductFromCloud(String kodeBarang) async {
@@ -862,7 +885,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('products').doc(kodeBarang).delete();
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('deleteProductFromCloud', e);
+    }
   }
 
   static Future<void> deleteInvoiceFromCloud(String invoiceId) async {
@@ -877,7 +902,9 @@ class FirestoreSyncManager {
         await doc.reference.delete();
       }
       await fs.collection('invoices').doc(invoiceId).delete();
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('deleteInvoiceFromCloud', e);
+    }
   }
 
   static Future<void> deleteDocFromCloud(String collection, String id) async {
@@ -885,7 +912,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection(collection).doc(id).delete();
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('deleteDocFromCloud', e);
+    }
   }
 
   static Future<void> deleteCustomerFromCloud(String customerId) async {
@@ -893,7 +922,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('customers').doc(customerId).delete();
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('deleteCustomerFromCloud', e);
+    }
   }
 
   static Future<void> syncHutangPiutang(HutangPiutangEntity item) async {
@@ -905,7 +936,9 @@ class FirestoreSyncManager {
           .collection('debts')
           .doc(item.id)
           .set(item.toFirestoreMap(), SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncHutangPiutang', e);
+    }
   }
 
   static Future<void> deleteHutangPiutangFromCloud(String id) async {
@@ -913,7 +946,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('debts').doc(id).delete();
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('deleteHutangPiutangFromCloud', e);
+    }
   }
 
   static Future<void> syncSupplier(SupplierEntity supplier) async {
@@ -925,7 +960,9 @@ class FirestoreSyncManager {
           .collection('suppliers')
           .doc(supplier.id)
           .set(supplier.toFirestoreMap(), SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncSupplier', e);
+    }
   }
 
   static Future<void> deleteSupplierFromCloud(String id) async {
@@ -933,7 +970,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('suppliers').doc(id).delete();
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('deleteSupplierFromCloud', e);
+    }
   }
 
   static Future<void> syncProductionTask(ProductionTaskEntity task) async {
@@ -945,7 +984,9 @@ class FirestoreSyncManager {
           .collection('production_tasks')
           .doc(task.id)
           .set(task.toFirestoreMap(), SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncProductionTask', e);
+    }
   }
 
   static Future<void> deleteProductionTaskFromCloud(String id) async {
@@ -953,7 +994,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('production_tasks').doc(id).delete();
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('deleteProductionTaskFromCloud', e);
+    }
   }
 
   /// Jurnal hanya dibuat (create-only), tidak pernah ditimpa atau dihapus (sesuai `firestore.rules`).
@@ -963,7 +1006,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('activity_logs').doc(log.id).set(log.toFirestoreMap());
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncActivityLog', e);
+    }
   }
 
   /// Daftar log di HP; diisi app supaya log dari HP lain ikut tampil.
@@ -978,7 +1023,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection(koleksi).doc(id).set(data);
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncDoc', e);
+    }
   }
 
   /// Daftar batch FIFO di HP; diisi app supaya batch dari HP lain ikut masuk.
@@ -993,7 +1040,9 @@ class FirestoreSyncManager {
       final map = b.toFirestoreMap();
       if (delta != null) map['qtyTersisa'] = FieldValue.increment(delta);
       await fs.collection('stock_batches').doc(b.id).set(map, SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncBatch', e);
+    }
   }
 
   static Future<void> syncJurnal(JurnalEntity jurnal, List<JurnalBarisEntity> baris) async {
@@ -1005,7 +1054,9 @@ class FirestoreSyncManager {
       if (!existing.exists) {
         await ref.set(jurnal.toFirestoreMap(baris));
       }
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncJurnal', e);
+    }
   }
 
   static Future<void> syncProspek(ProspekEntity p) async {
@@ -1014,7 +1065,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('prospek').doc(p.id).set(p.toFirestoreMap());
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncProspek', e);
+    }
   }
 
   static Future<void> deleteProspekFromCloud(String id) async {
@@ -1022,7 +1075,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('prospek').doc(id).delete();
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('deleteProspekFromCloud', e);
+    }
   }
 
   static Future<void> syncKaryawan(KaryawanEntity k) async {
@@ -1031,7 +1086,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('karyawan').doc(k.id).set(k.toFirestoreMap());
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncKaryawan', e);
+    }
   }
 
   static Future<void> syncHppCustomer(HppCustomerEntity h) async {
@@ -1040,7 +1097,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('hpp_customer').doc(h.id).set(h.toFirestoreMap());
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncHppCustomer', e);
+    }
   }
 
   static Future<void> deleteHppCustomerFromCloud(String id) async {
@@ -1048,7 +1107,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('hpp_customer').doc(id).delete();
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('deleteHppCustomerFromCloud', e);
+    }
   }
 
   static Future<void> syncHppStandar(ProductBomEntity b) async {
@@ -1057,7 +1118,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('hpp_standar').doc(b.kodeBarang).set(b.toFirestoreMap());
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncHppStandar', e);
+    }
   }
 
   static Future<void> deleteHppStandarFromCloud(String kodeBarang) async {
@@ -1065,7 +1128,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('hpp_standar').doc(kodeBarang).delete();
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('deleteHppStandarFromCloud', e);
+    }
   }
 
   static Future<void> syncReturBarang(ReturBarangEntity retur) async {
@@ -1077,7 +1142,9 @@ class FirestoreSyncManager {
           .collection('retur_barang')
           .doc(retur.id)
           .set(retur.toFirestoreMap(), SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncReturBarang', e);
+    }
   }
 
   static Future<void> deleteReturBarangFromCloud(String id) async {
@@ -1085,7 +1152,9 @@ class FirestoreSyncManager {
     if (fs == null) return;
     try {
       await fs.collection('retur_barang').doc(id).delete();
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('deleteReturBarangFromCloud', e);
+    }
   }
 
   static Future<void> syncPurchaseOrder(
@@ -1100,7 +1169,9 @@ class FirestoreSyncManager {
           .collection('purchase_orders')
           .doc(po.id)
           .set(po.toFirestoreMap(items), SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncPurchaseOrder', e);
+    }
   }
 
   static Future<void> uploadLocalOnlyPurchaseOrders(LocalSyncStore store) async {
@@ -1114,7 +1185,9 @@ class FirestoreSyncManager {
           await ref.set(po.toFirestoreMap(store.getPoItems(po.id)));
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('uploadLocalOnlyPurchaseOrders', e);
+    }
   }
 
   /// Kirim hanya field profil yang berubah (HP dengan data basi tidak menimpa field lain), dan gabung per baris
@@ -1151,7 +1224,9 @@ class FirestoreSyncManager {
         tx.set(ref, tulis, SetOptions(merge: true));
       });
       _profilAwan = {...dasar, ...tulis};
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('syncCompanyProfile', e);
+    }
   }
 
   /// Menarik seluruh data lengkap dari Cloud Firestore ke penyimpanan lokal.
@@ -1179,7 +1254,9 @@ class FirestoreSyncManager {
           _profilAwan = Map.of(cpDoc.data()!);
           store.saveCompanyProfile(CompanyProfileEntity.fromFirestore(cpDoc.data()!));
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Company Profile', e);
+      }
 
       // 1. Products
       try {
@@ -1191,7 +1268,9 @@ class FirestoreSyncManager {
           store.upsertProduct(mergeRemoteProduct(remote, data, lokal));
           pCount++;
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Products', e);
+      }
 
       // 2. Customers
       try {
@@ -1200,7 +1279,9 @@ class FirestoreSyncManager {
           store.upsertCustomer(CustomerEntity.fromFirestore(doc.id, doc.data()));
           cCount++;
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Customers', e);
+      }
 
       // 3. Invoices
       try {
@@ -1210,7 +1291,9 @@ class FirestoreSyncManager {
           store.upsertInvoice(InvoiceEntity.fromFirestore(doc.id, doc.data(), local: local));
           iCount++;
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Invoices', e);
+      }
 
       // 4. Invoice Items
       try {
@@ -1221,7 +1304,9 @@ class FirestoreSyncManager {
           items.add(InvoiceItemEntity.fromFirestore(doc.id, doc.data(), local: local));
         }
         if (items.isNotEmpty) store.upsertInvoiceItems(items);
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Invoice Items', e);
+      }
 
       // 5. Payments
       try {
@@ -1230,7 +1315,9 @@ class FirestoreSyncManager {
           store.upsertPayment(PaymentEntity.fromFirestore(doc.id, doc.data()));
           payCount++;
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Payments', e);
+      }
 
       // 6. Surat Jalan
       try {
@@ -1239,7 +1326,9 @@ class FirestoreSyncManager {
           store.upsertSuratJalan(SuratJalanEntity.fromFirestore(doc.id, doc.data()));
           sjCount++;
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Surat Jalan', e);
+      }
 
       // 7. Cashflow Transactions
       try {
@@ -1250,7 +1339,9 @@ class FirestoreSyncManager {
           );
           cfCount++;
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Cashflow Transactions', e);
+      }
 
       // 8. Debts
       try {
@@ -1259,7 +1350,9 @@ class FirestoreSyncManager {
           store.upsertHutangPiutang(HutangPiutangEntity.fromFirestore(doc.id, doc.data()));
           dCount++;
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Debts', e);
+      }
 
       // 9. Suppliers
       try {
@@ -1268,7 +1361,9 @@ class FirestoreSyncManager {
           store.upsertSupplier(SupplierEntity.fromFirestore(doc.id, doc.data()));
           sCount++;
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Suppliers', e);
+      }
 
       // 10. Production Tasks
       try {
@@ -1277,7 +1372,9 @@ class FirestoreSyncManager {
           store.upsertProductionTask(ProductionTaskEntity.fromFirestore(doc.id, doc.data()));
           prodCount++;
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Production Tasks', e);
+      }
 
       // 11. Retur Barang
       try {
@@ -1286,7 +1383,9 @@ class FirestoreSyncManager {
           store.upsertRetur(ReturBarangEntity.fromFirestore(doc.id, doc.data()));
           rCount++;
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Retur Barang', e);
+      }
 
       // 12. Purchase Orders
       try {
@@ -1294,7 +1393,9 @@ class FirestoreSyncManager {
         for (final doc in snap.docs) {
           _savePoFromCloud(store, doc.id, doc.data());
         }
-      } catch (_) {}
+      } catch (e) {
+        catatGalat('pullAllDataFromCloud: Purchase Orders', e);
+      }
 
       return SyncSummary(
         products: pCount,
@@ -1332,7 +1433,9 @@ class FirestoreSyncManager {
         }
         await prefs.setInt('last_local_reset_timestamp', remoteResetTime);
       }
-    } catch (_) {}
+    } catch (e) {
+      catatGalat('_terapkanReset', e);
+    }
   }
 
   /// Koleksi transaksi yang dihapus saat mulai pemakaian. Profil, rekening (settings), karyawan, etalase,
