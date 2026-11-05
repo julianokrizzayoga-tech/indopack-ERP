@@ -74,7 +74,7 @@ class SuratJalanListScreen extends StatelessWidget {
                     title: namaCustomer(gk.db.store.invoices[s.invoiceId]?.customerId ?? ''),
                     subWidget: Row(children: [
                       DocNumber(s.nomorSuratJalan),
-                      Flexible(child: Text(' · ${s.ekspedisi ?? s.namaKurir}${(s.noResi ?? '').isEmpty ? '' : ' · resi ${s.noResi}'}${(s.jamKeluar ?? '').isEmpty ? '' : ' · keluar ${s.jamKeluar}'}', style: tSmall, overflow: TextOverflow.ellipsis)),
+                      Flexible(child: Text(' · ${s.ekspedisi ?? s.namaKurir}${(s.noResi ?? '').isEmpty ? '' : ' · resi ${s.noResi}'}${(s.jamKeluar ?? '').isEmpty ? '' : ' · keluar ${s.jamKeluar}'}${tandaOleh(s.oleh)}', style: tSmall, overflow: TextOverflow.ellipsis)),
                     ]),
                     onTap: () => bukaRute(context, 'order:${s.invoiceId}'),
                     trailing: Row(
@@ -113,7 +113,7 @@ class SuratJalanListScreen extends StatelessWidget {
                       DocNumber(s.nomorSuratJalan),
                       Flexible(
                         child: Text(
-                          ' · ${s.namaPenerima ?? ''}${s.diterimaTanggal == null ? '' : ' · ${tglPendek(DateTime.fromMillisecondsSinceEpoch(s.diterimaTanggal!))}'}',
+                          ' · ${s.namaPenerima ?? ''}${s.diterimaTanggal == null ? '' : ' · ${tglPendek(DateTime.fromMillisecondsSinceEpoch(s.diterimaTanggal!))}'}${tandaOleh(s.oleh)}',
                           style: tSmall,
                           overflow: TextOverflow.ellipsis,
                         ),

@@ -67,6 +67,12 @@ String tglDari(String? s) {
   return d == null ? (s ?? '-') : tgl(d);
 }
 
+/// " · oleh rafkazrul" dari email pencatat, kosong untuk data lama. Bagian depan email cukup untuk membedakan staf.
+String tandaOleh(String? email) {
+  final nama = (email ?? '').split('@').first.trim();
+  return nama.isEmpty ? '' : ' · oleh $nama';
+}
+
 String jam(DateTime d) => '${d.hour.toString().padLeft(2, '0')}.${d.minute.toString().padLeft(2, '0')}';
 
 /// Waktu relatif singkat: "baru saja", "12 menit lalu", "3 jam lalu", "2 hari lalu".

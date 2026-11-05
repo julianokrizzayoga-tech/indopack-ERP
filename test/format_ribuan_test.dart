@@ -11,4 +11,10 @@ void main() {
     expect(ketik(''), '');
     expect(parseAngka(ketik('2500000')), 2500000);
   });
+
+  test('tandaOleh: bagian depan email, kosong untuk data lama', () {
+    expect(tandaOleh('rafkazrul@gmail.com'), ' · oleh rafkazrul');
+    expect(tandaOleh(null), '');
+    expect(tandaOleh(''), '');
+  });
 }

@@ -221,7 +221,7 @@ class OrderDetailScreen extends StatelessWidget {
                   GkTile(
                     leading: const IconBox(Icons.local_shipping_outlined, soft: Soft.ok),
                     title: '${sj.nomorSuratJalan} · ${angka(sj.rincian!.values.fold(0, (a, b) => a + b))} pcs',
-                    sub: '${sj.tanggal} · ${sj.ekspedisi ?? sj.namaKurir ?? '-'}${(sj.noResi ?? '').isEmpty ? '' : ' · resi ${sj.noResi}'}${sj.status == 'DITERIMA' ? ' · diterima' : ''}',
+                    sub: '${sj.tanggal} · ${sj.ekspedisi ?? sj.namaKurir ?? '-'}${(sj.noResi ?? '').isEmpty ? '' : ' · resi ${sj.noResi}'}${sj.status == 'DITERIMA' ? ' · diterima' : ''}${tandaOleh(sj.oleh)}',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => ekspedisiSheet(context, x.d.invoice.id, sj: sj),
                   ),
@@ -365,7 +365,7 @@ class _Pembayaran extends StatelessWidget {
           GkTile(
             leading: const IconBox(Icons.check_rounded, soft: Soft.ok),
             title: nama[i],
-            sub: '${tglDari(normalTanggal(bayar[i].tanggal))} · ${bayar[i].metode}',
+            sub: '${tglDari(normalTanggal(bayar[i].tanggal))} · ${bayar[i].metode}${tandaOleh(bayar[i].oleh)}',
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

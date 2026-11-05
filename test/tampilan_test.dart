@@ -201,6 +201,22 @@ void main() {
     antreanKirimUlang.value = const [];
     bersihkanGalat();
   });
+  testWidgets('pencatat tampil', (t) async {
+    const staf = 'rafkazrul@gmail.com';
+    final store = gk.db.store;
+    final kas = store.cashflowTransactions.values.first;
+    final bayar = store.payments.values.firstWhere((p) => p.invoiceId == 'I-10');
+    await t.runAsync(() async {
+      store.cashflowTransactions[kas.id] = kas.copyWith(oleh: staf);
+      store.payments[bayar.id] = bayar.copyWith(oleh: staf);
+    });
+    await render(t, 'oleh_kas', const CashflowScreen(), h: 900);
+    await render(t, 'oleh_bayar', const OrderDetailScreen('I-10'), h: 1500);
+    await t.runAsync(() async {
+      store.cashflowTransactions[kas.id] = kas;
+      store.payments[bayar.id] = bayar;
+    });
+  });
   testWidgets('tutup opname', (t) async {
     final kode = gk.db.store.products.keys.first;
     final stok = gk.db.store.products[kode]!.stockQty;

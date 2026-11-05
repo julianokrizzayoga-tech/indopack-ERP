@@ -303,13 +303,13 @@ class _BarisKas extends StatelessWidget {
               TextSpan(
                 children: [
                   TextSpan(text: inv.nomorInvoice, style: TextStyle(fontFamily: GK.mono, fontSize: 12, fontWeight: FontWeight.w600, color: GK.redDeep)),
-                  TextSpan(text: ' · ${t.kategori} · ${rekeningTx(t)}', style: tSmall),
+                  TextSpan(text: ' · ${t.kategori} · ${rekeningTx(t)}${tandaOleh(t.oleh)}', style: tSmall),
                 ],
               ),
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             )
-          : Text('${t.kategori} · ${rekeningTx(t)}', style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+          : Text('${t.kategori} · ${rekeningTx(t)}${tandaOleh(t.oleh)}', style: tSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
       onTap: inv == null
           ? ((t.buktiPath ?? '').isNotEmpty ? () => lihatFotoBukti(context, t.buktiPath!, judul: 'Foto Nota: ${t.kategori}') : null)
           : () => bukaRute(context, 'order:${inv.id}'),

@@ -792,7 +792,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
                 tglDari(normalTanggal(x.tanggal)),
                 if (x.hargaSatuan > 0) '@ ${rp(x.hargaSatuan)}',
                 if ((x.catatan ?? '').trim().isNotEmpty) x.catatan!.trim(),
-              ].join(' · '),
+              ].join(' · ') + tandaOleh(x.oleh),
               trailing: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Text(
                   x.tipe == 'OPNAME' ? 'opname' : '${masuk.contains(x.tipe) ? '+' : '−'}${angka(x.qty)}',
