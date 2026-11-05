@@ -52,3 +52,24 @@
 1. **Uji Coba Live Login**: Buka APK di emulator (`Medium_Phone_API_36.1`) atau HP fisik, login menggunakan akun owner resmi (`andrisyah484@gmail.com` / `julianokrizzayoga@gmail.com`). Password jangan pernah ditebak oleh AI.
 2. **Uji Sinkronisasi Dua Arah**: Buat customer/transaksi di aplikasi Flutter, pastikan data langsung muncul di aplikasi Kotlin di HP lain, dan sebaliknya.
 3. **Deploy Firebase Hosting**: Sesuai aturan owner, konfirmasi dulu ke owner sebelum menjalankan `firebase deploy --only hosting`. Jangan pernah mempublikasikan ke Google Play Store.
+
+## Keystore rilis
+
+Build rilis ditolak kalau `android/key.properties` belum ada, supaya APK tidak diam-diam memakai kunci debug. `INDOPACK_KUNCI_DEBUG=1` hanya untuk build uji lokal yang tidak dibagikan.
+
+Owner membuat keystore sendiri dan mengetik password sendiri. Password dan file keystore tidak masuk git, chat, atau dokumen:
+
+```
+keytool -genkey -v -keystore C:\src\indopack-rilis.jks -keyalg RSA -keysize 2048 -validity 10000 -alias indopack
+```
+
+Isi `android/key.properties`:
+
+```
+storeFile=C:/src/indopack-rilis.jks
+storePassword=<password>
+keyAlias=indopack
+keyPassword=<password>
+```
+
+Simpan salinan keystore dan password di tempat aman di luar laptop. Kalau hilang, pembaruan tidak bisa dipasang di atas app lama. APK yang sudah terpasang dengan kunci debug harus di-uninstall sekali saat pindah ke kunci ini, jadi pastikan datanya sudah tersinkron dulu.

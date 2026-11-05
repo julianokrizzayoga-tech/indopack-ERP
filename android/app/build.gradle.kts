@@ -75,3 +75,12 @@ flutter {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
+
+// APK rilis tidak boleh diam-diam memakai kunci debug: kunci itu tidak bisa dipakai memperbarui app di HP staf
+// kalau laptop ini hilang. Build uji lokal saja boleh lewat INDOPACK_KUNCI_DEBUG=1.
+gradle.taskGraph.whenReady {
+    val rilis = allTasks.any { it.name.contains("Release") }
+    if (rilis && !keystorePropertiesFile.exists() && System.getenv("INDOPACK_KUNCI_DEBUG") != "1") {
+        throw GradleException("android/key.properties belum ada. Buat keystore rilis dulu (lihat docs/HANDOFF.md).")
+    }
+}
