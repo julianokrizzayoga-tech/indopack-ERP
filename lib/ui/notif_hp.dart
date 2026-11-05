@@ -10,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../core/akuntansi.dart' show normalTanggal;
 import '../core/alert_service.dart';
 import '../core/indopack_repository.dart';
+import '../core/notif_terkirim.dart';
 import 'format.dart';
 import 'nav.dart';
 
@@ -29,7 +30,8 @@ class NotifHp {
     largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
   );
 
-  static Future<void> init() async {
+  /// [mintaIzin] false di pekerja latar: tidak ada layar untuk menampilkan dialog izin.
+  static Future<void> init({bool mintaIzin = true}) async {
     // Versi web: tidak ada notifikasi lokal/terjadwal (plugin hanya Android/iOS).
     if (kIsWeb) return;
     try {
@@ -43,7 +45,7 @@ class NotifHp {
           if (ctx != null && (r.payload ?? '').isNotEmpty) bukaRute(ctx, r.payload!);
         },
       );
-      await _p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+      if (mintaIzin) await _p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
       _siap = true;
     } catch (e) {
       debugPrint('Notifikasi HP tidak tersedia: $e');
@@ -56,20 +58,14 @@ class NotifHp {
     await _p.show(id: judul.hashCode & 0x0fffffff, title: judul, body: isi, notificationDetails: const NotificationDetails(android: _kanal), payload: rute);
   }
 
-  static Map<String, bool> _saklar(Box<dynamic> box) => {for (final k in JenisAlert.bawaan.keys) k: (box.get(k) as bool?) ?? JenisAlert.bawaan[k]!};
+  static Map<String, bool> saklarDari(Box<dynamic> box) => {for (final k in JenisAlert.bawaan.keys) k: (box.get(k) as bool?) ?? JenisAlert.bawaan[k]!};
 
   /// Kirim peringatan baru (sekali per id per hari) sesuai saklar di pengaturan.
-  static Future<void> kirim(List<AlertNotification> alerts, Box<dynamic> box) async {
+  static Future<void> kirim(List<AlertNotification> alerts, Map<String, bool> saklar) async {
     if (!_siap) return;
-    final hari = isoTgl(DateTime.now());
-    final catatan = box.get('notif_terkirim');
-    final sudah = catatan is Map && catatan['tgl'] == hari ? {...(catatan['ids'] as List).cast<String>()} : <String>{};
-    final baru = pilihUntukHp(alerts, _saklar(box), sudah);
-    for (final a in baru) {
+    for (final a in await ambilNotifBaru(alerts, saklar, isoTgl(DateTime.now()))) {
       await _p.show(id: a.id.hashCode & 0x0fffffff, title: a.title, body: a.body, notificationDetails: const NotificationDetails(android: _kanal), payload: a.route);
-      sudah.add(a.id);
     }
-    if (baru.isNotEmpty) await box.put('notif_terkirim', {'tgl': hari, 'ids': sudah.toList()});
   }
 
   /// Susun ulang pengingat terjadwal: hutang & piutang jatuh tempo (H-1 dan hari H jam 08.00) + ringkasan 17.00.
@@ -80,7 +76,7 @@ class NotifHp {
       await _p.cancel(id: id);
     }
     await _p.cancel(id: _idRingkasan);
-    final saklar = _saklar(box);
+    final saklar = saklarDari(box);
     final now = tz.TZDateTime.now(tz.local);
     final ids = <int>[];
 

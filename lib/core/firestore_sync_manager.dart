@@ -1230,7 +1230,7 @@ class FirestoreSyncManager {
   }
 
   /// Menarik seluruh data lengkap dari Cloud Firestore ke penyimpanan lokal.
-  static Future<SyncSummary> pullAllDataFromCloud(LocalSyncStore store) async {
+  static Future<SyncSummary> pullAllDataFromCloud(LocalSyncStore store, {GetOptions? opsi}) async {
     final fs = _tryFirestore();
     if (fs == null) return const SyncSummary();
 
@@ -1249,7 +1249,7 @@ class FirestoreSyncManager {
     try {
       // 0. Company Profile
       try {
-        final cpDoc = await fs.collection('company_profile').doc('main').get();
+        final cpDoc = await fs.collection('company_profile').doc('main').get(opsi);
         if (cpDoc.exists && cpDoc.data() != null) {
           _profilAwan = Map.of(cpDoc.data()!);
           store.saveCompanyProfile(CompanyProfileEntity.fromFirestore(cpDoc.data()!));
@@ -1260,7 +1260,7 @@ class FirestoreSyncManager {
 
       // 1. Products
       try {
-        final snap = await fs.collection('products').get();
+        final snap = await fs.collection('products').get(opsi);
         for (final doc in snap.docs) {
           final data = doc.data();
           final remote = ProductEntity.fromFirestore(doc.id, data);
@@ -1274,7 +1274,7 @@ class FirestoreSyncManager {
 
       // 2. Customers
       try {
-        final snap = await fs.collection('customers').get();
+        final snap = await fs.collection('customers').get(opsi);
         for (final doc in snap.docs) {
           store.upsertCustomer(CustomerEntity.fromFirestore(doc.id, doc.data()));
           cCount++;
@@ -1285,7 +1285,7 @@ class FirestoreSyncManager {
 
       // 3. Invoices
       try {
-        final snap = await fs.collection('invoices').get();
+        final snap = await fs.collection('invoices').get(opsi);
         for (final doc in snap.docs) {
           final local = store.getInvoiceById(doc.id);
           store.upsertInvoice(InvoiceEntity.fromFirestore(doc.id, doc.data(), local: local));
@@ -1297,7 +1297,7 @@ class FirestoreSyncManager {
 
       // 4. Invoice Items
       try {
-        final snap = await fs.collection('invoice_items').get();
+        final snap = await fs.collection('invoice_items').get(opsi);
         final items = <InvoiceItemEntity>[];
         for (final doc in snap.docs) {
           final local = store.getInvoiceItemById(doc.id);
@@ -1310,7 +1310,7 @@ class FirestoreSyncManager {
 
       // 5. Payments
       try {
-        final snap = await fs.collection('payments').get();
+        final snap = await fs.collection('payments').get(opsi);
         for (final doc in snap.docs) {
           store.upsertPayment(PaymentEntity.fromFirestore(doc.id, doc.data()));
           payCount++;
@@ -1321,7 +1321,7 @@ class FirestoreSyncManager {
 
       // 6. Surat Jalan
       try {
-        final snap = await fs.collection('surat_jalan').get();
+        final snap = await fs.collection('surat_jalan').get(opsi);
         for (final doc in snap.docs) {
           store.upsertSuratJalan(SuratJalanEntity.fromFirestore(doc.id, doc.data()));
           sjCount++;
@@ -1332,7 +1332,7 @@ class FirestoreSyncManager {
 
       // 7. Cashflow Transactions
       try {
-        final snap = await fs.collection('cashflow_transactions').get();
+        final snap = await fs.collection('cashflow_transactions').get(opsi);
         for (final doc in snap.docs) {
           store.upsertCashflowTransaction(
             CashflowTransactionEntity.fromFirestore(doc.id, doc.data()),
@@ -1345,7 +1345,7 @@ class FirestoreSyncManager {
 
       // 8. Debts
       try {
-        final snap = await fs.collection('debts').get();
+        final snap = await fs.collection('debts').get(opsi);
         for (final doc in snap.docs) {
           store.upsertHutangPiutang(HutangPiutangEntity.fromFirestore(doc.id, doc.data()));
           dCount++;
@@ -1356,7 +1356,7 @@ class FirestoreSyncManager {
 
       // 9. Suppliers
       try {
-        final snap = await fs.collection('suppliers').get();
+        final snap = await fs.collection('suppliers').get(opsi);
         for (final doc in snap.docs) {
           store.upsertSupplier(SupplierEntity.fromFirestore(doc.id, doc.data()));
           sCount++;
@@ -1367,7 +1367,7 @@ class FirestoreSyncManager {
 
       // 10. Production Tasks
       try {
-        final snap = await fs.collection('production_tasks').get();
+        final snap = await fs.collection('production_tasks').get(opsi);
         for (final doc in snap.docs) {
           store.upsertProductionTask(ProductionTaskEntity.fromFirestore(doc.id, doc.data()));
           prodCount++;
@@ -1378,7 +1378,7 @@ class FirestoreSyncManager {
 
       // 11. Retur Barang
       try {
-        final snap = await fs.collection('retur_barang').get();
+        final snap = await fs.collection('retur_barang').get(opsi);
         for (final doc in snap.docs) {
           store.upsertRetur(ReturBarangEntity.fromFirestore(doc.id, doc.data()));
           rCount++;
@@ -1389,7 +1389,7 @@ class FirestoreSyncManager {
 
       // 12. Purchase Orders
       try {
-        final snap = await fs.collection('purchase_orders').get();
+        final snap = await fs.collection('purchase_orders').get(opsi);
         for (final doc in snap.docs) {
           _savePoFromCloud(store, doc.id, doc.data());
         }

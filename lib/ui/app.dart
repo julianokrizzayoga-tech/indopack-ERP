@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/catat_galat.dart';
+import '../core/notif_terkirim.dart';
+import 'notif_latar.dart';
 import '../core/auth_manager.dart';
 import '../core/backup_service.dart';
 import '../core/firestore_sync_manager.dart';
@@ -151,6 +153,7 @@ class Gk extends ChangeNotifier {
       _jadwalBackupOtomatis();
       _cekNotif();
       unawaited(PushHp.daftar(u.email ?? ''));
+      unawaited(NotifLatar.daftar());
     } else {
       await FirestoreSyncManager.stopRealtimeSync();
       await _meta?.cancel();
@@ -167,7 +170,9 @@ class Gk extends ChangeNotifier {
     _notifTimer = Timer(const Duration(seconds: 5), () async {
       try {
         await alerts.scanAlerts(isOwner: isOwner);
-        await NotifHp.kirim(alerts.alerts, local.box);
+        final saklar = NotifHp.saklarDari(local.box);
+        await simpanSaklarNotif(saklar);
+        await NotifHp.kirim(alerts.alerts, saklar);
         await NotifHp.jadwalkan(repo, local.box);
       } catch (e) {
         debugPrint('Cek notifikasi gagal: $e');
@@ -272,6 +277,7 @@ class Gk extends ChangeNotifier {
   Future<void> signOut() async {
     await local.flush();
     await PushHp.lepas();
+    await NotifLatar.batal();
     await FirebaseAuthManager.signOut();
     // Penolakan server saat keluar akun bukan kegagalan data.
     bersihkanGalat();
