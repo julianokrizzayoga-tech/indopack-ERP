@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
+import 'catat_galat.dart';
 import 'entities.dart';
 import 'opname.dart';
 import 'tindak_lanjut.dart';
@@ -19,6 +20,46 @@ class LocalDb {
   final Box<dynamic> _box;
   Timer? _timer;
 
+  static LocalDb? _aktif;
+  static var _pendengarTerpasang = false;
+  static const _kunciGalat = 'galat_tercatat';
+  static const _kunciAntrean = 'antrean_kirim_ulang';
+
+  /// Galat dan antrean kirim ulang bertahan walau app ditutup.
+  void _pasangCatatanGalat() {
+    _aktif = this;
+    daftarGalat.value = [for (final m in (_box.get(_kunciGalat) as List?) ?? const []) GalatTercatat.fromJson(m as Map)];
+    antreanKirimUlang.value = [for (final m in (_box.get(_kunciAntrean) as List?) ?? const []) BarisGagal.fromJson(m as Map)];
+    saatBarisGagal = (b) => _aktif?._kembalikanSelisihStok(b);
+    if (_pendengarTerpasang) return;
+    _pendengarTerpasang = true;
+    daftarGalat.addListener(() => _aktif?._simpanCatatan(_kunciGalat, daftarGalat.value.map((g) => g.toJson()).toList()));
+    antreanKirimUlang.addListener(() => _aktif?._simpanCatatan(_kunciAntrean, antreanKirimUlang.value.map((b) => b.toJson()).toList()));
+  }
+
+  void _simpanCatatan(String kunci, List<Object?> isi) {
+    if (_box.isOpen) unawaited(_box.put(kunci, isi));
+  }
+
+  void _kembalikanSelisihStok(BarisGagal b) {
+    final p = db.store.products[b.key];
+    if (b.table != 'products' || b.delta == 0 || p == null) return;
+    _silent('products', () => db.store.products[b.key] = p.copyWith(stokTersinkron: p.stokTersinkron - b.delta));
+    _schedule();
+  }
+
+  /// Kirim lagi semua baris yang pernah ditolak server. Yang masih ditolak kembali masuk antrean.
+  Future<void> kirimUlang() async {
+    final antrean = antreanKirimUlang.value;
+    antreanKirimUlang.value = const [];
+    bersihkanGalat();
+    final log = db.log;
+    for (final b in antrean) {
+      (b.hapus ? log.removed : log.upsert).putIfAbsent(b.table, () => {}).add(b.key);
+    }
+    await flush();
+  }
+
   /// Kotak Hive yang sama, untuk pengaturan kecil (rekening, template) di luar tabel.
   Box<dynamic> get box => _box;
 
@@ -34,6 +75,7 @@ class LocalDb {
     }
     final local = LocalDb._(db, await Hive.openBox<dynamic>(boxName));
     local._load();
+    local._pasangCatatanGalat();
     db.log.fromRemote = () => FirestoreSyncManager.isApplyingRemoteChanges;
     db.log.onChange = local._schedule;
     return local;
@@ -180,12 +222,14 @@ class LocalDb {
 
     for (final MapEntry(key: table, value: keys) in up.entries) {
       for (final k in keys) {
+        kirimBaris(table, k, () {
         switch (table) {
           case 'products':
             final p = s.products[k];
             if (p == null) break;
             // Stok dikirim sebagai selisih sejak sinkron terakhir (FieldValue.increment), sama dengan app Kotlin.
-            FirestoreSyncManager.syncProduct(p, p.stockQty - p.stokTersinkron);
+            final selisih = p.stockQty - p.stokTersinkron;
+            kirimBaris(table, k, delta: selisih, () => FirestoreSyncManager.syncProduct(p, selisih));
             _silent('products', () => s.products[k] = p.copyWith(stokTersinkron: p.stockQty));
           case 'customers':
             final v = s.customers[k];
@@ -252,15 +296,17 @@ class LocalDb {
             final v = s.companyProfile;
             if (v != null) FirestoreSyncManager.syncCompanyProfile(v);
         }
+        });
       }
     }
     for (final id in poIds) {
       final po = s.purchaseOrders[id];
-      if (po != null) FirestoreSyncManager.syncPurchaseOrder(po, s.getPoItems(id));
+      if (po != null) kirimBaris('purchaseOrders', id, () => FirestoreSyncManager.syncPurchaseOrder(po, s.getPoItems(id)));
     }
 
     for (final MapEntry(key: table, value: keys) in rm.entries) {
       for (final k in keys) {
+        kirimBaris(table, k, hapus: true, () {
         switch (table) {
           case 'products':
             FirestoreSyncManager.deleteProductFromCloud(k);
@@ -288,6 +334,7 @@ class LocalDb {
             FirestoreSyncManager.deleteHppStandarFromCloud(k);
           // Pembayaran, kas, surat jalan dan jurnal tidak pernah dihapus dari cloud (koreksi lewat transaksi balik).
         }
+        });
       }
     }
   }

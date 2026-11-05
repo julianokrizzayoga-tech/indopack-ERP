@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/core/catat_galat.dart';
 import 'package:gudangku/core/local_db.dart';
 import 'package:gudangku/main.dart';
 import 'package:hive_ce/hive.dart';
@@ -49,5 +51,53 @@ void main() {
     db.store.purgeOperationalTables();
     expect(db.store.invoices, isEmpty);
     expect(db.log.removed['invoices'] ?? {}, isEmpty);
+  });
+
+  group('data ditolak server', () {
+    final ditolak = FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
+
+    Future<LocalDb> buka(AppDatabase db) => LocalDb.open(db, path: dir.path);
+
+    test('galat dan antrean tetap ada setelah app dibuka ulang', () async {
+      await buka(AppDatabase());
+      kirimBaris('invoices', 'INV1', () => catatGalat('syncInvoice', ditolak));
+      await Future<void>.delayed(Duration.zero);
+      await Hive.close();
+      daftarGalat.value = const [];
+      antreanKirimUlang.value = const [];
+
+      await buka(AppDatabase());
+      expect(daftarGalat.value.single.sumber, 'syncInvoice');
+      expect(antreanKirimUlang.value.map((b) => (b.table, b.key, b.hapus)), [('invoices', 'INV1', false)]);
+      antreanKirimUlang.value = const [];
+      bersihkanGalat();
+    });
+
+    test('offline tidak masuk antrean; baris sama hanya sekali', () async {
+      await buka(AppDatabase());
+      kirimBaris('invoices', 'A', () => catatGalat('s', FirebaseException(plugin: 'x', code: 'unavailable')));
+      expect(antreanKirimUlang.value, isEmpty);
+      kirimBaris('invoices', 'B', () => catatGalat('s', ditolak));
+      kirimBaris('invoices', 'B', () => catatGalat('s', ditolak));
+      expect(antreanKirimUlang.value.length, 1);
+      antreanKirimUlang.value = const [];
+      bersihkanGalat();
+    });
+
+    test('selisih stok yang ditolak dikembalikan lalu ikut terkirim saat kirim ulang', () async {
+      final db = AppDatabase();
+      final local = await buka(db);
+      db.store.products['P'] = const ProductEntity(kodeBarang: 'P', namaBarang: 'Cup', stockQty: 70, stokTersinkron: 70);
+      await local.flush();
+
+      kirimBaris('products', 'P', delta: -30, () => catatGalat('syncProduct', ditolak));
+      expect(db.store.products['P']!.stokTersinkron, 100, reason: 'selisih -30 belum sampai cloud');
+      expect(antreanKirimUlang.value.single.key, 'P');
+
+      await local.kirimUlang();
+      expect(antreanKirimUlang.value, isEmpty);
+      expect(daftarGalat.value, isEmpty);
+      expect(db.store.products['P']!.stokTersinkron, 70, reason: 'terkirim ulang');
+    });
   });
 }

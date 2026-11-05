@@ -10,12 +10,51 @@ class GalatTercatat {
   final String pesan;
   final DateTime waktu;
   final int jumlah;
+
+  Map<String, Object?> toJson() => {'sumber': sumber, 'pesan': pesan, 'waktu': waktu.millisecondsSinceEpoch, 'jumlah': jumlah};
+
+  factory GalatTercatat.fromJson(Map<dynamic, dynamic> m) => GalatTercatat(
+        sumber: m['sumber'] as String,
+        pesan: m['pesan'] as String,
+        waktu: DateTime.fromMillisecondsSinceEpoch((m['waktu'] as num).toInt()),
+        jumlah: (m['jumlah'] as num).toInt(),
+      );
+}
+
+/// Baris yang ditolak server, menunggu dikirim ulang. [delta] hanya hidup selama pengiriman: selisih stok yang gagal.
+class BarisGagal {
+  const BarisGagal({required this.table, required this.key, this.hapus = false, this.delta = 0});
+  final String table;
+  final String key;
+  final bool hapus;
+  final int delta;
+
+  Map<String, Object?> toJson() => {'table': table, 'key': key, 'hapus': hapus};
+
+  factory BarisGagal.fromJson(Map<dynamic, dynamic> m) =>
+      BarisGagal(table: m['table'] as String, key: m['key'] as String, hapus: m['hapus'] == true);
 }
 
 /// Galat yang perlu dilihat pemakai, terbaru di depan. Satu baris per sumber.
 final daftarGalat = ValueNotifier<List<GalatTercatat>>(const []);
 
+final antreanKirimUlang = ValueNotifier<List<BarisGagal>>(const []);
+
+/// Dipasang LocalDb: mengembalikan selisih stok yang gagal supaya ikut terkirim lagi.
+void Function(BarisGagal)? saatBarisGagal;
+
 const _batasGalat = 50;
+const _kunciBaris = #barisDikirim;
+
+/// Jalankan pengiriman satu baris. Kalau server menolaknya, catatGalat memasukkan baris ini ke antrean.
+T kirimBaris<T>(String table, String key, T Function() kirim, {bool hapus = false, int delta = 0}) =>
+    runZoned(kirim, zoneValues: {_kunciBaris: BarisGagal(table: table, key: key, hapus: hapus, delta: delta)});
+
+void _antrekan(BarisGagal b) {
+  saatBarisGagal?.call(b);
+  final sudahAda = antreanKirimUlang.value.any((a) => a.table == b.table && a.key == b.key && a.hapus == b.hapus);
+  if (!sudahAda) antreanKirimUlang.value = [...antreanKirimUlang.value, b];
+}
 
 /// Offline dan koneksi putus bukan kegagalan: Firestore mengirim ulang sendiri. no-app: app jalan tanpa Firebase.
 bool galatSementara(Object e) =>
@@ -26,6 +65,8 @@ String _pesanGalat(Object e) => e is FirebaseException ? (e.message == null ? e.
 void catatGalat(String sumber, Object e) {
   debugPrint('Galat $sumber: $e');
   if (galatSementara(e)) return;
+  final baris = Zone.current[_kunciBaris];
+  if (baris is BarisGagal) _antrekan(baris);
   final lama = daftarGalat.value.where((g) => g.sumber == sumber).firstOrNull;
   daftarGalat.value = [
     GalatTercatat(sumber: sumber, pesan: _pesanGalat(e), waktu: DateTime.now(), jumlah: (lama?.jumlah ?? 0) + 1),

@@ -1128,10 +1128,8 @@ class IndopackRepository {
         db.store.products[kodeBarang] =
             p.copyWith(stokTersinkron: p.stokTersinkron + d);
       }
-      await FirestoreSyncManager.syncProduct(
-        db.store.products[kodeBarang]!,
-        d,
-      );
+      final kirim = db.store.products[kodeBarang]!;
+      await kirimBaris('products', kodeBarang, delta: d, () => FirestoreSyncManager.syncProduct(kirim, d));
     } catch (e) {
       catatGalat('repo.syncProduct', e);
     }
