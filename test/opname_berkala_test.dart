@@ -65,6 +65,9 @@ void main() {
     expect(db.store.products['B']!.opnameTerakhir, '2026-11-05');
     expect(db.store.products['C']!.opnameTerakhir, isNull);
     expect(repo.jadwalOpnameHariIni(hariIni).map((e) => e.produk.kodeBarang), ['C']);
+
+    await repo.tutupSesiOpname(repo.barisOpname({'C': 100}, {'C': 100}), alasan: '', oleh: 'op', batasAcc: 0);
+    expect(DateTime.tryParse(db.store.products['C']!.opnameTerakhir!), isNotNull, reason: 'tanggal bawaan bisa dibaca jadwal');
   });
 
   test('tanggal hitung ikut tersimpan dan tersinkron', () {

@@ -19,6 +19,7 @@ import '../../core/ongkir.dart' show Kemasan;
 import 'kemasan_sheet.dart';
 import 'opname_acc.dart';
 import '../../core/opname.dart';
+import '../../core/opname_berkala.dart';
 import 'ekspor.dart' show bagikanXlsx, pilihPeriodeEkspor;
 import 'restock.dart' show BarangMasukScreen;
 
@@ -1280,7 +1281,7 @@ class StokOpnameScreen extends StatefulWidget {
   State<StokOpnameScreen> createState() => _StokOpnameScreenState();
 }
 
-enum _TabOpname { belum, selisih, cocok }
+enum _TabOpname { jadwal, belum, selisih, cocok }
 
 class _StokOpnameScreenState extends State<StokOpnameScreen> {
   // Hitungan sesi disimpan di HP supaya bisa dijeda & dilanjut (sama seperti app Kotlin).
@@ -1291,8 +1292,11 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
   late final Map<String, int> _sistem = {
     for (final e in ((gk.local.box.get('opname_sistem') as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt(),
   };
-  var _tab = _TabOpname.belum;
+  late var _tab = _jadwal().isNotEmpty ? _TabOpname.jadwal : _TabOpname.belum;
   String _q = '';
+
+  List<ProductEntity> _jadwal() =>
+      gk.repo.jadwalOpnameHariIni().map((j) => j.produk).where((p) => !_hitung.containsKey(p.kodeBarang)).toList();
 
   Future<void> _simpanSesi() async {
     await gk.local.box.put('opname_sesi', Map<String, int>.of(_hitung));
@@ -1307,7 +1311,8 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
         final selisih = buta ? <ProductEntity>[] : semua.where((p) => _hitung.containsKey(p.kodeBarang) && _hitung[p.kodeBarang] != p.stockQty).toList();
         final cocok = semua.where((p) => buta ? _hitung.containsKey(p.kodeBarang) : _hitung[p.kodeBarang] == p.stockQty).toList();
         final belum = semua.where((p) => !_hitung.containsKey(p.kodeBarang)).toList();
-        final list = switch (_tab) { _TabOpname.belum => belum, _TabOpname.selisih => selisih, _TabOpname.cocok => cocok }
+        final jadwal = _jadwal();
+        final list = switch (_tab) { _TabOpname.jadwal => jadwal, _TabOpname.belum => belum, _TabOpname.selisih => selisih, _TabOpname.cocok => cocok }
             .where((p) => _q.isEmpty || p.namaBarang.toLowerCase().contains(_q.toLowerCase()))
             .toList();
         final progress = semua.isEmpty ? 0.0 : _hitung.length / semua.length;
@@ -1354,6 +1359,7 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
             gap14,
             SegmentedTabs<_TabOpname>(
               items: [
+                (_TabOpname.jadwal, 'Jadwal · ${jadwal.length}'),
                 (_TabOpname.belum, 'Belum · ${belum.length}'),
                 if (!buta) (_TabOpname.selisih, 'Selisih · ${selisih.length}'),
                 (_TabOpname.cocok, '${buta ? 'Dihitung' : 'Cocok'} · ${cocok.length}'),
@@ -1364,6 +1370,10 @@ class _StokOpnameScreenState extends State<StokOpnameScreen> {
             gap10,
             GkSearch(hint: 'Cari barang', onChanged: (v) => setState(() => _q = v)),
             gap14,
+            if (_tab == _TabOpname.jadwal) ...[
+              const Note('Barang laris dihitung tiap $hariOpnameLaris hari, lainnya tiap $hariOpnameBiasa hari. Boleh menutup sesi walau baru sebagian.'),
+              gap10,
+            ],
             for (final p in list) ...[
               _BarisOpname(
                 key: ValueKey(p.kodeBarang),
