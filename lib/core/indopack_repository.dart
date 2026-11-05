@@ -15,6 +15,7 @@ import 'kemas.dart';
 import 'aturan_mutasi.dart';
 import 'catat_galat.dart';
 import 'opname.dart';
+import 'opname_berkala.dart';
 import 'tindak_lanjut.dart';
 import 'ongkir.dart' show Kemasan, Kendaraan, KinerjaKurir, bacaKemasan, bacaKendaraan, kunciKurir, tulisKemasan, tulisKendaraan;
 
@@ -5353,6 +5354,12 @@ class IndopackRepository {
       'Pesanan menunggu stok polos',
       'Cup/tutup polos kurang untuk dikirim, restock dulu',
       'stock/restock',
+    );
+    tambah(
+      jadwalOpnameHariIni().length,
+      'Barang jatuh tempo opname',
+      'Barang laris tiap $hariOpnameLaris hari, lainnya tiap $hariOpnameBiasa hari',
+      'opname',
     );
     tambah(
       permintaanOpnameMenunggu.length,

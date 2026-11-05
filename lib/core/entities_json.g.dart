@@ -40,6 +40,7 @@ extension ProductEntityJson on ProductEntity {
         'areaCetak': areaCetak,
         'stokTersinkron': stokTersinkron,
         'isArchived': isArchived,
+        'opnameTerakhir': opnameTerakhir,
         'updatedAt': updatedAt,
       };
 }
@@ -82,6 +83,7 @@ ProductEntity productEntityFromJson(Map<String, dynamic> m) => ProductEntity(
       areaCetak: m['areaCetak'] as String?,
       stokTersinkron: (m['stokTersinkron'] as num).toInt(),
       isArchived: m['isArchived'] as bool,
+      opnameTerakhir: m['opnameTerakhir'] as String?,
       updatedAt: (m['updatedAt'] as num).toInt(),
     );
 

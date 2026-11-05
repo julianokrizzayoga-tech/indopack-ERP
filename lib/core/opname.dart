@@ -143,6 +143,11 @@ extension OpnameRepo on IndopackRepository {
       }
     }
     final n = await terapkanSesiOpname(langsung, 'Stok opname: ${alasan.trim().isEmpty ? 'tanpa selisih' : alasan.trim()}');
+    // Semua barang yang dihitung, termasuk yang cocok dan menunggu ACC, keluar dari jadwal opname berkala.
+    for (final b in baris) {
+      final p = db.store.products[b.produk.kodeBarang];
+      if (p != null) db.store.products[p.kodeBarang] = p.copyWith(opnameTerakhir: tgl);
+    }
     return (disesuaikan: n, menunggu: menunggu);
   }
 

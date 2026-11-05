@@ -50,6 +50,9 @@ class ProductEntity {
   final String? areaCetak;
   final int stokTersinkron;
   final bool isArchived;
+
+  /// Tanggal terakhir dihitung fisik (yyyy-MM-dd), untuk jadwal opname berkala.
+  final String? opnameTerakhir;
   final int updatedAt;
 
   const ProductEntity({
@@ -90,6 +93,7 @@ class ProductEntity {
     this.areaCetak,
     this.stokTersinkron = 0,
     this.isArchived = false,
+    this.opnameTerakhir,
     int? updatedAt,
   })  : _moq = moq, // ignore: prefer_initializing_formals
         updatedAt = updatedAt ?? 0;
@@ -132,6 +136,7 @@ class ProductEntity {
     Object? areaCetak = _sentinel,
     int? stokTersinkron,
     bool? isArchived,
+    String? opnameTerakhir,
     int? updatedAt,
   }) {
     return ProductEntity(
@@ -172,6 +177,7 @@ class ProductEntity {
       areaCetak: identical(areaCetak, _sentinel) ? this.areaCetak : areaCetak as String?,
       stokTersinkron: stokTersinkron ?? this.stokTersinkron,
       isArchived: isArchived ?? this.isArchived,
+      opnameTerakhir: opnameTerakhir ?? this.opnameTerakhir,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -212,6 +218,7 @@ class ProductEntity {
         'tinggiCup': tinggiCup,
         'moq': moq,
         'isArchived': isArchived,
+        'opnameTerakhir': opnameTerakhir,
         'updatedAt': updatedAt,
       };
 
@@ -253,6 +260,7 @@ class ProductEntity {
       tinggiCup: (data['tinggiCup'] as num?)?.toDouble() ?? 0,
       moq: (data['moq'] as num?)?.toInt() ?? (kat.toUpperCase() == 'TUTUP' ? 0 : 1000),
       isArchived: data['isArchived'] as bool? ?? false,
+      opnameTerakhir: data['opnameTerakhir'] as String?,
       updatedAt: (data['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
     );
   }
