@@ -605,6 +605,12 @@ class LaporanProduksi {
 // IN-MEMORY DATABASE (EQUIVALENT TO ROOM AppDatabase)
 // ----------------------------------------------------
 
+/// Email yang sedang login, untuk jejak pencatat transaksi. Kosong kalau belum login.
+String? pencatatAktif() {
+  final email = FirebaseAuthManager.getCurrentUserEmail().trim().toLowerCase();
+  return email.isEmpty || email == 'guest' ? null : email;
+}
+
 class InMemorySyncStore implements LocalSyncStore {
   InMemorySyncStore([ChangeLog? log]) : log = log ?? ChangeLog();
 
@@ -615,10 +621,20 @@ class InMemorySyncStore implements LocalSyncStore {
   late final customers = TrackedMap<CustomerEntity>('customers', log);
   late final invoices = TrackedMap<InvoiceEntity>('invoices', log);
   late final invoiceItems = TrackedMap<InvoiceItemEntity>('invoiceItems', log);
-  late final payments = TrackedMap<PaymentEntity>('payments', log);
-  late final suratJalans = TrackedMap<SuratJalanEntity>('suratJalans', log);
-  late final cashflowTransactions = TrackedMap<CashflowTransactionEntity>('cashflowTransactions', log);
-  late final hutangPiutangs = TrackedMap<HutangPiutangEntity>('hutangPiutangs', log);
+  /// Hutang ke supplier dan piutang ke customer menyimpan id master. Mitra sablon, kurir, dan lain-lain tetap teks.
+  HutangPiutangEntity _lengkapiPihak(HutangPiutangEntity h) {
+    if (h.pihakId != null) return h;
+    final nama = h.pihak.trim().toLowerCase();
+    final id = h.tipe == 'PIUTANG'
+        ? customers.values.where((c) => c.namaCustomer.trim().toLowerCase() == nama).firstOrNull?.id
+        : suppliers.values.where((s) => s.nama.trim().toLowerCase() == nama).firstOrNull?.id;
+    return id == null ? h : h.copyWith(pihakId: id);
+  }
+
+  late final payments = TrackedMap<PaymentEntity>('payments', log, lengkapi: (v) => v.oleh == null ? v.copyWith(oleh: pencatatAktif()) : v);
+  late final suratJalans = TrackedMap<SuratJalanEntity>('suratJalans', log, lengkapi: (v) => v.oleh == null ? v.copyWith(oleh: pencatatAktif()) : v);
+  late final cashflowTransactions = TrackedMap<CashflowTransactionEntity>('cashflowTransactions', log, lengkapi: (v) => v.oleh == null ? v.copyWith(oleh: pencatatAktif()) : v);
+  late final hutangPiutangs = TrackedMap<HutangPiutangEntity>('hutangPiutangs', log, lengkapi: _lengkapiPihak);
   late final productionTasks = TrackedMap<ProductionTaskEntity>('productionTasks', log);
   late final suppliers = TrackedMap<SupplierEntity>('suppliers', log);
   late final purchaseOrders = TrackedMap<PurchaseOrderEntity>('purchaseOrders', log);
@@ -916,7 +932,7 @@ class AppDatabase {
   final ChangeLog log = ChangeLog();
   late final InMemorySyncStore store = InMemorySyncStore(log);
   // Tabel di bawah hanya disimpan di HP (sama seperti Room di app Kotlin, tidak disinkron).
-  late final stockMovements = TrackedList<StockMovementEntity>('stockMovements', log);
+  late final stockMovements = TrackedList<StockMovementEntity>('stockMovements', log, lengkapi: (m) => m.oleh == null ? m.denganOleh(pencatatAktif()) : m);
   late final stockBatches = TrackedList<StockBatchEntity>('stockBatches', log);
   late final priceHistories = TrackedList<PriceHistoryEntity>('priceHistories', log);
   late final activityLogs = TrackedList<ActivityLogEntity>('activityLogs', log);

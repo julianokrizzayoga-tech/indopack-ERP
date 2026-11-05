@@ -44,10 +44,13 @@ class ChangeLog {
 
 /// Map biasa yang melapor ke [ChangeLog] setiap kali isinya berubah.
 class TrackedMap<V> extends MapBase<String, V> {
-  TrackedMap(this.table, this.log);
+  TrackedMap(this.table, this.log, {this.lengkapi});
 
   final String table;
   final ChangeLog log;
+
+  /// Melengkapi baris buatan HP ini saat disimpan, misalnya siapa pencatatnya. Data dari cloud atau file tidak disentuh.
+  final V Function(V)? lengkapi;
   final Map<String, V> _m = {};
 
   @override
@@ -56,9 +59,10 @@ class TrackedMap<V> extends MapBase<String, V> {
   @override
   void operator []=(String key, V value) {
     final lama = _m[key];
-    _m[key] = value;
+    final baru = lengkapi == null || log.loading || log.fromRemote() ? value : lengkapi!(value);
+    _m[key] = baru;
     log.mark(table, key, remove: false);
-    log.ubah(table, lama, value);
+    log.ubah(table, lama, baru);
   }
 
   @override
@@ -93,11 +97,16 @@ class TrackedMap<V> extends MapBase<String, V> {
 
 /// List yang melapor ke [ChangeLog] (untuk tabel yang hanya disimpan di HP).
 class TrackedList<E> extends ListBase<E> {
-  TrackedList(this.table, this.log);
+  TrackedList(this.table, this.log, {this.lengkapi});
 
   final String table;
   final ChangeLog log;
+
+  /// Sama dengan [TrackedMap.lengkapi].
+  final E Function(E)? lengkapi;
   final List<E> _l = [];
+
+  E _lengkap(E v) => lengkapi == null || log.loading || log.fromRemote() ? v : lengkapi!(v);
 
   @override
   int get length => _l.length;
@@ -113,19 +122,19 @@ class TrackedList<E> extends ListBase<E> {
 
   @override
   void operator []=(int i, E v) {
-    _l[i] = v;
+    _l[i] = _lengkap(v);
     log.markTable(table);
   }
 
   @override
   void add(E element) {
-    _l.add(element);
+    _l.add(_lengkap(element));
     log.markTable(table);
   }
 
   @override
   void addAll(Iterable<E> iterable) {
-    _l.addAll(iterable);
+    _l.addAll(iterable.map(_lengkap));
     log.markTable(table);
   }
 }

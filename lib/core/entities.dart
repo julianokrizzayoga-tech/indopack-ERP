@@ -285,6 +285,9 @@ class StockMovementEntity {
   /// ID global lintas HP ("kodeHP-id-timestamp") untuk sinkron dan kunci jurnal; null = belum terkirim.
   final String? uid;
 
+  /// Email yang mencatat baris ini (Odoo: create_uid). Kosong untuk data lama.
+  final String? oleh;
+
   const StockMovementEntity({
     this.id = 0,
     required this.tanggal,
@@ -302,7 +305,28 @@ class StockMovementEntity {
     this.hargaSatuan = 0.0,
     this.fotoLampiranPath,
     this.uid,
+    this.oleh,
   }) : timestamp = timestamp ?? 0;
+
+  StockMovementEntity denganOleh(String? oleh) => StockMovementEntity(
+        id: id,
+        tanggal: tanggal,
+        timestamp: timestamp,
+        kodeBarang: kodeBarang,
+        tipe: tipe,
+        qty: qty,
+        referensi: referensi,
+        saldoSetelah: saldoSetelah,
+        catatan: catatan,
+        supplierId: supplierId,
+        invoiceId: invoiceId,
+        kategoriKeluarManual: kategoriKeluarManual,
+        tujuanManual: tujuanManual,
+        hargaSatuan: hargaSatuan,
+        fotoLampiranPath: fotoLampiranPath,
+        uid: uid,
+        oleh: oleh,
+      );
 
   StockMovementEntity denganId(int id, String uid) => StockMovementEntity(
         id: id,
@@ -321,6 +345,7 @@ class StockMovementEntity {
         hargaSatuan: hargaSatuan,
         fotoLampiranPath: fotoLampiranPath,
         uid: uid,
+        oleh: oleh,
       );
 }
 
@@ -1071,6 +1096,9 @@ class PaymentEntity {
   final String? buktiPath;
   final int createdAt;
 
+  /// Email yang mencatat baris ini (Odoo: create_uid). Kosong untuk data lama.
+  final String? oleh;
+
   const PaymentEntity({
     required this.id,
     required this.invoiceId,
@@ -1080,6 +1108,7 @@ class PaymentEntity {
     this.catatan,
     this.buktiPath,
     int? createdAt,
+    this.oleh,
   }) : createdAt = createdAt ?? 0;
 
   PaymentEntity copyWith({
@@ -1091,6 +1120,7 @@ class PaymentEntity {
     Object? catatan = _sentinel,
     Object? buktiPath = _sentinel,
     int? createdAt,
+    String? oleh,
   }) =>
       PaymentEntity(
         id: id ?? this.id,
@@ -1101,6 +1131,7 @@ class PaymentEntity {
         catatan: identical(catatan, _sentinel) ? this.catatan : catatan as String?,
         buktiPath: identical(buktiPath, _sentinel) ? this.buktiPath : buktiPath as String?,
         createdAt: createdAt ?? this.createdAt,
+        oleh: oleh ?? this.oleh,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1112,6 +1143,7 @@ class PaymentEntity {
         'catatan': catatan,
         'buktiPath': buktiPath,
         'createdAt': createdAt,
+        if (oleh != null) 'oleh': oleh,
       };
 
   factory PaymentEntity.fromFirestore(String id, Map<String, dynamic> data) => PaymentEntity(
@@ -1123,6 +1155,7 @@ class PaymentEntity {
         catatan: data['catatan'] as String?,
         buktiPath: data['buktiPath'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        oleh: data['oleh'] as String?,
       );
 }
 
@@ -1143,6 +1176,9 @@ class SuratJalanEntity {
   /// Foto kurir + barang saat diserahkan (wajib sejak 2026-10-28).
   final String? fotoKurir;
   final int createdAt;
+
+  /// Email yang mencatat baris ini (Odoo: create_uid). Kosong untuk data lama.
+  final String? oleh;
 
   /// Kirim sebagian: id baris invoice → pcs di SJ ini. null = SJ lama (seluruh pesanan sekaligus).
   final Map<String, int>? rincian;
@@ -1184,6 +1220,7 @@ class SuratJalanEntity {
     this.diterimaTanggal,
     this.fotoKurir,
     int? createdAt,
+    this.oleh,
     this.rincian,
     this.nilaiKirim,
     this.hppKirim,
@@ -1214,6 +1251,7 @@ class SuratJalanEntity {
     Object? diterimaTanggal = _sentinel,
     Object? fotoKurir = _sentinel,
     int? createdAt,
+    String? oleh,
     Map<String, int>? rincian,
     double? nilaiKirim,
     double? hppKirim,
@@ -1243,6 +1281,7 @@ class SuratJalanEntity {
         diterimaTanggal: identical(diterimaTanggal, _sentinel) ? this.diterimaTanggal : diterimaTanggal as int?,
         fotoKurir: identical(fotoKurir, _sentinel) ? this.fotoKurir : fotoKurir as String?,
         createdAt: createdAt ?? this.createdAt,
+        oleh: oleh ?? this.oleh,
         rincian: rincian ?? this.rincian,
         nilaiKirim: nilaiKirim ?? this.nilaiKirim,
         hppKirim: hppKirim ?? this.hppKirim,
@@ -1274,6 +1313,7 @@ class SuratJalanEntity {
         'diterimaTanggal': diterimaTanggal,
         'fotoKurir': fotoKurir,
         'createdAt': createdAt,
+        if (oleh != null) 'oleh': oleh,
         'rincian': rincian,
         'nilaiKirim': nilaiKirim,
         'hppKirim': hppKirim,
@@ -1316,6 +1356,7 @@ class SuratJalanEntity {
         kemasanKirim: data['kemasanKirim'] as String?,
         beratResi: (data['beratResi'] as num?)?.toDouble(),
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        oleh: data['oleh'] as String?,
       );
 }
 
@@ -1368,6 +1409,9 @@ class CashflowTransactionEntity {
   final String? referensiTransaksi;
   final String? hutangPiutangId;
   final int createdAt;
+
+  /// Email yang mencatat baris ini (Odoo: create_uid). Kosong untuk data lama.
+  final String? oleh;
   /// PPN Masukan di dalam nominal (pembelian tunai dari supplier PKP).
   final double ppn;
 
@@ -1388,6 +1432,7 @@ class CashflowTransactionEntity {
     this.referensiTransaksi,
     this.hutangPiutangId,
     int? createdAt,
+    this.oleh,
     this.ppn = 0.0,
   })  : timestamp = timestamp ?? 0,
         createdAt = createdAt ?? 0;
@@ -1409,6 +1454,7 @@ class CashflowTransactionEntity {
     Object? referensiTransaksi = _sentinel,
     Object? hutangPiutangId = _sentinel,
     int? createdAt,
+    String? oleh,
     double? ppn,
   }) =>
       CashflowTransactionEntity(
@@ -1428,6 +1474,7 @@ class CashflowTransactionEntity {
         referensiTransaksi: identical(referensiTransaksi, _sentinel) ? this.referensiTransaksi : referensiTransaksi as String?,
         hutangPiutangId: identical(hutangPiutangId, _sentinel) ? this.hutangPiutangId : hutangPiutangId as String?,
         createdAt: createdAt ?? this.createdAt,
+        oleh: oleh ?? this.oleh,
         ppn: ppn ?? this.ppn,
       );
 
@@ -1448,6 +1495,7 @@ class CashflowTransactionEntity {
         'referensiTransaksi': referensiTransaksi,
         'hutangPiutangId': hutangPiutangId,
         'createdAt': createdAt,
+        if (oleh != null) 'oleh': oleh,
         'ppn': ppn,
       };
 
@@ -1468,6 +1516,7 @@ class CashflowTransactionEntity {
         referensiTransaksi: data['referensiTransaksi'] as String?,
         hutangPiutangId: data['hutangPiutangId'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        oleh: data['oleh'] as String?,
         ppn: (data['ppn'] as num?)?.toDouble() ?? 0.0,
       );
 }
@@ -1500,6 +1549,9 @@ class HutangPiutangEntity {
   final String? tanggalFaktur;
   final String? poId;
   final int createdAt;
+
+  /// Id customer atau supplier master, supaya riwayat tidak putus kalau namanya berubah. Kosong untuk mitra dan data lama.
+  final String? pihakId;
   /// PPN Masukan di dalam nominal (faktur supplier PKP).
   final double ppn;
 
@@ -1517,6 +1569,7 @@ class HutangPiutangEntity {
     this.tanggalFaktur,
     this.poId,
     int? createdAt,
+    this.pihakId,
     this.ppn = 0.0,
   }) : createdAt = createdAt ?? 0;
 
@@ -1534,6 +1587,7 @@ class HutangPiutangEntity {
     Object? tanggalFaktur = _sentinel,
     Object? poId = _sentinel,
     int? createdAt,
+    String? pihakId,
     double? ppn,
   }) =>
       HutangPiutangEntity(
@@ -1550,6 +1604,7 @@ class HutangPiutangEntity {
         tanggalFaktur: identical(tanggalFaktur, _sentinel) ? this.tanggalFaktur : tanggalFaktur as String?,
         poId: identical(poId, _sentinel) ? this.poId : poId as String?,
         createdAt: createdAt ?? this.createdAt,
+        pihakId: pihakId ?? this.pihakId,
         ppn: ppn ?? this.ppn,
       );
 
@@ -1567,6 +1622,7 @@ class HutangPiutangEntity {
         'tanggalFaktur': tanggalFaktur,
         'poId': poId,
         'createdAt': createdAt,
+        if (pihakId != null) 'pihakId': pihakId,
         'ppn': ppn,
       };
 
@@ -1584,6 +1640,7 @@ class HutangPiutangEntity {
         tanggalFaktur: data['tanggalFaktur'] as String?,
         poId: data['poId'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        pihakId: data['pihakId'] as String?,
         ppn: (data['ppn'] as num?)?.toDouble() ?? 0.0,
       );
 }

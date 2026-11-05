@@ -105,6 +105,7 @@ extension StockMovementEntityJson on StockMovementEntity {
         'hargaSatuan': hargaSatuan,
         'fotoLampiranPath': fotoLampiranPath,
         'uid': uid,
+        'oleh': oleh,
       };
 }
 
@@ -125,6 +126,7 @@ StockMovementEntity stockMovementEntityFromJson(Map<String, dynamic> m) => Stock
       hargaSatuan: (m['hargaSatuan'] as num).toDouble(),
       fotoLampiranPath: m['fotoLampiranPath'] as String?,
       uid: m['uid'] as String?,
+      oleh: m['oleh'] as String?,
     );
 
 extension PriceHistoryEntityJson on PriceHistoryEntity {
@@ -399,6 +401,7 @@ extension PaymentEntityJson on PaymentEntity {
         'catatan': catatan,
         'buktiPath': buktiPath,
         'createdAt': createdAt,
+        'oleh': oleh,
       };
 }
 
@@ -411,6 +414,7 @@ PaymentEntity paymentEntityFromJson(Map<String, dynamic> m) => PaymentEntity(
       catatan: m['catatan'] as String?,
       buktiPath: m['buktiPath'] as String?,
       createdAt: (m['createdAt'] as num).toInt(),
+      oleh: m['oleh'] as String?,
     );
 
 extension SuratJalanEntityJson on SuratJalanEntity {
@@ -430,6 +434,7 @@ extension SuratJalanEntityJson on SuratJalanEntity {
         'diterimaTanggal': diterimaTanggal,
         'fotoKurir': fotoKurir,
         'createdAt': createdAt,
+        'oleh': oleh,
         'rincian': rincian,
         'nilaiKirim': nilaiKirim,
         'hppKirim': hppKirim,
@@ -461,6 +466,7 @@ SuratJalanEntity suratJalanEntityFromJson(Map<String, dynamic> m) => SuratJalanE
       diterimaTanggal: (m['diterimaTanggal'] as num?)?.toInt(),
       fotoKurir: m['fotoKurir'] as String?,
       createdAt: (m['createdAt'] as num).toInt(),
+      oleh: m['oleh'] as String?,
       rincian: (m['rincian'] as Map?)?.map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
       nilaiKirim: (m['nilaiKirim'] as num?)?.toDouble(),
       hppKirim: (m['hppKirim'] as num?)?.toDouble(),
@@ -529,6 +535,7 @@ extension CashflowTransactionEntityJson on CashflowTransactionEntity {
         'referensiTransaksi': referensiTransaksi,
         'hutangPiutangId': hutangPiutangId,
         'createdAt': createdAt,
+        'oleh': oleh,
         'ppn': ppn,
       };
 }
@@ -550,6 +557,7 @@ CashflowTransactionEntity cashflowTransactionEntityFromJson(Map<String, dynamic>
       referensiTransaksi: m['referensiTransaksi'] as String?,
       hutangPiutangId: m['hutangPiutangId'] as String?,
       createdAt: (m['createdAt'] as num).toInt(),
+      oleh: m['oleh'] as String?,
       ppn: (m['ppn'] as num?)?.toDouble() ?? 0.0,
     );
 
@@ -584,6 +592,7 @@ extension HutangPiutangEntityJson on HutangPiutangEntity {
         'tanggalFaktur': tanggalFaktur,
         'poId': poId,
         'createdAt': createdAt,
+        'pihakId': pihakId,
         'ppn': ppn,
       };
 }
@@ -602,6 +611,7 @@ HutangPiutangEntity hutangPiutangEntityFromJson(Map<String, dynamic> m) => Hutan
       tanggalFaktur: m['tanggalFaktur'] as String?,
       poId: m['poId'] as String?,
       createdAt: (m['createdAt'] as num).toInt(),
+      pihakId: m['pihakId'] as String?,
       ppn: (m['ppn'] as num?)?.toDouble() ?? 0.0,
     );
 
