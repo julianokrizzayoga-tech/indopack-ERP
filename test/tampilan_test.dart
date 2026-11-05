@@ -210,7 +210,7 @@ void main() {
       store.cashflowTransactions[kas.id] = kas.copyWith(oleh: staf);
       store.payments[bayar.id] = bayar.copyWith(oleh: staf);
     });
-    await render(t, 'oleh_kas', const CashflowScreen(), h: 900);
+    await render(t, 'oleh_kas', const CashflowScreen(), h: 1700);
     await render(t, 'oleh_bayar', const OrderDetailScreen('I-10'), h: 1500);
     await t.runAsync(() async {
       store.cashflowTransactions[kas.id] = kas;

@@ -298,18 +298,23 @@ class _BarisKas extends StatelessWidget {
     return GkTile(
       leading: IconBox(masuk ? Icons.south_west_rounded : Icons.north_east_rounded, soft: masuk ? Soft.ok : Soft.red),
       title: inv != null ? namaCustomer(inv.customerId) : (t.keterangan.isEmpty ? t.kategori : t.keterangan),
-      subWidget: inv != null
-          ? Text.rich(
+      subWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (inv != null)
+          Text.rich(
               TextSpan(
                 children: [
                   TextSpan(text: inv.nomorInvoice, style: TextStyle(fontFamily: GK.mono, fontSize: 12, fontWeight: FontWeight.w600, color: GK.redDeep)),
-                  TextSpan(text: ' · ${t.kategori} · ${rekeningTx(t)}${tandaOleh(t.oleh)}', style: tSmall),
+                  TextSpan(text: ' · ${t.kategori} · ${rekeningTx(t)}', style: tSmall),
                 ],
               ),
-              maxLines: 2,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
             )
-          : Text('${t.kategori} · ${rekeningTx(t)}${tandaOleh(t.oleh)}', style: tSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+        else
+          Text('${t.kategori} · ${rekeningTx(t)}', style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+        // Baris sendiri: di layar sempit baris di atas terpotong, dan pencatat harus tetap terbaca.
+        if (tandaOleh(t.oleh).isNotEmpty) Text(tandaOleh(t.oleh).substring(3), style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ]),
       onTap: inv == null
           ? ((t.buktiPath ?? '').isNotEmpty ? () => lihatFotoBukti(context, t.buktiPath!, judul: 'Foto Nota: ${t.kategori}') : null)
           : () => bukaRute(context, 'order:${inv.id}'),
