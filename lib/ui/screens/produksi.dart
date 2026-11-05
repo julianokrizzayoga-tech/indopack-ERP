@@ -17,6 +17,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'galat_sinkron.dart';
 
 const _poinQc = ['Warna sesuai pesanan', 'Posisi & ukuran logo sesuai desain', 'Cetakan tidak luntur / belang', 'Jumlah sesuai target'];
 
@@ -555,7 +556,7 @@ class TugasSayaScreen extends StatelessWidget {
         return GkPage(
           title: 'Tugas saya',
           subtitle: '${gk.namaPanggil} · ${gk.peranLabel} · ${tglPendek(DateTime.now())}',
-          under: SyncBadge(gk.syncState, gk.syncText),
+          under: const StatusSinkron(),
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
           children: [
             if (jalan == null)

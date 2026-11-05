@@ -14,6 +14,9 @@ import 'package:gudangku/core/aturan_mutasi.dart';
 import 'package:gudangku/ui/screens/aturan_mutasi.dart';
 import 'package:gudangku/core/opname.dart';
 import 'package:gudangku/ui/screens/opname_acc.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
+import 'package:gudangku/core/catat_galat.dart';
+import 'package:gudangku/ui/screens/galat_sinkron.dart';
 import 'package:gudangku/ui/screens/tindak_lanjut.dart';
 import 'package:gudangku/ui/screens/buat_invoice.dart';
 import 'package:gudangku/ui/screens/dashboard.dart';
@@ -188,6 +191,13 @@ void main() {
     final stok = gk.db.store.products[kode]!.stockQty;
     final p = PermintaanOpname(id: 'OPN-UJI', kodeBarang: kode, hitungan: stok - 300, sistemSaatHitung: stok, alasan: 'Rusak', nilai: 120000, oleh: 'admin@indopack', tanggal: '2026-11-04');
     await render(t, 'acc_opname', Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: Align(alignment: Alignment.topCenter, child: KartuAccOpname(p)))), h: 500);
+  });
+  testWidgets('galat sinkron', (t) async {
+    catatGalat('syncInvoice', FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied', message: 'Missing or insufficient permissions.'));
+    catatGalat('dengar opname_permintaan', FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
+    await render(t, 'galat_lencana', const DashboardScreen(), h: 500);
+    await render(t, 'galat_sinkron', const SizedBox(), h: 600, buka: bukaGalatSinkron);
+    bersihkanGalat();
   });
   testWidgets('tutup opname', (t) async {
     final kode = gk.db.store.products.keys.first;

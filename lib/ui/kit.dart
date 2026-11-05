@@ -290,7 +290,7 @@ class CountBadge extends StatelessWidget {
 }
 
 /// Status sinkron kecil di bawah judul (.sync).
-enum SyncState { ok, offline, running }
+enum SyncState { ok, offline, running, gagal }
 
 class SyncBadge extends StatelessWidget {
   const SyncBadge(this.state, this.text, {super.key});
@@ -299,7 +299,7 @@ class SyncBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = switch (state) { SyncState.ok => GK.ok, SyncState.offline => GK.amberMid, SyncState.running => GK.sky };
+    final c = switch (state) { SyncState.ok => GK.ok, SyncState.offline => GK.amberMid, SyncState.running => GK.sky, SyncState.gagal => GK.red };
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Container(width: 7, height: 7, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
       const SizedBox(width: 5),

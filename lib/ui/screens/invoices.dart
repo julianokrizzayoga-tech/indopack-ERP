@@ -10,6 +10,7 @@ import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 import 'order_sheets.dart';
+import 'galat_sinkron.dart';
 
 enum _Periode { semua, hari, minggu, bulan, bulanLalu }
 
@@ -94,7 +95,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         return GkPage(
           title: 'Invoices',
           subtitle: '${_f.label} · ${dasar.length} pesanan',
-          under: SyncBadge(gk.syncState, gk.syncText),
+          under: const StatusSinkron(),
           actions: [
             GkIconButton(icon: Icons.tune_rounded, label: 'Filter tanggal & ekspor', onTap: _bukaFilter),
             GkIconButton(icon: Icons.local_shipping_outlined, label: 'Surat jalan', onTap: () => bukaRute(context, 'surat_jalan')),

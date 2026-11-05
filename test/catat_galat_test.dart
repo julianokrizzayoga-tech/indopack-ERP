@@ -19,6 +19,7 @@ void main() {
     catatGalat('a', fb('unavailable'));
     catatGalat('b', fb('deadline-exceeded'));
     catatGalat('c', TimeoutException('lambat'));
+    catatGalat('d', fb('no-app'));
     expect(daftarGalat.value, isEmpty);
   });
 

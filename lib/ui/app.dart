@@ -72,14 +72,17 @@ class Gk extends ChangeNotifier {
   StreamSubscription<dynamic>? _meta;
   StreamSubscription<User?>? _auth;
 
-  SyncState get syncState => !online ? SyncState.offline : (pendingWrites ? SyncState.running : SyncState.ok);
-  String get syncText => !online
+  SyncState get syncState => daftarGalat.value.isNotEmpty ? SyncState.gagal : !online ? SyncState.offline : (pendingWrites ? SyncState.running : SyncState.ok);
+  String get syncText => daftarGalat.value.isNotEmpty
+      ? '${daftarGalat.value.length} gagal sinkron · lihat'
+      : !online
       ? 'Offline · disimpan di HP'
       : pendingWrites
           ? 'Menyinkron…'
           : (lastSync == null ? 'Tersinkron' : 'Tersinkron ${jam(lastSync!)}');
 
   Future<void> init() async {
+    daftarGalat.addListener(notifyListeners);
     db = AppDatabase();
     local = await LocalDb.open(db);
     repo = IndopackRepository(db);
@@ -265,6 +268,8 @@ class Gk extends ChangeNotifier {
     await local.flush();
     await PushHp.lepas();
     await FirebaseAuthManager.signOut();
+    // Penolakan server saat keluar akun bukan kegagalan data.
+    bersihkanGalat();
   }
 
 

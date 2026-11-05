@@ -14,6 +14,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'galat_sinkron.dart';
 
 /// Periode seperti filter dashboard app lama owner (Hari Ini, Kemarin, Minggu Ini, Bulan Ini, Tahun Ini, Semua, Rentang Tanggal).
 enum Rentang { hari, kemarin, minggu, bulan, tahun, semua, pilih }
@@ -73,7 +74,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           subtitle: owner ? tglHari(DateTime.now()) : '${tglHari(DateTime.now())} · ${gk.peranLabel}',
           under: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (gk.isOwner) const OwnerTag(),
-            SyncBadge(gk.syncState, gk.syncText),
+            const StatusSinkron(),
           ]),
           actions: [
             if (gk.isOwner)

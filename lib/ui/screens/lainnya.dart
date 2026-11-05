@@ -8,6 +8,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'galat_sinkron.dart';
 
 class LainnyaScreen extends StatelessWidget {
   const LainnyaScreen({super.key});
@@ -85,7 +86,7 @@ class KartuAkun extends StatelessWidget {
               const SizedBox(height: 4),
               Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 if (gk.isOwner) const OwnerTag() else Pill(gk.peranLabel, soft: Soft.gray),
-                SyncBadge(gk.syncState, gk.syncText),
+                const StatusSinkron(),
               ]),
             ]),
           ),

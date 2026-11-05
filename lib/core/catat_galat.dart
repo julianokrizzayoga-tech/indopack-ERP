@@ -17,9 +17,9 @@ final daftarGalat = ValueNotifier<List<GalatTercatat>>(const []);
 
 const _batasGalat = 50;
 
-/// Offline dan koneksi putus bukan kegagalan: Firestore mengirim ulang sendiri.
+/// Offline dan koneksi putus bukan kegagalan: Firestore mengirim ulang sendiri. no-app: app jalan tanpa Firebase.
 bool galatSementara(Object e) =>
-    e is TimeoutException || (e is FirebaseException && const {'unavailable', 'deadline-exceeded', 'cancelled'}.contains(e.code));
+    e is TimeoutException || (e is FirebaseException && const {'unavailable', 'deadline-exceeded', 'cancelled', 'no-app'}.contains(e.code));
 
 String _pesanGalat(Object e) => e is FirebaseException ? (e.message == null ? e.code : '${e.code}: ${e.message}') : '$e';
 
