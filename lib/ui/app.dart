@@ -72,8 +72,11 @@ class Gk extends ChangeNotifier {
   StreamSubscription<dynamic>? _meta;
   StreamSubscription<User?>? _auth;
 
-  SyncState get syncState => daftarGalat.value.isNotEmpty ? SyncState.gagal : !online ? SyncState.offline : (pendingWrites ? SyncState.running : SyncState.ok);
-  String get syncText => daftarGalat.value.isNotEmpty
+  SyncState get syncState => _adaGagal ? SyncState.gagal : !online ? SyncState.offline : (pendingWrites ? SyncState.running : SyncState.ok);
+  bool get _adaGagal => daftarGalat.value.isNotEmpty || antreanKirimUlang.value.isNotEmpty;
+  String get syncText => antreanKirimUlang.value.isNotEmpty
+      ? '${antreanKirimUlang.value.length} data belum terkirim · lihat'
+      : daftarGalat.value.isNotEmpty
       ? '${daftarGalat.value.length} gagal sinkron · lihat'
       : !online
       ? 'Offline · disimpan di HP'
@@ -83,6 +86,7 @@ class Gk extends ChangeNotifier {
 
   Future<void> init() async {
     daftarGalat.addListener(notifyListeners);
+    antreanKirimUlang.addListener(notifyListeners);
     db = AppDatabase();
     local = await LocalDb.open(db);
     repo = IndopackRepository(db);
@@ -223,6 +227,7 @@ class Gk extends ChangeNotifier {
 
   /// Foto bukti yang diambil saat offline diunggah begitu online lagi; path lokal di record diganti URL.
   Future<void> _unggahTertunda() async {
+    if (antreanKirimUlang.value.isNotEmpty) await local.kirimUlang();
     try {
       final n = await UnifiedStorageManager.processPendingUploads(repo, localDb: local);
       if (n > 0) await local.flush();

@@ -195,8 +195,10 @@ void main() {
   testWidgets('galat sinkron', (t) async {
     catatGalat('syncInvoice', FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied', message: 'Missing or insufficient permissions.'));
     catatGalat('dengar opname_permintaan', FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
+    antreanKirimUlang.value = const [BarisGagal(table: 'invoices', key: 'INV1')];
     await render(t, 'galat_lencana', const DashboardScreen(), h: 500);
     await render(t, 'galat_sinkron', const SizedBox(), h: 600, buka: bukaGalatSinkron);
+    antreanKirimUlang.value = const [];
     bersihkanGalat();
   });
   testWidgets('tutup opname', (t) async {

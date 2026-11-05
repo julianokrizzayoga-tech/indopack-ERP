@@ -19,10 +19,31 @@ Future<void> bukaGalatSinkron(BuildContext context) => showGkSheet<void>(
           gap10,
         ],
         const SizedBox(height: 6),
-        GkButton('Tandai sudah dilihat', kind: BtnKind.outline, wide: true, onTap: () {
-          bersihkanGalat();
-          Navigator.pop(ctx);
-        }),
+        if (antreanKirimUlang.value.isNotEmpty) ...[
+          Text('${antreanKirimUlang.value.length} data belum terkirim. Data tetap aman di HP ini.', style: tB),
+          gap10,
+          GkButton('Kirim ulang', icon: Icons.sync_rounded, wide: true, onTap: () async {
+            Navigator.pop(ctx);
+            await gk.local.kirimUlang();
+          }),
+          if (gk.isOwner) ...[
+            gap10,
+            GkButton('Lepas antrean', kind: BtnKind.text, wide: true, onTap: () async {
+              final ya = await confirmDialog(ctx,
+                  title: 'Lepas antrean?',
+                  message: 'Data yang belum terkirim tidak dikirim lagi, jadi HP ini bisa berbeda dengan cloud. Data di HP tidak dihapus.',
+                  yes: 'Lepas');
+              if (!ya || !ctx.mounted) return;
+              antreanKirimUlang.value = const [];
+              bersihkanGalat();
+              Navigator.pop(ctx);
+            }),
+          ],
+        ] else
+          GkButton('Tandai sudah dilihat', kind: BtnKind.outline, wide: true, onTap: () {
+            bersihkanGalat();
+            Navigator.pop(ctx);
+          }),
       ]),
     );
 
