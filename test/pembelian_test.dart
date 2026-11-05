@@ -85,4 +85,54 @@ void main() {
     expect(hasil.last.nilai, 800000);
     expect(hasil.last.foto, 'sj1.jpg');
   });
+
+  group('id supplier di PO', () {
+    PurchaseOrderEntity poBaru(String id, String supplier) =>
+        PurchaseOrderEntity(id: id, nomorPO: id, supplierId: supplier, tanggalPesan: '2026-11-05', status: 'Dipesan', totalHarga: 0);
+
+    test('nama supplier di master disimpan sebagai id', () async {
+      await r.createPurchaseOrder(poBaru('PO-N', ' cv plastik jaya '), const []);
+      expect(r.db.store.purchaseOrders['PO-N']!.supplierId, 'S-1');
+    });
+
+    test('supplier di luar master tetap teks, tanpa gagal', () async {
+      await r.createPurchaseOrder(poBaru('PO-X', 'Toko Dadakan'), const []);
+      expect(r.db.store.purchaseOrders['PO-X']!.supplierId, 'Toko Dadakan');
+    });
+
+    test('PO dari saran restock menyimpan id', () async {
+      const saran = SaranRestock(kodeBarang: 'PET12', namaBarang: 'PET 12 oz', stok: 0, masukPo: 0, min: 10, maks: 20, qtySaran: 10, supplier: 'CV Plastik Jaya', kodeBeli: 'PET12', hargaBeli: 1000);
+      final nomor = await r.buatPoDariSaran('CV Plastik Jaya', const [saran]);
+      expect(r.db.store.purchaseOrders.values.singleWhere((p) => p.nomorPO == nomor).supplierId, 'S-1');
+    });
+  });
+
+  group('faktur supplier ganda', () {
+    Future<void> terimaDenganFaktur(String nomor) =>
+        terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 100)], nomorFaktur: nomor);
+
+    test('nomor sama ditolak sebelum stok masuk', () async {
+      await terimaDenganFaktur('FK-01');
+      final stok = r.getProductByKode('PET12')!.stockQty;
+      final hutang = r.db.store.hutangPiutangs.length;
+      await expectLater(terimaDenganFaktur(' fk-01 '), throwsArgumentError);
+      expect(r.getProductByKode('PET12')!.stockQty, stok, reason: 'stok tidak berubah');
+      expect(r.db.store.hutangPiutangs.length, hutang, reason: 'hutang tidak bertambah');
+    });
+
+    test('melengkapi faktur belakangan juga diperiksa', () async {
+      await terimaDenganFaktur('FK-01');
+      final kedua = await r.recordSupplierDebtOnReceipt('CV Plastik Jaya', 500000, '2026-11-05', 'PO-2', 'PO-2');
+      await expectLater(r.completeSupplierInvoice(kedua.id, 'FK-01', '2026-11-05'), throwsArgumentError);
+      await r.completeSupplierInvoice(kedua.id, 'FK-02', '2026-11-05');
+      expect(r.db.store.hutangPiutangs[kedua.id]!.nomorFaktur, 'FK-02');
+    });
+
+    test('nomor sama dari supplier lain boleh', () async {
+      await terimaDenganFaktur('FK-01');
+      final lain = await r.recordSupplierDebtOnReceipt('PT Lain', 500000, '2026-11-05', 'PO-3', 'PO-3');
+      await r.completeSupplierInvoice(lain.id, 'FK-01', '2026-11-05');
+      expect(r.db.store.hutangPiutangs[lain.id]!.nomorFaktur, 'FK-01');
+    });
+  });
 }

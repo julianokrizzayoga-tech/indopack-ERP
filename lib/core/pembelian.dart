@@ -32,6 +32,8 @@ Future<void> terimaPo(
   final tgl = tanggal ?? Formatters.getCurrentDateStr();
   final totalBaik = baris.fold(0, (a, b) => a + b.baik);
   if (totalBaik <= 0) throw ArgumentError('Isi jumlah barang yang diterima.');
+  // Diperiksa sebelum stok masuk, supaya penolakan tidak meninggalkan barang tanpa hutang.
+  if (tempo && (nomorFaktur ?? '').isNotEmpty) r.pastikanFakturBelumAda(supplier, nomorFaktur!);
   final perPcs = ongkir / totalBaik;
   final nilai = baris.fold(0.0, (a, b) => a + b.baik * b.item.hargaSatuan);
   final now = DateTime.now().millisecondsSinceEpoch;

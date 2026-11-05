@@ -2041,7 +2041,7 @@ class IndopackRepository {
         out.add(SelisihPembelian(
           poId: po.id,
           nomorPO: po.nomorPO,
-          supplier: po.supplierId,
+          supplier: db.store.suppliers[po.supplierId]?.nama ?? po.supplierId,
           masalah: masalah,
         ));
       }
@@ -4019,6 +4019,7 @@ class IndopackRepository {
     if (item.statusFaktur != 'MENUNGGU') {
       throw ArgumentError('Faktur utang ini sudah dilengkapi');
     }
+    pastikanFakturBelumAda(item.pihak, nomorFaktur, kecualiHutangId: hutangId);
     final newNominal = item.nominal + biayaTambahan - potongan;
     if (newNominal <= 0.0) {
       throw ArgumentError('Total faktur harus lebih dari 0');
@@ -7409,11 +7410,31 @@ class IndopackRepository {
     PurchaseOrderEntity po,
     List<PurchaseOrderItemEntity> items,
   ) async {
+    // PO selalu menyimpan id supplier kalau ada di master. PO lama berisi nama tetap terbaca di semua layar.
+    po = po.copyWith(supplierId: idSupplierDari(po.supplierId));
     // Kotlin: createdAt bawaan = waktu sekarang. Tanpa ini PO dari Saran Restock dianggap lama & lolos cek pembelian.
     db.store.purchaseOrders[po.id] = po.createdAt > 0 ? po : po.copyWith(createdAt: DateTime.now().millisecondsSinceEpoch);
     for (final it in items) {
       db.store.purchaseOrderItems[it.id] = it;
     }
+  }
+
+  /// Id supplier dari id atau nama. Nama yang tidak ada di master dikembalikan apa adanya.
+  String idSupplierDari(String idAtauNama) {
+    if (db.store.suppliers.containsKey(idAtauNama)) return idAtauNama;
+    final nama = idAtauNama.trim().toLowerCase();
+    return db.store.suppliers.values.where((s) => s.nama.trim().toLowerCase() == nama).firstOrNull?.id ?? idAtauNama;
+  }
+
+  /// Nomor faktur yang sama dari supplier yang sama ditolak (Odoo: duplicated_ref_ids), supaya hutang tidak dobel.
+  void pastikanFakturBelumAda(String supplier, String nomorFaktur, {String? kecualiHutangId}) {
+    final nomor = nomorFaktur.trim().toLowerCase(), pihak = supplier.trim().toLowerCase();
+    final ganda = db.store.hutangPiutangs.values.any((h) =>
+        h.id != kecualiHutangId &&
+        h.tipe == 'HUTANG' &&
+        h.pihak.trim().toLowerCase() == pihak &&
+        (h.nomorFaktur ?? '').trim().toLowerCase() == nomor);
+    if (ganda) throw ArgumentError('Faktur ${nomorFaktur.trim()} dari $supplier sudah pernah dicatat.');
   }
 
   Future<void> markPOReceived(String poId, {double ongkir = 0.0}) async {
