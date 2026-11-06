@@ -1484,6 +1484,12 @@ class FirestoreSyncManager {
           await b.commit();
         }
       }
+      // Baca ulang dari server: jangan melapor berhasil kalau masih ada data yang tertinggal.
+      final sisa = <String>[
+        for (final k in [...koleksiDataUji, if (kontak) ...['customers', 'suppliers', 'harga_khusus'], if (barang) 'products'])
+          if ((await fs.collection(k).limit(1).get(const GetOptions(source: Source.server))).docs.isNotEmpty) k,
+      ];
+      if (sisa.isNotEmpty) throw StateError('Belum terhapus di cloud: ${sisa.join(', ')}. Pastikan HP lain tidak sedang dipakai, lalu ulangi.');
       final waktu = DateTime.now().millisecondsSinceEpoch;
       await meta.set({'lastResetTimestamp': waktu, 'resetBy': FirebaseAuthManager.getCurrentUserEmail(), 'resetSampai': 0}, SetOptions(merge: true));
       final prefs = await SharedPreferences.getInstance();

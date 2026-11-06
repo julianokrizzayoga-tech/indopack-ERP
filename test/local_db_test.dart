@@ -53,6 +53,22 @@ void main() {
     expect(db.log.removed['invoices'] ?? {}, isEmpty);
   });
 
+  test('hapus data uji: stok benar-benar nol, antrean kirim ulang dan galat ikut bersih', () async {
+    final db = AppDatabase();
+    await LocalDb.open(db, path: dir.path);
+    db.store.products['P'] = const ProductEntity(kodeBarang: 'P', namaBarang: 'Cup', stockQty: 1000, stokTersinkron: 1000);
+    antreanKirimUlang.value = const [BarisGagal(table: 'invoices', key: 'I1')];
+    catatGalat('uji', StateError('x'));
+
+    db.hapusDataUji();
+
+    final p = db.store.products['P']!;
+    expect((p.stockQty, p.stokTersinkron), (0, 0));
+    expect(FirestoreSyncManager.mergeRemoteProduct(p, const {}, p).stockQty, 0, reason: 'sinyal stok 0 dari cloud tidak membuatnya minus');
+    expect(antreanKirimUlang.value, isEmpty);
+    expect(daftarGalat.value, isEmpty);
+  });
+
   group('data ditolak server', () {
     final ditolak = FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
 

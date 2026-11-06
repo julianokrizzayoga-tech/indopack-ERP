@@ -947,6 +947,8 @@ class AppDatabase {
   /// Kosongkan data uji di HP (cloud sudah dihapus owner): transaksi + tabel lokal, stok barang jadi 0.
   /// Tidak dikirim balik ke cloud.
   void hapusDataUji({bool kontak = false, bool barang = false}) {
+    antreanKirimUlang.value = const [];
+    bersihkanGalat();
     final prev = log.fromRemote;
     log.fromRemote = () => true;
     try {
@@ -972,7 +974,8 @@ class AppDatabase {
         store.products.clear();
       } else {
         for (final p in store.products.values.toList()) {
-          if (p.stockQty != 0) store.products[p.kodeBarang] = p.copyWith(stockQty: 0);
+          // stokTersinkron ikut 0: kalau tertinggal, selisih lama dikirim lagi dan stok tidak benar-benar nol.
+          if (p.stockQty != 0 || p.stokTersinkron != 0) store.products[p.kodeBarang] = p.copyWith(stockQty: 0, stokTersinkron: 0);
         }
       }
     } finally {

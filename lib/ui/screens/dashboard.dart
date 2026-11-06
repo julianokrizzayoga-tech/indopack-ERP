@@ -543,7 +543,7 @@ class _Kekayaan extends StatelessWidget {
       onTap: () => bukaRute(context, 'neraca'),
       footer: Ribbon(label: 'Total kekayaan bersih', value: rp(n.ekuitas)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Total duit yang dimiliki', style: tB),
+        Text('Total kekayaan', style: tB),
         const SizedBox(height: 4),
         Text('Kalau semua stok terjual di harga beli, semua piutang tertagih, dan semua hutang dibayar.', style: tSmall),
         const SizedBox(height: 8),
