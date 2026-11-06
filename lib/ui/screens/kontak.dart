@@ -355,11 +355,10 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
         title: _lama == null ? 'Customer baru' : 'Ubah customer',
         subtitle: 'Wajib: nama & WA',
         back: true,
+        // Bertumpuk dan selebar layar: bersebelahan, salah satu label selalu terpotong di HP.
         bottom: StickyBar(children: [
-          Row(children: [
-            Expanded(flex: _lama == null ? 5 : 1, child: GkButton('Simpan', kind: BtnKind.outline, busy: _busy, onTap: () => _simpan(false))),
-            if (_lama == null) ...[const SizedBox(width: 10), Expanded(flex: 14, child: GkButton('Simpan & buat invoice', busy: _busy, onTap: () => _simpan(true)))],
-          ]),
+          if (_lama == null) GkButton('Simpan & buat invoice', wide: true, busy: _busy, onTap: () => _simpan(true)),
+          GkButton('Simpan', kind: BtnKind.outline, wide: true, busy: _busy, onTap: () => _simpan(false)),
         ]),
         children: [
           // Pemilih kontak HP tidak ada di versi web.
