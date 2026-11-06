@@ -219,7 +219,7 @@ class _EditorHppState extends State<_EditorHpp> {
             Two(uang('Ongkir kirim', _ongkir), uang('Diskon', _diskon)),
           ]),
         ),
-        SectionHeader('Bahan produksi per pcs', action: 'Bahan', onAction: () async {
+        SectionHeader('Bahan produksi per pcs', action: 'Tambah bahan', onAction: () async {
           final k = await pilihDariDaftar(context, 'Pilih bahan produksi', [
             for (final b in _bahanList.where((b) => _bahanResep.every((x) => x.$1 != b.kodeBarang))) (b.kodeBarang, '${b.namaBarang} · ${rp(b.hargaBeli)}/${b.unit}'),
           ]);

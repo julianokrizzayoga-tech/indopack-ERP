@@ -820,13 +820,20 @@ class GkTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // HP sangat kecil: tombol dan nominal turun ke bawah, supaya judul tidak terjepit.
+    final sempit = trailing != null && MediaQuery.sizeOf(context).width < 340;
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(children: [
+          child: sempit
+              ? Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  GkTile(leading: leading, title: title, sub: sub, subWidget: subWidget),
+                  trailing!,
+                ])
+              : Row(children: [
             if (leading != null) ...[leading!, const SizedBox(width: 12)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -875,9 +882,13 @@ class KV extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
           Expanded(child: Text(k, style: TextStyle(color: GK.muted))),
           const SizedBox(width: 16),
-          Text(v,
+          // Nilai panjang turun ke baris berikutnya; label tidak boleh terjepit jadi satu huruf per baris.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: math.min(MediaQuery.sizeOf(context).width * 0.55, 420)),
+            child: Text(v,
               textAlign: TextAlign.right,
               style: TextStyle(fontWeight: strong ? FontWeight.w800 : FontWeight.w700, fontSize: strong ? 18 : 14, color: color)),
+          ),
         ]),
       );
 }
@@ -1873,11 +1884,9 @@ class MenuGrid extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => GridView.count(
-        crossAxisCount: 3,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.86,
+  // Tinggi tetap, bukan rasio lebar: di layar kecil rasio membuat ubin terlalu pendek untuk label dua baris.
+  Widget build(BuildContext context) => GridView(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 128),
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.zero,

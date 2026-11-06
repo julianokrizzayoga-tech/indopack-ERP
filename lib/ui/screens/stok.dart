@@ -80,7 +80,6 @@ class _StokScreenState extends State<StokScreen> {
           final nilaiSaran = d.saran.fold(0.0, (a, s) => a + s.qtySaran * s.hargaBeli);
           return GkPage(
             title: 'Stok',
-            subtitle: '${semua.length} SKU${gk.isOperator ? '' : ' · nilai modal ${rpRingkas(nilai)}'}',
             back: true,
             actions: [
               GkIconButton(icon: Icons.table_chart_outlined, label: 'Excel & Stok', onTap: () => _menuExcel(context)),
@@ -90,6 +89,9 @@ class _StokScreenState extends State<StokScreen> {
               if (!gk.isOperator) GkIconButton(icon: Icons.add_rounded, label: 'Barang baru', onTap: () => go(context, const ProdukFormScreen())),
             ],
             children: [
+              // Bukan di judul: deretan ikon di kanan menjepitnya di layar kecil.
+              Text('${semua.length} SKU${gk.isOperator ? '' : ' · nilai modal ${rpRingkas(nilai)}'}', style: tMuted),
+              gap10,
               if (!gk.isOperator) ...() {
                 final a = gk.repo.ringkasanAsetStok();
                 final margin = a.jual > 0 ? (a.jual - a.modal) / a.jual : null;
@@ -1623,7 +1625,9 @@ class _Saran extends StatelessWidget {
     final nilai = {for (final p in gk.repo.getAllProducts()) ambil(p).trim()}..removeWhere((v) => v.isEmpty || v == c.text.trim());
     if (nilai.isEmpty) return const SizedBox.shrink();
     final list = nilai.toList()..sort();
-    return Padding(
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
       padding: const EdgeInsets.only(top: 8),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -1634,6 +1638,7 @@ class _Saran extends StatelessWidget {
             ubah();
           })),
         ]),
+      ),
       ),
     );
   }

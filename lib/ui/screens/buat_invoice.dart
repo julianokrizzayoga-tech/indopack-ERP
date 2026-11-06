@@ -575,8 +575,8 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         ],
         if (b.cetak != 'Polos') ...[
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: Text('Warna sablon (maks ${b.maksWarna})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+        Text('Warna sablon (maks ${b.maksWarna})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        Wrap(spacing: 4, children: [
           GkButton('Hapus', kind: BtnKind.text, icon: Icons.delete_outline_rounded, onTap: () => _hapusWarna(b)),
           GkButton('Warna baru', kind: BtnKind.text, icon: Icons.add_rounded, onTap: () => _warnaBaru(b)),
         ]),

@@ -21,6 +21,56 @@ import 'order_sheets.dart' show suratJalanSheet;
 bool sjDiterima(SuratJalanEntity s) => s.catatan == 'DITERIMA' || s.diterimaTanggal != null;
 bool sjJalan(SuratJalanEntity s) => !sjDiterima(s) && (s.namaKurir ?? '').trim().isNotEmpty;
 
+/// Satu surat jalan: data di atas, tombol di bawah. Dulu sejajar dalam satu baris, sehingga nama dan nomor
+/// terjepit jadi satu huruf per baris di layar HP.
+class _KartuSuratJalan extends StatelessWidget {
+  const _KartuSuratJalan(this.s);
+  final SuratJalanEntity s;
+
+  @override
+  Widget build(BuildContext context) {
+    final diterima = sjDiterima(s);
+    final ongkirBelumDicatat = (s.ongkir ?? 0) > 0 && (s.kasOngkirId ?? '').isEmpty;
+    final keterangan = [
+      if (diterima) ...[
+        if ((s.namaPenerima ?? '').isNotEmpty) 'Diterima ${s.namaPenerima}',
+        if (s.diterimaTanggal != null) tglPendek(DateTime.fromMillisecondsSinceEpoch(s.diterimaTanggal!)),
+      ] else ...[
+        s.ekspedisi ?? s.namaKurir ?? '-',
+        if ((s.noResi ?? '').isNotEmpty) 'resi ${s.noResi}',
+      ],
+    ].join(' · ');
+    return GkCard(
+      leaf: true,
+      onTap: () => bukaRute(context, 'order:${s.invoiceId}'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          IconBox(diterima ? Icons.check_rounded : Icons.two_wheeler_rounded, soft: diterima ? Soft.ok : Soft.sky),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(namaCustomer(gk.db.store.invoices[s.invoiceId]?.customerId ?? ''), style: tB, maxLines: 2, overflow: TextOverflow.ellipsis),
+              DocNumber(s.nomorSuratJalan),
+              if (keterangan.isNotEmpty) Text(keterangan, style: tSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+              if (tandaOleh(s.oleh).isNotEmpty) Text(tandaOleh(s.oleh).substring(3), style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+        ]),
+        gap10,
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          GkButton(ongkirBelumDicatat ? 'Catat ongkir' : 'Ekspedisi', kind: BtnKind.outline, small: true, icon: Icons.local_shipping_outlined, onTap: () => ekspedisiSheet(context, s.invoiceId, sj: s)),
+          GkButton('PDF', kind: BtnKind.outline, small: true, icon: Icons.picture_as_pdf_outlined, onTap: () => _cetakSj(context, s)),
+          if (!diterima && (s.fotoKurir ?? '').isNotEmpty)
+            GkButton('Foto kurir', kind: BtnKind.outline, small: true, icon: Icons.photo_camera_back_outlined, onTap: () => lihatFotoBukti(context, s.fotoKurir!, judul: 'Kurir ${s.nomorSuratJalan}')),
+          if (diterima && (s.buktiFotoPath ?? '').isNotEmpty)
+            GkButton('Foto TTD', kind: BtnKind.outline, small: true, icon: Icons.photo_rounded, onTap: () => lihatFotoBukti(context, s.buktiFotoPath!, judul: 'Foto TTD ${s.nomorSuratJalan}')),
+          if (!diterima) GkButton('Diterima', kind: BtnKind.tonal, small: true, icon: Icons.check_rounded, onTap: () => terimaSheet(context, s)),
+        ]),
+      ]),
+    );
+  }
+}
+
 class SuratJalanListScreen extends StatelessWidget {
   const SuratJalanListScreen({super.key});
 
@@ -67,82 +117,11 @@ class SuratJalanListScreen extends StatelessWidget {
             const SectionHeader('Dalam perjalanan'),
             if (jalan.isEmpty) GkCard(child: Text('Tidak ada pengiriman berjalan.', style: tMuted)),
             if (jalan.isNotEmpty)
-              GkList(children: [
-                for (final s in jalan)
-                  GkTile(
-                    leading: const IconBox(Icons.two_wheeler_rounded, soft: Soft.sky),
-                    title: namaCustomer(gk.db.store.invoices[s.invoiceId]?.customerId ?? ''),
-                    subWidget: Row(children: [
-                      DocNumber(s.nomorSuratJalan),
-                      Flexible(child: Text(' · ${s.ekspedisi ?? s.namaKurir}${(s.noResi ?? '').isEmpty ? '' : ' · resi ${s.noResi}'}${(s.jamKeluar ?? '').isEmpty ? '' : ' · keluar ${s.jamKeluar}'}${tandaOleh(s.oleh)}', style: tSmall, overflow: TextOverflow.ellipsis)),
-                    ]),
-                    onTap: () => bukaRute(context, 'order:${s.invoiceId}'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: Icon(Icons.local_shipping_outlined, size: 20, color: (s.ongkir ?? 0) > 0 && (s.kasOngkirId ?? '').isEmpty ? GK.amberMid : null),
-                          tooltip: 'Ekspedisi, ongkir & resi',
-                          onPressed: () => ekspedisiSheet(context, s.invoiceId, sj: s),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
-                          tooltip: 'PDF Surat Jalan',
-                          onPressed: () => _cetakSj(context, s),
-                        ),
-                        if ((s.fotoKurir ?? '').isNotEmpty)
-                          IconButton(
-                            icon: Icon(Icons.photo_camera_back_outlined, size: 20, color: GK.sky),
-                            tooltip: 'Foto kurir & barang',
-                            onPressed: () => lihatFotoBukti(context, s.fotoKurir!, judul: 'Kurir ${s.nomorSuratJalan}'),
-                          ),
-                        GkButton('Diterima', kind: BtnKind.tonal, small: true, onTap: () => terimaSheet(context, s)),
-                      ],
-                    ),
-                  ),
-              ]),
+              for (final s in jalan) ...[_KartuSuratJalan(s), gap10],
             const SectionHeader('Diterima 7 hari terakhir'),
             if (selesai.isEmpty) GkCard(child: Text('Belum ada.', style: tMuted)),
             if (selesai.isNotEmpty)
-              GkList(children: [
-                for (final s in selesai)
-                  GkTile(
-                    leading: const IconBox(Icons.check_rounded, soft: Soft.ok),
-                    title: namaCustomer(gk.db.store.invoices[s.invoiceId]?.customerId ?? ''),
-                    subWidget: Row(children: [
-                      DocNumber(s.nomorSuratJalan),
-                      Flexible(
-                        child: Text(
-                          ' · ${s.namaPenerima ?? ''}${s.diterimaTanggal == null ? '' : ' · ${tglPendek(DateTime.fromMillisecondsSinceEpoch(s.diterimaTanggal!))}'}${tandaOleh(s.oleh)}',
-                          style: tSmall,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ]),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if ((s.buktiFotoPath ?? '').isNotEmpty)
-                          IconButton(
-                            icon: Icon(Icons.photo_rounded, size: 20, color: GK.sky),
-                            tooltip: 'Lihat Foto TTD Surat Jalan',
-                            onPressed: () => lihatFotoBukti(context, s.buktiFotoPath!, judul: 'Foto TTD ${s.nomorSuratJalan}'),
-                          ),
-                        IconButton(
-                          icon: Icon(Icons.local_shipping_outlined, size: 20, color: (s.ongkir ?? 0) > 0 && (s.kasOngkirId ?? '').isEmpty ? GK.amberMid : null),
-                          tooltip: 'Ekspedisi, ongkir & resi',
-                          onPressed: () => ekspedisiSheet(context, s.invoiceId, sj: s),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
-                          tooltip: 'PDF Surat Jalan',
-                          onPressed: () => _cetakSj(context, s),
-                        ),
-                      ],
-                    ),
-                    onTap: () => bukaRute(context, 'order:${s.invoiceId}'),
-                  ),
-              ]),
+              for (final s in selesai) ...[_KartuSuratJalan(s), gap10],
           ],
         );
       });

@@ -519,29 +519,6 @@ class PODetailScreen extends StatelessWidget {
             subtitle: 'Dibuat ${tglDari(normalTanggal(po.tanggalPesan))}',
             back: true,
             actions: [
-              if (po.status != 'Batal') ...[
-                GkIconButton(
-                  icon: Icons.print_outlined,
-                  label: 'Cetak PO',
-                  onTap: () => PdfService.printPurchaseOrderPdf(
-                    po: po,
-                    items: items,
-                    supplier: s,
-                    profile: gk.repo.getCompanyProfile(),
-                  ),
-                ),
-                GkIconButton(
-                  icon: Icons.share_outlined,
-                  label: 'Bagikan PO',
-                  onTap: () => PdfService.sharePurchaseOrderPdf(
-                    po: po,
-                    items: items,
-                    supplier: s,
-                    profile: gk.repo.getCompanyProfile(),
-                  ),
-                ),
-                GkIconButton(icon: Icons.chat_outlined, label: 'Kirim via WA', onTap: () => kirimPoWa(context, po)),
-              ],
               if (po.status == 'Dipesan' || po.status == 'Dikirim Supplier')
                 PopupMenuButton<String>(
                   tooltip: 'Menu lainnya',
@@ -646,34 +623,39 @@ class PODetailScreen extends StatelessWidget {
                 gap14,
                 GkCard(
                   leaf: true,
-                  child: Row(
-                    children: [
+                  // Teks dan tombol dipisah baris: di HP keduanya tidak muat bersebelahan.
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
                       const IconBox(Icons.picture_as_pdf_rounded, soft: Soft.red, size: 36, tint: true),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Surat Pesanan (PO)', style: TextStyle(fontWeight: FontWeight.w700)),
-                            Text('Cetak atau bagikan dokumen resmi ke supplier', style: TextStyle(fontSize: 12, color: GK.muted)),
-                          ],
-                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Surat Pesanan (PO)', style: tB),
+                          Text('Cetak atau bagikan dokumen resmi ke supplier', style: tSmall),
+                        ]),
                       ),
-                      GkButton('Cetak', kind: BtnKind.outline, small: true, icon: Icons.print_outlined, onTap: () => PdfService.printPurchaseOrderPdf(
-                        po: po,
-                        items: items,
-                        supplier: s,
-                        profile: gk.repo.getCompanyProfile(),
-                      )),
-                      const SizedBox(width: 6),
-                      GkButton('Bagikan', kind: BtnKind.tonal, small: true, icon: Icons.share_outlined, onTap: () => PdfService.sharePurchaseOrderPdf(
-                        po: po,
-                        items: items,
-                        supplier: s,
-                        profile: gk.repo.getCompanyProfile(),
-                      )),
-                    ],
-                  ),
+                    ]),
+                    gap10,
+                    Row(children: [
+                      Expanded(
+                        child: GkButton('Cetak', kind: BtnKind.outline, small: true, wide: true, icon: Icons.print_outlined, onTap: () => PdfService.printPurchaseOrderPdf(
+                          po: po,
+                          items: items,
+                          supplier: s,
+                          profile: gk.repo.getCompanyProfile(),
+                        )),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: GkButton('Bagikan', kind: BtnKind.tonal, small: true, wide: true, icon: Icons.share_outlined, onTap: () => PdfService.sharePurchaseOrderPdf(
+                          po: po,
+                          items: items,
+                          supplier: s,
+                          profile: gk.repo.getCompanyProfile(),
+                        )),
+                      ),
+                    ]),
+                  ]),
                 ),
               ],
               const SectionHeader('Barang'),
@@ -709,7 +691,7 @@ class PODetailScreen extends StatelessWidget {
                   KV('Ongkir pabrik', rp(po.ongkir)),
                   if (po.ongkir > 0 && masuk.isNotEmpty) KV('Dibagi ke modal', '${rp(po.ongkir / masuk.fold(0, (a, m) => a + m.qty))} / pcs'),
                   if (hutang == null)
-                    KV('Hutang', po.status == 'Diterima' ? 'dibayar tunai' : 'belum ada (lahir saat barang diterima)')
+                    KV('Hutang', po.status == 'Diterima' ? 'dibayar tunai' : 'Muncul saat barang diterima')
                   else ...[
                     KV('Hutang', hutang.status),
                     if ((hutang.nomorFaktur ?? '').isNotEmpty) KV('Faktur', hutang.nomorFaktur!),

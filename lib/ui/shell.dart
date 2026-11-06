@@ -133,11 +133,8 @@ void showQuickAdd(BuildContext context) {
       }
 
       return Column(children: [
-        GridView.count(
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.15,
+        GridView(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 148),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [

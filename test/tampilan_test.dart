@@ -12,6 +12,7 @@ import 'package:gudangku/ui/kit.dart';
 import 'package:gudangku/ui/routes.dart';
 import 'package:gudangku/core/aturan_mutasi.dart';
 import 'package:gudangku/ui/screens/aturan_mutasi.dart';
+import 'package:gudangku/core/pdf_service.dart';
 import 'package:gudangku/core/opname.dart';
 import 'package:gudangku/ui/screens/opname_acc.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
@@ -96,11 +97,25 @@ Future<void> render(WidgetTester t, String nama, Widget w, {double h = 844, Futu
   final png = await t.runAsync(() => img!.toByteData(format: ui.ImageByteFormat.png));
   Directory('build/tampilan').createSync(recursive: true);
   File('build/tampilan/$nama.png').writeAsBytesSync(png!.buffer.asUint8List());
+  _pastikanTeksTidakTerjepit(t, nama);
   final teks = <String>{
     for (final e in t.allElements)
       if (e.widget is RichText) (e.widget as RichText).text.toPlainText().trim(),
   }..removeWhere((x) => x.isEmpty);
   File('build/tampilan/$nama.txt').writeAsStringSync(teks.join('\n'));
+}
+
+/// Penjaga tampilan: teks panjang yang terjepit jadi satu huruf per baris langsung menggagalkan test.
+void _pastikanTeksTidakTerjepit(WidgetTester t, String nama) {
+  final terjepit = <String>[];
+  for (final e in t.allElements) {
+    final r = e.renderObject;
+    if (e.widget is! RichText || r is! RenderParagraph || !r.hasSize) continue;
+    final isi = r.text.toPlainText().trim();
+    final tinggiBaris = (r.text.style?.fontSize ?? 14) * 1.2;
+    if (isi.length >= 6 && r.size.width < 64 && r.size.height >= tinggiBaris * 3) terjepit.add(isi);
+  }
+  expect(terjepit, isEmpty, reason: '$nama: teks terjepit');
 }
 
 class _Pembuka extends StatefulWidget {
@@ -216,6 +231,21 @@ void main() {
       store.cashflowTransactions[kas.id] = kas;
       store.payments[bayar.id] = bayar;
     });
+  });
+  testWidgets('kartu surat jalan dan PDF', (t) async {
+    final store = gk.db.store;
+    final inv = store.invoices.values.first;
+    final sj = SuratJalanEntity(id: 'SJ-UJI', nomorSuratJalan: 'SJ/IPL/2611/001', invoiceId: inv.id, tanggal: '2026-11-05', namaKurir: 'J&T Cargo', noResi: 'JT123456789', ongkir: 50000, oleh: 'rafkazrul@gmail.com');
+    await t.runAsync(() async => store.suratJalans[sj.id] = sj);
+    await render(t, 'surat_jalan_kartu', const SuratJalanListScreen(), h: 1400);
+    final bytes = await t.runAsync(() => PdfService.generateSuratJalanPdfBytes(
+          suratJalan: sj,
+          invoice: inv,
+          customer: store.customers[inv.customerId],
+          items: store.invoiceItems.values.where((i) => i.invoiceId == inv.id).toList(),
+        ));
+    File('build/tampilan/surat_jalan.pdf').writeAsBytesSync(bytes!);
+    await t.runAsync(() async => store.suratJalans.remove(sj.id));
   });
   testWidgets('tutup opname', (t) async {
     final kode = gk.db.store.products.keys.first;

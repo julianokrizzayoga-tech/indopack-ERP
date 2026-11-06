@@ -648,6 +648,8 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
+                      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                      padding: EdgeInsets.zero,
                       icon: Icon(Icons.print_outlined, size: 20, color: GK.muted),
                       tooltip: 'Cetak / Bagikan Faktur Hutang',
                       onPressed: () => _cetakFakturHutangSheet(context, h),

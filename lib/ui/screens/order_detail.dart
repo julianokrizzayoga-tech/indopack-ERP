@@ -366,12 +366,15 @@ class _Pembayaran extends StatelessWidget {
             leading: const IconBox(Icons.check_rounded, soft: Soft.ok),
             title: nama[i],
             sub: '${tglDari(normalTanggal(bayar[i].tanggal))} · ${bayar[i].metode}${tandaOleh(bayar[i].oleh)}',
-            trailing: Row(
+            // Nominal di atas bukti: sejajar menjepit tanggal dan metode di layar kecil.
+            trailing: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                Text(rp(bayar[i].jumlah), style: tB),
                 if ((bayar[i].buktiPath ?? '').isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.only(top: 4),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(8),
                       onTap: () => lihatFotoBukti(context, bayar[i].buktiPath!, judul: 'Bukti ${nama[i]}'),
@@ -392,7 +395,6 @@ class _Pembayaran extends StatelessWidget {
                       ),
                     ),
                   ),
-                Text(rp(bayar[i].jumlah), style: tB),
               ],
             ),
             onTap: (bayar[i].buktiPath ?? '').isNotEmpty
