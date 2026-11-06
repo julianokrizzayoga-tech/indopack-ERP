@@ -69,13 +69,18 @@ class NotifHp {
   }
 
   /// Susun ulang pengingat terjadwal: hutang & piutang jatuh tempo (H-1 dan hari H jam 08.00) + ringkasan 17.00.
-  static Future<void> jadwalkan(IndopackRepository repo, Box<dynamic> box) async {
+  static Future<void> jadwalkan(IndopackRepository repo, Box<dynamic> box, {bool isOperator = false}) async {
     if (!_siap) return;
     final lama = (box.get('notif_jadwal_ids') as List?)?.cast<int>() ?? const <int>[];
     for (final id in lama) {
       await _p.cancel(id: id);
     }
     await _p.cancel(id: _idRingkasan);
+    // Semua pengingat terjadwal memuat uang; Operator tidak menerimanya, jadwal lama di HP-nya ikut batal.
+    if (isOperator) {
+      await box.put('notif_jadwal_ids', <int>[]);
+      return;
+    }
     final saklar = saklarDari(box);
     final now = tz.TZDateTime.now(tz.local);
     final ids = <int>[];

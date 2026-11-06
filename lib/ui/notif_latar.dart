@@ -43,7 +43,11 @@ Future<void> _cekPeringatan() async {
   final db = AppDatabase();
   await FirestoreSyncManager.pullAllDataFromCloud(db.store, opsi: const GetOptions(source: Source.cache));
   final alerts = IndopackAlertService(IndopackRepository(db));
-  await alerts.scanAlerts(isOwner: FirebaseAuthManager.isOwner(user.email));
+  // Isolate latar tidak berbagi memori dengan app: daftar staf dimuat lagi supaya Operator tambahan dikenali.
+  await FirebaseAuthManager.muatStaf();
+  final isOwner = FirebaseAuthManager.isOwner(user.email);
+  final isOperator = !isOwner && FirebaseAuthManager.determineRoleForEmail(user.email ?? '') == UserRole.OPERATOR;
+  await alerts.scanAlerts(isOwner: isOwner, isOperator: isOperator);
   await NotifHp.init(mintaIzin: false);
   await NotifHp.kirim(alerts.alerts, await muatSaklarNotif());
 }

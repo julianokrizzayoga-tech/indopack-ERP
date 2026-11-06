@@ -28,6 +28,18 @@ void main() {
     expect(s.alerts.any((a) => a.jenis == JenisAlert.approval), isTrue);
   });
 
+  test('Operator hanya menerima notifikasi produksi, tanpa stok, kiriman, dan uang', () async {
+    final r = IndopackRepository(AppDatabase());
+    r.db.store.productionTasks['T-1'] = const ProductionTaskEntity(id: 'T-1', nomorTask: 'PRD-1', kodeBarang: 'K', namaBarang: 'Cup', qtyTarget: 100, deadlineTanggal: '22/10/2026');
+    r.db.store.products['K'] = const ProductEntity(kodeBarang: 'K', namaBarang: 'Cup', stockQty: 0, reorderPoint: 1000);
+    r.db.store.payments['PAY-I1-DP'] = const PaymentEntity(id: 'PAY-I1-DP', invoiceId: 'I1', tanggal: '2026-10-22', jumlah: 500000, metode: 'Transfer Bank');
+    final s = IndopackAlertService(r);
+    await s.scanAlerts(isOperator: true, sekarang: DateTime(2026, 10, 22, 9));
+    expect(s.alerts.map((a) => a.id), ['prod_today']);
+    await s.scanAlerts(sekarang: DateTime(2026, 10, 22, 9));
+    expect(s.alerts.map((a) => a.id), containsAll(['prod_today', 'stock_low', 'bayar_PAY-I1-DP']), reason: 'Admin tetap menerima semua');
+  });
+
   test('pilihUntukHp: saklar mati tidak dikirim, id yang sudah dikirim hari ini tidak diulang', () {
     final now = DateTime(2026, 10, 22);
     final a = [

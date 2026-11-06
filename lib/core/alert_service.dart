@@ -50,7 +50,7 @@ class IndopackAlertService extends ChangeNotifier {
   List<AlertNotification> get alerts => List.unmodifiable(_activeAlerts);
   int get unreadCount => _activeAlerts.length;
 
-  Future<void> scanAlerts({bool isOwner = false, DateTime? sekarang}) async {
+  Future<void> scanAlerts({bool isOwner = false, bool isOperator = false, DateTime? sekarang}) async {
     _activeAlerts.clear();
     final now = sekarang ?? DateTime.now();
     final todayIso = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
@@ -81,6 +81,12 @@ class IndopackAlertService extends ChangeNotifier {
         route: 'production',
         timestamp: now,
       ));
+    }
+
+    // Operator hanya menerima urusan produksi: stok, kiriman, dan uang bukan haknya.
+    if (isOperator) {
+      notifyListeners();
+      return;
     }
 
     // 2. Stok menipis & habis

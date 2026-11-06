@@ -169,11 +169,11 @@ class Gk extends ChangeNotifier {
     _notifTimer?.cancel();
     _notifTimer = Timer(const Duration(seconds: 5), () async {
       try {
-        await alerts.scanAlerts(isOwner: isOwner);
+        await alerts.scanAlerts(isOwner: isOwner, isOperator: isOperator);
         final saklar = NotifHp.saklarDari(local.box);
         await simpanSaklarNotif(saklar);
         await NotifHp.kirim(alerts.alerts, saklar);
-        await NotifHp.jadwalkan(repo, local.box);
+        await NotifHp.jadwalkan(repo, local.box, isOperator: isOperator);
       } catch (e) {
         debugPrint('Cek notifikasi gagal: $e');
       }
