@@ -430,6 +430,11 @@ class PdfService {
   // ---------------------------------------------------------------------------
   // 2. SURAT JALAN PDF GENERATOR
   // ---------------------------------------------------------------------------
+  static pw.Widget _selSj(String t, {bool tebal = false, pw.TextAlign align = pw.TextAlign.left}) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+        child: pw.Text(t, textAlign: align, style: pw.TextStyle(fontSize: 8.5, fontWeight: tebal ? pw.FontWeight.bold : pw.FontWeight.normal)),
+      );
+
   static Future<Uint8List> generateSuratJalanPdfBytes({
     required SuratJalanEntity suratJalan,
     required InvoiceEntity invoice,
@@ -511,54 +516,42 @@ class PdfService {
               pw.Divider(thickness: 0.8),
               pw.SizedBox(height: 6),
 
-              // Customer & Delivery Info
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Row(children: [
-                        pw.Text('Kepada : ', style: const pw.TextStyle(fontSize: 9)),
-                        pw.Text(customerName,
-                            style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
-                      ]),
-                      pw.Text(alamatTujuan, style: const pw.TextStyle(fontSize: 8)),
-                    ],
-                  ),
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.end,
-                    children: [
-                      pw.Text('Kurir / Ekspedisi : ${suratJalan.namaKurir ?? "-"}',
-                          style: const pw.TextStyle(fontSize: 8)),
-                      if (suratJalan.jamKeluar != null)
-                        pw.Text('Jam Keluar : ${suratJalan.jamKeluar}',
-                            style: const pw.TextStyle(fontSize: 8)),
-                    ],
-                  ),
-                ],
-              ),
+              // Blok "Kepada" dan tabel sama dengan SuratJalanPdfGenerator.kt: header kuning, baris tanpa garis sel.
+              pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                pw.Text('Kepada : ', style: const pw.TextStyle(fontSize: 9)),
+                pw.Expanded(
+                  child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                    pw.Text(customerName, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+                    pw.Text(alamatTujuan, style: const pw.TextStyle(fontSize: 8)),
+                  ]),
+                ),
+              ]),
+              pw.SizedBox(height: 8),
+              pw.Divider(thickness: 0.7, height: 1, borderStyle: pw.BorderStyle.dashed),
               pw.SizedBox(height: 10),
 
-              // Items Table (Surat Jalan tidak menampilkan harga)
+              // Surat jalan tidak menampilkan harga.
               pw.Table(
-                border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                columnWidths: const {
+                  0: pw.FixedColumnWidth(24),
+                  1: pw.FixedColumnWidth(110),
+                  2: pw.FlexColumnWidth(),
+                  3: pw.FixedColumnWidth(52),
+                  4: pw.FixedColumnWidth(36),
+                },
                 children: [
                   pw.TableRow(
                     decoration: pw.BoxDecoration(color: yellowHeader),
                     children: [
-                      _th('No.', width: 25, align: pw.TextAlign.center),
-                      _th('Kode Barang', width: 110),
-                      _th('Keterangan / Spesifikasi Barang'),
-                      _th('Qty', width: 60, align: pw.TextAlign.right),
-                      _th('Unit', width: 45, align: pw.TextAlign.center),
+                      _selSj('No.', tebal: true),
+                      _selSj('Kode', tebal: true),
+                      _selSj('Keterangan', tebal: true),
+                      _selSj('Qty', tebal: true, align: pw.TextAlign.right),
+                      _selSj('Unit', tebal: true),
                     ],
                   ),
                   ...barisSj.asMap().entries.map((entry) {
-                    final idx = entry.key + 1;
                     final it = entry.value;
-
                     String desc = it.namaBarang;
                     if (it.printSablon != null && it.printSablon != 'Polos' && it.printSablon!.isNotEmpty) {
                       final warna = (it.warnaSablon2 != null && it.warnaSablon2 != '-')
@@ -569,19 +562,22 @@ class PdfService {
                     if (it.warnaTutup != null && it.warnaTutup != '-' && it.warnaTutup!.isNotEmpty) {
                       desc = '$desc [Tutup: ${it.warnaTutup}]';
                     }
-
-                    return pw.TableRow(
-                      children: [
-                        _td('$idx.', align: pw.TextAlign.center),
-                        _td(it.kodeBarang),
-                        _td(desc),
-                        _td(Formatters.formatNumber(it.qty), align: pw.TextAlign.right),
-                        _td(it.unit, align: pw.TextAlign.center),
-                      ],
-                    );
+                    return pw.TableRow(children: [
+                      _selSj('${entry.key + 1}.'),
+                      _selSj(it.kodeBarang),
+                      _selSj(desc),
+                      _selSj(Formatters.formatNumber(it.qty), align: pw.TextAlign.right),
+                      _selSj(it.unit),
+                    ]);
                   }),
                 ],
               ),
+              pw.SizedBox(height: 6),
+              pw.Divider(thickness: 0.7, height: 1, borderStyle: pw.BorderStyle.dashed),
+              pw.SizedBox(height: 8),
+              pw.Text('Kurir / Ekspedisi : ${suratJalan.namaKurir ?? "-"}', style: const pw.TextStyle(fontSize: 8.5)),
+              pw.SizedBox(height: 8),
+              pw.Divider(thickness: 0.7, height: 1, borderStyle: pw.BorderStyle.dashed),
               pw.SizedBox(height: 10),
 
               // Template surat jalan Kotlin (SuratJalanPdfGenerator): catatan, tanda tangan 4 kolom,
