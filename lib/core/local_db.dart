@@ -169,6 +169,7 @@ class LocalDb {
   /// Kirim perubahan ke Firestore lalu simpan tabel yang berubah ke HP.
   Future<void> flush() async {
     _timer?.cancel();
+    if (!_box.isOpen) return; // jadwal simpan yang tersisa sesudah database ditutup
     _push();
     final log = db.log;
     final tables = log.tablesToSave.toList();

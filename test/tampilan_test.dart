@@ -115,6 +115,7 @@ void _pastikanTeksTidakTerjepit(WidgetTester t, String nama) {
     final isi = r.text.toPlainText().trim();
     final tinggiBaris = (r.text.style?.fontSize ?? 14) * 1.2;
     if (isi.length >= 6 && r.size.width < 64 && r.size.height >= tinggiBaris * 3) terjepit.add(isi);
+    if (isi.length >= 4 && r.size.width < 20) terjepit.add(isi); // tombol yang terlalu sempit sampai labelnya hilang
   }
   expect(terjepit, isEmpty, reason: '$nama: teks terjepit');
 }

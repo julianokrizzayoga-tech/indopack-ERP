@@ -220,6 +220,7 @@ class _EditorHppState extends State<_EditorHpp> {
           ]),
         ),
         SectionHeader('Bahan produksi per pcs', action: 'Tambah bahan', onAction: () async {
+          if (_bahanList.isEmpty) return toast(context, 'Belum ada bahan. Buat dulu di Stok > Barang baru, pilih jenis Bahan.');
           final k = await pilihDariDaftar(context, 'Pilih bahan produksi', [
             for (final b in _bahanList.where((b) => _bahanResep.every((x) => x.$1 != b.kodeBarang))) (b.kodeBarang, '${b.namaBarang} · ${rp(b.hargaBeli)}/${b.unit}'),
           ]);

@@ -357,7 +357,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
         back: true,
         bottom: StickyBar(children: [
           Row(children: [
-            Expanded(child: GkButton('Simpan', kind: BtnKind.outline, busy: _busy, onTap: () => _simpan(false))),
+            Expanded(flex: _lama == null ? 5 : 1, child: GkButton('Simpan', kind: BtnKind.outline, busy: _busy, onTap: () => _simpan(false))),
             if (_lama == null) ...[const SizedBox(width: 10), Expanded(flex: 14, child: GkButton('Simpan & buat invoice', busy: _busy, onTap: () => _simpan(true)))],
           ]),
         ]),
@@ -388,11 +388,11 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
               const Note('Nomor WA wajib untuk kirim invoice & pengingat.'),
               gap10,
               const _Label('Jenis usaha'),
-              Wrap(spacing: 6, runSpacing: 6, children: [
+              SizedBox(width: double.infinity, child: Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final j in [...jenisUsahaPilihan, 'Lainnya'])
                   ChoiceTag(j, selected: j == 'Lainnya' ? (_jenis != null && !jenisUsahaPilihan.contains(_jenis)) : _jenis == j,
                       onTap: () => setState(() => _jenis = _jenis == j ? null : (j == 'Lainnya' ? _jenisLain.text : j))),
-              ]),
+              ])),
               if (_jenis != null && !jenisUsahaPilihan.contains(_jenis)) ...[gap10, GkField(label: 'Jenis usaha lain', controller: _jenisLain)],
             ]),
           ),
@@ -966,7 +966,9 @@ class _Label extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => Container(
+        // Selebar kartu supaya rata kiri dengan pilihan di bawahnya.
+        width: double.infinity,
         padding: const EdgeInsets.only(bottom: 6),
         child: Text(text, style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
       );
