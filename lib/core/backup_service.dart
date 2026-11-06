@@ -180,6 +180,9 @@ class BackupHelper {
 }
 
 /// Backup ke Cloudinary terenkripsi dengan kunci di Firestore.
+/// Tanpa ekstensi: Cloudinary menolak file .bin ("resources with extension bin are not allowed").
+String namaFileBackup(int timestamp) => 'backup_indopack_$timestamp';
+
 class BackupCloud {
   static const uploadUrl = 'https://api.cloudinary.com/v1_1/kznivbf4/raw/upload';
   static const uploadPreset = 'indopack_upload';
@@ -218,7 +221,7 @@ class BackupCloud {
     final time = now ?? DateTime.now();
     final tanggal = Formatters.getCurrentDateTimeStr();
     final timestamp = time.millisecondsSinceEpoch;
-    final nama = 'backup_indopack_$timestamp.bin';
+    final nama = namaFileBackup(timestamp);
 
     final request = http.MultipartRequest('POST', Uri.parse(uploadUrl))
       ..fields['upload_preset'] = uploadPreset
@@ -237,7 +240,7 @@ class BackupCloud {
       throw Exception('Upload backup gagal: tidak ada alamat file di respon Cloudinary');
     }
 
-    final docId = nama.replaceAll('.bin', '');
+    final docId = nama;
     await _firestore.collection('backup').doc(docId).set({
       'app': 'flutter',
       'tanggal': tanggal,

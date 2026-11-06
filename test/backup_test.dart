@@ -118,5 +118,8 @@ void main() {
       expect(extracted.dbBytes, isNull);
     });
   });
-}
 
+  test('nama file backup tanpa ekstensi yang ditolak Cloudinary', () {
+    expect(namaFileBackup(123), 'backup_indopack_123');
+  });
+}
