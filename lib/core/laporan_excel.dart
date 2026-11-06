@@ -8,6 +8,7 @@ import 'akuntansi.dart';
 import 'entities.dart';
 import 'indopack_repository.dart';
 import 'jadwal_produksi.dart';
+import 'laporan_indopack.dart';
 import 'xlsx.dart' as xls;
 
 const _bulanId = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -15,6 +16,8 @@ const _bulanEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July'
 
 /// Modul laporan sama dengan pilihan di ExportReportsScreen Kotlin (reportType 0-7).
 enum ModulLaporan {
+  pembukuanIndopack('Pembukuan format Indopack', 'PEMBUKUAN_INDOPACK_LESTARI'),
+  stokIndopack('Stock Cup format Indopack', 'STOCK_CUP_INDOPACK_LESTARI'),
   masterKatalog('Master Katalog Barang', 'Master_Katalog_Barang'),
   rekapMutasi('Rekap Mutasi Stok', 'Rekap_Mutasi_Stok'),
   kartuStok('Kartu Stok (Audit)', 'Kartu_Stok_Audit'),
@@ -34,11 +37,18 @@ enum ModulLaporan {
   final n = sekarang ?? DateTime.now();
   String iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   return switch (preset) {
+    'Tutup buku (tgl 5)' => periodeIndopack(n),
     '7 Hari Terakhir' => (iso(n.subtract(const Duration(days: 7))), iso(n)),
     'Bulan Lalu' => (iso(DateTime(n.year, n.month - 1, 1)), iso(DateTime(n.year, n.month, 0))),
     'Bulan Ini' => (iso(DateTime(n.year, n.month, 1)), iso(n)),
     _ => ('2020-01-01', '2030-12-31'),
   };
+}
+
+/// Format Indopack punya kolom per hari. Pilihan "Semua" dan rentang panjang memakai periode tutup buku berjalan.
+(String, String) _periodeHarian(String dari, String sampai) {
+  final a = DateTime.tryParse(dari), b = DateTime.tryParse(sampai);
+  return a == null || b == null || b.difference(a).inDays > 62 ? periodeIndopack() : (dari, sampai);
 }
 
 DateTime _tgl(String? s) => DateTime.tryParse(normalTanggal(s ?? '')) ?? DateTime.now();
@@ -493,6 +503,12 @@ class LaporanExcel {
     final mutasiPeriode = repo.getAllStockMovements().where((m) => _diRentang(m.tanggal, dari, sampai)).toList();
 
     switch (modul) {
+      case ModulLaporan.pembukuanIndopack:
+        final (d, a) = _periodeHarian(dari, sampai);
+        return buatPembukuanIndopack(repo, d, a);
+      case ModulLaporan.stokIndopack:
+        final (d, a) = _periodeHarian(dari, sampai);
+        return buatStokIndopack(repo, d, a);
       case ModulLaporan.masterKatalog:
         _katalog(wb, s.products.values.toList());
       case ModulLaporan.rekapMutasi:

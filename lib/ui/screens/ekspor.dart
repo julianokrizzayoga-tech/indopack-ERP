@@ -28,7 +28,7 @@ Future<({String dari, String sampai, String label, String basis})?> pilihPeriode
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final p in const ['Bulan Ini', '7 Hari Terakhir', 'Bulan Lalu', 'Semua'])
+          for (final p in const ['Tutup buku (tgl 5)', 'Bulan Ini', '7 Hari Terakhir', 'Bulan Lalu', 'Semua'])
             ChoiceTag(p, selected: preset == p, onTap: () => set(() => preset = p)),
         ]),
         if (basis) ...[
@@ -61,8 +61,8 @@ class _EksporScreenState extends State<EksporScreen> {
   late String _dari;
   late String _sampai;
   bool _busy = false;
-  String _preset = 'Bulan Ini';
-  ModulLaporan _modul = ModulLaporan.bukuKas;
+  String _preset = 'Tutup buku (tgl 5)';
+  ModulLaporan _modul = ModulLaporan.pembukuanIndopack;
 
   @override
   void initState() {
@@ -129,7 +129,7 @@ class _EksporScreenState extends State<EksporScreen> {
           children: [
             const SectionHeader('Periode'),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final p in const ['Bulan Ini', '7 Hari Terakhir', 'Bulan Lalu', 'Semua'])
+              for (final p in const ['Tutup buku (tgl 5)', 'Bulan Ini', '7 Hari Terakhir', 'Bulan Lalu', 'Semua'])
                 ChoiceTag(p, selected: _preset == p, onTap: () => _pakaiPreset(p)),
             ]),
             gap14,

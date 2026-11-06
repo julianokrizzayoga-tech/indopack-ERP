@@ -12,6 +12,7 @@ import 'package:gudangku/ui/kit.dart';
 import 'package:gudangku/ui/routes.dart';
 import 'package:gudangku/core/aturan_mutasi.dart';
 import 'package:gudangku/ui/screens/aturan_mutasi.dart';
+import 'package:gudangku/core/laporan_indopack.dart';
 import 'package:gudangku/core/pdf_service.dart';
 import 'package:gudangku/core/opname.dart';
 import 'package:gudangku/ui/screens/opname_acc.dart';
@@ -246,6 +247,11 @@ void main() {
         ));
     File('build/tampilan/surat_jalan.pdf').writeAsBytesSync(bytes!);
     await t.runAsync(() async => store.suratJalans.remove(sj.id));
+  });
+  testWidgets('contoh excel format Indopack', (t) async {
+    Directory('build/tampilan').createSync(recursive: true);
+    File('build/tampilan/data_stok_indopack.xlsx').writeAsBytesSync(buatStokIndopack(gk.repo, '2026-10-05', '2026-11-04'));
+    File('build/tampilan/data_pembukuan_indopack.xlsx').writeAsBytesSync(buatPembukuanIndopack(gk.repo, '2026-10-05', '2026-11-04'));
   });
   testWidgets('tutup opname', (t) async {
     final kode = gk.db.store.products.keys.first;
