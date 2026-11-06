@@ -104,7 +104,8 @@ class GanttProduksiScreen extends StatelessWidget {
                                       child: InkWell(
                                         borderRadius: BorderRadius.circular(8),
                                         onTap: () => bukaRute(context, 'tugas:${j.task.id}'),
-                                        child: Padding(
+                                        // Potongan pendek (akhir jam kerja) terlalu sempit untuk teks; detail ada di tooltip dan saat diketuk.
+                                        child: s.selesai.difference(s.mulai).inMinutes / 60 * _pxJam < 76 ? null : Padding(
                                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                                           child: Text(
                                             '${j.task.namaBarang}\n${angka(j.task.qtyTarget)}${j.rencana.dikunci ? ' · kunci' : ''}',
