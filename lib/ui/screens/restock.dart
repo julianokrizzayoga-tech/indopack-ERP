@@ -1,6 +1,7 @@
 // Restock (artboard E-Restock, E-POBaru, E-BandingHarga, E-PODetail, E-TerimaBarang, E-Faktur).
 // Alur terima barang sama dengan RestockScreen.kt: barang masuk (Ref nomor PO, ongkir dibagi ke modal),
 // hutang "Menunggu Faktur" (tempo) atau kas keluar (tunai), ongkir pabrik kas keluar terpisah, PO jadi Diterima.
+import 'hpp.dart' show pilihDariDaftar;
 import '../../core/template_chat.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -1242,13 +1243,21 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
           ];
         }(),
         const SectionHeader('Dari supplier'),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          ChoiceTag('Tanpa supplier', selected: _supplier.isEmpty, onTap: () => setState(() {
-                _supplier = '';
-                _bayar = 'TUNAI';
-              })),
-          for (final s in suppliers) ChoiceTag(s, selected: _supplier == s, onTap: () => setState(() => _supplier = s)),
-        ]),
+        GkField(
+          key: ValueKey(_supplier),
+          label: 'Supplier',
+          initial: _supplier.isEmpty ? 'Tanpa supplier' : _supplier,
+          readOnly: true,
+          icon: Icons.arrow_drop_down_rounded,
+          onTap: () async {
+            final s = await pilihDariDaftar(context, 'Pilih supplier', [('', 'Tanpa supplier'), for (final x in suppliers) (x, x)]);
+            if (s == null) return;
+            setState(() {
+              _supplier = s;
+              if (s.isEmpty) _bayar = 'TUNAI';
+            });
+          },
+        ),
         const SectionHeader('Pencatatan keuangan'),
         GkCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1339,7 +1348,7 @@ class _RiwayatRestockScreenState extends State<RiwayatRestockScreen> {
             GkSearch(hint: 'Cari supplier, barang, atau no. referensi', onChanged: (v) => setState(() => _q = v)),
             gap10,
             Wrap(spacing: 6, children: [
-              for (final p in const ['7 hari', '30 hari', 'Semua']) ChoiceTag(p, selected: _periode == p, onTap: () => setState(() => _periode = p)),
+              for (final p in const ['7 hari', '30 hari', 'Semua']) ChoiceTag(p, kecil: true, selected: _periode == p, onTap: () => setState(() => _periode = p)),
             ]),
             gap14,
             if (list.isEmpty) GkCard(child: Text('Belum ada barang masuk di periode ini.', style: tMuted)),

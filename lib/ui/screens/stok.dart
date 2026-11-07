@@ -936,6 +936,9 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
   // tutup LID-MATUK-MODEL-WARNA         (mis. LID-PET16-L001-BNG)
   // MODEL naik otomatis per material + ukuran + kategori (C001, C002 / L001 ...).
   late String _model = p?.model ?? '';
+  late final _modelC = TextEditingController(text: p?.model ?? '');
+  bool _modelManual = false;
+  static const _namaKategori = {'BODY': 'Body Wadah', 'TUTUP': 'Tutup Lid', KATEGORI_BAHAN: 'Bahan Produksi'};
   String _namaOto = '';
 
   @override
@@ -973,7 +976,10 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
         : (_kat == 'TUTUP' ? 'L001' : 'C001');
     if (!mounted) return;
     setState(() {
-      _model = model;
+      if (!_modelManual) {
+        _model = model;
+        _modelC.text = model;
+      }
       if (_nama.text.trim().isEmpty || _nama.text.trim() == _namaOto) {
         _namaOto = _namaOtomatis();
         _nama.text = _namaOto;
@@ -994,33 +1000,55 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
         GkButton('Simpan', icon: Icons.check_rounded, wide: true, busy: _busy, onTap: _simpan),
       ]),
       children: [
-        SegmentedTabs<String>(
-          items: const [('BODY', 'Cup / body'), ('TUTUP', 'Tutup'), (KATEGORI_BAHAN, 'Bahan')],
-          value: _kat,
-          onChanged: baru
-              ? (v) {
-                  setState(() => _kat = v);
-                  _perbaruiOtomatis();
-                }
-              : (_) {},
-        ),
-        const SectionHeader('Identitas'),
         GkCard(
           child: Column(children: [
-            GkField(label: 'Nama barang', controller: _nama),
-            gap10,
-            Two(GkPilihan(label: 'Material', controller: _material, pilihan: _pilihan((p) => p.material, const ['PP', 'PP Inject', 'PET', 'Paper']), onChanged: (_) => _perbaruiOtomatis()), GkPilihan(label: 'Ukuran', controller: _ukuran, pilihan: _pilihan((p) => p.ukuran, const ['8 oz', '10 oz', '12 oz', '14 oz', '16 oz', '18 oz', '22 oz']), onChanged: (_) => _perbaruiOtomatis())),
-            gap10,
-            Two(GkPilihan(label: 'Bentuk', controller: _bentuk, pilihan: _pilihan((p) => p.bottomType, const ['Flat', 'Oval']), onChanged: (_) => _perbaruiOtomatis()), GkPilihan(label: 'Warna', controller: _warna, pilihan: _pilihan((p) => p.warna, const ['Bening', 'Natural', 'Putih', 'Hitam']), onChanged: (_) => _perbaruiOtomatis())),
-            gap10,
-            GkPilihan(label: 'Merk / supplier', controller: _merk, pilihan: _pilihan((p) => p.merk, const []), onChanged: (_) => setState(() {})),
+            GkField(
+              key: ValueKey(_kat),
+              label: 'Kategori Produk',
+              initial: _namaKategori[_kat] ?? _kat,
+              readOnly: true,
+              icon: baru ? Icons.arrow_drop_down_rounded : null,
+              onTap: !baru
+                  ? null
+                  : () async {
+                      final v = await pilihDariDaftar(context, 'Kategori Produk', [for (final e in _namaKategori.entries) (e.key, e.value)]);
+                      if (v == null) return;
+                      setState(() => _kat = v);
+                      _perbaruiOtomatis();
+                    },
+            ),
             gap10,
             GkField(
-              label: 'Kode barang',
+              label: baru ? 'Kode SKU (otomatis)' : 'Kode SKU',
               controller: _kode,
               readOnly: !baru,
               hint: _kodeOtomatis(),
               help: baru ? 'Kosongkan untuk pakai ${_kodeOtomatis()}' : 'Kode tidak bisa diubah setelah dipakai',
+            ),
+            gap10,
+            GkField(label: baru ? 'Nama Barang (otomatis)' : 'Nama Barang', controller: _nama),
+            gap10,
+            Two(
+              GkPilihan(label: 'Merk', controller: _merk, pilihan: _pilihan((p) => p.merk, const []), onChanged: (_) => setState(() {})),
+              GkPilihan(label: 'Material', controller: _material, pilihan: _pilihan((p) => p.material, const ['PP', 'PP Inject', 'PET', 'Paper']), onChanged: (_) => _perbaruiOtomatis()),
+            ),
+            gap10,
+            Two(
+              GkPilihan(label: 'Ukuran', controller: _ukuran, pilihan: _pilihan((p) => p.ukuran, const ['8 oz', '10 oz', '12 oz', '14 oz', '16 oz', '18 oz', '22 oz']), onChanged: (_) => _perbaruiOtomatis()),
+              GkPilihan(label: 'Warna', controller: _warna, pilihan: _pilihan((p) => p.warna, const ['Bening', 'Natural', 'Putih', 'Hitam']), onChanged: (_) => _perbaruiOtomatis()),
+            ),
+            gap10,
+            Two(
+              GkPilihan(label: 'Tipe Bawah', controller: _bentuk, pilihan: _pilihan((p) => p.bottomType, const ['Flat', 'Oval']), onChanged: (_) => _perbaruiOtomatis()),
+              GkPilihan(
+                label: 'Model',
+                controller: _modelC,
+                pilihan: _pilihan((p) => p.model, const []),
+                onChanged: (v) => setState(() {
+                  _model = v.trim();
+                  _modelManual = v.trim().isNotEmpty;
+                }),
+              ),
             ),
           ]),
         ),

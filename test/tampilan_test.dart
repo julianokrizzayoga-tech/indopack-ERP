@@ -22,6 +22,7 @@ import 'package:gudangku/ui/screens/galat_sinkron.dart';
 import 'package:gudangku/ui/screens/tindak_lanjut.dart';
 import 'package:gudangku/ui/screens/buat_invoice.dart';
 import 'package:gudangku/ui/screens/kemasan_sheet.dart';
+import 'package:gudangku/ui/screens/ongkir_sheet.dart';
 import 'package:gudangku/ui/screens/template_chat.dart';
 import 'package:gudangku/ui/screens/dashboard.dart';
 import 'package:gudangku/ui/screens/hpp.dart';
@@ -75,7 +76,7 @@ Future<void> _icons() async {
 final _lebar = double.tryParse(const String.fromEnvironment('LEBAR')) ?? 390;
 final _skala = double.tryParse(const String.fromEnvironment('SKALA')) ?? 1.0;
 
-Future<void> render(WidgetTester t, String nama, Widget w, {double h = 844, Future<void> Function(BuildContext)? buka}) async {
+Future<void> render(WidgetTester t, String nama, Widget w, {double h = 844, Future<void> Function(BuildContext)? buka, Future<void> Function(WidgetTester)? lakukan}) async {
   GK.gelap = const bool.fromEnvironment('GELAP'); // audit mode gelap: --dart-define=GELAP=true
   t.view.physicalSize = Size(_lebar * 2, h * 2);
   t.view.devicePixelRatio = 2;
@@ -95,6 +96,7 @@ Future<void> render(WidgetTester t, String nama, Widget w, {double h = 844, Futu
   });
   await t.pump(const Duration(milliseconds: 600));
   await t.pump(const Duration(milliseconds: 600));
+  if (lakukan != null) await lakukan(t);
   final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   final img = await t.runAsync(() => boundary.toImage(pixelRatio: 2));
   final png = await t.runAsync(() => img!.toByteData(format: ui.ImageByteFormat.png));
@@ -171,6 +173,16 @@ void main() {
   testWidgets('dashboard admin', (t) async => render(t, 'dashboard_admin', const DashboardScreen(), h: 2300));
   testWidgets('invoices', (t) async => render(t, 'invoices', const InvoicesScreen(), h: 1400));
   testWidgets('order detail', (t) async => render(t, 'order_detail', const OrderDetailScreen('I-10'), h: 2400));
+  testWidgets('buat invoice bertutup', (t) async {
+    await render(t, 'buat_invoice_tutup', const BuatInvoiceScreen(dariInvoice: 'I-11'), h: 2600, lakukan: (t) async {
+      await t.tap(find.text('Tutup').first);
+      await t.pump(const Duration(milliseconds: 600));
+      await t.tap(find.text('Cap Flip 95mm White'));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 600));
+    });
+    expect(find.text('Cap Flip 95mm White'), findsOneWidget);
+  });
   testWidgets('buat invoice', (t) async => render(t, 'buat_invoice', const BuatInvoiceScreen(dariInvoice: 'I-11'), h: 2600));
   testWidgets('produksi', (t) async => render(t, 'produksi', const ProduksiScreen(), h: 1500));
   testWidgets('tugas saya', (t) async => render(t, 'tugas_saya', const TugasSayaScreen(), h: 1100));
@@ -409,6 +421,18 @@ void main() {
       await t.pump();
       expect(find.text('PP'), findsNothing);
       expect(c.text, 'Kertas');
+      await t.tap(find.text('Tambah Material'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextFormField).last, 'Kraft');
+      await t.tap(find.text('Tambah'));
+      await t.pumpAndSettle();
+      expect(c.text, 'Kraft');
+    });
+    testWidgets('mesin berhenti', (t) async => render(t, 'mesin_berhenti', const SizedBox(), h: 900, buka: (c) => mesinBerhentiSheet(c)));
+    testWidgets('hitung muatan', (t) async {
+      final p = gk.db.store.products.values.first;
+      gk.db.store.products[p.kodeBarang] = p.copyWith(uomDusToPcs: 2000, dusPanjang: 60, dusLebar: 37, dusTinggi: 37, dusBerat: 4.9);
+      await render(t, 'hitung_muatan', const SizedBox(), h: 1000, buka: bandingkanOngkirSheet);
     });
     testWidgets('template chat', (t) async => render(t, 'template_chat', const TemplateChatScreen(), h: 1100));
     testWidgets('kemasan baru', (t) async => render(t, 'kemasan_baru', const SizedBox(), h: 1300, buka: (c) => ubahKemasanSheet(c, null)));

@@ -276,7 +276,7 @@ class _EditorHppState extends State<_EditorHpp> {
             final omzet = harga * _volume, modal = total * _volume;
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final q in const [1000, 2000, 5000, 10000]) ChoiceTag('${angka(q)} pcs', selected: _volume == q, onTap: () => setState(() => _volume = q)),
+                for (final q in const [1000, 2000, 5000, 10000]) ChoiceTag('${angka(q)} pcs', kecil: true, selected: _volume == q, onTap: () => setState(() => _volume = q)),
               ]),
               gap10,
               KV('Omzet (${rp(harga)}/pcs)', rp(omzet)),

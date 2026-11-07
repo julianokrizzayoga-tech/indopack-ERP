@@ -1,4 +1,5 @@
 // Uang (artboard F-*): Buku Kas, catat kas, transfer, Hutang Piutang, bayar hutang, modal & dividen, rekonsiliasi, tagihan lain.
+import 'hpp.dart' show pilihDariDaftar;
 import '../../core/template_chat.dart';
 import 'dart:convert' show latin1;
 
@@ -369,14 +370,22 @@ Future<void> catatKasSheet(BuildContext context, {bool masukAwal = false, double
             })),
         gap14,
         GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true, autofocus: true),
-        Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Kategori', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final k in daftar) ChoiceTag(k, selected: kat == k, onTap: () => set(() => kat = k)),
-          ChoiceTag('Baru', selected: false, icon: Icons.add_rounded, onTap: () async {
-            final k = await _kategoriBaru(context, masuk);
-            if (k != null) set(() => kat = k);
-          }),
-        ]),
+        gap10,
+        GkField(
+          key: ValueKey(kat),
+          label: 'Kategori',
+          initial: kat,
+          readOnly: true,
+          white: true,
+          icon: Icons.arrow_drop_down_rounded,
+          onTap: () async {
+            const baru = '+ Kategori baru';
+            final k = await pilihDariDaftar(context, 'Pilih kategori', [for (final d in daftar) (d, d), (baru, baru)]);
+            if (k == null) return;
+            final hasil = k == baru && context.mounted ? await _kategoriBaru(context, masuk) : k;
+            if (hasil != null && hasil != baru) set(() => kat = hasil);
+          },
+        ),
         if (!masuk && gk.repo.kategoriBeban[kat] != null)
           Padding(padding: const EdgeInsets.only(top: 6, left: 4), child: Text('Kelompok: ${gk.repo.kategoriBeban[kat]}', style: tSmall)),
         if (kat == 'Lainnya') ...[gap10, GkField(label: 'Nama kategori', controller: katLain, white: true)],
@@ -1199,8 +1208,8 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
             ],
             if (daftarRek.length > 1) ...[
               Wrap(spacing: 6, runSpacing: 6, children: [
-                ChoiceTag('Semua', selected: _rekening == null, onTap: () => setState(() => _rekening = null)),
-                for (final r in daftarRek) ChoiceTag(r, selected: _rekening == r, onTap: () => setState(() => _rekening = r)),
+                ChoiceTag('Semua', kecil: true, selected: _rekening == null, onTap: () => setState(() => _rekening = null)),
+                for (final r in daftarRek) ChoiceTag(r, kecil: true, selected: _rekening == r, onTap: () => setState(() => _rekening = r)),
               ]),
               gap14,
             ],

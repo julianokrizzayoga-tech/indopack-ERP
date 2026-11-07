@@ -1315,7 +1315,7 @@ Future<void> pindahSlotSheet(BuildContext context, JadwalTask j, HasilJadwal h) 
         gap14,
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final d in hariKerja)
-            ChoiceTag('${hariPendek[d.weekday - 1]} ${d.day}', selected: d == pilih, onTap: () => set(() => pilih = d)),
+            ChoiceTag('${hariPendek[d.weekday - 1]} ${d.day}', kecil: true, selected: d == pilih, onTap: () => set(() => pilih = d)),
         ]),
         gap14,
         Wrap(spacing: 6, runSpacing: 6, children: [
@@ -1328,6 +1328,7 @@ Future<void> pindahSlotSheet(BuildContext context, JadwalTask j, HasilJadwal h) 
               final kosong = isi.isEmpty && !lewat;
               return ChoiceTag(
                 kosong ? _hhmm(mulai) : '${_hhmm(mulai)} · ${lewat ? 'lewat' : isi.join(', ')}',
+                kecil: true,
                 selected: j.rencana.dikunci && j.rencana.mulaiPada == mulai,
                 enabled: kosong,
                 onTap: kosong

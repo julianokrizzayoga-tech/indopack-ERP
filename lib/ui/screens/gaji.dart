@@ -306,12 +306,12 @@ class _GajiScreenState extends State<GajiScreen> {
             ]),
       children: [
         Row(children: [
-          ChoiceTag('Bulanan', selected: !_mingguan, onTap: () => setState(() {
+          ChoiceTag('Bulanan', kecil: true, selected: !_mingguan, onTap: () => setState(() {
                 _mingguan = false;
                 _isian.clear();
               })),
           const SizedBox(width: 6),
-          ChoiceTag('Mingguan', selected: _mingguan, onTap: () => setState(() {
+          ChoiceTag('Mingguan', kecil: true, selected: _mingguan, onTap: () => setState(() {
                 _mingguan = true;
                 _isian.clear();
               })),

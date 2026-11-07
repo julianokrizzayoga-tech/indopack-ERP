@@ -976,14 +976,49 @@ class FilterChips<T> extends StatelessWidget {
 
 /// Pilihan kecil kotak (.mchip).
 class ChoiceTag extends StatelessWidget {
-  const ChoiceTag(this.label, {super.key, required this.selected, this.onTap, this.icon, this.enabled = true});
+  const ChoiceTag(this.label, {super.key, required this.selected, this.onTap, this.icon, this.enabled = true, this.kecil = false, this.keterangan});
   final String label;
+  final String? keterangan;
   final bool selected, enabled;
+
+  /// Bentuk ringkas untuk filter dan slot jam. Pilihan isian memakai baris penuh.
+  final bool kecil;
   final VoidCallback? onTap;
   final IconData? icon;
 
+  Widget _baris() => Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: SizedBox(
+          width: double.infinity,
+          child: Material(
+            color: selected ? GK.redSoft : GK.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: selected ? GK.red : GK.line)),
+            child: InkWell(
+              onTap: enabled ? onTap : null,
+              borderRadius: BorderRadius.circular(12),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Row(children: [
+                    if (icon != null && !selected)
+                      Icon(icon, size: 20, color: GK.muted)
+                    else
+                      Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded, size: 20, color: selected ? GK.red : GK.hint),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(label, style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w600, fontSize: 14, color: selected ? GK.redDeep : GK.ink))),
+                    if (keterangan != null) ...[const SizedBox(width: 8), Text(keterangan!, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: selected ? GK.redDeep : GK.muted))],
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    if (!kecil) return _baris();
     return Opacity(
       opacity: enabled ? 1 : 0.45,
       child: Material(
@@ -1411,6 +1446,22 @@ class _GkPilihanState extends State<GkPilihan> {
     widget.onChanged?.call(v);
   }
 
+  Future<void> _tambah() async {
+    _portal.hide();
+    _fokus.unfocus();
+    final c = TextEditingController();
+    final v = await showGkSheet<String>(
+      context,
+      title: 'Tambah ${widget.label}',
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        GkField(label: widget.label, controller: c, autofocus: true),
+        const SizedBox(height: 14),
+        GkButton('Tambah', icon: Icons.add_rounded, wide: true, onTap: () => Navigator.pop(ctx, c.text.trim())),
+      ]),
+    );
+    if (v != null && v.isNotEmpty && mounted) _pilih(v);
+  }
+
   @override
   Widget build(BuildContext context) => TapRegion(
           groupId: _grup,
@@ -1448,6 +1499,17 @@ class _GkPilihanState extends State<GkPilihan> {
                                 ),
                               ),
                             ),
+                          InkWell(
+                            onTap: _tambah,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                              child: Row(children: [
+                                Icon(Icons.add_rounded, size: 18, color: GK.red),
+                                const SizedBox(width: 6),
+                                Flexible(child: Text('Tambah ${widget.label}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: GK.red))),
+                              ]),
+                            ),
+                          ),
                         ]),
                       ),
                     ),
@@ -1464,7 +1526,7 @@ class _GkPilihanState extends State<GkPilihan> {
                 icon: Icons.arrow_drop_down_rounded,
                 onTap: () => setState(_portal.show),
                 onChanged: (v) {
-                  setState(_terlihat.isEmpty ? _portal.hide : _portal.show);
+                  setState(_portal.show);
                   widget.onChanged?.call(v);
                 },
               ),
