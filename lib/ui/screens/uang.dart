@@ -1532,6 +1532,7 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
   final List<(TextEditingController, TextEditingController, TextEditingController)> _baris = [];
   PaymentMethod? _rek = gk.rekening.utama;
   String? _bukti;
+  String? _jatuhTempo;
   bool _busy = false;
 
   @override
@@ -1604,6 +1605,19 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
                   ],
                 ),
             ],
+            gap10,
+            GkField(
+              key: ValueKey(_jatuhTempo),
+              label: 'Jatuh tempo (kapan harus dibayar)',
+              initial: _jatuhTempo == null ? '' : tglDari(_jatuhTempo),
+              hint: 'Pilih tanggal',
+              readOnly: true,
+              onTap: () async {
+                final t = await pilihTanggal(context, _jatuhTempo ?? Formatters.getCurrentDateStr());
+                if (t != null) setState(() => _jatuhTempo = t);
+              },
+            ),
+            gap10,
             KV('Sisa jadi piutang', rp((_total - dp).clamp(0, double.infinity))),
             const Note('Maks 3 pembayaran (DP, pembayaran 2, pelunasan); bukti transfer wajib, tunai tidak.', icon: Icons.receipt_long_outlined),
           ]),
@@ -1616,6 +1630,7 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
     if (_nama.text.trim().isEmpty || _total <= 0) return toast(context, 'Isi nama dan rincian.');
     final dp = parseAngka(_dp.text).toDouble();
     if (dp > 0 && !(_rek?.tunai ?? false) && _bukti == null) return toast(context, 'Transfer wajib dengan foto bukti.');
+    if (_total - dp > 0 && _jatuhTempo == null) return toast(context, 'Pilih tanggal jatuh tempo.');
     setState(() => _busy = true);
     final rincian = [for (final (n, q, h) in _baris) if (n.text.trim().isNotEmpty) '${n.text.trim()} ${parseAngka(q.text)} × ${rp(parseAngka(h.text))}'];
     final ok = await gk.act(context, (r) async {
@@ -1627,6 +1642,7 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
         keterangan: 'Tagihan lain: ${rincian.join('; ')}',
         nominal: _total,
         tanggal: Formatters.getCurrentDateStr(),
+        jatuhTempo: _jatuhTempo,
         status: 'Belum Lunas',
         createdAt: DateTime.now().millisecondsSinceEpoch,
       ));

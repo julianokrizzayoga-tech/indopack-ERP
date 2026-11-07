@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'format.dart' show parseAngka;
 
 // ───────────────────────── Token ─────────────────────────
 
@@ -1244,16 +1245,47 @@ class GkCounter extends StatelessWidget {
         child: Row(children: [
           btn(Icons.remove_rounded, value - step, 'Kurangi $label'),
           Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(format?.call(value) ?? '$value',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: hot ? GK.red : GK.ink)),
+            child: Semantics(
+              button: true,
+              label: 'Ketik $label',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _ketik(context),
+                child: SizedBox(
+                  height: 52,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(format?.call(value) ?? '$value',
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: hot ? GK.red : GK.ink)),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
           btn(Icons.add_rounded, value + step, 'Tambah $label'),
         ]),
       ),
     ]);
+  }
+
+  /// Ketuk angkanya untuk mengetik langsung, jadi tidak perlu menekan + berkali-kali.
+  Future<void> _ketik(BuildContext context) async {
+    final isi = '$value';
+    final c = TextEditingController(text: isi)..selection = TextSelection(baseOffset: 0, extentOffset: isi.length);
+    final hasil = await showGkSheet<int>(
+      context,
+      title: label,
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        GkField(label: label, controller: c, keyboard: TextInputType.number, autofocus: true),
+        const SizedBox(height: 14),
+        GkButton('Simpan', icon: Icons.check_rounded, wide: true, onTap: () => Navigator.pop(ctx, parseAngka(c.text))),
+      ]),
+    );
+    if (hasil == null) return;
+    final batasAtas = max;
+    onChanged(batasAtas != null && hasil > batasAtas ? batasAtas : (hasil < min ? min : hasil));
   }
 }
 

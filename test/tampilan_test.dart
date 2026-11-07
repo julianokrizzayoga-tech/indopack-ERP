@@ -372,6 +372,22 @@ void main() {
     testWidgets('quick add', (t) async => render(t, 'quick_add', layar, buka: (c) async => showQuickAdd(c)));
     testWidgets('restock', (t) async => render(t, 'restock', const RestockScreen(), h: 1300));
     testWidgets('po detail', (t) async => render(t, 'po_detail', const PODetailScreen('PO-1'), h: 1300));
+    testWidgets('angka counter bisa diketik manual dan tetap di dalam batas', (t) async {
+      var nilai = 500;
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: StatefulBuilder(builder: (_, set) => GkCounter(label: 'Jumlah', value: nilai, max: 9000, onChanged: (v) => set(() => nilai = v))))));
+      Future<void> ketik(String isi) async {
+        await t.tap(find.byType(InkWell).at(1));
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextFormField), isi);
+        await t.tap(find.text('Simpan'));
+        await t.pumpAndSettle();
+      }
+
+      await ketik('1.250');
+      expect(nilai, 1250);
+      await ketik('99999');
+      expect(nilai, 9000);
+    });
     testWidgets('terima barang', (t) async => render(t, 'terima_barang', const TerimaBarangScreen(), h: 1400));
     testWidgets('stok opname', (t) async => render(t, 'stok_opname', const StokOpnameScreen(), h: 1300));
     testWidgets('master list', (t) async => render(t, 'master_list', const MasterListScreen(), h: 1300));

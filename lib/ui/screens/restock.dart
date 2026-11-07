@@ -864,6 +864,7 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
                 }),
               ],
             ),
+          gap10,
           GkBanner(icon: Icons.inventory_rounded, soft: Soft.ok, text: '+${angka(_totalBaik)} pcs ke stok sebagai batch ${tglPendek(DateTime.now())} · nilai ${rp(_nilai)}'),
         ],
       ],
