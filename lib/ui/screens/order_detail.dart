@@ -1,6 +1,5 @@
 // Detail order (artboard C-OrderDetail).
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
@@ -845,13 +844,12 @@ class _KardusPesananState extends State<_KardusPesanan> {
           gap10,
           Wrap(spacing: 8, runSpacing: 8, children: [
             GkButton('Cetak label dus', icon: Icons.label_outline_rounded, kind: BtnKind.outline, small: true, onTap: () async {
-              final bytes = await PdfService.labelDusPdf(
+              await cetakLabelDus(
+                  context,
                   invoice: widget.d.invoice,
                   customer: widget.d.customer,
                   koli: koliDariBarang(koli, ditimbang: gk.repo.kodeDitimbang()),
-                  profile: gk.db.store.companyProfile,
                   aturan: gk.repo.aturanUntukEkspedisi(null));
-              await Printing.layoutPdf(onLayout: (_) => bytes);
             }),
             GkButton('Ekspedisi (opsional)', icon: Icons.local_shipping_outlined, kind: BtnKind.text, small: true, onTap: () => ekspedisiSheet(context, widget.d.invoice.id)),
           ]),

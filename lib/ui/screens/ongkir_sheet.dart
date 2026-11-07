@@ -1,6 +1,8 @@
 // Ekspedisi per surat jalan (Odoo: carrier di delivery order + vendor rating): bandingkan tarif Biteship dan tarif manual,
 // urutkan menurut harga, kecepatan janji, dan ketepatan nyata dari riwayat sendiri; pilih -> simpan ekspedisi/ongkir/resi,
 // catat bayar ongkir ke kas (biaya pesanan, akun 6100), lacak resi.
+import '../../core/catat_galat.dart' show catatGalat;
+import 'hpp.dart' show pilihDariDaftar;
 import '../../core/template_chat.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -45,15 +47,14 @@ Future<void> ekspedisiSheet(BuildContext context, String invoiceId, {SuratJalanE
         ? null
         : () async {
             final s = gk.db.store.suratJalans[sj.id] ?? sj;
-            final bytes = await PdfService.labelDusPdf(
+            await cetakLabelDus(
+                context,
                 invoice: inv,
                 customer: customer,
                 koli: gk.repo.koliSj(s),
-                profile: gk.db.store.companyProfile,
                 nomorSj: s.nomorSuratJalan,
                 aturan: gk.repo.aturanUntukEkspedisi(s.ekspedisi),
                 ongkirDibayarPenerima: s.kasOngkirId == 'CUSTOMER');
-            await Printing.layoutPdf(onLayout: (_) => bytes);
           },
     judul: sj == null ? 'Bandingkan ongkir' : 'Ekspedisi ${sj.nomorSuratJalan}',
     tujuan: kodePosDari(inv.alamatTujuan(customer) ?? customer?.alamat) ?? '',
@@ -99,6 +100,27 @@ Future<void> _bukaWebJntCargo(BuildContext context, String resi) async {
 }
 
 /// Kalkulator tanpa pesanan: pilih barang + jumlah + kode pos tujuan, lalu bandingkan ekspedisi.
+/// Cetak label dus. Koli kosong atau kegagalan cetak disampaikan ke pengguna, tidak diam saja.
+Future<void> cetakLabelDus(
+  BuildContext context, {
+  required InvoiceEntity invoice,
+  required CustomerEntity? customer,
+  required List<KoliKirim> koli,
+  String? nomorSj,
+  AturanEkspedisi aturan = aturanBawaan,
+  bool ongkirDibayarPenerima = false,
+}) async {
+  if (koli.isEmpty) return toast(context, 'Belum ada dus untuk dicetak. Isi kemasan barang dulu.');
+  try {
+    final bytes = await PdfService.labelDusPdf(
+        invoice: invoice, customer: customer, koli: koli, profile: gk.db.store.companyProfile, nomorSj: nomorSj, aturan: aturan, ongkirDibayarPenerima: ongkirDibayarPenerima);
+    await Printing.layoutPdf(onLayout: (_) => bytes);
+  } catch (e) {
+    catatGalat('cetak label dus', e);
+    if (context.mounted) toast(context, 'Label gagal dicetak: $e');
+  }
+}
+
 Future<void> bandingkanOngkirSheet(BuildContext context) async {
   final produk = gk.repo.getAllProducts().map(gk.repo.produkKirim).where((p) => p.dusLengkap).toList()..sort((a, b) => a.namaBarang.compareTo(b.namaBarang));
   if (produk.isEmpty) {
@@ -115,12 +137,17 @@ Future<void> bandingkanOngkirSheet(BuildContext context) async {
       final q = parseAngka(qty.text);
       final k = q > 0 ? gk.repo.susunKoli(p, q, _pembagi) : null;
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        DropdownButtonFormField<String>(
-          initialValue: p.kodeBarang,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: 'Barang', filled: true, fillColor: GK.surface, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
-          items: [for (final x in produk) DropdownMenuItem(value: x.kodeBarang, child: Text(x.namaBarang, overflow: TextOverflow.ellipsis))],
-          onChanged: (v) => set(() => p = produk.firstWhere((x) => x.kodeBarang == v)),
+        GkField(
+          key: ValueKey(p.kodeBarang),
+          label: 'Barang',
+          initial: p.namaBarang,
+          readOnly: true,
+          white: true,
+          icon: Icons.arrow_drop_down_rounded,
+          onTap: () async {
+            final v = await pilihDariDaftar(ctx, 'Pilih barang', [for (final x in produk) (x.kodeBarang, x.namaBarang)]);
+            if (v != null) set(() => p = produk.firstWhere((x) => x.kodeBarang == v));
+          },
         ),
         gap10,
         Row(children: [
@@ -130,11 +157,15 @@ Future<void> bandingkanOngkirSheet(BuildContext context) async {
         ]),
         if (k != null) ...[
           gap10,
-          KV('Susunan', [if (k.koli > 0) '${k.koli} dus', if (k.pack > 0) '${k.pack} pack'].join(' + ')),
-          KV('Berat', '${desimal(k.beratKg)} kg', strong: true),
-          KV('Volume', '${(k.volumeCm3 / 1e6).toStringAsFixed(3)} m³', strong: true),
-          gap10,
-          KendaraanMuat(k.beratKg, k.volumeCm3 / 1e6),
+          GkCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              KV('Susunan', [if (k.koli > 0) '${k.koli} dus', if (k.pack > 0) '${k.pack} pack'].join(' + ')),
+              KV('Berat', '${desimal(k.beratKg)} kg', strong: true),
+              KV('Volume', '${(k.volumeCm3 / 1e6).toStringAsFixed(3)} m³', strong: true),
+              gap10,
+              KendaraanMuat(k.beratKg, k.volumeCm3 / 1e6),
+            ]),
+          ),
         ],
         const SizedBox(height: 16),
         GkButton('Bandingkan ekspedisi (opsional)', kind: BtnKind.outline, wide: true, onTap: q <= 0 ? null : () => Navigator.pop(ctx, true)),
