@@ -584,7 +584,10 @@ class _BarKhusus extends StatelessWidget {
           flex: 13,
           child: GkButton('Konfirmasi', icon: Icons.check_rounded, onTap: () => gk.act(
                 context,
-                (r) => r.confirmDraftInvoice(inv.id, dpDiterima: false),
+                (r) async {
+                  await r.pastikanStokInvoice(inv.id);
+                  await r.confirmDraftInvoice(inv.id, dpDiterima: false);
+                },
                 done: 'Pesanan dikonfirmasi · stok direservasi',
               )),
         ),
@@ -774,6 +777,7 @@ Future<void> tambahBarangSheet(BuildContext context, InvoiceEntity inv) {
             : () async {
                 final x = p!;
                 final ok = await gk.act(ctx, (r) async {
+                  await r.pastikanStokCukup({x.kodeBarang: qty});
                   await r.tambahBarangPesanan(
                     inv.id,
                     InvoiceItemEntity(

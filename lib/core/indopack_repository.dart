@@ -3226,6 +3226,29 @@ class IndopackRepository {
     }
   }
 
+  /// Invoice tidak boleh terbit melebihi stok tersedia (stok fisik − dipesan pesanan lain).
+  Future<void> pastikanStokCukup(Map<String, int> diminta, {String? kecuali}) async {
+    final dipesan = await stokDipesan(kecuali: kecuali);
+    final kurang = <String>[];
+    for (final e in diminta.entries) {
+      final p = db.store.products[e.key];
+      final tersedia = (p?.stockQty ?? 0) - (dipesan[e.key] ?? 0);
+      if (e.value > tersedia) kurang.add('${p?.namaBarang ?? e.key}: tersedia ${Formatters.formatNumber(math.max(0, tersedia))}, diminta ${Formatters.formatNumber(e.value)}');
+    }
+    if (kurang.isNotEmpty) throw ArgumentError('Stok kurang, invoice tidak bisa diterbitkan. ${kurang.join('; ')}');
+  }
+
+  /// Sama dengan [pastikanStokCukup] untuk draft yang akan dikonfirmasi: cup dan tutup bundelnya.
+  Future<void> pastikanStokInvoice(String invoiceId) async {
+    final diminta = <String, int>{};
+    for (final it in db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId)) {
+      diminta[it.kodeBarang] = (diminta[it.kodeBarang] ?? 0) + it.qty;
+      final tutup = it.pairedKodeBarang;
+      if (tutup != null && it.qtyTutup > 0) diminta[tutup] = (diminta[tutup] ?? 0) + it.qtyTutup;
+    }
+    await pastikanStokCukup(diminta, kecuali: invoiceId);
+  }
+
   Future<Map<String, int>> stokDipesan({String? kecuali}) async {
     final hasil = <String, int>{};
     for (final inv in db.store.invoices.values) {

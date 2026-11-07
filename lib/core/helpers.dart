@@ -8,6 +8,14 @@ import 'jadwal_produksi.dart';
 // 1. FORMATTERS & MARGIN / FEE RULES
 // ----------------------------------------------------
 
+/// Alasan barang tidak bisa dipilih di invoice: habis, atau sisa stok kurang dari MOQ-nya. null = boleh.
+String? alasanBarangTidakBisaDipilih(int stok, int dipesan, int moq) {
+  final tersedia = stok - dipesan;
+  if (tersedia <= 0) return 'Barang habis';
+  if (moq > 0 && tersedia < moq) return 'Tersedia ${Formatters.formatNumber(tersedia)}, kurang dari MOQ ${Formatters.formatNumber(moq)}';
+  return null;
+}
+
 class Formatters {
   static const double MARGIN_MIN_PERSEN = 10.0;
   static const double MARGIN_HEALTHY_PERSEN = 15.0;

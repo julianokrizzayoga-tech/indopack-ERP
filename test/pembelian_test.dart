@@ -7,6 +7,16 @@ void main() {
   const po = PurchaseOrderEntity(id: 'PO-1', nomorPO: 'PO/IPL/2610/001', supplierId: 'S-1', tanggalPesan: '2026-10-20', status: 'Dikirim Supplier', totalHarga: 1000000);
   const item = PurchaseOrderItemEntity(id: 'PO-1-0', poId: 'PO-1', kodeBarang: 'PET12', namaBarang: 'PET 12 oz', qty: 1000, hargaSatuan: 1000, subtotal: 1000000);
 
+  test('stok habis atau kurang dari MOQ tidak bisa dipilih; invoice tidak terbit melebihi stok tersedia', () async {
+    expect(alasanBarangTidakBisaDipilih(0, 0, 1000), 'Barang habis');
+    expect(alasanBarangTidakBisaDipilih(1000, 1000, 0), 'Barang habis');
+    expect(alasanBarangTidakBisaDipilih(400, 0, 1000), contains('kurang dari MOQ'));
+    expect(alasanBarangTidakBisaDipilih(1000, 0, 1000), isNull);
+    r.db.store.products['K'] = const ProductEntity(kodeBarang: 'K', namaBarang: 'Cup', stockQty: 500);
+    await r.pastikanStokCukup({'K': 500});
+    await expectLater(r.pastikanStokCukup({'K': 501}), throwsArgumentError);
+  });
+
   setUp(() async {
     FirestoreSyncManager.disableCloudForTesting = true;
     r = IndopackRepository(AppDatabase());

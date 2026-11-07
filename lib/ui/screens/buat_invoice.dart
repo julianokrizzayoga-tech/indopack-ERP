@@ -3,7 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/entities.dart';
-import '../../core/helpers.dart' show Formatters, cekAreaCetak;
+import '../../core/helpers.dart' show alasanBarangTidakBisaDipilih, Formatters, cekAreaCetak;
 import '../../core/indopack_repository.dart';
 import '../../core/pengaturan_lokal.dart' show OpsiSablon;
 import '../../core/payment_methods.dart';
@@ -263,6 +263,15 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
     }
     setState(() => _busy = true);
     final id = await gk.act<String>(context, (r) async {
+      if (!draft) {
+        final diminta = <String, int>{};
+        for (final b in _baris) {
+          diminta[b.p.kodeBarang] = (diminta[b.p.kodeBarang] ?? 0) + b.qty;
+          if (b.tutup != null && b.qtyTutup > 0) diminta[b.tutup!.kodeBarang] = (diminta[b.tutup!.kodeBarang] ?? 0) + b.qtyTutup;
+          if (b.tutupBundling != null) diminta[b.tutupBundling!.kodeBarang] = (diminta[b.tutupBundling!.kodeBarang] ?? 0) + b.qty;
+        }
+        await r.pastikanStokCukup(diminta);
+      }
       final invoiceId = 'INV-${DateTime.now().millisecondsSinceEpoch}';
       final nomor = await r.ambilNomorInvoiceResmi();
       final items = <InvoiceItemEntity>[];
@@ -513,7 +522,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         ],
         if (tersedia < b.qty) ...[
           const SizedBox(height: 8),
-          GkBanner(icon: Icons.inventory_2_outlined, text: 'Stok kurang ${angka(b.qty - tersedia)} pcs · produksi menunggu barang (buat PO)'),
+          GkBanner(icon: Icons.inventory_2_outlined, soft: Soft.red, text: 'Stok kurang ${angka(b.qty - tersedia)} pcs · invoice tidak bisa diterbitkan'),
         ],
         // Tutup (bundling seperti app lama owner): satu tombol, lalu satu baris ringkas.
         if (!_isTutup(b.p)) ...[
@@ -1135,12 +1144,16 @@ class _PilihBarangState extends State<_PilihBarang> {
       GkList(children: [
         for (final p in list)
           Opacity(
-            opacity: p.stockQty <= 0 ? 0.55 : 1,
+            opacity: _alasan(p) != null ? 0.55 : 1,
             child: CheckRow(
               title: p.namaBarang,
               sub: _keterangan(p),
               value: _pilih.contains(p.kodeBarang),
-              onChanged: (v) => setState(() => v ? _pilih.add(p.kodeBarang) : _pilih.remove(p.kodeBarang)),
+              onChanged: (v) {
+                final alasan = _alasan(p);
+                if (alasan != null) return toast(context, '${p.namaBarang}: $alasan');
+                setState(() => v ? _pilih.add(p.kodeBarang) : _pilih.remove(p.kodeBarang));
+              },
               trailing: Text(rp(p.hargaJual > 0 ? p.hargaJual : p.harga), style: tB),
             ),
           ),
@@ -1157,10 +1170,13 @@ class _PilihBarangState extends State<_PilihBarang> {
     ]);
   }
 
+  String? _alasan(ProductEntity p) => alasanBarangTidakBisaDipilih(p.stockQty, widget.dipesan[p.kodeBarang] ?? 0, p.moq);
+
   String _keterangan(ProductEntity p) {
     final pesan = widget.dipesan[p.kodeBarang] ?? 0;
     final tersedia = p.stockQty - pesan;
-    if (p.stockQty <= 0) return 'Habis';
+    final alasan = _alasan(p);
+    if (alasan != null) return alasan;
     final kata = tersedia < p.reorderPoint ? 'Menipis · tersedia' : 'Tersedia';
     return '$kata ${angka(tersedia)}${pesan > 0 ? ' · dipesan ${angka(pesan)}' : ''}${p.moq > 0 ? ' · MOQ ${angka(p.moq)}' : ''}';
   }
