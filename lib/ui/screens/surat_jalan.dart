@@ -102,8 +102,17 @@ class _KartuSebagian extends StatelessWidget {
   }
 }
 
-class SuratJalanListScreen extends StatelessWidget {
+class SuratJalanListScreen extends StatefulWidget {
   const SuratJalanListScreen({super.key});
+
+  @override
+  State<SuratJalanListScreen> createState() => _SuratJalanListScreenState();
+}
+
+enum _TabSj { siap, jalan, diterima }
+
+class _SuratJalanListScreenState extends State<SuratJalanListScreen> {
+  _TabSj _tab = _TabSj.siap;
 
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
@@ -112,8 +121,8 @@ class SuratJalanListScreen extends StatelessWidget {
         final siap = gk.db.store.invoices.values.where(gk.repo.siapDikirim).toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
         final sebagian = gk.db.store.invoices.values.where(gk.repo.siapSebagian).toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
         final jalan = semua.where(sjJalan).toList();
-        final minggu = DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch;
-        final selesai = semua.where((s) => sjDiterima(s) && (s.diterimaTanggal ?? s.createdAt) >= minggu).toList();
+        final batas = DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch;
+        final selesai = semua.where((s) => sjDiterima(s) && (s.diterimaTanggal ?? s.createdAt) >= batas).toList();
         return GkPage(
           title: 'Surat jalan',
           subtitle: '${siap.length + sebagian.length} siap kirim · ${jalan.length} jalan',
@@ -123,9 +132,19 @@ class SuratJalanListScreen extends StatelessWidget {
             GkIconButton(icon: Icons.local_shipping_outlined, label: 'Hitung muatan & kendaraan', onTap: () => bandingkanOngkirSheet(context)),
           ],
           children: [
-            SectionHeader('Siap kirim', trailing: Text('${siap.length + sebagian.length}', style: tSmall)),
-            if (siap.isEmpty && sebagian.isEmpty) GkCard(child: Text('Tidak ada pesanan yang menunggu dikirim.', style: tMuted)),
-            for (final inv in siap) ...[
+            UnderlineTabs<_TabSj>(
+              items: [
+                (_TabSj.siap, 'Siap kirim (${siap.length + sebagian.length})'),
+                (_TabSj.jalan, 'Jalan (${jalan.length})'),
+                (_TabSj.diterima, 'Diterima (${selesai.length})'),
+              ],
+              value: _tab,
+              onChanged: (v) => setState(() => _tab = v),
+            ),
+            gap14,
+            if (_tab == _TabSj.siap && siap.isEmpty && sebagian.isEmpty)
+              const EmptyState(icon: Icons.inventory_2_outlined, title: 'Belum ada yang siap kirim', message: 'Pesanan muncul di sini setelah produksinya selesai.'),
+            if (_tab == _TabSj.siap) for (final inv in siap) ...[
               GkCard(
                 leaf: true,
                 onTap: () => bukaRute(context, 'order:${inv.id}'),
@@ -146,14 +165,15 @@ class SuratJalanListScreen extends StatelessWidget {
               ),
               gap10,
             ],
-            for (final inv in sebagian) ...[_KartuSebagian(inv), gap10],
-            const SectionHeader('Dalam perjalanan'),
-            if (jalan.isEmpty) GkCard(child: Text('Tidak ada pengiriman berjalan.', style: tMuted)),
-            if (jalan.isNotEmpty)
+            if (_tab == _TabSj.siap)
+              for (final inv in sebagian) ...[_KartuSebagian(inv), gap10],
+            if (_tab == _TabSj.jalan && jalan.isEmpty)
+              const EmptyState(icon: Icons.local_shipping_outlined, title: 'Tidak ada pengiriman berjalan', message: 'Surat jalan yang sudah dibuat dan belum diterima muncul di sini.'),
+            if (_tab == _TabSj.jalan)
               for (final s in jalan) ...[_KartuSuratJalan(s), gap10],
-            const SectionHeader('Diterima 7 hari terakhir'),
-            if (selesai.isEmpty) GkCard(child: Text('Belum ada.', style: tMuted)),
-            if (selesai.isNotEmpty)
+            if (_tab == _TabSj.diterima && selesai.isEmpty)
+              const EmptyState(icon: Icons.task_alt_rounded, title: 'Belum ada yang diterima', message: 'Pengiriman yang diterima dalam 30 hari terakhir muncul di sini.'),
+            if (_tab == _TabSj.diterima)
               for (final s in selesai) ...[_KartuSuratJalan(s), gap10],
           ],
         );

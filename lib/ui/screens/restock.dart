@@ -831,26 +831,30 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
               SwitchRow(title: 'Tempo (hutang)', sub: _tempo ? 'Hutang dicatat, faktur boleh menyusul' : 'Dibayar tunai/transfer sekarang', value: _tempo, onChanged: (v) => setState(() => _tempo = v)),
               if (_tempo) ...[
                 gkDivider,
-                SwitchRow(title: 'Faktur ikut datang?', sub: _fakturIkut ? 'Isi nomor faktur dan foto fakturnya' : 'Hutang "Menunggu Faktur" sampai fakturnya datang', value: _fakturIkut, onChanged: (v) => setState(() => _fakturIkut = v)),
+                SwitchRow(title: 'Faktur ikut datang?', sub: _fakturIkut ? 'Isi nomor faktur dan foto fakturnya' : 'Belum: hutang menunggu faktur', value: _fakturIkut, onChanged: (v) => setState(() => _fakturIkut = v)),
                 if (_fakturIkut) Padding(padding: const EdgeInsets.only(bottom: 10), child: GkField(label: 'No. faktur', controller: _noFaktur)),
                 if (!_fakturIkut)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Two(
                       GkCounter(label: 'Faktur datang (hari lagi)', value: _hariFaktur, step: 1, min: 0, format: angka, onChanged: (v) => setState(() => _hariFaktur = v)),
-                      GkField(
-                        key: ValueKey(_tanggalFaktur),
-                        label: 'Perkiraan tanggal',
-                        initial: tglDari(_tanggalFaktur),
-                        readOnly: true,
-                        onTap: () async {
-                          final pilih = await pilihTanggal(context, _tanggalFaktur);
-                          final d = pilih == null ? null : parseTgl(pilih);
-                          if (d == null) return;
-                          final n = DateTime.now();
-                          final selisih = d.difference(DateTime(n.year, n.month, n.day)).inDays;
-                          setState(() => _hariFaktur = selisih < 0 ? 0 : selisih);
-                        },
+                      // Sejajar dengan tombol counter di sebelahnya, yang punya label di atas.
+                      Padding(
+                        padding: const EdgeInsets.only(top: 20),
+                        child: GkField(
+                          key: ValueKey(_tanggalFaktur),
+                          label: 'Perkiraan tanggal',
+                          initial: tglDari(_tanggalFaktur),
+                          readOnly: true,
+                          onTap: () async {
+                            final pilih = await pilihTanggal(context, _tanggalFaktur);
+                            final d = pilih == null ? null : parseTgl(pilih);
+                            if (d == null) return;
+                            final n = DateTime.now();
+                            final selisih = d.difference(DateTime(n.year, n.month, n.day)).inDays;
+                            setState(() => _hariFaktur = selisih < 0 ? 0 : selisih);
+                          },
+                        ),
                       ),
                     ),
                   ),
