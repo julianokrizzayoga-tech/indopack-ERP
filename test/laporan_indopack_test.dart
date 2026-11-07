@@ -56,6 +56,23 @@ void main() {
     expect(b.sisa, 1400, reason: 'sisa di akhir periode, sebelum keluar tanggal 10 Des');
   });
 
+  test('barang pesanan tercatat keluar di hari produksi selesai, dan tidak dihitung lagi saat dikirim', () {
+    db.store.products['A'] = cup('A', 'PP 14 OZ', stok: 1000);
+    db.store.invoices['I'] = const InvoiceEntity(id: 'I', nomorInvoice: 'INV-1', tanggal: '2026-11-05', customerId: 'C', subtotal: 1, diskonPersen: 0, diskonNominal: 0, downPayment: 0, totalAkhir: 1, statusPesanan: 'Diproses', statusApproval: 'Disetujui');
+    db.store.productionTasks['T'] = ProductionTaskEntity(id: 'T', nomorTask: 'PRD-1', kodeBarang: 'A', namaBarang: 'PP 14 OZ', qtyTarget: 300, deadlineTanggal: '2026-11-06', status: 'Selesai', selesaiTimestamp: DateTime(2026, 11, 6, 15).millisecondsSinceEpoch);
+    db.taskInvoiceRefs.add(ProductionTaskInvoiceCrossRef(taskId: 'T', invoiceId: 'I', qtyDefisit: 0));
+
+    final belumDikirim = ringkasStokIndopack(repo, '2026-11-05', '2026-12-04').single;
+    expect(belumDikirim.keluar, {'2026-11-06': 300});
+    expect((belumDikirim.awal, belumDikirim.sisa), (1000, 700));
+
+    db.store.products['A'] = cup('A', 'PP 14 OZ', stok: 700);
+    db.stockMovements.add(StockMovementEntity(id: db.nextMovementId(), tanggal: '2026-11-08', kodeBarang: 'A', tipe: 'KELUAR', qty: 300, referensi: 'Invoice INV-1', saldoSetelah: 700, invoiceId: 'I'));
+    final dikirim = ringkasStokIndopack(repo, '2026-11-05', '2026-12-04').single;
+    expect(dikirim.keluar, {'2026-11-06': 300});
+    expect((dikirim.awal, dikirim.sisa), (1000, 700));
+  });
+
   test('bahan produksi tidak ikut stok cup', () {
     db.store.products['T'] = cup('T', 'Tinta', kategori: 'Bahan Produksi');
     expect(ringkasStokIndopack(repo, '2026-11-05', '2026-12-04'), isEmpty);
@@ -76,8 +93,8 @@ void main() {
     final stok = buatStokIndopack(repo, '2026-11-05', '2026-12-04');
     final pembukuan = buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04');
     final baris = xls.bacaBarisXlsx(stok);
-    expect(baris.expand((b) => b).contains('DASHBOARD STOCK CUP INDOPACK LESTARI'), isTrue);
-    expect(xls.bacaBarisXlsx(pembukuan).expand((b) => b).contains('TOTAL / NETT (SETELAH DIKURANGI HUTANG)'), isTrue);
+    expect(baris.expand((b) => b).contains('DASHBOARD STOCK CUP INDOPACK LESTARI NOVEMBER'), isTrue);
+    expect(xls.bacaBarisXlsx(pembukuan).expand((b) => b).contains('TOTAL /NETT ( SETELAH DIKURANGI HUTANG)'), isTrue);
     Directory('build/tampilan').createSync(recursive: true);
     File('build/tampilan/contoh_stok_indopack.xlsx').writeAsBytesSync(stok);
     File('build/tampilan/contoh_pembukuan_indopack.xlsx').writeAsBytesSync(pembukuan);
