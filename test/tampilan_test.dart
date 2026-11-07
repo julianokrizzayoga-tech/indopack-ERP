@@ -176,8 +176,9 @@ void main() {
   testWidgets('buat invoice bertutup', (t) async {
     await render(t, 'buat_invoice_tutup', const BuatInvoiceScreen(dariInvoice: 'I-11'), h: 2600, lakukan: (t) async {
       await t.tap(find.text('Tutup').first);
-      await t.pump(const Duration(milliseconds: 600));
+      await t.pumpAndSettle();
       await t.tap(find.text('Cap Flip 95mm White'));
+      await t.pumpAndSettle();
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
     });
