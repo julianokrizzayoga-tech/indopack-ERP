@@ -124,6 +124,26 @@ void main() {
     expect([dash['C14']!.f, dash['C15']!.f, dash['C16']!.f], ['CASHFLOW!D${baris('Total Saving ')}', 'CASHFLOW!D$rAndre', 'CASHFLOW!D$rGmei']);
   });
 
+  test('Pemakaian Owner: otomatis jadi baris NOTE, bukan beban, mengurangi bagian Andre', () {
+    CashflowTransactionEntity t(String id, String tgl, double n, String tipe, String kat, String ket) =>
+        CashflowTransactionEntity(id: id, tanggal: tgl, timestamp: 1, nominal: n, kategori: kat, tipe: tipe, metodePembayaran: 'Bank', keterangan: ket, statusApproval: 'Disetujui');
+    db.store.cashflowTransactions['1'] = t('1', '2026-11-06', 5000000, 'MASUK', 'PENJUALAN', 'DP');
+    db.store.cashflowTransactions['2'] = t('2', '2026-11-08', 300000, 'KELUAR', KATEGORI_PEMAKAIAN_OWNER, 'Tarik tunai pribadi');
+    db.store.cashflowTransactions['3'] = t('3', '2026-11-09', 150000, 'KELUAR', KATEGORI_PEMAKAIAN_OWNER, 'Bensin pribadi');
+    final x = buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04');
+    final kas = selSheet(x, 2);
+    String baris(String label) => kas.entries.firstWhere((e) => e.value.v == label).key.substring(1);
+    final rAndre = int.parse(baris('TOTAL PEMAKAIAN ANDRE '));
+    expect([kas['C${rAndre - 3}']!.v, kas['C${rAndre - 2}']!.v], ['Tarik tunai pribadi', 'Bensin pribadi']);
+    expect(kas['D${rAndre - 1}']!.v, '', reason: 'satu baris kuning kosong untuk tambahan manual');
+    expect(kas['D$rAndre']!.v, '450000.0');
+    expect(kas['D${baris('Andre ')}']!.f, '(D${baris('Deviden Owner')}/2)-D$rAndre');
+    final dash = selSheet(x, 1);
+    expect((dash['C15']!.f, dash['C15']!.v), ('CASHFLOW!D$rAndre', '450000.0'));
+    expect(dihitungDiLaba(KATEGORI_PEMAKAIAN_OWNER), isFalse);
+    expect(jurnalKas(db.store.cashflowTransactions['2']!, null)!.baris.any((b) => b.akun == Akun.PRIVE && b.debit == 300000), isTrue);
+  });
+
   test('tanpa data (sesudah hapus data uji) semua ringkasan dashboard bernilai 0', () {
     final dash = selSheet(buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04'), 1);
     for (final r in [10, 11, 12, 13, 14, 15, 16, 17, 18, 20]) {

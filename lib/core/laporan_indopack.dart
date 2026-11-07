@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'akuntansi.dart' show normalTanggal;
 import 'entities.dart';
-import 'helpers.dart' show KATEGORI_BAHAN;
+import 'helpers.dart' show KATEGORI_BAHAN, KATEGORI_PEMAKAIAN_OWNER;
 import 'indopack_repository.dart';
 import 'xlsx.dart' as xls;
 

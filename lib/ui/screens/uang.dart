@@ -10,7 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/aturan_mutasi.dart';
 import '../../core/akuntansi.dart' show BebanRutin, KELOMPOK_BEBAN, bacaKategoriBeban, normalTanggal, refBebanRutin;
 import '../../core/entities.dart';
-import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK, KATEGORI_EKUITAS, KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
+import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK, KATEGORI_EKUITAS, KATEGORI_PEMAKAIAN_OWNER, KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
 import '../../core/indopack_repository.dart';
 import '../../core/laporan_excel.dart';
 import '../../core/payment_methods.dart';
@@ -1041,7 +1041,7 @@ class ModalDividenScreen extends StatelessWidget {
 /// Kategori kas untuk pilihan: masuk = bawaan; keluar = kategori beban dari Pengaturan (+ Pembelian aset).
 /// Ditambah kategori yang pernah dipakai di data cloud; "Lainnya" selalu terakhir.
 List<String> daftarKategoriKas(bool masuk) {
-  final dasar = masuk ? _katMasuk : [...gk.repo.kategoriBeban.keys.where((k) => k != 'Lainnya'), 'Pembelian aset'];
+  final dasar = masuk ? _katMasuk : [...gk.repo.kategoriBeban.keys.where((k) => k != 'Lainnya'), 'Pembelian aset', KATEGORI_PEMAKAIAN_OWNER];
   final extra = gk.repo.kategoriKasTerpakai(masuk).where((k) => !dasar.contains(k) && k != 'Lainnya');
   return [...dasar, ...extra, 'Lainnya'];
 }

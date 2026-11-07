@@ -423,7 +423,8 @@ RencanaJurnal? jurnalKas(
   } else if (tx.kategori == 'Setor PPN') {
     // Setoran ke DJP melunasi PPN Keluaran, bukan beban.
     lawan = Akun.PPN_KELUARAN;
-  } else if (tx.kategori == 'Pengembalian Modal / Dividen') {
+  } else if (tx.kategori == 'Pengembalian Modal / Dividen' || tx.kategori == 'Pemakaian Owner') {
+    // Pemakaian Owner = uang pribadi pemilik dari rekening gabungan: pengambilan pemilik, bukan beban.
     lawan = Akun.PRIVE;
   } else if (tx.kategori == 'Ongkir Pembelian') {
     lawan = Akun.PERSEDIAAN;

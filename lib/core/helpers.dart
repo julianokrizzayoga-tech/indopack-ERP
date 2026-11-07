@@ -809,6 +809,9 @@ List<HargaBarangVendor> hargaTerakhirPerBarang(
 
 const String KATEGORI_TRANSFER_INTERNAL = 'Transfer Internal';
 const Set<String> KATEGORI_EKUITAS = {'Setoran Modal', 'Pengembalian Modal / Dividen'};
+/// Uang pribadi pemilik yang dibayar dari rekening gabungan (catatan "Pemakaian Andre" di file Indopack):
+/// bukan beban usaha, mengurangi bagian deviden pemiliknya.
+const String KATEGORI_PEMAKAIAN_OWNER = 'Pemakaian Owner';
 /// Saldo pembuka per rekening (jurnal pembuka Odoo: Kas lawan Ekuitas Saldo Awal). Bukan pendapatan.
 const String KATEGORI_SALDO_AWAL = 'Saldo Awal';
 bool dihitungDiLaba(String kategori) =>
@@ -817,6 +820,7 @@ bool dihitungDiLaba(String kategori) =>
     // Kasbon = piutang karyawan, Setor PPN = pelunasan utang pajak: bukan biaya.
     kategori != 'Kasbon karyawan' &&
     kategori != 'Setor PPN' &&
+    kategori != KATEGORI_PEMAKAIAN_OWNER &&
     !KATEGORI_EKUITAS.contains(kategori);
 
 const String KATEGORI_ONGKIR_KIRIM = 'Ongkir Pengiriman';

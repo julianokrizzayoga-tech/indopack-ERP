@@ -46,7 +46,7 @@ Uint8List buatPembukuanIndopack(IndopackRepository repo, String dari, String sam
 }
 
 /// Baris-baris CASHFLOW yang dirujuk DASHBOARD.
-typedef _NoteKas = ({int rTotal, double saldo, int rAndre, int rGmei, int rSaving});
+typedef _NoteKas = ({int rTotal, double saldo, int rAndre, double pemakaian, int rGmei, int rSaving});
 
 /// Sheet CASHFLOW: transaksi, baris TOTAL, lalu bagian NOTE dengan rumus yang sama seperti file Indopack.
 /// Isian yang belum dicatat di app (pemakaian Andre, dana GMEI, saldo operasional, gaji, saving) berupa sel kuning kosong.
@@ -100,16 +100,24 @@ _NoteKas _tulisCashflow(xls.Worksheet ws, IndopackRepository repo, List<Cashflow
   final rNote = rT + 3;
   _sel(ws, rNote, 2, 'NOTE ', tebal: true, garis: false);
   label(rNote + 1, 'HUTANG/ PEMAKAIAN ANDRE (Transparansi pemakaian karena rekening masih gabung)', tebal: true);
-  const barisPemakaian = 5;
+  // Diisi otomatis dari kas kategori "Pemakaian Owner" (tetap ikut daftar kas di atas: uangnya memang keluar
+  // dari rekening gabungan). Satu baris kuning kosong di akhir untuk tambahan manual; sisipkan baris di atasnya
+  // bila perlu lebih, jumlahnya ikut.
+  final pakai = kas.where((t) => t.kategori == KATEGORI_PEMAKAIAN_OWNER).toList();
+  final totPakai = pakai.fold(0.0, (a, t) => a + t.nominal);
   final rP = rNote + 2;
-  for (var i = 0; i < barisPemakaian; i++) {
-    _sel(ws, rP + i, 2, null, fmt: _fmtTgl, latar: _kuning, warna: _biruInput);
-    _sel(ws, rP + i, 3, null, latar: _kuning, warna: _biruInput);
-    isian(rP + i);
+  for (final (i, t) in pakai.indexed) {
+    _sel(ws, rP + i, 2, _tgl(t.tanggal), fmt: _fmtTgl, garis: false);
+    _sel(ws, rP + i, 3, t.keterangan, garis: false);
+    _sel(ws, rP + i, 4, t.nominal, fmt: _fmtRp, garis: false);
   }
-  final rAndre = rP + barisPemakaian, rGmei = rAndre + 1;
+  final rKosong = rP + pakai.length;
+  _sel(ws, rKosong, 2, null, fmt: _fmtTgl, latar: _kuning, warna: _biruInput);
+  _sel(ws, rKosong, 3, null, latar: _kuning, warna: _biruInput);
+  isian(rKosong);
+  final rAndre = rKosong + 1, rGmei = rAndre + 1;
   label(rAndre, 'TOTAL PEMAKAIAN ANDRE ', tebal: true);
-  rumus(rAndre, 'SUM(D$rP:D${rAndre - 1})', 0, tebal: true);
+  rumus(rAndre, 'SUM(D$rP:D${rAndre - 1})', totPakai, tebal: true);
   _sel(ws, rGmei, 2, null, fmt: _fmtTgl, latar: _kuning, warna: _biruInput);
   label(rGmei, 'Dana Masuk Di rekening GMEI untuk Pelunasan Customer ');
   isian(rGmei);
@@ -121,7 +129,7 @@ _NoteKas _tulisCashflow(xls.Worksheet ws, IndopackRepository repo, List<Cashflow
   final rSaving = rAndreDev + 2, rMargin = rSaving + 1, rMarginStock = rMargin + 1, rSavingLalu = rMarginStock + 1, rTotalSaving = rSavingLalu + 1;
   final omset = debet - saldoAwal, laba = saldo - saldoAwal, sisa = saldo;
   label(rIpl, 'Total IPL seharusnya ');
-  rumus(rIpl, 'F$rT+D$rAndre+D$rGmei', saldo);
+  rumus(rIpl, 'F$rT+D$rAndre+D$rGmei', saldo + totPakai);
   label(rSaldoAwal, 'Saldo Awal Bulan ${_judulBulan(dari)} tgl 06');
   rumus(rSaldoAwal, 'F$rTutupBuku', saldoTutupBuku);
   label(rKas, 'Kas terakhir ');
@@ -148,7 +156,7 @@ _NoteKas _tulisCashflow(xls.Worksheet ws, IndopackRepository repo, List<Cashflow
   label(rYudha, 'Yudha ');
   rumus(rYudha, 'D$rDeviden/2', sisa / 2);
   label(rAndreDev, 'Andre ');
-  rumus(rAndreDev, '(D$rDeviden/2)-D$rAndre', sisa / 2);
+  rumus(rAndreDev, '(D$rDeviden/2)-D$rAndre', sisa / 2 - totPakai);
   _sel(ws, rAndreDev, 5, 'dikurangin dengan pemakaian owner ', garis: false);
   label(rSaving, 'Saving Bulan ${_judulBulan(dari)} ');
   isian(rSaving);
@@ -162,7 +170,7 @@ _NoteKas _tulisCashflow(xls.Worksheet ws, IndopackRepository repo, List<Cashflow
   isian(rSavingLalu);
   label(rTotalSaving, 'Total Saving ');
   rumus(rTotalSaving, 'D$rSavingLalu+D$rSaving', 0);
-  return (rTotal: rT, saldo: saldo, rAndre: rAndre, rGmei: rGmei, rSaving: rTotalSaving);
+  return (rTotal: rT, saldo: saldo, rAndre: rAndre, pemakaian: totPakai, rGmei: rGmei, rSaving: rTotalSaving);
 }
 
 /// Nama bulan seperti di file Indopack ("Oktober").
@@ -503,9 +511,9 @@ void _tulisDashboard(xls.Worksheet ws, IndopackRepository repo, List<CashflowTra
   // Sama dengan file Indopack: tiga baris ini mengambil angka dari bagian NOTE di sheet CASHFLOW.
   const isiDiNote = 'Isi di sheet CASHFLOW bagian NOTE';
   baris(14, 'Saving', ('CASHFLOW!D${note.rSaving}', 0), isiDiNote);
-  baris(15, 'Andre - Pinjaman Owner / Saldo terpakai', ('CASHFLOW!D${note.rAndre}', 0), isiDiNote);
+  baris(15, 'Andre - Pinjaman Owner / Saldo terpakai', ('CASHFLOW!D${note.rAndre}', note.pemakaian), 'Dari kas kategori Pemakaian Owner');
   baris(16, 'Uang masuk di rekening GMEI atas pelunasan Customer - (PPN + PPH 1,5%)', ('CASHFLOW!D${note.rGmei}', 0), isiDiNote);
-  final total = saldo.$2 + piutang.$2 + nilaiStok;
+  final total = saldo.$2 + piutang.$2 + nilaiStok + note.pemakaian;
   void gelap(int r, String label, Object nilai, {bool tebal = false}) {
     _sel(ws, r, 2, label, latar: _biruTua, warna: _putih, tebal: tebal);
     _sel(ws, r, 3, nilai, latar: _biruTua, warna: _putih, tebal: tebal, fmt: _fmtRp);
@@ -514,7 +522,7 @@ void _tulisDashboard(xls.Worksheet ws, IndopackRepository repo, List<CashflowTra
   gelap(17, 'Total IPL', ('C10+C11+C13+C14+C15+C16', total));
   gelap(18, 'TOTAL /NETT ( SETELAH DIKURANGI HUTANG)', ('C17-C12', total - hutang.$2), tebal: true);
   _sel(ws, 20, 2, 'SALDO ${_bulan(dari)} IPL + Pemakaian owner + rek GMEI - (DILUAR PIUTANG + STOCK)', tebal: true);
-  _sel(ws, 20, 3, ('C10+C15+C16', saldo.$2), tebal: true, latar: '00FF00', fmt: _fmtRp);
+  _sel(ws, 20, 3, ('C10+C15+C16', saldo.$2 + note.pemakaian), tebal: true, latar: '00FF00', fmt: _fmtRp);
   for (final (c, w) in [(1, 40.1), (2, 63.1), (3, 37.6), (4, 31.6), (5, 16.8)]) {
     ws.setColumnWidth(c, w);
   }
