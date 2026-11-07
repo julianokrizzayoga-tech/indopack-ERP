@@ -84,13 +84,27 @@ List<BarisStokIndopack> ringkasStokIndopack(IndopackRepository repo, String dari
       final k = _urutanKategori.indexOf(kategoriStokIndopack(a)).compareTo(_urutanKategori.indexOf(kategoriStokIndopack(b)));
       return k != 0 ? k : a.namaBarang.compareTo(b.namaBarang);
     });
+  final jadi = _keluarSaatProduksiSelesai(repo);
   return [
     for (final p in barang)
       () {
-        var awal = p.stockQty;
-        final masuk = <String, int>{}, keluar = <String, int>{};
+        // Peristiwa stok versi laporan: mutasi gudang, tetapi barang sablon keluar saat produksinya selesai.
+        final peristiwa = <(String, int)>[];
+        var sekarang = p.stockQty;
         for (final m in mutasi[p.kodeBarang] ?? const <StockMovementEntity>[]) {
-          final t = normalTanggal(m.tanggal), d = perubahanStok(m);
+          if (m.tipe == 'KELUAR' && m.referensi.startsWith('Invoice ') && jadi.pesanan.contains((m.invoiceId, m.kodeBarang))) {
+            sekarang += m.qty; // Sudah dihitung pada tanggal selesai produksi, jangan dua kali.
+            continue;
+          }
+          peristiwa.add((normalTanggal(m.tanggal), perubahanStok(m)));
+        }
+        for (final (tanggal, qty) in jadi.perBarang[p.kodeBarang] ?? const <(String, int)>[]) {
+          sekarang -= qty;
+          peristiwa.add((tanggal, -qty));
+        }
+        var awal = sekarang;
+        final masuk = <String, int>{}, keluar = <String, int>{};
+        for (final (t, d) in peristiwa) {
           if (t.compareTo(dari) < 0 || d == 0) continue;
           awal -= d;
           if (t.compareTo(sampai) > 0) continue;
@@ -104,6 +118,23 @@ List<BarisStokIndopack> ringkasStokIndopack(IndopackRepository repo, String dari
         return BarisStokIndopack(p, awal, masuk, keluar);
       }(),
   ];
+}
+
+/// Di file Indopack, barang pesanan tercatat keluar pada hari produksinya selesai, bukan hari dikirim.
+/// Stok di app tetap berkurang saat dikirim (FIFO dan HPP ikut pengiriman); ini hanya cara laporan mencatatnya.
+({Set<(String?, String)> pesanan, Map<String, List<(String, int)>> perBarang}) _keluarSaatProduksiSelesai(IndopackRepository repo) {
+  final s = repo.db.store;
+  final pesanan = <(String?, String)>{};
+  final perBarang = <String, List<(String, int)>>{};
+  final sudah = <String>{};
+  for (final r in repo.db.taskInvoiceRefs) {
+    final t = s.productionTasks[r.taskId], inv = s.invoices[r.invoiceId];
+    final waktu = t?.selesaiTimestamp;
+    if (t == null || inv == null || waktu == null || t.status.toLowerCase() != 'selesai' || inv.statusPesanan.toLowerCase() == 'batal') continue;
+    pesanan.add((r.invoiceId, t.kodeBarang));
+    if (sudah.add(t.id)) perBarang.putIfAbsent(t.kodeBarang, () => []).add((_iso(DateTime.fromMillisecondsSinceEpoch(waktu)), t.qtyTarget));
+  }
+  return (pesanan: pesanan, perBarang: perBarang);
 }
 
 String _kol(int c) {
