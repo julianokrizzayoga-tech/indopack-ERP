@@ -436,24 +436,28 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
               child: GkButton('Hapus alamat ini', kind: BtnKind.text, small: true, icon: Icons.delete_outline_rounded, onTap: _hapusAlamat),
             ),
         ],
-        SectionHeader('Barang & sablon', action: 'Barang', onAction: _bukaBarang),
-        for (final b in _baris) ...[_kartuBarang(b), const SizedBox(height: 12)],
-        Material(
-          color: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFA5A29C), width: 1.5)),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: _bukaBarang,
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Row(children: [
-                Icon(Icons.add_circle_rounded, color: GK.red),
-                SizedBox(width: 12),
-                Text('Tambah barang dari stok', style: TextStyle(color: GK.red, fontWeight: FontWeight.w700)),
-              ]),
-            ),
+        SectionHeader('Daftar item', trailing: Text('${_baris.length} item', style: tSmall)),
+        for (final b in _baris) ...[
+          _kartuBarang(b),
+          const SizedBox(height: 12),
+          if (b.tutup != null) ...[_kartuTutup(b), const SizedBox(height: 12)],
+        ],
+        if (_baris.isEmpty) ...[
+          GkCard(
+            child: Column(children: [
+              Icon(Icons.inventory_2_outlined, size: 40, color: GK.hint),
+              const SizedBox(height: 8),
+              Text('Belum ada item', style: tB),
+              Text('Ketuk tombol di bawah untuk menambahkan', style: tSmall),
+            ]),
           ),
-        ),
+          const SizedBox(height: 12),
+        ],
+        Row(children: [
+          Expanded(child: GkButton('Body', icon: Icons.add_circle_outline_rounded, wide: true, onTap: _bukaBarang)),
+          const SizedBox(width: 10),
+          Expanded(child: GkButton('Tutup', icon: Icons.add_rounded, kind: BtnKind.outline, wide: true, onTap: _tambahTutup)),
+        ]),
         if (_jadwal != null) ...[
           SectionHeader('Jadwal produksi', action: 'Lihat jadwal', onAction: () => bukaRute(context, 'production')),
           _kartuJadwal(_jadwal!),
@@ -461,6 +465,41 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         const SectionHeader('Pembayaran'),
         _kartuBayar(),
       ],
+    );
+  }
+
+  /// Tutup punya kartu sendiri di bawah cup pasangannya, jumlah dan harganya bisa berbeda.
+  Widget _kartuTutup(_Baris b) {
+    final t = b.tutup!;
+    return GkCard(
+      leaf: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.namaBarang, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 4, children: [CodeTag(t.kodeBarang), const Pill('TUTUP', soft: Soft.sky)]),
+            ]),
+          ),
+          Pill('Stok ${angka(t.stockQty)}', soft: t.stockQty >= b.qtyTutup ? Soft.ok : Soft.amber),
+          GkIconButton(icon: Icons.close_rounded, label: 'Lepas ${t.namaBarang}', onTap: () => setState(() {
+                b.tutup = null;
+                b.tutupBundling = null;
+              })),
+        ]),
+        const SizedBox(height: 14),
+        Two(
+          GkCounter(label: 'Jumlah (pcs)', value: b.qtyTutup, step: 500, min: 0, format: angka, onChanged: (v) => setState(() => b.qtyTutup = v)),
+          _KotakHarga(label: 'Harga / pcs', nilai: rp(b.hargaTutup), onTap: () => _ketik(b)),
+        ),
+        if (t.stockQty < b.qtyTutup) ...[
+          const SizedBox(height: 8),
+          GkBanner(icon: Icons.inventory_2_outlined, soft: Soft.red, text: 'Stok kurang ${angka(b.qtyTutup - t.stockQty)} pcs · invoice tidak bisa diterbitkan'),
+        ],
+        const SizedBox(height: 10),
+        Text('Untuk ${b.p.namaBarang} · per pcs ${rp(b.harga + b.hargaTutup)} (cup ${rp(b.harga)} + tutup ${rp(b.hargaTutup)})', style: tSmall),
+      ]),
     );
   }
 
@@ -474,11 +513,10 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
     final cetakOpsi = gk.setelan.opsiCetak.where((o) => o.aktif).map((o) => o.nama).toList();
     if (!cetakOpsi.contains('Polos')) cetakOpsi.insert(0, 'Polos');
     final area = cekAreaCetak(b.ukuranLogo, b.p.areaCetak);
-    final tutupOpsi = gk.db.store.products.values.where((p) => !p.isArchived && _isTutup(p)).toList();
     final mBaris = b.adaModal ? Formatters.marginPersen(b.subtotal, b.modal) : null;
     return GkCard(
       leaf: true,
-      footer: Ribbon(label: 'Subtotal baris', value: rp(b.subtotal), trailing: mBaris == null ? null : MarginBadge(mBaris)),
+      footer: Ribbon(label: b.tutup == null ? 'Subtotal' : 'Subtotal cup + tutup', value: rp(b.subtotal), trailing: mBaris == null ? null : MarginBadge(mBaris)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
@@ -487,6 +525,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
               const SizedBox(height: 6),
               Wrap(spacing: 6, runSpacing: 4, children: [
                 CodeTag(b.p.kodeBarang),
+                Pill(_isTutup(b.p) ? 'TUTUP' : 'BODY', soft: Soft.sky),
                 if (b.p.moq > 0) Pill('MOQ ${angka(b.p.moq)}', soft: Soft.gray),
               ]),
             ]),
@@ -523,46 +562,6 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         if (tersedia < b.qty) ...[
           const SizedBox(height: 8),
           GkBanner(icon: Icons.inventory_2_outlined, soft: Soft.red, text: 'Stok kurang ${angka(b.qty - tersedia)} pcs · invoice tidak bisa diterbitkan'),
-        ],
-        // Tutup (bundling seperti app lama owner): satu tombol, lalu satu baris ringkas.
-        if (!_isTutup(b.p)) ...[
-          const SizedBox(height: 12),
-          if (b.tutup == null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: GkButton('Pakai tutup', icon: Icons.add_rounded, kind: BtnKind.outline, small: true, onTap: tutupOpsi.isEmpty ? null : () => _pilihTutup(b, tutupOpsi)),
-            )
-          else ...[
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(12, 10, 2, 10),
-              decoration: BoxDecoration(color: GK.ground, borderRadius: BorderRadius.circular(14)),
-              child: Row(children: [
-                const IconBox(Icons.layers_outlined, soft: Soft.sky, size: 34),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Tutup · ${b.tutup!.namaBarang}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13), maxLines: 2, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text('${angka(b.qtyTutup)} pcs × ${rp(b.hargaTutup)}${b.qtyTutup != b.qty ? ' · beda dari cup' : ''}', style: tSmall),
-                    if (b.tutup!.stockQty < b.qtyTutup)
-                      Text('Stok tutup tinggal ${angka(b.tutup!.stockQty)}', style: TextStyle(color: GK.redDeep, fontSize: 12, fontWeight: FontWeight.w600)),
-                  ]),
-                ),
-                IconButton(tooltip: 'Ubah jumlah & harga tutup', icon: const Icon(Icons.edit_outlined, size: 20), onPressed: () => _ketik(b)),
-                IconButton(
-                  tooltip: 'Lepas tutup',
-                  icon: Icon(Icons.close_rounded, size: 20, color: GK.muted),
-                  onPressed: () => setState(() {
-                    b.tutup = null;
-                    b.tutupBundling = null;
-                  }),
-                ),
-              ]),
-            ),
-            const SizedBox(height: 8),
-            Text('Per pcs ${rp(b.harga + b.hargaTutup)}  ·  cup ${rp(b.harga)} + tutup ${rp(b.hargaTutup)}', style: tB),
-          ],
         ],
         const SizedBox(height: 14),
         // Sablon
@@ -815,6 +814,16 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   }
 
   /// Pilih tutup: yang materialnya sama dengan cup dan cocok ukurannya ditaruh paling atas.
+  /// Tutup dipasangkan ke cup terakhir yang belum bertutup; kalau tidak ada, jadi item tutup sendiri.
+  Future<void> _tambahTutup() async {
+    final opsi = gk.db.store.products.values.where((p) => !p.isArchived && _isTutup(p)).toList();
+    if (opsi.isEmpty) return toast(context, 'Belum ada barang tutup di stok.');
+    final cup = _baris.reversed.where((b) => !_isTutup(b.p) && b.tutup == null).firstOrNull;
+    if (cup == null) return _bukaBarang(tutup: true);
+    await _pilihTutup(cup, opsi);
+    if (mounted) setState(() {});
+  }
+
   Future<void> _pilihTutup(_Baris b, List<ProductEntity> opsi) async {
     int skor(ProductEntity t) =>
         (t.material.toLowerCase() == b.p.material.toLowerCase() ? 2 : 0) +
@@ -830,7 +839,10 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
             title: x.namaBarang,
             sub: '${x.kodeBarang} · stok ${angka(x.stockQty)}${skor(x) >= 2 ? ' · cocok' : ''}',
             trailing: b.tutup?.kodeBarang == x.kodeBarang ? Icon(Icons.check_rounded, color: GK.ok) : null,
-            onTap: () => Navigator.pop(ctx, x),
+            onTap: () {
+              if (x.stockQty <= 0) return toast(ctx, '${x.namaBarang}: Barang habis');
+              Navigator.pop(ctx, x);
+            },
           ),
       ]),
     );
@@ -1001,14 +1013,14 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
     if (c != null) await _pilihCustomer(c);
   }
 
-  Future<void> _bukaBarang() async {
+  Future<void> _bukaBarang({bool tutup = false}) async {
     final dipesan = await gk.repo.stokDipesan();
     if (!mounted) return;
     final dipilih = await showGkSheet<List<ProductEntity>>(
       context,
-      title: 'Pilih barang',
+      title: tutup ? 'Pilih tutup' : 'Pilih body',
       trailing: _cust == null ? null : Text('Harga ${namaCustomer(_cust!.id)}', style: tSmall),
-      builder: (context) => _PilihBarang(dipesan: dipesan, barangCustomer: _kebiasaan?.barang ?? const []),
+      builder: (context) => _PilihBarang(dipesan: dipesan, barangCustomer: _kebiasaan?.barang ?? const [], tutup: tutup),
     );
     for (final p in dipilih ?? const <ProductEntity>[]) {
       await _tambah(p);
@@ -1109,7 +1121,8 @@ class _CustomerCepatState extends State<_CustomerCepat> {
 }
 
 class _PilihBarang extends StatefulWidget {
-  const _PilihBarang({required this.dipesan, required this.barangCustomer});
+  const _PilihBarang({required this.dipesan, required this.barangCustomer, this.tutup = false});
+  final bool tutup;
   final Map<String, int> dipesan;
   final List<String> barangCustomer;
 
@@ -1124,7 +1137,7 @@ class _PilihBarangState extends State<_PilihBarang> {
 
   @override
   Widget build(BuildContext context) {
-    final semua = gk.repo.getAllProducts().where((p) => p.kategori.toUpperCase() != 'BAHAN PRODUKSI').toList();
+    final semua = gk.repo.getAllProducts().where((p) => p.kategori.toUpperCase() != 'BAHAN PRODUKSI' && (p.kategori.toUpperCase() == 'TUTUP') == widget.tutup).toList();
     // Barang yang pernah dipesan customer ini paling atas.
     semua.sort((a, b) {
       final ia = widget.barangCustomer.indexOf(a.kodeBarang), ib = widget.barangCustomer.indexOf(b.kodeBarang);
