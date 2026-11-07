@@ -2589,6 +2589,13 @@ class IndopackRepository {
     return sudahBayar || inv.produksiTanpaDp || db.store.customers[inv.customerId]?.bolehTanpaDp == true;
   }
 
+  /// Sebagian hasil produksi sudah jadi tapi pesanan belum utuh siap: tugas lain belum selesai, atau tutup/polos-nya
+  /// belum ada stok. Tetap tampil di surat jalan supaya barang yang sudah jadi tidak terasa hilang.
+  bool siapSebagian(InvoiceEntity inv) {
+    if (siapDikirim(inv) || qtySiapKirim(inv).isEmpty) return false;
+    return db.taskInvoiceRefs.where((r) => r.invoiceId == inv.id).map((r) => db.store.productionTasks[r.taskId]).whereType<ProductionTaskEntity>().any((t) => t.status.toLowerCase() == 'selesai' || t.qtyJadi > 0);
+  }
+
   /// Barang polos/tutup (tanpa sablon) yang stoknya belum cukup untuk pesanan ini → kurang berapa pcs.
   /// Stok dibagi menurut urutan pesanan: pesanan disetujui yang lebih dulu dibuat dan belum dikirim didahulukan.
   /// shortcut: tutup yang dibundel di baris cup (qtyTutup) belum ikut dicek; baris tutup terpisah sudah.

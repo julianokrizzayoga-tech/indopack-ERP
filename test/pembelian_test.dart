@@ -17,6 +17,22 @@ void main() {
     await expectLater(r.pastikanStokCukup({'K': 501}), throwsArgumentError);
   });
 
+  test('barang yang sudah selesai produksi tetap muncul walau tutupnya belum ada stok atau tugas lain belum selesai', () {
+    const inv = InvoiceEntity(id: 'I', nomorInvoice: 'INV', tanggal: '2026-11-07', customerId: 'C', subtotal: 1, diskonPersen: 0, diskonNominal: 0, downPayment: 0, totalAkhir: 1, statusPesanan: 'Diproses', statusApproval: 'Disetujui');
+    r.db.store.invoices['I'] = inv;
+    r.db.store.products['T'] = const ProductEntity(kodeBarang: 'T', namaBarang: 'Tutup', stockQty: 0, kategori: 'TUTUP');
+    r.db.store.invoiceItems['A'] = const InvoiceItemEntity(id: 'A', invoiceId: 'I', no: 1, kodeBarang: 'K', namaBarang: 'Cup', qty: 1000, hargaSatuan: 1, subtotal: 1000, printSablon: 'Sablon 1 Warna');
+    r.db.store.invoiceItems['B'] = const InvoiceItemEntity(id: 'B', invoiceId: 'I', no: 2, kodeBarang: 'T', namaBarang: 'Tutup', qty: 1000, hargaSatuan: 1, subtotal: 1000, printSablon: 'Polos', itemType: 'TUTUP');
+    r.db.store.productionTasks['P'] = const ProductionTaskEntity(id: 'P', nomorTask: 'PRD', kodeBarang: 'K', namaBarang: 'Cup', qtyTarget: 1000, deadlineTanggal: '2026-11-07', status: 'Selesai');
+    r.db.taskInvoiceRefs.add(ProductionTaskInvoiceCrossRef(taskId: 'P', invoiceId: 'I', qtyDefisit: 0));
+    expect(r.siapDikirim(inv), isFalse, reason: 'tutup belum ada, pesanan belum utuh');
+    expect(r.siapSebagian(inv), isTrue);
+    expect(r.qtySiapKirim(inv), {'A': 1000});
+    r.db.store.products['T'] = const ProductEntity(kodeBarang: 'T', namaBarang: 'Tutup', stockQty: 1000, kategori: 'TUTUP');
+    expect(r.siapDikirim(inv), isTrue);
+    expect(r.siapSebagian(inv), isFalse, reason: 'sudah utuh, tampil sekali saja');
+  });
+
   setUp(() async {
     FirestoreSyncManager.disableCloudForTesting = true;
     r = IndopackRepository(AppDatabase());

@@ -15,7 +15,7 @@ import '../nav.dart';
 import '../widgets.dart';
 import 'ongkir_sheet.dart';
 import '../../core/kemas.dart' show volumeKoli;
-import 'order_sheets.dart' show suratJalanSheet;
+import 'order_sheets.dart' show kirimSebagianSheet, suratJalanSheet;
 
 /// Status surat jalan disimpan di `catatan` (sama dengan Kotlin): Kurir Belum Diisi → Siap Muat → DITERIMA.
 bool sjDiterima(SuratJalanEntity s) => s.catatan == 'DITERIMA' || s.diterimaTanggal != null;
@@ -71,6 +71,37 @@ class _KartuSuratJalan extends StatelessWidget {
   }
 }
 
+/// Pesanan yang sebagian barangnya sudah jadi: bisa dikirim dulu, alasan sisanya ditulis.
+class _KartuSebagian extends StatelessWidget {
+  const _KartuSebagian(this.inv);
+  final InvoiceEntity inv;
+
+  @override
+  Widget build(BuildContext context) {
+    final pcs = gk.repo.qtySiapKirim(inv).values.fold(0, (a, b) => a + b);
+    final kurang = gk.repo.kurangStokPolos(inv);
+    return GkCard(
+      leaf: true,
+      onTap: () => bukaRute(context, 'order:${inv.id}'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Expanded(child: DocNumber(inv.nomorInvoice)), const Pill('Sebagian siap', soft: Soft.amber)]),
+        const SizedBox(height: 4),
+        Text(namaCustomer(inv.customerId), style: tB),
+        Text('${angka(pcs)} pcs sudah jadi', style: tSmall),
+        if (kurang.isNotEmpty)
+          Text('Menunggu stok: ${kurang.entries.map((e) => '${gk.db.store.products[e.key]?.namaBarang ?? e.key} kurang ${angka(e.value)}').join(', ')}', style: tSmall)
+        else
+          Text('Sisanya masih diproduksi', style: tSmall),
+        gap10,
+        GkButton('Kirim sebagian', kind: BtnKind.tonal, small: true, icon: Icons.two_wheeler_rounded, onTap: () async {
+          final d = await gk.repo.getInvoiceWithDetails(inv.id);
+          if (d != null && context.mounted) await kirimSebagianSheet(context, d);
+        }),
+      ]),
+    );
+  }
+}
+
 class SuratJalanListScreen extends StatelessWidget {
   const SuratJalanListScreen({super.key});
 
@@ -79,20 +110,21 @@ class SuratJalanListScreen extends StatelessWidget {
         final semua = gk.db.store.suratJalans.values.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
         // Hanya pesanan yang produksinya selesai (atau polos/tutup) yang bisa dikirim.
         final siap = gk.db.store.invoices.values.where(gk.repo.siapDikirim).toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        final sebagian = gk.db.store.invoices.values.where(gk.repo.siapSebagian).toList()..sort((a, b) => a.createdAt.compareTo(b.createdAt));
         final jalan = semua.where(sjJalan).toList();
         final minggu = DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch;
         final selesai = semua.where((s) => sjDiterima(s) && (s.diterimaTanggal ?? s.createdAt) >= minggu).toList();
         return GkPage(
           title: 'Surat jalan',
-          subtitle: '${siap.length} siap kirim · ${jalan.length} jalan',
+          subtitle: '${siap.length + sebagian.length} siap kirim · ${jalan.length} jalan',
           back: true,
           actions: [
             GkIconButton(icon: Icons.checklist_rounded, label: 'Rencana muat (beberapa surat jalan)', onTap: () => _rencanaMuat(context)),
             GkIconButton(icon: Icons.local_shipping_outlined, label: 'Hitung muatan & kendaraan', onTap: () => bandingkanOngkirSheet(context)),
           ],
           children: [
-            SectionHeader('Siap kirim', trailing: Text('${siap.length}', style: tSmall)),
-            if (siap.isEmpty) GkCard(child: Text('Tidak ada pesanan yang menunggu dikirim.', style: tMuted)),
+            SectionHeader('Siap kirim', trailing: Text('${siap.length + sebagian.length}', style: tSmall)),
+            if (siap.isEmpty && sebagian.isEmpty) GkCard(child: Text('Tidak ada pesanan yang menunggu dikirim.', style: tMuted)),
             for (final inv in siap) ...[
               GkCard(
                 leaf: true,
@@ -114,6 +146,7 @@ class SuratJalanListScreen extends StatelessWidget {
               ),
               gap10,
             ],
+            for (final inv in sebagian) ...[_KartuSebagian(inv), gap10],
             const SectionHeader('Dalam perjalanan'),
             if (jalan.isEmpty) GkCard(child: Text('Tidak ada pengiriman berjalan.', style: tMuted)),
             if (jalan.isNotEmpty)

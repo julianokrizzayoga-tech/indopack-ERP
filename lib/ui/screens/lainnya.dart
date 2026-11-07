@@ -20,7 +20,7 @@ class LainnyaScreen extends StatelessWidget {
         final prospek = s.prospeks.values
             .where((p) => p.tahap != 'Deal' && p.tahap != 'Batal' && p.followUp != null && p.followUp!.compareTo(today) <= 0)
             .length;
-        final siapKirim = s.invoices.values.where((i) => i.statusPesanan == 'Siap Kirim').length;
+        final siapKirim = s.invoices.values.where((i) => gk.repo.siapDikirim(i) || gk.repo.siapSebagian(i)).length;
         final stok = s.products.values.where((p) => !p.isArchived && p.stockQty < p.reorderPoint).length;
         final lewat = s.hutangPiutangs.values
             .where((h) => h.status == 'Belum Lunas' && (h.jatuhTempo ?? '').isNotEmpty && normalTanggal(h.jatuhTempo!).compareTo(today) < 0)
