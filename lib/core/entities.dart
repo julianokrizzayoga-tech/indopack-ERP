@@ -1545,6 +1545,8 @@ class HutangPiutangEntity {
   final String? jatuhTempo;
   final String status; // Belum Lunas, Lunas
   final String? statusFaktur; // MENUNGGU, TERBIT
+  /// Perkiraan tanggal faktur supplier datang, selama faktur belum ada.
+  final String? perkiraanFaktur;
   final String? nomorFaktur;
   final String? tanggalFaktur;
   final String? poId;
@@ -1565,6 +1567,7 @@ class HutangPiutangEntity {
     this.jatuhTempo,
     this.status = 'Belum Lunas',
     this.statusFaktur,
+    this.perkiraanFaktur,
     this.nomorFaktur,
     this.tanggalFaktur,
     this.poId,
@@ -1583,6 +1586,7 @@ class HutangPiutangEntity {
     Object? jatuhTempo = _sentinel,
     String? status,
     Object? statusFaktur = _sentinel,
+    Object? perkiraanFaktur = _sentinel,
     Object? nomorFaktur = _sentinel,
     Object? tanggalFaktur = _sentinel,
     Object? poId = _sentinel,
@@ -1600,6 +1604,7 @@ class HutangPiutangEntity {
         jatuhTempo: identical(jatuhTempo, _sentinel) ? this.jatuhTempo : jatuhTempo as String?,
         status: status ?? this.status,
         statusFaktur: identical(statusFaktur, _sentinel) ? this.statusFaktur : statusFaktur as String?,
+        perkiraanFaktur: identical(perkiraanFaktur, _sentinel) ? this.perkiraanFaktur : perkiraanFaktur as String?,
         nomorFaktur: identical(nomorFaktur, _sentinel) ? this.nomorFaktur : nomorFaktur as String?,
         tanggalFaktur: identical(tanggalFaktur, _sentinel) ? this.tanggalFaktur : tanggalFaktur as String?,
         poId: identical(poId, _sentinel) ? this.poId : poId as String?,
@@ -1618,6 +1623,7 @@ class HutangPiutangEntity {
         'jatuhTempo': jatuhTempo,
         'status': status,
         'statusFaktur': statusFaktur,
+        'perkiraanFaktur': perkiraanFaktur,
         'nomorFaktur': nomorFaktur,
         'tanggalFaktur': tanggalFaktur,
         'poId': poId,
@@ -1636,6 +1642,7 @@ class HutangPiutangEntity {
         jatuhTempo: data['jatuhTempo'] as String?,
         status: data['status'] as String? ?? 'Belum Lunas',
         statusFaktur: data['statusFaktur'] as String?,
+        perkiraanFaktur: data['perkiraanFaktur'] as String?,
         nomorFaktur: data['nomorFaktur'] as String?,
         tanggalFaktur: data['tanggalFaktur'] as String?,
         poId: data['poId'] as String?,

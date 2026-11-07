@@ -4010,6 +4010,7 @@ class IndopackRepository {
     String tanggal,
     String noReferensi, [
     String? poId,
+    String? perkiraanFaktur,
   ]) async {
     if (nominal <= 0.0) {
       throw ArgumentError('Nominal utang harus lebih dari 0');
@@ -4028,9 +4029,10 @@ class IndopackRepository {
           'Pembelian barang (Ref: ${noReferensi.trim().isEmpty ? "-" : noReferensi})',
       nominal: nominal,
       tanggal: tanggal,
-      jatuhTempo: _addDays(tanggal, termin),
+      jatuhTempo: _addDays(perkiraanFaktur ?? tanggal, termin),
       status: 'Belum Lunas',
       statusFaktur: 'MENUNGGU',
+      perkiraanFaktur: perkiraanFaktur,
       poId: poId,
     );
     await saveHutangPiutang(hutang);

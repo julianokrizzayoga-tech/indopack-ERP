@@ -828,6 +828,7 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
                 KV('Tanggal Lahir', h.tanggal.isNotEmpty ? Formatters.formatDateIndo(h.tanggal) : '-'),
                 if (h.jatuhTempo != null && h.jatuhTempo!.isNotEmpty) KV('Jatuh Tempo', Formatters.formatDateIndo(h.jatuhTempo!)),
                 KV('Status Faktur', h.statusFaktur ?? '-'),
+                if (h.statusFaktur == 'MENUNGGU' && (h.perkiraanFaktur ?? '').isNotEmpty) KV('Perkiraan faktur datang', tglDari(h.perkiraanFaktur)),
                 KV('Status Pelunasan', h.status),
                 if (po != null) KV('Referensi PO', po.nomorPO),
               ],

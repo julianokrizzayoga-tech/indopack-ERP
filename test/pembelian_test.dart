@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/core/alert_service.dart';
 import 'package:gudangku/core/pembelian.dart';
 import 'package:gudangku/main.dart';
 
@@ -31,6 +32,17 @@ void main() {
     r.db.store.products['T'] = const ProductEntity(kodeBarang: 'T', namaBarang: 'Tutup', stockQty: 1000, kategori: 'TUTUP');
     expect(r.siapDikirim(inv), isTrue);
     expect(r.siapSebagian(inv), isFalse, reason: 'sudah utuh, tampil sekali saja');
+  });
+
+  test('faktur menyusul: jatuh tempo dari perkiraan faktur, dan ada pengingat kalau lewat', () async {
+    final h = await r.recordSupplierDebtOnReceipt('Supplier A', 100000, '2026-11-07', 'PO-1', 'P1', '2026-11-10');
+    expect(h.perkiraanFaktur, '2026-11-10');
+    expect(normalTanggal(h.jatuhTempo!), '2026-12-10');
+    final alerts = IndopackAlertService(r);
+    await alerts.scanAlerts(sekarang: DateTime(2026, 11, 9));
+    expect(alerts.alerts.any((a) => a.id.startsWith('faktur_telat')), isFalse);
+    await alerts.scanAlerts(sekarang: DateTime(2026, 11, 10));
+    expect(alerts.alerts.any((a) => a.id.startsWith('faktur_telat')), isTrue);
   });
 
   setUp(() async {

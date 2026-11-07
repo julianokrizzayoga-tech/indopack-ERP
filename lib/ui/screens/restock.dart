@@ -730,10 +730,15 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
   final List<_BarisTerima> _baris = [];
   final _ongkir = TextEditingController();
   bool _tempo = true, _fakturIkut = false, _busy = false;
+  int _hariFaktur = 3;
   final _noFaktur = TextEditingController();
   final _ppn = TextEditingController();
   PaymentMethod? _rek = gk.rekening.utama;
   String? _foto;
+
+  /// Faktur baru boleh difoto kalau memang sudah ada; selain itu yang datang hanya surat jalan.
+  String get _namaFoto => !_tempo || _fakturIkut ? 'Foto faktur supplier' : 'Foto surat jalan';
+  String get _tanggalFaktur => isoTgl(DateTime.now().add(Duration(days: _hariFaktur)));
 
   List<PurchaseOrderEntity> get _menunggu => gk.db.store.purchaseOrders.values.where((p) => p.status == 'Dipesan' || p.status == 'Dikirim Supplier').toList();
 
@@ -761,7 +766,7 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
   Future<void> _simpan() async {
     final po = _po;
     if (po == null || _totalBaik <= 0) return;
-    if (_foto == null) return toast(context, 'Foto surat jalan / faktur supplier wajib untuk validasi barang datang.');
+    if (_foto == null) return toast(context, '$_namaFoto wajib untuk validasi barang datang.');
     setState(() => _busy = true);
     final s = _supplier(po.supplierId);
     final nama = s?.nama ?? po.supplierId;
@@ -778,6 +783,7 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
         ongkir: ongkir,
         tempo: _tempo,
         nomorFaktur: _fakturIkut ? _noFaktur.text.trim() : null,
+        perkiraanFaktur: _tempo && !_fakturIkut ? _tanggalFaktur : null,
         rekening: _rek,
         penerima: gk.namaPanggil,
         foto: _foto,
@@ -825,8 +831,29 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
               SwitchRow(title: 'Tempo (hutang)', sub: _tempo ? 'Hutang dicatat, faktur boleh menyusul' : 'Dibayar tunai/transfer sekarang', value: _tempo, onChanged: (v) => setState(() => _tempo = v)),
               if (_tempo) ...[
                 gkDivider,
-                SwitchRow(title: 'Faktur ikut datang?', sub: 'Kalau belum, hutang "Menunggu Faktur"', value: _fakturIkut, onChanged: (v) => setState(() => _fakturIkut = v)),
+                SwitchRow(title: 'Faktur ikut datang?', sub: _fakturIkut ? 'Isi nomor faktur dan foto fakturnya' : 'Hutang "Menunggu Faktur" sampai fakturnya datang', value: _fakturIkut, onChanged: (v) => setState(() => _fakturIkut = v)),
                 if (_fakturIkut) Padding(padding: const EdgeInsets.only(bottom: 10), child: GkField(label: 'No. faktur', controller: _noFaktur)),
+                if (!_fakturIkut)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Two(
+                      GkCounter(label: 'Faktur datang (hari lagi)', value: _hariFaktur, step: 1, min: 0, format: angka, onChanged: (v) => setState(() => _hariFaktur = v)),
+                      GkField(
+                        key: ValueKey(_tanggalFaktur),
+                        label: 'Perkiraan tanggal',
+                        initial: tglDari(_tanggalFaktur),
+                        readOnly: true,
+                        onTap: () async {
+                          final pilih = await pilihTanggal(context, _tanggalFaktur);
+                          final d = pilih == null ? null : parseTgl(pilih);
+                          if (d == null) return;
+                          final n = DateTime.now();
+                          final selisih = d.difference(DateTime(n.year, n.month, n.day)).inDays;
+                          setState(() => _hariFaktur = selisih < 0 ? 0 : selisih);
+                        },
+                      ),
+                    ),
+                  ),
               ],
               gkDivider,
               Padding(
@@ -849,17 +876,17 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
           ),
           gap10,
           if (_foto == null)
-            GkButton('Foto surat jalan / faktur supplier (wajib)', kind: BtnKind.outline, icon: Icons.receipt_long_outlined, onTap: () async {
-              final f = await ambilFotoBukti(context, judul: 'Foto faktur/invoice supplier');
+            GkButton('$_namaFoto (wajib)', kind: BtnKind.outline, icon: Icons.receipt_long_outlined, onTap: () async {
+              final f = await ambilFotoBukti(context, judul: _namaFoto);
               if (f != null) setState(() => _foto = f);
             })
           else
             Row(
               children: [
-                GkButton('Lihat Faktur/Invoice', kind: BtnKind.tonal, icon: Icons.zoom_in_rounded, small: true, onTap: () => lihatFotoBukti(context, _foto!, judul: 'Faktur / Invoice Supplier')),
+                GkButton('Lihat foto', kind: BtnKind.tonal, icon: Icons.zoom_in_rounded, small: true, onTap: () => lihatFotoBukti(context, _foto!, judul: 'Faktur / Invoice Supplier')),
                 const SizedBox(width: 8),
                 GkButton('Ganti', kind: BtnKind.outline, small: true, icon: Icons.photo_camera_outlined, onTap: () async {
-                  final f = await ambilFotoBukti(context, judul: 'Foto faktur/invoice supplier');
+                  final f = await ambilFotoBukti(context, judul: _namaFoto);
                   if (f != null) setState(() => _foto = f);
                 }),
               ],

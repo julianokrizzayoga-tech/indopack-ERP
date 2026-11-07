@@ -23,6 +23,7 @@ Future<void> terimaPo(
   double ongkir = 0,
   bool tempo = true,
   String? nomorFaktur,
+  String? perkiraanFaktur,
   PaymentMethod? rekening,
   String? penerima,
   String? foto,
@@ -58,7 +59,7 @@ Future<void> terimaPo(
   }
   if (tempo) {
     // PPN Masukan dari faktur supplier PKP: masuk ke hutang, dipisah ke akun PPN Masukan di jurnal.
-    var h = await r.recordSupplierDebtOnReceipt(supplier, nilai + ppn, tgl, po.nomorPO, po.id);
+    var h = await r.recordSupplierDebtOnReceipt(supplier, nilai + ppn, tgl, po.nomorPO, po.id, perkiraanFaktur);
     if (ppn > 0) {
       h = h.copyWith(ppn: ppn);
       await r.saveHutangPiutang(h);

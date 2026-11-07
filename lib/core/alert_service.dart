@@ -146,6 +146,20 @@ class IndopackAlertService extends ChangeNotifier {
       ));
     }
 
+    final fakturTelat = _repo.db.store.hutangPiutangs.values
+        .where((h) => h.statusFaktur == 'MENUNGGU' && h.status == 'Belum Lunas' && (h.perkiraanFaktur ?? '').isNotEmpty && iso(h.perkiraanFaktur).compareTo(todayIso) <= 0)
+        .length;
+    if (fakturTelat > 0) {
+      _activeAlerts.add(AlertNotification(
+        id: 'faktur_telat_$fakturTelat',
+        jenis: JenisAlert.jatuhTempo,
+        title: 'Faktur supplier belum datang ($fakturTelat)',
+        body: 'Ada $fakturTelat faktur yang sudah lewat tanggal perkiraan. Hubungi supplier.',
+        route: 'hutang_piutang',
+        timestamp: now,
+      ));
+    }
+
     // 5. DP / pembayaran masuk hari ini (satu notifikasi per pembayaran)
     for (final p in _repo.db.store.payments.values) {
       if (p.metode == 'Kredit Retur' || iso(p.tanggal) != todayIso) continue;
