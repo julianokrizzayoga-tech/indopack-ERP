@@ -829,8 +829,6 @@ class _KardusPesananState extends State<_KardusPesanan> {
           const Divider(),
           KV('Berat', '${desimal(berat)} kg', strong: true),
           KV('Volume', '${vol.toStringAsFixed(3)} m³', strong: true),
-          gap10,
-          KendaraanMuat(berat, vol),
           if (kurang.isNotEmpty) ...[
             gap10,
             GkBanner(icon: Icons.straighten_rounded, soft: Soft.amber, text: 'Ukuran/berat kardus belum diisi: ${kurang.join(', ')}. Isi di data barang supaya berat & volume akurat.'),

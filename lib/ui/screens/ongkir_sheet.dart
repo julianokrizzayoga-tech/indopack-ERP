@@ -162,8 +162,6 @@ Future<void> bandingkanOngkirSheet(BuildContext context) async {
               KV('Susunan', [if (k.koli > 0) '${k.koli} dus', if (k.pack > 0) '${k.pack} pack'].join(' + ')),
               KV('Berat', '${desimal(k.beratKg)} kg', strong: true),
               KV('Volume', '${(k.volumeCm3 / 1e6).toStringAsFixed(3)} m³', strong: true),
-              gap10,
-              KendaraanMuat(k.beratKg, k.volumeCm3 / 1e6),
             ]),
           ),
         ],
@@ -362,7 +360,7 @@ Future<void> _tarifSheet(BuildContext context,
         ],
         if (pickup) ...[
           const Divider(height: 28),
-          const GkBanner(icon: Icons.storefront_rounded, soft: Soft.ok, text: 'Diambil sendiri oleh customer: tanpa ongkir, ekspedisi, dan kendaraan.'),
+          const GkBanner(icon: Icons.storefront_rounded, soft: Soft.ok, text: 'Diambil sendiri oleh customer: tanpa ongkir dan ekspedisi.'),
         ],
         if (sj != null && !pickup) ...[
           if ((kini?.kasOngkirId ?? '').isEmpty || bayarDiTujuan) ...[
@@ -583,75 +581,5 @@ Future<void> _tarifSheet(BuildContext context,
         ],
       ]);
     }),
-  );
-}
-
-
-/// Kendaraan antar sendiri yang muat untuk berat & volume ini (tanpa ongkir).
-class KendaraanMuat extends StatelessWidget {
-  const KendaraanMuat(this.kg, this.m3, {super.key});
-  final double kg, m3;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasil = muatKendaraan(kg, m3, gk.repo.kendaraan());
-    if (hasil.isEmpty) return const SizedBox.shrink();
-    final pas = kendaraanPas(hasil);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(child: Text('Kendaraan', style: tB)),
-        GkButton('Atur', kind: BtnKind.text, small: true, onTap: () => aturKendaraanSheet(context)),
-      ]),
-      for (final h in hasil)
-        KV(
-          h.k.nama,
-          h.rit == 1 ? 'muat · terisi ${(h.persen * 100).round()}%${identical(h, pas) ? ' · paling pas' : ''}' : '${h.rit}x jalan',
-          strong: identical(h, pas),
-          color: identical(h, pas) ? GK.ok : (h.rit > 1 ? GK.muted : null),
-        ),
-      if (pas == null) Text('Tidak muat sekali jalan di kendaraan mana pun: pakai ${hasil.last.k.nama} ${hasil.last.rit}x atau ekspedisi.', style: tSmall),
-    ]);
-  }
-}
-
-/// Owner/admin mengatur kapasitas kendaraan (dipakai semua HP).
-Future<void> aturKendaraanSheet(BuildContext context) async {
-  final baris = [
-    for (final k in gk.repo.kendaraan())
-      (TextEditingController(text: k.nama), TextEditingController(text: desimal(k.kg)), TextEditingController(text: desimal(k.m3))),
-  ];
-  double d(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
-  await showGkSheet<void>(
-    context,
-    title: 'Kendaraan',
-    builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Urutkan dari terkecil. Ruang muat dipakai ${(isiRuangKendaraan * 100).round()}% karena dus tidak bisa rapat penuh.', style: tSmall),
-          gap10,
-          for (var i = 0; i < baris.length; i++) ...[
-            Row(children: [
-              Expanded(flex: 3, child: GkField(label: 'Nama', controller: baris[i].$1, white: true)),
-              const SizedBox(width: 6),
-              Expanded(flex: 2, child: GkField(label: 'Maks kg', controller: baris[i].$2, keyboard: TextInputType.number, white: true)),
-              const SizedBox(width: 6),
-              Expanded(flex: 2, child: GkField(label: 'Ruang m³', controller: baris[i].$3, keyboard: TextInputType.number, white: true)),
-              IconButton(icon: const Icon(Icons.close_rounded), tooltip: 'Hapus', onPressed: () => set(() => baris.removeAt(i))),
-            ]),
-            gap10,
-          ],
-          GkButton('Tambah kendaraan', icon: Icons.add_rounded, kind: BtnKind.text, small: true,
-              onTap: () => set(() => baris.add((TextEditingController(), TextEditingController(), TextEditingController())))),
-          const SizedBox(height: 12),
-          GkButton('Simpan', wide: true, onTap: () async {
-            final l = <Kendaraan>[
-              for (final (n, kg, m3) in baris)
-                if (n.text.trim().isNotEmpty && d(kg) > 0 && d(m3) > 0) (nama: n.text.trim(), kg: d(kg), m3: d(m3)),
-            ];
-            final ok = await gk.act(ctx, (r) async {
-              await r.simpanKendaraan(l);
-              return true;
-            }, done: 'Kendaraan disimpan');
-            if (ok == true && ctx.mounted) Navigator.pop(ctx);
-          }),
-        ])),
   );
 }

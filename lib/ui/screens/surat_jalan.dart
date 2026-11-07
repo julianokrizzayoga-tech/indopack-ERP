@@ -129,7 +129,7 @@ class _SuratJalanListScreenState extends State<SuratJalanListScreen> {
           back: true,
           actions: [
             GkIconButton(icon: Icons.checklist_rounded, label: 'Rencana muat (beberapa surat jalan)', onTap: () => _rencanaMuat(context)),
-            GkIconButton(icon: Icons.local_shipping_outlined, label: 'Hitung muatan & kendaraan', onTap: () => bandingkanOngkirSheet(context)),
+            GkIconButton(icon: Icons.local_shipping_outlined, label: 'Hitung muatan', onTap: () => bandingkanOngkirSheet(context)),
           ],
           children: [
             UnderlineTabs<_TabSj>(
@@ -328,7 +328,7 @@ void _cetakSj(BuildContext context, SuratJalanEntity s) {
 
 
 /// Rencana muat harian (Odoo: batch transfer): pilih surat jalan yang searah / dijemput ekspedisi bersamaan,
-/// lihat total koli, berat, volume, kendaraan yang pas, lalu bagikan daftar muat ke sopir atau ekspedisi.
+/// lihat total koli, berat, dan volume, lalu bagikan daftar muat ke ekspedisi.
 Future<void> _rencanaMuat(BuildContext context) {
   final calon = gk.db.store.suratJalans.values.where((s) => !sjDiterima(s)).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   if (calon.isEmpty) {
@@ -378,8 +378,6 @@ Future<void> _rencanaMuat(BuildContext context) {
           KV('Total', '${dipilih.length} surat jalan · ${semua.length} koli', strong: true),
           KV('Berat', '${desimal(double.parse(kg.toStringAsFixed(1)))} kg'),
           KV('Volume', '${m3.toStringAsFixed(3)} m³'),
-          gap10,
-          KendaraanMuat(kg, m3),
           const SizedBox(height: 12),
           GkButton('Bagikan daftar muat', icon: Icons.share_rounded, wide: true, onTap: () => SharePlus.instance.share(ShareParams(text: teks()))),
         ],

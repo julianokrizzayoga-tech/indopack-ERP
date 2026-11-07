@@ -117,47 +117,6 @@ String tulisKemasan(List<Kemasan> l) => l
     .map((k) => [k.id, k.nama.replaceAll('|', '/'), k.isiDus, k.p, k.l, k.t, k.kosong, k.isiPack, k.pp, k.pl, k.pt, k.kosongPack, k.maxKg, k.penuh].join('|'))
     .join('\n');
 
-/// Kendaraan antar sendiri: kapasitas berat (kg) dan ruang muat (m3).
-typedef Kendaraan = ({String nama, double kg, double m3});
-
-/// Perkiraan umum, bisa diubah owner di "Atur kendaraan".
-const kendaraanBawaan = <Kendaraan>[
-  (nama: 'Motor', kg: 20, m3: 0.06),
-  (nama: 'Sedan', kg: 100, m3: 0.3),
-  (nama: 'MPV', kg: 300, m3: 1.0),
-  (nama: 'Engkel 1 ton', kg: 1000, m3: 4.0),
-  (nama: 'Engkel 2 ton', kg: 2000, m3: 8.0),
-];
-
-/// Dus tidak bisa mengisi ruang 100%: dipakai 85% ruang muat.
-/// shortcut: satu faktor untuk semua kendaraan; jadikan per kendaraan bila owner minta.
-const isiRuangKendaraan = .85;
-
-List<Kendaraan> bacaKendaraan(String? teks) {
-  final l = <Kendaraan>[
-    for (final b in (teks ?? '').split('\n'))
-      if (b.split('|') case [final n, final kg, final m3] when n.trim().isNotEmpty && (double.tryParse(kg) ?? 0) > 0 && (double.tryParse(m3) ?? 0) > 0)
-        (nama: n.trim(), kg: double.parse(kg), m3: double.parse(m3)),
-  ];
-  return l.isEmpty ? kendaraanBawaan : l;
-}
-
-String tulisKendaraan(List<Kendaraan> l) => l.map((k) => '${k.nama.replaceAll('|', '/')}|${k.kg}|${k.m3}').join('\n');
-
-typedef MuatKendaraan = ({Kendaraan k, double persen, int rit});
-
-/// Tiap kendaraan: persen = kapasitas terpakai (berat atau ruang, mana yang lebih penuh); rit = jumlah jalan.
-List<MuatKendaraan> muatKendaraan(double kg, double m3, List<Kendaraan> daftar) => [
-      for (final k in daftar)
-        (() {
-          final p = math.max(kg / k.kg, m3 / (k.m3 * isiRuangKendaraan));
-          return (k: k, persen: p, rit: math.max(1, (p - 1e-9).ceil()));
-        })(),
-    ];
-
-/// Kendaraan terkecil (urutan daftar) yang cukup sekali jalan; null bila tidak ada.
-MuatKendaraan? kendaraanPas(List<MuatKendaraan> l) => l.where((m) => m.rit == 1).firstOrNull;
-
 /// Kode kurir Biteship dari nama ekspedisi yang diketik (untuk lacak resi); null bila tidak dikenal.
 String? kodeKurirDari(String? nama) {
   final n = (nama ?? '').toLowerCase().replaceAll(' ', '');

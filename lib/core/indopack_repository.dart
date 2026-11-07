@@ -17,7 +17,7 @@ import 'catat_galat.dart';
 import 'opname.dart';
 import 'opname_berkala.dart';
 import 'tindak_lanjut.dart';
-import 'ongkir.dart' show Kemasan, Kendaraan, KinerjaKurir, bacaKemasan, bacaKendaraan, kunciKurir, tulisKemasan, tulisKendaraan;
+import 'ongkir.dart' show Kemasan, KinerjaKurir, bacaKemasan, kunciKurir, tulisKemasan;
 
 // ----------------------------------------------------
 // DOMAIN DATA CLASSES
@@ -6120,8 +6120,6 @@ class IndopackRepository {
   /// Mesin aktif dari Aturan produksi (kosong = satu mesin dengan kecepatan bawaan).
   List<Mesin> mesinAktif([CompanyProfileEntity? p]) => Mesin.baca((p ?? db.store.companyProfile)?.daftarMesin).where((m) => m.aktif).toList();
 
-  List<Kendaraan> kendaraan() => bacaKendaraan(db.store.companyProfile?.daftarKendaraan);
-
   /// Ringkasan nilai aset stok: modal FIFO (sisa batch x harga beli batch; stok di luar batch pakai harga beli master),
   /// potensi nilai jual, total pcs dan setara dus.
   ({int pcs, double dus, double modal, double jual}) ringkasanAsetStok() {
@@ -6270,11 +6268,6 @@ class IndopackRepository {
       packTinggi: k.pt,
       packBerat: g > 0 && k.isiPack > 0 ? k.kosongPack + k.isiPack * g : 0,
     );
-  }
-
-  Future<void> simpanKendaraan(List<Kendaraan> daftar) async {
-    final p = db.store.companyProfile ?? const CompanyProfileEntity();
-    await saveCompanyProfile(p.copyWith(daftarKendaraan: tulisKendaraan(daftar), updatedAt: DateTime.now().millisecondsSinceEpoch));
   }
 
   Future<void> simpanMesin(List<Mesin> daftar) async {
@@ -6895,7 +6888,7 @@ class IndopackRepository {
     );
   }
 
-  /// Barang diambil sendiri oleh customer (pickup): tanpa ongkir, ekspedisi, dan kendaraan.
+  /// Barang diambil sendiri oleh customer (pickup): tanpa ongkir dan ekspedisi.
   static bool diambilSendiri(SuratJalanEntity s) => (s.namaKurir ?? '').trim().toLowerCase() == 'diambil sendiri';
 
   /// Ongkir surat jalan ini ditagihkan ke customer (piutang)?

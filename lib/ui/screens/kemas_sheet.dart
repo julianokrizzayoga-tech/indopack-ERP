@@ -7,7 +7,6 @@ import '../../core/kemas.dart';
 import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
-import 'ongkir_sheet.dart' show KendaraanMuat;
 
 double _d(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
 
@@ -21,7 +20,7 @@ Future<void> kemasSheet(BuildContext context, SuratJalanEntity sj) async {
     title: 'Kemas ${sj.nomorSuratJalan}',
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
       final tagih = tagihTotal(koli, aturan), tagihOto = tagihTotal(otomatis, aturan);
-      final kg = koli.fold(0.0, (a, k) => a + k.kg), m3 = koli.fold(0.0, (a, k) => a + volumeKoli(k)) / 1e6;
+      final kg = koli.fold(0.0, (a, k) => a + k.kg);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Usulan otomatis: ${otomatis.length} koli · ditagih $tagihOto kg (÷${aturan.pembagi})', style: tSmall),
         gap10,
@@ -29,8 +28,6 @@ Future<void> kemasSheet(BuildContext context, SuratJalanEntity sj) async {
             color: tagih < tagihOto ? GK.ok : null),
         if (tagih < tagihOto) Text('Hemat ${tagihOto - tagih} kg berat ditagih dibanding usulan', style: TextStyle(color: GK.ok, fontWeight: FontWeight.w700)),
         if (tagih > tagihOto) Text('Lebih berat ${tagih - tagihOto} kg dari usulan', style: TextStyle(color: GK.red)),
-        gap10,
-        KendaraanMuat(kg, m3),
         gap10,
         Text('Centang koli yang mau digabung, atau ketuk untuk ubah.', style: tSmall),
         GkList(children: [
