@@ -14,6 +14,7 @@ import 'package:gudangku/core/xlsx.dart' show bacaBarisXlsx;
 import 'package:gudangku/core/kemas.dart';
 import 'package:gudangku/core/pdf_service.dart';
 import 'package:gudangku/main.dart';
+import 'package:xml/xml.dart';
 
 late AppDatabase db;
 late IndopackRepository repo;
@@ -620,10 +621,17 @@ void main() {
       ModulLaporan.stockOpname: (['Stock Opname'], 'Dampak Finansial (Rp)'),
       ModulLaporan.kinerjaOperator: (['Kinerja Operator'], 'Alasan Telat'),
     };
+    final logo = File('assets/logo_ipl.png').readAsBytesSync();
     for (final e in harap.entries) {
-      final bytes = await LaporanExcel.buat(repo, e.key, '2026-10-01', '2026-10-31');
+      final bytes = await LaporanExcel.buat(repo, e.key, '2026-10-01', '2026-10-31', logo: logo);
       File('build/tampilan/excel_${e.key.name}.xlsx')..createSync(recursive: true)..writeAsBytesSync(bytes);
       final arsip = ZipDecoder().decodeBytes(bytes);
+      // Semua bagian XML harus valid (Excel menolak file bila satu saja rusak).
+      for (final f in arsip.files.where((f) => f.name.endsWith('.xml') || f.name.endsWith('.rels'))) {
+        expect(() => XmlDocument.parse(utf8.decode(f.content as List<int>)), returnsNormally, reason: '${e.key} ${f.name}');
+      }
+      // Tabel bergaya file Indopack: logo di baris judul.
+      expect(arsip.files.any((f) => f.name.startsWith('xl/media/')), isTrue, reason: '${e.key} logo');
       final wb = utf8.decode(arsip.findFile('xl/workbook.xml')!.content as List<int>);
       for (final s in e.value.$1) {
         expect(wb, contains('name="$s"'), reason: '${e.key} sheet $s');

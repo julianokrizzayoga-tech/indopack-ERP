@@ -139,9 +139,15 @@ const _rupiah = '"Rp "#,##0';
 const _qty = '#,##0';
 const _persen = '0.0%';
 const _tanggal = 'dd/mm/yyyy';
-const _kuning = 'FFFF00';
+// Warna file Indopack (STOCK CUP & PEMBUKUAN): pita dan kepala tabel merah tua, tulisan putih.
+const _merahTua = '980000';
+const _putih = 'FFFFFF';
 
-const _header = _G(bold: true, size: 11, latar: _kuning, rata: xls.HAlignType.center, kotak: true, tengahV: true);
+/// Logo untuk baris judul tabel; diisi LaporanExcel.buat sebelum menulis sheet.
+/// shortcut: variabel modul, aman selama laporan dibuat satu per satu; jadikan parameter bila dibuat paralel.
+List<int>? _logoLaporan;
+
+const _header = _G(bold: true, size: 11, latar: _merahTua, warna: _putih, rata: xls.HAlignType.center, kotak: true, tengahV: true);
 const _teks = _G(kotak: true, tengahV: true, rata: xls.HAlignType.left);
 const _teksTengah = _G(kotak: true, tengahV: true, rata: xls.HAlignType.center);
 const _uang = _G(kotak: true, tengahV: true, rata: xls.HAlignType.right, fmt: _rupiah);
@@ -149,9 +155,10 @@ const _jumlah = _G(kotak: true, tengahV: true, rata: xls.HAlignType.right, fmt: 
 const _pct = _G(kotak: true, tengahV: true, rata: xls.HAlignType.right, fmt: _persen);
 const _tgal = _G(kotak: true, tengahV: true, rata: xls.HAlignType.center, fmt: _tanggal);
 const _peringatan = _G(bold: true, kotak: true, tengahV: true, rata: xls.HAlignType.right);
-const _totalDasar = _G(bold: true, size: 11, latar: _kuning, rata: xls.HAlignType.right, kotak: true, tengahV: true);
-const _banner = _G(bold: true, latar: _kuning, rata: xls.HAlignType.left, kotak: true, tengahV: true);
-const _ringkasLabel = _G(bold: true, latar: _kuning, rata: xls.HAlignType.left, kotak: true, tengahV: true);
+const _totalDasar = _G(bold: true, size: 11, latar: _merahTua, warna: _putih, rata: xls.HAlignType.right, kotak: true, tengahV: true);
+const _banner = _G(bold: true, latar: _merahTua, warna: _putih, rata: xls.HAlignType.left, kotak: true, tengahV: true);
+const _ringkasLabel = _G(bold: true, latar: _merahTua, warna: _putih, rata: xls.HAlignType.left, kotak: true, tengahV: true);
+const _judul = _G(bold: true, size: 13, latar: _merahTua, warna: _putih, rata: xls.HAlignType.center, tengahV: true);
 
 /// Satu sheet tabel: tulis sel, header di baris 2, baris TOTAL dengan rumus SUM, lebar kolom otomatis.
 class _Tabel {
@@ -185,9 +192,26 @@ class _Tabel {
   }
 
   void header(List<String> kolom, {int baris = 2}) {
+    if (baris == 2) judul(kolom.length);
     for (var i = 0; i < kolom.length; i++) {
       sel(baris, i + 1, kolom[i], _header);
     }
+  }
+
+  /// Baris 1 seperti file Indopack: logo di kolom A, pita judul merah dari kolom B sampai kolom [sampaiKol].
+  void judul(int sampaiKol) {
+    ws.setRowHeight(1, 36);
+    final png = _logoLaporan;
+    if (png != null && png.length > 24) {
+      int u32(int i) => (png[i] << 24) | (png[i + 1] << 16) | (png[i + 2] << 8) | png[i + 3];
+      ws.addPicture(png, 1, 1, lebar: 120, tinggi: 120 * u32(20) / u32(16), geserX: 4, geserY: 3); // rasio dari header PNG
+    }
+    final akhir = math.max(2, sampaiKol);
+    for (var c = 2; c <= akhir; c++) {
+      _judul.pasang(ws.getRangeByIndex(1, c).cellStyle);
+    }
+    ws.getRangeByIndex(1, 2).setText('${ws.name.toUpperCase()} · INDOPACK LESTARI');
+    ws.merge(1, 2, 1, akhir);
   }
 
   /// writeTotalRow Kotlin: seluruh lebar tabel kuning, "TOTAL" di [labelKol], SUM di kolom angka.
@@ -507,7 +531,17 @@ Future<Uint8List?> _logoIpl() async {
 
 class LaporanExcel {
   /// Satu modul laporan = satu file .xlsx, sama dengan ReportsViewModel.exportReport Kotlin.
-  static Future<Uint8List> buat(IndopackRepository repo, ModulLaporan modul, String dari, String sampai) async {
+  /// [logo]: PNG untuk baris judul; bawaannya assets/logo_ipl.png.
+  static Future<Uint8List> buat(IndopackRepository repo, ModulLaporan modul, String dari, String sampai, {List<int>? logo}) async {
+    _logoLaporan = logo ?? await _logoIpl();
+    try {
+      return await _buat(repo, modul, dari, sampai);
+    } finally {
+      _logoLaporan = null; // ekspor dari layar lain (tanpa logo) tidak ikut terbawa logo laporan ini
+    }
+  }
+
+  static Future<Uint8List> _buat(IndopackRepository repo, ModulLaporan modul, String dari, String sampai) async {
     final wb = xls.Workbook();
     final s = repo.db.store;
     final produk = {for (final p in s.products.values) p.kodeBarang: p};
@@ -516,10 +550,10 @@ class LaporanExcel {
     switch (modul) {
       case ModulLaporan.pembukuanIndopack:
         final (d, a) = _periodeHarian(dari, sampai);
-        return buatPembukuanIndopack(repo, d, a, logo: await _logoIpl());
+        return buatPembukuanIndopack(repo, d, a, logo: _logoLaporan);
       case ModulLaporan.stokIndopack:
         final (d, a) = _periodeHarian(dari, sampai);
-        return buatStokIndopack(repo, d, a, logo: await _logoIpl());
+        return buatStokIndopack(repo, d, a, logo: _logoLaporan);
       case ModulLaporan.masterKatalog:
         _katalog(wb, s.products.values.toList());
       case ModulLaporan.rekapMutasi:
@@ -752,7 +786,7 @@ class LaporanExcel {
     }
     final rataMargin = gOmset > 0 ? gLaba / gOmset * 100 : 0.0;
 
-    const hdr = _G(bold: true, latar: _kuning, rata: xls.HAlignType.center, kotak: true, tengahV: true);
+    const hdr = _header;
     final rLabel = _ringkasLabel, rQty = _ringkasLabel.dengan(rata: xls.HAlignType.right, fmt: _qty);
     final rUang = _ringkasLabel.dengan(rata: xls.HAlignType.right, fmt: _rupiah), rPct = _ringkasLabel.dengan(rata: xls.HAlignType.right, fmt: _persen);
     final peringatanPct = _peringatan.dengan(fmt: _persen);
@@ -767,7 +801,7 @@ class LaporanExcel {
 
     // SHEET 1: RINGKASAN BISNIS & PIUTANG
     {
-      final t = _Tabel(_sheetBaru(wb, 'Ringkasan Bisnis & Piutang'));
+      final t = _Tabel(_sheetBaru(wb, 'Ringkasan Bisnis & Piutang'))..judul(11);
       var r = 2;
       banner(t, r++, 'RINGKASAN EKSEKUTIF POSISI KAS & PIUTANG ($periode)', 5);
       for (final (l, v) in [
@@ -839,11 +873,13 @@ class LaporanExcel {
         }
       }
       t.autosize(11);
+      // Kolom A hanya berisi "No"; judul dan label ringkasan digabung lintas kolom, jadi jangan ikut melebarkannya.
+      t.ws.setColumnWidth(1, 18.75);
     }
 
     // SHEET 2: MASTER LIST OF CUSTOMER (31 kolom identik template pabrik)
     {
-      final t = _Tabel(_sheetBaru(wb, 'Master List of Customer'));
+      final t = _Tabel(_sheetBaru(wb, 'Master List of Customer'))..judul(31);
       const kolom = ['Nomor Order', 'Tanggal', 'Tahun', 'Bulan', 'Customer', 'Lokasi', 'Jenis/Material Body', 'Warna', 'Jenis/Material Tutup', 'Warna Tutup',
           'Size Cup', 'Print/Sablon', 'Jumlah (Dus)', 'QTY (Pcs)', 'Modal Cup', 'Modal Tutup', 'Modal Sablon', 'Marketing', 'Ongkir', 'Diskon',
           'Total Modal\n(per pcs)', 'Harga Jual\n(per pcs)', 'Profit\n(per pcs)', 'Total Modal\n(Jumlah orderan)', 'Omset', 'Profit\n(Jumlah orderan)',
@@ -899,7 +935,7 @@ class LaporanExcel {
 
     // SHEET 3: AUDIT & KONTROL MARGIN KRITIS (< 15%)
     {
-      final t = _Tabel(_sheetBaru(wb, 'Audit & Kontrol Margin Kritis'));
+      final t = _Tabel(_sheetBaru(wb, 'Audit & Kontrol Margin Kritis'))..judul(9);
       var r = 2;
       banner(t, r++, 'AUDIT RISIKO & ORDER DENGAN MARGIN KRITIS (< 15%)', 9);
       const hc = ['No', 'Tanggal', 'No Invoice', 'Customer', 'Barang', 'Harga Jual', 'Total HPP', 'Margin (%)', 'Potensi Risiko & Rekomendasi'];
@@ -923,6 +959,7 @@ class LaporanExcel {
         t.ws.merge(r, 1, r, 9);
       }
       t.autosize(9);
+      t.ws.setColumnWidth(1, 18.75); // sama: teks judul dan pesan kosong digabung lintas kolom
     }
   }
 
@@ -1436,7 +1473,7 @@ class LaporanExcel {
   static Uint8List riwayatPesanan(CustomerEntity c, List<InvoiceEntity> invoices, Map<String, List<InvoiceItemEntity>> itemPerInvoice) {
     final wb = xls.Workbook();
     final t = _Tabel(_sheetBaru(wb, 'Riwayat Pesanan'));
-    const ring = _G(bold: true, latar: _kuning, kotak: true, tengahV: true);
+    const ring = _ringkasLabel;
     const teksWrap = _G(kotak: true, tengahV: true, wrap: true);
     t.sel(1, 1, 'CUSTOMER:', ring);
     t.sel(1, 2, c.namaCustomer + ((c.namaBisnis ?? '').isNotEmpty ? ' (${c.namaBisnis})' : ''), teksWrap);

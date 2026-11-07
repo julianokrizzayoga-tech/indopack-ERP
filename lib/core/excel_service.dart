@@ -12,13 +12,14 @@ import 'indopack_repository.dart';
 /// ExcelStyleHelper
 /// Port dari ExcelStyleHelper.kt
 /// Standar seragam untuk laporan akuntan IndoPack:
-/// - Header solid yellow (#FFFF00)
+/// - Header merah tua tulisan putih, sama dengan file STOCK CUP & PEMBUKUAN Indopack
 /// - Format angka: Rupiah (Rp #,##0), Qty (#,##0), Persen (0.0%), Tanggal (dd/mm/yyyy)
 class ExcelStyleHelper {
-  static const String yellowHeaderHex = '#FFFF00';
+  static const String headerHex = '#980000';
 
   static void styleHeader(xls.Range range) {
-    range.cellStyle.backColor = yellowHeaderHex;
+    range.cellStyle.backColor = headerHex;
+    range.cellStyle.fontColor = 'FFFFFF';
     range.cellStyle.bold = true;
     range.cellStyle.hAlign = xls.HAlignType.center;
     range.cellStyle.vAlign = xls.VAlignType.center;

@@ -148,11 +148,13 @@ void main() {
   });
 
   group('ExcelExportTest', () {
-    // Kotlin hanya menulis file contoh; di sini dicek: header laporan berlatar kuning solid #FFFF00 (ExcelStyleHelper).
-    test('testExportYellowColor', () async {
+    // Header laporan mengikuti file Indopack owner: latar merah tua #980000, tulisan putih (dulu kuning seperti Kotlin).
+    test('header ekspor merah tua tulisan putih seperti file Indopack', () async {
       final bytes = await ExcelService.exportMasterKatalogBarang(const [ProductEntity(kodeBarang: 'TEST01', namaBarang: 'Cup 12oz Indopack', stockQty: 10000)]);
       final styles = utf8.decode(ZipDecoder().decodeBytes(bytes).findFile('xl/styles.xml')!.content as List<int>);
-      expect(styles, contains('<patternFill patternType="solid"><fgColor rgb="FFFFFF00"/>'));
+      expect(styles, contains('<patternFill patternType="solid"><fgColor rgb="FF980000"/>'));
+      expect(styles, contains('<color rgb="FFFFFFFF"/>'));
+      expect(styles, isNot(contains('FFFFFF00')));
     });
   });
 
