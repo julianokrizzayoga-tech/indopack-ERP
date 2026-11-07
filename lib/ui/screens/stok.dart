@@ -26,6 +26,7 @@ import '../../core/opname_bersama.dart';
 import '../../core/opname_berkala.dart';
 import 'ekspor.dart' show bagikanXlsx, pilihPeriodeEkspor;
 import 'restock.dart' show BarangMasukScreen;
+import 'hpp.dart' show pilihDariDaftar;
 
 enum _Saring { semua, menipis, habis, lambat }
 
@@ -1058,18 +1059,20 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
             gap10,
             Row(children: [
               Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _km == null ? '' : _kemasan,
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: 'Kemasan', filled: true, fillColor: GK.surface, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('Isi manual di bawah')),
-                    for (final k in gk.repo.kemasan()) DropdownMenuItem(value: k.id, child: Text(k.nama, overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: (v) => setState(() {
-                    _kemasan = v ?? '';
-                    if (_km != null) _isiDus = _km!.isiDus;
-                  }),
+                child: GkField(
+                  key: ValueKey(_kemasan),
+                  label: 'Kemasan',
+                  initial: _km?.nama ?? 'Isi manual di bawah',
+                  readOnly: true,
+                  icon: Icons.arrow_drop_down_rounded,
+                  onTap: () async {
+                    final k = await pilihDariDaftar(context, 'Pilih kemasan', [('', 'Isi manual di bawah'), for (final x in gk.repo.kemasan()) (x.id, x.nama)]);
+                    if (k == null || !mounted) return;
+                    setState(() {
+                      _kemasan = k;
+                      if (_km != null) _isiDus = _km!.isiDus;
+                    });
+                  },
                 ),
               ),
               IconButton(

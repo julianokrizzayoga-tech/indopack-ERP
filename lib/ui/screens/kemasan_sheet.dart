@@ -40,14 +40,14 @@ Future<void> kelolaKemasanSheet(BuildContext context) => showGkSheet<void>(
                       ' · ${k.penuh > 0 ? '${desimal(k.penuh)} kg ditimbang' : 'belum ditimbang'} · ${pakai(k)} SKU${cek(k)}',
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () async {
-                    await _ubahKemasan(ctx, k);
+                    await ubahKemasanSheet(ctx, k);
                     set(() {});
                   },
                 ),
             ]),
           gap10,
           GkButton('Tambah kemasan', icon: Icons.add_rounded, kind: BtnKind.tonal, wide: true, onTap: () async {
-            await _ubahKemasan(ctx, null);
+            await ubahKemasanSheet(ctx, null);
             set(() {});
           }),
           gap10,
@@ -68,7 +68,7 @@ Future<void> kelolaKemasanSheet(BuildContext context) => showGkSheet<void>(
       }),
     );
 
-Future<void> _ubahKemasan(BuildContext context, Kemasan? lama) async {
+Future<void> ubahKemasanSheet(BuildContext context, Kemasan? lama) async {
   String isi(double v) => v > 0 ? desimal(v) : '';
   final nama = TextEditingController(text: lama?.nama);
   final isiDus = TextEditingController(text: lama == null ? '' : '${lama.isiDus}');
@@ -80,69 +80,91 @@ Future<void> _ubahKemasan(BuildContext context, Kemasan? lama) async {
   final maks = TextEditingController(text: isi(lama?.maxKg ?? 0));
   // Bantu hitung berat dus kosong dari data seperti foto owner: dus penuh 4,9 kg, 2.000 pcs x 2 gr -> kosong 0,9 kg.
   final penuh = TextEditingController(text: isi(lama?.penuh ?? 0)), perPcs = TextEditingController();
+  var bukaPack = (lama?.isiPack ?? 0) > 0;
   await showGkSheet<void>(
     context,
     title: lama == null ? 'Kemasan baru' : lama.nama,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
       final vol = _d(p) * _d(l) * _d(t);
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        GkField(label: 'Nama kemasan, mis. Dus Cup Ulir 16oz', controller: nama, white: true),
-        gap10,
-        Text('Ukur dus yang sudah terisi & dilakban, sisi terluar, bulatkan ke atas per cm.', style: tSmall),
-        gap10,
-        GkField(label: 'Isi per dus (pcs)', controller: isiDus, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
-        gap10,
-        Row(children: [
-          Expanded(child: GkField(label: 'P (cm)', controller: p, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {}))),
-          const SizedBox(width: 6),
-          Expanded(child: GkField(label: 'L (cm)', controller: l, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {}))),
-          const SizedBox(width: 6),
-          Expanded(child: GkField(label: 'T (cm)', controller: t, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {}))),
+      Widget kartu(String judul, List<Widget> isi) => GkCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text(judul, style: tB), gap10, ...isi]),
+          );
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        kartu('Identitas dus', [
+          GkField(label: 'Nama kemasan', hint: 'Mis. Dus Cup Ulir 16oz', controller: nama),
+          gap10,
+          GkField(label: 'Isi per dus (pcs)', controller: isiDus, keyboard: TextInputType.number, onChanged: (_) => set(() {})),
         ]),
-        if (vol > 0) ...[const SizedBox(height: 6), Text('Volume ${(vol / 1e6).toStringAsFixed(3)} m³ · berat volume ${desimal(vol / 6000)} kg (÷6000)', style: tSmall)],
         gap10,
-        GkField(label: 'Berat 1 dus penuh, ditimbang (kg)', controller: penuh, keyboard: TextInputType.number, white: true, onChanged: (_) => set(() {})),
-        const SizedBox(height: 4),
-        Text(
-            _d(penuh) > 0
-                ? 'Label & ongkir memakai angka timbangan ini.'
-                : 'Timbang 1 dus penuh yang sudah dilakban. Tanpa ini berat dihitung dari gramatur dan label ditandai perkiraan.',
-            style: TextStyle(fontSize: 12, color: _d(penuh) > 0 ? GK.ok : GK.amberMid, fontWeight: FontWeight.w600)),
+        kartu('Ukuran luar dus', [
+          Text('Ukur dus yang sudah terisi dan dilakban, bulatkan ke atas per cm.', style: tSmall),
+          gap10,
+          Row(children: [
+            Expanded(child: GkField(label: 'P (cm)', controller: p, keyboard: TextInputType.number, onChanged: (_) => set(() {}))),
+            const SizedBox(width: 8),
+            Expanded(child: GkField(label: 'L (cm)', controller: l, keyboard: TextInputType.number, onChanged: (_) => set(() {}))),
+            const SizedBox(width: 8),
+            Expanded(child: GkField(label: 'T (cm)', controller: t, keyboard: TextInputType.number, onChanged: (_) => set(() {}))),
+          ]),
+          if (vol > 0) ...[
+            gap10,
+            KV('Volume', '${(vol / 1e6).toStringAsFixed(3)} m³'),
+            KV('Berat volume (÷6000)', '${desimal(vol / 6000)} kg'),
+          ],
+        ]),
         gap10,
-        Text('Berat dus kosong dipakai untuk dus sisa (tidak penuh).', style: tSmall),
-        const SizedBox(height: 6),
-        Row(children: [
-          Expanded(child: GkField(label: 'Dus kosong + lakban (kg)', controller: kosong, keyboard: TextInputType.number, white: true)),
-          const SizedBox(width: 6),
-          Expanded(child: GkField(label: 'atau hitung: gr/pcs', controller: perPcs, keyboard: TextInputType.number, white: true)),
-          TextButton(
-            onPressed: () {
+        kartu('Berat', [
+          GkField(label: 'Berat 1 dus penuh, ditimbang (kg)', controller: penuh, keyboard: TextInputType.number, onChanged: (_) => set(() {})),
+          const SizedBox(height: 6),
+          Text(
+              _d(penuh) > 0 ? 'Label dan ongkir memakai angka timbangan ini.' : 'Tanpa timbangan, berat dihitung dari gramatur dan label ditandai perkiraan.',
+              style: TextStyle(fontSize: 12, color: _d(penuh) > 0 ? GK.ok : GK.amberMid, fontWeight: FontWeight.w600)),
+          gap10,
+          Two(
+            GkField(label: 'Dus kosong (kg)', controller: kosong, keyboard: TextInputType.number),
+            GkField(label: 'Maks 1 dus (kg)', controller: maks, keyboard: TextInputType.number),
+          ),
+          gap10,
+          Text('Tidak tahu berat dus kosong? Hitung dari berat penuh dan gramatur.', style: tSmall),
+          gap10,
+          Row(children: [
+            Expanded(child: GkField(label: 'Gramatur (gr/pcs)', controller: perPcs, keyboard: TextInputType.number)),
+            const SizedBox(width: 8),
+            GkButton('Hitung', kind: BtnKind.outline, small: true, onTap: () {
               final k = _d(penuh) - _d(isiDus) * _d(perPcs) / 1000;
               if (k > 0) set(() => kosong.text = desimal(double.parse(k.toStringAsFixed(3))));
-            },
-            child: const Text('Hitung'),
-          ),
+            }),
+          ]),
         ]),
         gap10,
-        GkField(label: 'Berat maksimal 1 dus (kg, opsional)', controller: maks, keyboard: TextInputType.number, white: true),
-        const Divider(height: 24),
-        Text('Pack di dalam dus (opsional)', style: tSmall),
-        gap10,
-        Row(children: [
-          Expanded(child: GkField(label: 'Isi per pack (pcs)', controller: isiPack, keyboard: TextInputType.number, white: true)),
-          const SizedBox(width: 6),
-          Expanded(child: GkField(label: 'Plastik pack (gr)', controller: plastik, keyboard: TextInputType.number, white: true)),
-        ]),
-        gap10,
-        Row(children: [
-          Expanded(child: GkField(label: 'P (cm)', controller: pp, keyboard: TextInputType.number, white: true)),
-          const SizedBox(width: 6),
-          Expanded(child: GkField(label: 'L (cm)', controller: pl, keyboard: TextInputType.number, white: true)),
-          const SizedBox(width: 6),
-          Expanded(child: GkField(label: 'T (cm)', controller: pt, keyboard: TextInputType.number, white: true)),
-        ]),
+        GkCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            InkWell(
+              onTap: () => set(() => bukaPack = !bukaPack),
+              child: Row(children: [
+                Expanded(child: Text('Pack di dalam dus (opsional)', style: tB)),
+                Icon(bukaPack ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: GK.muted),
+              ]),
+            ),
+            if (bukaPack) ...[
+              gap10,
+              Two(
+                GkField(label: 'Isi per pack (pcs)', controller: isiPack, keyboard: TextInputType.number),
+                GkField(label: 'Plastik pack (gr)', controller: plastik, keyboard: TextInputType.number),
+              ),
+              gap10,
+              Row(children: [
+                Expanded(child: GkField(label: 'P (cm)', controller: pp, keyboard: TextInputType.number)),
+                const SizedBox(width: 8),
+                Expanded(child: GkField(label: 'L (cm)', controller: pl, keyboard: TextInputType.number)),
+                const SizedBox(width: 8),
+                Expanded(child: GkField(label: 'T (cm)', controller: pt, keyboard: TextInputType.number)),
+              ]),
+            ],
+          ]),
+        ),
         const SizedBox(height: 16),
-        GkButton('Simpan', wide: true, onTap: () async {
+        GkButton('Simpan', icon: Icons.check_rounded, wide: true, onTap: () async {
           final n = _d(isiDus).round();
           if (nama.text.trim().isEmpty || n <= 0 || vol <= 0) {
             toast(ctx, 'Isi nama, isi per dus, dan ukuran dus');
