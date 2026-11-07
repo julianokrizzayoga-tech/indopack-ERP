@@ -10,12 +10,14 @@ const _kunciTgl = 'notif_terkirim_tgl', _kunciIds = 'notif_terkirim_ids', _kunci
 /// Jeda penyegaran dari server. Di antaranya pekerja latar hanya membaca cache, yang tidak memakai kuota Firestore.
 const jedaCekAwan = Duration(hours: 12);
 
-/// Peringatan yang boleh dikirim sekarang, lalu ditandai terkirim. Tiap id sekali per hari, di app maupun di latar.
-Future<List<AlertNotification>> ambilNotifBaru(List<AlertNotification> alerts, Map<String, bool> saklar, String hari) async {
+/// Peringatan yang boleh dikirim sekarang, lalu ditandai terkirim. Saat app terbuka tiap id sekali per hari.
+/// [ulang]: pekerja latar mengingatkan lagi tiap putaran selama masalahnya masih ada, seperti app Kotlin;
+/// pembayaran masuk tetap sekali, karena itu kejadian, bukan keadaan yang menunggu tindakan.
+Future<List<AlertNotification>> ambilNotifBaru(List<AlertNotification> alerts, Map<String, bool> saklar, String hari, {bool ulang = false}) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload(); // isolate lain mungkin baru menulis
   final sudah = prefs.getString(_kunciTgl) == hari ? (prefs.getStringList(_kunciIds) ?? const <String>[]).toSet() : <String>{};
-  final baru = pilihUntukHp(alerts, saklar, sudah);
+  final baru = pilihUntukHp(alerts, saklar, ulang ? {for (final a in alerts) if (a.jenis == JenisAlert.dp && sudah.contains(a.id)) a.id} : sudah);
   if (baru.isNotEmpty) {
     await prefs.setString(_kunciTgl, hari);
     await prefs.setStringList(_kunciIds, [...sudah, ...baru.map((a) => a.id)]);

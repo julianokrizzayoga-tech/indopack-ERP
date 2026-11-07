@@ -64,7 +64,7 @@ class IndopackAlertService extends ChangeNotifier {
       _activeAlerts.add(AlertNotification(
         id: 'prod_overdue',
         jenis: JenisAlert.telat,
-        title: 'Produksi melewati deadline',
+        title: '⚠️ PRODUKSI MELEWATI DEADLINE!',
         body: '${overdueTasks.length} tugas produksi belum selesai dan melewati tanggal target.',
         isUrgent: true,
         route: 'production',
@@ -76,8 +76,8 @@ class IndopackAlertService extends ChangeNotifier {
       _activeAlerts.add(AlertNotification(
         id: 'prod_today',
         jenis: JenisAlert.telat,
-        title: 'Jadwal produksi hari ini (${todayTasks.length} tugas)',
-        body: '${todayTasks.take(2).map((t) => '${t.namaBarang} (${t.qtyTarget} pcs)').join(', ')} dijadwalkan selesai hari ini.',
+        title: '⚡ Jadwal Produksi Hari Ini (${todayTasks.length} Task)',
+        body: '${todayTasks.take(2).map((t) => '${t.namaBarang} (${t.qtyTarget} Pcs)').join(', ')}${todayTasks.length > 2 ? ' +${todayTasks.length - 2} task lain' : ''} dijadwalkan selesai hari ini. Periksa antrean mesin!',
         route: 'production',
         timestamp: now,
       ));
@@ -96,8 +96,8 @@ class IndopackAlertService extends ChangeNotifier {
       _activeAlerts.add(AlertNotification(
         id: 'stock_low',
         jenis: JenisAlert.stok,
-        title: habis > 0 ? '$habis barang habis' : 'Stok gudang menipis',
-        body: 'Ada ${lowStock.length} barang di bawah batas reorder. Periksa stok untuk restock.',
+        title: habis > 0 ? '⚠️ PERHATIAN: $habis Barang Habis!' : '📦 Stok Gudang Menipis',
+        body: 'Ada ${lowStock.length} item mendekati atau di bawah batas reorder. Periksa stok untuk restock.',
         isUrgent: habis > 0,
         route: 'stock',
         timestamp: now,
@@ -113,8 +113,8 @@ class IndopackAlertService extends ChangeNotifier {
       _activeAlerts.add(AlertNotification(
         id: 'shipment_today',
         jenis: JenisAlert.telat,
-        title: 'Pengiriman hari ini (${todayShipments.length} pesanan)',
-        body: 'Invoice ${todayShipments.take(2).map((i) => i.nomorInvoice).join(', ')} harus dikirim hari ini.',
+        title: '🚨 PENGIRIMAN HARI INI (${todayShipments.length} Pesanan)',
+        body: 'Invoice ${todayShipments.take(2).map((i) => i.nomorInvoice).join(', ')}${todayShipments.length > 2 ? ' (+${todayShipments.length - 2} pesanan lain)' : ''} harus dikirim hari ini. Pastikan barang siap dan resi/surat jalan terbit!',
         isUrgent: true,
         route: 'surat_jalan',
         timestamp: now,
@@ -127,7 +127,7 @@ class IndopackAlertService extends ChangeNotifier {
       _activeAlerts.add(AlertNotification(
         id: 'piutang_overdue',
         jenis: JenisAlert.jatuhTempo,
-        title: 'Piutang jatuh tempo (${jt.piutangJumlah} tagihan)',
+        title: '📌 Piutang lewat jatuh tempo (${jt.piutangJumlah})',
         body: 'Ada ${jt.piutangJumlah} piutang customer yang sudah jatuh tempo.',
         isUrgent: true,
         route: 'umur_piutang',
@@ -138,7 +138,7 @@ class IndopackAlertService extends ChangeNotifier {
       _activeAlerts.add(AlertNotification(
         id: 'hutang_jatuh_tempo',
         jenis: JenisAlert.jatuhTempo,
-        title: 'Hutang jatuh tempo (${jt.hutangJumlah})',
+        title: '💸 Utang jatuh tempo (${jt.hutangJumlah})',
         body: 'Ada ${jt.hutangJumlah} hutang supplier jatuh tempo dalam 2 hari.',
         isUrgent: true,
         route: 'hutang_piutang',

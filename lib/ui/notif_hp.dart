@@ -25,9 +25,6 @@ class NotifHp {
     channelDescription: 'Jatuh tempo, pembayaran, persetujuan, stok, produksi',
     importance: Importance.high,
     priority: Priority.high,
-    // Ikon kecil wajib putih (aturan Android); warna merah Indopack + logo berwarna di samping teks, seperti app lama.
-    color: Color(0xFFB61722),
-    largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
   );
 
   /// [mintaIzin] false di pekerja latar: tidak ada layar untuk menampilkan dialog izin.
@@ -39,7 +36,7 @@ class NotifHp {
       // shortcut: zona tetap WIB (gudang di Tangerang); pakai zona HP bila ada staf di WITA/WIT.
       tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
       await _p.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_notif')),
+        settings: const InitializationSettings(android: AndroidInitializationSettings('logo_cupprint')),
         onDidReceiveNotificationResponse: (r) {
           final ctx = kunciNavigasi.currentContext;
           if (ctx != null && (r.payload ?? '').isNotEmpty) bukaRute(ctx, r.payload!);
@@ -61,9 +58,9 @@ class NotifHp {
   static Map<String, bool> saklarDari(Box<dynamic> box) => {for (final k in JenisAlert.bawaan.keys) k: (box.get(k) as bool?) ?? JenisAlert.bawaan[k]!};
 
   /// Kirim peringatan baru (sekali per id per hari) sesuai saklar di pengaturan.
-  static Future<void> kirim(List<AlertNotification> alerts, Map<String, bool> saklar) async {
+  static Future<void> kirim(List<AlertNotification> alerts, Map<String, bool> saklar, {bool ulang = false}) async {
     if (!_siap) return;
-    for (final a in await ambilNotifBaru(alerts, saklar, isoTgl(DateTime.now()))) {
+    for (final a in await ambilNotifBaru(alerts, saklar, isoTgl(DateTime.now()), ulang: ulang)) {
       await _p.show(id: a.id.hashCode & 0x0fffffff, title: a.title, body: a.body, notificationDetails: const NotificationDetails(android: _kanal), payload: a.route);
     }
   }

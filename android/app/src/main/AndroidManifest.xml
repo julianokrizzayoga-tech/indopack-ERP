@@ -36,7 +36,7 @@
         <!-- Notifikasi push (FCM) saat app ditutup: ikon putih + warna merah Indopack, bukan kotak abu-abu. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_stat_notif" />
+            android:resource="@drawable/logo_cupprint" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
             android:resource="@color/notif_merah" />

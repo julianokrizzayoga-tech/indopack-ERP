@@ -49,7 +49,7 @@ Future<void> _cekPeringatan() async {
   final isOperator = !isOwner && FirebaseAuthManager.determineRoleForEmail(user.email ?? '') == UserRole.OPERATOR;
   await alerts.scanAlerts(isOwner: isOwner, isOperator: isOperator);
   await NotifHp.init(mintaIzin: false);
-  await NotifHp.kirim(alerts.alerts, await muatSaklarNotif());
+  await NotifHp.kirim(alerts.alerts, await muatSaklarNotif(), ulang: true);
 }
 
 class NotifLatar {
