@@ -1511,6 +1511,10 @@ void main() {
   test('testDataWipeKeepsMastersAndZeroesStock', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await kirim('I1');
+    db.store.cashflowTransactions['K1'] = const CashflowTransactionEntity(id: 'K1', tanggal: '2026-10-02', timestamp: 1, nominal: 250000, kategori: 'BAHAN', tipe: 'KELUAR', metodePembayaran: 'Bank', keterangan: '', statusApproval: 'Disetujui');
+    db.store.hutangPiutangs['H1'] = const HutangPiutangEntity(id: 'H1', tipe: 'HUTANG', pihak: 'Supplier', keterangan: '', nominal: 500000, tanggal: '2026-10-02', status: 'Belum Lunas', createdAt: 1);
+    final sebelum = await repo.getDashboardMetrics();
+    expect((sebelum.totalOmset > 0, sebelum.totalUangKeluar > 0, sebelum.totalHutang > 0), (true, true, true));
     expect(db.store.invoices, isNotEmpty);
     expect(db.stockMovements, isNotEmpty);
     final customer = db.store.customers.length, barang = db.store.products.length;
@@ -1518,6 +1522,9 @@ void main() {
     expect((db.store.invoices.length, db.store.payments.length, db.stockMovements.length, db.stockBatches.length, db.store.jurnals.length), (0, 0, 0, 0, 0));
     expect((db.store.customers.length, db.store.products.length), (customer, barang));
     expect(db.store.products.values.every((p) => p.stockQty == 0), isTrue);
+    // Ringkasan keuangan di dashboard dihitung dari data yang sudah kosong.
+    final m = await repo.getDashboardMetrics();
+    expect((m.totalOmset, m.totalUangMasukInvoice, m.totalUangKeluar, m.totalPiutang, m.totalHutang, m.nilaiStokGudang), (0, 0, 0, 0, 0, 0));
     db.hapusDataUji(kontak: true);
     expect(db.store.customers, isEmpty);
   });

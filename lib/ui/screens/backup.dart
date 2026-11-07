@@ -359,13 +359,14 @@ class _BackupScreenState extends State<BackupScreen> {
     );
     if (lanjut != true || !mounted) return;
     setState(() => _busy = true);
-    final n = await gk.act<int>(context, (r) async {
-      final zip = BackupData.buatZip(gk.local);
-      await BackupCloud.unggah(zip); // gagal = berhenti di sini, belum ada yang dihapus
-      final n = await FirestoreSyncManager.hapusDataUji(kontak: kontak, barang: barang);
-      gk.db.hapusDataUji(kontak: kontak, barang: barang);
-      return n;
-    });
+    final n = await gk.act<int>(
+      context,
+      (r) => hapusDataUjiBerurutan(
+        backup: () => BackupCloud.unggah(BackupData.buatZip(gk.local)),
+        hapusCloud: () => FirestoreSyncManager.hapusDataUji(kontak: kontak, barang: barang),
+        hapusHp: () => gk.db.hapusDataUji(kontak: kontak, barang: barang),
+      ),
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     if (n != null) {

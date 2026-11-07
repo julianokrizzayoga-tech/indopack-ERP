@@ -122,4 +122,39 @@ void main() {
   test('nama file backup tanpa ekstensi yang ditolak Cloudinary', () {
     expect(namaFileBackup(123), 'backup_indopack_123');
   });
+
+  group('hapus data uji berurutan', () {
+    Future<List<String>> jalankan({bool backupGagal = false, bool cloudGagal = false}) async {
+      final langkah = <String>[];
+      try {
+        await hapusDataUjiBerurutan(
+          backup: () async {
+            if (backupGagal) throw Exception('offline');
+            langkah.add('backup');
+          },
+          hapusCloud: () async {
+            if (cloudGagal) throw Exception('timeout');
+            langkah.add('cloud');
+            return 5;
+          },
+          hapusHp: () => langkah.add('hp'),
+        );
+      } catch (_) {
+        langkah.add('gagal');
+      }
+      return langkah;
+    }
+
+    test('semua berhasil: backup, cloud, lalu HP', () async {
+      expect(await jalankan(), ['backup', 'cloud', 'hp']);
+    });
+
+    test('backup gagal: tidak ada yang dihapus', () async {
+      expect(await jalankan(backupGagal: true), ['gagal']);
+    });
+
+    test('cloud gagal: HP tidak dikosongkan, karena sinkron akan mengisinya lagi', () async {
+      expect(await jalankan(cloudGagal: true), ['backup', 'gagal']);
+    });
+  });
 }

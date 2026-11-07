@@ -179,6 +179,19 @@ class BackupHelper {
   }
 }
 
+/// Urutan hapus data uji: backup, hapus di cloud, baru hapus di HP. Langkah yang gagal menghentikan semuanya:
+/// tanpa backup tidak ada yang dihapus, dan HP tidak dikosongkan selama cloud masih berisi (sinkron akan mengisinya lagi).
+Future<int> hapusDataUjiBerurutan({
+  required Future<void> Function() backup,
+  required Future<int> Function() hapusCloud,
+  required void Function() hapusHp,
+}) async {
+  await backup();
+  final n = await hapusCloud();
+  hapusHp();
+  return n;
+}
+
 /// Backup ke Cloudinary terenkripsi dengan kunci di Firestore.
 /// Tanpa ekstensi: Cloudinary menolak file .bin ("resources with extension bin are not allowed").
 String namaFileBackup(int timestamp) => 'backup_indopack_$timestamp';
