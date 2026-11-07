@@ -2,63 +2,52 @@
 // Tidak mengubah stok, kas, atau status apa pun.
 import 'helpers.dart' show Formatters;
 import 'indopack_repository.dart' show InvoiceWithDetails;
+import 'template_chat.dart' show teksChat;
 
 class PenawaranHarga {
   static const berlakuHari = 7;
 
-  static String buildPesan(InvoiceWithDetails d, String berlakuSampai) {
+  static String buildPesan(InvoiceWithDetails d, String berlakuSampai, [Map<String, String> tersimpan = const {}]) {
     final inv = d.invoice;
-    final sb = StringBuffer()..writeln('*PENAWARAN HARGA - INDOPACK LESTARI*');
     final c = d.customer;
-    if (c != null) sb.writeln('Kepada: ${c.namaCustomer}${(c.namaBisnis ?? '').trim().isNotEmpty ? ' (${c.namaBisnis})' : ''}');
-    sb
-      ..writeln('Ref: ${inv.nomorInvoice}')
-      ..writeln('--------------------------------');
-
     bool tutup(String t) => t.toUpperCase() == 'TUTUP';
     // Tutup yang dipasang ke cup ditampilkan di bawah cup-nya
     final lidPasangan = d.items.where((i) => !tutup(i.itemType)).map((i) => i.pairedKodeBarang).whereType<String>().toSet();
+    final rincian = <String>[];
     var no = 0;
     for (final itm in d.items) {
       if (tutup(itm.itemType) && lidPasangan.contains(itm.kodeBarang)) continue;
       no++;
-      sb
-        ..writeln('$no. ${itm.namaBarang}')
-        ..writeln('   ${Formatters.formatNumber(itm.qty)} pcs x ${Formatters.formatRupiah(itm.hargaSatuan)} = ${Formatters.formatRupiah(itm.subtotal)}');
+      rincian
+        ..add('$no. ${itm.namaBarang}')
+        ..add('   ${Formatters.formatNumber(itm.qty)} pcs x ${Formatters.formatRupiah(itm.hargaSatuan)} = ${Formatters.formatRupiah(itm.subtotal)}');
       if ((itm.printSablon ?? '').trim().isNotEmpty && itm.printSablon != 'Polos') {
         final warna = [itm.warnaSablon, itm.warnaSablon2].whereType<String>().where((w) => w.trim().isNotEmpty && w != '-').join(' + ');
-        sb.writeln('   Sablon: ${itm.printSablon}${warna.isNotEmpty ? ' ($warna)' : ''}');
+        rincian.add('   Sablon: ${itm.printSablon}${warna.isNotEmpty ? ' ($warna)' : ''}');
       }
       final lid = d.items.where((l) => l.kodeBarang == itm.pairedKodeBarang && tutup(l.itemType)).firstOrNull;
       if (lid != null) {
-        sb.writeln('   + Tutup ${lid.namaBarang}: ${Formatters.formatNumber(lid.qty)} pcs x ${Formatters.formatRupiah(lid.hargaSatuan)} = ${Formatters.formatRupiah(lid.subtotal)}');
+        rincian.add('   + Tutup ${lid.namaBarang}: ${Formatters.formatNumber(lid.qty)} pcs x ${Formatters.formatRupiah(lid.hargaSatuan)} = ${Formatters.formatRupiah(lid.subtotal)}');
       }
     }
-
-    sb.writeln('--------------------------------');
-    if (inv.diskonNominal > 0) {
-      sb
-        ..writeln('Subtotal: ${Formatters.formatRupiah(inv.subtotal)}')
-        ..writeln('Diskon: -${Formatters.formatRupiah(inv.diskonNominal)}');
-    }
-    sb.writeln('*Total: ${Formatters.formatRupiah(inv.totalAkhir)}*');
-    if (inv.downPayment > 0) sb.writeln('DP: ${Formatters.formatRupiah(inv.downPayment)}');
-    if ((inv.deadlineTanggal ?? '').trim().isNotEmpty) sb.writeln('Estimasi kirim: ${inv.deadlineTanggal}');
-
+    final ringkasan = [
+      if (inv.diskonNominal > 0) ...['Subtotal: ${Formatters.formatRupiah(inv.subtotal)}', 'Diskon: -${Formatters.formatRupiah(inv.diskonNominal)}'],
+      '*Total: ${Formatters.formatRupiah(inv.totalAkhir)}*',
+      if (inv.downPayment > 0) 'DP: ${Formatters.formatRupiah(inv.downPayment)}',
+      if ((inv.deadlineTanggal ?? '').trim().isNotEmpty) 'Estimasi kirim: ${inv.deadlineTanggal}',
+    ];
     final catatan = (inv.catatan ?? '').split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
-    if (catatan.isNotEmpty) {
-      sb
-        ..writeln('--------------------------------')
-        ..writeln('Catatan:');
-      for (var i = 0; i < catatan.length; i++) {
-        sb.writeln('${i + 1}. ${catatan[i]}');
-      }
-    }
-    sb
-      ..writeln('--------------------------------')
-      ..writeln('Penawaran berlaku sampai $berlakuSampai.')
-      ..write('Balas *OKE* untuk lanjut produksi. Terima kasih.');
-    return sb.toString();
+    return teksChat(
+        'penawaran',
+        {
+          'customer': c == null ? null : '${c.namaCustomer}${(c.namaBisnis ?? '').trim().isNotEmpty ? ' (${c.namaBisnis})' : ''}',
+          'nomor': inv.nomorInvoice,
+          'rincian': rincian.join('\n'),
+          'ringkasan': ringkasan.join('\n'),
+          'catatan': catatan.isEmpty ? null : ['--------------------------------', 'Catatan:', for (var i = 0; i < catatan.length; i++) '${i + 1}. ${catatan[i]}'].join('\n'),
+          'berlaku': berlakuSampai,
+        },
+        tersimpan);
   }
 
   /// Nomor HP Indonesia -> format wa.me (62...). Kosong kalau tidak ada nomor.
@@ -76,30 +65,20 @@ class PengingatTagihan {
       rek == null ? null : 'Pembayaran bisa ditransfer ke ${rek.bank} ${rek.nomor}${rek.atasNama.trim().isNotEmpty ? ' a.n. ${rek.atasNama}' : ''}.';
 
   /// [jatuhTempo] & [hariIni] format yyyy-MM-dd.
-  static String pesanPengingat(String pihak, String keterangan, double sisa, String? jatuhTempo, String hariIni, RekeningWa? rekening) {
-    final sb = StringBuffer('Halo $pihak, kami dari Indopack Lestari ingin mengingatkan tagihan $keterangan sebesar *${Formatters.formatRupiah(sisa)}*');
-    if (jatuhTempo == null || jatuhTempo.trim().isEmpty) {
-      sb.write('.');
-    } else if (jatuhTempo.compareTo(hariIni) < 0) {
-      sb.write(', sudah melewati jatuh tempo $jatuhTempo.');
-    } else {
-      sb.write(', jatuh tempo $jatuhTempo.');
-    }
-    final t = _tujuanTransfer(rekening);
-    if (t != null) sb.write('\n$t');
-    sb.write('\nAbaikan pesan ini jika sudah membayar. Terima kasih.');
-    return sb.toString();
+  static String pesanPengingat(String pihak, String keterangan, double sisa, String? jatuhTempo, String hariIni, RekeningWa? rekening, [Map<String, String> tersimpan = const {}]) {
+    final tempo = jatuhTempo == null || jatuhTempo.trim().isEmpty
+        ? '.'
+        : (jatuhTempo.compareTo(hariIni) < 0 ? ', sudah melewati jatuh tempo $jatuhTempo.' : ', jatuh tempo $jatuhTempo.');
+    return teksChat('ingat_lunas', {'nama': pihak, 'keterangan': keterangan, 'sisa': Formatters.formatRupiah(sisa), 'tempo': tempo, 'rekening': _tujuanTransfer(rekening)}, tersimpan);
   }
 
   /// Teks per tingkat penagihan: 0-1 pengingat biasa, 2 lebih tegas, 3 minta kepastian hari ini.
-  static String pesanTingkat(int tingkat, String pihak, String keterangan, double sisa, String jatuhTempo, int telatHari, String hariIni, RekeningWa? rekening) {
-    if (tingkat <= 1) return pesanPengingat(pihak, keterangan, sisa, jatuhTempo, hariIni, rekening);
-    final t = _tujuanTransfer(rekening);
-    final minta = tingkat == 2
-        ? 'Mohon segera diselesaikan, atau kabari kami jadwal pembayarannya.'
-        : 'Mohon konfirmasi jadwal pembayaran hari ini supaya bisa kami bantu.';
-    return 'Halo $pihak, tagihan $keterangan sebesar *${Formatters.formatRupiah(sisa)}* sudah lewat $telatHari hari dari jatuh tempo $jatuhTempo.\n'
-        '$minta${t == null ? '' : '\n$t'}\nAbaikan pesan ini jika sudah membayar. Terima kasih.';
+  static String pesanTingkat(int tingkat, String pihak, String keterangan, double sisa, String jatuhTempo, int telatHari, String hariIni, RekeningWa? rekening, [Map<String, String> tersimpan = const {}]) {
+    if (tingkat <= 1) return pesanPengingat(pihak, keterangan, sisa, jatuhTempo, hariIni, rekening, tersimpan);
+    return teksChat(
+        tingkat == 2 ? 'tagih_tegas' : 'tagih_kepastian',
+        {'nama': pihak, 'keterangan': keterangan, 'sisa': Formatters.formatRupiah(sisa), 'telat': '$telatHari', 'jatuh_tempo': jatuhTempo, 'rekening': _tujuanTransfer(rekening)},
+        tersimpan);
   }
 
   /// [tagihan] = (nomor invoice, tanggal, sisa).

@@ -2160,6 +2160,9 @@ class CompanyProfileEntity {
   /// Provinsi tujuan yang ongkirnya gratis, satu per baris (kosong = Pulau Jawa). Lainnya: dibayar penerima saat tiba.
   final String provinsiGratis;
 
+  /// Template chat WhatsApp yang diubah: JSON {id: teks}.
+  final String templateChat;
+
   /// Riwayat mesin berhenti (OEE), satu per baris: mulaiMs|selesaiMs|idMesin|alasan.
   final String riwayatBerhenti;
   final double jamScreenBaru;
@@ -2208,6 +2211,7 @@ class CompanyProfileEntity {
     this.aturanEkspedisi = '',
     this.aturanMutasi = '',
     this.provinsiGratis = '',
+    this.templateChat = '',
     this.riwayatBerhenti = '',
     this.jamScreenBaru = 2.0,
     this.jamScreenAda = 1.0,
@@ -2251,6 +2255,7 @@ class CompanyProfileEntity {
     String? aturanEkspedisi,
     String? aturanMutasi,
     String? provinsiGratis,
+    String? templateChat,
     String? riwayatBerhenti,
     double? jamScreenBaru,
     double? jamScreenAda,
@@ -2291,6 +2296,7 @@ class CompanyProfileEntity {
         aturanEkspedisi: aturanEkspedisi ?? this.aturanEkspedisi,
         aturanMutasi: aturanMutasi ?? this.aturanMutasi,
         provinsiGratis: provinsiGratis ?? this.provinsiGratis,
+        templateChat: templateChat ?? this.templateChat,
         riwayatBerhenti: riwayatBerhenti ?? this.riwayatBerhenti,
         jamScreenBaru: jamScreenBaru ?? this.jamScreenBaru,
         jamScreenAda: jamScreenAda ?? this.jamScreenAda,
@@ -2330,6 +2336,7 @@ class CompanyProfileEntity {
         'aturanEkspedisi': aturanEkspedisi,
         'aturanMutasi': aturanMutasi,
         'provinsiGratis': provinsiGratis,
+        'templateChat': templateChat,
         'riwayatBerhenti': riwayatBerhenti,
         'jamScreenBaru': jamScreenBaru,
         'jamScreenAda': jamScreenAda,
@@ -2372,6 +2379,7 @@ class CompanyProfileEntity {
         aturanEkspedisi: data['aturanEkspedisi'] as String? ?? '',
         aturanMutasi: data['aturanMutasi'] as String? ?? '',
         provinsiGratis: data['provinsiGratis'] as String? ?? '',
+        templateChat: data['templateChat'] as String? ?? '',
         riwayatBerhenti: data['riwayatBerhenti'] as String? ?? '',
         jamScreenBaru: (data['jamScreenBaru'] as num?)?.toDouble() ?? 2.0,
         jamScreenAda: (data['jamScreenAda'] as num?)?.toDouble() ?? 1.0,
