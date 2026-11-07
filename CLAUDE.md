@@ -2,6 +2,10 @@
 
 Berlaku untuk semua perubahan di repo ini. Tujuannya: kode bisa diperbaiki tanpa membongkar semuanya.
 
+## Aturan owner: jangan menambah tanpa diminta
+
+Kerjakan hanya yang diminta owner. Jangan menambah fitur, kolom, layar, notifikasi, atau perubahan tampilan yang tidak diminta. Jangan menebak apa yang owner butuhkan. Kalau permintaan bisa dibaca dua cara, atau ada ide tambahan, tanyakan dulu sebelum mengubah kode.
+
 ## Satu perubahan, satu langkah
 
 1. **Fitur baru masuk modul kecil sendiri.** Logika di `lib/core/<fitur>.dart`, layar di `lib/ui/screens/<fitur>.dart`. Jangan menambah logika bisnis baru ke `indopack_repository.dart`; pakai `extension` di modul fitur. Di file lama, cukup sentuh titik sambungnya (field, sinkron, rute, menu).
