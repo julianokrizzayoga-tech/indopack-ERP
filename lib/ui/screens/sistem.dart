@@ -307,6 +307,7 @@ class PengaturanScreen extends StatelessWidget {
               GkList(children: [
                 m(Icons.storefront_rounded, 'Profil usaha & invoice', 'Identitas, catatan bawaan, pilihan sablon', 'profil_usaha'),
                 m(Icons.account_balance_rounded, 'Rekening', '${rek.length} rekening${gk.rekening.utama == null ? '' : ' · ${gk.rekening.utama!.nama} utama'}', 'rekening'),
+                m(Icons.chat_outlined, 'Template chat', 'Teks WhatsApp ke customer dan supplier', 'template_chat'),
                 m(Icons.precision_manufacturing_rounded, 'Aturan produksi', 'Jam kerja, kecepatan, alasan telat/reject', 'aturan_produksi'),
                 m(Icons.sell_outlined, 'Kategori beban', 'Kelompok beban di Laba Rugi', 'kategori_beban'),
                 m(Icons.event_repeat_rounded, 'Beban rutin', 'Sewa, listrik, internet tiap bulan', 'beban_rutin'),

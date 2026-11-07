@@ -1,4 +1,5 @@
 // Daftar rute → layar. Rute dengan parameter memakai "nama:id" (mis. "order:INV-1").
+import 'screens/template_chat.dart';
 import '../core/jadwal_produksi.dart';
 import 'nav.dart';
 import 'screens/buat_invoice.dart';
@@ -79,6 +80,7 @@ void daftarRute() {
     'pengaturan': () => const PengaturanScreen(),
     'profil_usaha': () => const ProfilUsahaScreen(),
     'rekening': () => const RekeningScreen(),
+    'template_chat': () => const TemplateChatScreen(),
     'aturan_produksi': () => const AturanProduksiScreen(),
     'staf': () => const StafScreen(),
     'log': () => const LogScreen(),

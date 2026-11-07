@@ -1,5 +1,6 @@
 // HPP per customer & standar (HppCustomerScreen.kt): modal cup/tutup dari stok; di sini sablon, fee, ongkir, diskon,
 // bahan produksi, biaya tambahan, harga jual & target margin.
+import '../../core/template_chat.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -349,7 +350,7 @@ class PenyesuaianHargaScreen extends StatelessWidget {
     final baris = [
       for (final p in l) '• ${gk.db.store.products[p.kodeBarang]?.namaBarang ?? p.kodeBarang}: ${rp(p.hargaSaran)}/pcs (sebelumnya ${rp(p.harga)})',
     ].join('\n');
-    final teks = 'Halo Kak ${c?.namaCustomer ?? ''}, karena kenaikan harga bahan, mulai pesanan berikutnya harga kami menjadi:\n$baris\nTerima kasih atas pengertiannya.';
+    final teks = gk.repo.chat('penyesuaian_harga', {'nama': c?.namaCustomer ?? '', 'rincian': baris});
     final ok = await launchUrl(Uri.parse('https://wa.me/${nomorWa(c?.phone)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) toast(context, 'WhatsApp tidak bisa dibuka.');
   }

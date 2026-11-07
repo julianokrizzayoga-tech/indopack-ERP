@@ -1,6 +1,7 @@
 // Ekspedisi per surat jalan (Odoo: carrier di delivery order + vendor rating): bandingkan tarif Biteship dan tarif manual,
 // urutkan menurut harga, kecepatan janji, dan ketepatan nyata dari riwayat sendiri; pilih -> simpan ekspedisi/ongkir/resi,
 // catat bayar ongkir ke kas (biaya pesanan, akun 6100), lacak resi.
+import '../../core/template_chat.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -511,9 +512,14 @@ Future<void> _tarifSheet(BuildContext context,
           if (resi.text.trim().isNotEmpty && (penerimaAktif?.telp ?? '').isNotEmpty) ...[
             gap10,
             GkButton('Kirim resi ke customer (WA)', icon: Icons.chat_outlined, kind: BtnKind.outline, wide: true, onTap: () {
-              final teks = 'Halo ${penerimaAktif!.nama}, pesanan $nomorInvoice sudah dikirim via ${ekspedisi.text.trim()} ${layanan.text.trim()}.\n'
-                  'No. resi: ${resi.text.trim()}\n${bayarDiTujuan ? 'Ongkir dibayar saat barang tiba ke petugas ekspedisi.\n' : ''}'
-                  'Terima kasih - ${gk.db.store.companyProfile?.namaPerusahaan ?? 'Indopack Lestari'}';
+              final teks = gk.repo.chat('resi', {
+                'nama': penerimaAktif!.nama,
+                'nomor': nomorInvoice,
+                'ekspedisi': '${ekspedisi.text.trim()} ${layanan.text.trim()}',
+                'resi': resi.text.trim(),
+                'catatan_ongkir': bayarDiTujuan ? 'Ongkir dibayar saat barang tiba ke petugas ekspedisi.' : null,
+                'perusahaan': gk.db.store.companyProfile?.namaPerusahaan ?? 'Indopack Lestari',
+              });
               launchUrl(Uri.parse('https://wa.me/${nomorWa(penerimaAktif!.telp)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
             }),
           ],

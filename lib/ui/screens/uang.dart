@@ -1,4 +1,5 @@
 // Uang (artboard F-*): Buku Kas, catat kas, transfer, Hutang Piutang, bayar hutang, modal & dividen, rekonsiliasi, tagihan lain.
+import '../../core/template_chat.dart';
 import 'dart:convert' show latin1;
 
 import 'package:file_picker/file_picker.dart';
@@ -713,9 +714,13 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
             Row(children: [
               Expanded(
                 child: GkButton('Ingatkan', kind: BtnKind.outline, small: true, icon: Icons.chat_outlined, onTap: () {
-                  final teks = 'Halo Kak ${p.nama}, kami ingatkan tagihan Indopack:\n'
-                      '${p.tagihan.map((t) => '- ${t.$1} (${tglDari(normalTanggal(t.$2))}): ${rp(t.$3)}').join('\n')}\n'
-                      'Total ${rp(p.tagihan.fold(0.0, (a, t) => a + t.$3))}.${gk.rekening.utama == null ? '' : '\nTransfer ke ${gk.rekening.utama!.nama} ${gk.rekening.utama!.nomorRekening} a.n. ${gk.rekening.utama!.atasNama}.'}\nTerima kasih.';
+                  final rek = gk.rekening.utama;
+                  final teks = gk.repo.chat('ingat_piutang', {
+                    'nama': p.nama,
+                    'rincian': p.tagihan.map((t) => '- ${t.$1} (${tglDari(normalTanggal(t.$2))}): ${rp(t.$3)}').join('\n'),
+                    'total': rp(p.tagihan.fold(0.0, (a, t) => a + t.$3)),
+                    'rekening': rek == null ? null : 'Transfer ke ${rek.nama} ${rek.nomorRekening} a.n. ${rek.atasNama}.',
+                  });
                   launchUrl(Uri.parse('https://wa.me/${nomorWa(p.phone)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
                 }),
               ),
@@ -1662,8 +1667,14 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok != true) return;
-    final teks = 'Halo ${_nama.text.trim()}, berikut tagihan Indopack:\n${rincian.map((x) => '- $x').join('\n')}\nTotal ${rp(_total)}${dp > 0 ? ', sudah dibayar ${rp(dp)}, sisa ${rp(_total - dp)}' : ''}.'
-        '${gk.rekening.utama == null ? '' : '\nTransfer ke ${gk.rekening.utama!.nama} ${gk.rekening.utama!.nomorRekening} a.n. ${gk.rekening.utama!.atasNama}.'}\nTerima kasih.';
+    final rek = gk.rekening.utama;
+    final teks = gk.repo.chat('tagihan_lain', {
+      'nama': _nama.text.trim(),
+      'rincian': rincian.map((x) => '- $x').join('\n'),
+      'total': rp(_total),
+      'pembayaran': dp > 0 ? ', sudah dibayar ${rp(dp)}, sisa ${rp(_total - dp)}' : '',
+      'rekening': rek == null ? null : 'Transfer ke ${rek.nama} ${rek.nomorRekening} a.n. ${rek.atasNama}.',
+    });
     await launchUrl(Uri.parse('https://wa.me/${nomorWa(_wa.text)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
     if (mounted) Navigator.pop(context);
   }

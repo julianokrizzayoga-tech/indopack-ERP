@@ -22,6 +22,7 @@ import 'package:gudangku/ui/screens/galat_sinkron.dart';
 import 'package:gudangku/ui/screens/tindak_lanjut.dart';
 import 'package:gudangku/ui/screens/buat_invoice.dart';
 import 'package:gudangku/ui/screens/kemasan_sheet.dart';
+import 'package:gudangku/ui/screens/template_chat.dart';
 import 'package:gudangku/ui/screens/dashboard.dart';
 import 'package:gudangku/ui/screens/hpp.dart';
 import 'package:gudangku/ui/screens/invoices.dart';
@@ -409,6 +410,7 @@ void main() {
       expect(find.text('PP'), findsNothing);
       expect(c.text, 'Kertas');
     });
+    testWidgets('template chat', (t) async => render(t, 'template_chat', const TemplateChatScreen(), h: 1100));
     testWidgets('kemasan baru', (t) async => render(t, 'kemasan_baru', const SizedBox(), h: 1300, buka: (c) => ubahKemasanSheet(c, null)));
     testWidgets('terima barang', (t) async => render(t, 'terima_barang', const TerimaBarangScreen(), h: 1400));
     testWidgets('stok opname', (t) async => render(t, 'stok_opname', const StokOpnameScreen(), h: 1300));

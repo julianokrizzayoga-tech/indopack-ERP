@@ -1,6 +1,7 @@
 // Restock (artboard E-Restock, E-POBaru, E-BandingHarga, E-PODetail, E-TerimaBarang, E-Faktur).
 // Alur terima barang sama dengan RestockScreen.kt: barang masuk (Ref nomor PO, ongkir dibagi ke modal),
 // hutang "Menunggu Faktur" (tempo) atau kas keluar (tunai), ongkir pabrik kas keluar terpisah, PO jadi Diterima.
+import '../../core/template_chat.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -53,14 +54,14 @@ String _nomorWa(String? hp) {
 Future<void> kirimPoWa(BuildContext context, PurchaseOrderEntity po) async {
   final s = _supplier(po.supplierId);
   final items = gk.db.store.purchaseOrderItems.values.where((i) => i.poId == po.id).toList();
-  final teks = StringBuffer('Halo ${s?.pic ?? s?.nama ?? ''}, kami pesan (${po.nomorPO}):\n');
-  for (final i in items) {
-    teks.writeln('- ${i.namaBarang}: ${angka(i.qty)} pcs @ ${rp(i.hargaSatuan)}');
-  }
-  teks.write('Total ${rp(po.totalHarga)}.');
-  if ((po.estimasiTerima ?? '').isNotEmpty) teks.write('\nMohon dikirim ${tglDari(normalTanggal(po.estimasiTerima!))}.');
-  teks.write('\nTerima kasih. — Indopack Lestari');
-  final ok = await launchUrl(Uri.parse('https://wa.me/${_nomorWa(s?.kontak)}?text=${Uri.encodeComponent(teks.toString())}'), mode: LaunchMode.externalApplication);
+  final teks = gk.repo.chat('po', {
+    'nama': s?.pic ?? s?.nama ?? '',
+    'nomor': po.nomorPO,
+    'rincian': items.map((i) => '- ${i.namaBarang}: ${angka(i.qty)} pcs @ ${rp(i.hargaSatuan)}').join('\n'),
+    'total': rp(po.totalHarga),
+    'tanggal': (po.estimasiTerima ?? '').isEmpty ? null : tglDari(normalTanggal(po.estimasiTerima!)),
+  });
+  final ok = await launchUrl(Uri.parse('https://wa.me/${_nomorWa(s?.kontak)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
   if (!context.mounted) return;
   if (!ok) return toast(context, 'WhatsApp tidak bisa dibuka.');
   if (po.status == 'Dipesan') {

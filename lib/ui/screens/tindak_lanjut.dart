@@ -9,6 +9,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../../core/template_chat.dart';
 import 'kontak.dart' show bukaWa;
 import 'order_sheets.dart' show pilihTanggal;
 
@@ -87,6 +88,7 @@ Future<void> _tagihSheet(BuildContext context, ItemTagih x) {
     x.telatHari,
     isoTgl(DateTime.now()),
     rek == null || rek.nomorRekening.isEmpty ? null : RekeningWa(rek.nama, rek.nomorRekening, rek.atasNama),
+    gk.repo.templateChatTersimpan,
   );
   final bolehCatat = !x.info.eskalasi || gk.isOwner;
   Future<void> catat(BuildContext ctx, String? catatan) async {

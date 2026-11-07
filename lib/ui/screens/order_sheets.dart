@@ -6,6 +6,7 @@ import '../../core/entities.dart';
 import '../../core/helpers.dart' show METODE_KREDIT_RETUR;
 import '../../core/indopack_repository.dart';
 import '../../core/payment_methods.dart';
+import '../../core/template_chat.dart';
 import '../../core/pesan_wa.dart';
 import '../app.dart';
 import '../bukti.dart';
@@ -525,12 +526,21 @@ String _templateWa(_JenisWa j, InvoiceWithDetails d, PaymentMethod? rek) {
   final inv = d.invoice;
   final nama = d.customer?.namaCustomer ?? namaCustomer(inv.customerId);
   final barang = d.items.where((i) => i.itemType != 'TUTUP').map((i) => '${i.namaBarang} × ${angka(i.qty)}').join(', ');
-  final rekTeks = rek == null ? '' : '\nTransfer ke ${rek.nama} ${rek.nomorRekening} a.n. ${rek.atasNama}.';
+  final rekTeks = rek == null ? null : 'Transfer ke ${rek.nama} ${rek.nomorRekening} a.n. ${rek.atasNama}.';
+  final tersimpan = gk.repo.templateChatTersimpan;
+  final adaSisa = d.remainingBalance > 0.5;
+  final alamat = inv.alamatTujuan(d.customer) ?? '';
+  final kurir = d.suratJalan?.namaKurir ?? '';
   return switch (j) {
     // Penawaran & pengingat pelunasan memakai teks yang sama dengan app Kotlin (pesan_wa.dart = PenawaranHarga.kt).
-    _JenisWa.penawaran => PenawaranHarga.buildPesan(d, _tglDmy(DateTime.now().add(const Duration(days: PenawaranHarga.berlakuHari)))),
-    _JenisWa.ingatDp =>
-      'Halo Kak $nama, pesanan $barang sudah kami siapkan.\nMohon DP ${rp(inv.downPayment > 0 ? inv.downPayment : inv.totalAkhir / 2)} supaya produksi bisa mulai.$rekTeks\nInvoice: ${inv.nomorInvoice}. Terima kasih.',
+    _JenisWa.penawaran => PenawaranHarga.buildPesan(d, _tglDmy(DateTime.now().add(const Duration(days: PenawaranHarga.berlakuHari))), tersimpan),
+    _JenisWa.ingatDp => gk.repo.chat('ingat_dp', {
+        'nama': nama,
+        'barang': barang,
+        'dp': rp(inv.downPayment > 0 ? inv.downPayment : inv.totalAkhir / 2),
+        'rekening': rekTeks,
+        'nomor': inv.nomorInvoice,
+      }),
     _JenisWa.ingatLunas => PengingatTagihan.pesanPengingat(
         nama,
         'pesanan ${inv.nomorInvoice}',
@@ -538,20 +548,34 @@ String _templateWa(_JenisWa j, InvoiceWithDetails d, PaymentMethod? rek) {
         inv.dueDate == null ? null : isoTgl(DateTime.fromMillisecondsSinceEpoch(inv.dueDate!)),
         isoTgl(DateTime.now()),
         rek == null || rek.nomorRekening.isEmpty ? null : RekeningWa(rek.nama, rek.nomorRekening, rek.atasNama),
+        tersimpan,
       ),
-    _JenisWa.invoice =>
-      'Halo Kak $nama, berikut invoice ${inv.nomorInvoice}:\n$barang\nTotal ${rp(inv.totalAkhir)}, sudah dibayar ${rp(d.totalPaid)}, sisa ${rp(d.remainingBalance)}.$rekTeks\nTerima kasih.',
+    _JenisWa.invoice => gk.repo.chat('invoice', {
+        'nama': nama,
+        'nomor': inv.nomorInvoice,
+        'barang': barang,
+        'total': rp(inv.totalAkhir),
+        'dibayar': rp(d.totalPaid),
+        'sisa': rp(d.remainingBalance),
+        'rekening': rekTeks,
+      }),
     // Pesan per tahap pesanan (Fase 11.3): produksi selesai, dikirim, lunas.
-    _JenisWa.siapKirim =>
-      'Halo Kak $nama, pesanan $barang (${inv.nomorInvoice}) sudah selesai diproduksi dan siap dikirim.'
-          '${(inv.alamatTujuan(d.customer) ?? '').isEmpty ? '' : '\nAlamat kirim: ${inv.alamatTujuan(d.customer)}. Mohon konfirmasi bila ada perubahan.'}'
-          '${d.remainingBalance > 0.5 ? '\nSisa tagihan ${rp(d.remainingBalance)}.$rekTeks' : ''}\nTerima kasih.',
-    _JenisWa.dikirim =>
-      'Halo Kak $nama, pesanan ${inv.nomorInvoice} sudah dikirim${(d.suratJalan?.namaKurir ?? '').isEmpty ? '' : ' via ${d.suratJalan!.namaKurir}'}.'
-          '${d.remainingBalance > 0.5 ? '\nSisa tagihan ${rp(d.remainingBalance)} mohon ditransfer setelah barang diterima.$rekTeks' : ''}'
-          '\nMohon kirim foto saat barang sudah diterima ya. Terima kasih.',
-    _JenisWa.terimaKasih =>
-      'Halo Kak $nama, pembayaran pesanan ${inv.nomorInvoice} sudah kami terima lunas. Terima kasih atas kepercayaannya, ditunggu pesanan berikutnya.',
+    _JenisWa.siapKirim => gk.repo.chat('siap_kirim', {
+        'nama': nama,
+        'barang': barang,
+        'nomor': inv.nomorInvoice,
+        'alamat': alamat.isEmpty ? null : alamat,
+        'sisa': adaSisa ? rp(d.remainingBalance) : null,
+        'rekening': adaSisa ? rekTeks : null,
+      }),
+    _JenisWa.dikirim => gk.repo.chat('dikirim', {
+        'nama': nama,
+        'nomor': inv.nomorInvoice,
+        'kurir': kurir.isEmpty ? '' : ' via $kurir',
+        'sisa': adaSisa ? rp(d.remainingBalance) : null,
+        'rekening': adaSisa ? rekTeks : null,
+      }),
+    _JenisWa.terimaKasih => gk.repo.chat('terima_kasih', {'nama': nama, 'nomor': inv.nomorInvoice}),
   };
 }
 
