@@ -1,7 +1,7 @@
 // Penulis .xlsx kecil (pengganti syncfusion_flutter_xlsio yang berlisensi komersial). Mendukung yang dipakai
 // laporan (setara Apache POI di app Kotlin): teks, angka, tebal/miring, ukuran & warna huruf, warna latar, rata,
 // indentasi, garis tipis keliling atau garis atas/bawah (tipis/ganda), format angka, lebar kolom, gabung sel,
-// kunci baris judul, filter, tanpa garis grid, dan cetak A4.
+// kunci baris judul, filter, tanpa garis grid, cetak A4, tinggi baris, dan gambar PNG (logo).
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
@@ -91,11 +91,28 @@ class _GayaBanyak extends CellStyle {
   }
 }
 
+class _Gambar {
+  const _Gambar(this.png, this.baris, this.kolom, this.lebar, this.tinggi, this.geserX, this.geserY);
+  final List<int> png;
+  final int baris, kolom;
+  final double lebar, tinggi, geserX, geserY;
+}
+
 class Worksheet {
   Worksheet(this.name);
   String name;
   final Map<int, Map<int, _Sel>> _baris = {};
   final Map<int, double> _lebar = {};
+  final Map<int, double> _tinggi = {};
+  final List<_Gambar> _gambar = [];
+
+  /// Tinggi baris (1-based) dalam poin.
+  void setRowHeight(int r, double poin) => _tinggi[r] = poin;
+
+  /// Gambar PNG menempel di sel (1-based), digeser [geserX]/[geserY] piksel, berukuran [lebar] x [tinggi] piksel.
+  /// Ukuran tetap walau lebar kolom diubah (oneCellAnchor), jadi rasio logo tidak gepeng.
+  void addPicture(List<int> png, int baris, int kolom, {required double lebar, required double tinggi, double geserX = 0, double geserY = 0}) =>
+      _gambar.add(_Gambar(png, baris, kolom, lebar, tinggi, geserX, geserY));
   final List<String> _gabung = [];
   int? _bekuBaris, _bekuKolom;
   String? _filter;
@@ -179,10 +196,47 @@ class Workbook {
       return s;
     }
 
+    // Gambar: satu file media per isi PNG (logo yang sama di banyak sheet cukup sekali), satu drawing per sheet.
+    final media = <List<int>>[];
+    int idMedia(List<int> png) {
+      final i = media.indexWhere((m) => identical(m, png));
+      if (i >= 0) return i + 1;
+      media.add(png);
+      return media.length;
+    }
+
+    final drawing = <int, String>{}; // nomor sheet (1-based) -> isi drawingN.xml
+    final drawingRels = <int, String>{};
+    const emu = 9525; // EMU per piksel
+    for (var i = 0; i < worksheets._l.length; i++) {
+      final g = worksheets._l[i]._gambar;
+      if (g.isEmpty) continue;
+      final anchors = StringBuffer(), rels = StringBuffer();
+      for (var k = 0; k < g.length; k++) {
+        final x = g[k];
+        rels.write('<Relationship Id="rId${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+            'Target="../media/image${idMedia(x.png)}.png"/>');
+        anchors.write('<xdr:oneCellAnchor><xdr:from><xdr:col>${x.kolom - 1}</xdr:col><xdr:colOff>${(x.geserX * emu).round()}</xdr:colOff>'
+            '<xdr:row>${x.baris - 1}</xdr:row><xdr:rowOff>${(x.geserY * emu).round()}</xdr:rowOff></xdr:from>'
+            '<xdr:ext cx="${(x.lebar * emu).round()}" cy="${(x.tinggi * emu).round()}"/>'
+            '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${k + 2}" name="Gambar ${k + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
+            '<xdr:blipFill><a:blip r:embed="rId${k + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
+            '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${(x.lebar * emu).round()}" cy="${(x.tinggi * emu).round()}"/></a:xfrm>'
+            '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>');
+      }
+      drawing[i + 1] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+          'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">$anchors</xdr:wsDr>';
+      drawingRels[i + 1] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">$rels</Relationships>';
+    }
+
     final sheetXml = <String>[];
     for (final w in worksheets._l) {
       final sb = StringBuffer('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-          '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">');
+          '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">');
       if (w.fitToWidth) sb.write('<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
       final beku = (w._bekuBaris ?? 1) > 1 || (w._bekuKolom ?? 1) > 1;
       if (!w.showGridlines || beku) {
@@ -203,9 +257,10 @@ class Workbook {
         sb.write('</cols>');
       }
       sb.write('<sheetData>');
-      for (final r in (w._baris.keys.toList()..sort())) {
-        sb.write('<row r="$r">');
-        final sel = w._baris[r]!;
+      for (final r in ({...w._baris.keys, ...w._tinggi.keys}.toList()..sort())) {
+        final ht = w._tinggi[r];
+        sb.write('<row r="$r"${ht == null ? '' : ' ht="$ht" customHeight="1"'}>');
+        final sel = w._baris[r] ?? const <int, _Sel>{};
         for (final c in (sel.keys.toList()..sort())) {
           final x = sel[c]!;
           final ref = '${kolom(c)}$r', s = idGaya(x.style);
@@ -234,6 +289,7 @@ class Workbook {
             '${w.fitToWidth ? ' fitToWidth="1" fitToHeight="0"' : ''}/>');
       }
       if (w.footer != null) sb.write('<headerFooter><oddFooter>${esc(w.footer!)}</oddFooter></headerFooter>');
+      if (w._gambar.isNotEmpty) sb.write('<drawing r:id="rId1"/>');
       sb.write('</worksheet>');
       sheetXml.add(sb.toString());
     }
@@ -314,6 +370,8 @@ class Workbook {
           '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
           '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
           '<Default Extension="xml" ContentType="application/xml"/>'
+          '${media.isEmpty ? '' : '<Default Extension="png" ContentType="image/png"/>'}'
+          '${drawing.keys.map((i) => '<Override PartName="/xl/drawings/drawing$i.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>').join()}'
           '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
           '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
           '${[for (var i = 1; i <= n; i++) '<Override PartName="/xl/worksheets/sheet$i.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'].join()}'
@@ -333,11 +391,22 @@ class Workbook {
           '</Relationships>',
       'xl/styles.xml': styles,
       for (var i = 0; i < n; i++) 'xl/worksheets/sheet${i + 1}.xml': sheetXml[i],
+      for (final i in drawing.keys) ...{
+        'xl/drawings/drawing$i.xml': drawing[i]!,
+        'xl/drawings/_rels/drawing$i.xml.rels': drawingRels[i]!,
+        'xl/worksheets/_rels/sheet$i.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing$i.xml"/>'
+            '</Relationships>',
+      },
     };
     final arsip = Archive();
     for (final e in files.entries) {
       final b = utf8.encode(e.value);
       arsip.addFile(ArchiveFile(e.key, b.length, b));
+    }
+    for (var i = 0; i < media.length; i++) {
+      arsip.addFile(ArchiveFile('xl/media/image${i + 1}.png', media[i].length, media[i]));
     }
     return ZipEncoder().encode(arsip);
   }
