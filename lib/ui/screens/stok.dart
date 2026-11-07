@@ -943,6 +943,12 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
     _perbaruiOtomatis();
   }
 
+  /// Pilihan bawaan + nilai yang sudah dipakai di master barang, supaya penulisan seragam.
+  List<String> _pilihan(String Function(ProductEntity) ambil, List<String> bawaan) {
+    final nilai = {...bawaan, for (final p in gk.repo.getAllProducts()) ambil(p).trim()}..remove('');
+    return nilai.toList()..sort();
+  }
+
   String _kodeOtomatis() => kodeSkuOtomatis(
         material: _material.text,
         ukuran: _ukuran.text,
@@ -1002,17 +1008,11 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
           child: Column(children: [
             GkField(label: 'Nama barang', controller: _nama),
             gap10,
-            Two(GkField(label: 'Material', controller: _material, onChanged: (_) => _perbaruiOtomatis()), GkField(label: 'Ukuran', controller: _ukuran, onChanged: (_) => _perbaruiOtomatis())),
+            Two(GkPilihan(label: 'Material', controller: _material, pilihan: _pilihan((p) => p.material, const ['PP', 'PP Inject', 'PET', 'Paper']), onChanged: (_) => _perbaruiOtomatis()), GkPilihan(label: 'Ukuran', controller: _ukuran, pilihan: _pilihan((p) => p.ukuran, const ['8 oz', '10 oz', '12 oz', '14 oz', '16 oz', '18 oz', '22 oz']), onChanged: (_) => _perbaruiOtomatis())),
             gap10,
-            Two(GkField(label: 'Bentuk', controller: _bentuk, onChanged: (_) => _perbaruiOtomatis()), GkField(label: 'Warna', controller: _warna, onChanged: (_) => _perbaruiOtomatis())),
+            Two(GkPilihan(label: 'Bentuk', controller: _bentuk, pilihan: _pilihan((p) => p.bottomType, const ['Flat', 'Oval']), onChanged: (_) => _perbaruiOtomatis()), GkPilihan(label: 'Warna', controller: _warna, pilihan: _pilihan((p) => p.warna, const ['Bening', 'Natural', 'Putih', 'Hitam']), onChanged: (_) => _perbaruiOtomatis())),
             gap10,
-            GkField(label: 'Merk / supplier', controller: _merk),
-            // Pilihan dari nilai yang sudah dipakai (lookup master di Kotlin) supaya penulisan seragam.
-            _Saran('Material', _material, (p) => p.material, _perbaruiOtomatis),
-            _Saran('Ukuran', _ukuran, (p) => p.ukuran, _perbaruiOtomatis),
-            _Saran('Bentuk', _bentuk, (p) => p.bottomType, _perbaruiOtomatis),
-            _Saran('Warna', _warna, (p) => p.warna, _perbaruiOtomatis),
-            _Saran('Merk', _merk, (p) => p.merk, () => setState(() {})),
+            GkPilihan(label: 'Merk / supplier', controller: _merk, pilihan: _pilihan((p) => p.merk, const []), onChanged: (_) => setState(() {})),
             gap10,
             GkField(
               label: 'Kode barang',
@@ -1613,37 +1613,6 @@ class MasterListScreen extends StatelessWidget {
 }
 
 /// Chip nilai yang sudah pernah dipakai di master barang; ketuk untuk mengisi kolom.
-class _Saran extends StatelessWidget {
-  const _Saran(this.label, this.c, this.ambil, this.ubah);
-  final String label;
-  final TextEditingController c;
-  final String Function(ProductEntity) ambil;
-  final VoidCallback ubah;
-
-  @override
-  Widget build(BuildContext context) {
-    final nilai = {for (final p in gk.repo.getAllProducts()) ambil(p).trim()}..removeWhere((v) => v.isEmpty || v == c.text.trim());
-    if (nilai.isEmpty) return const SizedBox.shrink();
-    final list = nilai.toList()..sort();
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          Text('$label: ', style: tSmall),
-          for (final v in list.take(12)) Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceTag(v, selected: false, onTap: () {
-            c.text = v;
-            ubah();
-          })),
-        ]),
-      ),
-      ),
-    );
-  }
-}
-
 /// Barang yang datanya belum lengkap, dikelompokkan per kolom; ketuk untuk langsung mengisi.
 class KelengkapanBarangScreen extends StatelessWidget {
   const KelengkapanBarangScreen({super.key});

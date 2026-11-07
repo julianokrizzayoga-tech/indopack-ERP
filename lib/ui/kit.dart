@@ -1310,10 +1310,12 @@ class GkField extends StatelessWidget {
     this.icon,
     this.autofocus = false,
     this.validator,
+    this.focusNode,
   });
 
   final String label;
   final TextEditingController? controller;
+  final FocusNode? focusNode;
   final String? initial, hint, prefix, suffix, error, help;
   final ValueChanged<String>? onChanged;
   final TextInputType? keyboard;
@@ -1332,6 +1334,7 @@ class GkField extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       TextFormField(
         controller: controller,
+        focusNode: focusNode,
         initialValue: controller == null ? initial : null,
         onChanged: onChanged,
         keyboardType: keyboard,
@@ -1368,6 +1371,106 @@ class GkField extends StatelessWidget {
       if (help != null && error == null) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(help!, style: tSmall)),
     ]);
   }
+}
+
+/// Isian dengan daftar pilihan seperti LookupDropdownField di app Kotlin: ketuk memunculkan daftar,
+/// mengetik menyaring daftar, dan nilai baru tetap boleh diketik.
+class GkPilihan extends StatefulWidget {
+  const GkPilihan({super.key, required this.label, required this.controller, required this.pilihan, this.onChanged});
+  final String label;
+  final TextEditingController controller;
+  final List<String> pilihan;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  State<GkPilihan> createState() => _GkPilihanState();
+}
+
+class _GkPilihanState extends State<GkPilihan> {
+  final _portal = OverlayPortalController();
+  final _tautan = LayerLink();
+  final _fokus = FocusNode();
+  final _grup = Object();
+
+  @override
+  void dispose() {
+    _fokus.dispose();
+    super.dispose();
+  }
+
+  List<String> get _terlihat {
+    final q = widget.controller.text.trim().toLowerCase();
+    if (q.isEmpty || widget.pilihan.any((p) => p.toLowerCase() == q)) return widget.pilihan;
+    return widget.pilihan.where((p) => p.toLowerCase().contains(q)).toList();
+  }
+
+  void _pilih(String v) {
+    widget.controller.text = v;
+    _portal.hide();
+    _fokus.unfocus();
+    widget.onChanged?.call(v);
+  }
+
+  @override
+  Widget build(BuildContext context) => TapRegion(
+          groupId: _grup,
+          onTapOutside: (_) => _portal.hide(),
+          child: OverlayPortal(
+            controller: _portal,
+            overlayChildBuilder: (_) => Align(
+              alignment: Alignment.topLeft,
+              child: CompositedTransformFollower(
+                link: _tautan,
+                showWhenUnlinked: false,
+                targetAnchor: Alignment.bottomLeft,
+                offset: const Offset(0, 4),
+                child: TapRegion(
+                  groupId: _grup,
+                  child: SizedBox(
+                    // Lebar diukur dari kotak isian; LayoutBuilder tidak bisa dipakai di dalam Two (IntrinsicHeight).
+                    width: (context.findRenderObject() as RenderBox?)?.size.width,
+                    child: Material(
+                      color: GK.surface,
+                      elevation: 6,
+                      borderRadius: BorderRadius.circular(14),
+                      clipBehavior: Clip.antiAlias,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 240),
+                        child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+                          for (final v in _terlihat)
+                            InkWell(
+                              onTap: () => _pilih(v),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(minHeight: 44),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                  child: Text(v, style: TextStyle(fontSize: 14, fontWeight: v == widget.controller.text ? FontWeight.w800 : FontWeight.w500, color: v == widget.controller.text ? GK.red : GK.ink)),
+                                ),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            child: CompositedTransformTarget(
+              link: _tautan,
+              child: GkField(
+                label: widget.label,
+                controller: widget.controller,
+                focusNode: _fokus,
+                icon: Icons.arrow_drop_down_rounded,
+                onTap: () => setState(_portal.show),
+                onChanged: (v) {
+                  setState(_terlihat.isEmpty ? _portal.hide : _portal.show);
+                  widget.onChanged?.call(v);
+                },
+              ),
+            ),
+          ),
+        );
 }
 
 /// Kolom cari bulat (.search).

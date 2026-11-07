@@ -388,6 +388,26 @@ void main() {
       await ketik('99999');
       expect(nilai, 9000);
     });
+    testWidgets('isian pilihan: ketuk muncul daftar, ketik menyaring, nilai baru boleh', (t) async {
+      final c = TextEditingController();
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: Column(children: [GkPilihan(label: 'Material', controller: c, pilihan: const ['PET', 'PP'])]))));
+      expect(find.text('PET'), findsNothing);
+      await t.tap(find.byType(TextFormField));
+      await t.pump();
+      expect(find.text('PET'), findsOneWidget);
+      expect(find.text('PP'), findsOneWidget);
+      await t.tap(find.text('PET'));
+      await t.pump();
+      expect(c.text, 'PET');
+      expect(find.text('PP'), findsNothing);
+      await t.enterText(find.byType(TextFormField), 'P');
+      await t.pump();
+      expect(find.text('PP'), findsOneWidget);
+      await t.enterText(find.byType(TextFormField), 'Kertas');
+      await t.pump();
+      expect(find.text('PP'), findsNothing);
+      expect(c.text, 'Kertas');
+    });
     testWidgets('terima barang', (t) async => render(t, 'terima_barang', const TerimaBarangScreen(), h: 1400));
     testWidgets('stok opname', (t) async => render(t, 'stok_opname', const StokOpnameScreen(), h: 1300));
     testWidgets('master list', (t) async => render(t, 'master_list', const MasterListScreen(), h: 1300));
