@@ -98,6 +98,15 @@ class _Gambar {
   final double lebar, tinggi, geserX, geserY;
 }
 
+class _Pie {
+  const _Pie(this.judul, this.refKategori, this.refNilai, this.kategori, this.nilai, this.baris, this.kolom, this.lebar, this.tinggi);
+  final String judul, refKategori, refNilai;
+  final List<String> kategori;
+  final List<double> nilai;
+  final int baris, kolom;
+  final double lebar, tinggi;
+}
+
 class Worksheet {
   Worksheet(this.name);
   String name;
@@ -105,6 +114,13 @@ class Worksheet {
   final Map<int, double> _lebar = {};
   final Map<int, double> _tinggi = {};
   final List<_Gambar> _gambar = [];
+  final List<_Pie> _grafik = [];
+
+  /// Grafik pie Excel asli (ikut berubah bila sel sumbernya berubah) di sel (1-based), [lebar] x [tinggi] piksel.
+  /// [refKategori]/[refNilai]: rentang sel, mis. 'SUMMARY CF'!$A$2:$A$9. [kategori]/[nilai]: isi saat ini (cache tampilan).
+  void addPieChart(String judul, String refKategori, String refNilai, List<String> kategori, List<double> nilai, int baris, int kolom,
+          {double lebar = 600, double tinggi = 370}) =>
+      _grafik.add(_Pie(judul, refKategori, refNilai, kategori, nilai, baris, kolom, lebar, tinggi));
 
   /// Tinggi baris (1-based) dalam poin.
   void setRowHeight(int r, double poin) => _tinggi[r] = poin;
@@ -207,11 +223,23 @@ class Workbook {
 
     final drawing = <int, String>{}; // nomor sheet (1-based) -> isi drawingN.xml
     final drawingRels = <int, String>{};
+    final charts = <String>[]; // isi xl/charts/chartN.xml
     const emu = 9525; // EMU per piksel
     for (var i = 0; i < worksheets._l.length; i++) {
-      final g = worksheets._l[i]._gambar;
-      if (g.isEmpty) continue;
+      final g = worksheets._l[i]._gambar, pie = worksheets._l[i]._grafik;
+      if (g.isEmpty && pie.isEmpty) continue;
       final anchors = StringBuffer(), rels = StringBuffer();
+      for (var k = 0; k < pie.length; k++) {
+        final x = pie[k], rid = 'rId${g.length + k + 1}';
+        charts.add(_xmlPie(x, esc));
+        rels.write('<Relationship Id="$rid" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${charts.length}.xml"/>');
+        anchors.write('<xdr:oneCellAnchor><xdr:from><xdr:col>${x.kolom - 1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${x.baris - 1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
+            '<xdr:ext cx="${(x.lebar * emu).round()}" cy="${(x.tinggi * emu).round()}"/>'
+            '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${100 + k}" name="Grafik ${k + 1}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>'
+            '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">'
+            '<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="$rid"/></a:graphicData></a:graphic></xdr:graphicFrame>'
+            '<xdr:clientData/></xdr:oneCellAnchor>');
+      }
       for (var k = 0; k < g.length; k++) {
         final x = g[k];
         rels.write('<Relationship Id="rId${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
@@ -290,7 +318,7 @@ class Workbook {
             '${w.fitToWidth ? ' fitToWidth="1" fitToHeight="0"' : ''}/>');
       }
       if (w.footer != null) sb.write('<headerFooter><oddFooter>${esc(w.footer!)}</oddFooter></headerFooter>');
-      if (w._gambar.isNotEmpty) sb.write('<drawing r:id="rId1"/>');
+      if (w._gambar.isNotEmpty || w._grafik.isNotEmpty) sb.write('<drawing r:id="rId1"/>');
       sb.write('</worksheet>');
       sheetXml.add(sb.toString());
     }
@@ -373,6 +401,7 @@ class Workbook {
           '<Default Extension="xml" ContentType="application/xml"/>'
           '${media.isEmpty ? '' : '<Default Extension="png" ContentType="image/png"/>'}'
           '${drawing.keys.map((i) => '<Override PartName="/xl/drawings/drawing$i.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>').join()}'
+          '${[for (var i = 1; i <= charts.length; i++) '<Override PartName="/xl/charts/chart$i.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>'].join()}'
           '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
           '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
           '${[for (var i = 1; i <= n; i++) '<Override PartName="/xl/worksheets/sheet$i.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'].join()}'
@@ -392,6 +421,7 @@ class Workbook {
           '</Relationships>',
       'xl/styles.xml': styles,
       for (var i = 0; i < n; i++) 'xl/worksheets/sheet${i + 1}.xml': sheetXml[i],
+      for (var i = 0; i < charts.length; i++) 'xl/charts/chart${i + 1}.xml': charts[i],
       for (final i in drawing.keys) ...{
         'xl/drawings/drawing$i.xml': drawing[i]!,
         'xl/drawings/_rels/drawing$i.xml.rels': drawingRels[i]!,
@@ -448,6 +478,26 @@ List<List<String>> bacaBarisXlsx(List<int> bytes) {
     hasil.add([for (var i = 1; i <= maks; i++) sel[i] ?? '']);
   }
   return hasil;
+}
+
+/// Pie dengan label kategori + persen (seperti grafik PENGELUARAN di file Indopack). Cache diisi supaya tampil
+/// sebelum Excel menghitung ulang; isi sebenarnya tetap dari rentang sel.
+String _xmlPie(_Pie p, String Function(String) esc) {
+  final n = p.kategori.length;
+  final strCache = '<c:strCache><c:ptCount val="$n"/>${[for (var i = 0; i < n; i++) '<c:pt idx="$i"><c:v>${esc(p.kategori[i])}</c:v></c:pt>'].join()}</c:strCache>';
+  final numCache = '<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="$n"/>'
+      '${[for (var i = 0; i < n; i++) '<c:pt idx="$i"><c:v>${p.nilai[i]}</c:v></c:pt>'].join()}</c:numCache>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:chart>'
+      '<c:title><c:tx><c:rich><a:bodyPr/><a:p><a:pPr><a:defRPr sz="1400" b="1"/></a:pPr><a:r><a:rPr lang="id-ID" sz="1400" b="1"/><a:t>${esc(p.judul)}</a:t></a:r></a:p></c:rich></c:tx>'
+      '<c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/><c:pieChart><c:varyColors val="1"/>'
+      '<c:ser><c:idx val="0"/><c:order val="0"/>'
+      '<c:dLbls><c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="1"/><c:showSerName val="0"/><c:showPercent val="1"/>'
+      '<c:showBubbleSize val="0"/><c:showLeaderLines val="1"/></c:dLbls>'
+      '<c:cat><c:strRef><c:f>${esc(p.refKategori)}</c:f>$strCache</c:strRef></c:cat>'
+      '<c:val><c:numRef><c:f>${esc(p.refNilai)}</c:f>$numCache</c:numRef></c:val></c:ser>'
+      '<c:firstSliceAng val="0"/></c:pieChart></c:plotArea><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';
 }
 
 String _kolomHuruf(int c) {

@@ -144,6 +144,27 @@ void main() {
     expect(jurnalKas(db.store.cashflowTransactions['2']!, null)!.baris.any((b) => b.akun == Akun.PRIVE && b.debit == 300000), isTrue);
   });
 
+  test('grafik PENGELUARAN: grafik Excel asli dari kategori yang ada pengeluarannya', () {
+    CashflowTransactionEntity t(String id, double n, String tipe, String kat) =>
+        CashflowTransactionEntity(id: id, tanggal: '2026-11-10', timestamp: 1, nominal: n, kategori: kat, tipe: tipe, metodePembayaran: 'Bank', keterangan: '', statusApproval: 'Disetujui');
+    db.store.cashflowTransactions['1'] = t('1', 9000000, 'MASUK', 'PENJUALAN');
+    db.store.cashflowTransactions['2'] = t('2', 700000, 'KELUAR', 'BAHAN');
+    db.store.cashflowTransactions['3'] = t('3', 100000, 'KELUAR', 'ONGKIR');
+    final x = buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04');
+    File('build/tampilan/contoh_grafik_pengeluaran.xlsx')..createSync(recursive: true)..writeAsBytesSync(x);
+    final arsip = ZipDecoder().decodeBytes(x);
+    final chart = utf8.decode(arsip.findFile('xl/charts/chart1.xml')!.content as List<int>);
+    for (final f in arsip.files.where((f) => f.name.endsWith('.xml') || f.name.endsWith('.rels'))) {
+      expect(() => XmlDocument.parse(utf8.decode(f.content as List<int>)), returnsNormally, reason: f.name);
+    }
+    // SUMMARY CF: 3 kategori di baris 2-4, kepala PENGELUARAN di baris 7, isi 8-9 (BAHAN, ONGKIR; PENJUALAN tidak ikut).
+    expect(chart, contains("<c:f>'SUMMARY CF'!\$A\$8:\$A\$9</c:f>"));
+    expect(chart, contains("<c:f>'SUMMARY CF'!\$B\$8:\$B\$9</c:f>"));
+    expect(chart, contains('<c:v>BAHAN</c:v>'));
+    expect(chart, isNot(contains('PENJUALAN')));
+    expect(utf8.decode(arsip.findFile('xl/drawings/_rels/drawing3.xml.rels')!.content as List<int>), contains('../charts/chart1.xml'));
+  });
+
   test('tanpa data (sesudah hapus data uji) semua ringkasan dashboard bernilai 0', () {
     final dash = selSheet(buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04'), 1);
     for (final r in [10, 11, 12, 13, 14, 15, 16, 17, 18, 20]) {

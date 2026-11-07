@@ -196,6 +196,21 @@ void _tulisSummaryCf(xls.Worksheet ws, List<CashflowTransactionEntity> kas) {
     ..setColumnWidth(1, 24)
     ..setColumnWidth(2, 18)
     ..setColumnWidth(3, 18);
+
+  // Grafik PENGELUARAN seperti di file Indopack (di sana gambar tempelan; di sini grafik Excel yang ikut datanya).
+  // Sumbernya tabel kecil berisi kategori yang ada pengeluarannya saja, supaya tidak ada irisan 0%.
+  final keluar = [for (final k in kategori) if (jumlah(k, 'KELUAR') > 0) k];
+  if (keluar.isEmpty) return;
+  final r0 = 2 + kategori.length + 2, rAwal = r0 + 1, rAkhir = r0 + keluar.length;
+  _kepala(ws, r0, 1, 'PENGELUARAN');
+  _kepala(ws, r0, 2, 'Jumlah');
+  for (final (i, k) in keluar.indexed) {
+    final r = rAwal + i;
+    _sel(ws, r, 1, k);
+    _sel(ws, r, 2, ('SUMIF(CASHFLOW!A:A,A$r,CASHFLOW!E:E)', jumlah(k, 'KELUAR')), fmt: _fmtRp);
+  }
+  ws.addPieChart('PENGELUARAN', "'SUMMARY CF'!\$A\$$rAwal:\$A\$$rAkhir", "'SUMMARY CF'!\$B\$$rAwal:\$B\$$rAkhir",
+      keluar, [for (final k in keluar) jumlah(k, 'KELUAR')], 1, 5);
 }
 
 void _tulisUangMasuk(xls.Worksheet ws, IndopackRepository repo, List<CashflowTransactionEntity> kas) {
