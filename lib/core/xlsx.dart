@@ -239,7 +239,8 @@ class Workbook {
           'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">');
       if (w.fitToWidth) sb.write('<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
       final beku = (w._bekuBaris ?? 1) > 1 || (w._bekuKolom ?? 1) > 1;
-      if (!w.showGridlines || beku) {
+      // Selalu ditulis: tanpa sheetViews, Excel memotong tinggi baris kustom menjadi setengahnya.
+      {
         sb.write('<sheetViews><sheetView workbookViewId="0"${w.showGridlines ? '' : ' showGridLines="0"'}>');
         if (beku) {
           final xs = (w._bekuKolom ?? 1) - 1, ys = (w._bekuBaris ?? 1) - 1;
