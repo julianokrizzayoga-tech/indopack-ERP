@@ -266,8 +266,9 @@ void main() {
   });
   testWidgets('contoh excel format Indopack', (t) async {
     Directory('build/tampilan').createSync(recursive: true);
-    File('build/tampilan/data_stok_indopack.xlsx').writeAsBytesSync(buatStokIndopack(gk.repo, '2026-10-05', '2026-11-04'));
-    File('build/tampilan/data_pembukuan_indopack.xlsx').writeAsBytesSync(buatPembukuanIndopack(gk.repo, '2026-10-05', '2026-11-04'));
+    final logo = File('assets/logo_ipl.png').readAsBytesSync();
+    File('build/tampilan/data_stok_indopack.xlsx').writeAsBytesSync(buatStokIndopack(gk.repo, '2026-10-05', '2026-11-04', logo: logo));
+    File('build/tampilan/data_pembukuan_indopack.xlsx').writeAsBytesSync(buatPembukuanIndopack(gk.repo, '2026-10-05', '2026-11-04', logo: logo));
   });
   testWidgets('tutup opname', (t) async {
     final kode = gk.db.store.products.keys.first;

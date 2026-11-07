@@ -5,14 +5,16 @@ const _namaDashStok = 'DASHBOARD STOK CUP';
 const _namaHarian = 'STOCK HARIAN ';
 const _rumusHarian = "'STOCK HARIAN '";
 
-Uint8List buatStokIndopack(IndopackRepository repo, String dari, String sampai) {
+/// [logo]: PNG logo Indopack (assets/logo_ipl.png); tanpa logo, tempatnya dibiarkan kosong.
+Uint8List buatStokIndopack(IndopackRepository repo, String dari, String sampai, {List<int>? logo}) {
   final wb = xls.Workbook();
-  _tulisStok(wb, repo, dari, sampai);
+  _tulisStok(wb, repo, dari, sampai, logo: logo);
   return Uint8List.fromList(wb.saveAsStream());
 }
 
 /// Menulis dua sheet stok dan mengembalikan baris TOTAL di dashboard, untuk dirujuk sheet DASHBOARD pembukuan.
-int _tulisStok(xls.Workbook wb, IndopackRepository repo, String dari, String sampai) {
+/// File stok hanya memasang logo di dashboard; file pembukuan juga di STOCK HARIAN ([logoHarian]).
+int _tulisStok(xls.Workbook wb, IndopackRepository repo, String dari, String sampai, {List<int>? logo, bool logoHarian = false}) {
   final hari = <String>[];
   final akhir = DateTime.parse(sampai);
   for (var d = DateTime.parse(dari); !d.isAfter(akhir); d = DateTime(d.year, d.month, d.day + 1)) {
@@ -23,7 +25,15 @@ int _tulisStok(xls.Workbook wb, IndopackRepository repo, String dari, String sam
   final ws = _sheet(wb, _namaHarian);
   final judul = 'STOCK BARANG IPL ${_bulanSebelum(dari)} - ${_bulan(dari)}';
   final kolom = _tulisHarian(ws, baris, hari, judul);
+  if (logoHarian) _logo(ws, logo, 1, 1, 260, geserX: 4, geserY: 4); // baris 1-5 kosong di atas judul
   final rTotal = _tulisDashStok(dash, baris, dari, judul, kolom);
+  // Kotak logo B2:C3 (lebar ±157 px): logo 150 px di tengah, baris 2-3 ditinggikan supaya tidak terpotong.
+  dash
+    ..setRowHeight(2, 24)
+    ..setRowHeight(3, 24)
+    ..setRowHeight(7, 31.5); // tinggi baris kepala sama dengan file Indopack
+  ws.setRowHeight(9, 18);
+  _logo(dash, logo, 2, 2, 150, geserX: 3, geserY: 6);
   return rTotal;
 }
 
@@ -58,7 +68,7 @@ String _tulisHarian(xls.Worksheet ws, List<BarisStokIndopack> baris, List<String
     _sel(ws, r, 2, kategoriStokIndopack(p));
     _sel(ws, r, 3, _kodeMerk(p));
     _sel(ws, r, 4, p.namaBarang);
-    _sel(ws, r, 5, b.awal / isi, fmt: '#,##0.##', warna: _biruInput);
+    _sel(ws, r, 5, b.awal / isi, fmt: 'General', warna: _biruInput); // format sama dengan file Indopack
     _sel(ws, r, 6, isi, fmt: _fmtQty, warna: _biruInput);
     _sel(ws, r, 7, p.reorderPoint, fmt: _fmtQty);
     _sel(ws, r, 8, ('E$r*F$r', b.awal), fmt: _fmtQty);
@@ -101,7 +111,7 @@ String _tulisHarian(xls.Worksheet ws, List<BarisStokIndopack> baris, List<String
 }
 
 int _tulisDashStok(xls.Worksheet dash, List<BarisStokIndopack> baris, String dari, String judul, String kolomSisa) {
-  _band(dash, 2, 2, 3, 3, null);
+  dash.merge(2, 2, 3, 3); // tempat logo, latar putih seperti file Indopack
   _band(dash, 2, 4, 3, 12, 'DASHBOARD STOCK CUP INDOPACK LESTARI ${_bulan(dari)}');
   _band(dash, 6, 2, 6, 11, judul);
   const kepala = ['No', 'Kategori', 'Kode', 'Item', 'Jumlah Dus', 'Isi per Dus (pcs)', 'Total Stock AWAL', 'Harga per pcs (Rp)', 'Nilai Stock Awal (Rp)', 'SISA STOCK', 'Nilai Stock Terkini'];
@@ -115,7 +125,7 @@ int _tulisDashStok(xls.Worksheet dash, List<BarisStokIndopack> baris, String dar
     _sel(dash, r, 3, kategoriStokIndopack(b.produk));
     _sel(dash, r, 4, _kodeMerk(b.produk));
     _sel(dash, r, 5, b.produk.namaBarang);
-    _sel(dash, r, 6, ('$_rumusHarian!E$sumber', b.awal / isi), fmt: '#,##0.##');
+    _sel(dash, r, 6, ('$_rumusHarian!E$sumber', b.awal / isi), fmt: 'General');
     _sel(dash, r, 7, ('$_rumusHarian!F$sumber', isi), fmt: _fmtQty);
     _sel(dash, r, 8, ('F$r*G$r', b.awal), fmt: _fmtQty);
     _sel(dash, r, 9, ('$_rumusHarian!I$sumber', harga), fmt: _fmtRp, latar: _kuning, warna: _biruInput);
@@ -130,7 +140,7 @@ int _tulisDashStok(xls.Worksheet dash, List<BarisStokIndopack> baris, String dar
   String jd(String k) => baris.isEmpty ? '0' : 'SUM(${k}9:$k${rd - 1})';
   void total(int c, Object nilai, String fmt) => _sel(dash, rd, c, nilai, tebal: true, latar: _merahTua, warna: _putih, fmt: fmt);
   total(5, 'TOTAL', _fmtQty);
-  total(6, (jd('F'), _jumlah(baris, (b) => b.awal / _isiDus(b.produk))), '#,##0.##');
+  total(6, (jd('F'), _jumlah(baris, (b) => b.awal / _isiDus(b.produk))), _fmtQty);
   total(8, (jd('H'), _jumlah(baris, (b) => b.awal)), _fmtQty);
   total(10, (jd('J'), _jumlah(baris, (b) => b.awal * b.produk.hargaBeli)), _fmtRp);
   total(11, (jd('K'), _jumlah(baris, (b) => b.sisa)), _fmtQty);

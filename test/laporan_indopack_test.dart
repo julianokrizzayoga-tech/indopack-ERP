@@ -1,9 +1,21 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/core/laporan_indopack.dart';
 import 'package:gudangku/core/xlsx.dart' as xls;
 import 'package:gudangku/main.dart';
+import 'package:xml/xml.dart';
+
+/// Isi sheet ke-[n] (1-based): ref sel -> (rumus, nilai tampil).
+Map<String, ({String? f, String v})> selSheet(List<int> xlsx, int n) {
+  final f = ZipDecoder().decodeBytes(xlsx).findFile('xl/worksheets/sheet$n.xml')!;
+  return {
+    for (final c in XmlDocument.parse(utf8.decode(f.content as List<int>)).findAllElements('c'))
+      c.getAttribute('r')!: (f: c.getElement('f')?.innerText, v: c.getElement('v')?.innerText ?? c.findAllElements('t').map((t) => t.innerText).join()),
+  };
+}
 
 void main() {
   late AppDatabase db;
@@ -88,10 +100,74 @@ void main() {
     expect(saldoKasSebelum(repo, '2026-11-05'), 700);
   });
 
+  test('NOTE di CASHFLOW memakai rumus file Indopack, tanpa angka yang ditulis mati', () {
+    CashflowTransactionEntity t(String id, String tgl, double n, String tipe) =>
+        CashflowTransactionEntity(id: id, tanggal: tgl, timestamp: 1, nominal: n, kategori: 'PENJUALAN', tipe: tipe, metodePembayaran: 'Bank', keterangan: 'x', statusApproval: 'Disetujui');
+    db.store.cashflowTransactions['0'] = t('0', '2026-11-01', 1000000, 'MASUK'); // saldo awal
+    db.store.cashflowTransactions['1'] = t('1', '2026-11-05', 400000, 'KELUAR'); // tanggal tutup buku
+    db.store.cashflowTransactions['2'] = t('2', '2026-11-10', 2500000, 'MASUK');
+    final kas = selSheet(buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04'), 2);
+    String baris(String label) => kas.entries.firstWhere((e) => e.value.v == label).key.substring(1);
+    final rT = baris(' TOTAL '), rAndre = baris('TOTAL PEMAKAIAN ANDRE '), rGmei = baris('Dana Masuk Di rekening GMEI untuk Pelunasan Customer ');
+    expect(rT, '11', reason: 'saldo awal baris 8, dua transaksi, lalu TOTAL');
+    expect(kas['F$rT']!.f, 'D$rT-E$rT');
+    expect(kas['F$rT']!.v, '3100000.0');
+    expect(kas['D${baris('Total IPL seharusnya ')}']!.f, 'F$rT+D$rAndre+D$rGmei');
+    expect(kas['D${baris('OMSET ')}']!.f, 'D$rT-D8');
+    expect(kas['D${baris('Laba Bersih ')}']!.f, 'F$rT+D$rGmei-D8');
+    expect(kas['D${baris('Saldo Awal Bulan November tgl 06')}'], (f: 'F9', v: '600000.0'), reason: 'saldo sesudah transaksi tanggal 05');
+    // Semua angka di bawah TOTAL berasal dari rumus; selain itu sel isian kosong (tidak ada angka contoh).
+    final angkaMati = kas.entries.where((e) => int.parse(e.key.replaceAll(RegExp('[A-Z]'), '')) > int.parse(rT) && e.value.f == null && double.tryParse(e.value.v) != null);
+    expect(angkaMati.map((e) => '${e.key}=${e.value.v}'), isEmpty);
+
+    final dash = selSheet(buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04'), 1);
+    expect([dash['C14']!.f, dash['C15']!.f, dash['C16']!.f], ['CASHFLOW!D${baris('Total Saving ')}', 'CASHFLOW!D$rAndre', 'CASHFLOW!D$rGmei']);
+  });
+
+  test('tanpa data (sesudah hapus data uji) semua ringkasan dashboard bernilai 0', () {
+    final dash = selSheet(buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04'), 1);
+    for (final r in [10, 11, 12, 13, 14, 15, 16, 17, 18, 20]) {
+      expect(double.parse(dash['C$r']!.v), 0, reason: 'C$r ${dash['B$r']?.v}');
+    }
+  });
+
+  test('logo terpasang di tempat yang sama dengan file Indopack, rasio asli, satu file gambar', () {
+    final logo = File('assets/logo_ipl.png').readAsBytesSync();
+    db.store.products['A'] = cup('A', 'PP 14 OZ', stok: 1000);
+    final stok = ZipDecoder().decodeBytes(buatStokIndopack(repo, '2026-11-05', '2026-12-04', logo: logo));
+    final pembukuan = ZipDecoder().decodeBytes(buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04', logo: logo));
+    List<String> gambar(Archive a) => a.files.map((f) => f.name).where((n) => n.startsWith('xl/media/')).toList();
+    expect((gambar(stok).length, gambar(pembukuan).length), (1, 1));
+    String? drawing(Archive a, int sheet) {
+      final f = a.findFile('xl/drawings/drawing$sheet.xml');
+      return f == null ? null : utf8.decode(f.content as List<int>);
+    }
+
+    // File stok: logo hanya di dashboard, di kotak B2:C3.
+    final d = drawing(stok, 1)!;
+    expect(RegExp(r'<xdr:col>(\d+)</xdr:col>.*?<xdr:row>(\d+)</xdr:row>').firstMatch(d)!.groups([1, 2]), ['1', '1']);
+    final ext = RegExp(r'<xdr:ext cx="(\d+)" cy="(\d+)"/>').firstMatch(d)!;
+    expect(int.parse(ext[1]!) / int.parse(ext[2]!), closeTo(3071 / 1063, 0.01), reason: 'tidak gepeng');
+    expect(drawing(stok, 2), isNull, reason: 'STOCK HARIAN di file stok Indopack tanpa logo');
+    // Pembukuan: DASHBOARD, CASHFLOW, DASHBOARD STOK CUP, STOCK HARIAN, PIUTANG (sheet ke-1,2,4,5,8).
+    expect([for (var i = 1; i <= 12; i++) if (drawing(pembukuan, i) != null) i], [1, 2, 4, 5, 8]);
+  });
+
+  test('semua bagian XML di file valid (Excel menolak file bila satu saja rusak)', () {
+    final logo = File('assets/logo_ipl.png').readAsBytesSync();
+    db.store.products['A'] = cup('A', 'PP 14 OZ', stok: 1000);
+    for (final x in [buatStokIndopack(repo, '2026-11-05', '2026-12-04', logo: logo), buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04', logo: logo)]) {
+      for (final f in ZipDecoder().decodeBytes(x).files.where((f) => f.name.endsWith('.xml') || f.name.endsWith('.rels'))) {
+        expect(() => XmlDocument.parse(utf8.decode(f.content as List<int>)), returnsNormally, reason: f.name);
+      }
+    }
+  });
+
   test('kedua buku kerja terbentuk dan bisa dibaca', () {
     db.store.products['A'] = cup('A', 'PP 14 OZ', stok: 1000);
-    final stok = buatStokIndopack(repo, '2026-11-05', '2026-12-04');
-    final pembukuan = buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04');
+    final logo = File('assets/logo_ipl.png').readAsBytesSync();
+    final stok = buatStokIndopack(repo, '2026-11-05', '2026-12-04', logo: logo);
+    final pembukuan = buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04', logo: logo);
     final baris = xls.bacaBarisXlsx(stok);
     expect(baris.expand((b) => b).contains('DASHBOARD STOCK CUP INDOPACK LESTARI NOVEMBER'), isTrue);
     expect(xls.bacaBarisXlsx(pembukuan).expand((b) => b).contains('TOTAL /NETT ( SETELAH DIKURANGI HUTANG)'), isTrue);

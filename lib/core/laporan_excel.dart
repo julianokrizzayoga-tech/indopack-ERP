@@ -4,6 +4,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
+
 import 'akuntansi.dart';
 import 'entities.dart';
 import 'indopack_repository.dart';
@@ -494,6 +496,15 @@ xls.Worksheet _sheetBaru(xls.Workbook wb, String nama) {
   return wb.worksheets.add()..name = nama;
 }
 
+/// Logo Indopack untuk buku kerja format Indopack. Null (tanpa logo) bila aset tidak bisa dimuat.
+Future<Uint8List?> _logoIpl() async {
+  try {
+    return (await rootBundle.load('assets/logo_ipl.png')).buffer.asUint8List();
+  } catch (_) {
+    return null;
+  }
+}
+
 class LaporanExcel {
   /// Satu modul laporan = satu file .xlsx, sama dengan ReportsViewModel.exportReport Kotlin.
   static Future<Uint8List> buat(IndopackRepository repo, ModulLaporan modul, String dari, String sampai) async {
@@ -505,10 +516,10 @@ class LaporanExcel {
     switch (modul) {
       case ModulLaporan.pembukuanIndopack:
         final (d, a) = _periodeHarian(dari, sampai);
-        return buatPembukuanIndopack(repo, d, a);
+        return buatPembukuanIndopack(repo, d, a, logo: await _logoIpl());
       case ModulLaporan.stokIndopack:
         final (d, a) = _periodeHarian(dari, sampai);
-        return buatStokIndopack(repo, d, a);
+        return buatStokIndopack(repo, d, a, logo: await _logoIpl());
       case ModulLaporan.masterKatalog:
         _katalog(wb, s.products.values.toList());
       case ModulLaporan.rekapMutasi:

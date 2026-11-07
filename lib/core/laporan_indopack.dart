@@ -190,6 +190,15 @@ void _band(xls.Worksheet ws, int r1, int c1, int r2, int c2, String? v) {
   ws.merge(r1, c1, r2, c2);
 }
 
+/// Logo Indopack selebar [lebar] piksel; tinggi mengikuti rasio asli PNG supaya tidak gepeng.
+void _logo(xls.Worksheet ws, List<int>? png, int baris, int kolom, double lebar, {double geserX = 0, double geserY = 0}) {
+  if (png == null || png.length < 24) return;
+  int u32(int i) => (png[i] << 24) | (png[i + 1] << 16) | (png[i + 2] << 8) | png[i + 3];
+  final w = u32(16), h = u32(20); // ukuran di header IHDR PNG
+  if (w <= 0 || h <= 0) return;
+  ws.addPicture(png, baris, kolom, lebar: lebar, tinggi: lebar * h / w, geserX: geserX, geserY: geserY);
+}
+
 double _tanggalExcel(String iso) {
   final d = DateTime.tryParse(iso);
   return d == null ? 0 : DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(1899, 12, 30)).inDays.toDouble();
