@@ -1146,37 +1146,33 @@ class PdfService {
               ),
               pw.SizedBox(height: 10),
 
-              // Tabel Item
-              pw.Table(
-                border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
-                children: [
-                  pw.TableRow(
-                    decoration: pw.BoxDecoration(color: yellowHeader),
+              // Daftar barang: baris biasa, tanpa tabel (permintaan owner).
+              pw.Text('BARANG YANG DIPESAN:', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
+              pw.SizedBox(height: 6),
+              ...items.asMap().entries.map((entry) {
+                final it = entry.value;
+                return pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 7),
+                  child: pw.Row(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
-                      _th('No.', width: 25, align: pw.TextAlign.center),
-                      _th('Kode Barang', width: 90),
-                      _th('Deskripsi / Nama Barang'),
-                      _th('Qty (Pcs)', width: 60, align: pw.TextAlign.right),
-                      _th('Harga Satuan', width: 75, align: pw.TextAlign.right),
-                      _th('Total (Rp)', width: 85, align: pw.TextAlign.right),
+                      pw.SizedBox(width: 18, child: pw.Text('${entry.key + 1}.', style: const pw.TextStyle(fontSize: 9))),
+                      pw.Expanded(
+                        child: pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text('${it.namaBarang} (${it.kodeBarang})', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+                            pw.Text('${Formatters.formatNumber(it.qty)} pcs x ${Formatters.formatRupiah(it.hargaSatuan)}', style: const pw.TextStyle(fontSize: 8)),
+                          ],
+                        ),
+                      ),
+                      pw.SizedBox(width: 8),
+                      pw.Text(Formatters.formatRupiah(it.subtotal), style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
                     ],
                   ),
-                  ...items.asMap().entries.map((entry) {
-                    final idx = entry.key + 1;
-                    final it = entry.value;
-                    return pw.TableRow(
-                      children: [
-                        _td('$idx.', align: pw.TextAlign.center),
-                        _td(it.kodeBarang),
-                        _td(it.namaBarang),
-                        _td(Formatters.formatNumber(it.qty), align: pw.TextAlign.right),
-                        _td(Formatters.formatRupiah(it.hargaSatuan), align: pw.TextAlign.right),
-                        _td(Formatters.formatRupiah(it.subtotal), align: pw.TextAlign.right),
-                      ],
-                    );
-                  }),
-                ],
-              ),
+                );
+              }),
+              pw.Divider(thickness: 0.5),
               pw.SizedBox(height: 8),
 
               // Summary & Catatan
