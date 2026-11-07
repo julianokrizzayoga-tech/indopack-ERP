@@ -9,6 +9,7 @@ import '../app.dart';
 import '../data.dart' show namaCustomer;
 import '../format.dart';
 import '../kit.dart';
+import 'hpp.dart' show pilihDariDaftar;
 import '../nav.dart';
 import '../widgets.dart';
 import 'package:share_plus/share_plus.dart';
@@ -710,7 +711,17 @@ class _JurnalScreenState extends State<JurnalScreen> {
     mutasi.sort((a, b) => a.$1.tanggal.compareTo(b.$1.tanggal));
     var saldo = awal;
     return [
-      Wrap(spacing: 6, runSpacing: 6, children: [for (final e in Akun.NAMA.entries) ChoiceTag('${e.key} ${e.value}', selected: _akun == e.key, onTap: () => setState(() => _akun = e.key))]),
+      GkField(
+        key: ValueKey(_akun),
+        label: 'Akun',
+        initial: '$_akun ${Akun.NAMA[_akun] ?? ''}',
+        readOnly: true,
+        icon: Icons.arrow_drop_down_rounded,
+        onTap: () async {
+          final k = await pilihDariDaftar(context, 'Pilih akun', [for (final e in Akun.NAMA.entries) (e.key, '${e.key} ${e.value}')]);
+          if (k != null) setState(() => _akun = k);
+        },
+      ),
       gap10,
       GkCard(
         child: Column(children: [

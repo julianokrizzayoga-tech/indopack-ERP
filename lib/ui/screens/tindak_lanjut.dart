@@ -209,7 +209,7 @@ class TugasSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = gk.repo.aktivitasDari(refTipe, refId);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SectionHeader('Tindak lanjut', action: 'Tugas', onAction: () => tugasSheet(context, refTipe: refTipe, refId: refId)),
       if (l.isEmpty) GkCard(child: Text('Belum ada tugas atau penagihan.', style: tMuted)),
       if (l.isNotEmpty)
