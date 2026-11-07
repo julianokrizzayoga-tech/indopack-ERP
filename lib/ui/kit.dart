@@ -1255,11 +1255,11 @@ class GkCounter extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: white ? GK.ground : GK.surface,
+                  color: white ? GK.ground : (GK.gelap ? const Color(0xFF2C2B28) : GK.surface),
                   shape: BoxShape.circle,
-                  boxShadow: white || !ok ? null : const [BoxShadow(color: Color(0x332C2C2A), blurRadius: 3, offset: Offset(0, 1))],
+                  border: Border.all(color: GK.line, width: 1),
                 ),
-                child: Icon(ic, color: ok ? GK.red : GK.muted),
+                child: Icon(ic, size: 20, color: ok ? GK.red : (GK.gelap ? const Color(0xFF5A5852) : GK.muted)),
               ),
             ),
           ),
@@ -1672,9 +1672,9 @@ class GkButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bg, fg) = switch (kind) {
       BtnKind.filled => (GK.red, Colors.white),
-      BtnKind.outline => (Colors.white, GK.red),
+      BtnKind.outline => (GK.gelap ? Colors.transparent : Colors.white, GK.red),
       BtnKind.tonal => (GK.redSoft, GK.redDeep),
-      BtnKind.ink => (GK.ink, Colors.white),
+      BtnKind.ink => (GK.gelap ? const Color(0xFF33312E) : GK.ink, Colors.white),
       BtnKind.ok => (GK.ok, Colors.white),
       BtnKind.text => (Colors.transparent, GK.red),
     };

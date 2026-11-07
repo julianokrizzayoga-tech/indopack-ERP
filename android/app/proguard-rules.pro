@@ -9,4 +9,13 @@
 # method-nya: di APK rilis muncul NoSuchMethodError SharedPreferencesApiRegistrar.getAll.
 -keep class io.flutter.plugins.sharedpreferences.** { *; }
 -keep class com.github.dart_lang.jni.** { *; }
--keep class kotlin.coroutines.Continuation { *; }
+
+# Kotlin Coroutines & Stdlib (mencegah ClassNotFoundException CoroutineSingletons di release build)
+-keep class kotlin.coroutines.** { *; }
+-keep interface kotlin.coroutines.** { *; }
+-keep class kotlinx.coroutines.** { *; }
+-keep interface kotlinx.coroutines.** { *; }
+-keep class kotlin.Result { *; }
+-keep class kotlin.jvm.internal.** { *; }
+-dontwarn kotlin.coroutines.**
+-dontwarn kotlinx.coroutines.**
