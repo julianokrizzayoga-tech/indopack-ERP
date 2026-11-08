@@ -17,6 +17,7 @@ const _putih = 'FFFFFF';
 const _kuning = 'FFFF99';
 const _biruInput = '0000FF';
 const _biruTua = '1F3864';
+const _abuMuda = 'D9D9D9';
 const _fmtQty = '#,##0';
 const _fmtRp = '"Rp"#,##0';
 const _fmtTgl = 'dd/mm/yy';
@@ -197,6 +198,24 @@ void _logo(xls.Worksheet ws, List<int>? png, int baris, int kolom, double lebar,
   final w = u32(16), h = u32(20); // ukuran di header IHDR PNG
   if (w <= 0 || h <= 0) return;
   ws.addPicture(png, baris, kolom, lebar: lebar, tinggi: lebar * h / w, geserX: geserX, geserY: geserY);
+}
+
+/// Logo di tengah pita judul [baris]..[barisAkhir] (tinggi baris [tinggiBandPt] poin), di atas kolom A selebar [kolomPx] piksel.
+/// Baris 1 dianggap tinggi standar (20 piksel), jadi logo dimulai dari A1 dan digeser turun ke tengah pita.
+void _navbarLogo(xls.Worksheet ws, List<int>? png, {required int baris, required int barisAkhir, required double tinggiBandPt, double kolomPx = 286}) {
+  if (png == null || png.length < 24) return;
+  int u32(int i) => (png[i] << 24) | (png[i + 1] << 16) | (png[i + 2] << 8) | png[i + 3];
+  final w = u32(16), h = u32(20);
+  if (w <= 0 || h <= 0) return;
+  final pita = (barisAkhir - baris + 1) * tinggiBandPt * 4 / 3; // poin ke piksel
+  for (var r = baris; r <= barisAkhir; r++) {
+    ws.setRowHeight(r, tinggiBandPt);
+  }
+  final tinggi = [pita * 0.8, kolomPx * h / w].reduce((a, b) => a < b ? a : b);
+  final lebar = tinggi * w / h;
+  final geserX = (kolomPx - lebar) / 2;
+  final geserY = (baris - 1) * 20 + (pita - tinggi) / 2;
+  ws.addPicture(png, 1, 1, lebar: lebar, tinggi: tinggi, geserX: geserX, geserY: geserY);
 }
 
 double _tanggalExcel(String iso) {

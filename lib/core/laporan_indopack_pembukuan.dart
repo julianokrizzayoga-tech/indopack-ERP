@@ -390,9 +390,9 @@ void _tulisUangKeluar(xls.Worksheet ws, List<CashflowTransactionEntity> kas) {
 
 void _tulisBelanja(xls.Worksheet ws, IndopackRepository repo, List<InvoiceEntity> invoice, String dari) {
   final s = repo.db.store;
-  _sel(ws, 2, 2, 'TOTAL PEMBELIAN CUSTOMER ${_bulanSebelum(dari)} - ${_bulan(dari)}', tebal: true, garis: false);
-  for (final (i, t) in const ['NO', '', 'Repeat Order', 'TOTAL BELANJA'].indexed) {
-    _sel(ws, 4, i + 1, t);
+  _band(ws, 2, 1, 2, 4, 'TOTAL PEMBELIAN CUSTOMER ${_bulanSebelum(dari)} - ${_bulan(dari)}');
+  for (final (i, t) in const ['NO', 'NAMA CUSTOMER', 'REPEAT ORDER', 'TOTAL BELANJA'].indexed) {
+    _kepala(ws, 4, i + 1, t);
   }
   final belanja = <String, (int, double)>{};
   for (final i in invoice) {
@@ -402,16 +402,22 @@ void _tulisBelanja(xls.Worksheet ws, IndopackRepository repo, List<InvoiceEntity
   }
   final urut = belanja.entries.toList()..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
   for (var i = 0; i < urut.length; i++) {
-    _sel(ws, 5 + i, 1, i + 1);
-    _sel(ws, 5 + i, 2, urut[i].key);
-    _sel(ws, 5 + i, 3, urut[i].value.$1);
-    _sel(ws, 5 + i, 4, urut[i].value.$2, fmt: _fmtRp);
+    final r = 5 + i;
+    _sel(ws, r, 1, i + 1, rata: xls.HAlignType.center);
+    _sel(ws, r, 2, urut[i].key);
+    _sel(ws, r, 3, urut[i].value.$1, rata: xls.HAlignType.center);
+    _sel(ws, r, 4, urut[i].value.$2, fmt: _fmtRp);
   }
-  ws
-    ..setColumnWidth(1, 4)
-    ..setColumnWidth(2, 30.5)
-    ..setColumnWidth(3, 14)
-    ..setColumnWidth(4, 17.2);
+  final akhir = 4 + urut.length;
+  final totalOrder = urut.fold(0, (a, e) => a + e.value.$1);
+  final totalBelanja = urut.fold(0.0, (a, e) => a + e.value.$2);
+  _sel(ws, akhir + 1, 1, 'TOTAL', tebal: true, latar: _abuMuda);
+  _sel(ws, akhir + 1, 2, null, latar: _abuMuda);
+  _sel(ws, akhir + 1, 3, ('SUM(C5:C$akhir)', totalOrder), tebal: true, latar: _abuMuda, rata: xls.HAlignType.center);
+  _sel(ws, akhir + 1, 4, ('SUM(D5:D$akhir)', totalBelanja), tebal: true, latar: _abuMuda, fmt: _fmtRp);
+  for (final (c, w) in [(1, 6.0), (2, 36.0), (3, 16.0), (4, 24.0)]) {
+    ws.setColumnWidth(c, w);
+  }
 }
 
 /// Rekap invoice periode, seperti sheet IPL-yy-mm: dua baris kepala, jumlah di baris 3, data mulai baris 4.
@@ -504,7 +510,7 @@ void _tulisDashboard(xls.Worksheet ws, IndopackRepository repo, List<CashflowTra
   final pcs = stok.fold(0, (a, b) => a + b.sisa);
   final rekening = {for (final t in kas) (t.sumberDana ?? '').trim()}..remove('');
   ws.merge(3, 1, 4, 1);
-  _logo(ws, logo, 1, 1, 220, geserX: 30, geserY: 2); // kolom A selebar file Indopack khusus untuk logo
+  _navbarLogo(ws, logo, tinggiBandPt: 26, baris: 2, barisAkhir: 4);
   _band(ws, 2, 2, 4, 5, 'DASHBOARD INDOPACK LESTARI ${_bulan(dari)}');
   _sel(ws, 7, 2, 'DASHBOARD KEUANGAN INDOPACK LESTARI', tebal: true, garis: false, rata: xls.HAlignType.center);
   ws.merge(7, 2, 7, 5);
