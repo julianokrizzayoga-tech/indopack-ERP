@@ -62,6 +62,7 @@ void main() {
     expect((ml['W3']!.f, n('W3')), ('V3-U3', 800.0));
     expect((ml['L3']!.v, ml['M3']!.v), ('Sablon (Hitam + Putih)', '2 Warna'));
     expect((n('AC3'), n('AD3'), n('AE3')), (100000.0, 200000.0, 75000.0), reason: 'pembayaran ke-4 ikut kolom ke-3');
+    expect(ml['AF2']!.v, 'Sisa Tagihan');
     // Baris 4: cup tanpa pasangan tidak mengambil modal tutup yang dijual sendiri.
     expect(n('P4'), 0);
     expect(n('U4'), 300);

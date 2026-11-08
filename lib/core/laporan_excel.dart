@@ -896,11 +896,11 @@ class LaporanExcel {
     // SHEET 2: MASTER LIST OF CUSTOMER (31 kolom identik template pabrik)
     var gB1 = 0.0, gB2 = 0.0, gB3 = 0.0;
     {
-      final t = _Tabel(_sheetBaru(wb, 'Master List of Customer'))..judul(31);
+      final t = _Tabel(_sheetBaru(wb, 'Master List of Customer'))..judul(32);
       const kolom = ['Nomor Order', 'Tanggal', 'Tahun', 'Bulan', 'Customer', 'Lokasi', 'Jenis/Material Body', 'Warna', 'Jenis/Material Tutup', 'Warna Tutup',
           'Size Cup', 'Print/Sablon', 'Jumlah Warna', 'QTY (Pcs)', 'Modal Cup', 'Modal Tutup', 'Modal Sablon', 'Marketing', 'Ongkir', 'Diskon',
           'Total Modal\n(per pcs)', 'Harga Jual\n(per pcs)', 'Profit\n(per pcs)', 'Total Modal\n(Jumlah orderan)', 'Omset', 'Profit\n(Jumlah orderan)',
-          'Margin', 'Note / Evaluasi', 'Pembayaran 1 (DP)', 'Pembayaran 2', 'Pembayaran 3'];
+          'Margin', 'Note / Evaluasi', 'Pembayaran 1 (DP)', 'Pembayaran 2', 'Pembayaran 3', 'Sisa Tagihan'];
       _baris(t, 2, [for (final h in kolom) (h, hdr)]);
       var r = 3;
       String isi(String? x) => (x ?? '').trim().isNotEmpty && x!.trim() != '-' ? x.trim() : '';
@@ -952,6 +952,7 @@ class LaporanExcel {
           t.sel(r, 29, bayar.$1, _uang);
           t.sel(r, 30, bayar.$2, _uang);
           t.sel(r, 31, bayar.$3, _uang);
+          t.sel(r, 32, k == 0 ? d.remainingBalance : 0.0, _uang); // sisa tagihan sesudah pembayaran 1-3
           r++;
         }
       }
@@ -969,7 +970,8 @@ class LaporanExcel {
       t.rumus(r, 29, 'SUM(AC3:AC$rA)', gB1, rUang);
       t.rumus(r, 30, 'SUM(AD3:AD$rA)', gB2, rUang);
       t.rumus(r, 31, 'SUM(AE3:AE$rA)', gB3, rUang);
-      t.autosize(31);
+      t.rumus(r, 32, 'SUM(AF3:AF$rA)', gPiutang, rUang);
+      t.autosize(32);
     }
 
     // SHEET 3: AUDIT & KONTROL MARGIN KRITIS (< 15%)
