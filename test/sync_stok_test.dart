@@ -149,4 +149,25 @@ void main() {
     expect(FirebaseAuthManager.determineRoleForEmail('op@indopack.id'), UserRole.OPERATOR);
     FirebaseAuthManager.stafTambahan = {};
   });
+
+  test('reset dari HP lain diterapkan sekali saja: data yang dicatat sesudahnya tidak ikut terhapus', () async {
+    SharedPreferences.setMockInitialValues({'first_sync_timestamp': 1});
+    var kosongkan = 0;
+    FirestoreSyncManager.saatReset = () => kosongkan++;
+    final meta = {'lastResetTimestamp': 5000};
+    final store = AppDatabase().store;
+    try {
+      await FirestoreSyncManager.terapkanResetUntukTes(meta, store);
+      expect(kosongkan, 1);
+      expect((await SharedPreferences.getInstance()).getInt('last_local_reset_timestamp'), 5000);
+      // App dibuka lagi / sinyal meta yang sama datang lagi: tidak mengosongkan ulang.
+      await FirestoreSyncManager.terapkanResetUntukTes(meta, store);
+      expect(kosongkan, 1);
+      // Reset baru dari owner: diterapkan lagi.
+      await FirestoreSyncManager.terapkanResetUntukTes({'lastResetTimestamp': 9000}, store);
+      expect(kosongkan, 2);
+    } finally {
+      FirestoreSyncManager.saatReset = null;
+    }
+  });
 }

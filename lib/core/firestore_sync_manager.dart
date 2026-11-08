@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:convert' show jsonEncode;
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_manager.dart';
 import 'catat_galat.dart';
@@ -1418,6 +1418,9 @@ class FirestoreSyncManager {
   static void Function()? saatReset;
 
   /// Terapkan sinyal reset `system/meta` bila lebih baru dari reset terakhir HP ini dan dari sinkron pertamanya.
+  @visibleForTesting
+  static Future<void> terapkanResetUntukTes(Map<String, dynamic>? meta, LocalSyncStore store) => _terapkanReset(meta, store);
+
   static Future<void> _terapkanReset(Map<String, dynamic>? meta, LocalSyncStore store) async {
     final remoteResetTime = (meta?['lastResetTimestamp'] as num?)?.toInt() ?? 0;
     if (remoteResetTime == 0) return;
@@ -1426,12 +1429,14 @@ class FirestoreSyncManager {
       final localResetTime = prefs.getInt('last_local_reset_timestamp') ?? 0;
       final firstSyncTime = prefs.getInt('first_sync_timestamp') ?? 0x1fffffffffffff;
       if (remoteResetTime > math.max(localResetTime, firstSyncTime)) {
+        // Tanda dulu, baru kosongkan: bila tanda gagal disimpan, reset tidak diulang tiap app dibuka
+        // (dulu data HP terhapus lagi setiap kali, termasuk yang baru dicatat).
+        await prefs.setInt('last_local_reset_timestamp', remoteResetTime);
         if (saatReset != null) {
           saatReset!();
         } else {
           store.purgeOperationalTables();
         }
-        await prefs.setInt('last_local_reset_timestamp', remoteResetTime);
       }
     } catch (e) {
       catatGalat('_terapkanReset', e);

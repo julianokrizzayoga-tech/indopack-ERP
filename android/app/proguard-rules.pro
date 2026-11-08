@@ -10,12 +10,12 @@
 -keep class io.flutter.plugins.sharedpreferences.** { *; }
 -keep class com.github.dart_lang.jni.** { *; }
 
-# Kotlin Coroutines & Stdlib (mencegah ClassNotFoundException CoroutineSingletons di release build)
--keep class kotlin.coroutines.** { *; }
--keep interface kotlin.coroutines.** { *; }
+# Kotlin stdlib & coroutines: jembatan JNI shared_preferences mencari kelas Kotlin lewat nama aslinya
+# (CoroutineSingletons, lalu Result$Failure). Kelas yang dinamai ulang R8 membuat reset & sinkron gagal,
+# jadi seluruh paket kotlin.** disimpan, bukan satu per satu.
+-keep class kotlin.** { *; }
+-keep interface kotlin.** { *; }
 -keep class kotlinx.coroutines.** { *; }
 -keep interface kotlinx.coroutines.** { *; }
--keep class kotlin.Result { *; }
--keep class kotlin.jvm.internal.** { *; }
 -dontwarn kotlin.coroutines.**
 -dontwarn kotlinx.coroutines.**
