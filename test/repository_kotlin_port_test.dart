@@ -2484,6 +2484,17 @@ void main() {
     expect((await repo.bawaanHpp('C1')).$1, closeTo(35, 0.01));
   });
 
+  test('restock Excel: harga beli tebakan 75% tidak jadi modal barang yang sudah ada', () async {
+    // Tanpa kolom harga beli: hargaBeli = 75% harga jual (tebakan). Barang lama pakai harga beli master (Rp 100).
+    const tebakan = [ProductEntity(kodeBarang: 'CUP', namaBarang: 'Cup', stockQty: 100, harga: 160, hargaBeli: 120, isHargaBeliEstimasi: true)];
+    await repo.processExcelRestockRows('restock.xlsx', tebakan, const []);
+    expect(db.stockMovements.last.hargaSatuan, closeTo(100, 0.001));
+    // Pembelian dari supplier: harga di file = harga beli, hutang tidak dipotong 25%.
+    await repo.processExcelRestockRows('beli.xlsx', tebakan, const [], supplier: 'Pabrik A');
+    expect(db.store.hutangPiutangs.values.single.nominal, closeTo(16000, 0.01));
+    expect(db.stockBatches.last.noPoPabrik, 'beli.xlsx'); // sama dengan Ref hutang, untuk selisih faktur
+  });
+
   test('excelImportCanBeAPurchaseFromASupplier', () async {
     const baris = [ProductEntity(kodeBarang: 'CUP', namaBarang: 'Cup 16oz', stockQty: 1000, hargaBeli: 120)];
     await repo.processExcelRestockRows('restock.xlsx', baris, const [], supplier: 'Pabrik A');

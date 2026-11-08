@@ -6,7 +6,7 @@ import 'xlsx.dart' as xls;
 import 'package:xml/xml.dart';
 
 import 'entities.dart';
-import 'helpers.dart' show CustomerLama;
+import 'helpers.dart' show CustomerLama, ImporMutasiBank;
 import 'indopack_repository.dart';
 
 /// ExcelStyleHelper
@@ -85,19 +85,24 @@ bool cocokTutup(String kode, String nama, [List<String> kata = kataTutupBawaan])
     final cQty = kol((x) => x.contains('quantity') || x.contains('qty') || x.contains('jumlah') || x.contains('stok'));
     final cNama = kol((x) => x.contains('nama')), cMerk = kol((x) => x.contains('merk')), cMat = kol((x) => x.contains('material'));
     final cBottom = kol((x) => x.contains('bottom')), cModel = kol((x) => x.contains('model')), cUkuran = kol((x) => x.contains('ukuran'));
-    final cWarna = kol((x) => x.contains('warna')), cHarga = kol((x) => x.contains('harga'));
+    final cWarna = kol((x) => x.contains('warna'));
+    // Kolom harga beli/modal = harga pembelian sebenarnya; kolom "Harga" biasa tetap seperti Kotlin (harga jual).
+    final cBeli = kol((x) => x.contains('beli') || x.contains('modal') || x.contains('hpp'));
+    final cHarga = kol((x) => x.contains('harga') && !x.contains('beli'));
     if (cKode == -1 || cQty == -1) throw ArgumentError("Kolom 'Kode Barang' atau 'Qty' tidak ditemukan di header Excel!");
     String sel(List<String> r, int c, String bawaan) => c == -1 || c >= r.length || r[c].trim().isEmpty ? bawaan : r[c].trim();
     for (var i = 1; i < rows.length; i++) {
       final r = rows[i];
       final kode = sel(r, cKode, '');
       if (kode.isEmpty) continue;
-      final qty = double.tryParse(sel(r, cQty, '0'))?.toInt() ?? 0;
+      // "1.000" = seribu, "350.5" (angka mentah .xlsx) = 350,5: sama dengan pembaca angka mutasi bank.
+      final qty = (ImporMutasiBank.angka(sel(r, cQty, '0')) ?? 0).round();
       if (qty <= 0) {
         errors.add('Baris ${i + 1}: Kode $kode qty $qty tidak valid (harus > 0)');
         continue;
       }
-      final harga = double.tryParse(sel(r, cHarga, '0').replaceAll('Rp', '').replaceAll('.', '').trim()) ?? 0;
+      final harga = ImporMutasiBank.angka(sel(r, cHarga, '0')) ?? 0;
+      final beli = ImporMutasiBank.angka(sel(r, cBeli, '0')) ?? 0;
       final tutup = cocokTutup(kode, sel(r, cNama, ''), kataTutup);
       valid.add(ProductEntity(
         kodeBarang: kode,
@@ -110,8 +115,8 @@ bool cocokTutup(String kode, String nama, [List<String> kata = kataTutupBawaan])
         warna: sel(r, cWarna, 'BENING'),
         harga: harga,
         hargaJual: harga,
-        hargaBeli: harga > 0 ? harga * 0.75 : 0,
-        isHargaBeliEstimasi: true,
+        hargaBeli: beli > 0 ? beli : (harga > 0 ? harga * 0.75 : 0),
+        isHargaBeliEstimasi: beli <= 0,
         stockQty: qty,
         kategori: tutup ? 'TUTUP' : 'BODY',
       ));

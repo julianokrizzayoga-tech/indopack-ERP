@@ -117,6 +117,24 @@ No,Customer,Lokasi,Telepon
     });
   });
 
+  test('impor restock Excel: qty "1.000" = seribu, harga desimal, kolom Harga Beli dipakai apa adanya', () {
+    final wb = xls.Workbook();
+    final sh = wb.worksheets[0];
+    final data = [
+      ['Kode Barang', 'Qty', 'Harga Jual', 'Harga Beli'],
+      ['CUP-A', '1.000', '450', '312.5'],
+      ['CUP-B', '2000', '500', ''],
+    ];
+    for (var r = 0; r < data.length; r++) {
+      for (var c = 0; c < 4; c++) {
+        sh.getRangeByIndex(r + 1, c + 1).setText(data[r][c]);
+      }
+    }
+    final h = parseRestockExcel(wb.saveAsStream());
+    expect(h.errors, isEmpty);
+    expect([for (final p in h.valid) (p.stockQty, p.hargaJual, p.hargaBeli, p.isHargaBeliEstimasi)], [(1000, 450.0, 312.5, false), (2000, 500.0, 375.0, true)]);
+  });
+
   test('impor mutasi bank dari .xlsx: kolom Debet/Kredit dibaca seperti CSV', () {
     final wb = xls.Workbook();
     final sh = wb.worksheets[0];

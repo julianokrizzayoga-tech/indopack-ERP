@@ -1704,7 +1704,11 @@ class IndopackRepository {
     for (final item in rows) {
       try {
         final existing = db.store.products[item.kodeBarang];
-        final cost = existing != null && item.hargaBeli <= 0 ? existing.hargaBeli : item.hargaBeli;
+        // Harga beli hasil tebakan (75% harga jual) tidak dipakai sebagai modal: pembelian memakai harga di file,
+        // restock biasa memakai harga beli master. Dulu hutang & modal FIFO jadi 25% terlalu kecil.
+        final cost = !item.isHargaBeliEstimasi && item.hargaBeli > 0
+            ? item.hargaBeli
+            : (pembelian != null && item.harga > 0 ? item.harga : (existing?.hargaBeli ?? item.hargaBeli));
         final saldo = (existing?.stockQty ?? 0) + item.stockQty;
         db.store.products[item.kodeBarang] = existing != null ? existing.copyWith(stockQty: saldo) : item;
         db.stockMovements.add(StockMovementEntity(
@@ -1718,7 +1722,8 @@ class IndopackRepository {
           catatan: existing != null ? 'Restock otomatis via import excel' : 'Barang baru otomatis dibuat via import excel',
           hargaSatuan: cost,
         ));
-        await recordIncomingStockBatch(kodeBarang: item.kodeBarang, qty: item.stockQty, hppSatuan: cost, noPoOrRef: 'Import $fileName');
+        // Pembelian: ref batch = ref hutang (nama file), supaya selisih faktur bisa menemukan barangnya.
+        await recordIncomingStockBatch(kodeBarang: item.kodeBarang, qty: item.stockQty, hppSatuan: cost, noPoOrRef: pembelian != null ? fileName : 'Import $fileName');
         totalBeli += item.stockQty * cost;
         existing != null ? updated++ : created++;
       } catch (e) {
