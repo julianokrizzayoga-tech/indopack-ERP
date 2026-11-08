@@ -704,6 +704,21 @@ class InMemorySyncStore implements LocalSyncStore {
   @override
   void upsertInvoice(InvoiceEntity invoice) {
     invoices[invoice.id] = invoice;
+    _selaraskanSisa(invoice.id);
+  }
+
+  /// Data dari awan: sisa tagihan selalu = total − pembayaran yang sudah ada di HP ini. HP lain yang belum
+  /// menerima pembayaran dari HP ini bisa mengirim sisa lama; tanpa ini sisa lama itu menimpa yang benar.
+  void _selaraskanSisa(String invoiceId) {
+    final inv = invoices[invoiceId];
+    if (inv == null || inv.statusApproval == 'Draft') return;
+    final dibayar = payments.values.where((p) => p.invoiceId == invoiceId).fold<double>(0.0, (s, p) => s + p.jumlah);
+    final sisa = math.max(0.0, inv.totalAkhir - dibayar);
+    if ((sisa - inv.remainingAmount).abs() < 0.5) return;
+    invoices[invoiceId] = inv.copyWith(
+      remainingAmount: sisa,
+      statusPesanan: statusSetelahBayar(inv.statusPesanan, sisa: sisa, dibayar: dibayar),
+    );
   }
 
   @override
@@ -729,6 +744,7 @@ class InMemorySyncStore implements LocalSyncStore {
   @override
   void upsertPayment(PaymentEntity payment) {
     payments[payment.id] = payment;
+    _selaraskanSisa(payment.invoiceId);
   }
 
   @override

@@ -1972,6 +1972,19 @@ void main() {
     expect(db.stockBatches.where((b) => b.kodeBarang == 'CUP').fold<int>(0, (s, b) => s + b.qtyTersisa), 4850);
   });
 
+  test('invoice dari HP lain dengan sisa tagihan lama diselaraskan dengan pembayaran di HP ini', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    final versiHpLain = db.store.invoices['I1']!; // sisa 1 jt, belum tahu pembayaran
+    await repo.recordPayment('I1', 300000, '2026-10-05', 'Kas Tunai', null);
+    db.store.upsertInvoice(versiHpLain); // HP lain menulis ulang invoice
+    expect(db.store.invoices['I1']!.remainingAmount, closeTo(700000, 0.01));
+    expect(db.store.invoices['I1']!.statusPesanan, 'DP');
+    // Pembayaran dari HP lain masuk sesudah invoice-nya
+    db.store.upsertPayment(const PaymentEntity(id: 'P-LAIN', invoiceId: 'I1', tanggal: '2026-10-06', jumlah: 700000, metode: 'Kas Tunai'));
+    expect(db.store.invoices['I1']!.remainingAmount, closeTo(0, 0.01));
+    expect(db.store.invoices['I1']!.statusPesanan, 'Lunas');
+  });
+
   test('pembayaran & refund tidak menimpa status Siap Kirim / Dikirim', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     db.store.invoices['I1'] = db.store.invoices['I1']!.copyWith(statusPesanan: 'Siap Kirim');
