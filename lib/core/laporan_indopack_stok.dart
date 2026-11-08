@@ -144,7 +144,7 @@ int _tulisDashStok(xls.Worksheet dash, List<BarisStokIndopack> baris, String dar
   total(10, (jd('J'), _jumlah(baris, (b) => b.awal * b.produk.hargaBeli)), _fmtRp);
   total(11, (jd('K'), _jumlah(baris, (b) => b.sisa)), _fmtQty);
   total(12, (jd('L'), _jumlah(baris, (b) => b.sisa * b.produk.hargaBeli)), _fmtRp);
-  _kepalaGabung(dash, rd + 2, 2, rd + 2, 12, 'CATATAN');
+  _sel(dash, rd + 2, 2, 'CATATAN:', tebal: true, garis: false);
   const catatan = [
     'Data dari app. Stock awal dihitung mundur dari stok sekarang, per tanggal awal periode.',
     'Harga per pcs (kolom kuning) dari harga beli barang di app. Sel kuning kosong = belum ada harga.',
@@ -152,11 +152,7 @@ int _tulisDashStok(xls.Worksheet dash, List<BarisStokIndopack> baris, String dar
     'Status: HABIS (sisa 0), RESTOCK (di bawah minimum stock), AMAN.',
   ];
   for (var i = 0; i < catatan.length; i++) {
-    final r = rd + 3 + i;
-    for (var c = 2; c <= 12; c++) {
-      _sel(dash, r, c, c == 2 ? catatan[i] : null);
-    }
-    dash.merge(r, 2, r, 12);
+    _sel(dash, rd + 3 + i, 2, catatan[i], garis: false); // catatan polos, tanpa kotak
   }
   for (final (c, w) in [(1, 3.0), (2, 6.0), (3, 15.0), (4, 9.0), (5, 34.0), (6, 13.0), (7, 16.4), (8, 17.0), (9, 17.0), (10, 19.3), (11, 16.0), (12, 19.0)]) {
     dash.setColumnWidth(c, w);

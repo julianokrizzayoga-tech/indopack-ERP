@@ -343,7 +343,7 @@ void _tulisUangKeluar(xls.Worksheet ws, List<CashflowTransactionEntity> kas) {
     r++;
   }
   final rT = r, ada = rT > 8;
-  _sel(ws, rT, 1, 'TOTAL', tebal: true);
+  _sel(ws, rT, 1, 'TOTAL', tebal: true, rata: xls.HAlignType.center);
   ws.merge(rT, 1, rT, 3);
   String jml(String k) => ada ? 'SUM(${k}8:$k${rT - 1})' : '0';
   _sel(ws, rT, 5, (jml('E'), tagihan), tebal: true, fmt: _fmtRp, latar: 'F9CB9C');
@@ -396,7 +396,8 @@ void _tulisUangKeluar(xls.Worksheet ws, List<CashflowTransactionEntity> kas) {
   _sel(ws, rT, 5, (jml('E'), nominal), tebal: true, fmt: _fmtRp);
   _sel(ws, rT, 7, (jml('G'), dibayar), tebal: true, fmt: _fmtRp);
   _sel(ws, rT, 8, (jml('H'), nominal - dibayar), tebal: true, fmt: _fmtRp);
-  _sel(ws, rT, 2, 'TOTAL', tebal: true);
+  _sel(ws, rT, 1, 'TOTAL', tebal: true, rata: xls.HAlignType.center);
+  ws.merge(rT, 1, rT, 4);
   _garisBaris(ws, rT, 1, 12);
   for (final (c, w) in [(1, 4.0), (2, 12.0), (3, 30.4), (4, 24.0), (5, 14.0), (6, 12.0), (7, 14.0), (8, 14.0), (9, 14.6), (10, 10.0), (11, 24.0), (12, 22.0)]) {
     ws.setColumnWidth(c, w);
@@ -439,16 +440,8 @@ void _tulisBelanja(xls.Worksheet ws, IndopackRepository repo, List<InvoiceEntity
 /// Rekap invoice periode, seperti sheet IPL-yy-mm: dua baris kepala, jumlah di baris 3, data mulai baris 4.
 void _tulisRekapInvoice(xls.Worksheet ws, IndopackRepository repo, List<InvoiceEntity> invoice, String dari) {
   final s = repo.db.store;
-  const warnaQty = ['00FF99', 'FFCCFF', 'FFF2CB', 'E2EFD9'];
-  const birunya = 'DEEAF6';
-  void kepala(int r1, int c1, int r2, int c2, String t, {String? latar}) {
-    for (var r = r1; r <= r2; r++) {
-      for (var c = c1; c <= c2; c++) {
-        _sel(ws, r, c, r == r1 && c == c1 ? t : null, tebal: true, rata: xls.HAlignType.center, lipat: true, latar: latar);
-      }
-    }
-    if (r1 != r2 || c1 != c2) ws.merge(r1, c1, r2, c2);
-  }
+  // Kepala merah tua seperti sheet lain; baris JUMLAH (atas) dan TOTAL (bawah) abu muda.
+  void kepala(int r1, int c1, int r2, int c2, String t) => r1 == r2 && c1 == c2 ? _kepala(ws, r1, c1, t) : _kepalaGabung(ws, r1, c1, r2, c2, t);
 
   kepala(1, 1, 2, 1, 'No');
   kepala(1, 2, 1, 3, 'Invoice (IN/IPL/26/)');
@@ -459,9 +452,9 @@ void _tulisRekapInvoice(xls.Worksheet ws, IndopackRepository repo, List<InvoiceE
   kepala(1, 6, 2, 6, 'Nama Barang');
   kepala(1, 7, 1, 10, 'Jumlah Barang (pcs)');
   for (final (i, t) in const ['CUP', 'PAPER CUP', 'PAPER BOWL', 'TUTUP'].indexed) {
-    kepala(2, 7 + i, 2, 7 + i, t, latar: warnaQty[i]);
+    kepala(2, 7 + i, 2, 7 + i, t);
   }
-  kepala(1, 11, 2, 11, 'Harga (Rp)', latar: birunya);
+  kepala(1, 11, 2, 11, 'Harga (Rp)');
   kepala(1, 12, 2, 12, 'Total (Rp)');
   final periode = invoice.where((i) => normalTanggal(i.tanggal).compareTo(dari) >= 0).toList();
   var r = 4, no = 0;
@@ -480,10 +473,10 @@ void _tulisRekapInvoice(xls.Worksheet ws, IndopackRepository repo, List<InvoiceE
       _sel(ws, r, 5, x.kodeBarang);
       _sel(ws, r, 6, x.namaBarang);
       for (var q = 0; q < 4; q++) {
-        _sel(ws, r, 7 + q, q == kolom ? x.qty : null, fmt: _fmtQty, latar: q == kolom ? warnaQty[q] : null);
+        _sel(ws, r, 7 + q, q == kolom ? x.qty : null, fmt: _fmtQty);
       }
       jumlah[kolom] += x.qty;
-      _sel(ws, r, 11, x.hargaSatuan, fmt: _fmtQty, latar: birunya);
+      _sel(ws, r, 11, x.hargaSatuan, fmt: _fmtQty);
       _sel(ws, r, 12, ('(G$r+H$r+I$r+J$r)*K$r', x.qty * x.hargaSatuan), fmt: _fmtQty, tebal: true);
       total += x.qty * x.hargaSatuan;
       r++;
@@ -491,17 +484,16 @@ void _tulisRekapInvoice(xls.Worksheet ws, IndopackRepository repo, List<InvoiceE
   }
   final rT = r;
   String jml(int c) => rT > 4 ? 'SUM(${_kol(c)}4:${_kol(c)}${rT - 1})' : '0';
-  for (final c in [1, 2, 3, 4, 5, 6, 11]) {
-    _sel(ws, 3, c, null); // baris jumlah di atas data: tetap bergaris
-    _sel(ws, rT, c, c == 1 ? 'T O T A L' : null, tebal: true, rata: xls.HAlignType.center);
+  for (final (r, label) in [(3, 'JUMLAH'), (rT, 'TOTAL')]) {
+    for (final c in [1, 2, 3, 4, 5, 6, 11]) {
+      _sel(ws, r, c, c == 1 ? label : null, tebal: true, rata: xls.HAlignType.center, latar: _abuMuda);
+    }
+    ws.merge(r, 1, r, 6);
+    for (var q = 0; q < 4; q++) {
+      _sel(ws, r, 7 + q, (jml(7 + q), jumlah[q]), tebal: true, latar: _abuMuda, fmt: _fmtQty);
+    }
+    _sel(ws, r, 12, (jml(12), total), tebal: true, latar: _abuMuda, fmt: _fmtQty);
   }
-  ws.merge(rT, 1, rT, 3);
-  for (var q = 0; q < 4; q++) {
-    _sel(ws, 3, 7 + q, (jml(7 + q), jumlah[q]), tebal: true, latar: warnaQty[q], fmt: _fmtQty);
-    _sel(ws, rT, 7 + q, (jml(7 + q), jumlah[q]), tebal: true, latar: warnaQty[q], fmt: _fmtQty);
-  }
-  _sel(ws, 3, 12, (jml(12), total), tebal: true, latar: 'D8D8D8', fmt: _fmtQty);
-  _sel(ws, rT, 12, (jml(12), total), tebal: true, latar: 'D8D8D8', fmt: _fmtQty);
   ws.freeze(4, 5);
   for (final (c, w) in [(1, 8.0), (2, 13.8), (3, 22.0), (4, 30.1), (5, 24.0), (6, 20.1), (7, 13.8), (8, 13.8), (9, 13.8), (10, 13.8), (11, 11.2), (12, 17.8)]) {
     ws.setColumnWidth(c, w);
