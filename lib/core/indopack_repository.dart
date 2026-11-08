@@ -1749,34 +1749,41 @@ class IndopackRepository {
     for (final p in products) {
       final existing = db.store.products[p.kodeBarang];
       if (existing != null) {
-        db.store.products[p.kodeBarang] = p;
+        // Stok & penanda sinkron tetap milik barang lama: dulu penanda ikut 0, jadi seluruh stok Excel
+        // terkirim sebagai tambahan ke awan (stok di HP lain jadi dobel). Selisih stok lewat opname (naik & turun,
+        // dengan FIFO & jurnal); dulu stok yang turun diganti diam-diam tanpa catatan.
+        db.store.products[p.kodeBarang] = p.copyWith(stockQty: existing.stockQty, stokTersinkron: existing.stokTersinkron);
         updated++;
-      } else {
-        db.store.products[p.kodeBarang] = p;
-        created++;
-      }
-
-      if (recordStockMovements && p.stockQty > 0) {
-        final diff = p.stockQty - (existing?.stockQty ?? 0);
-        if (diff > 0) {
-          db.stockMovements.add(StockMovementEntity(
-            id: db.nextMovementId(),
-            tanggal: nowStr,
-            kodeBarang: p.kodeBarang,
-            tipe: 'MASUK',
-            qty: diff,
-            referensi: 'Impor Master Barang',
-            saldoSetelah: p.stockQty,
-            catatan: existing != null ? 'Penyesuaian stok via impor master barang' : 'Stok awal master barang via impor Excel',
-            hargaSatuan: p.hargaBeli,
-          ));
-          await recordIncomingStockBatch(
-            kodeBarang: p.kodeBarang,
-            qty: diff,
-            hppSatuan: p.hargaBeli,
-            noPoOrRef: 'Impor Master Barang',
-          );
+        if (p.stockQty != existing.stockQty) {
+          if (recordStockMovements) {
+            await performStockOpname(p.kodeBarang, p.stockQty, 'Stok dari impor master barang');
+          } else {
+            db.store.products[p.kodeBarang] = db.store.products[p.kodeBarang]!.copyWith(stockQty: p.stockQty);
+          }
         }
+        continue;
+      }
+      db.store.products[p.kodeBarang] = p;
+      created++;
+      if (recordStockMovements && p.stockQty > 0) {
+        db.stockMovements.add(StockMovementEntity(
+          id: db.nextMovementId(),
+          tanggal: nowStr,
+          kodeBarang: p.kodeBarang,
+          tipe: 'MASUK',
+          qty: p.stockQty,
+          // Awalan "Import Excel" = stok awal (jurnal ke ekuitas saldo awal, bukan pembelian tanpa hutang).
+          referensi: 'Import Excel: master barang',
+          saldoSetelah: p.stockQty,
+          catatan: 'Stok awal master barang via impor Excel',
+          hargaSatuan: p.hargaBeli,
+        ));
+        await recordIncomingStockBatch(
+          kodeBarang: p.kodeBarang,
+          qty: p.stockQty,
+          hppSatuan: p.hargaBeli,
+          noPoOrRef: 'Impor Master Barang',
+        );
       }
     }
     return (created: created, updated: updated);

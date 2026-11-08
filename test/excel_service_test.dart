@@ -308,6 +308,33 @@ No,Customer,Lokasi,Telepon
       expect(movements.first.tipe, equals('MASUK'));
       expect(movements.first.qty, equals(3000));
     });
+
+    test('impor master untuk barang lama: data lain tetap, sel kosong tidak menimpa, stok lewat opname, sinkron tidak dobel', () async {
+      final db = AppDatabase();
+      final repo = IndopackRepository(db);
+      // Barang lama, stok 500 sudah tersinkron ke awan, punya MOQ & ukuran dus.
+      db.store.products['CUP'] = const ProductEntity(kodeBarang: 'CUP', namaBarang: 'Cup Lama', material: 'PET', warna: 'HITAM', moq: 1000, dusPanjang: 50,
+          hargaBeli: 350, stockQty: 500, stokTersinkron: 500);
+      final wb = xls.Workbook();
+      final sh = wb.worksheets[0];
+      const data = [
+        ['Kode Barang', 'Nama Barang', 'Material', 'Warna', 'Harga Beli', 'Stok'],
+        ['CUP', 'Cup Baru', '', '', '', '300'],
+      ];
+      for (var r = 0; r < data.length; r++) {
+        for (var c = 0; c < data[r].length; c++) {
+          sh.getRangeByIndex(r + 1, c + 1).setText(data[r][c]);
+        }
+      }
+      final h = ExcelService.parseImportMasterBarangExcel(wb.saveAsStream(), db.store.products.values.toList());
+      await repo.importMasterBarang([...h.newProducts, ...h.updatedProducts]);
+      final p = db.store.products['CUP']!;
+      expect((p.namaBarang, p.material, p.warna, p.moq, p.dusPanjang, p.hargaBeli), ('Cup Baru', 'PET', 'HITAM', 1000, 50.0, 350.0));
+      expect(p.stockQty, 300);
+      // Penanda sinkron naik dari 500 ke 300 = yang dikirim ke awan selisih -200 (dulu penanda 0, terkirim +300).
+      expect(p.stokTersinkron, 300);
+      expect(db.stockMovements.single.tipe, 'OPNAME');
+    });
   });
 
   test('update harga dari Excel: ubah beli/jual, tandai >50% & kode asing, lalu terapkan dengan riwayat IMPORT', () async {

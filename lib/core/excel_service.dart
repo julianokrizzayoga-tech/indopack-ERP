@@ -422,14 +422,9 @@ class ExcelService {
       String sel(List<String> r, int c, String def) =>
           c == -1 || c >= r.length || r[c].trim().isEmpty ? def : r[c].trim();
 
-      double parseNum(List<String> r, int c) {
-        if (c == -1 || c >= r.length) return 0.0;
-        final clean = r[c].replaceAll('Rp', '').trim();
-        final direct = double.tryParse(clean);
-        if (direct != null) return direct;
-        final normalized = clean.replaceAll('.', '').replaceAll(',', '.');
-        return double.tryParse(normalized) ?? 0.0;
-      }
+      // Sama dengan impor restock & mutasi: "1.000" = seribu, "312.5" dari sel .xlsx = 312,5.
+      double parseNum(List<String> r, int c) => c == -1 || c >= r.length ? 0.0 : (ImporMutasiBank.angka(r[c]) ?? 0.0);
+      String? isi(List<String> r, int c) => c == -1 || c >= r.length || r[c].trim().isEmpty ? null : r[c].trim();
 
       for (int r = headerRowIdx + 1; r < rows.length; r++) {
         final row = rows[r];
@@ -459,7 +454,27 @@ class ExcelService {
         final rop = rawRop > 0 ? rawRop : 1000;
 
         final existing = existingMap[rawKode.toLowerCase()];
-        final product = ProductEntity(
+        // Barang yang sudah ada: hanya kolom yang ada & terisi yang mengubah datanya. Dulu barang diganti utuh,
+        // jadi MOQ, ukuran dus, spesifikasi, dll. hilang dan sel kosong menimpa dengan nilai bawaan (PP, BENING, stok 0).
+        final product = existing != null
+            ? existing.copyWith(
+                namaBarang: isi(row, colNama) ?? existing.namaBarang,
+                kategori: isi(row, colKategori)?.toUpperCase() ?? existing.kategori,
+                merk: isi(row, colMerk) ?? existing.merk,
+                material: isi(row, colMaterial) ?? existing.material,
+                bottomType: isi(row, colBottom) ?? existing.bottomType,
+                model: isi(row, colModel) ?? existing.model,
+                ukuran: isi(row, colUkuran) ?? existing.ukuran,
+                warna: isi(row, colWarna) ?? existing.warna,
+                harga: hJual > 0 ? hJual : existing.harga,
+                hargaJual: hJual > 0 ? hJual : existing.hargaJual,
+                hargaBeli: hBeli > 0 ? hBeli : existing.hargaBeli,
+                isHargaBeliEstimasi: hBeli > 0 ? false : existing.isHargaBeliEstimasi,
+                stockQty: isi(row, colStok) != null ? stok : existing.stockQty,
+                reorderPoint: rawRop > 0 ? rawRop : existing.reorderPoint,
+                updatedAt: DateTime.now().millisecondsSinceEpoch,
+              )
+            : ProductEntity(
           kodeBarang: rawKode,
           namaBarang: rawNama,
           merk: rawMerk,
