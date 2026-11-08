@@ -768,6 +768,25 @@ void main() {
     expect(await repo.imporMutasiBank(const [BarisMutasiBank(tanggal: '2026-11-03', nominal: 15000, masuk: false, keterangan: 'BIAYA ADM')], rekening: 'BCA Utama'), 0);
   });
 
+  test('dua transaksi kembar yang sah di satu file tetap masuk dua; impor ulang tidak dobel', () async {
+    const baris = [
+      BarisMutasiBank(tanggal: '2026-11-05', nominal: 50000, masuk: true, keterangan: 'QRIS PEMBAYARAN'),
+      BarisMutasiBank(tanggal: '2026-11-05', nominal: 50000, masuk: true, keterangan: 'QRIS PEMBAYARAN'),
+    ];
+    expect(await repo.imporMutasiBank(baris, rekening: 'BCA'), 2);
+    expect(await repo.imporMutasiBank(baris, rekening: 'BCA'), 0);
+    // File berikutnya ada 3 yang sama: hanya 1 yang baru.
+    expect(await repo.imporMutasiBank([...baris, baris.first], rekening: 'BCA'), 1);
+  });
+
+  test('mutasi yang sudah dicatat dari HP lain dikenali, tidak dicatat dua kali', () async {
+    // HP lain mengimpor & mencatat mutasi ini; di HP ini hanya kasnya yang masuk lewat sinkron.
+    db.store.cashflowTransactions['CSH-MUT-LAIN'] = const CashflowTransactionEntity(id: 'CSH-MUT-LAIN', tanggal: '2026-11-03', nominal: 250000, kategori: 'Listrik', tipe: 'KELUAR',
+        metodePembayaran: 'Transfer Bank', sumberDana: 'BCA', keterangan: 'Listrik', referensiTransaksi: 'MUTASI-BM-HPLAIN-0', statusApproval: 'Disetujui');
+    await repo.imporMutasiBank(const [BarisMutasiBank(tanggal: '2026-11-03', nominal: 250000, masuk: false, keterangan: 'TRSF DB PLN')], rekening: 'BCA');
+    expect(db.bankMutations.single.matchedTransactionId, 'CSH-MUT-LAIN');
+  });
+
   test('polosOrderSkipsProductionAndShipsFromStock', () async {
     // Owner 2026-10-28: cup/tutup polos diambil dari stok, tidak masuk antrean sablon; SJ baru terbit saat dikirim.
     await repo.createInvoiceAtomic(invoice('P1'), [item('P1', 1000).copyWith(printSablon: 'Polos')]);

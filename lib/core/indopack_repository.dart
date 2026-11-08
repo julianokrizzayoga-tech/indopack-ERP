@@ -8205,18 +8205,24 @@ class IndopackRepository {
   }
 
   Future<int> imporMutasiBank(List<BarisMutasiBank> baris, {String? rekening}) async {
-    final sudahAda = db.bankMutations
-        .map((m) => '${normalTanggal(m.tanggal)}|${m.nominal.round()}|${m.keterangan}|${m.rekening ?? rekening ?? ''}')
-        .toSet();
+    String kunci(String tgl, double nominal, String ket, String? rek) => '${normalTanggal(tgl)}|${nominal.round()}|$ket|${rek ?? ''}';
+    // Dihitung per kemunculan, bukan himpunan: dua transaksi sah yang sama persis di satu hari (mis. dua QRIS
+    // Rp 50.000) tetap masuk dua-duanya, sedangkan impor ulang file yang sama tidak menambah apa pun.
+    final sudahAda = <String, int>{};
+    for (final m in db.bankMutations) {
+      final k = kunci(m.tanggal, m.nominal, m.keterangan, m.rekening ?? rekening);
+      sudahAda[k] = (sudahAda[k] ?? 0) + 1;
+    }
     final waktu = DateTime.now().millisecondsSinceEpoch;
     final baru = <BankMutationEntity>[];
-    final seenInBatch = <String>{};
+    final diFile = <String, int>{};
     for (int i = 0; i < baris.length; i++) {
       final b = baris[i];
       final ket =
           '${b.masuk ? PREFIX_MUTASI_MASUK : PREFIX_MUTASI_KELUAR}${b.keterangan}';
-      final key = '${b.tanggal}|${b.nominal.round()}|$ket|${rekening ?? ''}';
-      if (sudahAda.contains(key) || !seenInBatch.add(key)) continue;
+      final key = kunci(b.tanggal, b.nominal, ket, rekening);
+      final ke = diFile[key] = (diFile[key] ?? 0) + 1;
+      if (ke <= (sudahAda[key] ?? 0)) continue;
       baru.add(BankMutationEntity(
         id: 'BM-$waktu-$i',
         tanggal: b.tanggal,
@@ -8327,6 +8333,9 @@ class IndopackRepository {
 
   Future<void> runPersistentBankReconciliation() async {
     final transactions = db.store.cashflowTransactions.values.toList();
+    // Mutasi bank hanya ada di HP yang mengimpor. Kas "MUTASI-<id>" dari HP lain tetap boleh dicocokkan di sini,
+    // supaya mutasi yang sama tidak dicatat dua kali dari dua HP.
+    final idMutasiLokal = {for (final m in db.bankMutations) 'MUTASI-${m.id}'};
     for (int i = 0; i < db.bankMutations.length; i++) {
       final mut = db.bankMutations[i];
       final arah = mut.keterangan.startsWith(PREFIX_MUTASI_MASUK)
@@ -8336,7 +8345,7 @@ class IndopackRepository {
       final matchIdx = tautan >= 0 ? tautan : transactions.indexWhere((tx) {
         if ((tx.nominal - mut.nominal).abs() >= 0.01) return false;
         if (mut.rekening != null && (tx.sumberDana ?? '').isNotEmpty && tx.sumberDana != mut.rekening) return false;
-        if ((tx.referensiTransaksi ?? '').startsWith('MUTASI-')) return false;
+        if (idMutasiLokal.contains(tx.referensiTransaksi)) return false;
         if (arah != null && tx.tipe != arah) return false;
         if (tx.metodePembayaran.toLowerCase().contains('tunai')) return false;
         final sameDate = normalTanggal(tx.tanggal) == normalTanggal(mut.tanggal);
