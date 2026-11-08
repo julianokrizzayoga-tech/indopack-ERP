@@ -153,7 +153,10 @@ void main() {
     final x = buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04');
     File('build/tampilan/contoh_grafik_pengeluaran.xlsx')..createSync(recursive: true)..writeAsBytesSync(x);
     final arsip = ZipDecoder().decodeBytes(x);
-    final chart = utf8.decode(arsip.findFile('xl/charts/chart1.xml')!.content as List<int>);
+    // Grafik PENGELUARAN dicari dari isinya: DASHBOARD juga punya grafik (KOMPOSISI TOTAL IPL).
+    final namaChart = arsip.files.map((f) => f.name).where((n) => n.startsWith('xl/charts/chart')).firstWhere(
+        (n) => utf8.decode(arsip.findFile(n)!.content as List<int>).contains('PENGELUARAN'));
+    final chart = utf8.decode(arsip.findFile(namaChart)!.content as List<int>);
     for (final f in arsip.files.where((f) => f.name.endsWith('.xml') || f.name.endsWith('.rels'))) {
       expect(() => XmlDocument.parse(utf8.decode(f.content as List<int>)), returnsNormally, reason: f.name);
     }
@@ -162,7 +165,7 @@ void main() {
     expect(chart, contains("<c:f>'SUMMARY CF'!\$B\$8:\$B\$9</c:f>"));
     expect(chart, contains('<c:v>BAHAN</c:v>'));
     expect(chart, isNot(contains('PENJUALAN')));
-    expect(utf8.decode(arsip.findFile('xl/drawings/_rels/drawing3.xml.rels')!.content as List<int>), contains('../charts/chart1.xml'));
+    expect(utf8.decode(arsip.findFile('xl/drawings/_rels/drawing3.xml.rels')!.content as List<int>), contains('../charts/${namaChart.split('/').last}'));
   });
 
   test('tanpa data (sesudah hapus data uji) semua ringkasan dashboard bernilai 0', () {
