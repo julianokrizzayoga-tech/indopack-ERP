@@ -1094,15 +1094,17 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
 
   Future<void> _impor(List<BarisMutasiBank> baris, String? rekening) async {
     if (baris.isEmpty) return toast(context, 'Tidak ada baris mutasi yang dikenali. Pastikan ada kolom tanggal dan nominal.');
-    await gk.act(
+    final jml = await gk.act(
       context,
       (r) async {
         final jml = await r.imporMutasiBank(baris, rekening: rekening);
         await r.runPersistentBankReconciliation();
         return jml;
       },
-      done: '${baris.length} baris mutasi diproses',
     );
+    if (jml != null && mounted) {
+      toast(context, '$jml mutasi baru${baris.length > jml ? ', ${baris.length - jml} sudah pernah diimpor' : ''}');
+    }
     if (mounted) setState(() => _rekening = rekening);
   }
 
