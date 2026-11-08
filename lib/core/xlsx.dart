@@ -443,21 +443,47 @@ class Workbook {
   }
 }
 
+String? Function(String) _pembacaArsip(Archive arsip) => (nama) {
+      final f = arsip.findFile(nama);
+      return f == null ? null : utf8.decode(f.content as List<int>);
+    };
+
+List<String> _sharedStrings(String? Function(String) isi) => [
+      for (final si in XmlDocument.parse(isi('xl/sharedStrings.xml') ?? '<sst/>').findAllElements('si')) si.findAllElements('t').map((t) => t.innerText).join(),
+    ];
+
 /// Baca sheet pertama .xlsx menjadi baris teks (shared string, inline string, angka). Untuk impor mutasi bank.
 List<List<String>> bacaBarisXlsx(List<int> bytes) {
   final arsip = ZipDecoder().decodeBytes(bytes);
-  String? isi(String nama) {
-    final f = arsip.findFile(nama);
-    return f == null ? null : utf8.decode(f.content as List<int>);
-  }
-
-  final shared = <String>[
-    for (final si in XmlDocument.parse(isi('xl/sharedStrings.xml') ?? '<sst/>').findAllElements('si')) si.findAllElements('t').map((t) => t.innerText).join(),
-  ];
+  final isi = _pembacaArsip(arsip);
   final namaSheet = arsip.files.map((f) => f.name).where((n) => n.startsWith('xl/worksheets/sheet') && n.endsWith('.xml')).toList()..sort();
   if (namaSheet.isEmpty) return const [];
+  return _barisSheet(isi(namaSheet.first)!, _sharedStrings(isi));
+}
+
+/// Semua sheet .xlsx per nama sheet (nama persis seperti di Excel). Sel rumus memakai hasil terakhir yang
+/// tersimpan; tanggal tetap berupa nomor seri Excel.
+Map<String, List<List<String>>> bacaSemuaSheetXlsx(List<int> bytes) {
+  final arsip = ZipDecoder().decodeBytes(bytes);
+  final isi = _pembacaArsip(arsip);
+  final shared = _sharedStrings(isi);
+  String? atribut(XmlElement e, String lokal) => e.attributes.where((a) => a.name.local == lokal).firstOrNull?.value;
+  final target = <String, String>{
+    for (final r in XmlDocument.parse(isi('xl/_rels/workbook.xml.rels') ?? '<r/>').findAllElements('Relationship'))
+      atribut(r, 'Id') ?? '': atribut(r, 'Target') ?? '',
+  };
+  final hasil = <String, List<List<String>>>{};
+  for (final s in XmlDocument.parse(isi('xl/workbook.xml') ?? '<w/>').findAllElements('sheet')) {
+    final t = target[atribut(s, 'id')] ?? '';
+    final xml = isi(t.startsWith('/') ? t.substring(1) : 'xl/$t');
+    if (xml != null) hasil[atribut(s, 'name') ?? ''] = _barisSheet(xml, shared);
+  }
+  return hasil;
+}
+
+List<List<String>> _barisSheet(String xml, List<String> shared) {
   final hasil = <List<String>>[];
-  for (final row in XmlDocument.parse(isi(namaSheet.first)!).findAllElements('row')) {
+  for (final row in XmlDocument.parse(xml).findAllElements('row')) {
     final sel = <int, String>{};
     for (final c in row.findElements('c')) {
       final ref = c.getAttribute('r') ?? '';
