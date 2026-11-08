@@ -5909,16 +5909,8 @@ class IndopackRepository {
     final id = _idJasaSablon(task.id);
     if (db.store.hutangPiutangs.containsKey(id)) return;
     final qty = task.qtyTarget + qtyReject;
-    final invId = db.taskInvoiceRefs
-        .where((r) => r.taskId == task.id)
-        .map((r) => r.invoiceId)
-        .firstOrNull;
-    final invTgl = invId != null ? db.store.invoices[invId]?.tanggal : null;
-    final today = (invTgl != null && invTgl.trim().isNotEmpty)
-        ? normalTanggal(invTgl)
-        : (task.deadlineTanggal.trim().isNotEmpty
-            ? normalTanggal(task.deadlineTanggal)
-            : Formatters.getCurrentDateStr());
+    // Keputusan owner 2026-11-08: biaya sablon dicatat di hari tugas selesai, bukan tanggal invoice.
+    final today = Formatters.getCurrentDateStr();
     db.store.hutangPiutangs[id] = HutangPiutangEntity(
       id: id,
       tipe: 'HUTANG',

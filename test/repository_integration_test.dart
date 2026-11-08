@@ -800,11 +800,13 @@ void main() {
         sumberDana: 'BCA',
       );
 
-      final dibuat = await repository.postingJurnal('2026-04-15');
+      // Hutang jasa sablon bertanggal hari tugas selesai (hari ini), jadi periode laporan sampai hari ini.
+      final hariIni = Formatters.getCurrentDateStr();
+      final dibuat = await repository.postingJurnal(hariIni);
       expect(dibuat, greaterThan(0));
-      expect(await repository.postingJurnal('2026-04-15'), 0);
+      expect(await repository.postingJurnal(hariIni), 0);
 
-      final hasil = (await repository.laporanJurnal('2026-04-01', '2026-04-30'))!;
+      final hasil = (await repository.laporanJurnal('2026-04-01', hariIni))!;
       for (final c in hasil.cek) {
         expect(c.cocok, isTrue, reason: '${c.nama} selisih ${c.selisih}');
       }

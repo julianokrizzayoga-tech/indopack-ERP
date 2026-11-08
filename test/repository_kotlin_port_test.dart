@@ -267,6 +267,8 @@ void main() {
     final utang = db.store.hutangPiutangs['HTG-SABLON-${task.id}']!;
     expect(utang.pihak, 'Iqbal');
     expect(utang.nominal, closeTo(1020 * 35.0, 0.01)); // reject ikut dicetak
+    expect(utang.tanggal, Formatters.getCurrentDateStr()); // tanggal selesai, bukan tanggal invoice
+    expect(utang.jatuhTempo, isNot(utang.tanggal));
     await repo.updateProductionTaskStatus(task.id, 'Proses'); // dibuka lagi, belum dibayar -> batal
     expect(db.store.hutangPiutangs['HTG-SABLON-${task.id}'], isNull);
   });
