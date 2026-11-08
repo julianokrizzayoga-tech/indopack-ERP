@@ -190,6 +190,14 @@ void main() {
   testWidgets('tugas detail', (t) async => render(t, 'tugas_detail', TugasDetailScreen(gk.db.store.productionTasks.keys.first), h: 1600));
   testWidgets('stok', (t) async => render(t, 'stok', const StokScreen(), h: 1500));
   testWidgets('produk detail', (t) async => render(t, 'produk_detail', const ProdukDetailScreen('PP-PPI12-F-BNG'), h: 1500));
+  testWidgets('retur ke supplier', (t) async => render(t, 'retur_supplier', const ProdukDetailScreen('PP-PPI12-F-BNG'), h: 1500, lakukan: (t) async {
+        await t.ensureVisible(find.text('Retur ke supplier'));
+        await t.tap(find.text('Retur ke supplier'));
+        for (var i = 0; i < 4; i++) {
+          await t.pump(const Duration(milliseconds: 400));
+        }
+        expect(find.text('Catat retur'), findsOneWidget);
+      }));
   testWidgets('produk form', (t) async => render(t, 'produk_form', const ProdukFormScreen(), h: 1600));
   testWidgets('po baru', (t) async => render(t, 'po_baru', const POBaruScreen(), h: 1600));
   testWidgets('barang masuk', (t) async => render(t, 'barang_masuk', const BarangMasukScreen(kode: 'PP-PPI12-F-BNG'), h: 1500));

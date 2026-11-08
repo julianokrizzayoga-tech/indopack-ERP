@@ -21,6 +21,7 @@ import '../../core/ongkir.dart' show Kemasan;
 import 'kemasan_sheet.dart';
 import 'opname_acc.dart';
 import '../../core/opname.dart';
+import '../../core/retur_supplier.dart';
 import '../../core/catat_galat.dart';
 import '../../core/opname_bersama.dart';
 import '../../core/opname_berkala.dart';
@@ -640,6 +641,11 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
   /// Retur ke supplier (ReturBarangDialog Kotlin): stok keluar, dicatat sebagai RETUR.
   Future<void> _returSupplier(BuildContext context, ProductEntity p) async {
     final qty = TextEditingController(), alasan = TextEditingController(), ref = TextEditingController();
+    final daftarSupplier = gk.db.store.suppliers.values.where((s) => !s.isMarketing && s.tarifSablonPerPcs <= 0).map((s) => s.nama).toList()..sort();
+    // Bawaan: supplier batch tertua yang masih ada (batch itu yang keluar duluan saat retur, FIFO).
+    final batchTertua = gk.repo.getBatchesForProduct(p.kodeBarang).where((b) => b.qtyTersisa > 0).firstOrNull;
+    final supplier = TextEditingController(
+        text: batchTertua?.supplierId == null ? '' : (gk.db.store.suppliers[batchTertua!.supplierId]?.nama ?? batchTertua.supplierId!));
     await showGkSheet<void>(
       context,
       title: 'Retur ke supplier',
@@ -650,13 +656,16 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
         gap10,
         GkField(label: 'Alasan', controller: alasan, hint: 'mis. cacat bibir, gramasi kurang', white: true),
         gap10,
+        GkPilihan(label: 'Supplier', controller: supplier, pilihan: daftarSupplier),
+        Padding(padding: const EdgeInsets.only(top: 6), child: Text('Nilai retur memotong hutang ke supplier ini; kalau hutangnya sudah lunas, jadi piutang ke supplier.', style: tSmall)),
+        gap10,
         GkField(label: 'No. dokumen retur (opsional)', controller: ref, white: true),
         const SizedBox(height: 16),
         GkButton('Catat retur', wide: true, onTap: () async {
           final n = parseAngka(qty.text).toInt();
-          if (n <= 0 || alasan.text.trim().isEmpty) return toast(ctx, 'Isi jumlah dan alasan.');
+          if (n <= 0 || alasan.text.trim().isEmpty || supplier.text.trim().isEmpty) return toast(ctx, 'Isi jumlah, alasan, dan supplier.');
           final ok = await gk.act(ctx, (r) async {
-            await r.recordReturBarang(kodeBarang: p.kodeBarang, qty: n, isCustomerRetur: false, alasan: alasan.text.trim(), referensiDoc: ref.text.trim());
+            await r.returKeSupplier(kodeBarang: p.kodeBarang, qty: n, supplier: supplier.text.trim(), alasan: alasan.text.trim(), referensiDoc: ref.text.trim());
             return true;
           }, done: '${angka(n)} pcs diretur ke supplier');
           if (ok == true && ctx.mounted) Navigator.pop(ctx);
