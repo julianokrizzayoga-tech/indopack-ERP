@@ -89,6 +89,7 @@ _NoteKas _tulisCashflow(xls.Worksheet ws, IndopackRepository repo, List<Cashflow
   _sel(ws, rT, 4, ('SUM(D8:D${rT - 1})', debet), tebal: true, fmt: _fmtRp);
   _sel(ws, rT, 5, ('SUM(E8:E${rT - 1})', kredit), tebal: true, fmt: _fmtRp);
   _sel(ws, rT, 6, ('D$rT-E$rT', saldo), tebal: true, fmt: _fmtRp);
+  _garisBaris(ws, rT, 1, 6);
 
   // Saldo awal bulan setelah transaksi tanggal tutup buku (di file Indopack: setelah deviden dibayar).
   final rTutupBuku = 8 + kas.where((t) => normalTanggal(t.tanggal).compareTo(dari) <= 0).length;
@@ -175,6 +176,9 @@ _NoteKas _tulisCashflow(xls.Worksheet ws, IndopackRepository repo, List<Cashflow
   isian(rSavingLalu);
   label(rTotalSaving, 'Total Saving ');
   rumus(rTotalSaving, 'D$rSavingLalu+D$rSaving', 0);
+  for (var r = rNote + 1; r <= rTotalSaving; r++) {
+    _garisBaris(ws, r, 2, 4);
+  }
   return (rTotal: rT, saldo: saldo, rAndre: rAndre, pemakaian: totPakai, rGmei: rGmei, rSaving: rTotalSaving);
 }
 
@@ -241,6 +245,8 @@ void _tulisUangMasuk(xls.Worksheet ws, IndopackRepository repo, List<CashflowTra
   }
   final rT = 4 + masuk.length;
   _sel(ws, rT, 7, (masuk.isEmpty ? '0' : 'SUM(G4:G${rT - 1})', masuk.fold(0.0, (a, t) => a + t.nominal)), fmt: _fmtRp, tebal: true, latar: _abuMuda);
+  _sel(ws, rT, 1, 'TOTAL', tebal: true);
+  _garisBaris(ws, rT, 1, 10);
   for (final (c, w) in [(1, 10.0), (2, 22.0), (3, 57.0), (4, 9.0), (5, 22.0), (6, 11.0), (7, 15.0), (8, 12.0), (9, 14.0), (10, 30.0)]) {
     ws.setColumnWidth(c, w);
   }
@@ -265,6 +271,8 @@ void _tulisUangKeluar(xls.Worksheet ws, List<CashflowTransactionEntity> kas) {
   }
   final rT = 2 + keluar.length;
   _sel(ws, rT, 7, (keluar.isEmpty ? '0' : 'SUM(G2:G${rT - 1})', keluar.fold(0.0, (a, t) => a + t.nominal)), fmt: _fmtRp, tebal: true, latar: _abuMuda);
+  _sel(ws, rT, 1, 'TOTAL', tebal: true);
+  _garisBaris(ws, rT, 1, 9);
   for (final (c, w) in [(1, 10.0), (2, 16.0), (3, 60.1), (4, 18.0), (5, 14.0), (6, 8.0), (7, 15.0), (8, 14.0), (9, 20.0)]) {
     ws.setColumnWidth(c, w);
   }
@@ -342,6 +350,7 @@ void _tulisUangKeluar(xls.Worksheet ws, List<CashflowTransactionEntity> kas) {
   _sel(ws, rT, 6, (jml('F'), dibayar), tebal: true, fmt: _fmtRp, latar: 'F9CB9C');
   _sel(ws, rT, 7, (jml('G'), tagihan - dibayar), tebal: true, fmt: _fmtRp, latar: 'F9CB9C');
   _sel(ws, rT, 9, ('IF(F$rT>=E$rT,"LUNAS",IF(F$rT>0,"DP "&TEXT(F$rT/E$rT,"0%"),"BELUM LUNAS"))', tagihan <= 0 ? 'LUNAS' : statusPiutang(tagihan, dibayar)), tebal: true, latar: '00FF00');
+  _garisBaris(ws, rT, 1, 20);
   // Kolom tanggal Pby-1..PELUNASAN: lebar bawaan Google Sheets cukup, di Excel tampil ##### bila tidak dilebarkan.
   for (final (c, w) in [(1, 12.0), (2, 34.8), (3, 22.0), (5, 14.1), (6, 14.0), (7, 14.0), (8, 12.0), (9, 13.0), (10, 26.9), (11, 15.0), for (var k = 12; k <= 17; k++) (k, 12.0), (18, 14.6), (19, 15.1), (20, 24.0)]) {
     ws.setColumnWidth(c, w);
@@ -387,6 +396,8 @@ void _tulisUangKeluar(xls.Worksheet ws, List<CashflowTransactionEntity> kas) {
   _sel(ws, rT, 5, (jml('E'), nominal), tebal: true, fmt: _fmtRp);
   _sel(ws, rT, 7, (jml('G'), dibayar), tebal: true, fmt: _fmtRp);
   _sel(ws, rT, 8, (jml('H'), nominal - dibayar), tebal: true, fmt: _fmtRp);
+  _sel(ws, rT, 2, 'TOTAL', tebal: true);
+  _garisBaris(ws, rT, 1, 12);
   for (final (c, w) in [(1, 4.0), (2, 12.0), (3, 30.4), (4, 24.0), (5, 14.0), (6, 12.0), (7, 14.0), (8, 14.0), (9, 14.6), (10, 10.0), (11, 24.0), (12, 22.0)]) {
     ws.setColumnWidth(c, w);
   }
@@ -521,8 +532,11 @@ void _tulisDashboard(xls.Worksheet ws, IndopackRepository repo, List<CashflowTra
   final nilaiStok = stok.fold(0.0, (a, b) => a + b.sisa * b.produk.hargaBeli);
   final pcs = stok.fold(0, (a, b) => a + b.sisa);
   final rekening = {for (final t in kas) (t.sumberDana ?? '').trim()}..remove('');
-  _logo(ws, logo, 1, 2, 230, geserX: 4); // logo di B1:B4 (tinggi 80 px = baris 1-4), tabel mentok kiri
-  _band(ws, 2, 3, 4, 5, 'DASHBOARD INDOPACK LESTARI ${_bulan(dari)}');
+  _band(ws, 2, 2, 4, 5, 'DASHBOARD INDOPACK LESTARI ${_bulan(dari)}');
+  for (final r in [2, 3, 4]) {
+    ws.setRowHeight(r, 26); // pita 104 px
+  }
+  _logo(ws, logo, 2, 2, 254, geserX: 8, geserY: 8); // logo 88 px di dalam pita kiri, sisi atas-bawah sama 8 px
   _sel(ws, 7, 2, 'DASHBOARD KEUANGAN INDOPACK LESTARI', tebal: true, garis: false, rata: xls.HAlignType.center);
   ws.merge(7, 2, 7, 5);
   for (final (i, t) in const ['Keterangan', 'Jumlah', 'Keterangan', 'Rekening'].indexed) {
@@ -555,8 +569,7 @@ void _tulisDashboard(xls.Worksheet ws, IndopackRepository repo, List<CashflowTra
 
   gelap(17, 'Total IPL', ('C10+C11+C13+C14+C15+C16', total));
   gelap(18, 'TOTAL /NETT ( SETELAH DIKURANGI HUTANG)', ('C17-C12', total - hutang.$2), tebal: true);
-  _sel(ws, 20, 2, 'SALDO ${_bulan(dari)} IPL + Pemakaian owner + rek GMEI - (DILUAR PIUTANG + STOCK)', tebal: true, lipat: true);
-  ws.setRowHeight(20, 32);
+  _sel(ws, 20, 2, 'SALDO ${_bulan(dari)} IPL + Pemakaian owner + rek GMEI - (DILUAR PIUTANG + STOCK)', tebal: true);
   _sel(ws, 20, 3, ('C10+C15+C16', saldo.$2 + note.pemakaian), tebal: true, latar: '00FF00', fmt: _fmtRp);
   // Pie komposisi Total IPL di B21 seperti chart template. Hanya pos yang ikut Total IPL (hutang tidak) dan yang bernilai,
   // supaya label 0% tidak menumpuk di atas judul.
@@ -568,7 +581,7 @@ void _tulisDashboard(xls.Worksheet ws, IndopackRepository repo, List<CashflowTra
     String ref(String kol) => '(${irisan.map((x) => 'DASHBOARD!\$$kol\$${x.$1}').join(',')})';
     ws.addPieChart('KOMPOSISI TOTAL IPL', ref('B'), ref('C'), [for (final x in irisan) x.$2], [for (final x in irisan) x.$3], 21, 2);
   }
-  for (final (c, w) in [(1, 2.0), (2, 63.1), (3, 37.6), (4, 31.6), (5, 16.8)]) {
+  for (final (c, w) in [(1, 2.0), (2, 82.0), (3, 37.6), (4, 31.6), (5, 30.0)]) {
     ws.setColumnWidth(c, w);
   }
 }

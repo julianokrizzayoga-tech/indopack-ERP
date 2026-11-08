@@ -192,6 +192,13 @@ void _band(xls.Worksheet ws, int r1, int c1, int r2, int c2, String? v) {
   ws.merge(r1, c1, r2, c2);
 }
 
+/// Garis tipis di sel [c1]..[c2] baris [r] tanpa mengubah isi/warna: baris total dan tabel NOTE jadi tertutup.
+void _garisBaris(xls.Worksheet ws, int r, int c1, int c2) {
+  for (var c = c1; c <= c2; c++) {
+    ws.getRangeByIndex(r, c).cellStyle.borders.all.lineStyle = xls.LineStyle.thin;
+  }
+}
+
 /// Logo Indopack selebar [lebar] piksel; tinggi mengikuti rasio asli PNG supaya tidak gepeng.
 void _logo(xls.Worksheet ws, List<int>? png, int baris, int kolom, double lebar, {double geserX = 0, double geserY = 0}) {
   if (png == null || png.length < 24) return;

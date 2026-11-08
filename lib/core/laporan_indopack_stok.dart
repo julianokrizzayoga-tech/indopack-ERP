@@ -29,11 +29,11 @@ int _tulisStok(xls.Workbook wb, IndopackRepository repo, String dari, String sam
   final rTotal = _tulisDashStok(dash, baris, dari, judul, kolom);
   // Kotak logo B2:C3 (lebar ±157 px): logo 150 px di tengah, baris 2-3 ditinggikan supaya tidak terpotong.
   dash
-    ..setRowHeight(2, 24)
-    ..setRowHeight(3, 24)
+    ..setRowHeight(2, 30)
+    ..setRowHeight(3, 30) // pita 80 px
     ..setRowHeight(7, 31.5); // tinggi baris kepala sama dengan file Indopack
   ws.setRowHeight(9, 18);
-  _logo(dash, logo, 2, 2, 150, geserX: 3, geserY: 6);
+  _logo(dash, logo, 2, 2, 196, geserX: 6, geserY: 6); // logo 68 px di dalam pita kiri, atas-bawah 6 px
   return rTotal;
 }
 
@@ -111,9 +111,8 @@ String _tulisHarian(xls.Worksheet ws, List<BarisStokIndopack> baris, List<String
 }
 
 int _tulisDashStok(xls.Worksheet dash, List<BarisStokIndopack> baris, String dari, String judul, String kolomSisa) {
-  dash.merge(2, 2, 3, 3); // tempat logo, latar putih seperti file Indopack
-  _band(dash, 2, 4, 3, 12, 'DASHBOARD STOCK CUP INDOPACK LESTARI ${_bulan(dari)}');
-  _band(dash, 6, 2, 6, 11, judul);
+  _band(dash, 2, 2, 3, 12, 'DASHBOARD STOCK CUP INDOPACK LESTARI ${_bulan(dari)}');
+  _band(dash, 6, 2, 6, 12, judul); // sampai kolom L (Nilai Stock Terkini)
   const kepala = ['No', 'Kategori', 'Kode', 'Item', 'Jumlah Dus', 'Isi per Dus (pcs)', 'Total Stock AWAL', 'Harga per pcs (Rp)', 'Nilai Stock Awal (Rp)', 'SISA STOCK', 'Nilai Stock Terkini'];
   for (var i = 0; i < kepala.length; i++) {
     _kepala(dash, 7, i + 2, kepala[i]);
@@ -145,7 +144,7 @@ int _tulisDashStok(xls.Worksheet dash, List<BarisStokIndopack> baris, String dar
   total(10, (jd('J'), _jumlah(baris, (b) => b.awal * b.produk.hargaBeli)), _fmtRp);
   total(11, (jd('K'), _jumlah(baris, (b) => b.sisa)), _fmtQty);
   total(12, (jd('L'), _jumlah(baris, (b) => b.sisa * b.produk.hargaBeli)), _fmtRp);
-  _sel(dash, rd + 2, 2, 'CATATAN:', tebal: true, garis: false);
+  _kepalaGabung(dash, rd + 2, 2, rd + 2, 12, 'CATATAN');
   const catatan = [
     'Data dari app. Stock awal dihitung mundur dari stok sekarang, per tanggal awal periode.',
     'Harga per pcs (kolom kuning) dari harga beli barang di app. Sel kuning kosong = belum ada harga.',
@@ -153,7 +152,11 @@ int _tulisDashStok(xls.Worksheet dash, List<BarisStokIndopack> baris, String dar
     'Status: HABIS (sisa 0), RESTOCK (di bawah minimum stock), AMAN.',
   ];
   for (var i = 0; i < catatan.length; i++) {
-    _sel(dash, rd + 3 + i, 2, catatan[i], garis: false);
+    final r = rd + 3 + i;
+    for (var c = 2; c <= 12; c++) {
+      _sel(dash, r, c, c == 2 ? catatan[i] : null);
+    }
+    dash.merge(r, 2, r, 12);
   }
   for (final (c, w) in [(1, 3.0), (2, 6.0), (3, 15.0), (4, 9.0), (5, 34.0), (6, 13.0), (7, 16.4), (8, 17.0), (9, 17.0), (10, 19.3), (11, 16.0), (12, 19.0)]) {
     dash.setColumnWidth(c, w);
