@@ -1,7 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/core/akuntansi.dart' show Akun;
+import 'package:gudangku/core/helpers.dart' show KATEGORI_SALDO_AWAL;
 import 'package:gudangku/core/impor_indopack.dart';
+import 'package:gudangku/core/indopack_repository.dart';
 
 // Salinan asli dua file owner (PEMBUKUAN 5 Okt – 4 Nov 2026 dan STOCK CUP November), tidak diubah.
 List<int> _fixture(String nama) => File('test/fixtures/$nama').readAsBytesSync();
@@ -100,6 +103,160 @@ void main() {
       expect(p.customer['Jamba (Pak Nova)'], 'Jamba (Pak Nova)');
       expect(d.customer, contains('Kopi Hari ini (Faishal)'));
       expect(d.peringatan.any((w) => w.contains('291268') && w.contains('IPL')), isTrue);
+    });
+  });
+
+  group('simpan impor ke app', () {
+    DataImporIndopack baca() => bacaImporIndopack(_fixture('pembukuan_indopack.xlsx'), _fixture('stok_indopack.xlsx'));
+    String idInv(String akhiran) => '${ID_INVOICE_IMPOR}IN-IPL-${akhiran.substring(0, 2)}-26-${akhiran.substring(2)}';
+
+    Future<(IndopackRepository, DataImporIndopack)> impor({void Function(DataImporIndopack, PilihanImpor)? atur}) async {
+      final repo = IndopackRepository(AppDatabase());
+      final d = baca();
+      final p = PilihanImpor.awal(d);
+      atur?.call(d, p);
+      await repo.simpanImporIndopack(d, p, owner: true);
+      return (repo, d);
+    }
+
+    Map<String, double> saldoAkun(IndopackRepository repo) {
+      final m = <String, double>{};
+      for (final b in repo.db.store.jurnalBaris) {
+        m[b.akun] = (m[b.akun] ?? 0) + b.debit - b.kredit;
+      }
+      return m;
+    }
+
+    test('total kas, piutang, hutang, nilai stok di app = angka Excel; tanpa dobel', () async {
+      final (repo, d) = await impor();
+      final s = repo.db.store;
+
+      final kas = s.cashflowTransactions.values.toList();
+      expect(kas.every((t) => t.kategori == KATEGORI_SALDO_AWAL && t.tanggal == '2026-11-05'), isTrue, reason: 'hanya saldo awal, baris CASHFLOW tidak diimpor');
+      expect({for (final t in kas) t.sumberDana: t.nominal}, {
+        REKENING_UTAMA_IMPOR: closeTo(d.excel.kas!, 0.001),
+        REKENING_SAVING_IMPOR: 8750000,
+        REKENING_GMEI_IMPOR: 27700000,
+      });
+
+      final inv = s.invoices.values.toList();
+      expect(inv.length, 15);
+      expect(inv.fold<double>(0, (a, i) => a + i.remainingAmount), d.excel.piutang);
+      final bayar = s.payments.values.toList();
+      expect(bayar.length, 6, reason: 'satu pembayaran pembukaan per invoice yang sudah dibayar sebagian');
+      for (final i in inv) {
+        final dibayar = bayar.where((p) => p.invoiceId == i.id).fold<double>(0, (a, p) => a + p.jumlah);
+        expect(i.totalAkhir - dibayar, i.remainingAmount, reason: i.nomorInvoice);
+      }
+      expect(kas.any((t) => t.invoiceId != null), isFalse, reason: 'pembayaran pembukaan tidak membuat transaksi kas');
+
+      expect(s.hutangPiutangs.values.fold<double>(0, (a, h) => a + h.nominal), d.excel.hutang);
+      expect(s.suppliers.values.map((x) => x.nama), ['HORECA SUKSES MANDIRI']);
+
+      final produk = s.products.values.toList();
+      expect(produk.length, 59);
+      expect(produk.fold<double>(0, (a, p) => a + p.stockQty * p.hargaBeli), d.excel.nilaiStok);
+      expect(produk.fold<int>(0, (a, p) => a + p.stockQty), 151000);
+      expect(repo.db.stockMovements.length, 59, reason: 'satu mutasi stok awal per barang');
+      expect(repo.db.stockBatches.fold<int>(0, (a, b) => a + b.qtyTersisa), 151000);
+      expect(s.productionTasks, isEmpty);
+      expect(s.customers.length, 55);
+    });
+
+    test('jurnal: saldo awal ke ekuitas, bukan penjualan; neraca sama dengan Excel', () async {
+      final (repo, d) = await impor();
+      await repo.postingJurnal('2026-11-08');
+      final m = saldoAkun(repo);
+      expect(m[Akun.KAS], closeTo(d.excel.kas! + 8750000 + 27700000, 0.01));
+      expect(m[Akun.PIUTANG_USAHA], closeTo(d.excel.piutang!, 0.01));
+      expect(m[Akun.UTANG_USAHA], closeTo(-d.excel.hutang!, 0.01));
+      expect(m[Akun.PERSEDIAAN], closeTo(d.excel.nilaiStok!, 0.01));
+      expect(m[Akun.PENJUALAN] ?? 0, 0);
+      expect(m[Akun.HPP] ?? 0, 0);
+      expect(m.values.fold<double>(0, (a, v) => a + v), closeTo(0, 0.01));
+    });
+
+    test('hanya Owner, dan tidak bisa diimpor dua kali', () async {
+      final repo = IndopackRepository(AppDatabase());
+      final d = baca();
+      expect(() => repo.simpanImporIndopack(d, PilihanImpor.awal(d), owner: false), throwsStateError);
+      expect(repo.appSudahBerisiData, isFalse);
+      await repo.simpanImporIndopack(d, PilihanImpor.awal(d), owner: true);
+      expect(repo.appSudahBerisiData, isTrue);
+      expect(() => repo.simpanImporIndopack(baca(), PilihanImpor.awal(d), owner: true), throwsStateError);
+    });
+
+    test('status kirim: sudah diproduksi tidak memotong stok lagi, belum diproduksi menahan stok', () async {
+      const kode = 'IPL-CUP-PET-STR-12-OZ-FLAT';
+      final (repo, _) = await impor(atur: (d, p) {
+        p.status['IN/IPL/10/26/291345'] = StatusPembukaan.diproduksi;
+        p.status['IN/IPL/10/26/291361'] = StatusPembukaan.belumProduksi;
+        p.tautan[PilihanImpor.kunciBaris('IN/IPL/10/26/291361', 0)] = kode;
+      });
+      final s = repo.db.store;
+      final produksi = s.invoices[idInv('10291345')]!;
+      final belum = s.invoices[idInv('10291361')]!;
+      expect(repo.siapDikirim(produksi), isTrue);
+      expect(produksi.tanggalKirim, isNull);
+      expect(belum.tanggalKirim, isNull);
+      expect(s.productionTasks.values.map((t) => (t.kodeBarang, t.qtyTarget)), [(kode, 2000)]);
+      expect(await repo.stokDipesan(), {kode: 2000});
+
+      final stokAwal = {for (final p in s.products.values) p.kodeBarang: p.stockQty};
+      await repo.kirimPesanan(invoiceId: produksi.id, namaKurir: 'Kurir', fotoKurir: 'foto.jpg', tanggal: '2026-11-08');
+      expect(s.invoices[produksi.id]!.tanggalKirim, '2026-11-08');
+      expect({for (final p in s.products.values) p.kodeBarang: p.stockQty}, stokAwal, reason: 'stok tidak terpotong dua kali');
+      expect(repo.alasanTidakBisaUbahStatus(produksi.id), ['sudah ada surat jalan']);
+    });
+
+    test('pembayaran baru invoice "Sudah dikirim" tidak membuat tugas produksi; ubah status diblok', () async {
+      final (repo, _) = await impor();
+      final id = idInv('10291345');
+      expect(repo.alasanTidakBisaUbahStatus(id), isEmpty);
+      await repo.recordPayment(id, 1000000, '2026-11-06', 'Tunai', null);
+      expect(repo.db.store.productionTasks, isEmpty);
+      expect(repo.db.store.invoices[id]!.remainingAmount, 6670000);
+      expect(repo.alasanTidakBisaUbahStatus(id), ['sudah ada pembayaran baru']);
+      expect(() => repo.ubahStatusPembukaan(id, StatusPembukaan.diproduksi), throwsStateError);
+    });
+
+    test('ubah status pembukaan: ke "Belum diproduksi" wajib barang master, lalu bisa kembali', () async {
+      final (repo, _) = await impor();
+      final id = idInv('10291361');
+      final baris = repo.db.store.invoiceItems.values.firstWhere((i) => i.invoiceId == id);
+      expect(() => repo.ubahStatusPembukaan(id, StatusPembukaan.belumProduksi), throwsArgumentError);
+      await repo.ubahStatusPembukaan(id, StatusPembukaan.belumProduksi, tautan: {baris.id: 'IPL-CUP-PET-STR-12-OZ-FLAT'});
+      expect(repo.db.store.productionTasks.length, 1);
+      expect(bacaPenanda(repo.db.store.invoices[id]!.catatan)?.status, StatusPembukaan.belumProduksi);
+      await repo.ubahStatusPembukaan(id, StatusPembukaan.dikirim);
+      expect(repo.db.store.productionTasks, isEmpty);
+      expect(repo.db.taskInvoiceRefs, isEmpty);
+      expect(repo.db.store.invoices[id]!.tanggalKirim, '2026-10-27');
+    });
+
+    test('Batalkan impor menghapus semuanya dan jurnalnya kembali nol', () async {
+      final (repo, _) = await impor();
+      await repo.postingJurnal('2026-11-08');
+      expect(repo.alasanTidakBisaBatal(), isEmpty);
+      await repo.batalkanImporIndopack(owner: true);
+      final s = repo.db.store;
+      expect([s.products, s.invoices, s.invoiceItems, s.payments, s.customers, s.suppliers, s.hutangPiutangs, s.cashflowTransactions].every((m) => m.isEmpty), isTrue);
+      expect(repo.sudahAdaImporPembukaan, isFalse);
+      await repo.postingJurnal('2026-11-08');
+      for (final e in saldoAkun(repo).entries) {
+        expect(e.value, closeTo(0, 0.01), reason: 'akun ${e.key}');
+      }
+      // Bisa diimpor ulang sesudah dibatalkan.
+      final d = baca();
+      await repo.simpanImporIndopack(d, PilihanImpor.awal(d), owner: true);
+      expect(s.products.length, 59);
+    });
+
+    test('Batalkan impor diblok kalau sudah ada aktivitas baru', () async {
+      final (repo, _) = await impor();
+      await repo.recordPayment(idInv('11291376'), 820000, '2026-11-06', 'Tunai', null);
+      expect(repo.alasanTidakBisaBatal(), ['Invoice IN/IPL/11/26/291376: sudah ada pembayaran baru']);
+      expect(() => repo.batalkanImporIndopack(owner: true), throwsStateError);
     });
   });
 }

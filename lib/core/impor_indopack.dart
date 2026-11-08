@@ -1,12 +1,31 @@
 // Impor pembukaan dari dua file Excel Indopack (PEMBUKUAN + STOCK CUP), cara Odoo: hanya posisi awal per
 // tanggal mulai dan transaksi yang masih terbuka, bukan seluruh riwayat. Tabel dicari lewat judul kolom.
 // ignore_for_file: constant_identifier_names
+import 'dart:math' as math;
+
+import 'akuntansi.dart' show Akun, RencanaJurnal, jurnalDua, prefixHutangPembukaan, refBatalStokPembukaan;
+import 'entities.dart';
+import 'helpers.dart' show Formatters, KATEGORI_SALDO_AWAL;
+import 'indopack_repository.dart';
+import 'status_pesanan.dart';
 import 'xlsx.dart';
 
 const PENANDA_IMPOR = 'Impor pembukaan';
 const REKENING_UTAMA_IMPOR = 'BCA Andriansyah';
 const REKENING_SAVING_IMPOR = 'Mandiri Yudha';
 const REKENING_GMEI_IMPOR = 'BNI GMEI';
+
+/// Awalan id data hasil impor, supaya bisa dikenali dan dibatalkan.
+const ID_INVOICE_IMPOR = 'IMP-INV-';
+const ID_HUTANG_IMPOR = prefixHutangPembukaan;
+const _idItem = 'IMP-ITM-', _idBayar = 'IMP-PAY-', _idCustomer = 'IMP-CUS-', _idSupplier = 'IMP-SUP-';
+
+/// Mutasi stok awal & masuk harian. Awalan "Import Excel" = jurnal Persediaan lawan Ekuitas Saldo Awal.
+const REF_STOK_IMPOR = 'Import Excel: $PENANDA_IMPOR';
+const _refKeluarImpor = '$PENANDA_IMPOR: keluar harian';
+
+/// Mutasi pembalik saat impor dibatalkan: jurnal Ekuitas Saldo Awal lawan Persediaan.
+const REF_BATAL_STOK_IMPOR = refBatalStokPembukaan;
 
 // ----------------------------------------------------
 // Angka, tanggal, judul kolom
@@ -594,3 +613,409 @@ RingkasanImpor ringkasImpor(DataImporIndopack d, PilihanImpor p) => RingkasanImp
       totalHutang: d.hutang.fold(0.0, (a, h) => a + h.sisa),
       nilaiStok: d.barang.fold(0.0, (a, b) => a + b.nilaiAwal),
     );
+
+// ----------------------------------------------------
+// Penanda di invoice hasil impor
+// ----------------------------------------------------
+
+/// Ditulis di catatan invoice impor: tanggal mulai dan status kirim pembukaan.
+String penandaPembukaan(String tanggalMulai, StatusPembukaan s) => '[$PENANDA_IMPOR $tanggalMulai: ${s.label}]';
+
+({String tanggal, StatusPembukaan status})? bacaPenanda(String? catatan) {
+  final m = RegExp(r'\[' + PENANDA_IMPOR + r' (\d{4}-\d{2}-\d{2}): ([^\]]+)\]').firstMatch(catatan ?? '');
+  final s = StatusPembukaan.values.where((x) => x.label == m?.group(2)).firstOrNull;
+  return m == null || s == null ? null : (tanggal: m.group(1)!, status: s);
+}
+
+bool invoiceImpor(InvoiceEntity inv) => inv.id.startsWith(ID_INVOICE_IMPOR);
+
+/// Invoice impor "Sudah diproduksi, belum dikirim": stoknya sudah keluar di Excel saat produksi selesai,
+/// jadi tidak dipesan dan tidak dipotong lagi saat dikirim.
+bool stokSudahKeluarPembukaan(InvoiceEntity inv) => invoiceImpor(inv) && bacaPenanda(inv.catatan)?.status == StatusPembukaan.diproduksi;
+
+/// Invoice impor yang tidak boleh membuat tugas produksi (sudah dikirim / sudah diproduksi).
+bool tanpaProduksiPembukaan(InvoiceEntity inv) => invoiceImpor(inv) && bacaPenanda(inv.catatan)?.status != StatusPembukaan.belumProduksi;
+
+/// Jurnal invoice impor (cara Odoo): piutang pembukaan lawan Ekuitas Saldo Awal sebesar sisa tagihan saat impor,
+/// bukan penjualan (penjualannya sudah di buku Excel). HPP hanya kalau stoknya keluar lewat app.
+List<RencanaJurnal> jurnalInvoicePembukaan(InvoiceEntity inv, List<RencanaJurnal> biasa, {required double dibayarPembukaan, required bool stokKeluarDiApp}) {
+  if (inv.statusApproval != 'Disetujui' || inv.statusPesanan.toLowerCase() == 'batal') return const [];
+  final j = jurnalDua('PEMBUKAAN-${inv.id}', bacaPenanda(inv.catatan)?.tanggal ?? inv.tanggal, inv.nomorInvoice, 'Saldo awal piutang ${inv.nomorInvoice}',
+      Akun.PIUTANG_USAHA, Akun.EKUITAS_SALDO_AWAL, inv.totalAkhir - dibayarPembukaan, inv.id);
+  return [?j, if (stokKeluarDiApp) ...biasa.where((r) => r.kunci.startsWith('HPP-'))];
+}
+
+String _material(String kategori) {
+  final k = _norm(kategori);
+  return k.contains('PET') ? 'PET' : (k.contains('PAPER') ? 'PAPER' : 'PP');
+}
+
+class HasilImpor {
+  HasilImpor(this.dilewati);
+  int barang = 0, customer = 0, invoice = 0, pembayaran = 0, tugas = 0, supplier = 0, hutang = 0, rekening = 0;
+
+  /// Data yang sudah ada di app sehingga tidak diubah.
+  final List<String> dilewati;
+}
+
+// ----------------------------------------------------
+// Simpan, ubah status, batalkan
+// ----------------------------------------------------
+
+extension ImporIndopack on IndopackRepository {
+  bool _kasImpor(CashflowTransactionEntity t) => t.kategori == KATEGORI_SALDO_AWAL && t.keterangan.startsWith(PENANDA_IMPOR);
+
+  Set<String> get _kodeBarangImpor => {for (final m in db.stockMovements) if (m.referensi == REF_STOK_IMPOR) m.kodeBarang};
+
+  bool get sudahAdaImporPembukaan =>
+      db.store.invoices.keys.any((k) => k.startsWith(ID_INVOICE_IMPOR)) ||
+      db.store.hutangPiutangs.keys.any((k) => k.startsWith(ID_HUTANG_IMPOR)) ||
+      db.store.cashflowTransactions.values.any(_kasImpor) ||
+      _kodeBarangImpor.any(db.store.products.containsKey);
+
+  /// App sudah berisi data (layar cek memberi peringatan sebelum impor).
+  bool get appSudahBerisiData =>
+      db.store.products.isNotEmpty || db.store.invoices.isNotEmpty || db.store.customers.isNotEmpty || db.store.cashflowTransactions.isNotEmpty || db.store.hutangPiutangs.isNotEmpty;
+
+  /// Simpan hasil impor. Semua data diberi tanda [PENANDA_IMPOR]; barang/customer/supplier/saldo awal yang sudah ada tidak diubah.
+  Future<HasilImpor> simpanImporIndopack(DataImporIndopack d, PilihanImpor p, {required bool owner}) async {
+    if (!owner) throw StateError('Hanya Owner yang boleh impor pembukaan.');
+    if (sudahAdaImporPembukaan) throw StateError('Impor pembukaan sudah pernah disimpan. Batalkan impor dulu kalau mau mengulang.');
+    final masalah = masalahPilihan(d, p, {...db.store.products.keys, ...d.barang.map((b) => b.kode)});
+    if (masalah.isNotEmpty) throw ArgumentError(masalah.join('\n'));
+    final h = HasilImpor([]);
+    await _imporBarang(d, h);
+    final idCustomer = _imporCustomer(d, p, h);
+    for (final i in d.invoice) {
+      await _imporInvoice(d, i, p, idCustomer[p.customer[i.customer] ?? i.customer]!, h);
+    }
+    _imporHutang(d, h);
+    await _imporKas(d, h);
+    logActivity(
+      tipe: 'IMPOR',
+      judul: '$PENANDA_IMPOR per ${d.tanggalMulai}',
+      deskripsi: '${h.barang} barang, ${h.invoice} invoice terbuka, ${h.hutang} hutang, ${h.rekening} saldo awal rekening',
+    );
+    return h;
+  }
+
+  Future<void> _imporBarang(DataImporIndopack d, HasilImpor h) async {
+    final baru = <BarangImpor>[];
+    for (final b in d.barang) {
+      db.store.products.containsKey(b.kode) ? h.dilewati.add('Barang ${b.kode} sudah ada, tidak diubah.') : baru.add(b);
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await importMasterBarang([
+      for (final b in baru)
+        ProductEntity(
+          kodeBarang: b.kode,
+          namaBarang: b.nama,
+          merk: b.merk,
+          material: _material(b.kategori),
+          kategori: b.tutup ? 'TUTUP' : 'BODY',
+          uomDusToPcs: b.isiDus,
+          reorderPoint: b.minimum,
+          hargaBeli: b.hargaPcs,
+          updatedAt: now,
+        ),
+    ], recordStockMovements: false);
+    for (final b in baru) {
+      var saldo = 0;
+      void catat(String tgl, String tipe, int qty, String ref, String catatan, {String? kategoriKeluar}) {
+        saldo += tipe == 'KELUAR' ? -qty : qty;
+        db.stockMovements.add(StockMovementEntity(
+          id: db.nextMovementId(),
+          tanggal: '$tgl 00:00:00',
+          timestamp: DateTime.parse(tgl).millisecondsSinceEpoch,
+          kodeBarang: b.kode,
+          tipe: tipe,
+          qty: qty,
+          referensi: ref,
+          saldoSetelah: saldo,
+          catatan: catatan,
+          kategoriKeluarManual: kategoriKeluar,
+          hargaSatuan: b.hargaPcs,
+        ));
+      }
+
+      // Stok awal selalu dicatat (walau 0): penanda barang hasil impor untuk tombol Batalkan impor.
+      catat(d.tanggalMulai, 'MASUK', b.stokAwal, REF_STOK_IMPOR, 'Stok awal per ${d.tanggalMulai} dari Excel STOCK HARIAN');
+      await recordIncomingStockBatch(kodeBarang: b.kode, qty: b.stokAwal, hppSatuan: b.hargaPcs, noPoOrRef: PENANDA_IMPOR, tanggalMillis: DateTime.parse(d.tanggalMulai).millisecondsSinceEpoch);
+      for (final tgl in ({...b.masuk.keys, ...b.keluar.keys}.toList()..sort())) {
+        final masuk = b.masuk[tgl] ?? 0, keluar = b.keluar[tgl] ?? 0;
+        if (masuk > 0) {
+          catat(tgl, 'MASUK', masuk, '$REF_STOK_IMPOR (masuk harian)', 'Masuk harian $tgl dari Excel STOCK HARIAN');
+          await recordIncomingStockBatch(kodeBarang: b.kode, qty: masuk, hppSatuan: b.hargaPcs, noPoOrRef: PENANDA_IMPOR, tanggalMillis: DateTime.parse(tgl).millisecondsSinceEpoch);
+        }
+        if (keluar > 0) {
+          catat(tgl, 'KELUAR', keluar, _refKeluarImpor, 'Keluar harian $tgl dari Excel STOCK HARIAN', kategoriKeluar: 'PEMAKAIAN_PRODUKSI');
+          await consumeStockFifo(b.kode, keluar);
+        }
+      }
+      db.store.products[b.kode] = db.store.products[b.kode]!.copyWith(stockQty: saldo);
+      h.barang++;
+    }
+  }
+
+  /// Nama customer hasil gabung → id. Customer bernama sama yang sudah ada dipakai ulang.
+  Map<String, String> _imporCustomer(DataImporIndopack d, PilihanImpor p, HasilImpor h) {
+    final ada = {for (final c in db.store.customers.values) c.namaCustomer.trim().toLowerCase(): c.id};
+    final out = <String, String>{};
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final nama in {for (final n in d.customer) p.customer[n] ?? n}) {
+      final lama = ada[nama.toLowerCase()];
+      if (lama != null) {
+        out[nama] = lama;
+        h.dilewati.add('Customer "$nama" sudah ada, dipakai yang lama.');
+        continue;
+      }
+      var id = '$_idCustomer${_slug(nama)}';
+      for (var n = 2; db.store.customers.containsKey(id); n++) {
+        id = '$_idCustomer${_slug(nama)}-$n';
+      }
+      final bisnis = nama.split('(').first.trim();
+      db.store.customers[id] = CustomerEntity(id: id, namaCustomer: nama, namaBisnis: bisnis == nama || bisnis.isEmpty ? null : bisnis, createdAt: now);
+      out[nama] = id;
+      h.customer++;
+    }
+    return out;
+  }
+
+  Future<void> _imporInvoice(DataImporIndopack d, InvoiceImpor i, PilihanImpor p, String customerId, HasilImpor h) async {
+    final kunci = _slug(i.nomor);
+    final id = '$ID_INVOICE_IMPOR$kunci';
+    final items = i.barang.isEmpty
+        ? [
+            InvoiceItemEntity(
+              id: '$_idItem$kunci-1',
+              invoiceId: id,
+              kodeBarang: '',
+              namaBarang: 'Saldo invoice ${i.nomor} (rincian barang tidak ada di Excel)',
+              qty: 1,
+              hargaSatuan: i.total,
+              subtotal: i.total,
+              itemType: 'LAINNYA',
+              printSablon: 'Polos',
+            ),
+          ]
+        : [
+            for (var n = 0; n < i.barang.length; n++)
+              InvoiceItemEntity(
+                id: '$_idItem$kunci-${n + 1}',
+                invoiceId: id,
+                no: n + 1,
+                kodeBarang: p.tautan[PilihanImpor.kunciBaris(i.nomor, n)] ?? '',
+                namaBarang: i.barang[n].nama,
+                qty: i.barang[n].qty,
+                hargaSatuan: i.barang[n].harga,
+                subtotal: i.barang[n].subtotal,
+                itemType: i.barang[n].tutup ? 'TUTUP' : 'BODY',
+              ),
+          ];
+    db.store.invoices[id] = InvoiceEntity(
+      id: id,
+      nomorInvoice: i.nomor,
+      tanggal: i.tanggal,
+      customerId: customerId,
+      subtotal: i.total,
+      totalAkhir: i.total,
+      remainingAmount: i.sisa,
+      statusApproval: 'Disetujui',
+      accOwner: true,
+      dueDate: i.jatuhTempo == null ? null : DateTime.parse(i.jatuhTempo!).millisecondsSinceEpoch,
+      catatan: penandaPembukaan(d.tanggalMulai, StatusPembukaan.dikirim),
+      createdAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    for (final it in items) {
+      db.store.invoiceItems[it.id] = it;
+    }
+    if (i.sudahBayar > 0) {
+      // Uangnya sudah ada di saldo awal kas, jadi hanya pembayaran tanpa transaksi kas (tidak dobel).
+      db.store.payments['$_idBayar$kunci'] = PaymentEntity(
+        id: '$_idBayar$kunci',
+        invoiceId: id,
+        tanggal: i.tanggalBayar ?? i.tanggal,
+        jumlah: i.sudahBayar,
+        metode: PENANDA_IMPOR,
+        catatan: 'Sudah dibayar sebelum ${d.tanggalMulai} (kolom Sudah Bayar di Excel); uangnya sudah termasuk saldo awal kas.',
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      );
+      h.pembayaran++;
+    }
+    await _terapkanStatus(id, p.status[i.nomor] ?? StatusPembukaan.dikirim);
+    h.invoice++;
+    h.tugas += db.taskInvoiceRefs.where((r) => r.invoiceId == id).length;
+  }
+
+  Future<void> _terapkanStatus(String invoiceId, StatusPembukaan status) async {
+    final inv = db.store.invoices[invoiceId]!;
+    final dibayar = db.store.payments.values.where((x) => x.invoiceId == invoiceId).fold<double>(0, (a, x) => a + x.jumlah);
+    final sisa = math.max(0.0, inv.totalAkhir - dibayar);
+    for (final r in db.taskInvoiceRefs.where((r) => r.invoiceId == invoiceId).toList()) {
+      db.store.productionTasks.remove(r.taskId);
+    }
+    db.taskInvoiceRefs.removeWhere((r) => r.invoiceId == invoiceId);
+    db.store.invoices[invoiceId] = inv.copyWith(
+      catatan: penandaPembukaan(bacaPenanda(inv.catatan)?.tanggal ?? inv.tanggal, status),
+      remainingAmount: sisa,
+      tanggalKirim: status == StatusPembukaan.dikirim ? inv.tanggal : null,
+      statusPesanan: status == StatusPembukaan.diproduksi ? 'Siap Kirim' : statusSetelahBayar('Diproses', sisa: sisa, dibayar: dibayar),
+      produksiTanpaDp: false,
+    );
+    // Belum diproduksi: tugas produksi & reservasi stok seperti pesanan biasa, tanpa menunggu DP.
+    if (status == StatusPembukaan.belumProduksi) await izinProduksiTanpaDp(invoiceId, owner: true);
+  }
+
+  /// Aktivitas baru sesudah impor pada invoice impor; kalau ada, status pembukaan tidak boleh diubah.
+  List<String> _aktivitasBaru(String invoiceId) {
+    final tugas = db.taskInvoiceRefs.where((r) => r.invoiceId == invoiceId).map((r) => db.store.productionTasks[r.taskId]).whereType<ProductionTaskEntity>();
+    return [
+      if (db.store.payments.values.any((x) => x.invoiceId == invoiceId && !x.id.startsWith(_idBayar))) 'sudah ada pembayaran baru',
+      if (db.store.suratJalans.values.any((s) => s.invoiceId == invoiceId)) 'sudah ada surat jalan',
+      if (tugas.any((t) => t.status != 'Menunggu' || t.qtyJadi > 0)) 'tugas produksinya sudah dikerjakan',
+      if (db.store.invoices[invoiceId]?.statusPesanan.toLowerCase() == 'batal') 'invoice sudah dibatalkan',
+    ];
+  }
+
+  /// Kosong = aksi "Ubah status pembukaan" boleh dipakai.
+  List<String> alasanTidakBisaUbahStatus(String invoiceId) {
+    final inv = db.store.invoices[invoiceId];
+    if (inv == null || !invoiceImpor(inv)) return const ['bukan invoice hasil impor pembukaan'];
+    return _aktivitasBaru(invoiceId);
+  }
+
+  /// Ganti status kirim invoice impor. [tautan] = id baris invoice → kode barang master (wajib untuk "Belum diproduksi").
+  Future<void> ubahStatusPembukaan(String invoiceId, StatusPembukaan status, {Map<String, String> tautan = const {}}) async {
+    final alasan = alasanTidakBisaUbahStatus(invoiceId);
+    if (alasan.isNotEmpty) throw StateError('Status pembukaan tidak bisa diubah: ${alasan.join(', ')}.');
+    final items = db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId).toList();
+    if (status == StatusPembukaan.belumProduksi &&
+        items.any((it) => it.itemType == 'LAINNYA' || !db.store.products.containsKey(tautan[it.id] ?? it.kodeBarang))) {
+      throw ArgumentError('Pilih barang master untuk setiap baris dulu. Invoice tanpa rincian barang tidak bisa "Belum diproduksi".');
+    }
+    for (final it in items) {
+      final kode = tautan[it.id];
+      if (kode != null) db.store.invoiceItems[it.id] = it.copyWith(kodeBarang: kode);
+    }
+    await _terapkanStatus(invoiceId, status);
+    final inv = db.store.invoices[invoiceId]!;
+    logActivity(tipe: 'INVOICE', judul: 'Status pembukaan ${inv.nomorInvoice}: ${status.label}', deskripsi: inv.nomorInvoice, refId: invoiceId);
+  }
+
+  /// Aktivitas baru di data impor yang menghalangi pembatalan. Kosong = boleh dibatalkan.
+  List<String> alasanTidakBisaBatal() {
+    final kode = _kodeBarangImpor;
+    return [
+      for (final inv in db.store.invoices.values.where(invoiceImpor))
+        for (final a in _aktivitasBaru(inv.id)) 'Invoice ${inv.nomorInvoice}: $a',
+      for (final k in kode)
+        if (db.store.products.containsKey(k) && db.stockMovements.any((m) => m.kodeBarang == k && !m.referensi.contains(PENANDA_IMPOR)))
+          'Barang ${db.store.products[k]!.namaBarang}: sudah ada mutasi stok baru',
+      for (final t in db.store.cashflowTransactions.values)
+        if (t.hutangPiutangId?.startsWith(ID_HUTANG_IMPOR) == true) 'Hutang ${db.store.hutangPiutangs[t.hutangPiutangId]?.nomorFaktur ?? t.hutangPiutangId}: sudah ada pembayaran',
+    ];
+  }
+
+  /// Hapus semua data hasil impor. Stok barang impor dikeluarkan dulu dengan mutasi pembalik (jurnalnya ikut balik),
+  /// lalu barangnya dihapus. Customer/supplier impor yang sudah dipakai data lain tetap disimpan.
+  Future<void> batalkanImporIndopack({required bool owner}) async {
+    if (!owner) throw StateError('Hanya Owner yang boleh membatalkan impor pembukaan.');
+    final alasan = alasanTidakBisaBatal();
+    if (alasan.isNotEmpty) throw StateError('Impor tidak bisa dibatalkan:\n${alasan.join('\n')}');
+    for (final k in _kodeBarangImpor) {
+      final p = db.store.products[k];
+      if (p == null) continue;
+      if (p.stockQty != 0) {
+        db.stockMovements.add(StockMovementEntity(
+          id: db.nextMovementId(),
+          tanggal: Formatters.getCurrentDateTimeStr(),
+          kodeBarang: k,
+          tipe: 'KELUAR',
+          qty: p.stockQty,
+          referensi: REF_BATAL_STOK_IMPOR,
+          saldoSetelah: 0,
+          catatan: 'Impor pembukaan dibatalkan',
+          hargaSatuan: p.hargaBeli,
+        ));
+        if (p.stockQty > 0) await consumeStockFifo(k, p.stockQty);
+      }
+      db.store.products.remove(k);
+    }
+    final invoiceIds = db.store.invoices.keys.where((k) => k.startsWith(ID_INVOICE_IMPOR)).toSet();
+    for (final r in db.taskInvoiceRefs.where((r) => invoiceIds.contains(r.invoiceId)).toList()) {
+      db.store.productionTasks.remove(r.taskId);
+    }
+    db.taskInvoiceRefs.removeWhere((r) => invoiceIds.contains(r.invoiceId));
+    db.store.invoiceItems.removeWhere((_, v) => invoiceIds.contains(v.invoiceId));
+    db.store.payments.removeWhere((k, _) => k.startsWith(_idBayar));
+    db.store.invoices.removeWhere((k, _) => invoiceIds.contains(k));
+    db.store.hutangPiutangs.removeWhere((k, _) => k.startsWith(ID_HUTANG_IMPOR));
+    db.store.cashflowTransactions.removeWhere((_, t) => _kasImpor(t));
+    final customerDipakai = {for (final i in db.store.invoices.values) i.customerId};
+    db.store.customers.removeWhere((k, _) => k.startsWith(_idCustomer) && !customerDipakai.contains(k));
+    final supplierDipakai = {for (final x in db.store.hutangPiutangs.values) ?x.pihakId, for (final po in db.store.purchaseOrders.values) po.supplierId};
+    db.store.suppliers.removeWhere((k, _) => k.startsWith(_idSupplier) && !supplierDipakai.contains(k));
+    logActivity(tipe: 'IMPOR', judul: '$PENANDA_IMPOR dibatalkan', deskripsi: 'Semua data hasil impor pembukaan dihapus');
+  }
+
+  void _imporHutang(DataImporIndopack d, HasilImpor h) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final ada = {for (final s in db.store.suppliers.values) s.nama.trim().toLowerCase(): s.id};
+    for (final x in d.hutang) {
+      var supId = ada[x.supplier.toLowerCase()];
+      if (supId == null) {
+        supId = '$_idSupplier${_slug(x.supplier)}';
+        db.store.suppliers[supId] = SupplierEntity(id: supId, nama: x.supplier, rekening: x.rekening, catatan: PENANDA_IMPOR, createdAt: now);
+        ada[x.supplier.toLowerCase()] = supId;
+        h.supplier++;
+      }
+      final id = '$ID_HUTANG_IMPOR${_slug(x.nomor.isEmpty ? '${x.supplier}-${x.tanggal}' : x.nomor)}';
+      db.store.hutangPiutangs[id] = HutangPiutangEntity(
+        id: id,
+        tipe: 'HUTANG',
+        pihak: x.supplier,
+        pihakId: supId,
+        keterangan: '$PENANDA_IMPOR: faktur ${x.nomor}${x.sudahBayar > 0 ? ' (total ${_rp(x.total)}, sudah dibayar ${_rp(x.sudahBayar)})' : ''}',
+        nominal: x.sisa,
+        tanggal: x.tanggal,
+        jatuhTempo: x.jatuhTempo ?? x.tanggal,
+        nomorFaktur: x.nomor.isEmpty ? null : x.nomor,
+        tanggalFaktur: x.tanggal,
+        createdAt: now,
+      );
+      h.hutang++;
+    }
+  }
+
+  /// Saldo awal per rekening memakai cara app (transaksi kas "Saldo Awal" ber-id tetap, tersinkron; bukan laba).
+  Future<void> _imporKas(DataImporIndopack d, HasilImpor h) async {
+    final ada = saldoAwalPerRekening();
+    for (final k in d.kas) {
+      if (ada.containsKey(k.rekening)) {
+        h.dilewati.add('Saldo awal ${k.rekening} sudah ada, tidak diubah.');
+        continue;
+      }
+      await recordManualCashflow(CashflowTransactionEntity(
+        id: IndopackRepository.idSaldoAwal(k.rekening),
+        tanggal: d.tanggalMulai,
+        timestamp: DateTime.now().millisecondsSinceEpoch,
+        nominal: k.nominal,
+        kategori: KATEGORI_SALDO_AWAL,
+        tipe: 'MASUK',
+        sumberDana: k.rekening,
+        keterangan: '$PENANDA_IMPOR: saldo awal ${k.rekening} (${k.sumber})',
+        statusApproval: 'Disetujui',
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      ));
+      h.rekening++;
+    }
+  }
+
+  /// Jurnal invoice: invoice impor memakai jurnal pembukaan, invoice lain tidak berubah.
+  List<RencanaJurnal> jurnalInvoiceAtauPembukaan(InvoiceEntity inv, List<RencanaJurnal> biasa) {
+    if (!invoiceImpor(inv)) return biasa;
+    final bayar = db.store.payments['$_idBayar${inv.id.substring(ID_INVOICE_IMPOR.length)}']?.jumlah ?? 0;
+    final keluar = db.stockMovements.any((m) => m.invoiceId == inv.id && m.tipe == 'KELUAR');
+    return jurnalInvoicePembukaan(inv, biasa, dibayarPembukaan: bayar, stokKeluarDiApp: keluar);
+  }
+}

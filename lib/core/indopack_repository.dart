@@ -10,6 +10,7 @@ import 'entities.dart';
 import 'excel_service.dart' show PerubahanHarga, cocokTutup;
 import 'firestore_sync_manager.dart';
 import 'helpers.dart';
+import 'impor_indopack.dart' show ImporIndopack, stokSudahKeluarPembukaan, tanpaProduksiPembukaan;
 import 'jadwal_produksi.dart';
 import 'kemas.dart';
 import 'aturan_mutasi.dart';
@@ -2605,6 +2606,7 @@ class IndopackRepository {
   /// Dihitung, bukan dari teks status, karena pembayaran menimpa status menjadi DP/Lunas.
   bool siapDikirim(InvoiceEntity inv) {
     if (inv.statusApproval != 'Disetujui' || inv.tanggalKirim != null) return false;
+    if (stokSudahKeluarPembukaan(inv)) return inv.statusPesanan.toLowerCase() != 'batal';
     // Make-to-stock (Odoo: delivery "Waiting" sampai stok tersedia): barang polos/tutup harus ada di gudang.
     if (kurangStokPolos(inv).isNotEmpty) return false;
     final st = inv.statusPesanan.toLowerCase();
@@ -2633,6 +2635,7 @@ class IndopackRepository {
   /// Stok dibagi menurut urutan pesanan: pesanan disetujui yang lebih dulu dibuat dan belum dikirim didahulukan.
   /// shortcut: tutup yang dibundel di baris cup (qtyTutup) belum ikut dicek; baris tutup terpisah sudah.
   Map<String, int> kurangStokPolos(InvoiceEntity inv) {
+    if (stokSudahKeluarPembukaan(inv)) return {};
     final terkirimIni = qtyTerkirim(inv);
     final milik = db.store.invoiceItems.values
         .where((i) => i.invoiceId == inv.id && !perluProduksi(i) && i.qty - (terkirimIni[i.id] ?? 0) > 0)
@@ -2876,6 +2879,10 @@ class IndopackRepository {
     for (final e in pilih.entries) {
       final it = items[e.key]!;
       final q = e.value;
+      if (stokSudahKeluarPembukaan(inv)) {
+        nilai += q * it.hargaSatuan;
+        continue;
+      }
       final prod = db.store.products[it.kodeBarang];
       if (prod == null) throw ArgumentError('Barang ${it.kodeBarang} tidak ada di master.');
       final saldo = prod.stockQty - q;
@@ -3025,6 +3032,7 @@ class IndopackRepository {
       return;
     }
     if (db.taskInvoiceRefs.any((r) => r.invoiceId == invoiceId)) return;
+    if (tanpaProduksiPembukaan(invoice)) return;
 
     final sudahBayar = db.store.payments.values
             .where((p) => p.invoiceId == invoiceId)
@@ -3295,7 +3303,8 @@ class IndopackRepository {
       if (inv.id == kecuali ||
           inv.statusApproval != 'Disetujui' ||
           inv.tanggalKirim != null ||
-          inv.statusPesanan.toLowerCase() == 'batal') {
+          inv.statusPesanan.toLowerCase() == 'batal' ||
+          stokSudahKeluarPembukaan(inv)) {
         continue;
       }
       final items = db.store.invoiceItems.values
@@ -3347,7 +3356,7 @@ class IndopackRepository {
       final items = db.store.invoiceItems.values
           .where((i) => i.invoiceId == segar.id)
           .toList();
-      await _deductStockForInvoice(segar, items);
+      if (!stokSudahKeluarPembukaan(segar)) await _deductStockForInvoice(segar, items);
       db.store.invoices[segar.id] = segar.copyWith(tanggalKirim: tgl);
       for (final it in items) {
         await _syncProductByKodeSafely(it.kodeBarang);
@@ -4291,13 +4300,15 @@ class IndopackRepository {
     final kas = db.store.cashflowTransactions.values.toList();
     final out = <RencanaJurnal>[];
     for (final inv in invoices) {
-      out.addAll(jurnalInvoice(
-        inv,
-        kiriman: kirimanSebagian(inv.id),
-        itemsPerInvoice[inv.id] ?? const [],
-        biayaTutupBundling: tutupBundling[inv.id] ?? 0.0,
-        hargaBeli: (kode) => hargaBeli[kode] ?? 0.0,
-      ));
+      out.addAll(jurnalInvoiceAtauPembukaan(
+          inv,
+          jurnalInvoice(
+            inv,
+            kiriman: kirimanSebagian(inv.id),
+            itemsPerInvoice[inv.id] ?? const [],
+            biayaTutupBundling: tutupBundling[inv.id] ?? 0.0,
+            hargaBeli: (kode) => hargaBeli[kode] ?? 0.0,
+          )));
     }
     final kelompokBeban = bacaKategoriBeban(db.store.companyProfile?.kategoriBeban);
     for (final tx in kas) {

@@ -13,6 +13,11 @@ const List<String> prefixKreditCustomer = [
   'HTG-LEBIH-',
   'HTG-TOLAK-',
 ];
+/// Hutang hasil impor pembukaan (impor_indopack.dart): saldo awal, lawannya Ekuitas Saldo Awal.
+const String prefixHutangPembukaan = 'IMP-HTG-';
+
+/// Mutasi pembalik stok saat impor pembukaan dibatalkan: Ekuitas Saldo Awal lawan Persediaan.
+const String refBatalStokPembukaan = 'Batal Impor pembukaan';
 const String kunciTutupBuku = 'TUTUP-BUKU';
 const String KUNCI_TUTUP_BUKU = kunciTutupBuku;
 const double batasAset = 500000.0;
@@ -294,6 +299,9 @@ RencanaJurnal? jurnalHutangPiutang(HutangPiutangEntity hp, [String? pesanan]) {
   } else if (prefixKreditCustomer.any((p) => hp.id.startsWith(p))) {
     debit = Akun.PIUTANG_USAHA;
     kredit = Akun.KREDIT_CUSTOMER;
+  } else if (hp.id.startsWith(prefixHutangPembukaan)) {
+    debit = Akun.EKUITAS_SALDO_AWAL;
+    kredit = Akun.UTANG_USAHA;
   } else if (hp.statusFaktur != null ||
       hp.poId != null ||
       hp.id.startsWith('HTG-PO-')) {
@@ -482,6 +490,7 @@ RencanaJurnal? jurnalMutasiStok(StockMovementEntity m, [String? pesanan, String?
       return j(Akun.PEMBELIAN_BELUM_DITAGIH, Akun.PERSEDIAAN);
     case 'KELUAR':
       if (m.invoiceId != null) return null;
+      if (m.referensi == refBatalStokPembukaan) return j(Akun.EKUITAS_SALDO_AWAL, Akun.PERSEDIAAN);
       if (m.kategoriKeluarManual == 'RETUR_KE_SUPPLIER') {
         return j(Akun.PEMBELIAN_BELUM_DITAGIH, Akun.PERSEDIAAN);
       }
