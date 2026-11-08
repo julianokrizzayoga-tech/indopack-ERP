@@ -13,6 +13,7 @@ import 'package:gudangku/core/ongkir.dart';
 import 'package:gudangku/core/xlsx.dart' show bacaBarisXlsx;
 import 'package:gudangku/core/kemas.dart';
 import 'package:gudangku/core/pdf_service.dart';
+import 'package:gudangku/core/diskon.dart';
 import 'package:gudangku/core/retur_supplier.dart';
 import 'package:gudangku/core/selisih_faktur.dart';
 import 'package:gudangku/core/status_pesanan.dart';
@@ -1651,6 +1652,15 @@ void main() {
     expect(stock('LID-BENING'), 5000);
     // Riwayat penjualan tetap ada + entri pembalik (audit trail)
     expect(db.stockMovements.where((m) => m.invoiceId == 'I1').length, greaterThanOrEqualTo(2));
+  });
+
+  test('diskon rupiah besar juga menunggu ACC Owner', () async {
+    await repo.saveCompanyProfile(const CompanyProfileEntity(id: 1, thresholdApprovalDiskonPersen: 15));
+    // Diskon Rp 200 rb dari subtotal Rp 1 jt = 20% >= 15%
+    await repo.createInvoiceAtomic(invoice('I1').copyWith(diskonNominal: 200000, totalAkhir: 800000), [item('I1', 1000)]);
+    expect(db.store.invoices['I1']!.statusApproval, 'Menunggu Persetujuan');
+    expect(await repo.alasanPerluApproval('I1'), contains('Diskon 20% ≥ batas 15%'));
+    expect(diskonEfektifPersen(invoice('X').copyWith(diskonPersen: 5, diskonNominal: 10000), 1000000), 5);
   });
 
   test('cancellingPendingInvoiceDoesNotCreatePhantomStock', () async {

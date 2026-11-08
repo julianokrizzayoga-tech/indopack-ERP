@@ -16,6 +16,7 @@ import 'aturan_mutasi.dart';
 import 'catat_galat.dart';
 import 'opname.dart';
 import 'opname_berkala.dart';
+import 'diskon.dart';
 import 'selisih_faktur.dart';
 import 'status_pesanan.dart';
 import 'tutup_buku.dart';
@@ -2471,9 +2472,9 @@ class IndopackRepository {
   bool _perluAccOwner(InvoiceEntity invoice, List<InvoiceItemEntity> items) {
     final thresholdDiskon =
         db.store.companyProfile?.thresholdApprovalDiskonPersen ?? 15.0;
-    final pendapatan = items.fold<double>(0.0, (s, i) => s + i.subtotal) *
-        (1 - invoice.diskonPersen / 100.0) *
-        invoice.faktorDpp;
+    final sub = items.fold<double>(0.0, (s, i) => s + i.subtotal);
+    final diskon = diskonEfektifPersen(invoice, sub);
+    final pendapatan = sub * (1 - diskon / 100.0) * invoice.faktorDpp;
     final totalModal =
         items.fold<double>(0.0, (s, i) => s + i.totalModalPerPcs * i.qty);
     final margin = Formatters.marginPersen(pendapatan, totalModal);
@@ -2484,7 +2485,7 @@ class IndopackRepository {
       return p != null && p.moq > 0 && item.qty < p.moq;
     });
     final tanpaDp = invoice.produksiTanpaDp && db.store.customers[invoice.customerId]?.bolehTanpaDp != true;
-    return invoice.diskonPersen >= thresholdDiskon || marginRendah || dibawahMoq || tanpaDp;
+    return diskon >= thresholdDiskon || marginRendah || dibawahMoq || tanpaDp;
   }
 
   void _requireBuktiTransfer(String metodeAtauRekening, String? buktiPath) {
@@ -3579,13 +3580,13 @@ class IndopackRepository {
     final threshold =
         db.store.companyProfile?.thresholdApprovalDiskonPersen ?? 15.0;
     final out = <String>[];
-    if (inv.diskonPersen >= threshold) {
-      out.add('Diskon ${inv.diskonPersen}% ≥ batas ${threshold.toInt()}%');
+    final sub = items.fold<double>(0.0, (s, i) => s + i.subtotal);
+    final diskon = diskonEfektifPersen(inv, sub);
+    if (diskon >= threshold) {
+      out.add('Diskon ${diskon.toStringAsFixed(1).replaceAll('.0', '').replaceAll('.', ',')}% ≥ batas ${threshold.toInt()}%');
     }
     final margin = Formatters.marginPersen(
-      items.fold<double>(0.0, (s, i) => s + i.subtotal) *
-          (1 - inv.diskonPersen / 100.0) *
-          inv.faktorDpp,
+      sub * (1 - diskon / 100.0) * inv.faktorDpp,
       items.fold<double>(0.0, (s, i) => s + i.totalModalPerPcs * i.qty),
     );
     if (margin != null && margin < Formatters.MARGIN_MIN_PERSEN) {
