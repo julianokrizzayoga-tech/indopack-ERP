@@ -3750,9 +3750,13 @@ class IndopackRepository {
 
     db.store.invoices[invoiceId] = inv.copyWith(statusPesanan: 'Batal');
     final feeId = _idFeeMarketing(invoiceId);
-    if (db.store.hutangPiutangs.containsKey(feeId) &&
-        _getPaidForHutangPiutang(feeId) <= 0.0) {
-      db.store.hutangPiutangs.remove(feeId);
+    if (db.store.hutangPiutangs.containsKey(feeId)) {
+      if (_getPaidForHutangPiutang(feeId) <= 0.0) {
+        db.store.hutangPiutangs.remove(feeId);
+      } else {
+        // Keputusan owner 2026-11-08: fee yang sudah dibayar jadi piutang ke marketing (potong fee berikutnya).
+        _koreksiFeeMarketing(inv, inv.subtotal, 'BATAL-$invoiceId');
+      }
     }
   }
 
@@ -4237,6 +4241,9 @@ class IndopackRepository {
       }
       if (hp.id.startsWith('HTG-RETUR-')) {
         return invoicePerRetur[hp.id.substring('HTG-RETUR-'.length)];
+      }
+      if (hp.id.startsWith('PTG-FEE-BATAL-')) {
+        return hp.id.substring('PTG-FEE-BATAL-'.length);
       }
       if (hp.id.startsWith('PTG-FEE-')) {
         return invoicePerRetur[hp.id.substring('PTG-FEE-'.length)];

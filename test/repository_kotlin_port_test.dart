@@ -398,6 +398,22 @@ void main() {
     expect(db.store.hutangPiutangs['HTG-FEE-I1']!.nominal, closeTo(150000, 0.01));
   });
 
+  test('batal setelah fee marketing dibayar: fee jadi piutang ke marketing', () async {
+    final inv = invoice('I1').copyWith(marketing: 'Muslim');
+    await repo.createInvoiceAtomic(inv, [item('I1', 1000)]);
+    await repo.recordPayment('I1', 1000000, '2026-10-05', 'Kas Tunai', null); // lunas -> fee 6% = 60.000
+    await repo.recordHutangPiutangPayment(id: 'HTG-FEE-I1', jumlah: 60000, tanggal: '2026-10-06', metode: 'Kas Tunai');
+    await repo.recordInvoiceRefund(invoiceId: 'I1', jumlah: 1000000, tanggal: '2026-10-07', metode: 'Kas Tunai');
+    expect(db.store.hutangPiutangs.keys.where((k) => k.startsWith('PTG-FEE-')), isEmpty); // refund saja belum
+    await repo.cancelInvoice('I1');
+    final ptg = db.store.hutangPiutangs['PTG-FEE-BATAL-I1']!;
+    expect(ptg.tipe, 'PIUTANG');
+    expect(ptg.pihak, 'Muslim');
+    expect(ptg.nominal, closeTo(60000, 0.01));
+    await repo.cancelInvoice('I1'); // batal dua kali tidak dobel
+    expect(db.store.hutangPiutangs.keys.where((k) => k.startsWith('PTG-FEE-')).length, 1);
+  });
+
   test('deliveryCostIsLinkedToTheOrder', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await repo.catatOngkirPesanan('I1', 75000, 'BCA');
