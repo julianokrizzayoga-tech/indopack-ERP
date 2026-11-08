@@ -8506,6 +8506,11 @@ class IndopackRepository {
   Future<void> deleteCompletedInvoice(String invoiceId) async {
     final inv = db.store.invoices[invoiceId];
     if (inv == null) return;
+    // Riwayat uang tidak boleh hilang (Odoo: invoice terposting tidak bisa dihapus).
+    if (db.store.payments.values.any((p) => p.invoiceId == invoiceId) ||
+        db.store.cashflowTransactions.values.any((t) => t.invoiceId == invoiceId)) {
+      throw StateError('Invoice ${inv.nomorInvoice} punya catatan pembayaran/kas, jadi tidak bisa dihapus. Simpan di arsip.');
+    }
     final itemIds = db.store.invoiceItems.values
         .where((i) => i.invoiceId == invoiceId)
         .map((i) => i.id)

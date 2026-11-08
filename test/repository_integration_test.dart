@@ -1247,7 +1247,7 @@ void main() {
       expect(db.activityLogs.any((a) => a.tipe == 'PRODUCTION' && a.referensiId == 'TASK-URG-1'), isTrue);
     });
 
-    test('deleteCompletedInvoice purges invoice, items, payments, and transactions', () async {
+    test('deleteCompletedInvoice menolak invoice yang punya pembayaran/kas', () async {
       await repository.saveCustomer(const CustomerEntity(id: 'CUST-DEL', namaCustomer: 'Customer Delete'));
       await repository.createInvoiceAtomic(
         const InvoiceEntity(
@@ -1284,10 +1284,32 @@ void main() {
       expect(db.store.invoiceItems.values.any((i) => i.invoiceId == 'INV-DEL-1'), isTrue);
       expect(db.store.payments.values.any((p) => p.invoiceId == 'INV-DEL-1'), isTrue);
 
-      await repository.deleteCompletedInvoice('INV-DEL-1');
-      expect(repository.getInvoiceById('INV-DEL-1'), isNull);
-      expect(db.store.invoiceItems.values.any((i) => i.invoiceId == 'INV-DEL-1'), isFalse);
-      expect(db.store.payments.values.any((p) => p.invoiceId == 'INV-DEL-1'), isFalse);
+      await expectLater(repository.deleteCompletedInvoice('INV-DEL-1'), throwsStateError);
+      expect(repository.getInvoiceById('INV-DEL-1'), isNotNull);
+      expect(db.store.payments.values.any((p) => p.invoiceId == 'INV-DEL-1'), isTrue);
+      expect(db.store.cashflowTransactions.values.any((t) => t.invoiceId == 'INV-DEL-1'), isTrue);
+    });
+
+    test('deleteCompletedInvoice menghapus invoice batal tanpa pembayaran', () async {
+      await repository.saveCustomer(const CustomerEntity(id: 'CUST-DEL2', namaCustomer: 'Customer Delete 2'));
+      await repository.createInvoiceAtomic(
+        const InvoiceEntity(
+          id: 'INV-DEL-2',
+          nomorInvoice: '0004/INV/26',
+          tanggal: '2026-10-22',
+          customerId: 'CUST-DEL2',
+          subtotal: 200000.0,
+          totalAkhir: 200000.0,
+          remainingAmount: 200000.0,
+        ),
+        const [
+          InvoiceItemEntity(id: 'IT-DEL-2', invoiceId: 'INV-DEL-2', no: 1, kodeBarang: 'B1', namaBarang: 'B1', qty: 500, hargaSatuan: 400.0, subtotal: 200000.0),
+        ],
+      );
+      await repository.cancelInvoice('INV-DEL-2');
+      await repository.deleteCompletedInvoice('INV-DEL-2');
+      expect(repository.getInvoiceById('INV-DEL-2'), isNull);
+      expect(db.store.invoiceItems.values.any((i) => i.invoiceId == 'INV-DEL-2'), isFalse);
     });
 
     test('ensureDefaultCategories seeds categories only once', () async {
