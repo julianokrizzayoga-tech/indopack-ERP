@@ -17,6 +17,7 @@ import 'catat_galat.dart';
 import 'opname.dart';
 import 'opname_berkala.dart';
 import 'status_pesanan.dart';
+import 'tutup_buku.dart';
 import 'tindak_lanjut.dart';
 import 'ongkir.dart' show Kemasan, KinerjaKurir, bacaKemasan, kunciKurir, tulisKemasan;
 
@@ -3387,6 +3388,7 @@ class IndopackRepository {
           'Invoice ${inv.nomorInvoice} masih Menunggu Persetujuan Owner! Pembayaran & Cashflow tidak dapat dicatat sebelum disetujui.');
     }
     _requireBuktiTransfer(metode, buktiPath);
+    _cekPeriode(tanggal);
 
     final sudahBayar = db.store.payments.values
         .where((p) => p.invoiceId == invoiceId)
@@ -3511,6 +3513,7 @@ class IndopackRepository {
         .where((p) => p.invoiceId == invoiceId)
         .fold<double>(0.0, (s, p) => s + p.jumlah);
     if (jumlah <= 0.0) throw ArgumentError('Nominal refund harus lebih dari 0');
+    _cekPeriode(tanggal);
     if (jumlah > totalPaid + 0.01) {
       throw ArgumentError(
           'Refund ${Formatters.formatRupiah(jumlah)} melebihi total dibayar ${Formatters.formatRupiah(totalPaid)}');
@@ -3744,6 +3747,9 @@ class IndopackRepository {
   Future<void> recordManualCashflow(
     CashflowTransactionEntity transaction,
   ) async {
+    _cekPeriode(transaction.tanggal);
+    final lama = db.store.cashflowTransactions[transaction.id];
+    if (lama != null) _cekPeriode(lama.tanggal);
     final status = (transaction.statusApproval.trim().isNotEmpty &&
             transaction.statusApproval != 'Disetujui' &&
             transaction.statusApproval != 'APPROVED')
@@ -3823,6 +3829,7 @@ class IndopackRepository {
     if (dariRekening == keRekening) {
       throw ArgumentError('Rekening asal dan tujuan harus berbeda');
     }
+    _cekPeriode(tanggal);
     final ref = 'TRF-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}';
     CashflowTransactionEntity leg(String tipe, String rekening) {
       final isTunai = rekening.toLowerCase().contains('tunai');
@@ -3966,6 +3973,7 @@ class IndopackRepository {
       throw StateError(
           'Transaksi kas dari invoice tidak boleh dihapus manual dari cashflow!');
     }
+    _cekPeriode(db.store.cashflowTransactions[transaction.id]?.tanggal ?? transaction.tanggal);
     db.store.cashflowTransactions.remove(transaction.id);
     if (transaction.hutangPiutangId != null) {
       final hpId = transaction.hutangPiutangId!;
@@ -4362,7 +4370,9 @@ class IndopackRepository {
     return baru.length;
   }
 
-  Future<String?> tanggalTutupBuku() async {
+  Future<String?> tanggalTutupBuku() async => _tutupSampai;
+
+  String? get _tutupSampai {
     String? maxTgl;
     for (final j in db.store.jurnals.values) {
       if (j.kunci == KUNCI_TUTUP_BUKU) {
@@ -4373,6 +4383,8 @@ class IndopackRepository {
     }
     return maxTgl;
   }
+
+  void _cekPeriode(String tanggal) => pastikanPeriodeTerbuka(tanggal, _tutupSampai);
 
   Future<void> tutupBuku(String sampai, [String? hariIni]) async {
     final tgl = hariIni ?? Formatters.getCurrentDateStr();
@@ -5587,6 +5599,7 @@ class IndopackRepository {
       throw ArgumentError(
           'Pembayaran ${Formatters.formatRupiah(jumlah)} melebihi sisa ${Formatters.formatRupiah(sisa)}');
     }
+    _cekPeriode(tanggal);
     final isHutang = item.tipe == 'HUTANG';
     final cashflow = CashflowTransactionEntity(
       id: 'CSH-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}',

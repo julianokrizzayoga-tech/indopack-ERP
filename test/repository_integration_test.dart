@@ -837,18 +837,20 @@ void main() {
 
       final maretSebelum = (await repository.laporanJurnal('2026-03-01', '2026-03-31'))!.laporan.totalAset;
 
-      await repository.recordManualCashflow(
-        const CashflowTransactionEntity(
-          id: 'CSH-TELAT',
-          tanggal: '2026-03-20',
-          nominal: 100000.0,
-          kategori: 'Beban Operasional',
-          tipe: 'KELUAR',
-          metodePembayaran: 'Kas Tunai',
-          sumberDana: 'Kas Tunai',
-          keterangan: 'Nota telat Maret',
-        ),
+      // Keputusan owner 2026-11-08: nota bertanggal periode tertutup ditolak.
+      const telat = CashflowTransactionEntity(
+        id: 'CSH-TELAT',
+        tanggal: '2026-03-20',
+        nominal: 100000.0,
+        kategori: 'Beban Operasional',
+        tipe: 'KELUAR',
+        metodePembayaran: 'Kas Tunai',
+        sumberDana: 'Kas Tunai',
+        keterangan: 'Nota telat Maret',
       );
+      await expectLater(repository.recordManualCashflow(telat), throwsStateError);
+      await expectLater(repository.deleteManualCashflow(db.store.cashflowTransactions['CSH-MAR']!), throwsStateError);
+      await repository.recordManualCashflow(telat.copyWith(tanggal: '2026-04-01'));
       await repository.postingJurnal('2026-04-05');
 
       final maretSesudah = (await repository.laporanJurnal('2026-03-01', '2026-03-31'))!.laporan.totalAset;

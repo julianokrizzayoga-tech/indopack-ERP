@@ -492,8 +492,12 @@ void main() {
     await kirim('I1');
     await repo.tutupBuku('2026-10-31', '2026-11-05');
     final oktober = (await repo.laporanJurnal('2026-10-01', '2026-10-31'))!.laporan.labaPeriode;
-    // Kas bertanggal Oktober dicatat setelah tutup buku -> jurnalnya masuk 1 November
-    await repo.recordManualCashflow(const CashflowTransactionEntity(id: 'M9', tanggal: '2026-10-20', nominal: 50000, kategori: 'Listrik', tipe: 'KELUAR', keterangan: 'PLN', metodePembayaran: 'Tunai'));
+    // Kas, pembayaran, refund, transfer, bayar hutang bertanggal Oktober ditolak setelah tutup buku
+    const m9 = CashflowTransactionEntity(id: 'M9', tanggal: '2026-10-20', nominal: 50000, kategori: 'Listrik', tipe: 'KELUAR', keterangan: 'PLN', metodePembayaran: 'Tunai');
+    await expectLater(repo.recordManualCashflow(m9), throwsStateError);
+    await expectLater(repo.recordPayment('I1', 1000, '20/10/2026', 'Kas Tunai', null), throwsStateError);
+    await expectLater(repo.recordInternalTransfer('BCA', 'Kas Tunai', 1000, '2026-10-31'), throwsStateError);
+    await repo.recordManualCashflow(m9.copyWith(tanggal: '2026-11-01'));
     await repo.postingJurnal('2026-11-05');
     expect((await repo.laporanJurnal('2026-10-01', '2026-10-31'))!.laporan.labaPeriode, closeTo(oktober, 0.01));
     expect(db.store.jurnals.values.singleWhere((j) => j.kunci == 'KAS-M9').tanggal, '2026-11-01');
