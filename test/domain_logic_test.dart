@@ -288,6 +288,33 @@ void main() {
       expect(hasil[1].nominal, closeTo(500000.0, 0.01));
       expect(hasil[1].masuk, isFalse);
     });
+
+    test('tanda DB/CR di kolom sesudah Jumlah tidak terbaca sebagai uang masuk', () {
+      const csv = '''
+        Tanggal Transaksi,Keterangan,Cabang,Jumlah,,Saldo
+        05/04/2026,"TRSF CR KOPI",0000,2300000.00,CR,12300000.00
+        06/04/2026,"BYR PLN",0000,500000.00,DB,11800000.00
+      ''';
+      final hasil = ImporMutasiBank.parseCsv(csv);
+      expect([for (final b in hasil) (b.masuk, b.nominal)], [(true, 2300000.0), (false, 500000.0)]);
+    });
+
+    test('baris .xlsx: tanggal nomor seri Excel, kolom "Mutasi Debit/Kredit", angka desimal mentah', () {
+      final hasil = ImporMutasiBank.parseBaris([
+        ['Tanggal', 'Keterangan', 'Mutasi Debit', 'Mutasi Kredit', 'Saldo'],
+        ['46302', 'TRANSFER MASUK', '0', '1250000.5', '9000000'], // 46023 = 1 Jan 2026, +279 hari
+        ['46303.0', 'BAYAR SUPPLIER', '750000', '0', '8250000'],
+      ]);
+      expect([for (final b in hasil) (b.tanggal, b.masuk, b.nominal)], [('2026-10-07', true, 1250000.5), ('2026-10-08', false, 750000.0)]);
+      expect(ImporMutasiBank.angka('1.250.000'), 1250000);
+      expect(ImporMutasiBank.angka('1,250,000.00'), 1250000);
+    });
+
+    test('tanggal tanpa tahun yang jatuh di masa depan memakai tahun lalu', () {
+      final besok = DateTime.now().add(const Duration(days: 40));
+      final teks = '${besok.day}/${besok.month}';
+      expect(ImporMutasiBank.tanggalIso(teks, besok.year), startsWith('${besok.year - 1}-'));
+    });
   });
 
   // =========================================================================

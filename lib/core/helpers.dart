@@ -296,7 +296,9 @@ class ImporMutasiBank {
     final cDebit = kolom(['debit', 'debet', 'keluar']);
     final cKredit = kolom(['kredit', 'credit', 'masuk']);
     final cJumlah = kolom(['jumlah', 'nominal', 'amount', 'mutasi']);
-    if (cTanggal < 0 || (cJumlah < 0 && (cDebit < 0 || cKredit < 0))) return const [];
+    // Kolom debit & kredit terpisah didahulukan: judul "Mutasi Debit" juga cocok dengan kata "mutasi".
+    final pakaiDebitKredit = cDebit >= 0 && cKredit >= 0 && cDebit != cKredit;
+    if (cTanggal < 0 || (cJumlah < 0 && !pakaiDebitKredit)) return const [];
     String sel(List<String> r, int c) => c >= 0 && c < r.length ? r[c] : '';
 
     final out = <BarisMutasiBank>[];
@@ -305,11 +307,13 @@ class ImporMutasiBank {
       if (tanggal == null) continue;
       double nominal;
       bool masuk;
-      if (cJumlah < 0) {
+      if (pakaiDebitKredit) {
         final k = angka(sel(r, cKredit)) ?? 0, d = angka(sel(r, cDebit)) ?? 0;
         (nominal, masuk) = k > 0 ? (k, true) : (d, false);
       } else {
-        final teks = sel(r, cJumlah);
+        // Rekening koran BCA: tanda CR/DB bisa di kolom sesudah Jumlah ("250,000.00" | "DB").
+        final tanda = sel(r, cJumlah + 1).trim().toUpperCase();
+        final teks = '${sel(r, cJumlah)}${tanda == 'DB' || tanda == 'CR' ? ' $tanda' : ''}';
         final n = angka(teks);
         if (n == null) continue;
         final keluar = teks.toUpperCase().contains('DB') || n < 0;
@@ -324,6 +328,8 @@ class ImporMutasiBank {
   static double? angka(String s) {
     var t = s.toUpperCase().replaceAll('CR', '').replaceAll('DB', '').replaceAll('RP', '').replaceAll(' ', '').trim();
     if (t.isEmpty) return null;
+    // Angka mentah dari sel .xlsx ("1250000.5"): titik = desimal, kecuali pola ribuan "1.250.000".
+    if (RegExp(r'^-?\d+(\.\d+)?$').hasMatch(t) && !RegExp(r'^-?\d{1,3}(\.\d{3})+$').hasMatch(t)) return double.parse(t);
     final minus = t.startsWith('-') || (t.startsWith('(') && t.endsWith(')'));
     t = t.replaceAll(RegExp(r'^[-()]+|[-()]+$'), '');
     final koma = t.lastIndexOf(','), titik = t.lastIndexOf('.');
@@ -342,6 +348,13 @@ class ImporMutasiBank {
   static String? tanggalIso(String s, int tahunDefault) {
     var t = s.trim();
     if (t.startsWith("'")) t = t.substring(1);
+    // Sel tanggal .xlsx tersimpan sebagai nomor seri Excel (hari sejak 30-12-1899), mis. "46303" = 2026-10-07.
+    final seri = RegExp(r'^(\d{5})(\.\d+)?$').firstMatch(t);
+    if (seri != null) {
+      final d = DateTime.utc(1899, 12, 30).add(Duration(days: int.parse(seri[1]!)));
+      if (d.year < 2000 || d.year > 2100) return null;
+      return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    }
     final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(t);
     if (iso != null) return '${iso[1]}-${iso[2]!.padLeft(2, '0')}-${iso[3]!.padLeft(2, '0')}';
     final m = RegExp(r'^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?').firstMatch(t);
@@ -349,7 +362,10 @@ class ImporMutasiBank {
     final mo = int.tryParse(m[2]!) ?? 0;
     if (mo < 1 || mo > 12) return null;
     final yRaw = m[3] ?? '';
-    final y = yRaw.isEmpty ? '$tahunDefault' : (yRaw.length == 2 ? '20$yRaw' : yRaw);
+    var y = yRaw.isEmpty ? tahunDefault : int.parse(yRaw.length == 2 ? '20$yRaw' : yRaw);
+    // Tanpa tahun (BCA "01/12"): mutasi Desember yang diimpor Januari jatuh ke tahun lalu, bukan masa depan.
+    final hari = int.tryParse(m[1]!) ?? 1;
+    if (yRaw.isEmpty && DateTime(y, mo, hari).isAfter(DateTime.now().add(const Duration(days: 1)))) y--;
     return '$y-${m[2]!.padLeft(2, '0')}-${m[1]!.padLeft(2, '0')}';
   }
 
