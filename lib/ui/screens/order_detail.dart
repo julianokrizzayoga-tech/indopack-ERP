@@ -633,7 +633,7 @@ class _Menu extends StatelessWidget {
           const PopupMenuItem(value: 'retur', child: Text('Retur barang')),
         if (!gk.isOperator && t != Tahap.batal && t != Tahap.draft && t != Tahap.lunas)
           PopupMenuItem(value: 'batal', child: Text('Batalkan pesanan', style: TextStyle(color: GK.redDeep))),
-        if (!gk.isOperator && (t == Tahap.lunas || t == Tahap.batal))
+        if (!gk.isOperator && t == Tahap.batal && !gk.db.store.payments.values.any((p) => p.invoiceId == inv.id))
           PopupMenuItem(value: 'hapus_selesai', child: Text('Hapus dari arsip', style: TextStyle(color: GK.redDeep))),
       ],
     );
