@@ -13,6 +13,7 @@ import 'package:gudangku/core/ongkir.dart';
 import 'package:gudangku/core/xlsx.dart' show bacaBarisXlsx;
 import 'package:gudangku/core/kemas.dart';
 import 'package:gudangku/core/pdf_service.dart';
+import 'package:gudangku/core/status_pesanan.dart';
 import 'package:gudangku/main.dart';
 import 'package:xml/xml.dart';
 
@@ -1914,6 +1915,19 @@ void main() {
     await repo.postingJurnal('2026-10-03');
     expect(saldoJurnal()[Akun.PENJUALAN] ?? 0, closeTo(-1000000, 0.01));
     expect(db.store.jurnals.values.where((j) => j.kunci.startsWith('INV-')).every((j) => j.tanggal == '2026-10-02'), isTrue);
+  });
+
+  test('pembayaran & refund tidak menimpa status Siap Kirim / Dikirim', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    db.store.invoices['I1'] = db.store.invoices['I1']!.copyWith(statusPesanan: 'Siap Kirim');
+    await repo.recordPayment('I1', 300000, '2026-10-05', 'Kas Tunai', null);
+    expect(db.store.invoices['I1']!.statusPesanan, 'Siap Kirim');
+    expect(db.store.invoices['I1']!.remainingAmount, closeTo(700000, 0.01));
+    db.store.invoices['I1'] = db.store.invoices['I1']!.copyWith(statusPesanan: 'Dikirim');
+    await repo.recordInvoiceRefund(invoiceId: 'I1', jumlah: 100000, tanggal: '2026-10-06', metode: 'Kas Tunai');
+    expect(db.store.invoices['I1']!.statusPesanan, 'Dikirim');
+    expect(statusSetelahBayar('DP', sisa: 0, dibayar: 1000), 'Lunas');
+    expect(statusSetelahBayar('Diproses', sisa: 500, dibayar: 500), 'DP');
   });
 
   test('reservasi tutup bundel memakai tutup pilihan (pairedKodeBarang)', () async {

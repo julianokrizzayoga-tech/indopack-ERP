@@ -16,6 +16,7 @@ import 'aturan_mutasi.dart';
 import 'catat_galat.dart';
 import 'opname.dart';
 import 'opname_berkala.dart';
+import 'status_pesanan.dart';
 import 'tindak_lanjut.dart';
 import 'ongkir.dart' show Kemasan, KinerjaKurir, bacaKemasan, kunciKurir, tulisKemasan;
 
@@ -3454,9 +3455,7 @@ class IndopackRepository {
     final totalPaid = allPayments.fold<double>(0.0, (s, p) => s + p.jumlah);
     final newRemaining =
         (inv.totalAkhir - totalPaid).clamp(0.0, double.infinity);
-    final newStatus = newRemaining <= 0.0
-        ? 'Lunas'
-        : (totalPaid > 0 ? 'DP' : 'Diproses');
+    final newStatus = statusSetelahBayar(inv.statusPesanan, sisa: newRemaining, dibayar: totalPaid);
 
     db.store.invoices[invoiceId] = inv.copyWith(
       remainingAmount: newRemaining,
@@ -3547,9 +3546,7 @@ class IndopackRepository {
     final newRem = (inv.totalAkhir - newPaid).clamp(0.0, double.infinity);
     db.store.invoices[invoiceId] = inv.copyWith(
       remainingAmount: newRem,
-      statusPesanan: inv.statusPesanan.toLowerCase() == 'batal'
-          ? inv.statusPesanan
-          : (newPaid > 0.0 ? 'DP' : 'Diproses'),
+      statusPesanan: statusSetelahBayar(inv.statusPesanan, sisa: math.max(1.0, newRem), dibayar: newPaid),
     );
   }
 
@@ -8140,7 +8137,7 @@ class IndopackRepository {
     final newRemaining = math.max(0.0, inv.totalAkhir - totalPaid);
     db.store.invoices[invoiceId] = inv.copyWith(
       remainingAmount: newRemaining,
-      statusPesanan: newRemaining <= 0.0 ? 'Lunas' : 'DP',
+      statusPesanan: statusSetelahBayar(inv.statusPesanan, sisa: newRemaining, dibayar: totalPaid),
     );
     await _mulaiProduksiJikaSiap(invoiceId);
     _catatFeeMarketing(invoiceId);
