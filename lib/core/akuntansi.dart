@@ -497,6 +497,9 @@ RencanaJurnal? jurnalMutasiStok(StockMovementEntity m, [String? pesanan, String?
       return m.referensi.startsWith('Batal Invoice')
           ? j(Akun.KERUGIAN_PERSEDIAAN, Akun.PERSEDIAAN)
           : null;
+    case 'SELISIH_HARGA':
+      // Selisih faktur supplier (selisih_faktur.dart): qty 0, nilai di hargaSatuan (bisa minus = potongan).
+      return j(m.kategoriKeluarManual == 'SUDAH_KELUAR' ? Akun.HPP : Akun.PERSEDIAAN, Akun.PEMBELIAN_BELUM_DITAGIH, m.hargaSatuan);
     case 'OPNAME':
       final match = RegExp(r'Selisih: (-?\d+)').firstMatch(m.referensi);
       final selisih = int.tryParse(match?.group(1) ?? '') ?? 0;

@@ -14,6 +14,7 @@ import 'package:gudangku/core/xlsx.dart' show bacaBarisXlsx;
 import 'package:gudangku/core/kemas.dart';
 import 'package:gudangku/core/pdf_service.dart';
 import 'package:gudangku/core/retur_supplier.dart';
+import 'package:gudangku/core/selisih_faktur.dart';
 import 'package:gudangku/core/status_pesanan.dart';
 import 'package:gudangku/main.dart';
 import 'package:xml/xml.dart';
@@ -1905,6 +1906,24 @@ void main() {
     await repo.saveHutangPiutang(const HutangPiutangEntity(id: 'HTG-PO-PO2', tipe: 'HUTANG', pihak: 'Pabrik', nominal: 500000, tanggal: '2026-09-01'));
     await repo.markPOReceived('PO2');
     expect(db.store.hutangPiutangs['HTG-PO-PO2'], isNull);
+  });
+
+  test('selisih faktur supplier mengubah modal batch dan HPP; Pembelian belum ditagih tetap 0', () async {
+    db.stockBatches.clear();
+    await repo.restockManual(kodeBarang: 'CUP', qty: 1000, tanggal: '2026-10-01', hargaSatuan: 100, catatan: 'Restock Masuk | Ref: PO-77');
+    final h = await repo.recordSupplierDebtOnReceipt('Pabrik A', 100000, '2026-10-01', 'PO-77', 'PO77');
+    // 400 pcs keluar dulu (FIFO dari batch PO-77)
+    await repo.consumeStockFifo('CUP', 400);
+    await repo.completeSupplierInvoice(h.id, 'F-1', '2026-10-03', biayaTambahan: 15000, potongan: 5000); // selisih +10 rb = Rp 10/pcs
+    final b = db.stockBatches.singleWhere((x) => x.noPoPabrik == 'PO-77');
+    expect(b.hargaBeliPabrik, closeTo(110, 0.001));
+    final mutasi = db.stockMovements.where((m) => m.tipe == tipeSelisihHarga).toList();
+    expect(mutasi.every((m) => m.qty == 0), isTrue);
+    expect(mutasi.singleWhere((m) => m.kategoriKeluarManual == null).hargaSatuan, closeTo(6000, 0.01)); // 600 pcs sisa
+    expect(mutasi.singleWhere((m) => m.kategoriKeluarManual == selisihSudahKeluar).hargaSatuan, closeTo(4000, 0.01)); // 400 keluar
+    await repo.postingJurnal(Formatters.getCurrentDateStr());
+    expect(saldoJurnal()[Akun.PEMBELIAN_BELUM_DITAGIH] ?? 0, closeTo(0, 0.01));
+    expect(stock('CUP'), 6000); // jumlah stok tidak berubah
   });
 
   test('supplierDebtWaitsForInvoiceThenUsesInvoiceDateAndTerms', () async {

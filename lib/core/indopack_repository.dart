@@ -16,6 +16,7 @@ import 'aturan_mutasi.dart';
 import 'catat_galat.dart';
 import 'opname.dart';
 import 'opname_berkala.dart';
+import 'selisih_faktur.dart';
 import 'status_pesanan.dart';
 import 'tutup_buku.dart';
 import 'tindak_lanjut.dart';
@@ -4106,6 +4107,7 @@ class IndopackRepository {
       status: (newNominal - paid <= 0.5) ? 'Lunas' : 'Belum Lunas',
     );
     db.store.hutangPiutangs[hutangId] = updated;
+    await terapkanSelisihFaktur(item, biayaTambahan - potongan, nomorFaktur: nomorFaktur.trim());
   }
 
   /// Laba per pesanan dalam periode (tanggal invoice), hanya yang disetujui & tidak batal; laba terbesar dulu.
