@@ -198,20 +198,29 @@ class _Tabel {
     }
   }
 
-  /// Baris 1 seperti file Indopack: logo di kolom A, pita judul merah dari kolom B sampai kolom [sampaiKol].
+  /// Baris 1: pita judul merah A1 sampai kolom [sampaiKol], logo di dalam pita sisi kiri (jarak atas-bawah sama).
   void judul(int sampaiKol) {
-    ws.setRowHeight(1, 36);
+    ws.setRowHeight(1, 48); // 64 px
+    final akhir = math.max(2, sampaiKol);
+    for (var c = 1; c <= akhir; c++) {
+      _judul.pasang(ws.getRangeByIndex(1, c).cellStyle);
+    }
+    ws.getRangeByIndex(1, 1).setText('${ws.name.toUpperCase()} · INDOPACK LESTARI');
+    ws.merge(1, 1, 1, akhir);
     final png = _logoLaporan;
     if (png != null && png.length > 24) {
       int u32(int i) => (png[i] << 24) | (png[i + 1] << 16) | (png[i + 2] << 8) | png[i + 3];
-      ws.addPicture(png, 1, 1, lebar: 120, tinggi: 120 * u32(20) / u32(16), geserX: 4, geserY: 3); // rasio dari header PNG
+      const tinggi = 52.0;
+      ws.addPicture(png, 1, 1, lebar: tinggi * u32(16) / u32(20), tinggi: tinggi, geserX: 6, geserY: 6); // rasio dari header PNG
     }
-    final akhir = math.max(2, sampaiKol);
-    for (var c = 2; c <= akhir; c++) {
-      _judul.pasang(ws.getRangeByIndex(1, c).cellStyle);
-    }
-    ws.getRangeByIndex(1, 2).setText('${ws.name.toUpperCase()} · INDOPACK LESTARI');
-    ws.merge(1, 2, 1, akhir);
+  }
+
+  /// Sel berumus dengan nilai tampil [nilai] (cache untuk viewer yang tidak menghitung ulang).
+  void rumus(int r, int c, String f, double nilai, _G g) {
+    final range = ws.getRangeByIndex(r, c)..setFormula(f, nilai);
+    g.pasang(range.cellStyle);
+    _len[c] = math.max(_len[c] ?? 8, 3 + _panjangRibuan(nilai));
+    _kolomBaris[r] = math.max(_kolomBaris[r] ?? 0, c);
   }
 
   /// writeTotalRow Kotlin: seluruh lebar tabel kuning, "TOTAL" di [labelKol], SUM di kolom angka.
@@ -752,8 +761,9 @@ class LaporanExcel {
     final periode = '${_tanggalPanjang(dari)} s.d. ${_tanggalPanjang(sampai)}';
 
     bool tutup(InvoiceItemEntity i) => i.itemType == 'TUTUP' || i.namaBarang.toLowerCase().contains('tutup') || i.namaBarang.toLowerCase().contains('lid');
+    // Hanya tutup yang dipasangkan (pairedKodeBarang). Tutup yang dijual sendiri tetap baris sendiri, modalnya tidak ikut cup lain.
     ProductEntity? produkTutup(InvoiceItemEntity itm, List<InvoiceItemEntity> items) =>
-        (itm.pairedKodeBarang == null ? null : produk[itm.pairedKodeBarang]) ?? produk[items.where((i) => tutup(i) && i.id != itm.id).firstOrNull?.kodeBarang ?? ''];
+        tutup(itm) || itm.pairedKodeBarang == null ? null : produk[itm.pairedKodeBarang];
     // Modal per pcs: biaya nyata (jurnal), lalu modal baris, lalu resep BOM, lalu harga beli master
     ({double cup, double tutup, double sablon, double marketing, double ongkir, double diskon, double hpp}) modal(InvoiceItemEntity itm, List<InvoiceItemEntity> items) {
       final p = produk[itm.kodeBarang], b = boms[itm.kodeBarang], n = nyata[itm.id], pt = produkTutup(itm, items);
@@ -767,8 +777,6 @@ class LaporanExcel {
       return (cup: cup, tutup: tt, sablon: sab, marketing: mkt, ongkir: ong, diskon: dis, hpp: hpp);
     }
 
-    double omsetBaris(InvoiceWithDetails d, InvoiceItemEntity itm, int jumlahItem) =>
-        jumlahItem == 1 ? d.invoice.totalAkhir : (itm.subtotal > 0 ? itm.subtotal : itm.hargaSatuan * itm.qty);
     int uom(String kode) => (produk[kode]?.uomDusToPcs ?? 0) > 0 ? produk[kode]!.uomDusToPcs : 1000;
 
     var gPcs = 0, gDus = 0.0, gOmset = 0.0, gHpp = 0.0, gLaba = 0.0, gBayar = 0.0, gPiutang = 0.0;
@@ -779,7 +787,7 @@ class LaporanExcel {
         final m = modal(itm, d.items);
         gPcs += itm.qty;
         gDus += itm.qty / uom(itm.kodeBarang);
-        gOmset += omsetBaris(d, itm, d.items.length);
+        gOmset += itm.hargaSatuan * itm.qty;
         gHpp += m.hpp * itm.qty;
         gLaba += (itm.hargaSatuan - m.hpp) * itm.qty;
       }
@@ -836,7 +844,7 @@ class LaporanExcel {
           for (final itm in d.items) {
             final m = modal(itm, d.items);
             mDus += itm.qty / uom(itm.kodeBarang);
-            mOmset += omsetBaris(d, itm, d.items.length);
+            mOmset += itm.hargaSatuan * itm.qty;
             mHpp += m.hpp * itm.qty;
             mLaba += (itm.hargaSatuan - m.hpp) * itm.qty;
           }
@@ -877,13 +885,21 @@ class LaporanExcel {
       t.ws.setColumnWidth(1, 18.75);
     }
 
+    // Pembayaran 1-3 urut tanggal; pembayaran ke-4 dst ikut kolom ke-3 supaya total bayar tetap lengkap.
+    (double, double, double) pembayaran(InvoiceWithDetails d) {
+      final p = [...d.payments]..sort((a, b) => _tglIso(a.tanggal).compareTo(_tglIso(b.tanggal)));
+      if (p.isEmpty) return (d.totalPaid, 0.0, 0.0);
+      return (p[0].jumlah, p.length > 1 ? p[1].jumlah : 0.0, p.skip(2).fold(0.0, (a, x) => a + x.jumlah));
+    }
+
     // SHEET 2: MASTER LIST OF CUSTOMER (31 kolom identik template pabrik)
+    var gB1 = 0.0, gB2 = 0.0, gB3 = 0.0;
     {
       final t = _Tabel(_sheetBaru(wb, 'Master List of Customer'))..judul(31);
       const kolom = ['Nomor Order', 'Tanggal', 'Tahun', 'Bulan', 'Customer', 'Lokasi', 'Jenis/Material Body', 'Warna', 'Jenis/Material Tutup', 'Warna Tutup',
-          'Size Cup', 'Print/Sablon', 'Jumlah (Dus)', 'QTY (Pcs)', 'Modal Cup', 'Modal Tutup', 'Modal Sablon', 'Marketing', 'Ongkir', 'Diskon',
+          'Size Cup', 'Print/Sablon', 'Jumlah Warna', 'QTY (Pcs)', 'Modal Cup', 'Modal Tutup', 'Modal Sablon', 'Marketing', 'Ongkir', 'Diskon',
           'Total Modal\n(per pcs)', 'Harga Jual\n(per pcs)', 'Profit\n(per pcs)', 'Total Modal\n(Jumlah orderan)', 'Omset', 'Profit\n(Jumlah orderan)',
-          'Margin', 'Note / Evaluasi', 'Pembayaran 1 (DP)', 'Pembayaran 2', 'Sisa Piutang'];
+          'Margin', 'Note / Evaluasi', 'Pembayaran 1 (DP)', 'Pembayaran 2', 'Pembayaran 3'];
       _baris(t, 2, [for (final h in kolom) (h, hdr)]);
       var r = 3;
       String isi(String? x) => (x ?? '').trim().isNotEmpty && x!.trim() != '-' ? x.trim() : '';
@@ -906,30 +922,52 @@ class LaporanExcel {
           final matTutup = isTutup ? (isi(p?.namaBarang).isNotEmpty ? isi(p?.namaBarang) : (p?.material ?? '')) : (isi(pt?.namaBarang).isNotEmpty ? isi(pt?.namaBarang) : isi(pt?.material));
           final wrnTutup = isTutup ? isi(p?.warna) : (isi(itm.warnaTutup).isNotEmpty ? isi(itm.warnaTutup) : isi(pt?.warna));
           final size = isi(p?.ukuran).isNotEmpty ? isi(p?.ukuran) : (RegExp(r'(\d+OZ)', caseSensitive: false).firstMatch(itm.namaBarang)?.group(0) ?? '14OZ');
-          final w = isi(itm.warnaSablon);
-          final sablon = itm.printSablon == 'Polos' ? 'Polos' : (w.isNotEmpty ? 'Sablon ($w)' : (itm.printSablon ?? 'Sablon 1 Warna'));
+          // Opsi B: L = sablon + warnanya, M = jumlah warna (tiap warna satu kali cetak, sama dengan jadwal produksi).
+          final warna = [isi(itm.warnaSablon), isi(itm.warnaSablon2)].where((x) => x.isNotEmpty && !x.toLowerCase().contains('polos')).toList();
+          final polos = itm.printSablon == 'Polos';
+          final sablon = polos ? 'Polos' : (warna.isEmpty ? 'Sablon' : 'Sablon (${warna.join(' + ')})');
+          final jumlahWarna = polos ? '' : '${math.max(1, warna.length)} Warna';
           final hJual = itm.hargaSatuan, laba = hJual - m.hpp;
           final pct = hJual > 0 ? laba / hJual * 100 : 0.0;
           final kritis = hJual > 0 && pct < 15;
           final tag = pct < 0 ? '⚠️ RUGI' : (kritis ? '⚠️ MARGIN KRITIS (<15%)' : (pct >= 25 ? 'BAGUS (>=25%)' : 'STANDAR'));
-          _baris(t, r++, [
+          final bayar = k == 0 ? pembayaran(d) : (0.0, 0.0, 0.0);
+          gB1 += bayar.$1;
+          gB2 += bayar.$2;
+          gB3 += bayar.$3;
+          _baris(t, r, [
             (inv.nomorInvoice, _teks), (_tgl(inv.tanggal), _tgal), (tahun, _teksTengah), (bulanNama, _teksTengah), (namaCust, _teks), (lokasi, _teks),
-            (matBody, _teks), (wrnBody, _teks), (matTutup, _teks), (wrnTutup, _teks), (size, _teksTengah), (sablon, _teks),
-            (itm.qty / uom(itm.kodeBarang), _jumlah), (itm.qty, _jumlah), (m.cup, _uang), (m.tutup, _uang), (m.sablon, _uang), (m.marketing, _uang),
-            (m.ongkir, _uang), (m.diskon, _uang), (m.hpp, _uang), (hJual, _uang), (laba, _uang), (m.hpp * itm.qty, _uang),
-            (omsetBaris(d, itm, items.length), _uang), (laba * itm.qty, _uang), (pct / 100, kritis ? peringatanPct : _pct),
-            ((inv.catatan ?? '').trim().isEmpty ? tag : '$tag | ${inv.catatan}', _teks),
-            (k == 0 ? (d.payments.elementAtOrNull(0)?.jumlah ?? d.totalPaid) : 0.0, _uang),
-            (k == 0 ? (d.payments.elementAtOrNull(1)?.jumlah ?? 0.0) : 0.0, _uang),
-            (k == 0 ? d.remainingBalance : 0.0, _uang),
+            (isTutup ? '-' : matBody, _teks), (wrnBody, _teks), (matTutup, _teks), (wrnTutup, _teks), (size, _teksTengah), (sablon, _teks),
+            (jumlahWarna, _teksTengah), (itm.qty, _jumlah), (m.cup, _uang), (m.tutup, _uang), (m.sablon, _uang), (m.marketing, _uang),
+            (m.ongkir, _uang), (m.diskon, _uang), (m.hpp, _uang), (hJual, _uang),
           ]);
+          // Total Modal per pcs (U) tetap angka dari app: ada komponen di luar kolom O-T (bahan kemas, biaya lain).
+          t.rumus(r, 23, 'V$r-U$r', laba, _uang);
+          t.rumus(r, 24, 'U$r*N$r', m.hpp * itm.qty, _uang);
+          t.rumus(r, 25, 'V$r*N$r', hJual * itm.qty, _uang);
+          t.rumus(r, 26, 'W$r*N$r', laba * itm.qty, _uang);
+          t.rumus(r, 27, 'IFERROR(Z$r/Y$r,0)', pct / 100, kritis ? peringatanPct : _pct);
+          t.sel(r, 28, (inv.catatan ?? '').trim().isEmpty ? tag : '$tag | ${inv.catatan}', _teks);
+          t.sel(r, 29, bayar.$1, _uang);
+          t.sel(r, 30, bayar.$2, _uang);
+          t.sel(r, 31, bayar.$3, _uang);
+          r++;
         }
       }
-      _baris(t, r, [
-        ('TOTAL KESELURUHAN', rLabel), for (var col = 2; col <= 12; col++) ('', rLabel),
-        (gDus, rQty), (gPcs, rQty), for (var col = 15; col <= 23; col++) (0.0, rUang),
-        (gHpp, rUang), (gOmset, rUang), (gLaba, rUang), (rataMargin / 100, rPct), ('${daftar.length} Order', rLabel), (gBayar, rUang), (0.0, rUang), (gPiutang, rUang),
-      ]);
+      final rA = r - 1;
+      _baris(t, r, [('TOTAL KESELURUHAN', rLabel), for (var col = 2; col <= 13; col++) ('', rLabel)]);
+      t.rumus(r, 14, 'SUM(N3:N$rA)', gPcs.toDouble(), rQty);
+      for (var col = 15; col <= 23; col++) {
+        t.sel(r, col, null, rLabel);
+      }
+      t.rumus(r, 24, 'SUM(X3:X$rA)', gHpp, rUang);
+      t.rumus(r, 25, 'SUM(Y3:Y$rA)', gOmset, rUang);
+      t.rumus(r, 26, 'SUM(Z3:Z$rA)', gLaba, rUang);
+      t.rumus(r, 27, 'IFERROR(Z$r/Y$r,0)', rataMargin / 100, rPct);
+      t.sel(r, 28, '${daftar.length} Order', rLabel);
+      t.rumus(r, 29, 'SUM(AC3:AC$rA)', gB1, rUang);
+      t.rumus(r, 30, 'SUM(AD3:AD$rA)', gB2, rUang);
+      t.rumus(r, 31, 'SUM(AE3:AE$rA)', gB3, rUang);
       t.autosize(31);
     }
 
@@ -960,6 +998,152 @@ class LaporanExcel {
       }
       t.autosize(9);
       t.ws.setColumnWidth(1, 18.75); // sama: teks judul dan pesan kosong digabung lintas kolom
+    }
+
+    // ===== Sheet ringkasan seperti template Master List Customer IPL =====
+    String bulanDari(String tgl) {
+      final iso = _tglIso(tgl);
+      return iso.length >= 7 ? iso.substring(0, 7) : iso;
+    }
+
+    String namaBulan(String b) {
+      final m = int.tryParse(b.length >= 7 ? b.substring(5, 7) : '');
+      return m == null || m < 1 || m > 12 ? b : '${_bulanEn[m - 1]} ${b.substring(0, 4)}';
+    }
+
+    String jenisBarang(InvoiceItemEntity itm) {
+      if (tutup(itm)) return 'Tutup';
+      final p = produk[itm.kodeBarang];
+      final mat = (p?.material ?? '').trim();
+      return mat.isNotEmpty ? mat : ((p?.kategori ?? '').trim().isNotEmpty ? p!.kategori : 'Lainnya');
+    }
+
+    final bulanan = <String, ({int qty, double modal, double omset, double laba})>{};
+    final perJenis = <String, Map<String, (int, double)>>{};
+    for (final d in daftar) {
+      final b = bulanDari(d.invoice.tanggal);
+      for (final itm in d.items) {
+        final m = modal(itm, d.items);
+        final a = bulanan[b] ?? (qty: 0, modal: 0.0, omset: 0.0, laba: 0.0);
+        bulanan[b] = (qty: a.qty + itm.qty, modal: a.modal + m.hpp * itm.qty, omset: a.omset + itm.hargaSatuan * itm.qty, laba: a.laba + (itm.hargaSatuan - m.hpp) * itm.qty);
+        final pj = perJenis.putIfAbsent(b, () => {});
+        final x = pj[jenisBarang(itm)] ?? (0, 0.0);
+        pj[jenisBarang(itm)] = (x.$1 + itm.qty, x.$2 + itm.hargaSatuan * itm.qty);
+      }
+    }
+
+    bool sah(CashflowTransactionEntity t) => t.statusApproval != 'Menunggu Persetujuan' && t.statusApproval != 'Ditolak';
+    final aset = <String, double>{}, saham = <String, double>{}, ops = <String, double>{};
+    for (final t in s.cashflowTransactions.values.where((t) => sah(t) && t.tipe == 'KELUAR' && _diRentang(t.tanggal, dari, sampai))) {
+      final b = bulanDari(t.tanggal);
+      if (t.kategori.toLowerCase().contains('aset')) aset[b] = (aset[b] ?? 0) + t.nominal; // sama dengan akuntansi: kategori "aset"
+      if (t.kategori == 'Pengembalian Modal / Dividen') saham[b] = (saham[b] ?? 0) + t.nominal;
+    }
+    // Beban operasional dari jurnal. Tidak ikut: ongkir kirim (6100), fee marketing (6200), beban produksi (6500) karena
+    // sudah masuk modal per pcs di Master List, dan penyusutan (6400) karena aset ditampilkan terpisah seperti template.
+    const akunOps = {Akun.BIAYA_OPERASIONAL, Akun.BEBAN_PENJUALAN, Akun.BEBAN_UMUM, Akun.BEBAN_LAIN};
+    for (final j in (await repo.laporanJurnal(dari, sampai))?.jurnal ?? const <JurnalBaru>[]) {
+      final b = bulanDari(j.jurnal.tanggal);
+      for (final x in j.baris.where((x) => akunOps.contains(x.akun))) {
+        ops[b] = (ops[b] ?? 0) + x.debit - x.kredit;
+      }
+    }
+    final semuaBulan = {...bulanan.keys, ...aset.keys, ...saham.keys, ...ops.keys}.toList()..sort();
+
+    // SHEET 4: DATA SUMMARY (kas, piutang per customer, hutang per supplier) per tanggal akhir periode
+    {
+      final t = _Tabel(_sheetBaru(wb, 'Data Summary'))..judul(8);
+      final besok = DateTime.tryParse(sampai)?.add(const Duration(days: 1));
+      final kas = saldoKasSebelum(repo, besok == null ? sampai : _tglIso(besok.toIso8601String()));
+      final piutang = <String, double>{};
+      for (final i in s.invoices.values.where((i) => i.statusApproval == 'Disetujui' && i.statusPesanan != 'Batal' && _tglIso(i.tanggal).compareTo(sampai) <= 0 && i.remainingAmount > 0.5)) {
+        final c = s.customers[i.customerId];
+        final n = (c?.namaBisnis ?? '').trim().isNotEmpty ? c!.namaBisnis! : (c?.namaCustomer ?? i.customerId);
+        piutang[n] = (piutang[n] ?? 0) + i.remainingAmount;
+      }
+      final hutang = <String, double>{};
+      for (final h in s.hutangPiutangs.values.where((h) => h.tipe == 'HUTANG' && _tglIso(h.tanggal).compareTo(sampai) <= 0)) {
+        final bayar = s.cashflowTransactions.values.where((t) => t.hutangPiutangId == h.id && sah(t)).fold(0.0, (a, t) => a + t.nominal);
+        if (h.nominal - bayar > 0.5) hutang[h.pihak] = (hutang[h.pihak] ?? 0) + h.nominal - bayar;
+      }
+      _baris(t, 3, [('Posisi per ${_tanggalPanjang(sampai)}', hdr), ('Jumlah', hdr)]);
+      t.sel(3, 4, 'Piutang Customer', hdr);
+      t.sel(3, 5, 'Sisa', hdr);
+      t.sel(3, 7, 'Hutang Supplier', hdr);
+      t.sel(3, 8, 'Sisa', hdr);
+      var rp = 4;
+      for (final e in piutang.entries.toList()..sort((a, b) => b.value.compareTo(a.value))) {
+        t.sel(rp, 4, e.key, _teks);
+        t.sel(rp++, 5, e.value, _uang);
+      }
+      final rTp = rp, totP = piutang.values.fold(0.0, (a, b) => a + b);
+      t.sel(rTp, 4, 'Total Piutang', rLabel);
+      t.rumus(rTp, 5, rTp > 4 ? 'SUM(E4:E${rTp - 1})' : '0', totP, rUang);
+      var rh = 4;
+      for (final e in hutang.entries.toList()..sort((a, b) => b.value.compareTo(a.value))) {
+        t.sel(rh, 7, e.key, _teks);
+        t.sel(rh++, 8, e.value, _uang);
+      }
+      final rTh = rh, totH = hutang.values.fold(0.0, (a, b) => a + b);
+      t.sel(rTh, 7, 'Total Hutang', rLabel);
+      t.rumus(rTh, 8, rTh > 4 ? 'SUM(H4:H${rTh - 1})' : '0', totH, rUang);
+      t.sel(4, 1, 'Total Cash (kas + bank)', _teks);
+      t.sel(4, 2, kas, _uang);
+      t.sel(5, 1, 'Piutang', _teks);
+      t.rumus(5, 2, 'E$rTp', totP, _uang);
+      t.sel(6, 1, 'Hutang', _teks);
+      t.rumus(6, 2, 'H$rTh', totH, _uang);
+      t.autosize(8);
+      t.ws.setColumnWidth(3, 3);
+      t.ws.setColumnWidth(6, 3);
+    }
+
+    // SHEET 5: PIVOT 1 TAHUN (per bulan) seperti template; Nett Profit = Profit - Biaya Operasional.
+    {
+      final t = _Tabel(_sheetBaru(wb, 'Pivot 1 Tahun'))..judul(10);
+      const kol = ['Bulan', 'Sum of QTY', 'Total Modal\n(Jumlah orderan)', 'Omset', 'Profit\n(Jumlah orderan)', 'Biaya Operasional', 'Biaya Aset', 'Pembagian Saham',
+          'Nett Profit\n(Profit - Biaya Operasional)', 'Remark'];
+      _baris(t, 2, [for (final h in kol) (h, hdr)]);
+      var r = 3;
+      final tot = List.filled(8, 0.0);
+      for (final b in semuaBulan) {
+        final x = bulanan[b] ?? (qty: 0, modal: 0.0, omset: 0.0, laba: 0.0);
+        final o = ops[b] ?? 0.0;
+        final isi = [x.qty.toDouble(), x.modal, x.omset, x.laba, o, aset[b] ?? 0.0, saham[b] ?? 0.0, x.laba - o];
+        for (var i = 0; i < isi.length; i++) {
+          tot[i] += isi[i];
+        }
+        _baris(t, r, [(namaBulan(b), _teks), (x.qty, _jumlah), (x.modal, _uang), (x.omset, _uang), (x.laba, _uang), (o, _uang), (aset[b] ?? 0.0, _uang), (saham[b] ?? 0.0, _uang)]);
+        t.rumus(r, 9, 'E$r-F$r', x.laba - o, _uang);
+        t.sel(r, 10, null, _teks);
+        r++;
+      }
+      final rA = r - 1;
+      t.sel(r, 1, 'Grand Total', rLabel);
+      for (final (i, k) in ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].indexed) {
+        t.rumus(r, i + 2, rA >= 3 ? 'SUM(${k}3:$k$rA)' : '0', tot[i], i == 0 ? rQty : rUang);
+      }
+      t.sel(r, 10, null, rLabel);
+      t.autosize(10);
+    }
+
+    // SHEET 6: PIVOT PER JENIS (bulan x jenis barang: QTY, Omset), seperti Sheet1 template.
+    {
+      final t = _Tabel(_sheetBaru(wb, 'Pivot per Jenis'))..judul(3);
+      _baris(t, 2, [('Bulan / Jenis', hdr), ('Sum of QTY', hdr), ('Sum of Omset', hdr)]);
+      var r = 3;
+      var gQ = 0, gO = 0.0;
+      for (final b in (perJenis.keys.toList()..sort())) {
+        final pj = perJenis[b]!;
+        _baris(t, r++, [(namaBulan(b), rLabel), (pj.values.fold<int>(0, (a, x) => a + x.$1), rQty), (pj.values.fold<double>(0.0, (a, x) => a + x.$2), rUang)]);
+        for (final e in pj.entries.toList()..sort((a, b) => a.key.compareTo(b.key))) {
+          _baris(t, r++, [('   ${e.key}', _teks), (e.value.$1, _jumlah), (e.value.$2, _uang)]);
+          gQ += e.value.$1;
+          gO += e.value.$2;
+        }
+      }
+      _baris(t, r, [('Grand Total', rLabel), (gQ, rQty), (gO, rUang)]);
+      t.autosize(3);
     }
   }
 

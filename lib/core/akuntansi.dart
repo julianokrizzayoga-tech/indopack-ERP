@@ -675,9 +675,14 @@ List<InvoiceItemEntity> gabungTutupKeCup(List<InvoiceItemEntity> items) {
   return items.where((it) => !tutupTerpasang.contains(it.id)).map((c) {
     final lid = pasangan[c.id];
     if (lid == null) return c;
+    // Modal tutup ikut digabung (per pcs cup), supaya harga gabungan tidak dibandingkan dengan modal cup saja.
+    final perCup = c.qty > 0 ? lid.qty / c.qty : 0.0;
+    final modalLid = (lid.totalModalPerPcs > 0 ? lid.totalModalPerPcs : lid.modalCup) * perCup;
     return c.copyWith(
       hargaSatuan: c.hargaSatuan + (c.qty > 0 ? lid.subtotal / c.qty : 0.0),
       subtotal: c.subtotal + lid.subtotal,
+      modalTutup: c.modalTutup + modalLid,
+      totalModalPerPcs: c.totalModalPerPcs > 0 ? c.totalModalPerPcs + modalLid : c.totalModalPerPcs,
     );
   }).toList();
 }

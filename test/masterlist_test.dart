@@ -1,0 +1,74 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/core/laporan_excel.dart';
+import 'package:gudangku/main.dart';
+import 'package:xml/xml.dart';
+
+/// Isi sheet ke-[n] (1-based): ref sel -> (rumus, nilai tampil).
+Map<String, ({String? f, String v})> selSheet(List<int> xlsx, int n) {
+  final f = ZipDecoder().decodeBytes(xlsx).findFile('xl/worksheets/sheet$n.xml')!;
+  return {
+    for (final c in XmlDocument.parse(utf8.decode(f.content as List<int>)).findAllElements('c'))
+      c.getAttribute('r')!: (f: c.getElement('f')?.innerText, v: c.getElement('v')?.innerText ?? c.findAllElements('t').map((t) => t.innerText).join()),
+  };
+}
+
+void main() {
+  late AppDatabase db;
+  late IndopackRepository repo;
+
+  setUp(() {
+    FirestoreSyncManager.disableCloudForTesting = true;
+    db = AppDatabase();
+    repo = IndopackRepository(db);
+    db.store.products['CUP'] = const ProductEntity(kodeBarang: 'CUP', namaBarang: 'PP 14 oz', material: 'PP', stockQty: 0, hargaBeli: 300);
+    db.store.products['LID'] = const ProductEntity(kodeBarang: 'LID', namaBarang: 'Lid Flip', kategori: 'TUTUP', stockQty: 0, hargaBeli: 100);
+  });
+
+  InvoiceEntity inv(String id, String tgl) => InvoiceEntity(
+      id: id, nomorInvoice: 'INV-$id', tanggal: tgl, customerId: 'C', subtotal: 1, diskonPersen: 0, diskonNominal: 0, downPayment: 0, totalAkhir: 1,
+      statusPesanan: 'Diproses', statusApproval: 'Disetujui');
+
+  test('master list: tutup terpasang digabung ke cup dengan modalnya, tutup lepas tidak ikut cup lain, pembayaran 1-3', () async {
+    // Invoice 1: cup + tutup dipasangkan.
+    db.store.invoices['I1'] = inv('I1', '2026-11-06');
+    db.store.invoiceItems['I1-1'] = const InvoiceItemEntity(id: 'I1-1', invoiceId: 'I1', no: 1, kodeBarang: 'CUP', namaBarang: 'PP 14 oz', qty: 1000,
+        hargaSatuan: 1000, subtotal: 1000000, pairedKodeBarang: 'LID', modalCup: 300, totalModalPerPcs: 300, warnaSablon: 'Hitam', warnaSablon2: 'Putih');
+    db.store.invoiceItems['I1-2'] = const InvoiceItemEntity(id: 'I1-2', invoiceId: 'I1', no: 2, kodeBarang: 'LID', namaBarang: 'Lid Flip', qty: 1000,
+        hargaSatuan: 200, subtotal: 200000, itemType: 'TUTUP', modalCup: 100, totalModalPerPcs: 100);
+    // Invoice 2: cup tanpa pasangan + tutup dijual sendiri.
+    db.store.invoices['I2'] = inv('I2', '2026-11-07');
+    db.store.invoiceItems['I2-1'] = const InvoiceItemEntity(id: 'I2-1', invoiceId: 'I2', no: 1, kodeBarang: 'CUP', namaBarang: 'PP 14 oz', qty: 500,
+        hargaSatuan: 900, subtotal: 450000, modalCup: 300, totalModalPerPcs: 300, printSablon: 'Polos');
+    db.store.invoiceItems['I2-2'] = const InvoiceItemEntity(id: 'I2-2', invoiceId: 'I2', no: 2, kodeBarang: 'LID', namaBarang: 'Lid Flip', qty: 300,
+        hargaSatuan: 150, subtotal: 45000, itemType: 'TUTUP', modalCup: 100, totalModalPerPcs: 100);
+    for (final (i, (tgl, n)) in [('2026-11-06', 100000.0), ('2026-11-08', 200000.0), ('2026-11-09', 50000.0), ('2026-11-10', 25000.0)].indexed) {
+      db.store.payments['P$i'] = PaymentEntity(id: 'P$i', invoiceId: 'I1', tanggal: tgl, jumlah: n, metode: 'Bank');
+    }
+
+    final logo = File('assets/logo_ipl.png').readAsBytesSync();
+    final x = await LaporanExcel.buat(repo, ModulLaporan.masterlist, '2026-11-01', '2026-11-30', logo: logo);
+    final ml = selSheet(x, 2);
+    double n(String ref) => double.parse(ml[ref]!.v);
+
+    // Baris 3: cup + tutup terpasang jadi satu baris; harga dan modal termasuk tutup.
+    expect(ml['I3']!.v, 'Lid Flip');
+    expect(n('P3'), 100, reason: 'modal tutup ikut baris cup');
+    expect(n('U3'), 400, reason: 'total modal per pcs = cup 300 + tutup 100');
+    expect(n('V3'), 1200);
+    expect((ml['W3']!.f, n('W3')), ('V3-U3', 800.0));
+    expect((ml['L3']!.v, ml['M3']!.v), ('Sablon (Hitam + Putih)', '2 Warna'));
+    expect((n('AC3'), n('AD3'), n('AE3')), (100000.0, 200000.0, 75000.0), reason: 'pembayaran ke-4 ikut kolom ke-3');
+    // Baris 4: cup tanpa pasangan tidak mengambil modal tutup yang dijual sendiri.
+    expect(n('P4'), 0);
+    expect(n('U4'), 300);
+    expect((ml['L4']!.v, ml['M4']!.v), ('Polos', ''));
+    // Baris 5: tutup dijual sendiri, kolom body "-".
+    expect((ml['G5']!.v, n('N5')), ('-', 300.0));
+    // TOTAL omset = 1.200.000 + 450.000 + 45.000
+    expect((ml['Y6']!.f, n('Y6')), ('SUM(Y3:Y5)', 1695000.0));
+  });
+}
