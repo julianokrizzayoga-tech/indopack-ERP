@@ -13,6 +13,7 @@ import 'package:gudangku/core/ongkir.dart';
 import 'package:gudangku/core/xlsx.dart' show bacaBarisXlsx;
 import 'package:gudangku/core/kemas.dart';
 import 'package:gudangku/core/pdf_service.dart';
+import 'package:gudangku/core/retur_supplier.dart';
 import 'package:gudangku/core/status_pesanan.dart';
 import 'package:gudangku/main.dart';
 import 'package:xml/xml.dart';
@@ -1934,6 +1935,30 @@ void main() {
     expect(stock('CUP'), 4700); // tidak menambah lagi
     await repo.updateProductionTaskStatus('T1', 'Proses');
     expect(stock('CUP'), 4700); // tidak menarik dua kali
+  });
+
+  test('retur ke supplier memotong hutang pembelian, sisanya jadi piutang; GRNI tetap 0', () async {
+    db.stockBatches.clear();
+    await repo.restockManual(kodeBarang: 'CUP', qty: 1000, tanggal: '2026-10-01', hargaSatuan: 100, catatan: 'Ref: PO1');
+    final h = await repo.recordSupplierDebtOnReceipt('Pabrik A', 100000, '2026-10-01', 'PO1', 'PO1');
+    // Batch tertua dari stok awal tidak ada (dibersihkan), jadi modal retur = batch PO1 Rp 100
+    final nilai = await repo.returKeSupplier(kodeBarang: 'CUP', qty: 200, supplier: 'pabrik a', alasan: 'Cacat');
+    expect(nilai, closeTo(20000, 0.01));
+    expect(db.store.hutangPiutangs[h.id]!.nominal, closeTo(80000, 0.01));
+    // Hutang tinggal 80 rb: retur 800 pcs (80 rb) melunasinya, belum ada piutang
+    await repo.returKeSupplier(kodeBarang: 'CUP', qty: 800, supplier: 'Pabrik A', alasan: 'Cacat');
+    expect(repo.sisaHutangPiutang(db.store.hutangPiutangs[h.id]!), closeTo(0, 0.01));
+    expect(db.store.hutangPiutangs[h.id]!.status, 'Lunas');
+    expect(db.store.hutangPiutangs.keys.where((k) => k.startsWith(prefixPiutangReturSupplier)), isEmpty);
+    // Hutang sudah habis: retur 100 pcs lagi (modal Rp 100) jadi piutang ke supplier 10 rb
+    await repo.returKeSupplier(kodeBarang: 'CUP', qty: 100, supplier: 'Pabrik A', alasan: 'Cacat');
+    final piutang = db.store.hutangPiutangs.values.singleWhere((x) => x.id.startsWith(prefixPiutangReturSupplier));
+    expect(piutang.tipe, 'PIUTANG');
+    expect(piutang.pihak, 'Pabrik A');
+    expect(piutang.nominal, closeTo(10000, 0.01));
+    await repo.postingJurnal(Formatters.getCurrentDateStr());
+    expect(saldoJurnal()[Akun.PEMBELIAN_BELUM_DITAGIH] ?? 0, closeTo(0, 0.01));
+    await expectLater(repo.returKeSupplier(kodeBarang: 'CUP', qty: 1, supplier: ' ', alasan: 'x'), throwsArgumentError);
   });
 
   test('retur ke supplier memotong batch FIFO tertua dengan modal batch', () async {

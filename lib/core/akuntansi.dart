@@ -284,6 +284,10 @@ RencanaJurnal? jurnalHutangPiutang(HutangPiutangEntity hp, [String? pesanan]) {
     // Ongkir ditagihkan ke customer: penggantian biaya, mengurangi beban ongkir.
     debit = Akun.PIUTANG_LAIN;
     kredit = Akun.ONGKIR_KIRIM;
+  } else if (hp.id.startsWith('PTG-RETURSUP-')) {
+    // Retur ke supplier melebihi hutangnya (lihat retur_supplier.dart): tagihan balik ke supplier.
+    debit = Akun.PIUTANG_LAIN;
+    kredit = Akun.PEMBELIAN_BELUM_DITAGIH;
   } else if (hp.id.startsWith('PTG-KASBON-')) {
     // Kasbon sudah dijurnal dari kas keluarnya (Piutang lain / Kas).
     return null;
