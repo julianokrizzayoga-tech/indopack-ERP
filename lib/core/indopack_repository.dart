@@ -5597,9 +5597,11 @@ class IndopackRepository {
 
   String _addDays(String tanggal, int days) {
     try {
-      final dt = LocalDate.parse(tanggal.substring(0, 10)).plusDays(days);
+      // normalTanggal: "05/10/2026" dulu gagal dibaca sehingga jatuh tempo diam-diam = tanggal faktur.
+      final dt = LocalDate.parse(normalTanggal(tanggal)).plusDays(days);
       return dt.toString();
-    } catch (_) {
+    } catch (e) {
+      catatGalat('hitung jatuh tempo "$tanggal"', e);
       return tanggal;
     }
   }

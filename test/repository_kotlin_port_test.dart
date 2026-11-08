@@ -1654,6 +1654,12 @@ void main() {
     expect(db.stockMovements.where((m) => m.invoiceId == 'I1').length, greaterThanOrEqualTo(2));
   });
 
+  test('jatuh tempo hutang supplier juga benar untuk tanggal dd/MM/yyyy', () async {
+    await repo.saveSupplier(const SupplierEntity(id: 'S2', nama: 'CV Tempo', alamat: '', terminHari: 30));
+    final h = await repo.recordSupplierDebtOnReceipt('CV Tempo', 100000, '15/10/2026', 'REF-1');
+    expect(h.jatuhTempo, '2026-11-14');
+  });
+
   test('diskon rupiah besar juga menunggu ACC Owner', () async {
     await repo.saveCompanyProfile(const CompanyProfileEntity(id: 1, thresholdApprovalDiskonPersen: 15));
     // Diskon Rp 200 rb dari subtotal Rp 1 jt = 20% >= 15%
