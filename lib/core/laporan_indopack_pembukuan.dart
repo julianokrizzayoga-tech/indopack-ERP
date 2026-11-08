@@ -510,8 +510,8 @@ void _tulisDashboard(xls.Worksheet ws, IndopackRepository repo, List<CashflowTra
   final nilaiStok = stok.fold(0.0, (a, b) => a + b.sisa * b.produk.hargaBeli);
   final pcs = stok.fold(0, (a, b) => a + b.sisa);
   final rekening = {for (final t in kas) (t.sumberDana ?? '').trim()}..remove('');
-  _band(ws, 2, 1, 4, 1, null); // kotak merah tempat logo, seperti pita judul template
-  _navbarLogo(ws, logo, tinggiBandPt: 26, baris: 2, barisAkhir: 4);
+  ws.merge(3, 1, 4, 1); // sama dengan template: A3:A4 putih, logo di A1:A4
+  _logo(ws, logo, 1, 1, 230, geserX: 28); // tinggi 80 px = baris 1-4, di tengah kolom A (286 px)
   _band(ws, 2, 2, 4, 5, 'DASHBOARD INDOPACK LESTARI ${_bulan(dari)}');
   _sel(ws, 7, 2, 'DASHBOARD KEUANGAN INDOPACK LESTARI', tebal: true, garis: false, rata: xls.HAlignType.center);
   ws.merge(7, 2, 7, 5);
@@ -545,10 +545,16 @@ void _tulisDashboard(xls.Worksheet ws, IndopackRepository repo, List<CashflowTra
   gelap(18, 'TOTAL /NETT ( SETELAH DIKURANGI HUTANG)', ('C17-C12', total - hutang.$2), tebal: true);
   _sel(ws, 20, 2, 'SALDO ${_bulan(dari)} IPL + Pemakaian owner + rek GMEI - (DILUAR PIUTANG + STOCK)', tebal: true);
   _sel(ws, 20, 3, ('C10+C15+C16', saldo.$2 + note.pemakaian), tebal: true, latar: '00FF00', fmt: _fmtRp);
-  // Pie komposisi IPL seperti chart di DASHBOARD template: baris 10-16 sebagai kategori dan nilainya.
-  ws.addPieChart('KOMPOSISI TOTAL IPL', "DASHBOARD!\$B\$10:\$B\$16", "DASHBOARD!\$C\$10:\$C\$16",
-      const ['Saldo Real time Cash Flow', 'Total Piutang', 'Total Hutang', 'Nilai Stok Cup', 'Saving', 'Pemakaian Owner', 'Uang masuk GMEI'],
-      [saldo.$2, piutang.$2, hutang.$2, nilaiStok, 0, note.pemakaian, 0], 7, 7);
+  // Pie komposisi Total IPL di B21 seperti chart template. Hanya pos yang ikut Total IPL (hutang tidak) dan yang bernilai,
+  // supaya label 0% tidak menumpuk di atas judul.
+  final irisan = [
+    for (final (r, label, nilai) in [(10, 'Saldo Cash Flow', saldo.$2), (11, 'Total Piutang', piutang.$2), (13, 'Nilai Stok Cup', nilaiStok), (15, 'Pemakaian Owner', note.pemakaian)])
+      if (nilai.abs() >= 1) (r, label, nilai),
+  ];
+  if (irisan.isNotEmpty) {
+    String ref(String kol) => '(${irisan.map((x) => 'DASHBOARD!\$$kol\$${x.$1}').join(',')})';
+    ws.addPieChart('KOMPOSISI TOTAL IPL', ref('B'), ref('C'), [for (final x in irisan) x.$2], [for (final x in irisan) x.$3], 21, 2);
+  }
   for (final (c, w) in [(1, 40.1), (2, 63.1), (3, 37.6), (4, 31.6), (5, 16.8)]) {
     ws.setColumnWidth(c, w);
   }
