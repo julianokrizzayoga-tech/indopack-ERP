@@ -37,7 +37,8 @@ Uint8List buatPembukuanIndopack(IndopackRepository repo, String dari, String sam
     ..sort((a, b) => normalTanggal(a.tanggal).compareTo(normalTanggal(b.tanggal)));
   final piutang = _tulisPiutang(_sheet(wb, 'PIUTANG'), repo, invoice, dari, sampai, logo);
   final hutang = _tulisHutang(_sheet(wb, 'HUTANG'), repo, sampai);
-  _tulisBelanja(_sheet(wb, 'TOTAL BELANJA CUSTOMER'), repo, invoice, dari);
+  final belanjaPeriode = invoice.where((i) => normalTanggal(i.tanggal).compareTo(dari) >= 0).toList();
+  _tulisBelanja(_sheet(wb, 'TOTAL BELANJA CUSTOMER'), repo, belanjaPeriode, dari);
   final d = DateTime.parse(dari);
   _tulisRekapInvoice(_sheet(wb, 'IPL-${(d.year % 100).toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}'), repo, invoice, dari);
   _tulisKodeBarang(_sheet(wb, 'Kode Barang'), repo);

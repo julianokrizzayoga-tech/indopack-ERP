@@ -168,6 +168,14 @@ void main() {
     expect(utf8.decode(arsip.findFile('xl/drawings/_rels/drawing3.xml.rels')!.content as List<int>), contains('../charts/${namaChart.split('/').last}'));
   });
 
+  test('total belanja customer hanya menghitung invoice di dalam periode', () {
+    db.store.invoices['I1'] = const InvoiceEntity(id: 'I1', nomorInvoice: 'INV-1', tanggal: '2026-10-10', customerId: 'C', subtotal: 1, diskonPersen: 0, diskonNominal: 0, downPayment: 0, totalAkhir: 1000, statusPesanan: 'Diproses', statusApproval: 'Disetujui');
+    db.store.invoices['I2'] = const InvoiceEntity(id: 'I2', nomorInvoice: 'INV-2', tanggal: '2026-11-06', customerId: 'C', subtotal: 1, diskonPersen: 0, diskonNominal: 0, downPayment: 0, totalAkhir: 500, statusPesanan: 'Diproses', statusApproval: 'Disetujui');
+    final belanja = selSheet(buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04'), 10);
+    expect(double.parse(belanja['D5']!.v), 500, reason: 'invoice 10 Oktober di luar periode 5 Nov - 4 Des');
+    expect(double.parse(belanja['C5']!.v), 1);
+  });
+
   test('tanpa data (sesudah hapus data uji) semua ringkasan dashboard bernilai 0', () {
     final dash = selSheet(buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04'), 1);
     for (final r in [10, 11, 12, 13, 14, 15, 16, 17, 18, 20]) {
