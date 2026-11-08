@@ -73,6 +73,24 @@ void main() {
     expect((ml['Y6']!.f, n('Y6')), ('SUM(Y3:Y5)', 1695000.0));
   });
 
+  test('master list: biaya nyata (FIFO) menggantikan taksiran di kolom modal dan Total Modal', () async {
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(stockQty: 5000);
+    db.stockBatches.add(const StockBatchEntity(id: 'B1', kodeBarang: 'CUP', noPoPabrik: 'PO-1', tanggalMasuk: 1, qtyMasuk: 5000, qtyTersisa: 5000, hargaBeliPabrik: 250));
+    await repo.createInvoiceAtomic(inv('I4', '2026-11-06').copyWith(subtotal: 1000000, totalAkhir: 1000000, remainingAmount: 1000000), const [
+      InvoiceItemEntity(id: 'I4-1', invoiceId: 'I4', no: 1, kodeBarang: 'CUP', namaBarang: 'PP 14 oz', qty: 1000, hargaSatuan: 1000, subtotal: 1000000, printSablon: 'Polos'),
+    ]);
+    expect(db.store.invoiceItems['I4-1']!.totalModalPerPcs, 300, reason: 'taksiran = harga beli master');
+    await repo.createSuratJalan(const SuratJalanEntity(id: 'SJ-I4', nomorSuratJalan: 'SJ/I4', invoiceId: 'I4', tanggal: '2026-11-07'));
+    await repo.updateSuratJalanKurir('SJ-I4', 'Kurir');
+    await repo.keluarkanStokTerkirim('2026-11-07');
+    await repo.postingJurnal('2026-11-08');
+    final x = await LaporanExcel.buat(repo, ModulLaporan.masterlist, '2026-11-01', '2026-11-30', logo: File('assets/logo_ipl.png').readAsBytesSync());
+    final ml = selSheet(x, 2);
+    double n(String ref) => double.parse(ml[ref]!.v);
+    expect((n('O3'), n('U3')), (250.0, 250.0), reason: 'modal cup FIFO Rp 250, bukan taksiran Rp 300');
+    expect(n('Z3'), 750000);
+  });
+
   test('diskon HPP menambah modal (aturan owner, sama dengan Excel Master List)', () {
     const r = RincianHpp(sumber: 'Customer', modalCup: 300, modalTutup: 100, modalSablon: 50, feeMarketing: 20, ongkirKirim: 10, diskon: 15, biayaLain: 0, hargaJual: 1000);
     expect(r.total, 495);

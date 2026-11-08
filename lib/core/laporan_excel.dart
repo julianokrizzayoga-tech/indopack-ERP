@@ -783,7 +783,16 @@ class LaporanExcel {
       final diskonInvoice = itm.hargaSatuan * rasioDiskonInvoice;
       // Aturan owner: diskon ke customer menambah modal. Modal tersimpan di item sudah memuat diskon HPP, belum diskon invoice.
       final dis = (itm.diskonItem > 0 ? itm.diskonItem : (b?.diskon ?? 0)) + diskonInvoice;
-      final hpp = itm.totalModalPerPcs > 0 ? itm.totalModalPerPcs + diskonInvoice : math.max(0.0, cup + tt + sab + mkt + ong + dis);
+      // Modal tersimpan = taksiran saat invoice dibuat. Komponen yang sudah punya biaya nyata (FIFO, jasa sablon,
+      // fee, ongkir dari jurnal) menggantikan taksirannya, supaya kolom O-S dan Total Modal (U) memakai angka yang sama.
+      double beda(double? nyataV, double taksiran) => nyataV == null ? 0.0 : nyataV - taksiran;
+      final koreksiNyata = n == null
+          ? 0.0
+          : beda(n.cup, itm.modalCup) + beda(n.tutup, itm.modalTutup) + beda(n.sablon, itm.modalSablon) +
+              beda(n.marketing, itm.feeMarketing) + beda(n.ongkir, itm.ongkirKirim);
+      final hpp = itm.totalModalPerPcs > 0
+          ? itm.totalModalPerPcs + koreksiNyata + diskonInvoice
+          : math.max(0.0, cup + tt + sab + mkt + ong + dis);
       return (cup: cup, tutup: tt, sablon: sab, marketing: mkt, ongkir: ong, diskon: dis, hpp: hpp);
     }
 
