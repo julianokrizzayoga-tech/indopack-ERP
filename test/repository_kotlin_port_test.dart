@@ -1917,6 +1917,17 @@ void main() {
     expect(db.store.jurnals.values.where((j) => j.kunci.startsWith('INV-')).every((j) => j.tanggal == '2026-10-02'), isTrue);
   });
 
+  test('retur ke supplier memotong batch FIFO tertua dengan modal batch', () async {
+    db.stockBatches.add(const StockBatchEntity(id: 'B1', kodeBarang: 'CUP', noPoPabrik: 'PO-1', tanggalMasuk: 1, qtyMasuk: 300, qtyTersisa: 300, hargaBeliPabrik: 90));
+    db.stockBatches.add(const StockBatchEntity(id: 'B2', kodeBarang: 'CUP', noPoPabrik: 'PO-2', tanggalMasuk: 2, qtyMasuk: 4700, qtyTersisa: 4700, hargaBeliPabrik: 110));
+    await repo.recordReturBarang(kodeBarang: 'CUP', qty: 200, isCustomerRetur: false, alasan: 'Reject pabrik');
+    expect(stock('CUP'), 4800);
+    expect(db.stockBatches.singleWhere((b) => b.id == 'B1').qtyTersisa, 100);
+    expect(db.stockMovements.last.hargaSatuan, closeTo(90, 0.001));
+    await repo.recordReturBarang(kodeBarang: 'CUP', qty: 50, isCustomerRetur: true, alasan: 'Balik');
+    expect(db.stockBatches.where((b) => b.kodeBarang == 'CUP').fold<int>(0, (s, b) => s + b.qtyTersisa), 4850);
+  });
+
   test('pembayaran & refund tidak menimpa status Siap Kirim / Dikirim', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     db.store.invoices['I1'] = db.store.invoices['I1']!.copyWith(statusPesanan: 'Siap Kirim');

@@ -8346,6 +8346,14 @@ class IndopackRepository {
       throw ArgumentError('Stok tidak mencukupi untuk retur ke supplier!');
     }
     db.store.products[kodeBarang] = prod.copyWith(stockQty: newStock);
+    // Batch FIFO ikut berubah supaya isi batch tetap sama dengan stok (sebelumnya hanya stockQty).
+    var modal = prod.hargaBeli;
+    if (isCustomerRetur) {
+      await recordIncomingStockBatch(kodeBarang: kodeBarang, qty: qty, hppSatuan: modal, noPoOrRef: 'RETUR CUSTOMER');
+    } else {
+      final fifo = await consumeStockFifo(kodeBarang, qty);
+      if (fifo > 0.0) modal = fifo;
+    }
 
     final tipeStr = isCustomerRetur ? 'RETUR_MASUK' : 'RETUR_KELUAR';
     final refStr = referensiDoc.trim().isEmpty
@@ -8362,7 +8370,7 @@ class IndopackRepository {
       saldoSetelah: newStock,
       catatan: alasan,
       kategoriKeluarManual: !isCustomerRetur ? 'RETUR_KE_SUPPLIER' : null,
-      hargaSatuan: prod.hargaBeli,
+      hargaSatuan: modal,
     );
     db.stockMovements.add(movement);
 
