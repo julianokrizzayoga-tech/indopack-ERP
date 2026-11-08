@@ -766,15 +766,24 @@ class LaporanExcel {
     ProductEntity? produkTutup(InvoiceItemEntity itm, List<InvoiceItemEntity> items) =>
         tutup(itm) || itm.pairedKodeBarang == null ? null : produk[itm.pairedKodeBarang];
     // Modal per pcs: biaya nyata (jurnal), lalu modal baris, lalu resep BOM, lalu harga beli master
-    ({double cup, double tutup, double sablon, double marketing, double ongkir, double diskon, double hpp}) modal(InvoiceItemEntity itm, List<InvoiceItemEntity> items) {
+    // Diskon tingkat invoice (diskonNominal) dibagi proporsional ke tiap pcs, masuk kolom Diskon seperti Excel owner.
+    double rasioDiskon(InvoiceWithDetails d) {
+      final sub = d.items.fold(0.0, (a, i) => a + i.hargaSatuan * i.qty);
+      return sub > 0 ? d.invoice.diskonNominal / sub : 0.0;
+    }
+
+    ({double cup, double tutup, double sablon, double marketing, double ongkir, double diskon, double hpp}) modal(InvoiceItemEntity itm, List<InvoiceItemEntity> items,
+        [double rasioDiskonInvoice = 0]) {
       final p = produk[itm.kodeBarang], b = boms[itm.kodeBarang], n = nyata[itm.id], pt = produkTutup(itm, items);
       final cup = n?.cup ?? (itm.modalCup > 0 ? itm.modalCup : (b?.modalCup ?? (p?.hargaBeli ?? 0)));
       final tt = n?.tutup ?? (itm.modalTutup > 0 ? itm.modalTutup : (b?.modalTutup ?? (pt?.hargaBeli ?? 0)));
       final sab = n?.sablon ?? (itm.modalSablon > 0 ? itm.modalSablon : (b?.modalSablon ?? 0));
       final mkt = n?.marketing ?? (itm.feeMarketing > 0 ? itm.feeMarketing : (b?.feeMarketing ?? 0));
       final ong = n?.ongkir ?? (itm.ongkirKirim > 0 ? itm.ongkirKirim : (b?.ongkirEst ?? 0));
-      final dis = itm.diskonItem > 0 ? itm.diskonItem : (b?.diskon ?? 0);
-      final hpp = itm.totalModalPerPcs > 0 ? itm.totalModalPerPcs : math.max(0.0, cup + tt + sab + mkt + ong - dis);
+      final diskonInvoice = itm.hargaSatuan * rasioDiskonInvoice;
+      // Aturan owner: diskon ke customer menambah modal. Modal tersimpan di item sudah memuat diskon HPP, belum diskon invoice.
+      final dis = (itm.diskonItem > 0 ? itm.diskonItem : (b?.diskon ?? 0)) + diskonInvoice;
+      final hpp = itm.totalModalPerPcs > 0 ? itm.totalModalPerPcs + diskonInvoice : math.max(0.0, cup + tt + sab + mkt + ong + dis);
       return (cup: cup, tutup: tt, sablon: sab, marketing: mkt, ongkir: ong, diskon: dis, hpp: hpp);
     }
 
@@ -785,7 +794,7 @@ class LaporanExcel {
       gBayar += d.totalPaid;
       gPiutang += d.remainingBalance;
       for (final itm in d.items) {
-        final m = modal(itm, d.items);
+        final m = modal(itm, d.items, rasioDiskon(d));
         gPcs += itm.qty;
         gDus += itm.qty / uom(itm.kodeBarang);
         gOmset += itm.hargaSatuan * itm.qty;
@@ -843,7 +852,7 @@ class LaporanExcel {
           mBayar += d.totalPaid;
           mPiutang += d.remainingBalance;
           for (final itm in d.items) {
-            final m = modal(itm, d.items);
+            final m = modal(itm, d.items, rasioDiskon(d));
             mDus += itm.qty / uom(itm.kodeBarang);
             mOmset += itm.hargaSatuan * itm.qty;
             mHpp += m.hpp * itm.qty;
@@ -916,7 +925,7 @@ class LaporanExcel {
             ? [InvoiceItemEntity(id: 'DUMMY-${inv.id}', invoiceId: inv.id, no: 1, kodeBarang: '-', namaBarang: 'Pesanan Khusus', qty: 1000, hargaSatuan: inv.totalAkhir / 1000, subtotal: inv.totalAkhir)]
             : d.items;
         for (var k = 0; k < items.length; k++) {
-          final itm = items[k], p = produk[itm.kodeBarang], pt = produkTutup(itm, items), m = modal(itm, items);
+          final itm = items[k], p = produk[itm.kodeBarang], pt = produkTutup(itm, items), m = modal(itm, items, rasioDiskon(d));
           final isTutup = tutup(itm);
           final matBody = isTutup ? '' : (isi(p?.material).isNotEmpty ? isi(p?.material) : (itm.namaBarang.toLowerCase().contains('injection') ? 'PP Injection Flat' : (p?.kategori ?? 'PP Oval')));
           final wrnBody = isTutup ? '' : isi(p?.warna);
@@ -984,7 +993,7 @@ class LaporanExcel {
       var no = 1;
       for (final d in daftar) {
         for (final itm in d.items) {
-          final m = modal(itm, d.items), hJual = itm.hargaSatuan;
+          final m = modal(itm, d.items, rasioDiskon(d)), hJual = itm.hargaSatuan;
           final pct = hJual > 0 ? (hJual - m.hpp) / hJual * 100 : 0.0;
           if (hJual > 0 && pct < 15) {
             _baris(t, r++, [
@@ -1026,7 +1035,7 @@ class LaporanExcel {
     for (final d in daftar) {
       final b = bulanDari(d.invoice.tanggal);
       for (final itm in d.items) {
-        final m = modal(itm, d.items);
+        final m = modal(itm, d.items, rasioDiskon(d));
         final a = bulanan[b] ?? (qty: 0, modal: 0.0, omset: 0.0, laba: 0.0);
         bulanan[b] = (qty: a.qty + itm.qty, modal: a.modal + m.hpp * itm.qty, omset: a.omset + itm.hargaSatuan * itm.qty, laba: a.laba + (itm.hargaSatuan - m.hpp) * itm.qty);
         final pj = perJenis.putIfAbsent(b, () => {});
@@ -1059,19 +1068,22 @@ class LaporanExcel {
       final besok = DateTime.tryParse(sampai)?.add(const Duration(days: 1));
       final kas = saldoKasSebelum(repo, besok == null ? sampai : _tglIso(besok.toIso8601String()));
       final piutang = <String, double>{};
-      for (final i in s.invoices.values.where((i) => i.statusApproval == 'Disetujui' && i.statusPesanan != 'Batal' && _tglIso(i.tanggal).compareTo(sampai) <= 0 && i.remainingAmount > 0.5)) {
+      for (final i in s.invoices.values.where((i) => i.statusApproval == 'Disetujui' && i.statusPesanan != 'Batal' && _tglIso(i.tanggal).compareTo(sampai) <= 0)) {
+        // Per tanggal akhir periode, sama dengan sheet PIUTANG: cicilan sesudah [sampai] belum dihitung.
+        final sisa = i.remainingAmount + s.payments.values.where((p) => p.invoiceId == i.id && _tglIso(p.tanggal).compareTo(sampai) > 0).fold(0.0, (a, p) => a + p.jumlah);
+        if (sisa <= 0.5) continue;
         final c = s.customers[i.customerId];
         final n = (c?.namaBisnis ?? '').trim().isNotEmpty ? c!.namaBisnis! : (c?.namaCustomer ?? i.customerId);
-        piutang[n] = (piutang[n] ?? 0) + i.remainingAmount;
+        piutang[n] = (piutang[n] ?? 0) + sisa;
       }
       // Tagihan manual (Tagihan lain) ikut, sama dengan sheet PIUTANG di pembukuan.
       for (final h in s.hutangPiutangs.values.where((h) => h.tipe == 'PIUTANG' && _tglIso(h.tanggal).compareTo(sampai) <= 0)) {
-        final bayar = s.cashflowTransactions.values.where((t) => t.hutangPiutangId == h.id && sah(t)).fold(0.0, (a, t) => a + t.nominal);
+        final bayar = s.cashflowTransactions.values.where((t) => t.hutangPiutangId == h.id && sah(t) && _tglIso(t.tanggal).compareTo(sampai) <= 0).fold(0.0, (a, t) => a + t.nominal);
         if (h.nominal - bayar > 0.5) piutang[h.pihak] = (piutang[h.pihak] ?? 0) + h.nominal - bayar;
       }
       final hutang = <String, double>{};
       for (final h in s.hutangPiutangs.values.where((h) => h.tipe == 'HUTANG' && _tglIso(h.tanggal).compareTo(sampai) <= 0)) {
-        final bayar = s.cashflowTransactions.values.where((t) => t.hutangPiutangId == h.id && sah(t)).fold(0.0, (a, t) => a + t.nominal);
+        final bayar = s.cashflowTransactions.values.where((t) => t.hutangPiutangId == h.id && sah(t) && _tglIso(t.tanggal).compareTo(sampai) <= 0).fold(0.0, (a, t) => a + t.nominal);
         if (h.nominal - bayar > 0.5) hutang[h.pihak] = (hutang[h.pihak] ?? 0) + h.nominal - bayar;
       }
       _baris(t, 3, [('Posisi per ${_tanggalPanjang(sampai)}', hdr), ('Jumlah', hdr)]);

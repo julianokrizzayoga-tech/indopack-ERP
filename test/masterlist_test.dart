@@ -72,4 +72,20 @@ void main() {
     // TOTAL omset = 1.200.000 + 450.000 + 45.000
     expect((ml['Y6']!.f, n('Y6')), ('SUM(Y3:Y5)', 1695000.0));
   });
+
+  test('diskon HPP menambah modal (aturan owner, sama dengan Excel Master List)', () {
+    const r = RincianHpp(sumber: 'Customer', modalCup: 300, modalTutup: 100, modalSablon: 50, feeMarketing: 20, ongkirKirim: 10, diskon: 15, biayaLain: 0, hargaJual: 1000);
+    expect(r.total, 495);
+  });
+
+  test('master list: diskon invoice dibagi per pcs ke kolom Diskon dan menambah modal', () async {
+    db.store.invoices['I3'] = inv('I3', '2026-11-06').copyWith(subtotal: 1000000, diskonNominal: 100000, totalAkhir: 900000);
+    db.store.invoiceItems['I3-1'] = const InvoiceItemEntity(id: 'I3-1', invoiceId: 'I3', no: 1, kodeBarang: 'CUP', namaBarang: 'PP 14 oz', qty: 1000,
+        hargaSatuan: 1000, subtotal: 1000000, modalCup: 300, totalModalPerPcs: 300);
+    final x = await LaporanExcel.buat(repo, ModulLaporan.masterlist, '2026-11-01', '2026-11-30', logo: File('assets/logo_ipl.png').readAsBytesSync());
+    final ml = selSheet(x, 2);
+    double n(String ref) => double.parse(ml[ref]!.v);
+    expect((n('T3'), n('U3'), n('W3')), (100.0, 400.0, 600.0), reason: 'diskon 10% dari harga 1.000 = 100 per pcs');
+    expect(n('Z3'), 600000, reason: 'profit = omset 1.000.000 - modal 300.000 - diskon 100.000');
+  });
 }

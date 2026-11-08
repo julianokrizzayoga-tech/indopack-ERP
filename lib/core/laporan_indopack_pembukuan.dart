@@ -305,8 +305,12 @@ void _tulisUangKeluar(xls.Worksheet ws, List<CashflowTransactionEntity> kas) {
 
   for (final i in invoice) {
     final c = s.customers[i.customerId];
-    final bayar = s.payments.values.where((p) => p.invoiceId == i.id).toList()..sort((a, b) => normalTanggal(a.tanggal).compareTo(normalTanggal(b.tanggal)));
-    final sudah = math.max(0.0, i.totalAkhir - i.remainingAmount);
+    final semuaBayar = s.payments.values.where((p) => p.invoiceId == i.id).toList();
+    final bayar = semuaBayar.where((p) => normalTanggal(p.tanggal).compareTo(sampai) <= 0).toList()
+      ..sort((a, b) => normalTanggal(a.tanggal).compareTo(normalTanggal(b.tanggal)));
+    // Posisi per tanggal akhir periode: cicilan sesudah [sampai] belum dihitung dibayar.
+    final sesudah = semuaBayar.where((p) => normalTanggal(p.tanggal).compareTo(sampai) > 0).fold(0.0, (a, p) => a + p.jumlah);
+    final sudah = math.max(0.0, i.totalAkhir - i.remainingAmount - sesudah);
     final barang = s.invoiceItems.values.where((x) => x.invoiceId == i.id).toList();
     final tutup = barang.where((x) => x.itemType == 'TUTUP').fold(0, (a, x) => a + x.qty) + barang.where((x) => x.itemType != 'TUTUP').fold(0, (a, x) => a + x.qtyTutup);
     final body = barang.where((x) => x.itemType != 'TUTUP').fold(0, (a, x) => a + x.qty);
@@ -332,7 +336,9 @@ void _tulisUangKeluar(xls.Worksheet ws, List<CashflowTransactionEntity> kas) {
   final manual = s.hutangPiutangs.values.where((h) => h.tipe == 'PIUTANG' && normalTanggal(h.tanggal).compareTo(sampai) <= 0).toList()
     ..sort((a, b) => normalTanggal(a.tanggal).compareTo(normalTanggal(b.tanggal)));
   for (final h in manual) {
-    final bayar = s.cashflowTransactions.values.where((t) => t.hutangPiutangId == h.id && _sah(t)).fold(0.0, (a, t) => a + t.nominal);
+    final bayar = s.cashflowTransactions.values
+        .where((t) => t.hutangPiutangId == h.id && _sah(t) && normalTanggal(t.tanggal).compareTo(sampai) <= 0)
+        .fold(0.0, (a, t) => a + t.nominal);
     _sel(ws, r, 1, _tgl(h.tanggal), fmt: _fmtTglPanjang);
     _sel(ws, r, 2, h.pihak);
     _sel(ws, r, 3, h.nomorFaktur);
@@ -371,7 +377,7 @@ void _tulisUangKeluar(xls.Worksheet ws, List<CashflowTransactionEntity> kas) {
   var nominal = 0.0, dibayar = 0.0;
   for (var n = 0; n < hutang.length; n++) {
     final h = hutang[n], r = 7 + n;
-    final bayar = s.cashflowTransactions.values.where((t) => t.hutangPiutangId == h.id && _sah(t)).toList()
+    final bayar = s.cashflowTransactions.values.where((t) => t.hutangPiutangId == h.id && _sah(t) && normalTanggal(t.tanggal).compareTo(sampai) <= 0).toList()
       ..sort((a, b) => normalTanggal(a.tanggal).compareTo(normalTanggal(b.tanggal)));
     final sudah = bayar.fold(0.0, (a, t) => a + t.nominal), sisa = h.nominal - sudah;
     nominal += h.nominal;

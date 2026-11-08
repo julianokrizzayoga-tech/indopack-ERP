@@ -920,9 +920,9 @@ void main() {
       );
       final dariCust = await repository.rincianHpp('CUST-A', 'CUP-16');
       expect(dariCust.sumber, 'Customer');
-      // 300 + 65 + 40 + 25 + 20 - 10 = 440
-      expect(dariCust.total, closeTo(440.0, 0.01));
-      expect(dariCust.hargaSaran, closeTo(550.0, 0.01));
+      // 300 + 65 + 40 + 25 + 20 + 10 diskon = 460 (aturan owner: diskon menambah modal)
+      expect(dariCust.total, closeTo(460.0, 0.01));
+      expect(dariCust.hargaSaran, closeTo(575.0, 0.01));
     });
 
     test('sisa sablon berlebih disimpan per customer dan bisa dipakai pesanan berikutnya', () async {

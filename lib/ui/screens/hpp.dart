@@ -171,7 +171,7 @@ class _EditorHppState extends State<_EditorHpp> {
   double get _total {
     final bahan = _bahanResep.fold(0.0, (a, b) => a + _d(b.$2.text) * (gk.db.store.products[b.$1]?.hargaBeli ?? 0));
     final tambah = _tambahan.fold(0.0, (a, b) => a + parseAngka(b.$2.text));
-    return (_produk?.hargaBeli ?? 0) + (_tutupPilih?.hargaBeli ?? 0) + parseAngka(_sablon.text) + parseAngka(_fee.text) + parseAngka(_ongkir.text) + tambah + bahan - parseAngka(_diskon.text);
+    return (_produk?.hargaBeli ?? 0) + (_tutupPilih?.hargaBeli ?? 0) + parseAngka(_sablon.text) + parseAngka(_fee.text) + parseAngka(_ongkir.text) + tambah + bahan + parseAngka(_diskon.text);
   }
 
   @override

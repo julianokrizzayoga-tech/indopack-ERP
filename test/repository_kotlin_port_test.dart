@@ -2010,8 +2010,8 @@ void main() {
     ));
     final khusus = await repo.rincianHpp('C1', 'CUP');
     expect(khusus.sumber, 'Customer');
-    expect(khusus.total, closeTo(240, 0.01)); // 100 cup + 50 tutup + 70 sablon + 10 ongkir + 15 dus - 5 diskon
-    expect(khusus.marginPersen, closeTo(40, 0.01));
+    expect(khusus.total, closeTo(250, 0.01)); // 100 cup + 50 tutup + 70 sablon + 10 ongkir + 15 dus + 5 diskon (aturan owner)
+    expect(khusus.marginPersen, closeTo(37.5, 0.01));
     expect(await repo.getCustomerPriceForProduct('C1', 'CUP'), closeTo(400, 0.01)); // harga jual khusus jadi harga default
     expect((await repo.rincianHpp('C9', 'LID-BENING')).sumber, 'Stok');
     expect(await repo.salinHppCustomer('C1', 'C2'), 1);

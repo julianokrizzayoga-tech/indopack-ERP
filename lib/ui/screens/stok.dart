@@ -834,7 +834,7 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
             ('Biaya lain', h.biayaLain),
           ])
             if (v.abs() > 0.004) KV(l, rp(v)),
-          if (h.diskon.abs() > 0.004) KV('Diskon', '−${rp(h.diskon)}'),
+          if (h.diskon.abs() > 0.004) KV('Diskon', '+${rp(h.diskon)}'),
           const Divider(),
           KV('HPP per pcs (${h.sumber})', rp(h.total), strong: true),
           KV('Harga beli', rp(p.hargaBeli)),

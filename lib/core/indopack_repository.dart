@@ -222,7 +222,8 @@ class RincianHpp {
   });
 
   double get total =>
-      modalCup + modalTutup + modalSablon + feeMarketing + ongkirKirim + biayaLain + bahan + bahanSablon + bahanKemas - diskon;
+      // Aturan owner (sama dengan Excel Master List): diskon ke customer = biaya, jadi menambah modal.
+      modalCup + modalTutup + modalSablon + feeMarketing + ongkirKirim + biayaLain + bahan + bahanSablon + bahanKemas + diskon;
   double? get marginPersen =>
       (hargaJual != null && hargaJual! > 0.0) ? (hargaJual! - total) / hargaJual! * 100.0 : null;
   double get hargaSaran => (total / (1 - targetMargin / 100.0) / 5.0).ceilToDouble() * 5.0;
@@ -1519,7 +1520,7 @@ class IndopackRepository {
       feeMarketing: feeMarketing,
       ongkirEst: ongkir,
       diskon: diskon,
-      totalHpp: cup + modalTutup + modalSablon + feeMarketing + ongkir + kustom - diskon,
+      totalHpp: cup + modalTutup + modalSablon + feeMarketing + ongkir + kustom + diskon,
       catatan: catatan,
     ));
   }

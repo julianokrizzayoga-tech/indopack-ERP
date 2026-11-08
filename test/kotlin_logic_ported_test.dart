@@ -684,15 +684,16 @@ void main() {
       const ongkirEst = 25.0;
       const diskon = 10.0;
 
-      const totalHpp = (modalCup + modalTutup + modalSablon + feeMarketing + ongkirEst) - diskon;
-      expect(totalHpp, 450.0);
+      // Aturan owner: diskon ke customer menambah modal (sama dengan Excel Master List).
+      const totalHpp = modalCup + modalTutup + modalSablon + feeMarketing + ongkirEst + diskon;
+      expect(totalHpp, 470.0);
 
       const hargaJual = 650.0;
       const labaKotorPerPcs = hargaJual - totalHpp;
       final marginPersen = (labaKotorPerPcs / hargaJual) * 100.0;
 
-      expect(labaKotorPerPcs, 200.0);
-      expect(marginPersen, closeTo(30.769, 0.01));
+      expect(labaKotorPerPcs, 180.0);
+      expect(marginPersen, closeTo(27.692, 0.01));
     });
 
     test('testStockMovementsMath', () {

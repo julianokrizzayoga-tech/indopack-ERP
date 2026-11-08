@@ -176,6 +176,18 @@ void main() {
     expect(double.parse(belanja['C5']!.v), 1);
   });
 
+  test('piutang per tanggal akhir periode: cicilan sesudah periode belum dihitung dibayar', () {
+    // Total 1.000; dibayar 300 di dalam periode dan 200 sesudahnya, jadi sisa hari ini 500.
+    db.store.invoices['I1'] = const InvoiceEntity(id: 'I1', nomorInvoice: 'INV-1', tanggal: '2026-11-06', customerId: 'C', subtotal: 1000, diskonPersen: 0, diskonNominal: 0,
+        downPayment: 0, totalAkhir: 1000, remainingAmount: 500, statusPesanan: 'Diproses', statusApproval: 'Disetujui');
+    db.store.payments['P1'] = const PaymentEntity(id: 'P1', invoiceId: 'I1', tanggal: '2026-11-10', jumlah: 300, metode: 'Bank');
+    db.store.payments['P2'] = const PaymentEntity(id: 'P2', invoiceId: 'I1', tanggal: '2026-12-10', jumlah: 200, metode: 'Bank');
+    final x = buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04');
+    final piutang = selSheet(x, 8);
+    expect((double.parse(piutang['F8']!.v), double.parse(piutang['G8']!.v)), (300.0, 700.0));
+    expect(double.parse(selSheet(x, 1)['C11']!.v), 700, reason: 'dashboard ikut posisi per 4 Desember');
+  });
+
   test('tanpa data (sesudah hapus data uji) semua ringkasan dashboard bernilai 0', () {
     final dash = selSheet(buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04'), 1);
     for (final r in [10, 11, 12, 13, 14, 15, 16, 17, 18, 20]) {
