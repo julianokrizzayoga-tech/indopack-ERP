@@ -1690,15 +1690,14 @@ void main() {
     expect(await repo.generateNextInvoiceNumber(), endsWith('/0001'));
   });
 
-  test('finishingMtoTaskAddsDeficitToStock', () async {
+  test('finishingMtoTaskDoesNotCreateStock', () async {
+    // Keputusan owner 2026-11-08: stok minus tetap terlihat (perlu opname), tidak ditutup stok buatan.
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 7000)]);
     await kirim('I1');
     expect(stock('CUP'), -2000);
     final task = repo.getActiveProductionTasks().single;
     await repo.updateProductionTaskStatus(task.id, 'Selesai');
-    await repo.updateProductionTaskStatus(task.id, 'Selesai');
-    expect(stock('CUP'), 0);
-    // dibuka lagi -> dibalik, supaya selesai ulang tidak dobel
+    expect(stock('CUP'), -2000);
     await repo.updateProductionTaskStatus(task.id, 'Proses');
     expect(stock('CUP'), -2000);
   });
@@ -1917,6 +1916,20 @@ void main() {
     await repo.postingJurnal('2026-10-03');
     expect(saldoJurnal()[Akun.PENJUALAN] ?? 0, closeTo(-1000000, 0.01));
     expect(db.store.jurnals.values.where((j) => j.kunci.startsWith('INV-')).every((j) => j.tanggal == '2026-10-02'), isTrue);
+  });
+
+  test('tugas defisit lama yang dibuka lagi menarik stok PRODUKSI lamanya sekali saja', () async {
+    const t = ProductionTaskEntity(id: 'T1', nomorTask: 'PRD-1', kodeBarang: 'CUP', namaBarang: 'Cup', qtyTarget: 1000, deadlineTanggal: '2026-10-05', isAutoMTO: true, status: 'Selesai');
+    db.store.productionTasks['T1'] = t;
+    db.taskInvoiceRefs.add(ProductionTaskInvoiceCrossRef(taskId: 'T1', invoiceId: 'I9', qtyDefisit: 300));
+    // Data lama: dulu stok +300 saat selesai
+    db.stockMovements.add(StockMovementEntity(id: db.nextMovementId(), tanggal: '2026-10-05', kodeBarang: 'CUP', tipe: 'PRODUKSI', qty: 300, referensi: 'Produksi PRD-1', saldoSetelah: 5000));
+    await repo.updateProductionTaskStatus('T1', 'Proses');
+    expect(stock('CUP'), 4700);
+    await repo.updateProductionTaskStatus('T1', 'Selesai');
+    expect(stock('CUP'), 4700); // tidak menambah lagi
+    await repo.updateProductionTaskStatus('T1', 'Proses');
+    expect(stock('CUP'), 4700); // tidak menarik dua kali
   });
 
   test('retur ke supplier memotong batch FIFO tertua dengan modal batch', () async {

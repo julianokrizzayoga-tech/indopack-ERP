@@ -406,11 +406,13 @@ void main() {
       expect(tasks[0].urgency, 'Urgent');
       expect(tasks[0].catatan!.contains('Defisit Stok: 1500 PCS'), isTrue);
 
+      // Tugas defisit selesai tidak menambah stok (Indopack tidak membuat cup): saat kirim stok jadi minus.
       await repository.updateProductionTaskStatus(tasks[0].id, 'Selesai');
-      expect(repository.getProductByKode('CUP-MTO')!.stockQty, 2000);
+      expect(repository.getProductByKode('CUP-MTO')!.stockQty, 500);
+      expect(db.stockMovements.any((m) => m.tipe == 'PRODUKSI'), isFalse);
 
       await repository.kirimPesanan(invoiceId: 'INV-MTO-1', namaKurir: 'Diambil sendiri', fotoKurir: 'ambil.jpg', tanggal: '2026-04-12');
-      expect(repository.getProductByKode('CUP-MTO')!.stockQty, 0);
+      expect(repository.getProductByKode('CUP-MTO')!.stockQty, -1500);
     });
 
     test('high discount or low margin holds stock until owner approves', () async {

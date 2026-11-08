@@ -5999,6 +5999,13 @@ class IndopackRepository {
         .where((r) => r.taskId == task.id)
         .fold<int>(0, (s, r) => s + r.qtyDefisit);
     if (qty <= 0) return;
+    // Keputusan owner 2026-11-08: Indopack tidak membuat cup, jadi tugas yang kekurangan stok tidak
+    // menambah stok (stok minus saat kirim = tanda perlu opname). Membuka lagi tugas lama yang dulu
+    // sudah menambah stok tetap menarik stok itu, sekali saja.
+    final ref = 'Produksi ${task.nomorTask}';
+    final pernahMasuk = db.stockMovements.where((m) => m.referensi == ref && m.tipe == 'PRODUKSI').length -
+        db.stockMovements.where((m) => m.referensi == ref && m.tipe == 'PRODUKSI_BATAL').length;
+    if (produced || pernahMasuk <= 0) return;
     final prod = db.store.products[task.kodeBarang];
     if (prod == null) return;
     final newStock = produced ? prod.stockQty + qty : prod.stockQty - qty;
