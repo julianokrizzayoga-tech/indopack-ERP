@@ -1,6 +1,9 @@
 // Form pesanan website -> Prospek baru di aplikasi Indopack Lestari (seperti website -> CRM lead di Odoo).
-// Tidak ada rahasia di server: aturan Firestore hanya mengizinkan publik MEMBUAT prospek bersumber "Website",
-// tidak bisa membaca atau mengubah data lain. Daftar pesanan dilihat staf di aplikasi, bukan lewat API ini.
+// Server menulis prospek dengan kunci service account (env FIREBASE_SERVICE_ACCOUNT di Vercel); Firestore rules
+// tidak lagi mengizinkan publik menulis, jadi prospek hanya bisa masuk lewat API ini (di belakang Cloudflare).
+// Daftar pesanan dilihat staf di aplikasi, bukan lewat API ini.
+import { tokenAkses } from "./_googleAuth.js";
+
 const PROSPEK_URL = "https://firestore.googleapis.com/v1/projects/indopack-lestari/databases/(default)/documents/prospek";
 
 const teks = (v, max) => String(v ?? "").trim().slice(0, max);
@@ -41,9 +44,10 @@ export default async function handler(req, res) {
   const sekarang = String(Date.now());
 
   try {
+    const token = await tokenAkses();
     const r = await fetch(PROSPEK_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({
         fields: {
           nama: { stringValue: nama },
@@ -56,11 +60,13 @@ export default async function handler(req, res) {
       }),
     });
     if (!r.ok) {
+      console.error("orders: Firestore menolak prospek", r.status, await r.text().catch(() => ""));
       return res.status(502).json({ success: false, error: "Pesanan belum tersimpan, silakan lanjut via WhatsApp" });
     }
     const doc = await r.json();
     return res.status(201).json({ success: true, message: "Pesanan berhasil diterima", orderId: String(doc.name || "").split("/").pop() });
   } catch (err) {
+    console.error("orders: gagal menyimpan prospek", err?.message || err);
     return res.status(500).json({ success: false, error: "Pesanan belum tersimpan, silakan lanjut via WhatsApp" });
   }
 }
