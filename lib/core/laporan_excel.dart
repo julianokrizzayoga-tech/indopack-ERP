@@ -741,7 +741,8 @@ class LaporanExcel {
   static Future<void> _masterlist(xls.Workbook wb, IndopackRepository repo, Map<String, ProductEntity> produk, String dari, String sampai) async {
     final s = repo.db.store;
     final daftar = <InvoiceWithDetails>[];
-    for (final inv in s.invoices.values.where((i) => _diRentang(i.tanggal, dari, sampai))) {
+    // Sama dengan pembukuan: hanya invoice disetujui dan tidak batal (draft dan batal tidak ikut omset/piutang).
+    for (final inv in s.invoices.values.where((i) => i.statusApproval == 'Disetujui' && i.statusPesanan != 'Batal' && _diRentang(i.tanggal, dari, sampai))) {
       final d = await repo.getInvoiceWithDetails(inv.id);
       if (d != null) {
         daftar.add(InvoiceWithDetails(
@@ -1060,6 +1061,11 @@ class LaporanExcel {
         final c = s.customers[i.customerId];
         final n = (c?.namaBisnis ?? '').trim().isNotEmpty ? c!.namaBisnis! : (c?.namaCustomer ?? i.customerId);
         piutang[n] = (piutang[n] ?? 0) + i.remainingAmount;
+      }
+      // Tagihan manual (Tagihan lain) ikut, sama dengan sheet PIUTANG di pembukuan.
+      for (final h in s.hutangPiutangs.values.where((h) => h.tipe == 'PIUTANG' && _tglIso(h.tanggal).compareTo(sampai) <= 0)) {
+        final bayar = s.cashflowTransactions.values.where((t) => t.hutangPiutangId == h.id && sah(t)).fold(0.0, (a, t) => a + t.nominal);
+        if (h.nominal - bayar > 0.5) piutang[h.pihak] = (piutang[h.pihak] ?? 0) + h.nominal - bayar;
       }
       final hutang = <String, double>{};
       for (final h in s.hutangPiutangs.values.where((h) => h.tipe == 'HUTANG' && _tglIso(h.tanggal).compareTo(sampai) <= 0)) {
