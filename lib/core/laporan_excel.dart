@@ -1045,22 +1045,26 @@ class LaporanExcel {
     }
 
     bool sah(CashflowTransactionEntity t) => t.statusApproval != 'Menunggu Persetujuan' && t.statusApproval != 'Ditolak';
-    final aset = <String, double>{}, saham = <String, double>{}, ops = <String, double>{};
+    final aset = <String, double>{}, saham = <String, double>{}, ops = <String, double>{}, susut = <String, double>{};
     for (final t in s.cashflowTransactions.values.where((t) => sah(t) && t.tipe == 'KELUAR' && _diRentang(t.tanggal, dari, sampai))) {
       final b = bulanDari(t.tanggal);
       if (t.kategori.toLowerCase().contains('aset')) aset[b] = (aset[b] ?? 0) + t.nominal; // sama dengan akuntansi: kategori "aset"
       if (t.kategori == 'Pengembalian Modal / Dividen') saham[b] = (saham[b] ?? 0) + t.nominal;
     }
     // Beban operasional dari jurnal. Tidak ikut: ongkir kirim (6100), fee marketing (6200), beban produksi (6500) karena
-    // sudah masuk modal per pcs di Master List, dan penyusutan (6400) karena aset ditampilkan terpisah seperti template.
+    // sudah masuk modal per pcs di Master List; penyusutan (6400) punya kolom sendiri.
     const akunOps = {Akun.BIAYA_OPERASIONAL, Akun.BEBAN_PENJUALAN, Akun.BEBAN_UMUM, Akun.BEBAN_LAIN};
     for (final j in (await repo.laporanJurnal(dari, sampai))?.jurnal ?? const <JurnalBaru>[]) {
       final b = bulanDari(j.jurnal.tanggal);
       for (final x in j.baris.where((x) => akunOps.contains(x.akun))) {
         ops[b] = (ops[b] ?? 0) + x.debit - x.kredit;
       }
+      // Penyusutan bulanan (garis lurus, otomatis dari kas kategori aset): biaya aset dibagi per bulan, cara Odoo.
+      for (final x in j.baris.where((x) => x.akun == Akun.PENYUSUTAN)) {
+        susut[b] = (susut[b] ?? 0) + x.debit - x.kredit;
+      }
     }
-    final semuaBulan = {...bulanan.keys, ...aset.keys, ...saham.keys, ...ops.keys}.toList()..sort();
+    final semuaBulan = {...bulanan.keys, ...aset.keys, ...saham.keys, ...ops.keys, ...susut.keys}.toList()..sort();
 
     // SHEET 4: DATA SUMMARY (kas, piutang per customer, hutang per supplier) per tanggal akhir periode
     {
@@ -1118,33 +1122,34 @@ class LaporanExcel {
       t.ws.setColumnWidth(6, 3);
     }
 
-    // SHEET 5: PIVOT 1 TAHUN (per bulan) seperti template; Nett Profit = Profit - Biaya Operasional.
+    // SHEET 5: PIVOT 1 TAHUN (per bulan) seperti template, ditambah Penyusutan: Nett Profit = Profit - Biaya Operasional - Penyusutan.
+    // Biaya Aset tetap info uang keluar (sudah dibagi per bulan lewat Penyusutan); Pembagian Saham bukan beban.
     {
-      final t = _Tabel(_sheetBaru(wb, 'Pivot 1 Tahun'))..judul(10);
-      const kol = ['Bulan', 'Sum of QTY', 'Total Modal\n(Jumlah orderan)', 'Omset', 'Profit\n(Jumlah orderan)', 'Biaya Operasional', 'Biaya Aset', 'Pembagian Saham',
-          'Nett Profit\n(Profit - Biaya Operasional)', 'Remark'];
+      final t = _Tabel(_sheetBaru(wb, 'Pivot 1 Tahun'))..judul(11);
+      const kol = ['Bulan', 'Sum of QTY', 'Total Modal\n(Jumlah orderan)', 'Omset', 'Profit\n(Jumlah orderan)', 'Biaya Operasional', 'Penyusutan', 'Biaya Aset', 'Pembagian Saham',
+          'Nett Profit\n(Profit - Biaya Operasional - Penyusutan)', 'Remark'];
       _baris(t, 2, [for (final h in kol) (h, hdr)]);
       var r = 3;
-      final tot = List.filled(8, 0.0);
+      final tot = List.filled(9, 0.0);
       for (final b in semuaBulan) {
         final x = bulanan[b] ?? (qty: 0, modal: 0.0, omset: 0.0, laba: 0.0);
-        final o = ops[b] ?? 0.0;
-        final isi = [x.qty.toDouble(), x.modal, x.omset, x.laba, o, aset[b] ?? 0.0, saham[b] ?? 0.0, x.laba - o];
+        final o = ops[b] ?? 0.0, p = susut[b] ?? 0.0;
+        final isi = [x.qty.toDouble(), x.modal, x.omset, x.laba, o, p, aset[b] ?? 0.0, saham[b] ?? 0.0, x.laba - o - p];
         for (var i = 0; i < isi.length; i++) {
           tot[i] += isi[i];
         }
-        _baris(t, r, [(namaBulan(b), _teks), (x.qty, _jumlah), (x.modal, _uang), (x.omset, _uang), (x.laba, _uang), (o, _uang), (aset[b] ?? 0.0, _uang), (saham[b] ?? 0.0, _uang)]);
-        t.rumus(r, 9, 'E$r-F$r', x.laba - o, _uang);
-        t.sel(r, 10, null, _teks);
+        _baris(t, r, [(namaBulan(b), _teks), (x.qty, _jumlah), (x.modal, _uang), (x.omset, _uang), (x.laba, _uang), (o, _uang), (p, _uang), (aset[b] ?? 0.0, _uang), (saham[b] ?? 0.0, _uang)]);
+        t.rumus(r, 10, 'E$r-F$r-G$r', x.laba - o - p, _uang);
+        t.sel(r, 11, null, _teks);
         r++;
       }
       final rA = r - 1;
       t.sel(r, 1, 'Grand Total', rLabel);
-      for (final (i, k) in ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].indexed) {
+      for (final (i, k) in ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'].indexed) {
         t.rumus(r, i + 2, rA >= 3 ? 'SUM(${k}3:$k$rA)' : '0', tot[i], i == 0 ? rQty : rUang);
       }
-      t.sel(r, 10, null, rLabel);
-      t.autosize(10);
+      t.sel(r, 11, null, rLabel);
+      t.autosize(11);
     }
 
     // SHEET 6: PIVOT PER JENIS (bulan x jenis barang: QTY, Omset), seperti Sheet1 template.

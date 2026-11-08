@@ -88,4 +88,21 @@ void main() {
     expect((n('T3'), n('U3'), n('W3')), (100.0, 400.0, 600.0), reason: 'diskon 10% dari harga 1.000 = 100 per pcs');
     expect(n('Z3'), 600000, reason: 'profit = omset 1.000.000 - modal 300.000 - diskon 100.000');
   });
+
+  test('pivot 1 tahun: penyusutan aset per bulan mengurangi nett profit', () async {
+    // Bulan yang sudah lewat: jurnal penyusutan dibuat di akhir bulan.
+    db.store.invoices['I4'] = inv('I4', '2026-10-06');
+    db.store.invoiceItems['I4-1'] = const InvoiceItemEntity(id: 'I4-1', invoiceId: 'I4', no: 1, kodeBarang: 'CUP', namaBarang: 'PP 14 oz', qty: 1000,
+        hargaSatuan: 1000, subtotal: 1000000, modalCup: 300, totalModalPerPcs: 300);
+    // Screen sablon Rp1.200.000 -> 12 bulan -> Rp100.000 per bulan.
+    db.store.cashflowTransactions['A1'] = const CashflowTransactionEntity(id: 'A1', tanggal: '2026-10-06', timestamp: 1, nominal: 1200000, kategori: 'Aset',
+        tipe: 'KELUAR', metodePembayaran: 'Bank', keterangan: 'Screen sablon', statusApproval: 'Disetujui');
+    await repo.postingJurnal('2026-11-08'); // app memposting jurnal (termasuk penyusutan akhir Oktober) sebelum laporan
+    final x = await LaporanExcel.buat(repo, ModulLaporan.masterlist, '2026-10-01', '2026-10-31', logo: File('assets/logo_ipl.png').readAsBytesSync());
+    final pv = selSheet(x, 5);
+    double n(String ref) => double.parse(pv[ref]!.v);
+    expect(pv['G2']!.v, 'Penyusutan');
+    expect((n('G3'), n('H3')), (100000.0, 1200000.0), reason: 'penyusutan 1/12, biaya aset tetap info uang keluar');
+    expect((pv['J3']!.f, n('J3')), ('E3-F3-G3', 700000.0 - n('F3') - 100000));
+  });
 }
