@@ -114,6 +114,9 @@ class FirebaseAuthManager {
     }
   }
 
+  /// Daftar staf terakhir yang tersimpan di HP (cepat, tanpa jaringan); dipakai sebelum daftar awan termuat.
+  static Future<void> muatStafLokal() => _muatStafDariHp();
+
   static Future<void> _simpanStafDiHp() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyStaf, jsonEncode(stafTambahan));

@@ -140,6 +140,11 @@ class Gk extends ChangeNotifier {
     FirestoreSyncManager.saatReset = db.hapusDataUji;
     if (u != null) {
       // Peran selalu dari daftar email (bukan cache HP), jadi ganti peran cukup ubah daftar.
+      // Ditentukan sebelum menunggu apa pun, lalu dari daftar staf di HP, lalu dari awan: tanpa ini HP operator
+      // sempat tampil sebagai Admin (harga & uang terlihat) selama daftar staf dimuat.
+      role = FirebaseAuthManager.determineRoleForEmail(u.email ?? '');
+      await FirebaseAuthManager.muatStafLokal();
+      role = FirebaseAuthManager.determineRoleForEmail(u.email ?? '');
       await FirebaseAuthManager.muatStaf();
       role = FirebaseAuthManager.determineRoleForEmail(u.email ?? '');
       await FirestoreSyncManager.startRealtimeSync(db.store);

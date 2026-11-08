@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   // =========================================================================
@@ -364,6 +365,14 @@ void main() {
     FirebaseAuthManager.stafTambahan = {'operator2@gmail.com': 'OPERATOR', 'admin2@gmail.com': 'ADMIN'};
     expect(FirebaseAuthManager.determineRoleForEmail(' Operator2@gmail.com '), UserRole.OPERATOR);
     expect(FirebaseAuthManager.determineRoleForEmail('admin2@gmail.com'), UserRole.SUPER_ADMIN);
+    FirebaseAuthManager.stafTambahan = {};
+  });
+
+  test('operator tambahan dikenali dari daftar staf di HP sebelum daftar awan termuat', () async {
+    SharedPreferences.setMockInitialValues({'staf_tambahan': '{"operator3@gmail.com":"OPERATOR"}'});
+    FirebaseAuthManager.stafTambahan = {};
+    await FirebaseAuthManager.muatStafLokal();
+    expect(FirebaseAuthManager.determineRoleForEmail('operator3@gmail.com'), UserRole.OPERATOR);
     FirebaseAuthManager.stafTambahan = {};
   });
 
