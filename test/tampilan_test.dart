@@ -338,6 +338,12 @@ void main() {
   testWidgets('laba rugi', (t) async => render(t, 'laba_rugi', const LabaRugiScreen(), h: 1500));
   testWidgets('neraca', (t) async => render(t, 'neraca', const NeracaScreen(), h: 1300));
   testWidgets('jurnal', (t) async => render(t, 'jurnal', const JurnalScreen(), h: 1800));
+  testWidgets('buku besar', (t) async => render(t, 'buku_besar', const JurnalScreen(), h: 1400, lakukan: (t) async {
+        await t.tap(find.text('Buku besar').last);
+        await t.pump(const Duration(milliseconds: 600));
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+        await t.pump(const Duration(milliseconds: 600));
+      }));
   testWidgets('laba pesanan', (t) async => render(t, 'laba_pesanan', const LabaPesananScreen(), h: 1300));
   testWidgets('analisis customer', (t) async => render(t, 'analisis_customer', const LabaPesananScreen(customer: true), h: 1100));
   testWidgets('laporan produksi', (t) async => render(t, 'laporan_produksi', const LaporanProduksiScreen(), h: 1300));

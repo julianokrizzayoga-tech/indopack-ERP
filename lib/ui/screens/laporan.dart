@@ -702,53 +702,123 @@ class _JurnalScreenState extends State<JurnalScreen> {
       );
 
   List<Widget> _bukuBesar(LaporanJurnal? lj) {
-    final awal = lj?.saldoAwal[_akun] ?? 0;
+    // Saldo dibaca menurut saldo normal akun: Aset, HPP, Beban (1, 5, 6) bertambah di debit; lainnya di kredit.
+    final normalDebit = const {'1', '5', '6'}.contains(_akun.substring(0, 1));
+    final arah = normalDebit ? 1.0 : -1.0;
+    final awal = (lj?.saldoAwal[_akun] ?? 0) * arah;
     final mutasi = <(JurnalEntity, double)>[];
     for (final j in (lj?.jurnal ?? const <JurnalBaru>[]).where(_dalam)) {
-      final v = j.baris.where((b) => b.akun == _akun).fold(0.0, (a, b) => a + b.debit - b.kredit);
+      final v = j.baris.where((b) => b.akun == _akun).fold(0.0, (a, b) => a + b.debit - b.kredit) * arah;
       if (v != 0) mutasi.add((j.jurnal, v));
     }
     mutasi.sort((a, b) => a.$1.tanggal.compareTo(b.$1.tanggal));
+    final total = mutasi.fold(0.0, (a, m) => a + m.$2);
     var saldo = awal;
     return [
-      GkField(
-        key: ValueKey(_akun),
-        label: 'Akun',
-        initial: '$_akun ${Akun.NAMA[_akun] ?? ''}',
-        readOnly: true,
-        icon: Icons.arrow_drop_down_rounded,
+      _KartuAkun(
+        kode: _akun,
+        normalDebit: normalDebit,
         onTap: () async {
-          final k = await pilihDariDaftar(context, 'Pilih akun', [for (final e in Akun.NAMA.entries) (e.key, '${e.key} ${e.value}')]);
+          final k = await pilihDariDaftar(context, 'Pilih akun', [for (final e in Akun.NAMA.entries) (e.key, '${e.key} · ${e.value}')]);
           if (k != null) setState(() => _akun = k);
         },
       ),
       gap10,
       GkCard(
-        child: Column(children: [
-          KV('Saldo awal ${_p.label}', rp(awal), strong: true),
-          const Divider(),
-          for (final (j, v) in mutasi)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(j.keterangan, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis),
-                    Text(tglDari(j.tanggal), style: tSmall),
-                  ]),
-                ),
-                SizedBox(
-                  width: 88,
-                  child: Text('${v >= 0 ? '+' : '−'}${angka(v.abs())}', textAlign: TextAlign.right, style: TextStyle(fontSize: 13, color: v >= 0 ? GK.ok : GK.redDeep, fontWeight: FontWeight.w600)),
-                ),
-                SizedBox(width: 92, child: Text(angka(saldo += v), textAlign: TextAlign.right, style: const TextStyle(fontSize: 13))),
-              ]),
-            ),
-          if (mutasi.isEmpty) Padding(padding: EdgeInsets.all(8), child: Text('Tidak ada mutasi.', style: tMuted)),
+        child: Row(children: [
+          Expanded(child: _Angka('Saldo awal', awal)),
+          Expanded(child: _Angka('Mutasi', total, tanda: true)),
+          Expanded(child: _Angka('Saldo akhir', awal + total, tebal: true)),
         ]),
       ),
+      gap10,
+      if (mutasi.isEmpty)
+        const EmptyState(icon: Icons.menu_book_outlined, title: 'Tidak ada mutasi', message: 'Akun ini tidak bergerak di periode yang dipilih.')
+      else
+        GkCard(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text('TANGGAL & KETERANGAN', style: tSmall.copyWith(fontWeight: FontWeight.w700, letterSpacing: .4))),
+              Text('MUTASI · SALDO', style: tSmall.copyWith(fontWeight: FontWeight.w700, letterSpacing: .4)),
+            ]),
+            const SizedBox(height: 6),
+            for (final (i, (j, v)) in mutasi.indexed) ...[
+              if (i > 0) Divider(height: 1, color: GK.line),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(tglDari(j.tanggal), style: tSmall),
+                      const SizedBox(height: 2),
+                      Text(j.keterangan, style: const TextStyle(fontSize: 13, height: 1.3), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    ]),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text('${v >= 0 ? '+' : '−'}${angka(v.abs())}', style: TextStyle(fontFamily: GK.mono, fontSize: 13, fontWeight: FontWeight.w600, color: GK.ink)),
+                    const SizedBox(height: 2),
+                    Text(angka(saldo += v), style: TextStyle(fontFamily: GK.mono, fontSize: 12, color: GK.muted)),
+                  ]),
+                ]),
+              ),
+            ],
+          ]),
+        ),
     ];
   }
+}
+
+/// Kartu pemilih akun buku besar: kode, nama, golongan dan saldo normal; ketuk untuk ganti.
+class _KartuAkun extends StatelessWidget {
+  const _KartuAkun({required this.kode, required this.normalDebit, required this.onTap});
+  final String kode;
+  final bool normalDebit;
+  final VoidCallback onTap;
+
+  static const _golongan = {'1': 'Aset', '2': 'Kewajiban', '3': 'Ekuitas', '4': 'Pendapatan', '5': 'Harga pokok', '6': 'Beban'};
+
+  @override
+  Widget build(BuildContext context) => GkCard(
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(children: [
+          CodeTag(kode),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(Akun.NAMA[kode] ?? kode, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              Text('${_golongan[kode.substring(0, 1)] ?? 'Akun'} · saldo normal ${normalDebit ? 'debit' : 'kredit'}', style: tSmall),
+            ]),
+          ),
+          Text('Ganti', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: GK.red)),
+          Icon(Icons.chevron_right_rounded, color: GK.red, semanticLabel: 'Ganti akun'),
+        ]),
+      );
+}
+
+/// Satu angka ringkasan buku besar: label kecil di atas, nilai dengan angka selebar sama.
+class _Angka extends StatelessWidget {
+  const _Angka(this.label, this.nilai, {this.tanda = false, this.tebal = false});
+  final String label;
+  final double nilai;
+  final bool tanda, tebal;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+      padding: const EdgeInsets.only(right: 10), // angka panjang di HP 360 tidak menempel ke kolom sebelah
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: tSmall),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text('${tanda ? (nilai >= 0 ? '+' : '−') : (nilai < 0 ? '−' : '')}${angka(nilai.abs())}',
+              style: TextStyle(fontFamily: GK.mono, fontSize: 15, fontWeight: tebal ? FontWeight.w800 : FontWeight.w600, color: GK.ink)),
+        ),
+      ]));
 }
 
 class _KartuJurnal extends StatelessWidget {
