@@ -3276,7 +3276,9 @@ class IndopackRepository {
         if (lidColor.isEmpty || lidColor == '-' || it.qtyTutup <= 0) continue;
         final prod = db.store.products[it.kodeBarang];
         if (prod == null) continue;
-        final lid = await resolveMatchingLid(prod, lidColor);
+        // Sama dengan pemotongan stok: tutup pilihan di baris dulu, baru tebakan dari warna.
+        final lid = (it.pairedKodeBarang == null ? null : db.store.products[it.pairedKodeBarang!]) ??
+            await resolveMatchingLid(prod, lidColor);
         if (lid != null) {
           hasil[lid.kodeBarang] = (hasil[lid.kodeBarang] ?? 0) + it.qtyTutup;
         }

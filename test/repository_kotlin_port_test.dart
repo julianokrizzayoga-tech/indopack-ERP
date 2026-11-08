@@ -1916,6 +1916,14 @@ void main() {
     expect(db.store.jurnals.values.where((j) => j.kunci.startsWith('INV-')).every((j) => j.tanggal == '2026-10-02'), isTrue);
   });
 
+  test('reservasi tutup bundel memakai tutup pilihan (pairedKodeBarang)', () async {
+    db.store.products['LID-X'] = const ProductEntity(kodeBarang: 'LID-X', namaBarang: 'Tutup Dome 95', kategori: 'TUTUP', warna: 'HITAM', stockQty: 5000, hargaBeli: 60);
+    // Layar buat invoice mengisi warnaTutup dengan NAMA tutup, bukan warnanya.
+    final body = item('I1', 1000, warnaTutup: 'Tutup Dome 95', qtyTutup: 1000).copyWith(pairedKodeBarang: 'LID-X');
+    await repo.createInvoiceAtomic(invoice('I1'), [body]);
+    expect(await repo.stokDipesan(), {'CUP': 1000, 'LID-X': 1000});
+  });
+
   test('cancelBeforeShippingOnlyScrapsPrintedCups', () async {
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
     await repo.cancelInvoice('I1', qtyDisablon: {'CUP': 300});
