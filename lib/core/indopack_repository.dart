@@ -145,15 +145,19 @@ class Neraca {
   final double utang;
   final double modalDisetor;
 
+  /// Aset di luar kas, piutang, dan persediaan (aset tetap bersih, PPN masukan); hanya terisi dari jurnal.
+  final double asetLain;
+
   const Neraca({
     required this.kas,
     required this.piutang,
     required this.persediaan,
     required this.utang,
     required this.modalDisetor,
+    this.asetLain = 0.0,
   });
 
-  double get totalAset => kas + piutang + persediaan;
+  double get totalAset => kas + piutang + persediaan + asetLain;
   double get ekuitas => totalAset - utang;
   double get labaDitahan => ekuitas - modalDisetor;
 }
