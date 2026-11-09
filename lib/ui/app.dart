@@ -191,10 +191,13 @@ class Gk extends ChangeNotifier {
   /// Sama dengan PencatatJurnal.kt: hanya HP Owner yang punya riwayat mutasi stok yang membuat jurnal;
   /// HP lain menerima jurnal hasil sinkron. Dikumpulkan 3 detik supaya tidak berulang.
   void _jadwalJurnal() {
-    if (!isOwner || db.stockMovements.isEmpty) return;
+    if (!isOwner) return;
     // Satu HP pembukuan saja yang memposting jurnal (seperti satu server Odoo), supaya dua HP Owner tidak dobel.
     final hp = db.store.companyProfile?.perangkatJurnal ?? '';
     if (hp.isNotEmpty && hp != IndopackRepository.kodePerangkat) return;
+    // HP yang belum punya riwayat mutasi tidak mengambil peran pembukuan (datanya mungkin belum tersinkron).
+    // HP pembukuan yang sudah ditetapkan tetap memposting walau tanpa mutasi stok (dulu jurnal kas ikut berhenti).
+    if (hp.isEmpty && db.stockMovements.isEmpty) return;
     if (hp.isEmpty) unawaited(repo.jadikanHpPembukuan());
     _jurnalTimer?.cancel();
     _jurnalTimer = Timer(const Duration(seconds: 3), () async {

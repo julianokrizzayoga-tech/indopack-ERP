@@ -20,6 +20,7 @@ import 'opname_berkala.dart';
 import 'diskon.dart';
 import 'hpp_baris.dart';
 import 'selisih_faktur.dart';
+import 'status_jurnal.dart';
 import 'status_pesanan.dart';
 import 'tutup_buku.dart';
 import 'tindak_lanjut.dart';
@@ -5504,6 +5505,13 @@ class IndopackRepository {
       'Follow-up prospek',
       'Calon customer yang dijadwalkan dihubungi hari ini / terlewat',
       'prospek',
+    );
+    final sj = statusJurnal();
+    tambah(
+      sj.hariTertinggal >= 1 ? 1 : 0,
+      'Laporan keuangan tertinggal',
+      'Jurnal baru sampai ${sj.jurnalSampai ?? 'belum ada'}, transaksi sampai ${sj.transaksiSampai}. Buka app di HP pembukuan.',
+      'laporan',
     );
     // Pagi → siang → sore; urutan prioritas dalam satu waktu tetap.
     return [for (final w in [0, 1, 2]) ...hasil.where((t) => t.waktu == w)];
