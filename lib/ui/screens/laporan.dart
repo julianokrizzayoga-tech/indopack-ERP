@@ -15,6 +15,7 @@ import '../widgets.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/excel_service.dart';
 import '../../core/kemas.dart' show BarisOngkir;
+import '../../core/status_jurnal.dart';
 import '../../core/helpers.dart' show Formatters;
 
 /// Rentang laporan: bulan lalu, bulan berjalan, atau tahun berjalan.
@@ -118,6 +119,7 @@ class _LaporanScreenState extends State<LaporanScreen> {
               ]),
             ),
             if (lap == null) ...[gap10, const GkBanner(icon: Icons.info_outline_rounded, soft: Soft.sky, text: 'Jurnal belum ada. Jurnal dibuat otomatis di HP Owner yang mencatat stok.')],
+            ..._statusJurnal(context),
             const SectionHeader('Keuangan'),
             GkList(children: [
               _menu(context, Icons.file_download_outlined, 'Ekspor Excel', '8 laporan: katalog, mutasi, kartu stok, buku kas, masterlist, restock, opname, operator', 'ekspor'),
@@ -147,6 +149,31 @@ class _LaporanScreenState extends State<LaporanScreen> {
       },
     );
   }
+}
+
+/// Kapan jurnal terakhir diposting; peringatan kalau transaksi lebih baru dari jurnal (audit A1).
+List<Widget> _statusJurnal(BuildContext context) {
+  final s = gk.repo.statusJurnal();
+  final waktu = s.dipostingPada == null ? null : DateTime.fromMillisecondsSinceEpoch(s.dipostingPada!);
+  return [
+    if (waktu != null) ...[
+      gap10,
+      Text('Jurnal terakhir diposting ${tglDari(isoTgl(waktu))} ${waktu.hour.toString().padLeft(2, '0')}.${waktu.minute.toString().padLeft(2, '0')}', style: tSmall),
+    ],
+    if (s.hariTertinggal >= 1) ...[
+      gap10,
+      GkBanner(
+        icon: Icons.sync_problem_rounded,
+        soft: Soft.amber,
+        text: 'Laporan baru sampai ${tglDari(s.jurnalSampai)}, transaksi sudah sampai ${tglDari(s.transaksiSampai)}. '
+            '${gk.repo.hpPembukuan ? 'Tekan Posting sekarang.' : 'Buka app di HP pembukuan supaya laporan terbaru.'}',
+      ),
+    ],
+    if (gk.isOwner && gk.repo.hpPembukuan) ...[
+      gap10,
+      GkButton('Posting jurnal sekarang', kind: BtnKind.outline, small: true, icon: Icons.sync_rounded, onTap: () => gk.act(context, (r) => r.postingJurnal(), done: 'Jurnal diposting')),
+    ],
+  ];
 }
 
 /// Rekap PPN 12 bulan terakhir (Odoo: Tax Report): PPN Keluaran − PPN Masukan.
