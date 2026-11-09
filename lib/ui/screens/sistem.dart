@@ -319,6 +319,7 @@ class PengaturanScreen extends StatelessWidget {
             GkList(children: [
               m(Icons.history_rounded, 'Log aktivitas', 'Siapa mengubah apa', 'log'),
               m(Icons.cloud_sync_rounded, 'Backup & impor/ekspor', 'Cadangan cloud, pulihkan & Excel', 'backup'),
+              if (gk.isOwner) m(Icons.upload_file_rounded, 'Impor dari Excel Indopack', 'Saldo awal, stok, piutang, hutang', 'impor_indopack', owner: true),
               m(Icons.tune_rounded, 'Notifikasi & tampilan', 'Notifikasi, tema & legal', 'notif_tema'),
             ]),
             gap14,

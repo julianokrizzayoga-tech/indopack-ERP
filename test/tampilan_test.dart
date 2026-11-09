@@ -50,6 +50,8 @@ import 'package:gudangku/ui/screens/onboarding.dart';
 import 'package:gudangku/ui/screens/error_screen.dart';
 import 'package:gudangku/ui/screens/grafik.dart';
 import 'package:gudangku/ui/screens/gaji.dart';
+import 'package:gudangku/core/impor_indopack.dart';
+import 'package:gudangku/ui/screens/impor_indopack.dart';
 import 'package:gudangku/core/analitik.dart';
 import 'package:hive_ce/hive.dart';
 
@@ -458,5 +460,29 @@ void main() {
     testWidgets('sisa sablon', (t) async => render(t, 'sisa_sablon', const SisaSablonScreen()));
   });
   testWidgets('kunci periode', (t) async => render(t, 'kunci_periode', const KunciPeriodeScreen()));
+
+  group('impor indopack', () {
+    DataImporIndopack baca() => bacaImporIndopack(File('test/fixtures/pembukuan_indopack.xlsx').readAsBytesSync(), File('test/fixtures/stok_indopack.xlsx').readAsBytesSync());
+    testWidgets('impor_pilih_file', (t) async => render(t, 'impor_pilih_file', const ImporIndopackScreen(owner: true), h: 900));
+    testWidgets('impor_bukan_owner', (t) async => render(t, 'impor_bukan_owner', const ImporIndopackScreen(owner: false), h: 500));
+    testWidgets('impor_layar_cek', (t) async {
+      final d = await t.runAsync(() async => baca());
+      await render(t, 'impor_layar_cek', ImporIndopackScreen(data: d, owner: true), h: 6200);
+      expect(find.text('Sama dengan Excel'), findsNWidgets(4));
+    });
+    // Terakhir: data impor masuk ke gk.repo, jadi tidak mengganggu render lain.
+    testWidgets('impor_invoice_detail', (t) async {
+      FirebaseAuthManager.testEmailOverride = FirebaseAuthManager.ownerEmails.first;
+      addTearDown(() => FirebaseAuthManager.testEmailOverride = null);
+      final d = (await t.runAsync(() async => baca()))!;
+      final p = PilihanImpor.awal(d);
+      await t.runAsync(() => gk.repo.simpanImporIndopack(d, p, owner: true));
+      const id = '${ID_INVOICE_IMPOR}IN-IPL-10-26-291361';
+      await render(t, 'impor_invoice_detail', const OrderDetailScreen(id), h: 1700);
+      expect(find.text('Ubah status pembukaan'), findsOneWidget);
+      await render(t, 'impor_ubah_status', const OrderDetailScreen(id), h: 1700, buka: (c) => ubahStatusPembukaanSheet(c, id));
+      expect(find.text('Belum diproduksi'), findsWidgets);
+    });
+  });
 }
 

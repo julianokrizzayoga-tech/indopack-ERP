@@ -15,6 +15,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'impor_indopack.dart' show BannerPembukaan;
 import 'ongkir_sheet.dart';
 import 'order_sheets.dart';
 import '../../core/kemas.dart' show koliDariBarang;
@@ -194,6 +195,7 @@ class OrderDetailScreen extends StatelessWidget {
               )
             else
               const GkBanner(icon: Icons.cancel_rounded, soft: Soft.red, text: 'Pesanan ini sudah dibatalkan.'),
+            BannerPembukaan(inv.id),
             SectionHeader('Barang', trailing: Text('${x.d.items.length} baris', style: tSmall)),
             for (final it in x.d.items) ...[_Barang(it, x.tugas.where((t) => t.kodeBarang == it.kodeBarang).toList()), const SizedBox(height: 10)],
             if (!gk.isOperator && x.d.invoice.tanggalKirim == null && t != Tahap.batal && t != Tahap.draft) ...[

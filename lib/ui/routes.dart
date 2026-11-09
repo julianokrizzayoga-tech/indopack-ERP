@@ -4,6 +4,7 @@ import '../core/jadwal_produksi.dart';
 import 'nav.dart';
 import 'screens/buat_invoice.dart';
 import 'screens/hpp.dart';
+import 'screens/impor_indopack.dart';
 import 'screens/invoices.dart';
 import 'screens/order_detail.dart';
 import 'screens/gantt_produksi.dart';
@@ -78,6 +79,7 @@ void daftarRute() {
     'notifikasi': () => const NotifikasiScreen(),
     'approvals': () => const PersetujuanScreen(),
     'pengaturan': () => const PengaturanScreen(),
+    'impor_indopack': () => const ImporIndopackScreen(),
     'profil_usaha': () => const ProfilUsahaScreen(),
     'rekening': () => const RekeningScreen(),
     'template_chat': () => const TemplateChatScreen(),
