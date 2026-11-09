@@ -8,6 +8,7 @@ import '../../core/entities.dart';
 import '../../core/helpers.dart' show dihitungDiLaba;
 import '../../core/indopack_repository.dart';
 import '../../core/jadwal_produksi.dart';
+import '../../core/neraca_jurnal.dart';
 import '../app.dart';
 import '../data.dart';
 import '../format.dart';
@@ -418,7 +419,7 @@ class _Dash {
     }
 
     if (gk.lihatSemua) {
-      d.neraca = await repo.neraca();
+      d.neraca = await repo.neracaKekayaan(isoTgl(DateTime.now()));
       for (final inv in dalam.take(3)) {
         final l = await repo.labaPesanan(inv.id);
         if (l != null) d.labaPesanan.add((inv, l.laba, l.marginPersen));
@@ -550,6 +551,7 @@ class _Kekayaan extends StatelessWidget {
         KV('Uang (kas + bank)', rp(n.kas)),
         KV('Nilai stok cup (harga beli)', rp(n.persediaan)),
         KV('Piutang customer', rp(n.piutang)),
+        if (n.asetLain.abs() >= 1) KV('Aset lain (peralatan, PPN masukan)', rp(n.asetLain)),
         KV('Hutang', '− ${rp(n.utang)}', color: GK.red),
         const SizedBox(height: 6),
         // Harga jual hanya info: untungnya belum terjadi sampai stok terjual.
