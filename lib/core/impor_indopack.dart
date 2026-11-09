@@ -367,7 +367,7 @@ void _bacaKas(List<List<String>> rows, DataImporIndopack d) {
   if (gmei != null && gmei > 0) d.kas.add(KasImpor(REKENING_GMEI_IMPOR, gmei, 'NOTE: Dana masuk rekening GMEI'));
 }
 
-String _rp(double v) => 'Rp ${v.round()}';
+String _rp(double v) => Formatters.formatRupiah(v);
 
 /// Angka terakhir nomor invoice ("IN/IPL/10/26/291307" → "291307"), untuk mencocokkan sheet IPL.
 String kunciNomor(String nomor) => RegExp(r'\d+').allMatches(nomor).lastOrNull?.group(0) ?? nomor.trim();
