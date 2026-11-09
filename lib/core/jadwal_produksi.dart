@@ -108,6 +108,9 @@ class JadwalAturan {
   final double istirahatMulai;
   final double istirahatLama;
 
+  /// Hari kerja kirim ekspedisi sebelum deadline customer (Odoo: security lead time). 0 = tanpa jeda.
+  final int hariKirim;
+
   const JadwalAturan({
     this.jamKerjaPerHari = 10.0,
     this.jamKhusus = const {},
@@ -118,6 +121,7 @@ class JadwalAturan {
     this.jamMulai = 9.0,
     this.istirahatMulai = 12.0,
     this.istirahatLama = 1.0,
+    this.hariKirim = 0,
   });
 
   JadwalAturan copyWith({
@@ -130,6 +134,7 @@ class JadwalAturan {
     double? jamMulai,
     double? istirahatMulai,
     double? istirahatLama,
+    int? hariKirim,
   }) =>
       JadwalAturan(
         jamKerjaPerHari: jamKerjaPerHari ?? this.jamKerjaPerHari,
@@ -141,6 +146,7 @@ class JadwalAturan {
         jamMulai: jamMulai ?? this.jamMulai,
         istirahatMulai: istirahatMulai ?? this.istirahatMulai,
         istirahatLama: istirahatLama ?? this.istirahatLama,
+        hariKirim: hariKirim ?? this.hariKirim,
       );
 
   /// "09:00-17:00;12:00-13:00" → jam mulai, kapasitas (tanpa istirahat), istirahat. Isian rusak → null.
@@ -259,6 +265,16 @@ class JadwalProduksi {
     final safeQty = qty < 0 ? 0 : qty;
     final safeSpeed = kecepatan < 1 ? 1 : kecepatan;
     return screen + safeQty.toDouble() / safeSpeed;
+  }
+
+  /// Mundur [hari] hari kerja (hari berkapasitas > 0, libur dilewati) dengan jam dinding yang sama.
+  static DateTime mundurHariKerja(DateTime waktu, int hari, JadwalAturan a) {
+    var d = waktu;
+    for (var sisa = hari, aman = 0; sisa > 0 && aman < 366; aman++) {
+      d = DateTime(d.year, d.month, d.day - 1, d.hour, d.minute);
+      if (kapasitas(LocalDate(d.year, d.month, d.day), a) > 0) sisa--;
+    }
+    return d;
   }
 
   static double kapasitas(LocalDate tgl, JadwalAturan a) {

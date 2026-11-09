@@ -6180,6 +6180,7 @@ class IndopackRepository {
       jamMulai: jk?.mulai ?? 9.0,
       istirahatMulai: jk?.istirahatMulai ?? 12.0,
       istirahatLama: jk?.istirahatLama ?? 0.0,
+      hariKirim: profil.hariKirim,
     );
   }
 
@@ -6401,12 +6402,18 @@ class IndopackRepository {
     return DateTime(d.year, d.month, d.day, h, m);
   }
 
+  /// Batas selesai produksi: deadline customer dikurangi hari kirim ekspedisi (hari kerja). Odoo: security lead time.
+  DateTime? batasProduksi(ProductionTaskEntity t, JadwalAturan a) {
+    final dl = deadlineWaktu(t);
+    return dl == null || a.hariKirim <= 0 ? dl : JadwalProduksi.mundurHariKerja(dl, a.hariKirim, a);
+  }
+
   static DateTime? slotKunciWaktu(ProductionTaskEntity t) => (t.slotKunci ?? '').isEmpty ? null : DateTime.tryParse(t.slotKunci!.replaceFirst(' ', 'T'));
 
   /// Sisa waktu longgar (jam kerja): jam kerja sampai deadline dikurangi jam tugas. Kecil = harus mulai duluan.
   /// Deadline sudah lewat: paling depan, yang paling lama lewat dulu. Tanpa deadline: paling belakang.
   double sisaLonggar(ProductionTaskEntity t, JadwalAturan a, DateTime sekarang) {
-    final dl = deadlineWaktu(t);
+    final dl = batasProduksi(t, a);
     if (dl == null) return double.infinity;
     if (!dl.isAfter(sekarang)) return -1e9 + dl.millisecondsSinceEpoch / 3.6e6;
     return JadwalProduksi.jamKerjaAntara(sekarang, dl, a) - jamTask(t, a);
@@ -6480,7 +6487,7 @@ class IndopackRepository {
                 id: t.id,
                 jam: jamMap[t.id]!,
                 deadline: tanggalLokal(t.deadlineTanggal),
-                deadlineWaktu: deadlineWaktu(t),
+                deadlineWaktu: batasProduksi(t, a),
                 kunci: t.status.toLowerCase() == 'proses' ? null : slotKunciWaktu(t),
               ))
           .toList(),
@@ -6525,7 +6532,7 @@ class IndopackRepository {
               id: t.id,
               jam: jamTask(t, a, m),
               deadline: tanggalLokal(t.deadlineTanggal),
-              deadlineWaktu: deadlineWaktu(t),
+              deadlineWaktu: batasProduksi(t, a),
               kunci: t.status.toLowerCase() == 'proses' ? null : slotKunciWaktu(t),
             ),
         ],
@@ -7573,6 +7580,7 @@ class IndopackRepository {
     required int pcsPerJamBowl,
     required List<String> alasanTelat,
     required List<String> alasanReject,
+    int? hariKirim,
   }) async {
     if (jamKerjaPerHari < 0 || jamKerjaPerHari > 24 || pcsPerJamCup <= 0 || pcsPerJamBowl <= 0) {
       throw ArgumentError('Isian jam kerja / kecepatan tidak valid');
@@ -7597,6 +7605,7 @@ class IndopackRepository {
       jamKerjaHarian: jamKerjaHarian,
       jamScreenBaru: jamScreenBaru,
       jamScreenAda: jamScreenAda,
+      hariKirim: hariKirim?.clamp(0, 14),
       pcsPerJamCup: pcsPerJamCup,
       pcsPerJamBowl: pcsPerJamBowl,
       alasanTelat: teks(alasanTelat, ALASAN_TELAT_BAWAAN),
@@ -8530,7 +8539,7 @@ class IndopackRepository {
   String labelUrgensi(JadwalTask j, JadwalAturan a, {DateTime? sekarang}) {
     if (j.rencana.telat) return 'Telat';
     if (j.task.urgency == 'Urgent') return 'Urgent';
-    final dl = deadlineWaktu(j.task);
+    final dl = batasProduksi(j.task, a);
     if (dl == null) return 'Normal';
     final slack = JadwalProduksi.jamKerjaAntara(sekarang ?? DateTime.now(), dl, a) - j.jam;
     final hari = a.jamKerjaPerHari <= 0 ? 7.0 : a.jamKerjaPerHari;

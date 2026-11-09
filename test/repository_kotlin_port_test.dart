@@ -2298,6 +2298,8 @@ void main() {
   });
 
   test('productionScheduleCountsHoursAndChecksNewOrder', () async {
+    // Mekanika jadwal tanpa jeda kirim ekspedisi (jeda kirim diuji di jadwal_hari_kirim_test.dart).
+    await repo.saveCompanyProfile((db.store.companyProfile ?? const CompanyProfileEntity()).copyWith(hariKirim: 0));
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 3000)]);
     final t1 = repo.getActiveProductionTasks().single;
     expect(t1.logoBaru, isTrue); // customer belum pernah produksi -> screening logo baru 2 jam
@@ -2317,6 +2319,8 @@ void main() {
   });
 
   test('makingATaskUrgentShowsWhichOrdersBecomeLate', () async {
+    // Mekanika jadwal tanpa jeda kirim ekspedisi (jeda kirim diuji di jadwal_hari_kirim_test.dart).
+    await repo.saveCompanyProfile((db.store.companyProfile ?? const CompanyProfileEntity()).copyWith(hariKirim: 0));
     ProductionTaskEntity t(String id, int qty, String deadline) =>
         ProductionTaskEntity(id: id, nomorTask: id, kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: qty, deadlineTanggal: deadline, logoBaru: false);
     db.store.productionTasks['T1'] = t('T1', 5000, '2026-10-21'); // 6 jam, muat Rabu (7 jam)
@@ -2327,6 +2331,8 @@ void main() {
   });
 
   test('scheduleSlotsFollowWallClockLockedSlotsAndDeadlineHour', () async {
+    // Mekanika jadwal tanpa jeda kirim ekspedisi (jeda kirim diuji di jadwal_hari_kirim_test.dart).
+    await repo.saveCompanyProfile((db.store.companyProfile ?? const CompanyProfileEntity()).copyWith(hariKirim: 0));
     // Owner 2026-10-28: jam paling awal = paling urgent; slot pilihan admin dikunci; istirahat 12-13.
     ProductionTaskEntity t(String id, int qty, String deadline, String jam) => ProductionTaskEntity(
         id: id, nomorTask: id, kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qtyTarget: qty, deadlineTanggal: deadline, deadlineJam: jam, logoBaru: false);

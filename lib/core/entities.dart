@@ -2167,6 +2167,9 @@ class CompanyProfileEntity {
   final String riwayatBerhenti;
   final double jamScreenBaru;
   final double jamScreenAda;
+
+  /// Hari kerja kirim ekspedisi: produksi harus selesai sekian hari kerja sebelum deadline customer (audit S1).
+  final int hariKirim;
   final int pcsPerJamCup;
   final int pcsPerJamBowl;
   final String alasanTelat;
@@ -2215,6 +2218,7 @@ class CompanyProfileEntity {
     this.riwayatBerhenti = '',
     this.jamScreenBaru = 2.0,
     this.jamScreenAda = 1.0,
+    this.hariKirim = 1,
     this.pcsPerJamCup = 1000,
     this.pcsPerJamBowl = 500,
     this.alasanTelat = '',
@@ -2259,6 +2263,7 @@ class CompanyProfileEntity {
     String? riwayatBerhenti,
     double? jamScreenBaru,
     double? jamScreenAda,
+    int? hariKirim,
     int? pcsPerJamCup,
     int? pcsPerJamBowl,
     String? alasanTelat,
@@ -2300,6 +2305,7 @@ class CompanyProfileEntity {
         riwayatBerhenti: riwayatBerhenti ?? this.riwayatBerhenti,
         jamScreenBaru: jamScreenBaru ?? this.jamScreenBaru,
         jamScreenAda: jamScreenAda ?? this.jamScreenAda,
+        hariKirim: hariKirim ?? this.hariKirim,
         pcsPerJamCup: pcsPerJamCup ?? this.pcsPerJamCup,
         pcsPerJamBowl: pcsPerJamBowl ?? this.pcsPerJamBowl,
         alasanTelat: alasanTelat ?? this.alasanTelat,
@@ -2340,6 +2346,7 @@ class CompanyProfileEntity {
         'riwayatBerhenti': riwayatBerhenti,
         'jamScreenBaru': jamScreenBaru,
         'jamScreenAda': jamScreenAda,
+        'hariKirim': hariKirim,
         'pcsPerJamCup': pcsPerJamCup,
         'pcsPerJamBowl': pcsPerJamBowl,
         'alasanTelat': alasanTelat,
@@ -2383,6 +2390,7 @@ class CompanyProfileEntity {
         riwayatBerhenti: data['riwayatBerhenti'] as String? ?? '',
         jamScreenBaru: (data['jamScreenBaru'] as num?)?.toDouble() ?? 2.0,
         jamScreenAda: (data['jamScreenAda'] as num?)?.toDouble() ?? 1.0,
+        hariKirim: (data['hariKirim'] as num?)?.toInt() ?? 1,
         pcsPerJamCup: (data['pcsPerJamCup'] as num?)?.toInt() ?? 1000,
         pcsPerJamBowl: (data['pcsPerJamBowl'] as num?)?.toInt() ?? 500,
         alasanTelat: data['alasanTelat'] as String? ?? '',
