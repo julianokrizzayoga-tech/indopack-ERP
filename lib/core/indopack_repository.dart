@@ -18,6 +18,7 @@ import 'catat_galat.dart';
 import 'opname.dart';
 import 'opname_berkala.dart';
 import 'diskon.dart';
+import 'hpp_baris.dart';
 import 'selisih_faktur.dart';
 import 'status_pesanan.dart';
 import 'tutup_buku.dart';
@@ -2525,14 +2526,15 @@ class IndopackRepository {
             items.any((l) =>
                 l.kodeBarang == it.pairedKodeBarang &&
                 l.itemType.toUpperCase() == 'TUTUP');
+        final tutup = modalTutupPerPcs(it, tutupTerpisah: tutupTerpisah, hargaTutup: db.store.products[it.pairedKodeBarang ?? '']?.hargaBeli ?? 0.0);
         enrichedItems.add(it.copyWith(
           modalCup: h.modalCup,
-          modalTutup: tutupTerpisah ? 0.0 : h.modalTutup,
+          modalTutup: tutup,
           modalSablon: h.modalSablon + h.bahanSablon,
           feeMarketing: h.feeMarketing,
           ongkirKirim: h.ongkirKirim,
           diskonItem: h.diskon,
-          totalModalPerPcs: tutupTerpisah ? h.total - h.modalTutup : h.total,
+          totalModalPerPcs: h.total - h.modalTutup + tutup,
         ));
       } else {
         enrichedItems.add(it);
@@ -2673,18 +2675,19 @@ class IndopackRepository {
     final lama = db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId).toList();
     final no = lama.fold<int>(0, (m, i) => math.max(m, i.no)) + 1;
     final h = await rincianHpp(inv.customerId, item.kodeBarang);
+    final tutup = modalTutupPerPcs(item, tutupTerpisah: false, hargaTutup: db.store.products[item.pairedKodeBarang ?? '']?.hargaBeli ?? 0.0);
     final baris = item.copyWith(
       id: '$invoiceId-TAMBAH-$no',
       invoiceId: invoiceId,
       no: no,
       subtotal: item.qty * item.hargaSatuan,
       modalCup: h.modalCup,
-      modalTutup: h.modalTutup,
+      modalTutup: tutup,
       modalSablon: perluProduksi(item) ? h.modalSablon + h.bahanSablon : 0.0,
       feeMarketing: h.feeMarketing,
       ongkirKirim: h.ongkirKirim,
       diskonItem: h.diskon,
-      totalModalPerPcs: perluProduksi(item) ? h.total : h.total - h.modalSablon - h.bahanSablon,
+      totalModalPerPcs: h.total - h.modalTutup + tutup - (perluProduksi(item) ? 0.0 : h.modalSablon + h.bahanSablon),
     );
     // Total ikut aturan invoice: diskon persen dan PPN (bila tidak termasuk harga).
     final kenaPpn = inv.ppnPersen > 0 && !inv.ppnTermasuk ? 1 + inv.ppnPersen / 100 : 1.0;

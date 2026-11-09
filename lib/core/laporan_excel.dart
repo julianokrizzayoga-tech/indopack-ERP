@@ -776,7 +776,8 @@ class LaporanExcel {
         [double rasioDiskonInvoice = 0]) {
       final p = produk[itm.kodeBarang], b = boms[itm.kodeBarang], n = nyata[itm.id], pt = produkTutup(itm, items);
       final cup = n?.cup ?? (itm.modalCup > 0 ? itm.modalCup : (b?.modalCup ?? (p?.hargaBeli ?? 0)));
-      final tt = n?.tutup ?? (itm.modalTutup > 0 ? itm.modalTutup : (b?.modalTutup ?? (pt?.hargaBeli ?? 0)));
+      // Baris bersnapshot: modal tutupnya pasti (0 = tanpa tutup), jangan jatuh ke tutup di HPP standar.
+      final tt = n?.tutup ?? (itm.modalTutup > 0 || itm.totalModalPerPcs > 0 ? itm.modalTutup : (b?.modalTutup ?? (pt?.hargaBeli ?? 0)));
       final sab = n?.sablon ?? (itm.modalSablon > 0 ? itm.modalSablon : (b?.modalSablon ?? 0));
       final mkt = n?.marketing ?? (itm.feeMarketing > 0 ? itm.feeMarketing : (b?.feeMarketing ?? 0));
       final ong = n?.ongkir ?? (itm.ongkirKirim > 0 ? itm.ongkirKirim : (b?.ongkirEst ?? 0));
