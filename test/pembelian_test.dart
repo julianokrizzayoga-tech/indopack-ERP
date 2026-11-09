@@ -71,6 +71,15 @@ void main() {
     expect(r.db.stockMovements.single.catatan, contains('Reject QC 20'));
   });
 
+  test('ongkir.jurnal: ongkir pabrik sekali saja di Persediaan, kliring pembelian kembali nol', () async {
+    await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], ongkir: 50000);
+    await r.postingJurnal('2026-11-09');
+    final cek = {for (final c in (await r.laporanJurnal('2026-01-01', '2026-12-31'))!.cek) c.nama: c};
+    expect(cek['Persediaan vs nilai FIFO']!.menurutJurnal, closeTo(1050000, 0.5));
+    expect(cek['Persediaan vs nilai FIFO']!.menurutData, closeTo(1050000, 0.5));
+    expect(cek['Kliring pembelian']!.menurutJurnal, closeTo(0, 0.5));
+  });
+
   test('tunai: kas keluar pembelian, tanpa hutang', () async {
     await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], tempo: false);
     expect(r.db.store.hutangPiutangs, isEmpty);

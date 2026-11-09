@@ -439,7 +439,9 @@ RencanaJurnal? jurnalKas(
     // Pemakaian Owner = uang pribadi pemilik dari rekening gabungan: pengambilan pemilik, bukan beban.
     lawan = Akun.PRIVE;
   } else if (tx.kategori == 'Ongkir Pembelian') {
-    lawan = Akun.PERSEDIAAN;
+    // Ongkir pabrik sudah masuk Persediaan lewat modal per pcs barang masuk (Persediaan / Pembelian belum ditagih).
+    // Kasnya menutup kliring itu, seperti landed cost Odoo/ERPNext; dulu ke Persediaan sehingga ongkir terhitung dua kali.
+    lawan = Akun.PEMBELIAN_BELUM_DITAGIH;
   } else if (tx.kategori == kategoriOngkirKirim) {
     lawan = Akun.ONGKIR_KIRIM;
   } else if (tx.kategori == 'Pembelian Stok / Kulakan') {
