@@ -57,6 +57,15 @@ Future<void> terimaPo(
       supplierId: supplier,
     );
   }
+  // Harga beli master = modal barang masuk terbaru (harga PO + ongkir per pcs), seperti standard_price Odoo.
+  // Dulu tetap harga lama, sehingga HPP invoice dan ACC margin memakai harga yang sudah tidak berlaku.
+  for (final b in baris.where((b) => b.baik > 0)) {
+    final p = r.db.store.products[b.item.kodeBarang];
+    final baru = b.item.hargaSatuan + perPcs;
+    if (p != null && baru > 0 && (p.hargaBeli - baru).abs() >= 0.01) {
+      await r.saveProduct(p.copyWith(hargaBeli: baru), isNew: false, sumberHarga: 'PO ${po.nomorPO}');
+    }
+  }
   if (tempo) {
     // PPN Masukan dari faktur supplier PKP: masuk ke hutang, dipisah ke akun PPN Masukan di jurnal.
     var h = await r.recordSupplierDebtOnReceipt(supplier, nilai + ppn, tgl, po.nomorPO, po.id, perkiraanFaktur);

@@ -80,6 +80,13 @@ void main() {
     expect(cek['Kliring pembelian']!.menurutJurnal, closeTo(0, 0.5));
   });
 
+  test('hargaBeli.po: harga beli master ikut modal barang PO yang diterima, dengan riwayat', () async {
+    await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], ongkir: 50000);
+    expect(r.getProductByKode('PET12')!.hargaBeli, closeTo(1050, 0.01));
+    expect(r.db.priceHistories.last.sumber, 'PO PO/IPL/2610/001');
+    expect((await r.rincianHpp(null, 'PET12')).modalCup, closeTo(1050, 0.01));
+  });
+
   test('tunai: kas keluar pembelian, tanpa hutang', () async {
     await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], tempo: false);
     expect(r.db.store.hutangPiutangs, isEmpty);
