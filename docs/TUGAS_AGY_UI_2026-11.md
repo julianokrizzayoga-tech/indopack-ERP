@@ -34,6 +34,15 @@ Tahap ini = DESAIN di Figma lewat MCP `figcraft`. JANGAN mengubah kode Flutter a
 - **FigCraft desktop (wajib):** pakai MCP `figcraft-app` (aplikasi FigCraft yang terpasang di laptop ini, `--attach 7979`).
   Owner membuka aplikasi FigCraft dulu. Kalau `figcraft-app` tidak tersambung, berhenti dan tulis di laporan; MCP `figcraft`
   (CLI) hanya cadangan bila owner mengizinkan.
+- **Skill dari repo `divikwu/figcraft`** (dipasang owner 2026-11-11 di `~/.gemini/config/skills`, sumber `C:/src/figcraft-figma`).
+  TERAPKAN isinya sebagai aturan desain: `ui-ux-fundamentals` (selalu), `design-creator` (tanpa library), `platform-android`
+  (layar HP 360 dp), `multi-screen-flow` (alur banyak layar: 2-3 layar per giliran), `content-states` (kosong/memuat/galat),
+  `ux-writing` (teks tombol & label, Bahasa Indonesia), `iconography`, `responsive-design` (dashboard web 1440/1024),
+  `design-lint` + `design-review` (cek sebelum serah). **Owner memilih FigCraft desktop**, jadi nama tool Figma di skill itu
+  (`create_frame`, `nodes`, `export_image`, `get_mode`, `execute_js`) TIDAK ADA. Pakai padanan `figcraft-app`:
+  `create_node`/`batch` untuk membuat, `set_properties` untuk mengubah, `inspect_document`/`get_node` untuk cek,
+  `screenshot` untuk melihat hasil, `list_commands`+`run_command` untuk perintah lain. Jangan berhenti menunggu konfirmasi
+  'designPreflight' dari skill itu: keputusan desain sudah ada di dokumen ini; catat usulan di laporan.
 - Di laporan, tulis untuk setiap halaman Figma: hasil cek `ui-ux-pro-max` dan `antislop-ui` (lulus/temuan yang diperbaiki).
 
 ## Langkah
