@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/core/alert_service.dart';
 import 'package:gudangku/core/pembelian.dart';
+import 'package:gudangku/core/selisih_faktur.dart';
 import 'package:gudangku/main.dart';
 
 void main() {
@@ -92,6 +93,17 @@ void main() {
     expect(r.db.stockMovements.single.tanggal, startsWith('2026-10-25'));
     final masuk = DateTime.fromMillisecondsSinceEpoch(r.getBatchesForProduct('PET12').single.tanggalMasuk);
     expect((masuk.year, masuk.month, masuk.day), (2026, 10, 25));
+  });
+
+  test('fakturPerBarang: diskon 5% di faktur menurunkan hutang, modal batch, dan HPP bagian terjual', () async {
+    await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)]);
+    await r.ambilStokFifo('PET12', 400); // 400 pcs sudah keluar sebelum faktur datang
+    final h = r.db.store.hutangPiutangs.values.single;
+    await r.completeSupplierInvoice(h.id, 'FK-9', '2026-11-05', baris: const [BarisFaktur('PET12', 1000, diskonPersen: 5)]);
+    expect(r.db.store.hutangPiutangs[h.id]!.nominal, closeTo(950000, 0.5));
+    expect(r.getBatchesForProduct('PET12').single.hargaBeliPabrik, closeTo(950, 0.01));
+    final sudahKeluar = r.db.stockMovements.where((m) => m.tipe == tipeSelisihHarga && m.kategoriKeluarManual == selisihSudahKeluar);
+    expect(sudahKeluar.single.hargaSatuan, closeTo(-20000, 0.5), reason: '400 pcs × −Rp50 ke HPP');
   });
 
   test('tunai: kas keluar pembelian, tanpa hutang', () async {

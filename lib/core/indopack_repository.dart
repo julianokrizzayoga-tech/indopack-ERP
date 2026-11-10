@@ -4114,6 +4114,7 @@ class IndopackRepository {
     String tanggalFaktur, {
     double biayaTambahan = 0.0,
     double potongan = 0.0,
+    List<BarisFaktur> baris = const [],
   }) async {
     if (nomorFaktur.trim().isEmpty) {
       throw ArgumentError('Nomor faktur wajib diisi');
@@ -4124,7 +4125,9 @@ class IndopackRepository {
       throw ArgumentError('Faktur utang ini sudah dilengkapi');
     }
     pastikanFakturBelumAda(item.pihak, nomorFaktur, kecualiHutangId: hutangId);
-    final newNominal = item.nominal + biayaTambahan - potongan;
+    // Faktur per barang (Odoo: selisih harga per baris bill): harga/diskon yang beda dari harga terima.
+    final perBarang = selisihPerBarang(item, baris);
+    final newNominal = item.nominal + perBarang.values.fold(0.0, (a, b) => a + b) + biayaTambahan - potongan;
     if (newNominal <= 0.0) {
       throw ArgumentError('Total faktur harus lebih dari 0');
     }
@@ -4147,6 +4150,9 @@ class IndopackRepository {
       status: (newNominal - paid <= 0.5) ? 'Lunas' : 'Belum Lunas',
     );
     db.store.hutangPiutangs[hutangId] = updated;
+    for (final e in perBarang.entries) {
+      await terapkanSelisihFaktur(item, e.value, nomorFaktur: nomorFaktur.trim(), kodeBarang: e.key);
+    }
     await terapkanSelisihFaktur(item, biayaTambahan - potongan, nomorFaktur: nomorFaktur.trim());
   }
 

@@ -12,14 +12,30 @@ const tipeSelisihHarga = 'SELISIH_HARGA';
 /// Penanda mutasi SELISIH_HARGA untuk bagian yang sudah keluar (jurnal ke HPP, bukan Persediaan).
 const selisihSudahKeluar = 'SUDAH_KELUAR';
 
+/// Satu baris faktur supplier (audit 2026-11 P4): harga per pcs di faktur dan diskon persen untuk satu barang.
+class BarisFaktur {
+  const BarisFaktur(this.kodeBarang, this.hargaFaktur, {this.diskonPersen = 0});
+  final String kodeBarang;
+  final double hargaFaktur, diskonPersen;
+
+  double get hargaBersih => hargaFaktur * (1 - diskonPersen / 100);
+}
+
+/// Referensi barang masuk di keterangan hutang ("... (Ref: PO/IPL/...)").
+String? refHutangPembelian(HutangPiutangEntity hutang) {
+  final ref = RegExp(r'Ref: ([^)]+)\)').firstMatch(hutang.keterangan)?.group(1)?.trim();
+  return ref == null || ref.isEmpty || ref == '-' ? null : ref;
+}
+
 extension SelisihFaktur on IndopackRepository {
   /// Terapkan [selisih] (Rp, + tambahan / − potongan) ke batch barang masuk yang ber-referensi sama
   /// dengan [hutang]. Mengembalikan jumlah batch yang disesuaikan (0 = barang masuknya tidak ditemukan).
-  Future<int> terapkanSelisihFaktur(HutangPiutangEntity hutang, double selisih, {String? nomorFaktur}) async {
+  /// Dengan [kodeBarang], selisih hanya untuk batch barang itu (faktur per barang).
+  Future<int> terapkanSelisihFaktur(HutangPiutangEntity hutang, double selisih, {String? nomorFaktur, String? kodeBarang}) async {
     if (selisih.abs() < 0.5) return 0;
-    final ref = RegExp(r'Ref: ([^)]+)\)').firstMatch(hutang.keterangan)?.group(1)?.trim();
-    if (ref == null || ref.isEmpty || ref == '-') return 0;
-    final batches = db.stockBatches.where((b) => b.noPoPabrik == ref).toList();
+    final ref = refHutangPembelian(hutang);
+    if (ref == null) return 0;
+    final batches = db.stockBatches.where((b) => b.noPoPabrik == ref && (kodeBarang == null || b.kodeBarang == kodeBarang)).toList();
     final totalPcs = batches.fold<int>(0, (s, b) => s + b.qtyMasuk);
     if (totalPcs <= 0) return 0;
     final perPcs = selisih / totalPcs;
@@ -70,5 +86,24 @@ extension SelisihFaktur on IndopackRepository {
     masihAda.forEach((k, v) => catat(k, v, null));
     sudahKeluar.forEach((k, v) => catat(k, v, selisihSudahKeluar));
     return batches.length;
+  }
+
+  /// Selisih per barang dari [baris] faktur: (harga bersih faktur − harga saat diterima) × qty diterima.
+  /// Harga saat diterima = harga di PO (tanpa ongkir), atau harga barang masuk tanpa PO.
+  Map<String, double> selisihPerBarang(HutangPiutangEntity hutang, List<BarisFaktur> baris) {
+    final ref = refHutangPembelian(hutang);
+    if (ref == null) return const {};
+    final hasil = <String, double>{};
+    for (final f in baris) {
+      final qty = db.stockBatches.where((b) => b.noPoPabrik == ref && b.kodeBarang == f.kodeBarang).fold<int>(0, (s, b) => s + b.qtyMasuk);
+      if (qty <= 0) continue;
+      final po = hutang.poId == null ? null : db.store.purchaseOrderItems.values.where((i) => i.poId == hutang.poId && i.kodeBarang == f.kodeBarang).firstOrNull;
+      final masuk = db.stockMovements.where((m) => m.tipe == 'MASUK' && m.kodeBarang == f.kodeBarang && (m.catatan ?? '').contains('Ref: $ref')).firstOrNull;
+      final terima = po?.hargaSatuan ?? masuk?.hargaSatuan;
+      if (terima == null) continue;
+      final selisih = ((f.hargaBersih - terima) * qty).roundToDouble();
+      if (selisih.abs() >= 0.5) hasil[f.kodeBarang] = selisih;
+    }
+    return hasil;
   }
 }
