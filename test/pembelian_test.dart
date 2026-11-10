@@ -716,6 +716,131 @@ void main() {
     expect(cek['Persediaan vs nilai FIFO']!.menurutData, closeTo(1600000, 0.5));
   });
 
+  test('returSupplier.poAsal.batchHabis: barang dari PO-A lama sudah habis dan PO-B sisa maka retur tertaut PO-B', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'CUP-FIFO', namaBarang: 'Cup FIFO', hargaBeli: 1000, stockQty: 100), isNew: true);
+    await r.saveSupplier(const SupplierEntity(id: 'S-SUP', nama: 'PT Supplier Maju', terminHari: 30));
+
+    // PO-A (lama, stok habis) dan PO-B (baru, sisa 100)
+    r.db.stockBatches.add(const StockBatchEntity(
+      id: 'BATCH-PO-A',
+      kodeBarang: 'CUP-FIFO',
+      qtyMasuk: 100,
+      qtyTersisa: 0, // Sudah habis
+      hargaBeliPabrik: 1000,
+      tanggalMasuk: 1000000,
+      noPoPabrik: 'PO-A',
+      supplierId: 'S-SUP',
+    ));
+    r.db.stockBatches.add(const StockBatchEntity(
+      id: 'BATCH-PO-B',
+      kodeBarang: 'CUP-FIFO',
+      qtyMasuk: 100,
+      qtyTersisa: 100, // Masih ada sisa
+      hargaBeliPabrik: 1200,
+      tanggalMasuk: 2000000,
+      noPoPabrik: 'PO-B',
+      supplierId: 'S-SUP',
+    ));
+
+    // Buat hutang terbuka tanpa poId eksplisit
+    await r.recordSupplierDebtOnReceipt('PT Supplier Maju', 120000, '2026-10-25', 'REF-PEMBELIAN');
+
+    // Retur 50 pcs
+    await r.returKeSupplier(
+      kodeBarang: 'CUP-FIFO',
+      qty: 50,
+      supplier: 'PT Supplier Maju',
+      alasan: 'Cacat produksi',
+    );
+
+    final kredit = r.db.store.hutangPiutangs.values.firstWhere((x) => x.id.startsWith('HTG-RETURSUP-'));
+    expect(kredit.poId, 'PO-B', reason: 'Harus tertaut ke PO-B karena batch PO-A sudah habis');
+  });
+
+  test('returSupplier.poAsal.tidakUrutTanggal: db stockBatches tidak urut tanggal tetap tertaut PO FIFO yang benar', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'CUP-SORT', namaBarang: 'Cup Sort', hargaBeli: 1000, stockQty: 200), isNew: true);
+    await r.saveSupplier(const SupplierEntity(id: 'S-SUP', nama: 'PT Supplier Maju', terminHari: 30));
+
+    // Masukkan ke stockBatches dengan urutan terbalik (tanggal baru di index 0, tanggal lama di index 1)
+    r.db.stockBatches.add(const StockBatchEntity(
+      id: 'BATCH-LATER',
+      kodeBarang: 'CUP-SORT',
+      qtyMasuk: 100,
+      qtyTersisa: 100,
+      hargaBeliPabrik: 1500,
+      tanggalMasuk: 9000000, // Tanggal lebih baru
+      noPoPabrik: 'PO-LATER',
+      supplierId: 'S-SUP',
+    ));
+    r.db.stockBatches.add(const StockBatchEntity(
+      id: 'BATCH-EARLIER',
+      kodeBarang: 'CUP-SORT',
+      qtyMasuk: 100,
+      qtyTersisa: 100,
+      hargaBeliPabrik: 1000,
+      tanggalMasuk: 1000000, // Tanggal lebih lama (FIFO tertua)
+      noPoPabrik: 'PO-EARLIER',
+      supplierId: 'S-SUP',
+    ));
+
+    await r.recordSupplierDebtOnReceipt('PT Supplier Maju', 200000, '2026-10-25', 'REF-PEMBELIAN');
+
+    await r.returKeSupplier(
+      kodeBarang: 'CUP-SORT',
+      qty: 50,
+      supplier: 'PT Supplier Maju',
+      alasan: 'Cacat cup',
+    );
+
+    final kredit = r.db.store.hutangPiutangs.values.firstWhere((x) => x.id.startsWith('HTG-RETURSUP-'));
+    expect(kredit.poId, 'PO-EARLIER', reason: 'Harus tertaut ke PO-EARLIER sesuai urutan tanggalMasuk FIFO');
+  });
+
+  test('returSupplier.poAsal.multiPo: retur memakai lebih dari satu PO tertaut ke PO qty terbesar dan sebut semua PO di keterangan', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'CUP-MULTI', namaBarang: 'Cup Multi', hargaBeli: 1000, stockQty: 100), isNew: true);
+    await r.saveSupplier(const SupplierEntity(id: 'S-SUP', nama: 'PT Supplier Maju', terminHari: 30));
+
+    // PO-1 (20 pcs tersisa) dan PO-2 (80 pcs tersisa)
+    r.db.stockBatches.add(const StockBatchEntity(
+      id: 'BATCH-PO-1',
+      kodeBarang: 'CUP-MULTI',
+      qtyMasuk: 20,
+      qtyTersisa: 20,
+      hargaBeliPabrik: 1000,
+      tanggalMasuk: 1000000,
+      noPoPabrik: 'PO-1',
+      supplierId: 'S-SUP',
+    ));
+    r.db.stockBatches.add(const StockBatchEntity(
+      id: 'BATCH-PO-2',
+      kodeBarang: 'CUP-MULTI',
+      qtyMasuk: 80,
+      qtyTersisa: 80,
+      hargaBeliPabrik: 1000,
+      tanggalMasuk: 2000000,
+      noPoPabrik: 'PO-2',
+      supplierId: 'S-SUP',
+    ));
+
+    await r.recordSupplierDebtOnReceipt('PT Supplier Maju', 100000, '2026-10-25', 'REF-PEMBELIAN');
+
+    // Retur 50 pcs (20 pcs dari PO-1, 30 pcs dari PO-2 -> PO-2 terbesar)
+    await r.returKeSupplier(
+      kodeBarang: 'CUP-MULTI',
+      qty: 50,
+      supplier: 'PT Supplier Maju',
+      alasan: 'Bocor',
+    );
+
+    final kredit = r.db.store.hutangPiutangs.values.firstWhere((x) => x.id.startsWith('HTG-RETURSUP-'));
+    expect(kredit.poId, 'PO-2', reason: 'Harus tertaut ke PO-2 dengan qty konsumsi terbesar (30 pcs vs 20 pcs)');
+    expect(kredit.keterangan, contains('PO-1'));
+    expect(kredit.keterangan, contains('PO-2'));
+  });
+
   test('terimaPo.atomik.barangTidakAda: barang belum terdaftar ditolak sebelum menulis, stok dan hutang tetap nol', () async {
     final r = IndopackRepository(AppDatabase());
     await r.saveProduct(const ProductEntity(kodeBarang: 'BARANG-ADA', namaBarang: 'Barang Ada', hargaBeli: 1000), isNew: true);

@@ -43,25 +43,53 @@ extension ReturSupplier on IndopackRepository {
     String referensiDoc = '',
   }) async {
     if (supplier.trim().isEmpty) throw ArgumentError('Pilih supplier tujuan retur.');
+
+    // Tentukan batch FIFO yang benar-benar dikonsumsi SEBELUM stok dikurangi (E1).
+    final batchesFifo = db.stockBatches
+        .where((b) => b.kodeBarang == kodeBarang && b.qtyTersisa > 0)
+        .toList()
+      ..sort((a, b) => a.tanggalMasuk.compareTo(b.tanggalMasuk));
+
+    final poQty = <String, int>{};
+    final poList = <String>[];
+    var sisaFifo = qty;
+    for (final b in batchesFifo) {
+      if (sisaFifo <= 0) break;
+      final take = math.min(b.qtyTersisa, sisaFifo);
+      sisaFifo -= take;
+      final rawPo = (b.noPoPabrik ?? '').trim();
+      if (rawPo.isNotEmpty) {
+        final po = db.store.purchaseOrders[rawPo] ??
+            db.store.purchaseOrders.values.where((p) => p.nomorPO == rawPo).firstOrNull;
+        final poId = po?.id ?? rawPo;
+        final poNomor = po?.nomorPO ?? rawPo;
+        poQty[poId] = (poQty[poId] ?? 0) + take;
+        if (!poList.contains(poNomor)) poList.add(poNomor);
+      }
+    }
+
+    String? poBatchId;
+    if (poQty.isNotEmpty) {
+      // Tautkan ke PO dengan qty terbesar
+      poBatchId = poQty.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+    }
+
     await recordReturBarang(kodeBarang: kodeBarang, qty: qty, isCustomerRetur: false, alasan: alasan, referensiDoc: referensiDoc);
     final mutasi = db.stockMovements.last;
     final nilai = (mutasi.qty * mutasi.hargaSatuan).roundToDouble();
-    final ref = referensiDoc.trim().isEmpty ? 'retur ${mutasi.qty} pcs $kodeBarang' : referensiDoc.trim();
+    final baseRef = referensiDoc.trim().isEmpty ? 'retur ${mutasi.qty} pcs $kodeBarang' : referensiDoc.trim();
+    final ref = poList.length > 1 ? '$baseRef · PO: ${poList.join(', ')}' : baseRef;
 
-    String? poAsalId;
-    final batchesBarang = db.stockBatches.where((b) => b.kodeBarang == kodeBarang).toList();
-    for (final b in batchesBarang) {
-      if ((b.noPoPabrik ?? '').isNotEmpty) {
-        final po = db.store.purchaseOrders[b.noPoPabrik] ??
-            db.store.purchaseOrders.values.where((p) => p.nomorPO == b.noPoPabrik).firstOrNull;
-        poAsalId = po?.id ?? b.noPoPabrik;
-        break;
-      }
-    }
+    // Urutan cadangan tetap: h.poId -> PO batch terpakai -> referensiDoc
+    String? poAsalId = poBatchId;
     if (poAsalId == null && referensiDoc.isNotEmpty) {
       final po = db.store.purchaseOrders[referensiDoc] ??
           db.store.purchaseOrders.values.where((p) => p.nomorPO == referensiDoc).firstOrNull;
-      if (po != null) poAsalId = po.id;
+      if (po != null) {
+        poAsalId = po.id;
+      } else if (referensiDoc.startsWith('PO-') || referensiDoc.startsWith('PO/')) {
+        poAsalId = referensiDoc;
+      }
     }
 
     var sisa = nilai;
