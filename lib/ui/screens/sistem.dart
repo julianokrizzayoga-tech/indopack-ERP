@@ -704,6 +704,7 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
   }
   late int _cup = _p.pcsPerJamCup, _bowl = _p.pcsPerJamBowl;
   late int _hariKirim = _p.hariKirim;
+  late int _efisiensi = _p.efisiensiPersen;
   late List<String> _telat = daftarAlasan(_p.alasanTelat, ALASAN_TELAT_BAWAAN);
   late List<String> _reject = daftarAlasan(_p.alasanReject, ALASAN_REJECT_BAWAAN);
   bool _busy = false;
@@ -773,6 +774,8 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
             GkCounter(label: 'Cup (PP Inject, PET)', value: _cup, min: 50, step: 50, onChanged: (v) => setState(() => _cup = v), format: (v) => '${angka(v)} / jam'),
             gap10,
             GkCounter(label: 'Paper bowl', value: _bowl, min: 50, step: 50, onChanged: (v) => setState(() => _bowl = v), format: (v) => '${angka(v)} / jam'),
+            gap10,
+            GkCounter(label: 'Efisiensi cetak (jeda, ganti tinta, dll.)', value: _efisiensi, min: 30, max: 150, step: 5, onChanged: (v) => setState(() => _efisiensi = v), format: (v) => '$v%'),
             gap10,
             Note('Jam tugas = screening + qty × jumlah warna ÷ kecepatan. Contoh: logo baru 1 warna, cup 5.000 → ${desimal(_baru)} + ${desimal(5000 / _cup)} = ${desimal(_baru + 5000 / _cup)} jam.'),
             ...() {
@@ -869,6 +872,7 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
         pcsPerJamCup: _cup,
         pcsPerJamBowl: _bowl,
         hariKirim: _hariKirim,
+        efisiensiPersen: _efisiensi,
         alasanTelat: _telat,
         alasanReject: _reject,
       );
