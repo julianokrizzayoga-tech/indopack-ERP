@@ -702,6 +702,7 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
     setState(() => _jk[idx] = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
   }
   late int _cup = _p.pcsPerJamCup, _bowl = _p.pcsPerJamBowl;
+  late int _hariKirim = _p.hariKirim;
   late List<String> _telat = daftarAlasan(_p.alasanTelat, ALASAN_TELAT_BAWAAN);
   late List<String> _reject = daftarAlasan(_p.alasanReject, ALASAN_REJECT_BAWAAN);
   bool _busy = false;
@@ -741,6 +742,14 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
             GkCounter(label: 'Logo baru (bikin screen)', value: _baru.round(), min: 0, max: 12, onChanged: (v) => setState(() => _baru = v.toDouble()), format: (v) => '$v jam'),
             gap10,
             GkCounter(label: 'Screen sudah ada', value: _ada.round(), min: 0, max: 12, onChanged: (v) => setState(() => _ada = v.toDouble()), format: (v) => '$v jam'),
+          ]),
+        ),
+        const SectionHeader('Pengiriman'),
+        GkCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkCounter(label: 'Hari kirim ekspedisi', value: _hariKirim, min: 0, max: 14, onChanged: (v) => setState(() => _hariKirim = v), format: (v) => '$v hari kerja'),
+            gap10,
+            const Note('Produksi dijadwalkan selesai sekian hari kerja sebelum tanggal barang dibutuhkan customer.'),
           ]),
         ),
         SectionHeader('Mesin', action: 'Tambah', onAction: () => _ubahMesin()),
@@ -858,6 +867,7 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
         jamScreenAda: _ada,
         pcsPerJamCup: _cup,
         pcsPerJamBowl: _bowl,
+        hariKirim: _hariKirim,
         alasanTelat: _telat,
         alasanReject: _reject,
       );
