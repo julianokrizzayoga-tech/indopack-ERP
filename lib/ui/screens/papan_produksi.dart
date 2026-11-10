@@ -64,6 +64,34 @@ class PapanProduksiScreen extends StatefulWidget {
 class _PapanProduksiScreenState extends State<PapanProduksiScreen> {
   TahapTugas? _f; // null = semua yang masih aktif
   String _q = '';
+  // Filter tanggal riwayat (owner 2026-11-09): tanggal selesai produksi, atau tanggal dibuat kalau belum selesai.
+  DateTimeRange? _rentang;
+  String _label = 'Semua tanggal';
+
+  bool _diRentang(ProductionTaskEntity t) {
+    final r = _rentang;
+    if (r == null) return true;
+    final ms = t.selesaiTimestamp ?? t.createdAt;
+    if (ms <= 0) return false;
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    return !d.isBefore(r.start) && d.isBefore(DateTime(r.end.year, r.end.month, r.end.day + 1));
+  }
+
+  Future<void> _pilihPeriode(String label) async {
+    final n = DateTime.now(), hari = DateTime(n.year, n.month, n.day);
+    final r = switch (label) {
+      '7 hari' => DateTimeRange(start: hari.subtract(const Duration(days: 6)), end: hari),
+      'Bulan ini' => DateTimeRange(start: DateTime(n.year, n.month), end: hari),
+      'Bulan lalu' => DateTimeRange(start: DateTime(n.year, n.month - 1), end: DateTime(n.year, n.month, 0)),
+      'Pilih tanggal' => await showDateRangePicker(context: context, firstDate: DateTime(2024), lastDate: hari.add(const Duration(days: 365)), initialDateRange: _rentang),
+      _ => null,
+    };
+    if (label == 'Pilih tanggal' && r == null) return;
+    setState(() {
+      _rentang = r;
+      _label = r == null ? 'Semua tanggal' : (label == 'Pilih tanggal' ? '${tglPendek(r.start)} – ${tglPendek(r.end)}' : label);
+    });
+  }
 
   String _jamTgl(DateTime d) => '${tglPendek(d)} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
@@ -75,7 +103,7 @@ class _PapanProduksiScreenState extends State<PapanProduksiScreen> {
         final kurang = repo.kekuranganStokTugas([for (final j in jadwal.tugas) j.task]);
         final semua = [
           for (final t in gk.db.store.productionTasks.values)
-            if (!t.status.toLowerCase().contains('batal')) (t, tahapTugas(t, kurang)),
+            if (!t.status.toLowerCase().contains('batal') && _diRentang(t)) (t, tahapTugas(t, kurang)),
         ];
         final jumlah = {for (final s in TahapTugas.values) s: semua.where((x) => x.$2 == s).length};
         final q = _q.trim().toLowerCase();
@@ -102,6 +130,12 @@ class _PapanProduksiScreenState extends State<PapanProduksiScreen> {
               onChanged: (v) => setState(() => _f = v),
             ),
             gap10,
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final p in const ['Semua tanggal', '7 hari', 'Bulan ini', 'Bulan lalu', 'Pilih tanggal'])
+                ChoiceTag(p == 'Pilih tanggal' && _rentang != null && !const ['7 hari', 'Bulan ini', 'Bulan lalu'].contains(_label) ? _label : p,
+                    kecil: true, selected: _label == p || (p == 'Pilih tanggal' && !const ['Semua tanggal', '7 hari', 'Bulan ini', 'Bulan lalu'].contains(_label)), onTap: () => _pilihPeriode(p)),
+            ]),
+            gap10,
             GkField(label: 'Cari customer, barang, no. tugas/invoice', onChanged: (v) => setState(() => _q = v), white: true, icon: Icons.search_rounded),
             gap10,
             if (isi.isEmpty)
@@ -117,7 +151,7 @@ class _PapanProduksiScreenState extends State<PapanProduksiScreen> {
                     final ket = s.aktif
                         ? [
                             if (dl != null) 'deadline ${tglPendek(dl)} ${t.deadlineJam}',
-                            if (selesaiRencana != null) 'perkiraan ${_jamTgl(selesaiRencana)}${rencana!.telat ? ' (lewat deadline)' : ''}',
+                            if (selesaiRencana != null) 'perkiraan ${_jamTgl(selesaiRencana)}${rencana!.telat ? (jadwal.aturan.hariKirim > 0 ? ' (lewat batas produksi, ${jadwal.aturan.hariKirim} hari kerja sebelum deadline untuk kirim)' : ' (lewat deadline)') : ''}',
                             if (kurang[t.id] != null) 'stok cup kurang ${angka(kurang[t.id]!)} pcs',
                             if (s == TahapTugas.terkendala && (t.alasanKendala ?? '').isNotEmpty) t.alasanKendala!,
                           ].join(' · ')
@@ -141,7 +175,7 @@ class _PapanProduksiScreenState extends State<PapanProduksiScreen> {
                     );
                   }(),
               ]),
-            if (isi.length > 150) Padding(padding: EdgeInsets.only(top: 8), child: Text('Menampilkan 150 teratas. Persempit dengan pencarian.', style: tSmall)),
+            if (isi.length > 150) Padding(padding: EdgeInsets.only(top: 8), child: Text('Menampilkan 150 teratas. Persempit dengan tanggal atau pencarian.', style: tSmall)),
           ],
         );
       });
