@@ -70,5 +70,10 @@ Jangan menulis "selesai" untuk yang belum diuji.
 - [Batch 4, wajib tiap commit] Jalankan `git diff --stat --cached` sebelum commit: jumlah baris berubah per file harus
   sesuai yang memang diubah. Untuk setiap tautan dokumen (poId, supplierId, invoiceId) tanya: berasal dari data yang
   dipakai transaksi INI? Kalau dari daftar umum / elemen pertama = salah.
+- [Perbaikan B4] Instruksi "jangan menduplikasi logika X" berarti panggil/kembangkan fungsi yang ada. E1 menyalin urutan
+  FIFO `ambilStokFifo` ke retur dan menambah cadangan `referensiDoc` yang tidak diminta. Jangan tambah perilaku di luar tugas.
+- [Akuntansi] Satu angka jangan dipakai untuk dua arti. Modal FIFO (harga + ongkir) = nilai stok; harga beli/faktur = nilai
+  tagihan supplier. Retur, selisih faktur, dan hutang memakai harga tagihan; persediaan dan HPP memakai modal. Selisihnya
+  dijurnal ke akun beban/selisih, tidak hilang.
 - [Batch 1] Yang sudah benar dan harus dipertahankan: laporan jujur dengan file:baris, png disebut, analyze/test hijau,
   tidak menyentuh file impor, tidak push.

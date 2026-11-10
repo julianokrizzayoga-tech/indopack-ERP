@@ -41,3 +41,31 @@ Dua pelajaran ini sudah ada di bagian "Pelajaran" aturan (Batch 4). Sebelum comm
 `git diff --stat`: jumlah baris berubah harus sesuai yang memang diubah.
 
 Satu cacat = satu commit. `flutter analyze` + `flutter test` PENUH sebelum tiap commit. Jangan deploy, jangan push.
+
+## E3. Nota kredit retur memakai modal + ongkir, bukan harga beli supplier (ditemukan uji akuntansi Claude, 2026-11-11)
+
+**Bukti:** `test/akuntansi_alur_test.dart` (ditulis Claude, angka dihitung manual). Skenario: terima 1.000 pcs × Rp1.000 +
+ongkir Rp50.000 (modal Rp1.050/pcs), retur 100 pcs. App: sisa hutang Rp895.000, kas akhir Rp9.805.000. Benar: Rp900.000
+dan Rp9.800.000, plus kerugian Rp5.000.
+
+**Lokasi:** `lib/core/retur_supplier.dart`, `returKeSupplier`: `nilai = mutasi.qty * mutasi.hargaSatuan` (hargaSatuan =
+modal FIFO termasuk ongkir per pcs).
+
+**Kenapa salah (dasar akuntansi):** supplier mengembalikan HARGA BELI, bukan ongkir ekspedisi yang kita bayar ke pihak
+lain. Persediaan keluar sebesar modal FIFO (Rp105.000, sudah benar), tapi hutang hanya berkurang sebesar harga beli
+(Rp100.000). Selisihnya (ongkir barang yang diretur, Rp5.000) adalah kerugian. Odoo: retur memakai nilai layer stok
+untuk persediaan, refund vendor memakai harga di bill; selisih ke akun selisih harga/beban.
+
+**Kenapa terjadi:** satu angka (`mutasi.hargaSatuan`) dipakai untuk dua hal berbeda: nilai stok keluar dan nilai tagihan
+ke supplier. Lihat Pelajaran baru di aturan.
+
+**Perbaikan:**
+1. Nilai nota kredit = qty × harga beli supplier per batch yang dikonsumsi: harga faktur bila hutang PO sudah lengkap
+   fakturnya, selain itu `hargaSatuan` item PO; tanpa PO = modal FIFO (perilaku lama).
+2. Selisih (modal FIFO keluar − nilai nota kredit) dijurnal Dr 5300 Kerugian Persediaan / Cr 2150, supaya kliring 2150
+   tetap nol. Jangan ubah jurnal stok keluar.
+3. Pakai satu fungsi FIFO yang ada (lihat Pelajaran: jangan menulis ulang urutan FIFO `ambilStokFifo`). Kalau perlu
+   rincian batch, buat `ambilStokFifo` mengembalikan rincian itu dan pakai di retur; hapus salinan urutan FIFO yang
+   dibuat di E1.
+4. **Jangan ubah angka harapan di `test/akuntansi_alur_test.dart`.** Test itu acuan; commit bersama perbaikan. Test lama
+   yang mengharap nilai retur = modal FIFO boleh disesuaikan, sebut di laporan mana saja dan kenapa.
