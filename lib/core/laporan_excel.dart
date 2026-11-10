@@ -1061,9 +1061,16 @@ class LaporanExcel {
       if (t.kategori.toLowerCase().contains('aset')) aset[b] = (aset[b] ?? 0) + t.nominal; // sama dengan akuntansi: kategori "aset"
       if (t.kategori == 'Pengembalian Modal / Dividen') saham[b] = (saham[b] ?? 0) + t.nominal;
     }
-    // Beban operasional dari jurnal. Tidak ikut: ongkir kirim (6100), fee marketing (6200), beban produksi (6500) karena
-    // sudah masuk modal per pcs di Master List; penyusutan (6400) punya kolom sendiri.
-    const akunOps = {Akun.BIAYA_OPERASIONAL, Akun.BEBAN_PENJUALAN, Akun.BEBAN_UMUM, Akun.BEBAN_LAIN};
+    // Beban operasional dari jurnal (Pilihan A owner): semua akun beban 6xxx KECUALI
+    // 6100 (ongkir kirim), 6200 (fee marketing), dan 6400 (penyusutan, punya kolom sendiri).
+    // Jadi 6500 (Beban Produksi: listrik, perawatan mesin, tinta, bahan kemas) ikut ke Biaya Operasional.
+    const akunOps = {
+      Akun.BIAYA_OPERASIONAL,
+      Akun.BEBAN_PRODUKSI,
+      Akun.BEBAN_PENJUALAN,
+      Akun.BEBAN_UMUM,
+      Akun.BEBAN_LAIN,
+    };
     for (final j in (await repo.laporanJurnal(dari, sampai))?.jurnal ?? const <JurnalBaru>[]) {
       final b = bulanDari(j.jurnal.tanggal);
       for (final x in j.baris.where((x) => akunOps.contains(x.akun))) {

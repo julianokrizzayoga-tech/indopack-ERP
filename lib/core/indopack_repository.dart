@@ -239,7 +239,8 @@ class RincianHpp {
 
   double get total =>
       // Aturan owner (sama dengan Excel Master List): diskon ke customer = biaya, jadi menambah modal.
-      modalCup + modalTutup + modalSablon + feeMarketing + ongkirKirim + biayaLain + bahan + bahanSablon + bahanKemas + diskon;
+      // Taksiran bahan sablon dan bahan kemas bulanan tidak masuk modal (ikut biaya operasional di beban produksi 6500).
+      modalCup + modalTutup + modalSablon + feeMarketing + ongkirKirim + biayaLain + bahan + diskon;
   double? get marginPersen =>
       (hargaJual != null && hargaJual! > 0.0) ? (hargaJual! - total) / hargaJual! * 100.0 : null;
   double get hargaSaran => (total / (1 - targetMargin / 100.0) / 5.0).ceilToDouble() * 5.0;
@@ -2569,7 +2570,7 @@ class IndopackRepository {
         enrichedItems.add(it.copyWith(
           modalCup: h.modalCup,
           modalTutup: tutup,
-          modalSablon: h.modalSablon + h.bahanSablon,
+          modalSablon: h.modalSablon,
           feeMarketing: fee,
           ongkirKirim: h.ongkirKirim,
           diskonItem: h.diskon,
@@ -2723,11 +2724,11 @@ class IndopackRepository {
       subtotal: item.qty * item.hargaSatuan,
       modalCup: h.modalCup,
       modalTutup: tutup,
-      modalSablon: perluProduksi(item) ? h.modalSablon + h.bahanSablon : 0.0,
+      modalSablon: perluProduksi(item) ? h.modalSablon : 0.0,
       feeMarketing: fee,
       ongkirKirim: h.ongkirKirim,
       diskonItem: h.diskon,
-      totalModalPerPcs: h.total - h.modalTutup + tutup - h.feeMarketing + fee - (perluProduksi(item) ? 0.0 : h.modalSablon + h.bahanSablon),
+      totalModalPerPcs: h.total - h.modalTutup + tutup - h.feeMarketing + fee - (perluProduksi(item) ? 0.0 : h.modalSablon),
     );
     // Total ikut aturan invoice: diskon persen dan PPN (bila tidak termasuk harga).
     final kenaPpn = inv.ppnPersen > 0 && !inv.ppnTermasuk ? 1 + inv.ppnPersen / 100 : 1.0;

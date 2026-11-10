@@ -123,4 +123,130 @@ void main() {
     expect((n('G3'), n('H3')), (100000.0, 1200000.0), reason: 'penyusutan 1/12, biaya aset tetap info uang keluar');
     expect((pv['J3']!.f, n('J3')), ('E3-F3-G3', 700000.0 - n('F3') - 100000));
   });
+
+  test('pivot1Tahun.pilihanA: kas listrik dan tinta masuk ops pivot, modal invoice tanpa taksiran bahan, nett profit pivot = laba rugi jurnal', () async {
+    // 1. Kas keluar bulan Oktober agar biayaBahanBulanan menghasilkan taksiran sablon > 0
+    db.store.cashflowTransactions['KB-OKT'] = const CashflowTransactionEntity(
+      id: 'KB-OKT',
+      tanggal: '2026-10-15',
+      timestamp: 1,
+      nominal: 500000,
+      kategori: 'Tinta & bahan',
+      tipe: 'KELUAR',
+      metodePembayaran: 'Bank',
+      keterangan: 'Belanja tinta sablon',
+      statusApproval: 'Disetujui',
+    );
+    db.store.productionTasks['TASK-OKT'] = ProductionTaskEntity(
+      id: 'TASK-OKT',
+      nomorTask: 'PRD-OKT',
+      kodeBarang: 'CUP',
+      namaBarang: 'PP 14 oz',
+      qtyTarget: 5000,
+      deadlineTanggal: '2026-10-20',
+      status: 'Selesai',
+      selesaiTimestamp: DateTime(2026, 10, 20).millisecondsSinceEpoch,
+    );
+
+    // Taksiran bahan sablon dihitung dari bulan lalu tapi TIDAK masuk total HPP (Pilihan A)
+    final bb = repo.biayaBahanBulanan('2026-11-05');
+    expect(bb.sablon, 100.0);
+    final hpp = await repo.rincianHpp('C', 'CUP');
+    expect(hpp.bahanSablon, 100.0);
+    expect(hpp.total, equals(hpp.modalCup + hpp.modalTutup + hpp.modalSablon + hpp.feeMarketing + hpp.ongkirKirim + hpp.biayaLain + hpp.bahan + hpp.diskon));
+
+    // 2. Transaksi November 2026
+    db.store.products['CUP'] = db.store.products['CUP']!.copyWith(stockQty: 5000);
+    db.stockBatches.add(const StockBatchEntity(
+      id: 'B-NOV',
+      kodeBarang: 'CUP',
+      noPoPabrik: 'PO-NOV',
+      tanggalMasuk: 1,
+      qtyMasuk: 5000,
+      qtyTersisa: 5000,
+      hargaBeliPabrik: 300,
+    ));
+
+    // Buat invoice baru di November
+    await repo.createInvoiceAtomic(
+      inv('I-NOV', '2026-11-06').copyWith(
+        subtotal: 1000000,
+        totalAkhir: 1000000,
+        remainingAmount: 1000000,
+      ),
+      const [
+        InvoiceItemEntity(
+          id: 'I-NOV-1',
+          invoiceId: 'I-NOV',
+          no: 1,
+          kodeBarang: 'CUP',
+          namaBarang: 'PP 14 oz',
+          qty: 1000,
+          hargaSatuan: 1000,
+          subtotal: 1000000,
+          printSablon: '1 Warna',
+        ),
+      ],
+    );
+
+    // Modal per pcs invoice baru tidak memuat taksiran bahan
+    final itemInvoice = db.store.invoiceItems['I-NOV-1']!;
+    expect(itemInvoice.modalSablon, 0.0, reason: 'tanpa BOM, modalSablon 0 tanpa taksiran bahanSablon');
+    expect(itemInvoice.totalModalPerPcs, 300.0, reason: 'modalCup 300 tanpa tambahan bahanSablon');
+
+    // Kirim pesanan agar stok keluar FIFO dan jurnal HPP terbentuk
+    await repo.createSuratJalan(const SuratJalanEntity(
+      id: 'SJ-NOV',
+      nomorSuratJalan: 'SJ/NOV',
+      invoiceId: 'I-NOV',
+      tanggal: '2026-11-07',
+    ));
+    await repo.updateSuratJalanKurir('SJ-NOV', 'Kurir');
+    await repo.keluarkanStokTerkirim('2026-11-07');
+
+    // 3. Kas keluar Listrik dan Tinta di bulan November
+    db.store.cashflowTransactions['K-LISTRIK'] = const CashflowTransactionEntity(
+      id: 'K-LISTRIK',
+      tanggal: '2026-11-10',
+      timestamp: 1,
+      nominal: 200000,
+      kategori: 'Listrik',
+      tipe: 'KELUAR',
+      metodePembayaran: 'Bank',
+      keterangan: 'Listrik gudang November',
+      statusApproval: 'Disetujui',
+    );
+    db.store.cashflowTransactions['K-TINTA'] = const CashflowTransactionEntity(
+      id: 'K-TINTA',
+      tanggal: '2026-11-12',
+      timestamp: 2,
+      nominal: 150000,
+      kategori: 'Tinta & bahan',
+      tipe: 'KELUAR',
+      metodePembayaran: 'Bank',
+      keterangan: 'Tinta sablon November',
+      statusApproval: 'Disetujui',
+    );
+
+    // Posting jurnal sampai 30 November 2026
+    await repo.postingJurnal('2026-11-30');
+    final lj = await repo.laporanJurnal('2026-11-01', '2026-11-30');
+    expect(lj, isNotNull);
+    final labaRugiJurnal = lj!.laporan.labaPeriode;
+
+    // Buat laporan Masterlist
+    final logo = File('assets/logo_ipl.png').readAsBytesSync();
+    final x = await LaporanExcel.buat(repo, ModulLaporan.masterlist, '2026-11-01', '2026-11-30', logo: logo);
+    final pv = selSheet(x, 5);
+    double n(String ref) => double.parse(pv[ref]!.v);
+
+    // Kas listrik dan tinta masuk Biaya Operasional Pivot (Kolom F)
+    expect(n('F3'), 350000.0, reason: 'Beban produksi 6500 (200rb + 150rb) masuk ke Biaya Operasional Pivot');
+
+    // Nett Profit Pivot = Laba Rugi jurnal (selisih <= Rp 1)
+    expect(pv['J3']!.f, 'E3-F3-G3');
+    final nettProfitPivot = n('J3');
+    expect(nettProfitPivot, 350000.0, reason: 'Omset 1jt - Modal 300rb - Biaya Ops 350rb = 350rb');
+    expect((nettProfitPivot - labaRugiJurnal).abs(), lessThanOrEqualTo(1.0));
+  });
 }
