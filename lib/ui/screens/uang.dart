@@ -1269,7 +1269,7 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
         final daftarRek = {for (final x in semua) if (x.rekening != null) x.rekening!}.toList()..sort();
         final m = _rekening == null ? semua : semua.where((x) => x.rekening == _rekening).toList();
         bool cocok(BankMutationEntity x) => (x.matchedTransactionId ?? '').isNotEmpty;
-        bool adaSaran(BankMutationEntity x) => !_abaikanSaran.contains(x.id) && (repo.saranPelunasanMutasi(x) != null || repo.saranHutangMutasi(x) != null);
+        bool adaSaran(BankMutationEntity x) => !_abaikanSaran.contains(x.id) && (repo.saranPelunasanMutasi(x) != null || repo.saranHutangMutasi(x) != null || repo.calonPasanganKas(x).length > 1);
         final cek = m.where((x) => !cocok(x) && adaSaran(x)).toList();
         final belum = m.where((x) => !cocok(x) && !adaSaran(x)).toList();
         final sudah = m.where(cocok).toList();
@@ -1426,6 +1426,7 @@ class _KartuSaranMutasi extends StatelessWidget {
   Widget build(BuildContext context) {
     final inv = gk.repo.saranInvoiceMutasi(x);
     final h = inv == null ? gk.repo.saranHutangMutasi(x) : null;
+    final calonKas = (inv == null && h == null) ? gk.repo.calonPasanganKas(x) : const <CashflowTransactionEntity>[];
     final pas = inv != null && (inv.remainingAmount - x.nominal).abs() < 1;
     return GkCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1436,7 +1437,9 @@ class _KartuSaranMutasi extends StatelessWidget {
               'Catat sebagai pembayaran supaya tidak jadi pemasukan dobel.',
               style: TextStyle(fontSize: 12, color: GK.amber))
         else if (h != null)
-          Text('Sama dengan sisa hutang ke ${h.pihak}. Catat sebagai pembayaran hutang supaya hutang tertutup.', style: TextStyle(fontSize: 12, color: GK.amber)),
+          Text('Sama dengan sisa hutang ke ${h.pihak}. Catat sebagai pembayaran hutang supaya hutang tertutup.', style: TextStyle(fontSize: 12, color: GK.amber))
+        else if (calonKas.length > 1)
+          Text('Ada ${calonKas.length} transaksi kas bertanggal dan nominal sama. Pilih pasangan yang sesuai:', style: TextStyle(fontSize: 12, color: GK.amber)),
         gap10,
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (inv != null) ...[
@@ -1447,6 +1450,18 @@ class _KartuSaranMutasi extends StatelessWidget {
           if (h != null)
             GkButton('Catat bayar hutang ${h.pihak}', small: true, icon: Icons.check_rounded,
                 onTap: () => gk.act(context, (r) => r.lunasiDariMutasi(x.id, hutangId: h.id), done: 'Pembayaran hutang dicatat')),
+          if (calonKas.length > 1)
+            for (final tx in calonKas)
+              GkButton(
+                'Pasangkan dengan ${tx.kategori}${tx.keterangan.isNotEmpty ? ' (${tx.keterangan})' : ''}',
+                small: true,
+                icon: Icons.link_rounded,
+                onTap: () => gk.act(
+                  context,
+                  (r) => r.pasangkanMutasiDenganKas(x.id, tx.id),
+                  done: 'Mutasi dipasangkan dengan ${tx.kategori}',
+                ),
+              ),
           GkButton('Bukan, catat biasa', kind: BtnKind.text, small: true, onTap: onAbaikan),
         ]),
       ]),

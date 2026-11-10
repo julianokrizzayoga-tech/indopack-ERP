@@ -8589,36 +8589,52 @@ class IndopackRepository {
       final arah = mut.keterangan.startsWith(PREFIX_MUTASI_MASUK)
           ? 'MASUK'
           : (mut.keterangan.startsWith(PREFIX_MUTASI_KELUAR) ? 'KELUAR' : null);
-      final tautan = transactions.indexWhere((tx) => tx.referensiTransaksi == 'MUTASI-${mut.id}' || tx.buktiPath == 'MUTASI-${mut.id}');
-      final matchIdx = tautan >= 0 ? tautan : transactions.indexWhere((tx) {
-        if ((tx.nominal - mut.nominal).abs() >= 0.01) return false;
-        if (mut.rekening != null && (tx.sumberDana ?? '').isNotEmpty && tx.sumberDana != mut.rekening) return false;
-        if (idMutasiLokal.contains(tx.referensiTransaksi)) return false;
-        if (arah != null && tx.tipe != arah) return false;
-        if (tx.metodePembayaran.toLowerCase().contains('tunai')) return false;
-        final sameDate = normalTanggal(tx.tanggal) == normalTanggal(mut.tanggal);
-        final matchRef = tx.referensiTransaksi != null &&
-            tx.referensiTransaksi!.trim().isNotEmpty &&
-            mut.keterangan
-                .toLowerCase()
-                .contains(tx.referensiTransaksi!.toLowerCase());
-        final matchKet = tx.keterangan.trim().isNotEmpty &&
-            mut.keterangan
-                .toLowerCase()
-                .contains(tx.keterangan.toLowerCase());
-        return sameDate || matchRef || matchKet;
-      });
-      if (matchIdx >= 0) {
-        final match = transactions.removeAt(matchIdx);
+      final tautan = transactions.indexWhere((tx) =>
+          tx.referensiTransaksi == 'MUTASI-${mut.id}' ||
+          tx.buktiPath == 'MUTASI-${mut.id}' ||
+          (mut.matchedTransactionId != null && tx.id == mut.matchedTransactionId));
+      if (tautan >= 0) {
+        final match = transactions.removeAt(tautan);
         db.bankMutations[i] = mut.copyWith(
           isMatched: true,
           matchedTransactionId: match.id,
         );
       } else {
-        db.bankMutations[i] = mut.copyWith(
-          isMatched: false,
-          matchedTransactionId: null,
-        );
+        final candidateIndices = <int>[];
+        for (int tIdx = 0; tIdx < transactions.length; tIdx++) {
+          final tx = transactions[tIdx];
+          if ((tx.nominal - mut.nominal).abs() >= 0.01) continue;
+          if (mut.rekening != null && (tx.sumberDana ?? '').isNotEmpty && tx.sumberDana != mut.rekening) continue;
+          if (idMutasiLokal.contains(tx.referensiTransaksi)) continue;
+          if (arah != null && tx.tipe != arah) continue;
+          if (tx.metodePembayaran.toLowerCase().contains('tunai')) continue;
+          final sameDate = normalTanggal(tx.tanggal) == normalTanggal(mut.tanggal);
+          final matchRef = tx.referensiTransaksi != null &&
+              tx.referensiTransaksi!.trim().isNotEmpty &&
+              mut.keterangan
+                  .toLowerCase()
+                  .contains(tx.referensiTransaksi!.toLowerCase());
+          final matchKet = tx.keterangan.trim().isNotEmpty &&
+              mut.keterangan
+                  .toLowerCase()
+                  .contains(tx.keterangan.toLowerCase());
+          if (sameDate || matchRef || matchKet) {
+            candidateIndices.add(tIdx);
+          }
+        }
+        // Audit R3 (D2): jika >1 kas calon pasangan, JANGAN pasangkan otomatis
+        if (candidateIndices.length == 1) {
+          final match = transactions.removeAt(candidateIndices.first);
+          db.bankMutations[i] = mut.copyWith(
+            isMatched: true,
+            matchedTransactionId: match.id,
+          );
+        } else {
+          db.bankMutations[i] = mut.copyWith(
+            isMatched: false,
+            matchedTransactionId: null,
+          );
+        }
       }
     }
   }

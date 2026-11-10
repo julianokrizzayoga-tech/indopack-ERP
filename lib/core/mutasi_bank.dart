@@ -1,5 +1,9 @@
 // Rekonsiliasi mutasi bank dan cek saldo rekening koran.
 import 'akuntansi.dart' show normalTanggal;
+import 'catat_galat.dart';
+import 'entities.dart';
+import 'firestore_sync_manager.dart';
+import 'helpers.dart' show PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK;
 import 'indopack_repository.dart';
 
 class RekonsiliasiSaldoInfo {
@@ -68,5 +72,54 @@ extension MutasiBankSaldo on IndopackRepository {
       saldoApp: saldoApp,
       selisih: selisih,
     );
+  }
+
+  /// Transaksi kas yang nominal, tanggal, dan arahnya sama dengan mutasi bank
+  List<CashflowTransactionEntity> calonPasanganKas(BankMutationEntity mut) {
+    final arah = mut.keterangan.startsWith(PREFIX_MUTASI_MASUK)
+        ? 'MASUK'
+        : (mut.keterangan.startsWith(PREFIX_MUTASI_KELUAR) ? 'KELUAR' : null);
+    final idMutasiLokal = {for (final m in db.bankMutations) 'MUTASI-${m.id}'};
+    final matchedKasIds = {
+      for (final m in db.bankMutations)
+        if (m.isMatched && m.matchedTransactionId != null && m.id != mut.id)
+          m.matchedTransactionId!
+    };
+
+    return db.store.cashflowTransactions.values.where((tx) {
+      if (matchedKasIds.contains(tx.id)) return false;
+      if ((tx.nominal - mut.nominal).abs() >= 0.01) return false;
+      if (mut.rekening != null && (tx.sumberDana ?? '').isNotEmpty && tx.sumberDana != mut.rekening) return false;
+      if (idMutasiLokal.contains(tx.referensiTransaksi) && tx.referensiTransaksi != 'MUTASI-${mut.id}') return false;
+      if (arah != null && tx.tipe != arah) return false;
+      if (tx.metodePembayaran.toLowerCase().contains('tunai')) return false;
+      final sameDate = normalTanggal(tx.tanggal) == normalTanggal(mut.tanggal);
+      final matchRef = tx.referensiTransaksi != null &&
+          tx.referensiTransaksi!.trim().isNotEmpty &&
+          mut.keterangan.toLowerCase().contains(tx.referensiTransaksi!.toLowerCase());
+      final matchKet = tx.keterangan.trim().isNotEmpty &&
+          mut.keterangan.toLowerCase().contains(tx.keterangan.toLowerCase());
+      return sameDate || matchRef || matchKet;
+    }).toList();
+  }
+
+  /// Pasangkan mutasi bank secara manual dengan transaksi kas pilihan admin.
+  Future<void> pasangkanMutasiDenganKas(String mutasiId, String kasId) async {
+    final mIdx = db.bankMutations.indexWhere((m) => m.id == mutasiId);
+    if (mIdx < 0) return;
+    final tx = db.store.cashflowTransactions[kasId];
+    if (tx == null) return;
+    db.bankMutations[mIdx] = db.bankMutations[mIdx].copyWith(
+      isMatched: true,
+      matchedTransactionId: kasId,
+    );
+    if ((tx.referensiTransaksi ?? '').isEmpty) {
+      db.store.cashflowTransactions[kasId] = tx.copyWith(referensiTransaksi: 'MUTASI-$mutasiId');
+      try {
+        await FirestoreSyncManager.syncCashflowTransaction(db.store.cashflowTransactions[kasId]!);
+      } catch (e) {
+        catatGalat('repo.pasangkanMutasi', e);
+      }
+    }
   }
 }
