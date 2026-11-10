@@ -1554,6 +1554,8 @@ class HutangPiutangEntity {
 
   /// Id customer atau supplier master, supaya riwayat tidak putus kalau namanya berubah. Kosong untuk mitra dan data lama.
   final String? pihakId;
+  /// Id supplier untuk hutang pembelian, supaya termin dan retur mencari lewat ID.
+  final String? supplierId;
   /// PPN Masukan di dalam nominal (faktur supplier PKP).
   final double ppn;
 
@@ -1573,6 +1575,7 @@ class HutangPiutangEntity {
     this.poId,
     int? createdAt,
     this.pihakId,
+    this.supplierId,
     this.ppn = 0.0,
   }) : createdAt = createdAt ?? 0;
 
@@ -1592,6 +1595,7 @@ class HutangPiutangEntity {
     Object? poId = _sentinel,
     int? createdAt,
     String? pihakId,
+    Object? supplierId = _sentinel,
     double? ppn,
   }) =>
       HutangPiutangEntity(
@@ -1610,6 +1614,7 @@ class HutangPiutangEntity {
         poId: identical(poId, _sentinel) ? this.poId : poId as String?,
         createdAt: createdAt ?? this.createdAt,
         pihakId: pihakId ?? this.pihakId,
+        supplierId: identical(supplierId, _sentinel) ? this.supplierId : supplierId as String?,
         ppn: ppn ?? this.ppn,
       );
 
@@ -1629,6 +1634,7 @@ class HutangPiutangEntity {
         'poId': poId,
         'createdAt': createdAt,
         if (pihakId != null) 'pihakId': pihakId,
+        if (supplierId != null) 'supplierId': supplierId,
         'ppn': ppn,
       };
 
@@ -1648,6 +1654,7 @@ class HutangPiutangEntity {
         poId: data['poId'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
         pihakId: data['pihakId'] as String?,
+        supplierId: data['supplierId'] as String? ?? (data['tipe'] == 'HUTANG' ? data['pihakId'] as String? : null),
         ppn: (data['ppn'] as num?)?.toDouble() ?? 0.0,
       );
 }
@@ -2912,6 +2919,7 @@ class KaryawanEntity {
 /// [supplier] = nama supplier (sama dengan perbandingan harga & PO).
 class PenawaranSupplierEntity {
   final String id;
+  final String supplierId;
   final String supplier;
   final String kodeBarang;
   final double harga;
@@ -2927,6 +2935,7 @@ class PenawaranSupplierEntity {
 
   const PenawaranSupplierEntity({
     required this.id,
+    this.supplierId = '',
     required this.supplier,
     required this.kodeBarang,
     required this.harga,
@@ -2942,6 +2951,7 @@ class PenawaranSupplierEntity {
 
   PenawaranSupplierEntity copyWith({
     String? id,
+    String? supplierId,
     String? supplier,
     String? kodeBarang,
     double? harga,
@@ -2954,6 +2964,7 @@ class PenawaranSupplierEntity {
   }) =>
       PenawaranSupplierEntity(
         id: id ?? this.id,
+        supplierId: supplierId ?? this.supplierId,
         supplier: supplier ?? this.supplier,
         kodeBarang: kodeBarang ?? this.kodeBarang,
         harga: harga ?? this.harga,
@@ -2966,6 +2977,7 @@ class PenawaranSupplierEntity {
       );
 
   Map<String, dynamic> toFirestoreMap() => {
+        if (supplierId.isNotEmpty) 'supplierId': supplierId,
         'supplier': supplier,
         'kodeBarang': kodeBarang,
         'harga': harga,
@@ -2979,6 +2991,7 @@ class PenawaranSupplierEntity {
 
   factory PenawaranSupplierEntity.fromFirestore(String id, Map<String, dynamic> d) => PenawaranSupplierEntity(
         id: id,
+        supplierId: d['supplierId'] as String? ?? '',
         supplier: d['supplier'] as String? ?? '',
         kodeBarang: d['kodeBarang'] as String? ?? '',
         harga: (d['harga'] as num?)?.toDouble() ?? 0.0,

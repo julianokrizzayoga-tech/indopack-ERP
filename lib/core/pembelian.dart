@@ -40,8 +40,10 @@ Future<void> terimaPo(
   final tgl = tanggal ?? Formatters.getCurrentDateStr();
   final totalBaik = baris.fold(0, (a, b) => a + b.baik);
   if (totalBaik <= 0) throw ArgumentError('Isi jumlah barang yang diterima.');
+  final supId = r.idSupplierDari(po.supplierId.isNotEmpty ? po.supplierId : supplier);
+  final supNama = r.db.store.suppliers[supId]?.nama ?? supplier;
   // Diperiksa sebelum stok masuk, supaya penolakan tidak meninggalkan barang tanpa hutang.
-  if (tempo && (nomorFaktur ?? '').isNotEmpty) r.pastikanFakturBelumAda(supplier, nomorFaktur!);
+  if (tempo && (nomorFaktur ?? '').isNotEmpty) r.pastikanFakturBelumAda(supId, nomorFaktur!);
   final perPcs = ongkir / totalBaik;
   final nilai = baris.fold(0.0, (a, b) => a + b.baik * b.item.hargaSatuan);
   final now = DateTime.now().millisecondsSinceEpoch;
@@ -54,14 +56,14 @@ Future<void> terimaPo(
       tanggal: tgl,
       catatan: [
         'Restock Masuk',
-        'Supplier: $supplier',
+        'Supplier: $supNama',
         'Ref: ${po.nomorPO}',
         if (penerima != null) 'Penerima: $penerima',
         if (b.reject > 0) 'Reject QC ${b.reject}${b.alasanReject.isEmpty ? '' : ' (${b.alasanReject.join(', ')})'}',
       ].join(' | '),
       hargaSatuan: b.item.hargaSatuan + perPcs,
       fotoLampiranPath: foto,
-      supplierId: supplier,
+      supplierId: supId,
     );
   }
   // Harga beli master = modal barang masuk terbaru (harga PO + ongkir per pcs), seperti standard_price Odoo.
@@ -74,17 +76,17 @@ Future<void> terimaPo(
     }
     // Penawaran supplier cara Odoo: jika belum ada penawaran berlaku, buat otomatis dari harga PO.
     // Jika harga PO berbeda dan ditandai perbaruiPenawaran, perbarui penawaran yang berlaku ke harga PO ini.
-    final pnw = r.penawaranBerlaku(supplier, b.item.kodeBarang, qty: b.item.qty, hariIni: tgl) ??
-        r.penawaranBerlaku(supplier, b.item.kodeBarang, hariIni: tgl);
+    final pnw = r.penawaranBerlaku(supId, b.item.kodeBarang, qty: b.item.qty, hariIni: tgl) ??
+        r.penawaranBerlaku(supId, b.item.kodeBarang, hariIni: tgl);
     if (pnw == null) {
-      await r.perbaruiPenawaranDariMasuk(supplier, b.item.kodeBarang, b.item.hargaSatuan, hariIni: tgl);
+      await r.perbaruiPenawaranDariMasuk(supId, b.item.kodeBarang, b.item.hargaSatuan, hariIni: tgl);
     } else if (b.perbaruiPenawaran && (pnw.harga - b.item.hargaSatuan).abs() >= 0.01) {
-      await r.perbaruiPenawaranDariMasuk(supplier, b.item.kodeBarang, b.item.hargaSatuan, hariIni: tgl);
+      await r.perbaruiPenawaranDariMasuk(supId, b.item.kodeBarang, b.item.hargaSatuan, hariIni: tgl);
     }
   }
   if (tempo) {
     // PPN Masukan dari faktur supplier PKP: masuk ke hutang, dipisah ke akun PPN Masukan di jurnal.
-    var h = await r.recordSupplierDebtOnReceipt(supplier, nilai + ppn, tgl, po.nomorPO, po.id, perkiraanFaktur);
+    var h = await r.recordSupplierDebtOnReceipt(supId, nilai + ppn, tgl, po.nomorPO, po.id, perkiraanFaktur);
     if (ppn > 0) {
       h = h.copyWith(ppn: ppn);
       await r.saveHutangPiutang(h);
@@ -154,6 +156,8 @@ Future<void> barangMasukManual(
   if (isi.isEmpty) throw ArgumentError('Isi jumlah barang yang masuk.');
   final nama = supplier.trim();
   if (pembayaran == 'TEMPO' && nama.isEmpty) throw ArgumentError('Pilih supplier untuk dicatat sebagai hutang.');
+  final supId = r.idSupplierDari(nama);
+  final supNama = r.db.store.suppliers[supId]?.nama ?? nama;
   final tgl = tanggal ?? Formatters.getCurrentDateStr();
   final now = DateTime.now().millisecondsSinceEpoch;
   final ref = referensi.trim().isEmpty ? 'MASUK-$now' : referensi.trim();
@@ -165,25 +169,25 @@ Future<void> barangMasukManual(
       tanggal: tgl,
       catatan: [
         'Barang masuk tanpa PO',
-        if (nama.isNotEmpty) 'Supplier: $nama',
+        if (supNama.isNotEmpty) 'Supplier: $supNama',
         'Ref: $ref',
         if (pembayaran == 'NONE') 'Tanpa pencatatan keuangan',
       ].join(' | '),
       hargaSatuan: b.harga,
       fotoLampiranPath: foto,
-      supplierId: nama.isEmpty ? null : nama,
+      supplierId: nama.isEmpty ? null : supId,
     );
     final p = r.db.store.products[b.kodeBarang];
     if (b.perbaruiHargaBeli && b.harga > 0 && p != null && p.hargaBeli != b.harga) {
       await r.saveProduct(p.copyWith(hargaBeli: b.harga), isNew: false);
     }
-    if (b.perbaruiPenawaran && nama.isNotEmpty) await r.perbaruiPenawaranDariMasuk(nama, b.kodeBarang, b.harga, hariIni: tgl);
+    if (b.perbaruiPenawaran && nama.isNotEmpty) await r.perbaruiPenawaranDariMasuk(supId, b.kodeBarang, b.harga, hariIni: tgl);
   }
 
   final nilai = isi.fold(0.0, (a, b) => a + b.qty * b.harga);
   if (nilai <= 0) return;
   if (pembayaran == 'TEMPO') {
-    final h = await r.recordSupplierDebtOnReceipt(nama, nilai + ppn, tgl, ref);
+    final h = await r.recordSupplierDebtOnReceipt(supId, nilai + ppn, tgl, ref);
     if (ppn > 0) await r.saveHutangPiutang(h.copyWith(ppn: ppn));
   } else if (pembayaran == 'TUNAI') {
     await r.recordManualCashflow(CashflowTransactionEntity(
@@ -196,7 +200,7 @@ Future<void> barangMasukManual(
       tipe: 'KELUAR',
       metodePembayaran: (rekening?.tunai ?? false) ? 'Kas Tunai' : 'Transfer Bank',
       sumberDana: rekening?.nama,
-      keterangan: 'Pembelian Stok: ${nama.isEmpty ? 'Supplier' : nama} (Ref: $ref)',
+      keterangan: 'Pembelian Stok: ${supNama.isEmpty ? 'Supplier' : supNama} (Ref: $ref)',
       referensiTransaksi: ref,
       createdAt: now,
     ));

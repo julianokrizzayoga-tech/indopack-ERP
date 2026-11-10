@@ -657,12 +657,18 @@ class InMemorySyncStore implements LocalSyncStore {
   late final invoiceItems = TrackedMap<InvoiceItemEntity>('invoiceItems', log);
   /// Hutang ke supplier dan piutang ke customer menyimpan id master. Mitra sablon, kurir, dan lain-lain tetap teks.
   HutangPiutangEntity _lengkapiPihak(HutangPiutangEntity h) {
+    if (h.tipe == 'HUTANG') {
+      final supId = h.supplierId ?? h.pihakId ?? suppliers.values.where((s) => s.nama.trim().toLowerCase() == h.pihak.trim().toLowerCase()).firstOrNull?.id;
+      if (supId != null) {
+        return h.copyWith(pihakId: supId, supplierId: supId);
+      }
+    }
     if (h.pihakId != null) return h;
     final nama = h.pihak.trim().toLowerCase();
     final id = h.tipe == 'PIUTANG'
         ? customers.values.where((c) => c.namaCustomer.trim().toLowerCase() == nama).firstOrNull?.id
         : suppliers.values.where((s) => s.nama.trim().toLowerCase() == nama).firstOrNull?.id;
-    return id == null ? h : h.copyWith(pihakId: id);
+    return id == null ? h : h.copyWith(pihakId: id, supplierId: h.tipe == 'HUTANG' ? id : h.supplierId);
   }
 
   late final payments = TrackedMap<PaymentEntity>('payments', log, lengkapi: (v) => v.oleh == null ? v.copyWith(oleh: pencatatAktif()) : v);
@@ -1837,11 +1843,12 @@ class IndopackRepository {
     String? supplierId,
   }) async {
     if (qty <= 0) return;
+    final idSup = supplierId != null && supplierId.isNotEmpty ? idSupplierDari(supplierId) : null;
     final batch = StockBatchEntity(
       id: 'BATCH-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}',
       kodeBarang: kodeBarang,
       noPoPabrik: noPoOrRef,
-      supplierId: supplierId,
+      supplierId: idSup,
       tanggalMasuk: tanggalMillis ?? DateTime.now().millisecondsSinceEpoch,
       qtyMasuk: qty,
       qtyTersisa: qty,
@@ -4111,16 +4118,19 @@ class IndopackRepository {
     if (nominal <= 0.0) {
       throw ArgumentError('Nominal utang harus lebih dari 0');
     }
-    final pihak =
-        supplierName.trim().isEmpty ? 'Supplier Pabrik' : supplierName;
-    final supplier = db.store.suppliers.values
-        .where((s) => s.nama.toLowerCase() == pihak.toLowerCase())
-        .firstOrNull;
+    final supId = idSupplierDari(supplierName);
+    final supplier = db.store.suppliers[supId] ??
+        db.store.suppliers.values
+            .where((s) => s.nama.toLowerCase() == supplierName.trim().toLowerCase())
+            .firstOrNull;
+    final pihak = supplier?.nama ?? (supplierName.trim().isEmpty ? 'Supplier Pabrik' : supplierName.trim());
     final termin = supplier?.terminHari ?? 30;
     final hutang = HutangPiutangEntity(
       id: 'HTG-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}',
       tipe: 'HUTANG',
       pihak: pihak,
+      pihakId: supplier?.id ?? supId,
+      supplierId: supplier?.id ?? supId,
       keterangan:
           'Pembelian barang (Ref: ${noReferensi.trim().isEmpty ? "-" : noReferensi})',
       nominal: nominal,
@@ -4162,7 +4172,9 @@ class IndopackRepository {
     if (newNominal + 0.5 < paid) {
       throw ArgumentError('Total faktur lebih kecil dari yang sudah dibayar');
     }
-    final termin = db.store.suppliers.values
+    final supId = idSupplierDari(item.supplierId ?? item.pihakId ?? item.pihak);
+    final termin = db.store.suppliers[supId]?.terminHari ??
+        db.store.suppliers.values
             .where((s) => s.nama.toLowerCase() == item.pihak.toLowerCase())
             .firstOrNull
             ?.terminHari ??
@@ -4846,7 +4858,10 @@ class IndopackRepository {
   // ───────── Skor supplier (Odoo: vendor evaluation) ─────────
 
   SkorSupplier skorSupplier(SupplierEntity s) {
-    bool milik(String id) => id == s.id || id.trim().toLowerCase() == s.nama.trim().toLowerCase();
+    bool milik(String id) {
+      final supId = idSupplierDari(id);
+      return supId == s.id || id == s.id || id.trim().toLowerCase() == s.nama.trim().toLowerCase();
+    }
     final diterima = db.store.purchaseOrders.values.where((p) => milik(p.supplierId) && p.status == 'Diterima' && p.diterimaTanggal != null).toList();
     final denganEstimasi = diterima.where((p) => (p.estimasiTerima ?? '').isNotEmpty).toList();
     final tepat = denganEstimasi.where((p) => normalTanggal(p.diterimaTanggal!).compareTo(normalTanggal(p.estimasiTerima!)) <= 0).length;
@@ -4855,11 +4870,12 @@ class IndopackRepository {
       baik += m.qty;
       reject += int.tryParse(RegExp(r'Reject QC (\d+)').firstMatch(m.catatan ?? '')?.group(1) ?? '') ?? 0;
     }
+    final lead = leadTimeSupplier();
     return SkorSupplier(
       poDiterima: diterima.length,
       tepatWaktuPersen: denganEstimasi.isEmpty ? null : tepat * 100 / denganEstimasi.length,
       rejectPersen: baik + reject == 0 ? null : reject * 100 / (baik + reject),
-      leadTimeHari: leadTimeSupplier()[s.nama],
+      leadTimeHari: lead[s.id] ?? lead[s.nama],
     );
   }
 
@@ -4902,6 +4918,9 @@ class IndopackRepository {
   // ───────── Penawaran harga supplier (Odoo: vendor pricelist) ─────────
 
   Future<void> simpanPenawaran(PenawaranSupplierEntity p) async {
+    final supId = p.supplierId.isNotEmpty ? p.supplierId : idSupplierDari(p.supplier);
+    final supNama = db.store.suppliers[supId]?.nama ?? p.supplier;
+    p = p.copyWith(supplierId: supId, supplier: supNama);
     if (p.supplier.trim().isEmpty || p.kodeBarang.trim().isEmpty) throw ArgumentError('Pilih supplier dan barang');
     if (p.harga <= 0) throw ArgumentError('Harga penawaran harus lebih dari 0');
     if (normalTanggal(p.berlakuSampai).isEmpty) throw ArgumentError('Isi tanggal berlaku');
@@ -4916,12 +4935,17 @@ class IndopackRepository {
   /// Penawaran supplier yang masih berlaku untuk [qty] (qty ≥ minimal), harga setelah diskon terendah.
   PenawaranSupplierEntity? penawaranBerlaku(String supplier, String kodeBarang, {int qty = 0, String? hariIni}) {
     final t = normalTanggal(hariIni ?? Formatters.getCurrentDateStr());
+    final supId = idSupplierDari(supplier);
+    final supNama = supplier.trim().toLowerCase();
     final l = db.store.penawaranSuppliers.values
-        .where((p) =>
-            p.supplier.trim().toLowerCase() == supplier.trim().toLowerCase() &&
-            p.kodeBarang == kodeBarang &&
-            p.berlakuSampai.compareTo(t) >= 0 &&
-            qty >= p.minQty)
+        .where((p) {
+          final pSupId = p.supplierId.isNotEmpty ? p.supplierId : idSupplierDari(p.supplier);
+          final cocok = pSupId == supId || p.supplier.trim().toLowerCase() == supNama;
+          return cocok &&
+              p.kodeBarang == kodeBarang &&
+              p.berlakuSampai.compareTo(t) >= 0 &&
+              qty >= p.minQty;
+        })
         .toList()
       ..sort((a, b) => a.hargaSetelahDiskon.compareTo(b.hargaSetelahDiskon));
     return l.firstOrNull;
@@ -4931,13 +4955,18 @@ class IndopackRepository {
   /// Beberapa barang: ambil yang paling lama, karena PO baru lengkap saat barang terakhir datang.
   double? leadTimePenawaran(String supplier, {String? kodeBarang, Iterable<String>? kodeBarangs, String? hariIni}) {
     final t = normalTanggal(hariIni ?? Formatters.getCurrentDateStr());
+    final supId = idSupplierDari(supplier);
+    final supNama = supplier.trim().toLowerCase();
     final kode = {?kodeBarang, ...?kodeBarangs};
     final l = db.store.penawaranSuppliers.values
-        .where((p) =>
-            p.leadTimeHari > 0 &&
-            p.supplier.trim().toLowerCase() == supplier.trim().toLowerCase() &&
-            p.berlakuSampai.compareTo(t) >= 0 &&
-            (kode.isEmpty || kode.contains(p.kodeBarang)))
+        .where((p) {
+          final pSupId = p.supplierId.isNotEmpty ? p.supplierId : idSupplierDari(p.supplier);
+          final cocok = pSupId == supId || p.supplier.trim().toLowerCase() == supNama;
+          return cocok &&
+              p.leadTimeHari > 0 &&
+              p.berlakuSampai.compareTo(t) >= 0 &&
+              (kode.isEmpty || kode.contains(p.kodeBarang));
+        })
         .map((p) => p.leadTimeHari);
     return l.isEmpty ? null : l.reduce((a, b) => a > b ? a : b).toDouble();
   }
@@ -4947,15 +4976,22 @@ class IndopackRepository {
   Future<void> perbaruiPenawaranDariMasuk(String supplier, String kodeBarang, double harga, {String? hariIni}) async {
     if (supplier.trim().isEmpty || harga <= 0) return;
     final tgl = normalTanggal(hariIni ?? Formatters.getCurrentDateStr());
+    final supId = idSupplierDari(supplier);
+    final supNama = db.store.suppliers[supId]?.nama ?? supplier.trim();
     final lama = db.store.penawaranSuppliers.values
-        .where((p) => p.supplier.trim().toLowerCase() == supplier.trim().toLowerCase() && p.kodeBarang == kodeBarang)
+        .where((p) {
+          final pSupId = p.supplierId.isNotEmpty ? p.supplierId : idSupplierDari(p.supplier);
+          return (pSupId == supId || p.supplier.trim().toLowerCase() == supplier.trim().toLowerCase()) &&
+              p.kodeBarang == kodeBarang;
+        })
         .fold<PenawaranSupplierEntity?>(null, (a, p) => a == null || p.berlakuSampai.compareTo(a.berlakuSampai) > 0 ? p : a);
     if (lama != null && lama.harga == harga && lama.berlakuSampai.compareTo(tgl) >= 0) return;
     final sampai = DateTime.parse(tgl).add(const Duration(days: 30));
     final berlaku = lama != null && lama.berlakuSampai.compareTo(tgl) >= 0 ? lama.berlakuSampai : isoTanggal(sampai);
     await simpanPenawaran(PenawaranSupplierEntity(
       id: lama?.id ?? 'PNW-${DateTime.now().millisecondsSinceEpoch}-$kodeBarang',
-      supplier: lama?.supplier ?? supplier.trim(),
+      supplierId: supId,
+      supplier: supNama,
       kodeBarang: kodeBarang,
       harga: harga,
       minQty: lama?.minQty ?? 0,
@@ -5275,7 +5311,8 @@ class IndopackRepository {
       final hari = b.toDateTimeUtc().difference(a.toDateTimeUtc()).inDays;
       if (hari < 0) continue;
       // PO dari saran restock menyimpan nama supplier, PO manual menyimpan id: samakan ke nama.
-      final nama = db.store.suppliers[po.supplierId]?.nama ?? po.supplierId;
+      final supId = idSupplierDari(po.supplierId);
+      final nama = db.store.suppliers[supId]?.nama ?? po.supplierId;
       per.putIfAbsent(nama, () => []).add((a, hari));
     }
     return {
@@ -7424,11 +7461,17 @@ class IndopackRepository {
         .toList();
     // Reject QC saat barang diterima (cacat dari supplier), per supplier & barang.
     // Reject produksi (sablon gagal) bukan kesalahan supplier, jadi tidak dihitung.
-    double? rejectPersen(String supplier, String kode) {
+    double? rejectPersen(String supplierKey, String kode) {
+      final supId = idSupplierDari(supplierKey);
+      final supNama = supplierKey.trim().toLowerCase();
       var baik = 0, reject = 0;
       for (final m in movements.where((m) => m.tipe == 'MASUK' && m.kodeBarang == kode)) {
-        final sup = db.store.suppliers[m.supplierId]?.nama ?? m.supplierId ?? '';
-        if (sup.trim().toLowerCase() != supplier.trim().toLowerCase()) continue;
+        final mSupId = idSupplierDari(m.supplierId ?? '');
+        final sup = db.store.suppliers[mSupId]?.nama ?? m.supplierId ?? '';
+        final cocok = mSupId == supId ||
+            sup.trim().toLowerCase() == supNama ||
+            (m.supplierId ?? '').trim().toLowerCase() == supNama;
+        if (!cocok) continue;
         baik += m.qty;
         reject += int.tryParse(RegExp(r'Reject QC (\d+)').firstMatch(m.catatan ?? '')?.group(1) ?? '') ?? 0;
       }
@@ -7446,10 +7489,11 @@ class IndopackRepository {
           .toList();
       final totalQty = items.fold<int>(0, (s, i) => s + i.qty);
       final ongkirPerPcs = totalQty > 0 ? po.ongkir / totalQty : 0.0;
-      final supplier = db.store.suppliers[po.supplierId]?.nama ??
+      final supId = idSupplierDari(po.supplierId);
+      final supplier = db.store.suppliers[supId]?.nama ??
           (po.supplierId.trim().isEmpty ? 'Supplier' : po.supplierId);
       for (final item in items.where((i) => sejenis.containsKey(i.kodeBarang))) {
-        final key = '$supplier|${item.kodeBarang}';
+        final key = '$supId|${item.kodeBarang}';
         hasil.putIfAbsent(
           key,
           () => HargaSupplierBarang(
@@ -7459,7 +7503,7 @@ class IndopackRepository {
             hargaBeli: item.hargaSatuan,
             ongkirPerPcs: ongkirPerPcs,
             tanggal: po.tanggalPesan,
-            rejectPersen: rejectPersen(supplier, item.kodeBarang),
+            rejectPersen: rejectPersen(supId, item.kodeBarang),
           ),
         );
       }
@@ -7467,17 +7511,19 @@ class IndopackRepository {
     // Penawaran yang masih berlaku lebih baru dari harga PO lama: pakai harga bersih terendahnya.
     final hariIni = normalTanggal(Formatters.getCurrentDateStr());
     for (final pw in db.store.penawaranSuppliers.values.where((p) => sejenis.containsKey(p.kodeBarang) && p.berlakuSampai.compareTo(hariIni) >= 0 && p.harga > 0)) {
-      final key = '${pw.supplier}|${pw.kodeBarang}';
+      final supId = idSupplierDari(pw.supplierId.isNotEmpty ? pw.supplierId : pw.supplier);
+      final supNama = db.store.suppliers[supId]?.nama ?? pw.supplier;
+      final key = '$supId|${pw.kodeBarang}';
       final lama = hasil[key];
       final baru = HargaSupplierBarang(
         kodeBarang: pw.kodeBarang,
         namaBarang: sejenis[pw.kodeBarang]!.namaBarang,
-        supplier: pw.supplier,
+        supplier: supNama,
         hargaBeli: pw.harga,
         diskonPersen: pw.diskonPersen,
         ongkirPerPcs: lama?.ongkirPerPcs ?? 0.0,
         tanggal: pw.tanggal,
-        rejectPersen: rejectPersen(pw.supplier, pw.kodeBarang),
+        rejectPersen: rejectPersen(supId, pw.kodeBarang),
         penawaranSampai: pw.berlakuSampai,
       );
       if (lama != null && lama.penawaranSampai != null && lama.hargaBersih <= baru.hargaBersih) continue;
@@ -7485,15 +7531,18 @@ class IndopackRepository {
     }
     final sudahAda = hasil.values.map((h) => h.kodeBarang).toSet();
     for (final p in sejenis.values) {
+      final supId = idSupplierDari(p.merk);
+      final supNama = db.store.suppliers[supId]?.nama ?? p.merk;
+      final key = '$supId|${p.kodeBarang}';
       if (!sudahAda.contains(p.kodeBarang) && p.hargaBeli > 0) {
-        hasil['${p.merk}|${p.kodeBarang}'] = HargaSupplierBarang(
+        hasil[key] = HargaSupplierBarang(
           kodeBarang: p.kodeBarang,
           namaBarang: p.namaBarang,
-          supplier: p.merk,
+          supplier: supNama,
           hargaBeli: p.hargaBeli,
           ongkirPerPcs: 0.0,
           tanggal: 'harga master',
-          rejectPersen: rejectPersen(p.merk, p.kodeBarang),
+          rejectPersen: rejectPersen(supId, p.kodeBarang),
         );
       }
     }
@@ -7617,12 +7666,15 @@ class IndopackRepository {
 
   /// Nomor faktur yang sama dari supplier yang sama ditolak (Odoo: duplicated_ref_ids), supaya hutang tidak dobel.
   void pastikanFakturBelumAda(String supplier, String nomorFaktur, {String? kecualiHutangId}) {
-    final nomor = nomorFaktur.trim().toLowerCase(), pihak = supplier.trim().toLowerCase();
-    final ganda = db.store.hutangPiutangs.values.any((h) =>
-        h.id != kecualiHutangId &&
-        h.tipe == 'HUTANG' &&
-        h.pihak.trim().toLowerCase() == pihak &&
-        (h.nomorFaktur ?? '').trim().toLowerCase() == nomor);
+    final nomor = nomorFaktur.trim().toLowerCase();
+    final supId = idSupplierDari(supplier);
+    final pihak = supplier.trim().toLowerCase();
+    final ganda = db.store.hutangPiutangs.values.any((h) {
+      if (h.id == kecualiHutangId || h.tipe != 'HUTANG') return false;
+      if ((h.nomorFaktur ?? '').trim().toLowerCase() != nomor) return false;
+      final hSupId = idSupplierDari(h.supplierId ?? h.pihakId ?? h.pihak);
+      return hSupId == supId || h.pihak.trim().toLowerCase() == pihak;
+    });
     if (ganda) throw ArgumentError('Faktur ${nomorFaktur.trim()} dari $supplier sudah pernah dicatat.');
   }
 

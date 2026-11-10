@@ -13,13 +13,20 @@ const prefixPiutangReturSupplier = 'PTG-RETURSUP-';
 extension ReturSupplier on IndopackRepository {
   /// Hutang pembelian (dari barang masuk / PO) ke [supplier] yang masih bersisa, terlama dulu.
   List<HutangPiutangEntity> hutangPembelianTerbuka(String supplier) {
+    final supId = idSupplierDari(supplier);
     final nama = supplier.trim().toLowerCase();
+    final supNama = db.store.suppliers[supId]?.nama.trim().toLowerCase() ?? nama;
     return db.store.hutangPiutangs.values
-        .where((h) =>
-            h.tipe == 'HUTANG' &&
-            h.pihak.trim().toLowerCase() == nama &&
-            (h.statusFaktur != null || h.poId != null || h.id.startsWith('HTG-PO-')) &&
-            sisaHutangPiutang(h) > 0.5)
+        .where((h) {
+          if (h.tipe != 'HUTANG') return false;
+          final hSupId = idSupplierDari(h.supplierId ?? h.pihakId ?? h.pihak);
+          final cocok = hSupId == supId ||
+              h.pihak.trim().toLowerCase() == nama ||
+              h.pihak.trim().toLowerCase() == supNama;
+          if (!cocok) return false;
+          return (h.statusFaktur != null || h.poId != null || h.id.startsWith('HTG-PO-')) &&
+              sisaHutangPiutang(h) > 0.5;
+        })
         .toList()
       ..sort((a, b) => a.tanggal.compareTo(b.tanggal));
   }
@@ -52,10 +59,14 @@ extension ReturSupplier on IndopackRepository {
     }
     if (sisa > 0.5) {
       final id = '$prefixPiutangReturSupplier${mutasi.id}';
+      final supId = idSupplierDari(supplier);
+      final supNama = db.store.suppliers[supId]?.nama ?? supplier.trim();
       db.store.hutangPiutangs[id] = HutangPiutangEntity(
         id: id,
         tipe: 'PIUTANG',
-        pihak: supplier.trim(),
+        pihak: supNama,
+        pihakId: supId,
+        supplierId: supId,
         keterangan: 'Retur ke supplier ($ref): minta refund atau potong tagihan berikutnya',
         nominal: sisa,
         tanggal: Formatters.getCurrentDateStr(),

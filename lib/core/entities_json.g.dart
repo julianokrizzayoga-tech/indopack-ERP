@@ -593,7 +593,8 @@ extension HutangPiutangEntityJson on HutangPiutangEntity {
         'tanggalFaktur': tanggalFaktur,
         'poId': poId,
         'createdAt': createdAt,
-        'pihakId': pihakId,
+        if (pihakId != null) 'pihakId': pihakId,
+        if (supplierId != null) 'supplierId': supplierId,
         'ppn': ppn,
       };
 }
@@ -614,6 +615,7 @@ HutangPiutangEntity hutangPiutangEntityFromJson(Map<String, dynamic> m) => Hutan
       poId: m['poId'] as String?,
       createdAt: (m['createdAt'] as num).toInt(),
       pihakId: m['pihakId'] as String?,
+      supplierId: m['supplierId'] as String? ?? (m['tipe'] == 'HUTANG' ? m['pihakId'] as String? : null),
       ppn: (m['ppn'] as num?)?.toDouble() ?? 0.0,
     );
 

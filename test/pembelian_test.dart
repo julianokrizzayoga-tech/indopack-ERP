@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/core/alert_service.dart';
 import 'package:gudangku/core/pembelian.dart';
+import 'package:gudangku/core/retur_supplier.dart';
 import 'package:gudangku/core/selisih_faktur.dart';
 import 'package:gudangku/main.dart';
 
@@ -454,5 +455,84 @@ void main() {
     await r.createPurchaseOrder(poNaik2, [itemNaik2]);
     await terimaPo(r, po: poNaik2, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(itemNaik2, 1000, perbaruiPenawaran: true)], tanggal: '2026-10-23');
     expect(r.penawaranBerlaku('CV Plastik Jaya', 'PET12')!.harga, closeTo(1200, 0.01), reason: 'diperbarui mengikuti kenaikan harga PO');
+  });
+
+  test('supplier.id: ganti nama supplier tetap tersambung ke termin, retur, penawaran, dan riwayat harga', () async {
+    const sup = SupplierEntity(
+      id: 'SUP-TEST-1',
+      nama: 'PT Lama Jaya',
+      alamat: 'Jl. Lama No. 1',
+      terminHari: 45,
+    );
+    r.db.store.suppliers[sup.id] = sup;
+    r.db.store.products['PET12'] = const ProductEntity(
+      kodeBarang: 'PET12',
+      namaBarang: 'PET 12 oz',
+      hargaBeli: 1000,
+      stockQty: 1000,
+      material: 'PET',
+      ukuran: '12 oz',
+    );
+
+    const po1 = PurchaseOrderEntity(
+      id: 'PO-TEST-1',
+      nomorPO: 'PO/TEST/001',
+      supplierId: 'SUP-TEST-1',
+      tanggalPesan: '2026-10-01',
+      status: 'Dikirim Supplier',
+      totalHarga: 1000000,
+    );
+    const it1 = PurchaseOrderItemEntity(
+      id: 'PO-TEST-1-1',
+      poId: 'PO-TEST-1',
+      kodeBarang: 'PET12',
+      namaBarang: 'PET 12 oz',
+      qty: 1000,
+      hargaSatuan: 1000,
+      subtotal: 1000000,
+    );
+    await r.createPurchaseOrder(po1, [it1]);
+    await terimaPo(r, po: po1, supplier: 'PT Lama Jaya', baris: [const BarisTerima(it1, 1000)], tanggal: '2026-10-05');
+
+    final batch = r.db.stockBatches.firstWhere((b) => b.noPoPabrik == po1.nomorPO);
+    expect(batch.supplierId, 'SUP-TEST-1');
+    final htg = r.db.store.hutangPiutangs.values.firstWhere((h) => h.poId == po1.id);
+    expect(htg.supplierId, 'SUP-TEST-1');
+    expect(htg.jatuhTempo, '2026-11-19');
+
+    await r.simpanPenawaran(const PenawaranSupplierEntity(
+      id: 'PNW-TEST-1',
+      supplier: 'PT Lama Jaya',
+      kodeBarang: 'PET12',
+      harga: 950,
+      berlakuSampai: '2026-12-31',
+      tanggal: '2026-10-01',
+    ));
+    expect(r.db.store.penawaranSuppliers['PNW-TEST-1']!.supplierId, 'SUP-TEST-1');
+
+    // Ganti nama supplier di master
+    final supBaru = sup.copyWith(nama: 'PT Baru Makmur');
+    r.db.store.suppliers[sup.id] = supBaru;
+
+    // 1. Penawaran tetap tersambung dengan nama baru
+    expect(r.penawaranBerlaku('PT Baru Makmur', 'PET12')?.harga, 950);
+
+    // 2. Termin tetap 45 hari saat melengkapi faktur
+    await r.completeSupplierInvoice(htg.id, 'FK-TEST-99', '2026-10-10');
+    expect(r.db.store.hutangPiutangs[htg.id]!.jatuhTempo, '2026-11-24');
+
+    // 3. Retur ke supplier dengan nama baru tetap memotong hutang nama lama
+    final potong = await r.returKeSupplier(kodeBarang: 'PET12', qty: 100, supplier: 'PT Baru Makmur', alasan: 'Cacat');
+    expect(potong, 100000);
+    expect(r.db.store.hutangPiutangs[htg.id]!.nominal, 900000);
+
+    // 4. Banding harga mencari lewat ID & menampilkan nama baru
+    final banding = await r.bandingHargaSupplier('PET12');
+    final entry = banding.firstWhere((b) => b.supplier == 'PT Baru Makmur');
+    expect(entry.hargaBeli, 950);
+
+    // 5. Skor supplier tetap menghitung PO yang selesai
+    final skor = r.skorSupplier(supBaru);
+    expect(skor.poDiterima, 1);
   });
 }
