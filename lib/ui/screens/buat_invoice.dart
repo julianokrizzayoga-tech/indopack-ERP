@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/entities.dart';
 import '../../core/helpers.dart' show alasanBarangTidakBisaDipilih, Formatters, cekAreaCetak;
 import '../../core/indopack_repository.dart';
+import '../../core/batas_kredit.dart';
 import '../../core/jadwal_produksi.dart' show JadwalProduksi;
 import '../../core/pengaturan_lokal.dart' show OpsiSablon;
 import '../../core/payment_methods.dart';
@@ -144,6 +145,8 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   List<String> get _alasanOwner => [
         if (_margin != null && _margin! < Formatters.MARGIN_MIN_PERSEN) 'Margin ${desimal(_margin!)}%',
         for (final b in _baris.where((b) => b.dibawahMoq)) '${b.p.namaBarang} di bawah MOQ ${angka(b.p.moq)}',
+        if (_cust != null && (_cust!.batasKredit) > 0 && gk.repo.piutangCustomer(_cust!.id) + _total - _dp > _cust!.batasKredit)
+          'Lewat batas kredit ${rp(_cust!.batasKredit)} (piutang ${rp(gk.repo.piutangCustomer(_cust!.id))})',
       ];
 
   // ───────── isian otomatis ─────────

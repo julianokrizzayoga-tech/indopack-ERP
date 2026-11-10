@@ -411,6 +411,7 @@ class _ProfilUsahaScreenState extends State<ProfilUsahaScreen> {
             const KV('Margin di bawah', '10% → selalu ACC Owner'),
             const KV('Qty di bawah MOQ barang', 'selalu ACC Owner'),
             const KV('Produksi tanpa DP', 'izin Owner per customer'),
+            const KV('Lewat batas kredit customer', 'ACC Owner (batas diisi di data customer)'),
             const Note('Batas margin & MOQ tetap (keputusan owner); MOQ diatur per barang di Stok.'),
           ]),
         ),
