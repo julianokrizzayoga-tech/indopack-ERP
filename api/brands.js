@@ -97,7 +97,15 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     // ?all=1 untuk admin (termasuk yang disembunyikan); pengunjung hanya melihat yang aktif.
     const semua = req.query?.all === "1";
-    return res.status(200).json({ success: true, data: semua ? globalBrands : globalBrands.filter((x) => x.active !== false && x.aktif !== false) });
+    if (semua) {
+      res.setHeader("Cache-Control", "no-store, max-age=0");
+    } else {
+      // Edge cache Cloudflare & Vercel: 5 menit (s-maxage=300), stale-while-revalidate 10 menit
+      res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+    }
+    const limit = Math.max(1, Math.min(100, Number(req.query?.limit) || 50));
+    const items = semua ? globalBrands : globalBrands.filter((x) => x.active !== false && x.aktif !== false);
+    return res.status(200).json({ success: true, data: items.slice(0, limit) });
   }
 
   const idToken = bearer(req);
