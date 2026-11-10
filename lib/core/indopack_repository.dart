@@ -12,6 +12,7 @@ import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'impor_indopack.dart' show ImporIndopack, stokSudahKeluarPembukaan, tanpaProduksiPembukaan;
 import 'jadwal_produksi.dart';
+import 'kategori_kas.dart';
 import 'kemas.dart';
 import 'menunggu_barang.dart';
 import 'mutasi_bayar.dart';
@@ -8333,18 +8334,16 @@ class IndopackRepository {
     return null;
   }
 
-  /// Saran kategori: belajar dari mutasi sebelumnya dengan kata kunci sama yang sudah tercatat, lalu aturan bawaan.
+  /// Saran kategori: aturan, lalu kategori tersering untuk kata kunci yang sama, lalu tebakan bawaan.
   String? saranKategoriMutasi(BankMutationEntity m) {
     final aturan = aturanUntukMutasi(m);
     if (aturan != null) return aturan.kategori;
     final masuk = m.keterangan.startsWith(PREFIX_MUTASI_MASUK);
     final kunci = kataKunciMutasi(m.keterangan);
     if (kunci != null) {
-      for (final lain in db.bankMutations.reversed) {
-        if (lain.id == m.id || lain.matchedTransactionId == null || kataKunciMutasi(lain.keterangan) != kunci) continue;
-        final tx = db.store.cashflowTransactions[lain.matchedTransactionId];
-        if (tx != null && (tx.tipe == 'MASUK') == masuk && tx.invoiceId == null && tx.hutangPiutangId == null) return tx.kategori;
-      }
+      // Yang paling sering dipakai untuk kata kunci ini jadi bawaan (dulu yang terakhir dipakai).
+      final sering = kategoriSeringUntukKata(kunci, masuk, kecualiMutasi: m.id);
+      if (sering != null) return sering;
     }
     final up = m.keterangan.toUpperCase();
     if (masuk) return up.contains('BUNGA') ? 'Bunga bank' : null;
