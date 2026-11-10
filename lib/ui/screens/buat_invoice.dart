@@ -678,6 +678,8 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
               '${desimal(j.jamPesanan)} jam produksi${ok ? '' : ' · kurang ${desimal(j.jamKurang)} jam'} · mulai setelah DP',
               style: tSmall,
             ),
+            if (gk.repo.isOrderBesar(j.jamPesanan))
+              Text('Order besar (> 2 hari kapasitas, ${desimal(j.jamPesanan)} jam): pertimbangkan pecah jadi beberapa lot.', style: TextStyle(fontSize: 12, color: GK.amberMid, fontWeight: FontWeight.w600)),
             if (lama) Text('Lewat $_deadlinePalingLambatHari hari kerja: kabari customer, atau lembur / pecah pesanan.', style: TextStyle(fontSize: 12, color: GK.red)),
           ]),
         ),
