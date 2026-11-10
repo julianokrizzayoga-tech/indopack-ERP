@@ -715,4 +715,155 @@ void main() {
     expect(cek['Persediaan vs nilai FIFO']!.menurutJurnal, closeTo(1600000, 0.5));
     expect(cek['Persediaan vs nilai FIFO']!.menurutData, closeTo(1600000, 0.5));
   });
+
+  test('terimaPo.atomik.barangTidakAda: barang belum terdaftar ditolak sebelum menulis, stok dan hutang tetap nol', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'BARANG-ADA', namaBarang: 'Barang Ada', hargaBeli: 1000), isNew: true);
+    await r.saveSupplier(const SupplierEntity(id: 'S-ATOM', nama: 'CV Atomik Jaya', terminHari: 30));
+
+    const poAtom = PurchaseOrderEntity(
+      id: 'PO-ATOM-1',
+      nomorPO: 'PO/IPL/2610/777',
+      supplierId: 'S-ATOM',
+      tanggalPesan: '2026-10-25',
+      status: 'Dipesan',
+      totalHarga: 200000,
+    );
+    const itemAda = PurchaseOrderItemEntity(
+      id: 'PO-ATOM-IT1',
+      poId: 'PO-ATOM-1',
+      kodeBarang: 'BARANG-ADA',
+      namaBarang: 'Barang Ada',
+      qty: 100,
+      hargaSatuan: 1000,
+      subtotal: 100000,
+    );
+    const itemGaib = PurchaseOrderItemEntity(
+      id: 'PO-ATOM-IT2',
+      poId: 'PO-ATOM-1',
+      kodeBarang: 'BARANG-GAIB',
+      namaBarang: 'Barang Gaib',
+      qty: 100,
+      hargaSatuan: 1000,
+      subtotal: 100000,
+    );
+    await r.createPurchaseOrder(poAtom, [itemAda, itemGaib]);
+
+    final stokAwal = r.getProductByKode('BARANG-ADA')!.stockQty;
+    final movementAwal = r.db.stockMovements.length;
+    final hutangAwal = r.db.store.hutangPiutangs.length;
+
+    await expectLater(
+      terimaPo(
+        r,
+        po: poAtom,
+        supplier: 'CV Atomik Jaya',
+        baris: const [
+          BarisTerima(itemAda, 100),
+          BarisTerima(itemGaib, 100),
+        ],
+      ),
+      throwsArgumentError,
+    );
+
+    // Stok tidak bertambah, tidak ada pergerakan stok tanpa hutang
+    expect(r.getProductByKode('BARANG-ADA')!.stockQty, stokAwal);
+    expect(r.db.stockMovements.length, movementAwal);
+    expect(r.db.store.hutangPiutangs.length, hutangAwal);
+    expect(r.db.store.purchaseOrders['PO-ATOM-1']!.status, 'Dipesan');
+  });
+
+  test('terimaPo.atomik.periodeTutupBuku: tanggal pada periode tutup buku ditolak tanpa meninggalkan stok', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'BARANG-TB', namaBarang: 'Barang Tutup', hargaBeli: 1000), isNew: true);
+    await r.saveSupplier(const SupplierEntity(id: 'S-TB', nama: 'CV Tutup Buku', terminHari: 30));
+    await r.tutupBuku('2026-10-31');
+
+    const poTb = PurchaseOrderEntity(
+      id: 'PO-TB-1',
+      nomorPO: 'PO/IPL/2610/776',
+      supplierId: 'S-TB',
+      tanggalPesan: '2026-10-20',
+      status: 'Dipesan',
+      totalHarga: 100000,
+    );
+    const itemTb = PurchaseOrderItemEntity(
+      id: 'PO-TB-IT1',
+      poId: 'PO-TB-1',
+      kodeBarang: 'BARANG-TB',
+      namaBarang: 'Barang Tutup',
+      qty: 100,
+      hargaSatuan: 1000,
+      subtotal: 100000,
+    );
+    await r.createPurchaseOrder(poTb, [itemTb]);
+
+    final stokAwal = r.getProductByKode('BARANG-TB')!.stockQty;
+    final movementAwal = r.db.stockMovements.length;
+    final hutangAwal = r.db.store.hutangPiutangs.length;
+
+    await expectLater(
+      terimaPo(
+        r,
+        po: poTb,
+        supplier: 'CV Tutup Buku',
+        baris: const [BarisTerima(itemTb, 100)],
+        tanggal: '2026-10-25', // Di dalam periode yang sudah dikunci
+      ),
+      throwsStateError,
+    );
+
+    expect(r.getProductByKode('BARANG-TB')!.stockQty, stokAwal);
+    expect(r.db.stockMovements.length, movementAwal);
+    expect(r.db.store.hutangPiutangs.length, hutangAwal);
+    expect(r.db.store.purchaseOrders['PO-TB-1']!.status, 'Dipesan');
+  });
+
+  test('terimaPo.atomik.gagalDiTengah: jika gagal saat pencatatan hutang/kas, stok yang sempat ditulis di-rollback', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'ROLLBACK-1', namaBarang: 'Barang Rollback', hargaBeli: 1000), isNew: true);
+    await r.saveSupplier(const SupplierEntity(id: 'S-RB', nama: 'CV Rollback', terminHari: 30));
+
+    // PO dengan hargaSatuan 0: barang masuk stok diproses, tapi recordSupplierDebtOnReceipt melempar error (nominal <= 0)
+    const poRb = PurchaseOrderEntity(
+      id: 'PO-RB-1',
+      nomorPO: 'PO/IPL/2610/775',
+      supplierId: 'S-RB',
+      tanggalPesan: '2026-10-25',
+      status: 'Dipesan',
+      totalHarga: 0,
+    );
+    const itemRb = PurchaseOrderItemEntity(
+      id: 'PO-RB-IT1',
+      poId: 'PO-RB-1',
+      kodeBarang: 'ROLLBACK-1',
+      namaBarang: 'Barang Rollback',
+      qty: 100,
+      hargaSatuan: 0,
+      subtotal: 0,
+    );
+    await r.createPurchaseOrder(poRb, [itemRb]);
+
+    final stokAwal = r.getProductByKode('ROLLBACK-1')!.stockQty;
+    final movementAwal = r.db.stockMovements.length;
+    final batchAwal = r.db.stockBatches.length;
+
+    await expectLater(
+      terimaPo(
+        r,
+        po: poRb,
+        supplier: 'CV Rollback',
+        baris: const [BarisTerima(itemRb, 100)],
+        tempo: true,
+      ),
+      throwsArgumentError,
+    );
+
+    // Pastikan stok dan batch di-rollback sempurna (tidak ada stok tanpa hutang)
+    expect(r.getProductByKode('ROLLBACK-1')!.stockQty, stokAwal);
+    expect(r.db.stockMovements.length, movementAwal);
+    expect(r.db.stockBatches.length, batchAwal);
+    expect(r.db.store.hutangPiutangs.values.where((h) => h.poId == 'PO-RB-1'), isEmpty);
+    expect(r.db.store.purchaseOrders['PO-RB-1']!.status, 'Dipesan');
+  });
 }
