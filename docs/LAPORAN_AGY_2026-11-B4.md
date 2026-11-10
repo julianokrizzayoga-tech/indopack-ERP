@@ -182,3 +182,40 @@ No issues found! (ran in 5.0s)
 - **Pertanyaan untuk Owner**:
   1. Untuk alokasi ongkir pabrik pada penerimaan barang (D3), bawaannya saat ini adalah proporsional terhadap nilai barang (`Amount`). Apakah Owner menginginkan sistem selalu mengingat pilihan terakhir admin (misalnya jika sebelumnya memilih `Rata per pcs`)?
   2. Terkait file server Firebase di folder `firebase/` (D7), apakah deployment Cloud Functions dan Firestore Rules akan dijadwalkan bersamaan dengan peluncuran APK baru nanti?
+
+---
+
+## 6. Perbaikan Cacat Batch 4 (E1 & E2)
+
+Berdasarkan evaluasi Claude Code pada `docs/TUGAS_AGY_2026-11-PERBAIKAN_B4.md`:
+
+### E1. PO asal retur supplier salah (D4)
+- **Commit**: `47aaaed` - `fix(pembelian): tautkan nota kredit retur ke po batch fifo yang dikonsumsi`
+- **Perubahan Kode**:
+  - `lib/core/retur_supplier.dart`: menentukan batch FIFO yang benar-benar dikonsumsi retur (`qtyTersisa > 0`, diurutkan `tanggalMasuk` terkecil/tertua dulu) SEBELUM stok dikurangi oleh `recordReturBarang`.
+  - Jika retur mengonsumsi barang dari beberapa PO sekaligus, dokumen kredit ditautkan ke PO dengan akumulasi qty terbesar dan semua PO dicantumkan pada `keterangan`.
+  - Urutan cadangan tetap terjaga rapi: `h.poId` → PO batch terpakai → `referensiDoc`.
+- **Test Baru yang Ditambah** (`test/pembelian_test.dart`):
+  - `returSupplier.poAsal.batchHabis: barang dari PO-A lama sudah habis dan PO-B sisa maka retur tertaut PO-B`
+  - `returSupplier.poAsal.tidakUrutTanggal: db stockBatches tidak urut tanggal tetap tertaut PO FIFO yang benar`
+  - `returSupplier.poAsal.multiPo: retur memakai lebih dari satu PO tertaut ke PO qty terbesar dan sebut semua PO di keterangan`
+
+### E2. Akhir baris .gitignore dan pembersihan rule (D7)
+- **Commit**: `d9f0c67` - `fix(repo): pulihkan akhir baris gitignore dan batasi node_modules fungsi firebase`
+- **Perubahan Kode**:
+  - `.gitignore`: mengembalikan format akhir baris file asli (LF) seperti pada commit `0925199`.
+  - Menghapus baris global `node_modules/` yang tidak diminta; diff terhadap commit `0925199` kini bersih hanya berisi 1 baris: `+firebase/functions/node_modules/`.
+  - Verifikasi diff dengan `git diff 0925199 -- .gitignore` membuktikan riwayat blame terpelihara utuh.
+
+### Bukti Verifikasi Akhir Perbaikan
+- **`flutter analyze`**:
+  ```
+  Analyzing gudangku_flutter...
+  No issues found! (ran in 4.6s)
+  ```
+- **`flutter test` (Suite Lengkap)**:
+  ```
+  01:37 +647: (tearDownAll)
+  01:37 +647: All tests passed!
+  ```
+
