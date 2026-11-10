@@ -532,6 +532,65 @@ Source yang dibaca: ERPNext `version-15` — `stock/stock_ledger.py`, `stock/val
 
 ---
 
+## 14. Audit modul tambahan dan uji akuntansi menyeluruh (11 Nov)
+
+Bukti: **T** = terbukti dengan uji, **K** = dibaca di kode, belum diuji.
+
+### 14a. Uji akuntansi satu alur (`test/akuntansi_alur_test.dart`, angka dihitung manual)
+Alur: modal 10 jt → PO 1.000 pcs × Rp1.000 + ongkir Rp50.000 → faktur → retur 100 pcs → jual 500 pcs × Rp1.500 →
+bayar → kirim → bayar supplier. Hasil: persediaan, HPP, penjualan, kliring 2150, piutang, jurnal seimbang, dan 5 cek
+konsistensi **cocok**.
+- **A1 (T, TINGGI). Nota kredit retur memakai modal FIFO + ongkir, bukan harga beli.** Hutang terpotong Rp105.000,
+  padahal supplier hanya mengembalikan Rp100.000. Sisa hutang Rp895.000 (benar Rp900.000), kas akhir lebih Rp5.000,
+  kerugian ongkir Rp5.000 tidak tercatat, laba lebih besar. Dasar: persediaan keluar = nilai layer stok; refund vendor =
+  harga di tagihan; selisih ke beban (Odoo: layer valuation vs vendor refund). Ditugaskan ke agy: E3.
+
+### 14b. CRM (Odoo `crm` + `mail.activity` + `account_followup`)
+- Sudah ada: penagihan bertingkat (Pengingat, Lewat tempo, Tagihan tegas, Eskalasi Owner) = Payment Follow-up; tugas
+  tindak lanjut per peran = Activities; batas kredit; template chat WA; harga khusus customer; riwayat aktivitas.
+- **C1 (K, SEDANG). Antrean tagih menghitung sisa = total − pembayaran saja** (`tindak_lanjut.dart` `antreanTagih`).
+  Kredit customer / retur customer tidak mengurangi, jadi customer bisa ditagih untuk nilai yang sudah dikreditkan.
+  Batas kredit memakai `remainingAmount` (sumber lain): dua rumus sisa piutang.
+- **C2 (K, RENDAH). Jatuh tempo tanpa `dueDate` = tanggal kirim** (tempo 0 hari): pengingat langsung "lewat tempo".
+  Sebaiknya memakai termin customer bila ada.
+- **C3 (gap, keputusan owner).** Belum ada alur calon pembeli: lead → penawaran → order, alasan kalah, sumber lead.
+  Draft invoice berperan sebagai penawaran. Belum ada segmentasi customer (RFM: baru/sering/besar) dan daftar customer
+  yang berhenti order. Untuk usaha B2B kecil yang ordernya lewat WA, yang paling berguna adalah daftar "customer lama yang
+  tidak order > N hari". Lead pipeline penuh tidak perlu kecuali owner menginginkan.
+
+### 14c. SDM dan gaji (Odoo `hr_payroll`)
+- Sudah ada: pokok, tunjangan, lembur, bonus, potongan, kasbon dipotong gaji, beban gaji sebagai kas keluar.
+- **G1 (K, SEDANG). Gaji dicatat sebagai kas keluar bruto, lalu potongan kasbon sebagai kas MASUK terpisah**
+  (`bayarGaji`). Jurnal dan saldo akhir benar, tapi buku kas berisi dua transaksi yang tidak ada di rekening koran (bank
+  hanya mencatat satu transfer sebesar gaji bersih). Rekonsiliasi mutasi tidak akan menemukan pasangannya. Sebaiknya
+  jurnal Dr Beban gaji (bruto) / Cr Kas (bersih) / Cr Piutang kasbon, tanpa kas masuk palsu.
+- **G2 (gap, keputusan owner).** Tidak ada PPh 21 dan BPJS (potongan karyawan dan iuran perusahaan). Kewajiban hukum bila
+  karyawan di atas PTKP atau wajib BPJS. Perlu keputusan owner dan sebaiknya konsultan pajak.
+
+### 14d. Pajak
+- Sudah ada: PPN Keluaran 2300 (harga termasuk/belum PPN, DPP), PPN Masukan 1500 dari faktur supplier, rekap PPN.
+- **X1 (gap).** Tidak ada nomor faktur pajak (e-Faktur/Coretax), tidak ada PPh 23 atas jasa (mis. jasa sablon pihak
+  ketiga), tidak ada PPh Final UMKM 0,5% dari omzet. Yang mana berlaku tergantung status PKP owner: keputusan owner.
+
+### 14e. Laporan manajemen (`analitik.dart`)
+- **L1 (K, SEDANG). Grafik "Laba kotor" mengabaikan diskon invoice.** Rumus per baris: `hargaSatuan × faktorDpp − modal`;
+  diskon persen / nominal di invoice tidak dikurangi. Jurnal memakai `sub × (1 − diskon) × faktorDpp`. Dashboard
+  menampilkan laba lebih besar dari Laba Rugi bila ada diskon.
+- **L2 (K, RENDAH). Pengakuan pendapatan berbeda:** grafik Penjualan/Laba kotor memakai tanggal invoice disetujui;
+  jurnal mengakui saat barang dikirim. Angka bulanan dashboard dan Laba Rugi bisa beda. Beri label jelas atau samakan.
+  (Lanjutan H6 "empat rumus laba".)
+
+### 14f. Integritas data
+- Sudah benar: stok dan sisa batch dikirim sebagai `FieldValue.increment` (tidak saling menimpa antar HP), nomor dokumen
+  lewat transaksi Firestore, jurnal hanya diposting satu "HP pembukuan", backup terenkripsi AES-GCM dengan cegah Zip Slip,
+  urutan hapus data uji aman.
+- **I1 (K, RENDAH). Dokumen lain (invoice, pembayaran, hutang, PO) memakai `set(merge)` = tulisan terakhir menang.** Dua HP
+  yang mengubah field sama pada invoice yang sama saat offline: satu perubahan hilang tanpa peringatan. Risiko kecil
+  untuk tim kecil; mitigasi murah = tolak simpan bila `updatedAt` cloud lebih baru dari yang dibaca.
+
+### 14g. Etalase / katalog web
+Tidak diaudit mendalam (bukan transaksi keuangan). Cek terbatas: data dibaca dari master produk yang sama.
+
 ## Lampiran: uji sementara yang dijalankan
 
 File `test/zz_audit_tmp_test.dart` dibuat, dijalankan, lalu dihapus (tidak di-commit). Hasilnya:
