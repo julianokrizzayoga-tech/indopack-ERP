@@ -8,7 +8,9 @@ Tahap ini = DESAIN di Figma lewat MCP `figcraft`. JANGAN mengubah kode Flutter a
    37 file `lib/ui/screens/`, plus sheet/bottom-sheet penting.
 2. Isi tiap layar SAMA dengan fitur dan data yang ada: tidak kurang (jangan hapus tombol/isian/info) dan tidak lebih
    (jangan tambah fitur, angka, grafik, menu, hiasan yang tidak ada di sistem). Tanpa aksesoris, tanpa overengineering.
-3. Gaya mengikuti Pine Ledger dengan rasa visual dari 3 gambar referensi; warna disesuaikan ke merek Indopack (merah
+3. **Acuan gaya utama = `indopack-fig.fig`** (owner sebelumnya menyuruh Pine Ledger mengikuti gaya file ini; Pine Ledger
+   baru menghasilkan 12 layar). Pakai Pine Ledger sebagai contoh penerapan gaya itu, lalu teruskan gaya yang SAMA ke semua
+   layar lain. Kalau Pine Ledger dan `indopack-fig.fig` berbeda, ikuti `indopack-fig.fig`. Rasa visual tambahan dari 3 gambar referensi; warna disesuaikan ke merek Indopack (merah
    ApexRed #B61722 + palet Pine Ledger). Label menu tetap nama lama: Invoices, Cashflow, Restock, Hutang Piutang.
 4. Tambah desain **dashboard admin web** (sekarang web hanya pengaturan katalog). Isinya data dan fitur yang SUDAH ada di
    app (Beranda/Perlu Tindakan, invoice, produksi, stok, uang, laporan), bukan fitur baru. Katalog toko tetap ada.
@@ -16,7 +18,7 @@ Tahap ini = DESAIN di Figma lewat MCP `figcraft`. JANGAN mengubah kode Flutter a
 ## Referensi (wajib dibuka)
 - Pine Ledger terbaru: `C:\Users\juliano krizza yoga\Downloads\GudangKu Pine Ledger.html` + `.md`, `design/pine.css`,
   85 artboard `design/*.dc.html` (A-Komponen = komponen dasar, A-Peta = peta layar).
-- Desain Indopack: `C:\Users\juliano krizza yoga\Downloads\indopack-fig.fig`.
+- **Gaya utama:** `C:\Users\juliano krizza yoga\Downloads\indopack-fig.fig` (buka lewat FigCraft/Figma; catat token warna, tipografi, radius, kartu, komponen dari file ini di halaman '00 Fondasi'). Pine Ledger (12 layar) = contoh penerapannya.
 - App Flutter terbaru = sumber kebenaran fitur: `build/tampilan/*.png` (jalankan `flutter test test/tampilan_test.dart`
   dulu) dan `lib/ui/screens/*.dart`.
 - Gaya: `docs/design/referensi/ref1_dashboard_sit_bki.jpg` (web: sidebar, kartu KPI, grafik),
