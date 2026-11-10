@@ -464,7 +464,7 @@ class _KartuStok extends StatelessWidget {
         Text(
           lambat != null
               ? '${angka(p.stockQty)} pcs · ${lambat.hariDiam == null ? 'belum pernah keluar' : 'keluar terakhir ${lambat.hariDiam} hari lalu'}'
-              : 'min ${angka(p.reorderPoint)}${p.stokMaks > 0 ? ' · maks ${angka(p.stokMaks)}' : ''}${saran != null ? ' · saran PO ${angka(saran.qtySaran)}' : ''}${saran != null && saran.masukPo > 0 ? ' · di PO ${angka(saran.masukPo)}' : ''}',
+              : 'min ${angka(p.reorderPoint)}${p.stokMaks > 0 ? ' · maks ${angka(p.stokMaks)}' : ''}${saran != null ? ' · saran PO ${angka(saran.qtySaran)}' : ''}${saran != null && saran.masukPo > 0 ? ' · di PO ${angka(saran.masukPo)}' : ''}${saran?.pesanPalingLambat != null ? ' · pesan paling lambat ${tglPendek(saran!.pesanPalingLambat!)}' : ''}',
           style: TextStyle(fontSize: 11, color: GK.muted),
         ),
       ]),
