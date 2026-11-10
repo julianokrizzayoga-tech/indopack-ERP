@@ -25,9 +25,14 @@ Tahap ini = DESAIN di Figma lewat MCP `figcraft`. JANGAN mengubah kode Flutter a
   `ref2_mobile_kartu_sheet.jpg` (HP: kartu bertumpuk, bottom sheet), `ref3_dashboard_corehr.jpg` (kartu putih lembut,
   angka besar, chip). Ambil GAYA (tata letak, jarak, tipografi, kartu, radius), bukan isi dan bukan warnanya.
 
-## Skill
-`ui-ux-pro-max` (sistem desain, kontras, target sentuh 44px, lebar 360), prinsip anti-slop (`taste-skill`: tanpa gradien
-acak, tanpa ikon/emoji hiasan, tanpa data palsu), MCP `figcraft` untuk file Figma.
+## Skill (WAJIB dimuat sebelum mendesain, dan dipakai sebagai daftar cek sebelum menyerahkan)
+- `ui-ux-pro-max` + `ui-ux-design-system`: sistem desain, token, kontras ≥ 4.5:1, target sentuh ≥ 44px, lebar 360 dp,
+  keadaan kosong/memuat/galat, aksesibilitas. Jalankan daftar cek pra-serah (pre-delivery checklist) skill ini per halaman.
+- Anti-slop: `antislop-ui` (layar umum), `antislop-layoutmobile` (layar HP), `antislop` (umum). Larangan utama: gradien
+  acak, glassmorphism/hiasan tanpa fungsi, ikon/emoji dekorasi, kartu bersarang berlebihan, angka/data palsu yang tidak ada
+  di sistem, teks placeholder Inggris, spasi dan radius tidak konsisten.
+- MCP `figcraft` untuk membuat dan mengisi file Figma.
+- Di laporan, tulis untuk setiap halaman Figma: hasil cek `ui-ux-pro-max` dan `antislop-ui` (lulus/temuan yang diperbaiki).
 
 ## Langkah
 1. Inventaris `docs/design/INVENTARIS_LAYAR.md`: semua layar & sheet → rute → file Dart → isi wajib (judul, field,

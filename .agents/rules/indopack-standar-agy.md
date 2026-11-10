@@ -56,5 +56,8 @@ Jangan menulis "selesai" untuk yang belum diuji.
   kegagalan langsung menunjuk dokumen yang salah.
 - [Batch 2] Sebelum commit jalankan `flutter test` PENUH (bukan `--exclude-tags` atau satu file saja). Test satu file
   boleh untuk iterasi, tapi bukti sebelum commit = suite penuh.
+- [Keamanan] Sebelum mengubah aturan akses/peran, cek keputusan owner di `docs/HANDOFF.md` dan memori proyek. K7 memblokir
+  operator dari hutang/jurnal padahal owner (2026-11-08) memutuskan operator TETAP boleh, karena HP operator membuat hutang
+  jasa sablon, stok, dan jurnal saat tugas selesai. Perubahan itu di-revert. Ragu = tulis pertanyaan, jangan ubah.
 - [Batch 1] Yang sudah benar dan harus dipertahankan: laporan jujur dengan file:baris, png disebut, analyze/test hijau,
   tidak menyentuh file impor, tidak push.
