@@ -164,6 +164,123 @@ void main() {
     expect(sudahKeluar.single.hargaSatuan, closeTo(-20000, 0.5), reason: '400 pcs × −Rp50 ke HPP');
   });
 
+  test('selisihFaktur.baca_asal_batch: baca pcs dari asalBatch biasa dan kiriman sebagian tanpa tutup bundel', () {
+    const label = 'PO/IPL/2610/001 · CV Plastik Jaya · 2026-10-20';
+    final biasa = bacaAsalBatch('$label × 400; PO-LAIN × 600 | Tutup LID1: $label × 400', label);
+    expect(biasa.total, 400);
+    expect(biasa.perKiriman, isEmpty);
+
+    final sebagian = bacaAsalBatch('Kirim 1: $label × 250 | Kirim 2: $label × 150', label);
+    expect(sebagian.total, 400);
+    expect(sebagian.perKiriman, {1: 250, 2: 150});
+  });
+
+  test('selisihFaktur.ke_invoice: diskon faktur menurunkan hppFifoPerPcs invoice dan tidak mendobel HPP di jurnal', () async {
+    await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], tanggal: '2026-10-20');
+    await r.createInvoiceAtomic(
+      const InvoiceEntity(
+        id: 'INV-SF',
+        nomorInvoice: 'INV/IPL/10/26/0099',
+        tanggal: '2026-10-21',
+        customerId: 'C-1',
+        subtotal: 600000,
+        diskonPersen: 0,
+        diskonNominal: 0,
+        downPayment: 600000,
+        totalAkhir: 600000,
+        statusPesanan: 'Siap Kirim',
+        statusApproval: 'Disetujui',
+      ),
+      const [
+        InvoiceItemEntity(
+          id: 'IT-SF',
+          invoiceId: 'INV-SF',
+          no: 1,
+          kodeBarang: 'PET12',
+          namaBarang: 'PET 12 oz',
+          qty: 400,
+          hargaSatuan: 1500,
+          subtotal: 600000,
+          printSablon: 'Polos',
+        ),
+      ],
+      buktiDpPath: 'dp.jpg',
+      catatKeCashflow: true,
+      rekeningSumber: 'Kas Tunai',
+    );
+    await r.approveInvoice('INV-SF');
+    await r.kirimPesanan(invoiceId: 'INV-SF', namaKurir: 'Kurir', fotoKurir: 'sj.jpg', tanggal: '2026-10-21');
+    expect(r.db.store.invoiceItems['IT-SF']!.hppFifoPerPcs, closeTo(1000, 0.01));
+
+    // Faktur datang dengan diskon 5% (-Rp50/pcs, total selisih -Rp50.000).
+    final h = r.db.store.hutangPiutangs.values.single;
+    await r.completeSupplierInvoice(h.id, 'FK-10', '2026-11-05', baris: const [BarisFaktur('PET12', 1000, diskonPersen: 5)]);
+
+    // (1) hppFifoPerPcs baris invoice turun sebesar selisih (-50 -> jadi 950), laba per pesanan ikut naik.
+    expect(r.db.store.invoiceItems['IT-SF']!.hppFifoPerPcs, closeTo(950, 0.01));
+    expect((await r.labaPesanan('INV-SF'))!.hppBarang, closeTo(380000, 0.5));
+
+    // Bagian yang sudah pindah ke invoice tidak lagi dicatat sebagai mutasi SUDAH_KELUAR.
+    final sudahKeluar = r.db.stockMovements.where((m) => m.tipe == tipeSelisihHarga && m.kategoriKeluarManual == selisihSudahKeluar);
+    expect(sudahKeluar, isEmpty);
+
+    // (2) Total saldo akun HPP (5100) = 380.000, Persediaan (1300) = 570.000, Kliring (2150) = 0 (sama dengan sebelum perubahan, tidak dobel).
+    await r.postingJurnal('2026-11-06');
+    final lap = (await r.laporanJurnal('2026-01-01', '2026-12-31'))!;
+    final saldo = {for (final s in lap.laporan.neracaSaldo) s.akun: s.saldo};
+    expect(saldo[Akun.HPP], closeTo(380000, 0.5));
+    expect(saldo[Akun.PERSEDIAAN], closeTo(570000, 0.5));
+    expect(saldo[Akun.PEMBELIAN_BELUM_DITAGIH] ?? 0, closeTo(0, 0.5));
+  });
+
+  test('selisihFaktur.sisa_tak_terpetakan: bagian keluar ke invoice pindah ke invoice, sisa opname/manual tetap SUDAH_KELUAR', () async {
+    await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], tanggal: '2026-10-20');
+    await r.createInvoiceAtomic(
+      const InvoiceEntity(
+        id: 'INV-SF2',
+        nomorInvoice: 'INV/IPL/10/26/0100',
+        tanggal: '2026-10-21',
+        customerId: 'C-1',
+        subtotal: 600000,
+        diskonPersen: 0,
+        diskonNominal: 0,
+        downPayment: 600000,
+        totalAkhir: 600000,
+        statusPesanan: 'Siap Kirim',
+        statusApproval: 'Disetujui',
+      ),
+      const [
+        InvoiceItemEntity(
+          id: 'IT-SF2',
+          invoiceId: 'INV-SF2',
+          no: 1,
+          kodeBarang: 'PET12',
+          namaBarang: 'PET 12 oz',
+          qty: 400,
+          hargaSatuan: 1500,
+          subtotal: 600000,
+          printSablon: 'Polos',
+        ),
+      ],
+      buktiDpPath: 'dp.jpg',
+      catatKeCashflow: true,
+      rekeningSumber: 'Kas Tunai',
+    );
+    await r.approveInvoice('INV-SF2');
+    await r.kirimSebagian(invoiceId: 'INV-SF2', qty: const {'IT-SF2': 400}, namaKurir: 'Kurir', fotoKurir: 'sj.jpg', tanggal: '2026-10-21');
+    // 100 pcs lagi keluar tanpa invoice (opname / pemakaian) -> tidak terpetakan ke invoice.
+    await r.ambilStokFifo('PET12', 100);
+
+    final h = r.db.store.hutangPiutangs.values.single;
+    await r.completeSupplierInvoice(h.id, 'FK-11', '2026-11-05', baris: const [BarisFaktur('PET12', 1000, diskonPersen: 5)]);
+
+    expect(r.db.store.invoiceItems['IT-SF2']!.hppFifoPerPcs, closeTo(950, 0.01));
+    expect(r.db.store.suratJalans['SJ-INV-SF2-K1']!.hppKirim, closeTo(380000, 0.5));
+    // (3) Hanya 100 pcs yang tidak terpetakan yang menjadi SUDAH_KELUAR (100 * -50 = -5.000).
+    final sudahKeluar = r.db.stockMovements.where((m) => m.tipe == tipeSelisihHarga && m.kategoriKeluarManual == selisihSudahKeluar);
+    expect(sudahKeluar.single.hargaSatuan, closeTo(-5000, 0.5));
+  });
+
   test('tunai: kas keluar pembelian, tanpa hutang', () async {
     await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], tempo: false);
     expect(r.db.store.hutangPiutangs, isEmpty);

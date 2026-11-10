@@ -2,6 +2,8 @@
 // faktur ikut mengubah modal per pcs barang dari barang masuk itu. Selisih dibagi rata per pcs; stok yang
 // masih ada dinaikkan/diturunkan modal batch-nya, bagian yang sudah keluar dicatat ke HPP. Jurnal lewat
 // mutasi SELISIH_HARGA (qty 0, jadi jumlah stok tidak berubah), lawannya Pembelian belum ditagih.
+import 'dart:math' as math;
+
 import 'entities.dart';
 import 'firestore_sync_manager.dart';
 import 'helpers.dart' show Formatters;
@@ -27,6 +29,37 @@ String? refHutangPembelian(HutangPiutangEntity hutang) {
   return ref == null || ref.isEmpty || ref == '-' ? null : ref;
 }
 
+/// Baca jumlah pcs dari [label] batch di teks [asalBatch] baris invoice.
+/// Mengembalikan total pcs dan rincian per nomor kiriman sebagian (`Kirim k: ...`).
+({int total, Map<int, int> perKiriman}) bacaAsalBatch(String? asalBatch, String label) {
+  if (asalBatch == null || asalBatch.isEmpty || label.isEmpty) {
+    return (total: 0, perKiriman: const {});
+  }
+  final awalan = '$label × ';
+  var total = 0;
+  final perKiriman = <int, int>{};
+  for (final bagian in asalBatch.split(' | ')) {
+    if (bagian.startsWith('Tutup ')) continue;
+    int? ke;
+    var isi = bagian;
+    final m = RegExp(r'^Kirim (\d+): (.*)$').firstMatch(bagian);
+    if (m != null) {
+      ke = int.tryParse(m.group(1)!);
+      isi = m.group(2)!;
+    }
+    for (final e in isi.split('; ')) {
+      if (e.startsWith(awalan)) {
+        final n = int.tryParse(e.substring(awalan.length).trim()) ?? 0;
+        if (n > 0) {
+          total += n;
+          if (ke != null) perKiriman[ke] = (perKiriman[ke] ?? 0) + n;
+        }
+      }
+    }
+  }
+  return (total: total, perKiriman: perKiriman);
+}
+
 extension SelisihFaktur on IndopackRepository {
   /// Terapkan [selisih] (Rp, + tambahan / − potongan) ke batch barang masuk yang ber-referensi sama
   /// dengan [hutang]. Mengembalikan jumlah batch yang disesuaikan (0 = barang masuknya tidak ditemukan).
@@ -48,10 +81,32 @@ extension SelisihFaktur on IndopackRepository {
       final baru = b.copyWith(hargaBeliPabrik: b.hargaBeliPabrik + perPcs, tersisaTersinkron: b.tersisaTersinkron ?? b.qtyTersisa);
       db.stockBatches[i] = baru;
       await FirestoreSyncManager.syncBatch(baru, b.tersisaTersinkron == null ? null : 0);
-      final nilaiAda = b.qtyTersisa * perPcs;
-      masihAda[b.kodeBarang] = (masihAda[b.kodeBarang] ?? 0) + nilaiAda;
-      keluarPcs[b.kodeBarang] = (keluarPcs[b.kodeBarang] ?? 0) + (b.qtyMasuk - b.qtyTersisa);
-      sisaSelisih -= nilaiAda;
+
+      final label = labelBatch(b);
+      var pcsKeInvoice = 0;
+      for (final it in db.store.invoiceItems.values.where((x) => x.kodeBarang == b.kodeBarang).toList()) {
+        final inv = db.store.invoices[it.invoiceId];
+        if (inv != null && inv.statusPesanan.toLowerCase() == 'batal') continue;
+        final pakai = bacaAsalBatch(it.asalBatch, label);
+        if (pakai.total <= 0 || it.qty <= 0) continue;
+        pcsKeInvoice += pakai.total;
+        db.store.invoiceItems[it.id] = it.copyWith(
+          hppFifoPerPcs: it.hppFifoPerPcs + perPcs * pakai.total / it.qty,
+        );
+        for (final k in pakai.perKiriman.entries) {
+          final sjId = 'SJ-${it.invoiceId}-K${k.key}';
+          final sj = db.store.suratJalans[sjId];
+          if (sj != null) {
+            db.store.suratJalans[sjId] = sj.copyWith(hppKirim: (sj.hppKirim ?? 0.0) + perPcs * k.value);
+          }
+        }
+      }
+
+      final keluarTakTerpetakan = math.max(0, b.qtyMasuk - b.qtyTersisa - pcsKeInvoice);
+      final nilaiAdaDanInvoice = (b.qtyTersisa + pcsKeInvoice) * perPcs;
+      masihAda[b.kodeBarang] = (masihAda[b.kodeBarang] ?? 0) + nilaiAdaDanInvoice;
+      keluarPcs[b.kodeBarang] = (keluarPcs[b.kodeBarang] ?? 0) + keluarTakTerpetakan;
+      sisaSelisih -= nilaiAdaDanInvoice;
     }
     // Sisa selisih = bagian yang sudah keluar, dibagi per barang menurut pcs yang keluar (pembulatan ke barang terakhir).
     final sudahKeluar = <String, double>{};
