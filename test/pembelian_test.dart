@@ -35,6 +35,64 @@ void main() {
     expect(r.siapSebagian(inv), isFalse, reason: 'sudah utuh, tampil sekali saja');
   });
 
+  test('kirim.qty_siap_kirim: pesanan Siap Kirim tanpa tugas dan pesanan sablon dengan tugas berjalan', () {
+    const inv = InvoiceEntity(
+      id: 'IK',
+      nomorInvoice: 'INV-K',
+      tanggal: '2026-11-07',
+      customerId: 'C',
+      subtotal: 2000,
+      diskonPersen: 0,
+      diskonNominal: 0,
+      downPayment: 0,
+      totalAkhir: 2000,
+      statusPesanan: 'Siap Kirim',
+      statusApproval: 'Disetujui',
+    );
+    r.db.store.invoices['IK'] = inv;
+    r.db.store.products['POLOS'] = const ProductEntity(kodeBarang: 'POLOS', namaBarang: 'Cup Polos', stockQty: 600);
+    r.db.store.products['SABLON'] = const ProductEntity(kodeBarang: 'SABLON', namaBarang: 'Cup Sablon', stockQty: 1000);
+    r.db.store.invoiceItems['IP'] = const InvoiceItemEntity(
+      id: 'IP',
+      invoiceId: 'IK',
+      no: 1,
+      kodeBarang: 'POLOS',
+      namaBarang: 'Cup Polos',
+      qty: 1000,
+      hargaSatuan: 1,
+      subtotal: 1000,
+      printSablon: 'Polos',
+    );
+    r.db.store.invoiceItems['IS'] = const InvoiceItemEntity(
+      id: 'IS',
+      invoiceId: 'IK',
+      no: 2,
+      kodeBarang: 'SABLON',
+      namaBarang: 'Cup Sablon',
+      qty: 1000,
+      hargaSatuan: 1,
+      subtotal: 1000,
+      printSablon: 'Sablon 1 Warna',
+    );
+
+    // (a) polos tanpa tugas -> sisa pesanan sebatas stok (600); (b) sablon Siap Kirim tanpa tugas -> qty pesanan (1000).
+    expect(r.qtySiapKirim(inv), {'IP': 600, 'IS': 1000});
+
+    // (c) sablon dengan tugas belum selesai -> tetap mengikuti qtyJadi (400).
+    r.db.store.productionTasks['TS'] = const ProductionTaskEntity(
+      id: 'TS',
+      nomorTask: 'PRD-S',
+      kodeBarang: 'SABLON',
+      namaBarang: 'Cup Sablon',
+      qtyTarget: 1000,
+      qtyJadi: 400,
+      deadlineTanggal: '2026-11-08',
+      status: 'Proses',
+    );
+    r.db.taskInvoiceRefs.add(ProductionTaskInvoiceCrossRef(taskId: 'TS', invoiceId: 'IK', qtyDefisit: 0));
+    expect(r.qtySiapKirim(inv), {'IP': 600, 'IS': 400});
+  });
+
   test('faktur menyusul: jatuh tempo dari perkiraan faktur, dan ada pengingat kalau lewat', () async {
     final h = await r.recordSupplierDebtOnReceipt('Supplier A', 100000, '2026-11-07', 'PO-1', 'P1', '2026-11-10');
     expect(h.perkiraanFaktur, '2026-11-10');
