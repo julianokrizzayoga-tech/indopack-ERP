@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
+import '../../core/helpers.dart' show Formatters;
 import '../../core/indopack_repository.dart';
 import '../../core/pdf_service.dart';
 import '../app.dart';
@@ -157,10 +158,27 @@ class _SuratJalanListScreenState extends State<SuratJalanListScreen> {
                   Text(namaCustomer(inv.customerId), style: tB),
                   Text(ringkasBarang(inv.id, angka), style: tSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
                   gap10,
-                  GkButton('Kirim', kind: BtnKind.tonal, small: true, icon: Icons.two_wheeler_rounded, onTap: () async {
-                    final d = await gk.repo.getInvoiceWithDetails(inv.id);
-                    if (d != null && context.mounted) await suratJalanSheet(context, d);
-                  }),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    GkButton('Kirim', kind: BtnKind.tonal, small: true, icon: Icons.two_wheeler_rounded, onTap: () async {
+                      final d = await gk.repo.getInvoiceWithDetails(inv.id);
+                      if (d != null && context.mounted) await suratJalanSheet(context, d);
+                    }),
+                    // Owner 2026-11-09: surat jalan bisa dicetak begitu produksi selesai. Draft tidak disimpan dan tidak
+                    // memakai nomor; nomor resmi terbit saat diserahkan ke kurir (foto kurir wajib).
+                    GkButton('Draft SJ', kind: BtnKind.outline, small: true, icon: Icons.picture_as_pdf_outlined, onTap: () => _cetakSj(
+                          context,
+                          SuratJalanEntity(
+                            id: 'DRAFT-${inv.id}',
+                            nomorSuratJalan: 'DRAFT',
+                            invoiceId: inv.id,
+                            tanggal: Formatters.getCurrentDateStr(),
+                            status: 'DRAFT',
+                            catatan: 'Draft, belum diserahkan ke kurir',
+                            rincian: gk.repo.qtySiapKirim(inv),
+                            createdAt: DateTime.now().millisecondsSinceEpoch,
+                          ),
+                        )),
+                  ]),
                 ]),
               ),
               gap10,
