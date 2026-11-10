@@ -18,6 +18,29 @@ extension MenungguBarang on IndopackRepository {
     return hasil;
   }
 
+  /// Kapan [kodeBarang] paling lambat harus ada: batas produksi tugas menunggu barang yang paling awal, dikurangi
+  /// lama cetaknya (hari kerja). null = tidak ada tugas yang menunggu barang ini.
+  DateTime? dibutuhkanProduksi(String kodeBarang, JadwalAturan a) {
+    final antre = urutkanAntrean(getActiveProductionTasks(), a);
+    final tunggu = tugasMenungguBarang(antre, a);
+    DateTime? hasil;
+    for (final t in antre.where((t) => t.kodeBarang == kodeBarang && tunggu.containsKey(t.id))) {
+      final batas = batasProduksi(t, a);
+      if (batas == null) continue;
+      final hari = a.jamKerjaPerHari <= 0 ? 0 : (jamTask(t, a) / a.jamKerjaPerHari).ceil();
+      final w = JadwalProduksi.mundurHariKerja(batas, hari, a);
+      if (hasil == null || w.isBefore(hasil)) hasil = w;
+    }
+    return hasil;
+  }
+
+  /// Tanggal PO paling lambat dikirim ke supplier = dibutuhkan produksi − lead time supplier (Odoo: _get_lead_days).
+  /// shortcut: lead time (hari kalender dari riwayat) dihitung sebagai hari kerja; cukup untuk lead time pendek.
+  DateTime? pesanPalingLambat(String kodeBarang, double? leadTimeHari, JadwalAturan a) {
+    final d = dibutuhkanProduksi(kodeBarang, a);
+    return d == null ? null : JadwalProduksi.mundurHariKerja(d, (leadTimeHari ?? 1).ceil(), a);
+  }
+
   /// Tugas yang cupnya kurang menurut urutan [antrean]: id → perkiraan datang (null = belum ada PO).
   /// Tugas yang sedang dikerjakan tidak ikut (cupnya sudah di mesin).
   Map<String, DateTime?> tugasMenungguBarang(List<ProductionTaskEntity> antrean, JadwalAturan a) {

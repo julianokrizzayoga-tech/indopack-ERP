@@ -337,6 +337,9 @@ class SaranRestock {
   /// Rata-rata hari pesan sampai diterima dari supplier ini (null bila belum ada PO diterima).
   final double? leadTimeHari;
 
+  /// PO paling lambat dikirim supaya cup datang sebelum produksi pesanan yang menunggu (null = tidak mendesak).
+  final DateTime? pesanPalingLambat;
+
   const SaranRestock({
     required this.kodeBarang,
     required this.namaBarang,
@@ -349,6 +352,7 @@ class SaranRestock {
     required this.kodeBeli,
     required this.hargaBeli,
     this.leadTimeHari,
+    this.pesanPalingLambat,
   });
 }
 
@@ -5202,12 +5206,11 @@ class IndopackRepository {
     final out = <SaranRestock>[];
     for (final p in db.store.products.values.where((p) => !p.isArchived)) {
       final masuk = masukPo[p.kodeBarang] ?? 0;
-      final qty = qtyRestock(
-        p.stockQty - (dipesan[p.kodeBarang] ?? 0) + masuk,
-        p.reorderPoint,
-        p.stokMaks,
-        p.uomDusToPcs,
-      );
+      final perkiraan = p.stockQty - (dipesan[p.kodeBarang] ?? 0) + masuk;
+      // Kekurangan untuk pesanan ikut disarankan walau stok minimum 0 (audit S5); dibulatkan per dus.
+      final dus = p.uomDusToPcs < 1 ? 1 : p.uomDusToPcs;
+      final kurangPesanan = perkiraan < 0 ? ((-perkiraan + dus - 1) ~/ dus) * dus : 0;
+      final qty = math.max(qtyRestock(perkiraan, p.reorderPoint, p.stokMaks, p.uomDusToPcs), kurangPesanan);
       if (qty <= 0) continue;
       final listHarga =
           denganSupplier ? await bandingHargaSupplier(p.kodeBarang) : const <HargaSupplierBarang>[];
@@ -5224,6 +5227,11 @@ class IndopackRepository {
         kodeBeli: termurah?.kodeBarang ?? p.kodeBarang,
         hargaBeli: termurah?.hargaBeli ?? p.hargaBeli,
         leadTimeHari: termurah == null ? null : lead[termurah.supplier] ?? leadTimePenawaran(termurah.supplier, kodeBarang: p.kodeBarang),
+        pesanPalingLambat: pesanPalingLambat(
+          p.kodeBarang,
+          termurah == null ? null : lead[termurah.supplier] ?? leadTimePenawaran(termurah.supplier, kodeBarang: p.kodeBarang),
+          aturanJadwal(db.store.companyProfile),
+        ),
       ));
     }
     return out;

@@ -49,4 +49,18 @@ void main() {
     final tindakan = await r.perluTindakan('2026-11-09');
     expect(tindakan.where((x) => x.judul == 'Cup kurang untuk produksi').single.rute, 'stock/restock');
   });
+
+  test('menunggu.restock: cup kurang untuk pesanan ikut disarankan dengan tanggal pesan paling lambat', () async {
+    r.db.store.productionTasks['A'] = tugas('A', 'KOSONG', 6000, '2026-11-20'); // 1 + 6 = 7 jam = 1 hari kerja
+    r.db.store.invoices['I'] = const InvoiceEntity(
+        id: 'I', nomorInvoice: 'I', tanggal: '2026-11-09', customerId: 'C', subtotal: 1, diskonPersen: 0, diskonNominal: 0, downPayment: 0, totalAkhir: 1, statusPesanan: 'Diproses', statusApproval: 'Disetujui');
+    r.db.store.invoiceItems['I-1'] = const InvoiceItemEntity(id: 'I-1', invoiceId: 'I', no: 1, kodeBarang: 'KOSONG', namaBarang: 'Cup kosong', qty: 6000, hargaSatuan: 1, subtotal: 6000, printSablon: 'Sablon 1 Warna');
+    final a = r.aturanJadwal(r.db.store.companyProfile);
+    // Batas produksi Jumat 20 Nov 17.00 (hari kirim 0), cetak 1 hari kerja → dibutuhkan Kamis 19 Nov; lead 3 hari → Senin 16 Nov.
+    expect(r.dibutuhkanProduksi('KOSONG', a), DateTime(2026, 11, 19, 17));
+    expect(r.pesanPalingLambat('KOSONG', 3, a), DateTime(2026, 11, 16, 17));
+    final s = (await r.saranRestock(denganSupplier: false)).where((x) => x.kodeBarang == 'KOSONG').single;
+    expect(s.qtySaran, greaterThanOrEqualTo(6000), reason: 'stok minimum 0 tetap disarankan karena kurang untuk pesanan');
+    expect(s.pesanPalingLambat, isNotNull);
+  });
 }
