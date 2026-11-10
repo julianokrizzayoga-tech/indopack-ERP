@@ -1,4 +1,5 @@
 // Data contoh realistis untuk render tampilan (tampilan_test.dart). Bukan data asli.
+import 'package:gudangku/core/pembelian.dart';
 import 'package:gudangku/main.dart';
 
 String _tgl(int mundur) {
@@ -78,10 +79,10 @@ Future<void> isiContohData(IndopackRepository r) async {
 
   await r.saveSupplier(const SupplierEntity(id: 'S-PJ', nama: 'CV Plastik Jaya', alamat: 'Tangerang', terminHari: 30));
   await r.saveSupplier(const SupplierEntity(id: 'S-MKT', nama: 'Dimas', alamat: '', isMarketing: true));
-  await r.createPurchaseOrder(
-    PurchaseOrderEntity(id: 'PO-1', nomorPO: 'PO/IPL/2610/001', supplierId: 'S-PJ', tanggalPesan: _tgl(2), status: 'Dikirim Supplier', totalHarga: 5250000, createdAt: DateTime.now().millisecondsSinceEpoch),
-    const [PurchaseOrderItemEntity(id: 'PO-1-0', poId: 'PO-1', kodeBarang: 'PP-PPI12-F-BNG', namaBarang: 'PP Inject 12 oz', qty: 5000, hargaSatuan: 1050, subtotal: 5250000)],
-  );
+  final po1 = PurchaseOrderEntity(id: 'PO-1', nomorPO: 'PO/IPL/2610/001', supplierId: 'S-PJ', tanggalPesan: _tgl(2), status: 'Dikirim Supplier', totalHarga: 5250000, createdAt: DateTime.now().millisecondsSinceEpoch);
+  const po1Item = PurchaseOrderItemEntity(id: 'PO-1-0', poId: 'PO-1', kodeBarang: 'PP-PPI12-F-BNG', namaBarang: 'PP Inject 12 oz', qty: 5000, hargaSatuan: 1050, subtotal: 5250000);
+  await r.createPurchaseOrder(po1, const [po1Item]);
+  await terimaPo(r, po: po1, supplier: 'CV Plastik Jaya', baris: const [BarisTerima(po1Item, 5000)], tanggal: _tgl(1));
   await r.saveHutangPiutang(HutangPiutangEntity(
     id: 'HTG-1',
     tipe: 'HUTANG',

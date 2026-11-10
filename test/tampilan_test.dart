@@ -400,7 +400,12 @@ void main() {
     testWidgets('catat kas', (t) async => render(t, 'catat_kas', layar, h: 1000, buka: catatKasSheet));
     testWidgets('transfer', (t) async => render(t, 'transfer', layar, h: 1000, buka: transferSheet));
     testWidgets('bayar hutang', (t) async => render(t, 'bayar_hutang', layar, h: 1000, buka: (c) => bayarHutangSheet(c, gk.db.store.hutangPiutangs['HTG-1']!)));
-    testWidgets('faktur', (t) async => render(t, 'faktur', layar, h: 1000, buka: (c) => fakturSheet(c, gk.db.store.purchaseOrders['PO-1']!)));
+    testWidgets('faktur', (t) async {
+      await render(t, 'faktur', layar, h: 1000, buka: (c) => fakturSheet(c, gk.db.store.purchaseOrders['PO-1']!));
+      expect(find.text('Faktur supplier'), findsOneWidget);
+      expect(find.text('Harga di faktur / pcs'), findsOneWidget);
+      expect(find.text('Diskon %'), findsOneWidget);
+    });
     testWidgets('quick add', (t) async => render(t, 'quick_add', layar, buka: (c) async => showQuickAdd(c)));
     testWidgets('restock', (t) async => render(t, 'restock', const RestockScreen(), h: 1300));
     testWidgets('po detail', (t) async => render(t, 'po_detail', const PODetailScreen('PO-1'), h: 1300));
