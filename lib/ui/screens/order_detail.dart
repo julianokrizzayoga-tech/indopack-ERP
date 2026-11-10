@@ -82,6 +82,8 @@ class OrderDetailScreen extends StatelessWidget {
           subtitle: 'Dibuat ${tglDari(normalTanggal(inv.tanggal))}',
           back: true,
           actions: [
+            if (!gk.isOperator)
+              GkIconButton(icon: Icons.menu_book_outlined, label: 'Lihat jurnal', onTap: () => bukaRute(context, 'jurnal:${inv.nomorInvoice}')),
             GkIconButton(icon: Icons.picture_as_pdf_outlined, label: 'PDF invoice', onTap: () => _opsiPdf(context, x.d, gk.repo)),
             _Menu(x),
           ],
@@ -609,6 +611,7 @@ class _Menu extends StatelessWidget {
       tooltip: 'Menu lainnya',
       icon: const Icon(Icons.more_vert_rounded),
       onSelected: (v) async {
+        if (v == 'jurnal') bukaRute(context, 'jurnal:${inv.nomorInvoice}');
         if (v == 'batal') batalDialog(context, x.d);
         if (v == 'wa') kirimWaSheet(context, x.d);
         if (v == 'deadline') _ubahDeadline(context, inv);
@@ -628,6 +631,7 @@ class _Menu extends StatelessWidget {
         }
       },
       itemBuilder: (_) => [
+        if (!gk.isOperator) const PopupMenuItem(value: 'jurnal', child: Text('Lihat jurnal')),
         if (!gk.isOperator) const PopupMenuItem(value: 'wa', child: Text('Kirim via WhatsApp')),
         if (!gk.isOperator && t != Tahap.batal && t != Tahap.draft)
           const PopupMenuItem(value: 'deadline', child: Text('Ubah deadline')),

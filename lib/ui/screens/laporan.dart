@@ -683,17 +683,39 @@ class _NeracaScreenState extends State<NeracaScreen> {
 // ───────────────────────── Jurnal & buku besar ─────────────────────────
 
 class JurnalScreen extends StatefulWidget {
-  const JurnalScreen({super.key});
+  const JurnalScreen({super.key, this.referensi});
+  final String? referensi;
 
   @override
   State<JurnalScreen> createState() => _JurnalScreenState();
 }
 
 class _JurnalScreenState extends State<JurnalScreen> {
-  Periode _p = Periode.bulanIni();
+  late Periode _p;
   bool _besar = false;
-  String _q = '';
+  late String _q;
+  late final TextEditingController _searchCtrl;
   String _akun = Akun.KAS;
+
+  @override
+  void initState() {
+    super.initState();
+    _q = widget.referensi ?? '';
+    _searchCtrl = TextEditingController(text: _q);
+    final ref = widget.referensi?.trim() ?? '';
+    if (ref.isNotEmpty) {
+      final now = DateTime.now();
+      _p = Periode(DateTime(now.year - 2), DateTime(now.year + 1), 'Semua');
+    } else {
+      _p = Periode.bulanIni();
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   bool _dalam(JurnalBaru j) => j.jurnal.tanggal.compareTo(_p.dariIso) >= 0 && j.jurnal.tanggal.compareTo(_p.sampaiIso) <= 0;
 
@@ -705,7 +727,16 @@ class _JurnalScreenState extends State<JurnalScreen> {
           final q = _q.toLowerCase();
           final list = q.isEmpty
               ? semua
-              : semua.where((j) => '${j.jurnal.referensi} ${j.jurnal.keterangan} ${j.baris.map((b) => '${b.akun} ${Akun.NAMA[b.akun] ?? ''}').join(' ')}'.toLowerCase().contains(q)).toList();
+              : semua.where((j) {
+                  final ref = j.jurnal.referensi.toLowerCase();
+                  final ket = j.jurnal.keterangan.toLowerCase();
+                  final id = j.jurnal.id.toLowerCase();
+                  final diBaris = j.baris.any((b) =>
+                      (b.pesanan ?? '').toLowerCase().contains(q) ||
+                      b.akun.toLowerCase().contains(q) ||
+                      (Akun.NAMA[b.akun] ?? '').toLowerCase().contains(q));
+                  return ref.contains(q) || ket.contains(q) || id.contains(q) || diBaris;
+                }).toList();
           return GkPage(
             title: _besar ? 'Buku besar' : 'Jurnal umum',
             subtitle: '${_p.label} · ${semua.length} entri otomatis',
@@ -716,7 +747,7 @@ class _JurnalScreenState extends State<JurnalScreen> {
               UnderlineTabs<bool>(items: const [(false, 'Jurnal umum'), (true, 'Buku besar')], value: _besar, onChanged: (v) => setState(() => _besar = v)),
               gap10,
               if (!_besar) ...[
-                GkSearch(hint: 'Cari nomor dokumen atau akun', onChanged: (v) => setState(() => _q = v)),
+                GkSearch(hint: 'Cari nomor dokumen atau akun', controller: _searchCtrl, onChanged: (v) => setState(() => _q = v)),
                 if (list.isEmpty) const EmptyState(icon: Icons.menu_book_outlined, title: 'Belum ada jurnal', message: 'Jurnal dibuat otomatis dari transaksi.'),
                 for (final j in list.take(100)) ...[gap10, _KartuJurnal(j)],
               ],

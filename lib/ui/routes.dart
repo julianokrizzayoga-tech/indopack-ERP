@@ -119,6 +119,7 @@ void daftarRute() {
     'legal': (jenis) => LegalScreen(jenis),
     'supplier': (id) => SupplierDetailScreen(id),
     'supplier_edit': (id) => SupplierFormScreen(id: id),
+    'jurnal': (ref) => JurnalScreen(referensi: ref),
   });
 }
 

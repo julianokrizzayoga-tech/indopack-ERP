@@ -529,6 +529,7 @@ class PODetailScreen extends StatelessWidget {
             subtitle: 'Dibuat ${tglDari(normalTanggal(po.tanggalPesan))}',
             back: true,
             actions: [
+              GkIconButton(icon: Icons.menu_book_outlined, label: 'Lihat jurnal', onTap: () => bukaRute(context, 'jurnal:${po.nomorPO}')),
               if (po.status == 'Dipesan' || po.status == 'Dikirim Supplier')
                 PopupMenuButton<String>(
                   tooltip: 'Menu lainnya',
@@ -695,7 +696,7 @@ class PODetailScreen extends StatelessWidget {
                       : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final m in selisih) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Note(m, icon: Icons.error_outline_rounded))]),
                 ),
               ],
-              const SectionHeader('Biaya & hutang'),
+              SectionHeader('Biaya & hutang', action: 'Lihat jurnal', onAction: () => bukaRute(context, 'jurnal:${po.nomorPO}')),
               GkCard(
                 child: Column(children: [
                   KV('Ongkir pabrik', rp(po.ongkir)),

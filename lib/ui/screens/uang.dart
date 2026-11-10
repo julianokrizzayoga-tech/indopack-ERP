@@ -202,6 +202,13 @@ class _CashflowScreenState extends State<CashflowScreen> {
             if (perHari.isEmpty) const EmptyState(icon: Icons.account_balance_wallet_outlined, title: 'Belum ada transaksi', message: 'Pembayaran invoice, hutang dan catat kas manual muncul di sini.'),
             const SizedBox(height: 16),
             GkList(children: [
+              GkTile(
+                leading: const IconBox(Icons.menu_book_rounded, soft: Soft.sky),
+                title: 'Lihat jurnal kas & umum',
+                sub: 'Entri pembukuan otomatis',
+                trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
+                onTap: () => bukaRute(context, 'jurnal'),
+              ),
               if (gk.lihatSemua)
                 GkTile(
                   leading: const IconBox(Icons.account_balance_wallet_rounded, soft: Soft.ink),
@@ -319,9 +326,7 @@ class _BarisKas extends StatelessWidget {
         // Baris sendiri: di layar sempit baris di atas terpotong, dan pencatat harus tetap terbaca.
         if (tandaOleh(t.oleh).isNotEmpty) Text(tandaOleh(t.oleh).substring(3), style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
       ]),
-      onTap: inv == null
-          ? ((t.buktiPath ?? '').isNotEmpty ? () => lihatFotoBukti(context, t.buktiPath!, judul: 'Foto Nota: ${t.kategori}') : null)
-          : () => bukaRute(context, 'order:${inv.id}'),
+      onTap: () => _detailKasSheet(context, t),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -339,6 +344,69 @@ class _BarisKas extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _detailKasSheet(BuildContext context, CashflowTransactionEntity t) {
+  final masuk = t.tipe == 'MASUK';
+  final inv = t.invoiceId == null ? null : gk.db.store.invoices[t.invoiceId];
+  final refJurnal = t.referensiTransaksi?.isNotEmpty == true
+      ? t.referensiTransaksi!
+      : (inv?.nomorInvoice.isNotEmpty == true ? inv!.nomorInvoice : t.id);
+
+  return showGkSheet<void>(
+    context,
+    title: 'Detail transaksi kas',
+    builder: (context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      GkCard(
+        leafL: true,
+        tone: masuk ? Tone.ok : Tone.red,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(masuk ? 'Kas masuk' : 'Kas keluar', style: const TextStyle(color: Color(0xFFD9D5CD), fontWeight: FontWeight.w600)),
+          Text(rp(t.nominal), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+          Text('${t.kategori} · ${rekeningTx(t)}', style: const TextStyle(color: Color(0xFFD9D5CD), fontSize: 13)),
+        ]),
+      ),
+      gap14,
+      GkCard(
+        child: Column(children: [
+          KV('Tanggal', tglHari(DateTime.parse(normalTanggal(t.tanggal)))),
+          KV('Kategori', t.kategori),
+          KV('Rekening', rekeningTx(t)),
+          if (t.keterangan.isNotEmpty) KV('Keterangan', t.keterangan),
+          if (t.referensiTransaksi != null && t.referensiTransaksi!.isNotEmpty) KV('Referensi', t.referensiTransaksi!),
+          if (inv != null) KV('Invoice', inv.nomorInvoice),
+          if (tandaOleh(t.oleh).isNotEmpty) KV('Pencatat', tandaOleh(t.oleh).substring(3)),
+          if ((t.buktiPath ?? '').isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: GkButton('Lihat foto bukti', kind: BtnKind.tonal, small: true, icon: Icons.photo_outlined,
+                    onTap: () => lihatFotoBukti(context, t.buktiPath!, judul: 'Bukti Kas: ${t.kategori}')),
+              ),
+            ),
+        ]),
+      ),
+      gap14,
+      Row(children: [
+        if (inv != null) ...[
+          Expanded(
+            child: GkButton('Buka invoice', kind: BtnKind.outline, icon: Icons.receipt_long_rounded, onTap: () {
+              Navigator.pop(context);
+              bukaRute(context, 'order:${inv.id}');
+            }),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: GkButton('Lihat jurnal', kind: BtnKind.tonal, icon: Icons.menu_book_outlined, onTap: () {
+            Navigator.pop(context);
+            bukaRute(context, 'jurnal:$refJurnal');
+          }),
+        ),
+      ]),
+    ]),
+  );
 }
 
 // ───────────────────────── Catat kas & transfer ─────────────────────────

@@ -1537,10 +1537,11 @@ class _GkPilihanState extends State<GkPilihan> {
 
 /// Kolom cari bulat (.search).
 class GkSearch extends StatelessWidget {
-  const GkSearch({super.key, required this.hint, required this.onChanged, this.trailing});
+  const GkSearch({super.key, required this.hint, required this.onChanged, this.trailing, this.controller});
   final String hint;
   final ValueChanged<String> onChanged;
   final Widget? trailing;
+  final TextEditingController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -1553,6 +1554,7 @@ class GkSearch extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: TextField(
+            controller: controller,
             onChanged: onChanged,
             style: const TextStyle(fontSize: 15),
             decoration: InputDecoration(
