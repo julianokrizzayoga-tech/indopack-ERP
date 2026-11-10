@@ -31,7 +31,9 @@ Tahap ini = DESAIN di Figma lewat MCP `figcraft`. JANGAN mengubah kode Flutter a
 - Anti-slop: `antislop-ui` (layar umum), `antislop-layoutmobile` (layar HP), `antislop` (umum). Larangan utama: gradien
   acak, glassmorphism/hiasan tanpa fungsi, ikon/emoji dekorasi, kartu bersarang berlebihan, angka/data palsu yang tidak ada
   di sistem, teks placeholder Inggris, spasi dan radius tidak konsisten.
-- MCP `figcraft` untuk membuat dan mengisi file Figma.
+- **FigCraft desktop (wajib):** pakai MCP `figcraft-app` (aplikasi FigCraft yang terpasang di laptop ini, `--attach 7979`).
+  Owner membuka aplikasi FigCraft dulu. Kalau `figcraft-app` tidak tersambung, berhenti dan tulis di laporan; MCP `figcraft`
+  (CLI) hanya cadangan bila owner mengizinkan.
 - Di laporan, tulis untuk setiap halaman Figma: hasil cek `ui-ux-pro-max` dan `antislop-ui` (lulus/temuan yang diperbaiki).
 
 ## Langkah

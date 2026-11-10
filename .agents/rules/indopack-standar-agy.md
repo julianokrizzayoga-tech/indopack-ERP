@@ -59,5 +59,9 @@ Jangan menulis "selesai" untuk yang belum diuji.
 - [Keamanan] Sebelum mengubah aturan akses/peran, cek keputusan owner di `docs/HANDOFF.md` dan memori proyek. K7 memblokir
   operator dari hutang/jurnal padahal owner (2026-11-08) memutuskan operator TETAP boleh, karena HP operator membuat hutang
   jasa sablon, stok, dan jurnal saat tugas selesai. Perubahan itu di-revert. Ragu = tulis pertanyaan, jangan ubah.
+- [Batch 3] Sebelum menambah field, cek field yang sudah ada dengan arti sama. `HutangPiutangEntity.supplierId` ditambah
+  padahal `pihakId` sudah menyimpan id supplier; dua field berisi sama = data bisa tidak sinkron. Pakai field yang ada.
+- [Batch 3] Kait test di kode produksi seminimal mungkin dan bertipe jelas. Jangan `Stream<dynamic>` + `is DocumentSnapshot`
+  dengan nilai bawaan diam-diam (`isFromCache=false`); suntik pabrik stream bertipe, atau uji lewat fungsi murni.
 - [Batch 1] Yang sudah benar dan harus dipertahankan: laporan jujur dengan file:baris, png disebut, analyze/test hijau,
   tidak menyentuh file impor, tidak push.
