@@ -4180,6 +4180,7 @@ class IndopackRepository {
       await terapkanSelisihFaktur(item, e.value, nomorFaktur: nomorFaktur.trim(), kodeBarang: e.key);
     }
     await terapkanSelisihFaktur(item, biayaTambahan - potongan, nomorFaktur: nomorFaktur.trim());
+    await perbaruiHargaBeliDariFaktur(item, nomorFaktur.trim(), baris);
   }
 
   /// Laba per pesanan dalam periode (tanggal invoice), hanya yang disetujui & tidak batal; laba terbesar dulu.

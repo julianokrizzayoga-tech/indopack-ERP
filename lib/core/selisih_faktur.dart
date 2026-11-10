@@ -161,4 +161,65 @@ extension SelisihFaktur on IndopackRepository {
     }
     return hasil;
   }
+
+  /// Sesudah faktur dilengkapi dengan [baris] faktur, perbarui [hargaBeli] master barang =
+  /// harga bersih faktur + ongkir per pcs penerimaan itu, HANYA jika penerimaan ini yang terbaru
+  /// untuk barang tersebut. Riwayat harga dicatat dengan sumber `Faktur <nomor>`.
+  Future<void> perbaruiHargaBeliDariFaktur(
+    HutangPiutangEntity hutang,
+    String nomorFaktur,
+    List<BarisFaktur> baris,
+  ) async {
+    final ref = refHutangPembelian(hutang);
+    for (final f in baris) {
+      final p = db.store.products[f.kodeBarang];
+      if (p == null) continue;
+
+      final batchesBarang = db.stockBatches.where((b) => b.kodeBarang == f.kodeBarang).toList();
+      bool penerimaanTerbaru = false;
+      if (batchesBarang.isNotEmpty) {
+        final batchTerbaru = batchesBarang.reduce((a, b) {
+          if (a.tanggalMasuk != b.tanggalMasuk) {
+            return a.tanggalMasuk > b.tanggalMasuk ? a : b;
+          }
+          return db.stockBatches.indexOf(a) > db.stockBatches.indexOf(b) ? a : b;
+        });
+        penerimaanTerbaru = ref != null && batchTerbaru.noPoPabrik == ref;
+      } else {
+        final mutasiBarang = db.stockMovements.where((m) => m.tipe == 'MASUK' && m.kodeBarang == f.kodeBarang).toList();
+        if (mutasiBarang.isNotEmpty) {
+          final mutasiTerbaru = mutasiBarang.last;
+          penerimaanTerbaru = ref != null && (mutasiTerbaru.catatan ?? '').contains('Ref: $ref');
+        }
+      }
+
+      if (!penerimaanTerbaru) continue;
+
+      final po = hutang.poId == null
+          ? null
+          : db.store.purchaseOrderItems.values
+              .where((i) => i.poId == hutang.poId && i.kodeBarang == f.kodeBarang)
+              .firstOrNull;
+      final masuk = ref == null
+          ? null
+          : db.stockMovements
+              .where((m) =>
+                  m.tipe == 'MASUK' &&
+                  m.kodeBarang == f.kodeBarang &&
+                  (m.catatan ?? '').contains('Ref: $ref'))
+              .firstOrNull;
+      final ongkirPerPcs = (masuk != null && po != null)
+          ? math.max(0.0, masuk.hargaSatuan - po.hargaSatuan)
+          : 0.0;
+      final hargaBaru = f.hargaBersih + ongkirPerPcs;
+
+      if (hargaBaru > 0 && (p.hargaBeli - hargaBaru).abs() >= 0.01) {
+        await saveProduct(
+          p.copyWith(hargaBeli: hargaBaru),
+          isNew: false,
+          sumberHarga: 'Faktur $nomorFaktur',
+        );
+      }
+    }
+  }
 }

@@ -146,6 +146,41 @@ void main() {
     expect((await r.rincianHpp(null, 'PET12')).modalCup, closeTo(1050, 0.01));
   });
 
+  test('hargaBeli.faktur: harga beli master ikut harga bersih faktur dan ongkir hanya jika penerimaan terbaru', () async {
+    await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], ongkir: 50000, tanggal: '2026-10-20');
+    expect(r.getProductByKode('PET12')!.hargaBeli, closeTo(1050, 0.01));
+
+    // Faktur PO-1 dilengkapi: harga bersih (950) + ongkir (50) = 1000.
+    final h1 = r.db.store.hutangPiutangs.values.single;
+    await r.completeSupplierInvoice(h1.id, 'FK-B2', '2026-11-05', baris: const [BarisFaktur('PET12', 1000, diskonPersen: 5)]);
+    expect(r.getProductByKode('PET12')!.hargaBeli, closeTo(1000, 0.01));
+    expect(r.db.priceHistories.last.sumber, 'Faktur FK-B2');
+    expect(r.db.priceHistories.last.hargaLama, closeTo(1050, 0.01));
+    expect(r.db.priceHistories.last.hargaBaru, closeTo(1000, 0.01));
+
+    // Penerimaan PO-2 berikutnya masuk dengan harga 1200.
+    const po2 = PurchaseOrderEntity(id: 'PO-2', nomorPO: 'PO/IPL/2610/002', supplierId: 'S-1', tanggalPesan: '2026-10-25', status: 'Dikirim Supplier', totalHarga: 1200000);
+    const item2 = PurchaseOrderItemEntity(id: 'PO-2-0', poId: 'PO-2', kodeBarang: 'PET12', namaBarang: 'PET 12 oz', qty: 1000, hargaSatuan: 1200, subtotal: 1200000);
+    await r.createPurchaseOrder(po2, [item2]);
+    await terimaPo(r, po: po2, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item2, 1000)], tanggal: '2026-10-25');
+    expect(r.getProductByKode('PET12')!.hargaBeli, closeTo(1200, 0.01));
+
+    // Jika ada hutang penerimaan lama (sebelum PO-2) yang baru dilengkapi faktur, harga beli master tidak boleh tertimpa.
+    final hLama = HutangPiutangEntity(
+      id: 'HTG-LAMA',
+      tipe: 'HUTANG',
+      pihak: 'CV Plastik Jaya',
+      keterangan: 'Pembelian barang (Ref: PO/IPL/2610/001)',
+      nominal: 1000000,
+      tanggal: '2026-10-20',
+      statusFaktur: 'MENUNGGU',
+      poId: 'PO-1',
+    );
+    r.db.store.hutangPiutangs[hLama.id] = hLama;
+    await r.completeSupplierInvoice(hLama.id, 'FK-LAMA', '2026-11-06', baris: const [BarisFaktur('PET12', 800)]);
+    expect(r.getProductByKode('PET12')!.hargaBeli, closeTo(1200, 0.01), reason: 'harga tetap dari penerimaan terbaru PO-2');
+  });
+
   test('tanggalTerima: mutasi dan batch FIFO memakai tanggal barang datang', () async {
     await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], tanggal: '25/10/2026');
     expect(r.db.stockMovements.single.tanggal, startsWith('2026-10-25'));
