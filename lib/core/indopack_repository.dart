@@ -1937,9 +1937,10 @@ class IndopackRepository {
   }
 
   /// Ambil stok FIFO: modal rata-rata per pcs + batch yang terpakai (lacak batch ala Odoo).
-  Future<({double hpp, String asal})> ambilStokFifo(String kodeBarang, int qtyNeeded) async {
-    if (qtyNeeded <= 0) return (hpp: 0.0, asal: '');
+  Future<({double hpp, String asal, List<({StockBatchEntity batch, int qty})> rincian})> ambilStokFifo(String kodeBarang, int qtyNeeded) async {
+    if (qtyNeeded <= 0) return (hpp: 0.0, asal: '', rincian: const <({StockBatchEntity batch, int qty})>[]);
     final asal = <String>[];
+    final rincian = <({StockBatchEntity batch, int qty})>[];
     final batches = db.stockBatches
         .where((b) => b.kodeBarang == kodeBarang && b.qtyTersisa > 0)
         .toList()
@@ -1960,7 +1961,10 @@ class IndopackRepository {
       totalCost += take * batch.hargaBeliPabrik;
       consumedCount += take;
       remainingToConsume -= take;
-      if (take > 0) asal.add('${labelBatch(batch)} × $take');
+      if (take > 0) {
+        asal.add('${labelBatch(batch)} × $take');
+        rincian.add((batch: batch, qty: take));
+      }
     }
 
     if (remainingToConsume > 0) {
@@ -1970,7 +1974,7 @@ class IndopackRepository {
       consumedCount += remainingToConsume;
       asal.add('tanpa batch × $remainingToConsume');
     }
-    return (hpp: consumedCount > 0 ? totalCost / consumedCount : 0.0, asal: asal.join('; '));
+    return (hpp: consumedCount > 0 ? totalCost / consumedCount : 0.0, asal: asal.join('; '), rincian: rincian);
   }
 
   List<StockBatchEntity> getBatchesForProduct(String kodeBarang) {
@@ -4451,6 +4455,23 @@ class IndopackRepository {
     for (final m in mutasi) {
       final jm = jurnalMutasiStok(m, pesananMutasi(m), kodePerangkat);
       if (jm != null) out.add(jm);
+      if (m.tipe == 'RETUR_KELUAR' || (m.tipe == 'KELUAR' && m.kategoriKeluarManual == 'RETUR_KE_SUPPLIER')) {
+        final mId = m.id;
+        double totalKredit = 0.0;
+        for (final hp in hpPerId.values) {
+          if (hp.id.startsWith(prefixHutangReturSupplier) && hp.id.endsWith('-$mId')) {
+            totalKredit += -hp.nominal;
+          } else if (hp.id == '$prefixPiutangReturSupplier$mId') {
+            totalKredit += hp.nominal;
+          }
+        }
+        if (totalKredit > 0.005) {
+          final modalFifo = (m.qty * m.hargaSatuan).roundToDouble();
+          final selisih = modalFifo - totalKredit;
+          final js = jurnalSelisihReturSupplier(m, selisih, pesananMutasi(m), kodePerangkat);
+          if (js != null) out.add(js);
+        }
+      }
     }
     return out;
   }
@@ -4516,7 +4537,7 @@ class IndopackRepository {
       ada,
       barisPerJurnal,
       tgl,
-      janganBalikKalauHilang: (k) => k.startsWith('STK-'),
+      janganBalikKalauHilang: (k) => k.startsWith('STK-') || k.startsWith('RETUR-SELISIH-'),
       kunciSampai: maxTutup,
     );
     final balikKarenaHilang = baru
@@ -8195,7 +8216,7 @@ class IndopackRepository {
   // FUNGSI KOMPATIBILITAS TAMBAHAN
   // ----------------------------------------------------
 
-  Future<void> recordReturBarang({
+  Future<({double hpp, String asal, List<({StockBatchEntity batch, int qty})> rincian})?> recordReturBarang({
     required String kodeBarang,
     required int qty,
     required bool isCustomerRetur,
@@ -8213,11 +8234,13 @@ class IndopackRepository {
     db.store.products[kodeBarang] = prod.copyWith(stockQty: newStock);
     // Batch FIFO ikut berubah supaya isi batch tetap sama dengan stok (sebelumnya hanya stockQty).
     var modal = prod.hargaBeli;
+    ({double hpp, String asal, List<({StockBatchEntity batch, int qty})> rincian})? fifoResult;
     if (isCustomerRetur) {
       await recordIncomingStockBatch(kodeBarang: kodeBarang, qty: qty, hppSatuan: modal, noPoOrRef: 'RETUR CUSTOMER');
     } else {
-      final fifo = await consumeStockFifo(kodeBarang, qty);
-      if (fifo > 0.0) modal = fifo;
+      final fifo = await ambilStokFifo(kodeBarang, qty);
+      if (fifo.hpp > 0.0) modal = fifo.hpp;
+      fifoResult = fifo;
     }
 
     final tipeStr = isCustomerRetur ? 'RETUR_MASUK' : 'RETUR_KELUAR';
@@ -8246,6 +8269,7 @@ class IndopackRepository {
           '$kodeBarang (${prod.namaBarang}) sejumlah $qty PCS. Saldo: $newStock PCS. Alasan: $alasan',
       refId: kodeBarang,
     );
+    return fifoResult;
   }
 
   Future<void> recordExpense({

@@ -1,16 +1,15 @@
 // Retur barang ke supplier (Odoo: return + vendor credit note). Keputusan owner 2026-11-08: nilai retur
-// (modal FIFO) memotong hutang pembelian ke supplier itu, yang terlama dulu. Kalau hutangnya sudah lunas
+// memotong hutang pembelian ke supplier itu, yang terlama dulu. Kalau hutangnya sudah lunas
 // atau kurang, sisanya jadi piutang ke supplier (minta refund atau potong tagihan berikutnya).
+// E3: Nilai nota kredit memakai harga beli supplier, bukan modal FIFO (ongkir tidak dikembalikan).
 import 'dart:math' as math;
 
+import 'akuntansi.dart';
 import 'entities.dart';
 import 'helpers.dart';
 import 'indopack_repository.dart';
 
-/// Awalan id dokumen retur ke supplier; jurnalnya Utang Usaha / Pembelian belum ditagih.
-const prefixHutangReturSupplier = 'HTG-RETURSUP-';
-/// Awalan id piutang ke supplier dari retur; jurnalnya Piutang lain / Pembelian belum ditagih.
-const prefixPiutangReturSupplier = 'PTG-RETURSUP-';
+export 'akuntansi.dart' show prefixHutangReturSupplier, prefixPiutangReturSupplier;
 
 extension ReturSupplier on IndopackRepository {
   /// Hutang pembelian (dari barang masuk / PO) ke [supplier] yang masih bersisa, terlama dulu.
@@ -34,7 +33,7 @@ extension ReturSupplier on IndopackRepository {
   }
 
   /// Catat retur ke [supplier]: stok & batch FIFO keluar, lalu nilainya membuat dokumen kredit (T30).
-  /// Mengembalikan nilai retur.
+  /// Mengembalikan nilai retur (nilai nota kredit).
   Future<double> returKeSupplier({
     required String kodeBarang,
     required int qty,
@@ -44,28 +43,45 @@ extension ReturSupplier on IndopackRepository {
   }) async {
     if (supplier.trim().isEmpty) throw ArgumentError('Pilih supplier tujuan retur.');
 
-    // Tentukan batch FIFO yang benar-benar dikonsumsi SEBELUM stok dikurangi (E1).
-    final batchesFifo = db.stockBatches
-        .where((b) => b.kodeBarang == kodeBarang && b.qtyTersisa > 0)
-        .toList()
-      ..sort((a, b) => a.tanggalMasuk.compareTo(b.tanggalMasuk));
+    final fifo = await recordReturBarang(
+      kodeBarang: kodeBarang,
+      qty: qty,
+      isCustomerRetur: false,
+      alasan: alasan,
+      referensiDoc: referensiDoc,
+    );
+    final mutasi = db.stockMovements.last;
 
     final poQty = <String, int>{};
     final poList = <String>[];
-    var sisaFifo = qty;
-    for (final b in batchesFifo) {
-      if (sisaFifo <= 0) break;
-      final take = math.min(b.qtyTersisa, sisaFifo);
-      sisaFifo -= take;
-      final rawPo = (b.noPoPabrik ?? '').trim();
-      if (rawPo.isNotEmpty) {
-        final po = db.store.purchaseOrders[rawPo] ??
-            db.store.purchaseOrders.values.where((p) => p.nomorPO == rawPo).firstOrNull;
-        final poId = po?.id ?? rawPo;
-        final poNomor = po?.nomorPO ?? rawPo;
-        poQty[poId] = (poQty[poId] ?? 0) + take;
-        if (!poList.contains(poNomor)) poList.add(poNomor);
+    double totalNilaiBeli = 0.0;
+    int totalPcsBeli = 0;
+
+    final rincian = fifo?.rincian;
+    if (rincian != null) {
+      for (final r in rincian) {
+        final b = r.batch;
+        final take = r.qty;
+        final rawPo = (b.noPoPabrik ?? '').trim();
+        PurchaseOrderEntity? po;
+        if (rawPo.isNotEmpty) {
+          po = db.store.purchaseOrders[rawPo] ??
+              db.store.purchaseOrders.values.where((p) => p.nomorPO == rawPo).firstOrNull;
+          final poId = po?.id ?? rawPo;
+          final poNomor = po?.nomorPO ?? rawPo;
+          poQty[poId] = (poQty[poId] ?? 0) + take;
+          if (!poList.contains(poNomor)) poList.add(poNomor);
+        }
+
+        final hargaBeli = _hargaBeliSupplierBatch(b, po, kodeBarang);
+        totalNilaiBeli += take * hargaBeli;
+        totalPcsBeli += take;
       }
+    }
+
+    final sisaPcs = qty - totalPcsBeli;
+    if (sisaPcs > 0) {
+      totalNilaiBeli += sisaPcs * mutasi.hargaSatuan;
     }
 
     String? poBatchId;
@@ -74,9 +90,7 @@ extension ReturSupplier on IndopackRepository {
       poBatchId = poQty.entries.reduce((a, b) => b.value > a.value ? b : a).key;
     }
 
-    await recordReturBarang(kodeBarang: kodeBarang, qty: qty, isCustomerRetur: false, alasan: alasan, referensiDoc: referensiDoc);
-    final mutasi = db.stockMovements.last;
-    final nilai = (mutasi.qty * mutasi.hargaSatuan).roundToDouble();
+    final nilai = totalNilaiBeli.roundToDouble();
     final baseRef = referensiDoc.trim().isEmpty ? 'retur ${mutasi.qty} pcs $kodeBarang' : referensiDoc.trim();
     final ref = poList.length > 1 ? '$baseRef · PO: ${poList.join(', ')}' : baseRef;
 
@@ -85,11 +99,7 @@ extension ReturSupplier on IndopackRepository {
     if (poAsalId == null && referensiDoc.isNotEmpty) {
       final po = db.store.purchaseOrders[referensiDoc] ??
           db.store.purchaseOrders.values.where((p) => p.nomorPO == referensiDoc).firstOrNull;
-      if (po != null) {
-        poAsalId = po.id;
-      } else if (referensiDoc.startsWith('PO-') || referensiDoc.startsWith('PO/')) {
-        poAsalId = referensiDoc;
-      }
+      if (po != null) poAsalId = po.id;
     }
 
     var sisa = nilai;
@@ -137,5 +147,42 @@ extension ReturSupplier on IndopackRepository {
       );
     }
     return nilai;
+  }
+
+  /// Harga beli supplier untuk satu batch yang dikonsumsi (E3):
+  /// - ada PO: harga faktur bila hutang PO sudah lengkap fakturnya (TERBIT), selain itu hargaSatuan item PO;
+  /// - tanpa PO: modal FIFO batch (perilaku lama).
+  double _hargaBeliSupplierBatch(StockBatchEntity b, PurchaseOrderEntity? po, String kodeBarang) {
+    if (po == null) {
+      return b.hargaBeliPabrik > 0 ? b.hargaBeliPabrik : (db.store.products[kodeBarang]?.hargaBeli ?? 0.0);
+    }
+    final itemPo = db.store.purchaseOrderItems.values
+        .where((i) => i.poId == po.id && i.kodeBarang == kodeBarang)
+        .firstOrNull;
+    if (itemPo == null) {
+      return b.hargaBeliPabrik > 0 ? b.hargaBeliPabrik : (db.store.products[kodeBarang]?.hargaBeli ?? 0.0);
+    }
+
+    final hutangPo = db.store.hutangPiutangs.values
+        .where((h) => h.poId == po.id && h.tipe == 'HUTANG' && h.nominal > 0)
+        .firstOrNull;
+    if (hutangPo != null && hutangPo.statusFaktur == 'TERBIT') {
+      final rawPo = (b.noPoPabrik ?? '').trim();
+      final masuk = db.stockMovements
+          .where((m) =>
+              m.tipe == 'MASUK' &&
+              m.kodeBarang == kodeBarang &&
+              ((m.catatan ?? '').contains('Ref: ${po.nomorPO}') ||
+                  (rawPo.isNotEmpty && (m.catatan ?? '').contains('Ref: $rawPo')) ||
+                  (m.catatan ?? '').contains(po.nomorPO)))
+          .firstOrNull;
+      if (masuk != null) {
+        final selisih = b.hargaBeliPabrik - masuk.hargaSatuan;
+        return itemPo.hargaSatuan + selisih;
+      }
+      return itemPo.hargaSatuan;
+    }
+
+    return itemPo.hargaSatuan;
   }
 }

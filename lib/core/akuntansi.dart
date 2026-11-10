@@ -13,6 +13,10 @@ const List<String> prefixKreditCustomer = [
   'HTG-LEBIH-',
   'HTG-TOLAK-',
 ];
+/// Awalan id dokumen retur ke supplier; jurnalnya Utang Usaha / Pembelian belum ditagih.
+const String prefixHutangReturSupplier = 'HTG-RETURSUP-';
+/// Awalan id piutang ke supplier dari retur; jurnalnya Piutang lain / Pembelian belum ditagih.
+const String prefixPiutangReturSupplier = 'PTG-RETURSUP-';
 /// Hutang hasil impor pembukaan (impor_indopack.dart): saldo awal, lawannya Ekuitas Saldo Awal.
 const String prefixHutangPembukaan = 'IMP-HTG-';
 
@@ -525,6 +529,32 @@ RencanaJurnal? jurnalMutasiStok(StockMovementEntity m, [String? pesanan, String?
     default:
       return null;
   }
+}
+
+/// Jurnal selisih retur supplier (E3): modal FIFO keluar − nilai nota kredit dijurnal
+/// Dr 5300 Kerugian Persediaan / Cr 2150 Pembelian Belum Ditagih.
+RencanaJurnal? jurnalSelisihReturSupplier(
+  StockMovementEntity m,
+  double selisih, [
+  String? pesanan,
+  String? kodeHp,
+]) {
+  final n = bulatAkun(selisih);
+  if (n.abs() < 0.01) return null;
+  final kunci = m.uid == null || kodeHp == null || m.uid!.startsWith('$kodeHp-')
+      ? 'RETUR-SELISIH-${m.id}'
+      : 'RETUR-SELISIH-${m.uid}';
+  final ket = _takeStr('Kerugian persediaan retur supplier ${m.kodeBarang} ${m.qty} pcs: ${m.referensi}', 160);
+  return jurnalDua(
+    kunci,
+    m.tanggal,
+    _takeStr(m.referensi, 60),
+    ket,
+    Akun.KERUGIAN_PERSEDIAAN,
+    Akun.PEMBELIAN_BELUM_DITAGIH,
+    n,
+    pesanan,
+  );
 }
 
 String sidikJari(RencanaJurnal r) {
