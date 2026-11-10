@@ -67,5 +67,8 @@ Jangan menulis "selesai" untuk yang belum diuji.
   Pertahankan akhir baris file asli; diff harus hanya baris yang ditambah.
 - [Batch 4] Tautan dokumen ke sumber harus dari data yang benar-benar dipakai. Retur mencari PO asal dari batch PERTAMA
   yang punya `noPoPabrik`, bukan batch FIFO yang dikeluarkan retur itu; PO bisa salah bila barang dari beberapa PO.
+- [Batch 4, wajib tiap commit] Jalankan `git diff --stat --cached` sebelum commit: jumlah baris berubah per file harus
+  sesuai yang memang diubah. Untuk setiap tautan dokumen (poId, supplierId, invoiceId) tanya: berasal dari data yang
+  dipakai transaksi INI? Kalau dari daftar umum / elemen pertama = salah.
 - [Batch 1] Yang sudah benar dan harus dipertahankan: laporan jujur dengan file:baris, png disebut, analyze/test hijau,
   tidak menyentuh file impor, tidak push.
