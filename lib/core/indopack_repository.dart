@@ -14,6 +14,7 @@ import 'impor_indopack.dart' show ImporIndopack, stokSudahKeluarPembukaan, tanpa
 import 'jadwal_produksi.dart';
 import 'kemas.dart';
 import 'menunggu_barang.dart';
+import 'mutasi_bayar.dart';
 import 'aturan_mutasi.dart';
 import 'catat_galat.dart';
 import 'opname.dart';
@@ -8355,12 +8356,7 @@ class IndopackRepository {
   }
 
   /// Uang masuk yang nominalnya = sisa tagihan satu invoice → saran pelunasan (bukan pemasukan lepas).
-  InvoiceEntity? saranPelunasanMutasi(BankMutationEntity m) {
-    if (!m.keterangan.startsWith(PREFIX_MUTASI_MASUK)) return null;
-    final cocok = db.store.invoices.values.where((i) =>
-        i.statusApproval == 'Disetujui' && i.statusPesanan.toLowerCase() != 'batal' && i.remainingAmount > 0.5 && (i.remainingAmount - m.nominal).abs() < 1);
-    return cocok.length == 1 ? cocok.single : null;
-  }
+  InvoiceEntity? saranPelunasanMutasi(BankMutationEntity m) => saranInvoiceMutasi(m);
 
   /// Uang keluar yang nominalnya = sisa satu hutang supplier → saran bayar hutang.
   HutangPiutangEntity? saranHutangMutasi(BankMutationEntity m) {
@@ -8421,7 +8417,7 @@ class IndopackRepository {
       final arah = mut.keterangan.startsWith(PREFIX_MUTASI_MASUK)
           ? 'MASUK'
           : (mut.keterangan.startsWith(PREFIX_MUTASI_KELUAR) ? 'KELUAR' : null);
-      final tautan = transactions.indexWhere((tx) => tx.referensiTransaksi == 'MUTASI-${mut.id}');
+      final tautan = transactions.indexWhere((tx) => tx.referensiTransaksi == 'MUTASI-${mut.id}' || tx.buktiPath == 'MUTASI-${mut.id}');
       final matchIdx = tautan >= 0 ? tautan : transactions.indexWhere((tx) {
         if ((tx.nominal - mut.nominal).abs() >= 0.01) return false;
         if (mut.rekening != null && (tx.sumberDana ?? '').isNotEmpty && tx.sumberDana != mut.rekening) return false;
