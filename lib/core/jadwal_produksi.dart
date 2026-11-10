@@ -111,6 +111,9 @@ class JadwalAturan {
   /// Hari kerja kirim ekspedisi sebelum deadline customer (Odoo: security lead time). 0 = tanpa jeda.
   final int hariKirim;
 
+  /// Efisiensi cetak (%): waktu cetak = qty ÷ (kecepatan × efisiensi). Screen tidak ikut.
+  final int efisiensiPersen;
+
   const JadwalAturan({
     this.jamKerjaPerHari = 10.0,
     this.jamKhusus = const {},
@@ -122,6 +125,7 @@ class JadwalAturan {
     this.istirahatMulai = 12.0,
     this.istirahatLama = 1.0,
     this.hariKirim = 0,
+    this.efisiensiPersen = 100,
   });
 
   JadwalAturan copyWith({
@@ -135,6 +139,7 @@ class JadwalAturan {
     double? istirahatMulai,
     double? istirahatLama,
     int? hariKirim,
+    int? efisiensiPersen,
   }) =>
       JadwalAturan(
         jamKerjaPerHari: jamKerjaPerHari ?? this.jamKerjaPerHari,
@@ -147,6 +152,7 @@ class JadwalAturan {
         istirahatMulai: istirahatMulai ?? this.istirahatMulai,
         istirahatLama: istirahatLama ?? this.istirahatLama,
         hariKirim: hariKirim ?? this.hariKirim,
+        efisiensiPersen: efisiensiPersen ?? this.efisiensiPersen,
       );
 
   /// "09:00-17:00;12:00-13:00" → jam mulai, kapasitas (tanpa istirahat), istirahat. Isian rusak → null.
@@ -268,7 +274,8 @@ class JadwalProduksi {
     final screen = logoBaru ? a.jamScreenBaru : a.jamScreenAda;
     final safeQty = qty < 0 ? 0 : qty;
     final safeSpeed = kecepatan < 1 ? 1 : kecepatan;
-    return screen + safeQty.toDouble() / safeSpeed;
+    final efisiensi = a.efisiensiPersen <= 0 ? 1.0 : a.efisiensiPersen / 100.0;
+    return screen + safeQty.toDouble() / (safeSpeed * efisiensi);
   }
 
   /// Mundur [hari] hari kerja (hari berkapasitas > 0, libur dilewati) dengan jam dinding yang sama.

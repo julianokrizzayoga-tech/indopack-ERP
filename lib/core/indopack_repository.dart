@@ -6231,6 +6231,7 @@ class IndopackRepository {
       istirahatMulai: jk?.istirahatMulai ?? 12.0,
       istirahatLama: jk?.istirahatLama ?? 0.0,
       hariKirim: profil.hariKirim,
+      efisiensiPersen: profil.efisiensiPersen,
     );
   }
 
@@ -7637,6 +7638,7 @@ class IndopackRepository {
     required List<String> alasanTelat,
     required List<String> alasanReject,
     int? hariKirim,
+    int? efisiensiPersen,
   }) async {
     if (jamKerjaPerHari < 0 || jamKerjaPerHari > 24 || pcsPerJamCup <= 0 || pcsPerJamBowl <= 0) {
       throw ArgumentError('Isian jam kerja / kecepatan tidak valid');
@@ -7662,6 +7664,7 @@ class IndopackRepository {
       jamScreenBaru: jamScreenBaru,
       jamScreenAda: jamScreenAda,
       hariKirim: hariKirim?.clamp(0, 14),
+      efisiensiPersen: efisiensiPersen?.clamp(30, 150),
       pcsPerJamCup: pcsPerJamCup,
       pcsPerJamBowl: pcsPerJamBowl,
       alasanTelat: teks(alasanTelat, ALASAN_TELAT_BAWAAN),

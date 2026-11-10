@@ -29,4 +29,9 @@ void main() {
     final mepet = t.copyWith(deadlineTanggal: '2026-11-09');
     expect(r.susunJadwal([mepet], r.db.store.companyProfile, senin).untuk('T')!.rencana.telat, isTrue);
   });
+
+  test('jadwal.efisiensi: efisiensi 50% menggandakan waktu cetak, screen tetap', () {
+    expect(JadwalProduksi.jamTask(5000, false, 1000, const JadwalAturan()), closeTo(1 + 5, 1e-9));
+    expect(JadwalProduksi.jamTask(5000, false, 1000, const JadwalAturan(efisiensiPersen: 50)), closeTo(1 + 10, 1e-9));
+  });
 }
