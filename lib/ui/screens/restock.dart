@@ -30,7 +30,7 @@ String _namaSupplier(PurchaseOrderEntity po) => _supplier(po.supplierId)?.nama ?
 HutangPiutangEntity? _hutangPo(PurchaseOrderEntity po) =>
     gk.db.store.hutangPiutangs.values.where((h) => h.poId == po.id && h.tipe == 'HUTANG').firstOrNull;
 
-/// Tahap PO: 0 Dibuat, 1 Dikirim ke supplier, 2 Diterima (menunggu faktur), 3 Faktur lengkap.
+/// Tahap PO: 1 Dibuat, 2 Deal supplier (PO dikirim), 3 Diterima menunggu faktur, 4 Faktur lengkap.
 int _tahapPo(PurchaseOrderEntity po) {
   if (po.status == 'Diterima') {
     final h = _hutangPo(po);
@@ -43,7 +43,8 @@ int _tahapPo(PurchaseOrderEntity po) {
 (String, Soft) _labelPo(PurchaseOrderEntity po) => switch (po.status) {
       'Batal' => ('Batal', Soft.gray),
       'Diterima' => _tahapPo(po) == 3 ? ('Menunggu faktur', Soft.amber) : ('Selesai', Soft.ok),
-      'Dikirim Supplier' => ('Dikirim ke supplier', Soft.sky),
+      // Owner 2026-11-09: PO dikirim lewat WA = sudah deal dengan supplier.
+      'Dikirim Supplier' => ('Deal supplier', Soft.sky),
       _ => ('Dibuat', Soft.gray),
     };
 
@@ -70,7 +71,7 @@ Future<void> kirimPoWa(BuildContext context, PurchaseOrderEntity po) async {
     await gk.act(context, (r) async {
       gk.db.store.purchaseOrders[po.id] = po.copyWith(status: 'Dikirim Supplier');
       return true;
-    }, done: 'PO ditandai terkirim ke supplier');
+    }, done: 'PO dikirim ke supplier (deal)');
   }
 }
 
@@ -108,7 +109,7 @@ class _RestockScreenState extends State<RestockScreen> {
           children: [
             FilterChips<_FilterPo>(
               items: [
-                for (final (f, l) in const [(_FilterPo.aktif, 'Aktif'), (_FilterPo.dikirim, 'Dikirim'), (_FilterPo.faktur, 'Menunggu faktur'), (_FilterPo.selesai, 'Selesai')])
+                for (final (f, l) in const [(_FilterPo.aktif, 'Aktif'), (_FilterPo.dikirim, 'Deal supplier'), (_FilterPo.faktur, 'Menunggu faktur'), (_FilterPo.selesai, 'Selesai')])
                   (f, l, semua.where((p) => cocok(p, f)).length),
               ],
               value: _f,
@@ -152,7 +153,7 @@ class _KartuPo extends StatelessWidget {
           Text(items.map((i) => '${i.namaBarang} ${angka(i.qty)}').join(' · '), style: tMuted, maxLines: 2, overflow: TextOverflow.ellipsis),
           if (po.status != 'Batal') ...[
             const SizedBox(height: 14),
-            StageTrack(labels: const ['Dibuat', 'Dikirim', 'Diterima', 'Faktur'], done: t),
+            StageTrack(labels: const ['Dibuat', 'Deal', 'Diterima', 'Faktur'], done: t),
           ],
           const SizedBox(height: 10),
           Row(children: [
@@ -621,7 +622,7 @@ class PODetailScreen extends StatelessWidget {
               ),
               gap14,
               if (po.status != 'Batal')
-                GkCard(padding: const EdgeInsets.fromLTRB(8, 16, 8, 14), child: StageTrack(labels: const ['Dibuat', 'Dikirim', 'Diterima', 'Faktur'], done: t)),
+                GkCard(padding: const EdgeInsets.fromLTRB(8, 16, 8, 14), child: StageTrack(labels: const ['Dibuat', 'Deal', 'Diterima', 'Faktur'], done: t)),
               if (po.status != 'Batal') ...[
                 gap14,
                 GkCard(
