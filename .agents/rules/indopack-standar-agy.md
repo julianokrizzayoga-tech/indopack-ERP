@@ -1,0 +1,49 @@
+---
+trigger: always_on
+description: Standar kerja wajib untuk agy di repo Flutter Indopack (gudangku). Dibuat dan dievaluasi oleh Claude Code; dibaca sebelum setiap tugas.
+---
+
+# Standar kerja agy — Indopack Lestari (Flutter)
+
+Owner memakai app Flutter ini sebagai ERP (Kotlin sudah tidak dipakai). Kerjamu akan dievaluasi Claude Code
+memakai daftar di bawah. Pelanggaran dicatat di bagian "Pelajaran" dan harus tidak terulang.
+
+## Sebelum mulai
+1. Baca `CLAUDE.md` dan `.claude/skills/aturan-kode-indopack/SKILL.md` (aturan kode).
+2. Baca tugasmu di `docs/TUGAS_AGY_*.md` (yang terbaru) dan rencana di `docs/RENCANA_IMPLEMENTASI_2026-11.md`.
+3. Kerjakan HANYA tugas yang tertulis. Jangan menambah fitur, kolom, layar, atau teks yang tidak diminta. Ragu = tulis pertanyaan di laporan, jangan menebak.
+4. Jangan sentuh `lib/core/impor_indopack.dart` dan `lib/ui/screens/impor_indopack.dart` (milik sesi lain), juga `test/zz_preview_pembukuan_test.dart`.
+
+## Cara kerja per tugas
+- Satu tugas = satu commit (logika + test dulu; layar boleh commit terpisah). Pesan commit Bahasa Indonesia, format `jenis(area): ringkasan`.
+- Logika baru di modul `lib/core/<fitur>.dart` sebagai `extension ... on IndopackRepository`. Di `indopack_repository.dart` hanya titik sambung.
+- Setiap perilaku baru punya test. Nama test tanpa spasi di bagian depan: `group.nama: penjelasan`.
+- Sebelum commit WAJIB hijau, jalankan persis:
+  ```
+  export PATH="/c/flsdk/bin:$PATH" PUB_CACHE="C:/pubcache"
+  flutter analyze
+  flutter test
+  ```
+  Jangan commit kalau ada error/warning analyze atau test gagal. Jangan menyambung commit dengan `| grep … &&`.
+- Perubahan layar: jalankan `flutter test test/tampilan_test.dart`, lalu BUKA gambar `build/tampilan/<layar>.png` dan pastikan tampilannya benar di lebar 360. Sebut file png yang kamu lihat di laporan.
+- Field baru di entity: ubah 6 tempat di `entities.dart` (field, konstruktor, copyWith param, copyWith isi, toFirestoreMap, fromFirestore) DAN 2 tempat di `entities_json.g.dart` (generatornya tidak ada; edit manual). Data lama tanpa field harus terbaca dengan nilai bawaan.
+- Jangan mengubah nilai data yang sudah tersimpan (status, kode) tanpa pembacaan untuk data lama.
+
+## Aturan bisnis yang sering salah (cek sebelum commit)
+- Modal/HPP satu sumber: jangan hitung modal dengan rumus baru di layar; pakai fungsi di `lib/core`.
+- Jurnal: ongkir pabrik & selisih pembelian lewat akun 2150 (Pembelian belum ditagih). Penjualan dari invoice lewat Piutang Usaha, jangan lewat kas kategori "Penjualan".
+- Tanggal kerja: pakai `JadwalProduksi.majuHariKerja` / `mundurHariKerja` (libur & akhir pekan dilewati), bukan tambah hari kalender.
+- Dokumen draft/sementara jangan disimpan ke koleksi yang dibaca banyak modul (mis. `suratJalans`).
+- Owner = peran admin. Owner tidak mau ACC kas keluar.
+
+## Laporan akhir (wajib)
+Tulis `docs/LAPORAN_AGY_<yyyy-mm-dd>.md`:
+- tiap tugas: apa yang diubah, hash commit, test yang ditambah;
+- hasil `flutter analyze` dan `flutter test` terakhir (salin baris ringkasnya);
+- png yang dilihat untuk perubahan layar;
+- apa yang TIDAK dikerjakan atau tidak diuji, dan pertanyaan untuk owner.
+Jangan menulis "selesai" untuk yang belum diuji.
+
+## Pelajaran dari evaluasi sebelumnya
+(diisi Claude setelah setiap evaluasi; patuhi semuanya)
+- (belum ada)
