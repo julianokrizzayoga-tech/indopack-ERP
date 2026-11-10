@@ -1,10 +1,27 @@
 // Rekonsiliasi mutasi bank dan cek saldo rekening koran.
 import 'akuntansi.dart' show normalTanggal;
+import 'aturan_mutasi.dart';
 import 'catat_galat.dart';
 import 'entities.dart';
 import 'firestore_sync_manager.dart';
-import 'helpers.dart' show PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK;
+import 'helpers.dart' show BarisMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK;
 import 'indopack_repository.dart';
+import 'kategori_kas.dart';
+import 'mutasi_bayar.dart';
+
+const kataUmumMutasi = {
+  'TRSF', 'TRF', 'TRANSFER', 'BANKING', 'CR', 'DB', 'KE', 'DARI', 'BIF', 'ATM', 'MCM', 'INHOUSE', 'SWITCHING',
+  'BI', 'FAST', 'ONLINE', 'MOBILE', 'KR', 'OTOMATIS', 'TANGGAL', 'PEMBAYARAN', 'SETORAN', 'TUNAI', 'QR', 'QRIS',
+};
+
+/// Kata kunci keterangan mutasi (kata bermakna pertama), mis. "TRSF E-BANKING DB PLN 1234" → "PLN".
+String? kataKunciMutasiBank(String keterangan) {
+  final ket = keterangan.replaceFirst(PREFIX_MUTASI_MASUK, '').replaceFirst(PREFIX_MUTASI_KELUAR, '').toUpperCase();
+  for (final w in ket.split(RegExp('[^A-Z]+'))) {
+    if (w.length >= 3 && !kataUmumMutasi.contains(w)) return w;
+  }
+  return null;
+}
 
 class RekonsiliasiSaldoInfo {
   final String rekening;
@@ -22,7 +39,193 @@ class RekonsiliasiSaldoInfo {
   });
 }
 
-extension MutasiBankSaldo on IndopackRepository {
+extension MutasiBankExtension on IndopackRepository {
+  List<BankMutationEntity> getAllBankMutations() =>
+      List.unmodifiable(db.bankMutations);
+
+  Future<void> insertBankMutation(BankMutationEntity mutation) async {
+    db.bankMutations.add(mutation);
+    await runPersistentBankReconciliation();
+  }
+
+  Future<int> imporMutasiBank(List<BarisMutasiBank> baris, {String? rekening}) async {
+    String kunci(String tgl, double nominal, String ket, String? rek) => '${normalTanggal(tgl)}|${nominal.round()}|$ket|${rek ?? ''}';
+    // Dihitung per kemunculan, bukan himpunan: dua transaksi sah yang sama persis di satu hari (mis. dua QRIS
+    // Rp 50.000) tetap masuk dua-duanya, sedangkan impor ulang file yang sama tidak menambah apa pun.
+    final sudahAda = <String, int>{};
+    for (final m in db.bankMutations) {
+      final k = kunci(m.tanggal, m.nominal, m.keterangan, m.rekening ?? rekening);
+      sudahAda[k] = (sudahAda[k] ?? 0) + 1;
+    }
+    final waktu = DateTime.now().millisecondsSinceEpoch;
+    final baru = <BankMutationEntity>[];
+    final diFile = <String, int>{};
+    for (int i = 0; i < baris.length; i++) {
+      final b = baris[i];
+      final ket =
+          '${b.masuk ? PREFIX_MUTASI_MASUK : PREFIX_MUTASI_KELUAR}${b.keterangan}';
+      final key = kunci(b.tanggal, b.nominal, ket, rekening);
+      final ke = diFile[key] = (diFile[key] ?? 0) + 1;
+      if (ke <= (sudahAda[key] ?? 0)) {
+        if (b.saldo != null) {
+          final idx = db.bankMutations.indexWhere((m) =>
+              m.saldo == null &&
+              kunci(m.tanggal, m.nominal, m.keterangan, m.rekening ?? rekening) == key);
+          if (idx >= 0) {
+            db.bankMutations[idx] = db.bankMutations[idx].copyWith(saldo: b.saldo);
+          }
+        }
+        continue;
+      }
+      baru.add(BankMutationEntity(
+        id: 'BM-$waktu-$i',
+        tanggal: b.tanggal,
+        nominal: b.nominal,
+        keterangan: ket,
+        rekening: rekening,
+        saldo: b.saldo,
+      ));
+    }
+    db.bankMutations.addAll(baru);
+    await runPersistentBankReconciliation();
+    return baru.length;
+  }
+
+  /// Saran kategori: aturan, lalu kategori tersering untuk kata kunci yang sama, lalu tebakan bawaan.
+  String? saranKategoriMutasi(BankMutationEntity m) {
+    final aturan = aturanUntukMutasi(m);
+    if (aturan != null) return aturan.kategori;
+    final masuk = m.keterangan.startsWith(PREFIX_MUTASI_MASUK);
+    final kunci = kataKunciMutasiBank(m.keterangan);
+    if (kunci != null) {
+      // Yang paling sering dipakai untuk kata kunci ini jadi bawaan (dulu yang terakhir dipakai).
+      final sering = kategoriSeringUntukKata(kunci, masuk, kecualiMutasi: m.id);
+      if (sering != null) return sering;
+    }
+    final up = m.keterangan.toUpperCase();
+    if (masuk) return up.contains('BUNGA') ? 'Bunga bank' : null;
+    if (up.contains('BIAYA') || up.contains('ADM')) return 'Biaya bank';
+    if (up.contains('PLN') || up.contains('LISTRIK')) return 'Listrik';
+    if (up.contains('GAJI')) return 'Gaji';
+    if (up.contains('BENSIN') || up.contains('PERTAMINA') || up.contains('SPBU')) return 'Bensin & ongkir';
+    return null;
+  }
+
+  /// Uang masuk yang nominalnya = sisa tagihan satu invoice → saran pelunasan (bukan pemasukan lepas).
+  InvoiceEntity? saranPelunasanMutasi(BankMutationEntity m) => saranInvoiceMutasi(m);
+
+  /// Uang keluar yang nominalnya = sisa satu hutang supplier → saran bayar hutang.
+  HutangPiutangEntity? saranHutangMutasi(BankMutationEntity m) {
+    if (!m.keterangan.startsWith(PREFIX_MUTASI_KELUAR)) return null;
+    final cocok = db.store.hutangPiutangs.values.where((h) =>
+        h.tipe == 'HUTANG' && h.status != 'Lunas' && (sisaHutangPiutang(h) - m.nominal).abs() < 1);
+    return cocok.length == 1 ? cocok.single : null;
+  }
+
+  /// Catat banyak mutasi sekaligus ke buku kas (kategori + keterangan dari admin). Ditautkan ke mutasinya
+  /// lewat referensi `MUTASI-<id>` sehingga tidak tercatat dua kali.
+  Future<int> catatMutasiKeKas(List<({String mutasiId, String kategori, String keterangan})> pilihan, {String? rekeningBawaan}) async {
+    // Semua baris dicek dulu (audit R5): dulu baris di periode tutup buku membuat pencatatan berhenti di tengah.
+    final ditolak = <String>[];
+    for (final p in pilihan) {
+      final m = db.bankMutations.where((x) => x.id == p.mutasiId).firstOrNull;
+      if (m == null || m.isMatched) continue;
+      if (p.kategori.trim().isEmpty) throw ArgumentError('Pilih kategori untuk semua baris yang dicatat.');
+      try {
+        cekPeriode(normalTanggal(m.tanggal));
+      } on Object {
+        ditolak.add(normalTanggal(m.tanggal));
+      }
+    }
+    if (ditolak.isNotEmpty) {
+      throw ArgumentError('${ditolak.length} mutasi bertanggal di periode yang sudah tutup buku (${ditolak.toSet().take(3).join(', ')}). '
+          'Lepas centangnya dulu; tidak ada yang dicatat.');
+    }
+    var n = 0;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final p in pilihan) {
+      final m = db.bankMutations.where((x) => x.id == p.mutasiId).firstOrNull;
+      if (m == null || m.isMatched) continue;
+      final masuk = m.keterangan.startsWith(PREFIX_MUTASI_MASUK);
+      final ket = m.keterangan.replaceFirst(PREFIX_MUTASI_MASUK, '').replaceFirst(PREFIX_MUTASI_KELUAR, '');
+      await recordManualCashflow(CashflowTransactionEntity(
+        id: 'CSH-MUT-$now-${n++}',
+        tanggal: normalTanggal(m.tanggal),
+        timestamp: now,
+        nominal: m.nominal,
+        kategori: p.kategori.trim(),
+        tipe: masuk ? 'MASUK' : 'KELUAR',
+        metodePembayaran: 'Transfer Bank',
+        sumberDana: m.rekening ?? rekeningBawaan,
+        keterangan: p.keterangan.trim().isEmpty ? ket : p.keterangan.trim(),
+        referensiTransaksi: 'MUTASI-${m.id}',
+        createdAt: now,
+      ));
+    }
+    await runPersistentBankReconciliation();
+    return n;
+  }
+
+  Future<void> runPersistentBankReconciliation() async {
+    final transactions = db.store.cashflowTransactions.values.toList();
+    // Mutasi bank hanya ada di HP yang mengimpor. Kas "MUTASI-<id>" dari HP lain tetap boleh dicocokkan di sini,
+    // supaya mutasi yang sama tidak dicatat dua kali dari dua HP.
+    final idMutasiLokal = {for (final m in db.bankMutations) 'MUTASI-${m.id}'};
+    for (int i = 0; i < db.bankMutations.length; i++) {
+      final mut = db.bankMutations[i];
+      final arah = mut.keterangan.startsWith(PREFIX_MUTASI_MASUK)
+          ? 'MASUK'
+          : (mut.keterangan.startsWith(PREFIX_MUTASI_KELUAR) ? 'KELUAR' : null);
+      final tautan = transactions.indexWhere((tx) =>
+          tx.referensiTransaksi == 'MUTASI-${mut.id}' ||
+          tx.buktiPath == 'MUTASI-${mut.id}' ||
+          (mut.matchedTransactionId != null && tx.id == mut.matchedTransactionId));
+      if (tautan >= 0) {
+        final match = transactions.removeAt(tautan);
+        db.bankMutations[i] = mut.copyWith(
+          isMatched: true,
+          matchedTransactionId: match.id,
+        );
+      } else {
+        final candidateIndices = <int>[];
+        for (int tIdx = 0; tIdx < transactions.length; tIdx++) {
+          final tx = transactions[tIdx];
+          if ((tx.nominal - mut.nominal).abs() >= 0.01) continue;
+          if (mut.rekening != null && (tx.sumberDana ?? '').isNotEmpty && tx.sumberDana != mut.rekening) continue;
+          if (idMutasiLokal.contains(tx.referensiTransaksi)) continue;
+          if (arah != null && tx.tipe != arah) continue;
+          if (tx.metodePembayaran.toLowerCase().contains('tunai')) continue;
+          final sameDate = normalTanggal(tx.tanggal) == normalTanggal(mut.tanggal);
+          final matchRef = tx.referensiTransaksi != null &&
+              tx.referensiTransaksi!.trim().isNotEmpty &&
+              mut.keterangan
+                  .toLowerCase()
+                  .contains(tx.referensiTransaksi!.toLowerCase());
+          final matchKet = tx.keterangan.trim().isNotEmpty &&
+              mut.keterangan
+                  .toLowerCase()
+                  .contains(tx.keterangan.toLowerCase());
+          if (sameDate || matchRef || matchKet) {
+            candidateIndices.add(tIdx);
+          }
+        }
+        // Audit R3 (D2): jika >1 kas calon pasangan, JANGAN pasangkan otomatis
+        if (candidateIndices.length == 1) {
+          final match = transactions.removeAt(candidateIndices.first);
+          db.bankMutations[i] = mut.copyWith(
+            isMatched: true,
+            matchedTransactionId: match.id,
+          );
+        } else {
+          db.bankMutations[i] = mut.copyWith(
+            isMatched: false,
+            matchedTransactionId: null,
+          );
+        }
+      }
+    }
+  }
+
   /// Cek saldo bank vs app untuk [rekening] pada tanggal mutasi terakhir yang memiliki kolom saldo.
   RekonsiliasiSaldoInfo? cekSaldoRekeningKoran(String rekening) {
     final target = rekening.trim().toLowerCase();
