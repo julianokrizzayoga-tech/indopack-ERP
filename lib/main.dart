@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/firebase_options.dart';
+import 'core/app_check_helper.dart';
 import 'ui/app.dart';
 import 'ui/kit.dart';
 import 'ui/nav.dart';
@@ -12,6 +13,7 @@ import 'ui/routes.dart';
 import 'ui/shell.dart';
 
 export 'core/akuntansi.dart';
+export 'core/app_check_helper.dart';
 export 'core/auth_manager.dart';
 export 'core/entities.dart';
 export 'core/firebase_options.dart';
@@ -24,6 +26,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await AppCheckHelper.inisialisasi();
   } catch (_) {
     // Tanpa Firebase (mis. tes lokal) app tetap jalan dengan data di HP.
   }
