@@ -403,7 +403,8 @@ void main() {
       final tasks = repository.getActiveProductionTasks();
       expect(tasks.length, 1);
       expect(tasks[0].isAutoMTO, isTrue);
-      expect(tasks[0].urgency, 'Urgent');
+      // Owner 2026-11-09: cup kurang = menunggu barang (notifikasi + restock), bukan Urgent.
+      expect(tasks[0].urgency, isNot('Urgent'));
       expect(tasks[0].catatan!.contains('Defisit Stok: 1500 PCS'), isTrue);
 
       // Tugas defisit selesai tidak menambah stok (Indopack tidak membuat cup): saat kirim stok jadi minus.

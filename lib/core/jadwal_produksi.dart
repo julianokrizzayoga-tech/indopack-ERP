@@ -188,12 +188,16 @@ class JadwalItem {
   /// Mulai yang dikunci admin: tanggal + jam dinding. Ditempatkan sebelum antrean otomatis.
   final DateTime? kunci;
 
+  /// Paling cepat boleh mulai (mis. barang baru datang dari PO). Tidak menggeser antrean di belakangnya.
+  final DateTime? mulaiPaling;
+
   const JadwalItem({
     required this.id,
     required this.jam,
     this.deadline,
     this.deadlineWaktu,
     this.kunci,
+    this.mulaiPaling,
   });
 }
 
@@ -381,6 +385,16 @@ class JadwalProduksi {
     var ci = 0;
     var co = 0.0;
     for (final item in antrean.where((x) => !hasil.containsKey(x.id))) {
+      final paling = item.mulaiPaling;
+      if (paling != null) {
+        final idx = LocalDate(paling.year, paling.month, paling.day).toDateTime().difference(dari.toDateTime()).inDays;
+        final off = idx < 0 ? 0.0 : offsetDari(paling, a);
+        if (idx > ci || (idx == ci && off > co + _eps)) {
+          // Menunggu barang: ditempatkan di celah sejak barang datang; antrean lain tetap jalan dari posisinya.
+          hasil[item.id] = (idx < hari.length ? tempatkan(idx, off, item.jam) : <(int, double, double)>[], false);
+          continue;
+        }
+      }
       final seg = tempatkan(ci, co, item.jam);
       hasil[item.id] = (seg, false);
       if (seg.isNotEmpty) {

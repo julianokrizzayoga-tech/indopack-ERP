@@ -13,6 +13,7 @@ import 'helpers.dart';
 import 'impor_indopack.dart' show ImporIndopack, stokSudahKeluarPembukaan, tanpaProduksiPembukaan;
 import 'jadwal_produksi.dart';
 import 'kemas.dart';
+import 'menunggu_barang.dart';
 import 'aturan_mutasi.dart';
 import 'catat_galat.dart';
 import 'opname.dart';
@@ -3090,9 +3091,8 @@ class IndopackRepository {
       final t = DateTime.now();
       String two(int v) => v.toString().padLeft(2, '0');
       final taskNumber = 'PRD-${two(t.year % 100)}${two(t.month)}${two(t.day)}-${two(t.hour)}${two(t.minute)}-${it.no}';
-      final urgencyLevel = isDefisit
-          ? 'Urgent'
-          : (invoice.deadlineTanggal != null &&
+      // Cup kurang tidak lagi Urgent: tugas menunggu barang di jadwal (menunggu_barang.dart).
+      final urgencyLevel = (invoice.deadlineTanggal != null &&
                   invoice.deadlineTanggal == invoice.tanggal
               ? 'Tinggi'
               : 'Sedang');
@@ -5506,6 +5506,15 @@ class IndopackRepository {
       'Calon customer yang dijadwalkan dihubungi hari ini / terlewat',
       'prospek',
     );
+    final aj = aturanJadwal(db.store.companyProfile);
+    final tunggu = tugasMenungguBarang(urutkanAntrean(getActiveProductionTasks(), aj), aj);
+    final tanpaPo = tunggu.values.where((d) => d == null).length;
+    tambah(
+      tunggu.length,
+      'Cup kurang untuk produksi',
+      '${tanpaPo > 0 ? '$tanpaPo belum ada PO. ' : ''}Tugas menunggu barang datang; buat PO dari Saran Restock.',
+      'stock/restock',
+    );
     final sj = statusJurnal();
     tambah(
       sj.hariTertinggal >= 1 ? 1 : 0,
@@ -6474,9 +6483,13 @@ class IndopackRepository {
     final start = dari ?? LocalDate.now();
     final a = aturanJadwal(profil);
     final jamMulai = a.jamMulai.floor(), menitMulai = ((a.jamMulai - jamMulai) * 60).round();
-    final antrean = urutkanAntrean(tasks, a, dari == null ? DateTime.now() : DateTime(start.year, start.month, start.day, jamMulai, menitMulai));
+    final urut = urutkanAntrean(tasks, a, dari == null ? DateTime.now() : DateTime(start.year, start.month, start.day, jamMulai, menitMulai));
+    // Cup kurang: mulai sejak perkiraan datang PO; tanpa PO ditaruh paling belakang (audit S2).
+    final tunggu = tugasMenungguBarang(urut, a);
+    bool tanpaPo(ProductionTaskEntity t) => tunggu.containsKey(t.id) && tunggu[t.id] == null;
+    final antrean = [...urut.where((t) => !tanpaPo(t)), ...urut.where(tanpaPo)];
     final mesin = mesinAktif(profil);
-    if (mesin.length > 1) return _susunMultiMesin(antrean, mesin, a, start, dari);
+    if (mesin.length > 1) return _susunMultiMesin(antrean, mesin, a, start, dari, tunggu);
     final satu = mesin.firstOrNull;
     final jamMap = {for (final t in antrean) t.id: jamTask(t, a, satu)};
     // Jadwal hari ini mulai dari jam sekarang (jam yang sudah lewat tidak bisa dipakai).
@@ -6489,6 +6502,7 @@ class IndopackRepository {
                 deadline: tanggalLokal(t.deadlineTanggal),
                 deadlineWaktu: batasProduksi(t, a),
                 kunci: t.status.toLowerCase() == 'proses' ? null : slotKunciWaktu(t),
+                mulaiPaling: tunggu[t.id],
               ))
           .toList(),
       start,
@@ -6506,7 +6520,7 @@ class IndopackRepository {
 
   /// Lebih dari satu mesin (Odoo: work center): tiap tugas, menurut urutan prioritas, masuk ke mesin yang paling
   /// cepat menyelesaikannya (beban mesin + lama tugas di mesin itu). Tugas yang sudah dimulai tetap di mesinnya.
-  HasilJadwal _susunMultiMesin(List<ProductionTaskEntity> antrean, List<Mesin> mesin, JadwalAturan a, LocalDate start, LocalDate? dari) {
+  HasilJadwal _susunMultiMesin(List<ProductionTaskEntity> antrean, List<Mesin> mesin, JadwalAturan a, LocalDate start, LocalDate? dari, [Map<String, DateTime?> tunggu = const {}]) {
     final beban = {for (final m in mesin) m.id: 0.0};
     final perMesin = {for (final m in mesin) m.id: <ProductionTaskEntity>[]};
     final pakai = <String, Mesin>{};
@@ -6534,6 +6548,7 @@ class IndopackRepository {
               deadline: tanggalLokal(t.deadlineTanggal),
               deadlineWaktu: batasProduksi(t, a),
               kunci: t.status.toLowerCase() == 'proses' ? null : slotKunciWaktu(t),
+              mulaiPaling: tunggu[t.id],
             ),
         ],
         start,
