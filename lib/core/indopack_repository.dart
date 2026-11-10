@@ -1506,11 +1506,15 @@ class IndopackRepository {
     );
     db.store.hppCustomers[bersih.id] = bersih;
     if (bersih.hargaJual > 0.0) {
-      await saveCustomerSpecialPrice(
-        bersih.customerId,
-        bersih.kodeBarang,
-        bersih.hargaJual,
+      final id = 'SP-${bersih.customerId}-${bersih.kodeBarang}';
+      final sp = CustomerSpecialPriceEntity(
+        id: id,
+        customerId: bersih.customerId,
+        kodeBarang: bersih.kodeBarang,
+        hargaKhusus: bersih.hargaJual,
       );
+      db.specialPrices[id] = sp;
+      await FirestoreSyncManager.syncDoc('harga_khusus', id, sp.toJson());
     }
     try {
       await FirestoreSyncManager.syncHppCustomer(bersih);
@@ -2281,11 +2285,32 @@ class IndopackRepository {
     return db.specialPrices['SP-$customerId-$kodeBarang']?.hargaKhusus;
   }
 
+  /// Satukan harga customer ke satu tempat (HPP Customer hargaJual).
+  /// Menyimpan juga ke specialPrices agar sinkronisasi dan data lama tetap konsisten.
   Future<void> saveCustomerSpecialPrice(
     String customerId,
     String kodeBarang,
     double harga,
   ) async {
+    final hppKey = '$customerId|$kodeBarang';
+    final adaHpp = db.store.hppCustomers[hppKey];
+    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    final hppBaru = adaHpp != null
+        ? adaHpp.copyWith(hargaJual: harga, updatedAt: sekarang)
+        : HppCustomerEntity(
+            id: hppKey,
+            customerId: customerId,
+            kodeBarang: kodeBarang,
+            hargaJual: harga,
+            updatedAt: sekarang,
+          );
+    db.store.hppCustomers[hppKey] = hppBaru;
+    try {
+      await FirestoreSyncManager.syncHppCustomer(hppBaru);
+    } catch (e) {
+      catatGalat('repo.syncHppCustomer', e);
+    }
+
     final id = 'SP-$customerId-$kodeBarang';
     final sp = CustomerSpecialPriceEntity(
       id: id,
@@ -2295,6 +2320,27 @@ class IndopackRepository {
     );
     db.specialPrices[id] = sp;
     await FirestoreSyncManager.syncDoc('harga_khusus', id, sp.toJson());
+  }
+
+  /// Daftar harga khusus customer dari HPP customer (sumber utama) dan data lama specialPrices.
+  List<CustomerSpecialPriceEntity> daftarHargaKhususCustomer(String customerId) {
+    final hasil = <String, CustomerSpecialPriceEntity>{};
+    // 1. Baca dari HPP customer (satu sumber)
+    for (final h in db.store.hppCustomers.values.where((x) => x.customerId == customerId && x.hargaJual > 0)) {
+      hasil[h.kodeBarang] = CustomerSpecialPriceEntity(
+        id: 'SP-${h.customerId}-${h.kodeBarang}',
+        customerId: h.customerId,
+        kodeBarang: h.kodeBarang,
+        hargaKhusus: h.hargaJual,
+      );
+    }
+    // 2. Baca dari data lama specialPrices bila belum ada di HPP customer
+    for (final sp in db.specialPrices.values.where((x) => x.customerId == customerId && x.hargaKhusus > 0)) {
+      if (!hasil.containsKey(sp.kodeBarang)) {
+        hasil[sp.kodeBarang] = sp;
+      }
+    }
+    return hasil.values.toList();
   }
 
   Future<KebiasaanCustomer> kebiasaanCustomer(String customerId) async {

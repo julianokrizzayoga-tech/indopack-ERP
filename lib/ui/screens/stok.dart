@@ -823,10 +823,14 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
     final jual = p.hargaJual > 0 ? p.hargaJual : p.harga;
     final m = Formatters.marginPersen(jual, h.total);
     final riwayat = gk.db.priceHistories.where((x) => x.kodeBarang == p.kodeBarang).toList()..sort((a, b) => b.id.compareTo(a.id));
-    final khusus = [
-      for (final hc in gk.db.store.hppCustomers.values.where((x) => x.kodeBarang == p.kodeBarang && x.hargaJual > 0)) (hc.customerId, hc.hargaJual),
-      for (final sp in gk.db.specialPrices.values.where((x) => x.kodeBarang == p.kodeBarang)) (sp.customerId, sp.hargaKhusus),
-    ];
+    final mapKhusus = <String, double>{};
+    for (final hc in gk.db.store.hppCustomers.values.where((x) => x.kodeBarang == p.kodeBarang && x.hargaJual > 0)) {
+      mapKhusus[hc.customerId] = hc.hargaJual;
+    }
+    for (final sp in gk.db.specialPrices.values.where((x) => x.kodeBarang == p.kodeBarang && x.hargaKhusus > 0)) {
+      mapKhusus.putIfAbsent(sp.customerId, () => sp.hargaKhusus);
+    }
+    final khusus = [for (final e in mapKhusus.entries) (e.key, e.value)];
     return [
       const SectionHeader('HPP (masterlist)', trailing: OwnerTag()),
       GkCard(

@@ -151,7 +151,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           final omset = inv.where((i) => _aktif(i) && normalTanggal(i.tanggal).compareTo(setahun) >= 0).fold(0.0, (a, i) => a + i.totalAkhir);
           final piutang = _piutang(c.id);
           final jeda = _jedaRata(c.id), sejak = _hariSejak(c.id);
-          final harga = gk.db.specialPrices.values.where((s) => s.customerId == c.id).toList();
+          final harga = gk.repo.daftarHargaKhususCustomer(c.id);
           final desain = galeriDesain(inv, [c], {for (final i in inv) i.id: gk.db.store.invoiceItems.values.where((x) => x.invoiceId == i.id).toList()});
           final dibuat = c.createdAt > 0 ? DateTime.fromMillisecondsSinceEpoch(c.createdAt) : null;
           return GkPage(
