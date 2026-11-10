@@ -185,7 +185,7 @@ No issues found! (ran in 5.0s)
 
 ---
 
-## 6. Perbaikan Cacat Batch 4 (E1 & E2)
+## 6. Perbaikan Cacat Batch 4 (E1, E2, E3)
 
 Berdasarkan evaluasi Claude Code pada `docs/TUGAS_AGY_2026-11-PERBAIKAN_B4.md`:
 
@@ -207,15 +207,47 @@ Berdasarkan evaluasi Claude Code pada `docs/TUGAS_AGY_2026-11-PERBAIKAN_B4.md`:
   - Menghapus baris global `node_modules/` yang tidak diminta; diff terhadap commit `0925199` kini bersih hanya berisi 1 baris: `+firebase/functions/node_modules/`.
   - Verifikasi diff dengan `git diff 0925199 -- .gitignore` membuktikan riwayat blame terpelihara utuh.
 
+### E3. Nota kredit retur memakai harga beli supplier dan selisih dijurnal ke 5300
+- **Commit**: `b2e2422` - `fix(pembelian): nota kredit retur pakai harga beli supplier dan selisih dijurnal ke 5300`
+- **Kenapa salah & dasar akuntansi**: Supplier hanya mengembalikan harga beli/faktur barang, bukan ongkir ekspedisi yang dibayarkan ke pihak lain. Persediaan keluar sebesar modal FIFO (termasuk ongkir), hutang berkurang sebesar harga beli, dan selisihnya (ongkir barang diretur) adalah kerugian (akun `5300 Kerugian Persediaan`) agar akun kliring `2150 Pembelian Belum Ditagih` tetap nol.
+- **Perubahan Kode**:
+  - `lib/core/indopack_repository.dart`:
+    - Mengembangkan `ambilStokFifo` agar mengembalikan record bertipe yang memuat `List<({StockBatchEntity batch, int qty})> rincian` dari batch yang benar-benar dikonsumsi. Logika pemanggilan FIFO tetap satu sumber dan tidak diduplikasi.
+    - `recordReturBarang` mengembalikan hasil FIFO tersebut ke pemanggil `returKeSupplier`.
+    - Pada `_rencanaJurnalSemua`, selisih antara modal FIFO keluar (`m.qty * m.hargaSatuan`) dan total nilai nota kredit (`HTG-RETURSUP-` / `PTG-RETURSUP-`) dijurnal menggunakan `jurnalSelisihReturSupplier` (Dr 5300 Kerugian Persediaan / Cr 2150 Pembelian Belum Ditagih). Jurnal mutasi stok keluar (`RETUR_KELUAR`) tidak diubah.
+    - Menambahkan perlindungan `RETUR-SELISIH-` pada parameter `janganBalikKalauHilang` di `postingJurnal`.
+  - `lib/core/retur_supplier.dart`:
+    - Menghapus salinan urutan FIFO manual yang sebelumnya dibuat di E1; memakai `fifo.rincian` dari `recordReturBarang`.
+    - Menambahkan fungsi pembantu `_hargaBeliSupplierBatch`: bila ada PO asal, jika hutang sudah berstatus `TERBIT` maka memakai harga faktur (harga PO ditambah selisih faktur bila ada), selain itu memakai `hargaSatuan` item PO; bila tanpa PO memakai modal FIFO batch (`hargaBeliPabrik`).
+    - Nilai nota kredit dihitung dari total harga beli supplier per batch yang dikonsumsi, bukan modal FIFO.
+    - Cadangan PO asal tetap: `h.poId` → PO batch terpakai → `referensiDoc`.
+  - `lib/core/akuntansi.dart`:
+    - Menambahkan konstanta `prefixHutangReturSupplier` (`HTG-RETURSUP-`) dan `prefixPiutangReturSupplier` (`PTG-RETURSUP-`).
+    - Menambahkan `jurnalSelisihReturSupplier` untuk mendebit `Akun.KERUGIAN_PERSEDIAAN` dan mengkredit `Akun.PEMBELIAN_BELUM_DITAGIH`.
+  - `test/akuntansi_alur_test.dart`:
+    - Disertakan dan di-commit bersama perbaikan sebagai acuan alur akuntansi penuh tanpa mengubah angka harapannya:
+      - `alur.faktur_dulu`: retur sesudah faktur, memverifikasi akun 5300 (5.000), kas (9.800.000), persediaan (420.000), utang (0), kliring 2150 (0), piutang (0), penjualan (750.000), HPP (525.000), dan total aset seimbang (10.220.000).
+      - `alur.retur_dulu`: retur sebelum faktur memotong hutang sebesar harga beli (900.000 sisa), kliring 2150 (0), persediaan (945.000).
+      - `alur.cek`: seluruh cek konsistensi neraca dan data lulus di akhir alur.
+- **Tidak ada test lama yang perlu disesuaikan**: seluruh suite test lama tetap hijau tanpa perubahan toleransi angka.
+
 ### Bukti Verifikasi Akhir Perbaikan
 - **`flutter analyze`**:
   ```
   Analyzing gudangku_flutter...
-  No issues found! (ran in 4.6s)
+  No issues found! (ran in 9.8s)
+  ```
+- **`flutter test test/akuntansi_alur_test.dart`**:
+  ```
+  00:00 +0: loading C:/src/gudangku_flutter/test/akuntansi_alur_test.dart
+  00:00 +0: alur.faktur_dulu: retur sesudah faktur, angka akhir sama dengan hitungan manual
+  00:00 +1: alur.retur_dulu: retur sebelum faktur memotong hutang sebesar harga beli, bukan modal + ongkir
+  00:00 +2: alur.cek: semua cek konsistensi laporan lulus di akhir alur
+  00:00 +3: All tests passed!
   ```
 - **`flutter test` (Suite Lengkap)**:
   ```
-  01:37 +647: (tearDownAll)
-  01:37 +647: All tests passed!
+  02:35 +650: (tearDownAll)
+  02:35 +650: All tests passed!
   ```
 
