@@ -29,4 +29,11 @@ void main() {
     expect(n.persediaan, closeTo(5000000, 0.5));
     expect(n.totalAset - n.utang, closeTo(n.kas + n.persediaan + n.asetLain + n.piutang - n.utang, 0.5));
   });
+
+  test('cek.stokBatch: keterangan cek persediaan menyebut barang yang stoknya tidak sama dengan batch', () async {
+    r.db.store.products['PET12'] = r.db.store.products['PET12']!.copyWith(stockQty: 4000); // berubah tanpa mutasi/batch
+    await r.postingJurnal('2026-11-09');
+    final cek = (await r.laporanJurnal('2026-01-01', '2026-12-31'))!.cek.firstWhere((c) => c.nama == 'Persediaan vs nilai FIFO');
+    expect(cek.catatan, contains('PET12 stok 4000 vs batch 5000'));
+  });
 }

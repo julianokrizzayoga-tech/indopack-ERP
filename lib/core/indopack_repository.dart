@@ -4523,6 +4523,16 @@ class IndopackRepository {
     }
     final persediaanFifo = db.stockBatches.fold<double>(
         0.0, (s, b) => s + b.qtyTersisa * b.hargaBeliPabrik);
+    // Penyebab selisih persediaan (audit I1/A4, ide ERPNext Stock and Account Value Comparison): barang yang stoknya
+    // tidak sama dengan sisa batch FIFO (stok tanpa batch keluar memakai harga master).
+    final sisaBatch = <String, int>{};
+    for (final b in db.stockBatches) {
+      sisaBatch[b.kodeBarang] = (sisaBatch[b.kodeBarang] ?? 0) + b.qtyTersisa;
+    }
+    final stokBeda = [
+      for (final p in db.store.products.values)
+        if (!p.isArchived && p.stockQty != (sisaBatch[p.kodeBarang] ?? 0)) '${p.kodeBarang} stok ${p.stockQty} vs batch ${sisaBatch[p.kodeBarang] ?? 0}',
+    ];
 
     final cek = [
       CekKonsistensi(
@@ -4547,7 +4557,7 @@ class IndopackRepository {
         'Persediaan vs nilai FIFO',
         saldo(Akun.PERSEDIAAN),
         persediaanFifo,
-        'Akurat di HP yang menjalankan ERP',
+        'Akurat di HP yang menjalankan ERP${stokBeda.isEmpty ? '' : ' · stok ≠ batch: ${stokBeda.take(3).join('; ')}${stokBeda.length > 3 ? ' (+${stokBeda.length - 3})' : ''}'}',
       ),
       CekKonsistensi(
         'Kliring pembelian',
