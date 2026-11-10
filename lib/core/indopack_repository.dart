@@ -24,6 +24,7 @@ import 'opname_berkala.dart';
 import 'diskon.dart';
 import 'harga_supplier.dart' as hs;
 import 'hpp_baris.dart';
+import 'jadwal_tentatif.dart';
 import 'selisih_faktur.dart';
 import 'status_jurnal.dart';
 import 'status_pesanan.dart';
@@ -6538,6 +6539,10 @@ class IndopackRepository {
       final pA = a.status.toLowerCase() == 'proses' ? 1 : 0;
       final pB = b.status.toLowerCase() == 'proses' ? 1 : 0;
       if (pA != pB) return pB.compareTo(pA);
+      // Tugas tentatif & cek kapasitas tidak pernah mendorong tugas pasti.
+      final tA = a.id.startsWith('CEK-') ? 2 : (a.id.startsWith('TENTATIF-') ? 1 : 0);
+      final tB = b.id.startsWith('CEK-') ? 2 : (b.id.startsWith('TENTATIF-') ? 1 : 0);
+      if (tA != tB) return tA.compareTo(tB);
       // Urgent manual selalu di depan.
       final uA = a.urgency == 'Urgent' ? 1 : 0;
       final uB = b.urgency == 'Urgent' ? 1 : 0;
@@ -6743,7 +6748,7 @@ class IndopackRepository {
   }) async {
     final start = dari ?? LocalDate.now();
     final profil = db.store.companyProfile;
-    final ada = db.store.productionTasks.values.toList();
+    final ada = [...db.store.productionTasks.values, ...tugasTentatif()];
     final logoBaru = await logoBaruBawaan(customerId);
     final baru = <ProductionTaskEntity>[];
     final valid = barang.where((b) => b.$2 > 0).toList();

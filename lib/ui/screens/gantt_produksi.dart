@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/jadwal_produksi.dart';
+import '../../core/jadwal_tentatif.dart';
 import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
@@ -17,7 +18,7 @@ class GanttProduksiScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
         final repo = gk.repo, profil = gk.db.store.companyProfile;
-        final h = repo.susunJadwal(repo.getActiveProductionTasks(), profil);
+        final h = repo.susunJadwal([...repo.getActiveProductionTasks(), ...repo.tugasTentatif()], profil);
         final a = h.aturan;
         final mesin = repo.mesinAktif(profil);
         final lajur = mesin.length > 1 ? [for (final m in mesin) m.nama] : <String?>[null];
@@ -28,20 +29,28 @@ class GanttProduksiScreen extends StatelessWidget {
         }
         final span = a.jamKerjaPerHari + a.istirahatLama;
         final lebarHari = span * _pxJam;
-        Color warna(String label, bool proses) => proses
-            ? GK.sky
-            : switch (label) {
-                'Telat' => GK.red,
-                'Urgent' => GK.amberMid,
-                _ => GK.ok,
-              };
+        Color warna(String label, bool proses, bool tentatif) => tentatif
+            ? const Color(0xFF94A3B8)
+            : proses
+                ? GK.sky
+                : switch (label) {
+                    'Telat' => GK.red,
+                    'Urgent' => GK.amberMid,
+                    _ => GK.ok,
+                  };
         return GkPage(
           title: 'Jadwal per mesin',
           subtitle: '${hari.length} hari kerja · ketuk tugas untuk kunci slot atau urgent',
           back: true,
           children: [
             Wrap(spacing: 12, runSpacing: 6, children: [
-              for (final (l, c) in [('Dikerjakan', GK.sky), ('Telat', GK.red), ('Urgent', GK.amberMid), ('Sesuai jadwal', GK.ok)])
+              for (final (l, c) in [
+                ('Dikerjakan', GK.sky),
+                ('Telat', GK.red),
+                ('Urgent', GK.amberMid),
+                ('Sesuai jadwal', GK.ok),
+                ('Tentatif (belum DP)', const Color(0xFF94A3B8)),
+              ])
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Container(width: 10, height: 10, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
                   const SizedBox(width: 4),
@@ -96,27 +105,37 @@ class GanttProduksiScreen extends StatelessWidget {
                                   width: (s.selesai.difference(s.mulai).inMinutes / 60 * _pxJam - 2).clamp(6, lebarHari),
                                   top: 6,
                                   bottom: 6,
-                                  child: Tooltip(
-                                    message: '${j.task.nomorTask} · ${j.task.namaBarang} × ${angka(j.task.qtyTarget)}',
-                                    child: Material(
-                                      color: warna(repo.labelUrgensi(j, a), j.task.status.toLowerCase() == 'proses'),
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: InkWell(
+                                  child: Builder(builder: (context) {
+                                    final isTentatif = j.task.id.startsWith('TENTATIF-');
+                                    return Tooltip(
+                                      message: '${isTentatif ? '[Tentatif - Belum DP] ' : ''}${j.task.nomorTask} · ${j.task.namaBarang} × ${angka(j.task.qtyTarget)}',
+                                      child: Material(
+                                        color: warna(repo.labelUrgensi(j, a), j.task.status.toLowerCase() == 'proses', isTentatif),
                                         borderRadius: BorderRadius.circular(8),
-                                        onTap: () => bukaRute(context, 'tugas:${j.task.id}'),
-                                        // Potongan pendek (akhir jam kerja) terlalu sempit untuk teks; detail ada di tooltip dan saat diketuk.
-                                        child: s.selesai.difference(s.mulai).inMinutes / 60 * _pxJam < 76 ? null : Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                                          child: Text(
-                                            '${j.task.namaBarang}\n${angka(j.task.qtyTarget)}${j.rencana.dikunci ? ' · kunci' : ''}',
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700, height: 1.2),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(8),
+                                          onTap: () {
+                                            if (isTentatif) {
+                                              final invId = RegExp(r'^TENTATIF-([^-]+)').firstMatch(j.task.id)?.group(1);
+                                              if (invId != null) bukaRute(context, 'invoice:$invId');
+                                            } else {
+                                              bukaRute(context, 'tugas:${j.task.id}');
+                                            }
+                                          },
+                                          // Potongan pendek (akhir jam kerja) terlalu sempit untuk teks; detail ada di tooltip dan saat diketuk.
+                                          child: s.selesai.difference(s.mulai).inMinutes / 60 * _pxJam < 76 ? null : Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                            child: Text(
+                                              '${j.task.namaBarang}\n${angka(j.task.qtyTarget)}${isTentatif ? ' · tentatif' : (j.rencana.dikunci ? ' · kunci' : '')}',
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700, height: 1.2),
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ),
+                                    );
+                                  }),
                                 ),
                           ]),
                         ),
