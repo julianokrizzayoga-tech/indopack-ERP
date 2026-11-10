@@ -12,6 +12,7 @@ import '../../core/helpers.dart' show Formatters;
 import '../../core/indopack_repository.dart';
 import '../../core/payment_methods.dart';
 import '../../core/pembelian.dart';
+import '../../core/selisih_faktur.dart' show BarisFaktur;
 import '../../core/pdf_service.dart';
 import '../app.dart';
 import '../bukti.dart';
@@ -948,6 +949,14 @@ Future<void> fakturSheet(BuildContext context, PurchaseOrderEntity po) {
   final tagihan = TextEditingController(text: angka(h.nominal));
   final alasan = TextEditingController();
   final cocok = gk.repo.cocokPo(po);
+  // Faktur per barang (audit P4): harga di faktur dan diskon tiap barang; awalnya harga PO.
+  final hargaF = [for (final c in cocok) TextEditingController(text: angka(c.item.hargaSatuan.round()))];
+  final diskonF = [for (final _ in cocok) TextEditingController(text: '0')];
+  List<BarisFaktur> barisFaktur() => [
+        for (final (i, c) in cocok.indexed)
+          BarisFaktur(c.item.kodeBarang, parseAngka(hargaF[i].text).toDouble(), diskonPersen: (double.tryParse(diskonF[i].text.replaceAll(',', '.')) ?? 0).clamp(0, 100)),
+      ];
+  double selisihBaris() => [for (final (i, f) in barisFaktur().indexed) (f.hargaBersih - cocok[i].item.hargaSatuan) * cocok[i].diterima].fold(0.0, (a, b) => a + b);
   String? foto;
   return showGkSheet<void>(
     context,
@@ -1004,8 +1013,16 @@ Future<void> fakturSheet(BuildContext context, PurchaseOrderEntity po) {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(16)),
           child: Column(children: [
-            for (final c in cocok)
+            for (final (i, c) in cocok.indexed) ...[
               KV(c.item.namaBarang, 'pesan ${angka(c.item.qty)} · terima ${angka(c.diterima)}${c.reject > 0 ? ' · reject ${angka(c.reject)}' : ''}'),
+              Two(
+                GkField(label: 'Harga di faktur / pcs', controller: hargaF[i], prefix: 'Rp ', keyboard: TextInputType.number, white: true,
+                    onChanged: (_) => set(() => tagihan.text = angka((h.nominal + selisihBaris()).round()))),
+                GkField(label: 'Diskon %', controller: diskonF[i], keyboard: TextInputType.number, white: true,
+                    onChanged: (_) => set(() => tagihan.text = angka((h.nominal + selisihBaris()).round()))),
+              ),
+              const SizedBox(height: 6),
+            ],
             const Divider(height: 14),
             KV('Nilai PO', rp(cocok.fold(0.0, (a, c) => a + c.item.qty * c.item.hargaSatuan))),
             KV(h.ppn > 0 ? 'Nilai diterima + PPN' : 'Nilai diterima', rp(h.nominal)),
@@ -1039,8 +1056,10 @@ Future<void> fakturSheet(BuildContext context, PurchaseOrderEntity po) {
             ? null
             : () async {
                 final ok = await gk.act(context, (r) async {
+                  // Selisih per barang dicatat ke barangnya; sisanya (ongkir, pembulatan) dibagi rata seperti dulu.
+                  final lain = selisih - selisihBaris();
                   await r.completeSupplierInvoice(h.id, nomor.text.trim(), tanggal,
-                      biayaTambahan: selisih > 0 ? selisih : 0, potongan: selisih < 0 ? -selisih : 0);
+                      baris: barisFaktur(), biayaTambahan: lain > 0 ? lain : 0, potongan: lain < 0 ? -lain : 0);
                   final hb = r.db.store.hutangPiutangs[h.id];
                   if (!sama && hb != null) {
                     await r.saveHutangPiutang(hb.copyWith(keterangan: '${hb.keterangan} | Selisih faktur ${selisih > 0 ? '+' : '−'}${rp(selisih.abs())}: ${alasan.text.trim()}'));
