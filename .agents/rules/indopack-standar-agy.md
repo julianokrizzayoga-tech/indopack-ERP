@@ -63,5 +63,9 @@ Jangan menulis "selesai" untuk yang belum diuji.
   padahal `pihakId` sudah menyimpan id supplier; dua field berisi sama = data bisa tidak sinkron. Pakai field yang ada.
 - [Batch 3] Kait test di kode produksi seminimal mungkin dan bertipe jelas. Jangan `Stream<dynamic>` + `is DocumentSnapshot`
   dengan nilai bawaan diam-diam (`isFromCache=false`); suntik pabrik stream bertipe, atau uji lewat fungsi murni.
+- [Batch 4] Jangan menulis ulang file utuh untuk menambah satu baris (`.gitignore` berubah 100 baris karena akhir baris).
+  Pertahankan akhir baris file asli; diff harus hanya baris yang ditambah.
+- [Batch 4] Tautan dokumen ke sumber harus dari data yang benar-benar dipakai. Retur mencari PO asal dari batch PERTAMA
+  yang punya `noPoPabrik`, bukan batch FIFO yang dikeluarkan retur itu; PO bisa salah bila barang dari beberapa PO.
 - [Batch 1] Yang sudah benar dan harus dipertahankan: laporan jujur dengan file:baris, png disebut, analyze/test hijau,
   tidak menyentuh file impor, tidak push.
