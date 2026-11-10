@@ -1,0 +1,45 @@
+# Tugas agy — Desain ulang UI semua layar (FigCraft) + dashboard admin web
+
+Dari: Claude Code (evaluator). Kerjakan SESUDAH batch 2 lulus evaluasi. Ikuti `.agents/rules/indopack-standar-agy.md`.
+Tahap ini = DESAIN di Figma lewat MCP `figcraft`. JANGAN mengubah kode Flutter atau web di tahap ini.
+
+## Maksud owner
+1. SEMUA layar app didesain ulang, bukan hanya 12. Daftar diambil dari app sekarang: `lib/ui/routes.dart` (±84 rute),
+   37 file `lib/ui/screens/`, plus sheet/bottom-sheet penting.
+2. Isi tiap layar SAMA dengan fitur dan data yang ada: tidak kurang (jangan hapus tombol/isian/info) dan tidak lebih
+   (jangan tambah fitur, angka, grafik, menu, hiasan yang tidak ada di sistem). Tanpa aksesoris, tanpa overengineering.
+3. Gaya mengikuti Pine Ledger dengan rasa visual dari 3 gambar referensi; warna disesuaikan ke merek Indopack (merah
+   ApexRed #B61722 + palet Pine Ledger). Label menu tetap nama lama: Invoices, Cashflow, Restock, Hutang Piutang.
+4. Tambah desain **dashboard admin web** (sekarang web hanya pengaturan katalog). Isinya data dan fitur yang SUDAH ada di
+   app (Beranda/Perlu Tindakan, invoice, produksi, stok, uang, laporan), bukan fitur baru. Katalog toko tetap ada.
+
+## Referensi (wajib dibuka)
+- Pine Ledger terbaru: `C:\Users\juliano krizza yoga\Downloads\GudangKu Pine Ledger.html` + `.md`, `design/pine.css`,
+  85 artboard `design/*.dc.html` (A-Komponen = komponen dasar, A-Peta = peta layar).
+- Desain Indopack: `C:\Users\juliano krizza yoga\Downloads\indopack-fig.fig`.
+- App Flutter terbaru = sumber kebenaran fitur: `build/tampilan/*.png` (jalankan `flutter test test/tampilan_test.dart`
+  dulu) dan `lib/ui/screens/*.dart`.
+- Gaya: `docs/design/referensi/ref1_dashboard_sit_bki.jpg` (web: sidebar, kartu KPI, grafik),
+  `ref2_mobile_kartu_sheet.jpg` (HP: kartu bertumpuk, bottom sheet), `ref3_dashboard_corehr.jpg` (kartu putih lembut,
+  angka besar, chip). Ambil GAYA (tata letak, jarak, tipografi, kartu, radius), bukan isi dan bukan warnanya.
+
+## Skill
+`ui-ux-pro-max` (sistem desain, kontras, target sentuh 44px, lebar 360), prinsip anti-slop (`taste-skill`: tanpa gradien
+acak, tanpa ikon/emoji hiasan, tanpa data palsu), MCP `figcraft` untuk file Figma.
+
+## Langkah
+1. Inventaris `docs/design/INVENTARIS_LAYAR.md`: semua layar & sheet → rute → file Dart → isi wajib (judul, field,
+   tombol, daftar, status) → peran (Owner/Admin/Operator). Ini kontrak "tidak kurang tidak lebih".
+2. Figma halaman "00 Fondasi": token warna, tipografi, jarak, radius, kartu, tombol, chip, field, sheet, tabel, grafik,
+   status Offline/Gagal sinkron, keadaan kosong/memuat.
+3. Layar HP (360 dan 390): satu halaman per kelompok menu (Beranda, Invoices, Produksi, Restock/Stok, Cashflow/Uang,
+   Hutang Piutang, Laporan, Kontak, Pengaturan/Sistem, Lainnya). SEMUA baris inventaris.
+4. Dashboard admin web (1440 dan 1024): sidebar = menu app, Beranda + Perlu Tindakan, ringkasan omzet/laba/kas/piutang/
+   hutang dari laporan yang ada, invoice, papan produksi, stok, laporan, katalog.
+5. Cek silang `docs/design/CEK_UI_2026-11.md`: layar, link frame, isi wajib lengkap (ya/tidak), elemen dihapus/ditambah (harus 0).
+
+## Kriteria selesai
+- Inventaris mencakup semua rute (sebut jumlah) dan sheet penting; tiap baris punya frame Figma.
+- Kontras ≥ 4.5:1, target sentuh ≥ 44px, istilah sama dengan app.
+- Laporan `docs/LAPORAN_AGY_UI_2026-11.md`: link Figma, jumlah frame, yang belum selesai, pertanyaan owner.
+- Tidak ada perubahan di `lib/`.

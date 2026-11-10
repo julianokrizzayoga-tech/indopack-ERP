@@ -54,5 +54,7 @@ Jangan menulis "selesai" untuk yang belum diuji.
   ulang dengan rumus yang sama.
 - [Batch 1] Satu test = satu perilaku. Jangan satu test raksasa untuk banyak dokumen; pecah per dokumen supaya
   kegagalan langsung menunjuk dokumen yang salah.
+- [Batch 2] Sebelum commit jalankan `flutter test` PENUH (bukan `--exclude-tags` atau satu file saja). Test satu file
+  boleh untuk iterasi, tapi bukti sebelum commit = suite penuh.
 - [Batch 1] Yang sudah benar dan harus dipertahankan: laporan jujur dengan file:baris, png disebut, analyze/test hijau,
   tidak menyentuh file impor, tidak push.
