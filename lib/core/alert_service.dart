@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'akuntansi.dart' show normalTanggal;
+import 'entities.dart';
 import 'indopack_repository.dart';
 
 /// Jenis peringatan = kunci saklar di Pengaturan → Notifikasi & tampilan.
@@ -57,9 +58,24 @@ class IndopackAlertService extends ChangeNotifier {
     // deadlineTanggal disimpan dd/MM/yyyy (sama dengan Kotlin); bandingkan dalam bentuk ISO.
     String iso(String? t) => normalTanggal(t ?? '');
 
-    // 1. Tugas produksi: lewat deadline / deadline hari ini
+    // 1. Tugas produksi: lewat deadline / deadline hari ini (memakai batas produksi = deadline − hari kirim, hari kerja)
+    final aturan = _repo.aturanJadwal(_repo.db.store.companyProfile);
     final activeTasks = _repo.getActiveProductionTasks();
-    final overdueTasks = activeTasks.where((t) => t.deadlineTanggal.isNotEmpty && iso(t.deadlineTanggal).compareTo(todayIso) < 0).toList();
+    String tglIso(DateTime dt) => '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+
+    final overdueTasks = <ProductionTaskEntity>[];
+    final todayTasks = <ProductionTaskEntity>[];
+
+    for (final t in activeTasks) {
+      final batas = _repo.batasProduksi(t, aturan);
+      if (batas == null) continue;
+      final batasIso = tglIso(batas);
+      if (batasIso.compareTo(todayIso) < 0) {
+        overdueTasks.add(t);
+      } else if (batasIso == todayIso) {
+        todayTasks.add(t);
+      }
+    }
     if (overdueTasks.isNotEmpty) {
       _activeAlerts.add(AlertNotification(
         id: 'prod_overdue',
@@ -71,7 +87,6 @@ class IndopackAlertService extends ChangeNotifier {
         timestamp: now,
       ));
     }
-    final todayTasks = activeTasks.where((t) => iso(t.deadlineTanggal) == todayIso).toList();
     if (todayTasks.isNotEmpty) {
       _activeAlerts.add(AlertNotification(
         id: 'prod_today',
