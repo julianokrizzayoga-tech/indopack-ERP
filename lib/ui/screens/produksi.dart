@@ -706,6 +706,8 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
           subtitle: _customerTask(t) ?? 'Tugas manual',
           back: true,
           actions: [
+            if (!selesai && !gk.isOperator && (t.qtyTarget - t.qtyJadi) >= 1000)
+              GkIconButton(icon: Icons.call_split_rounded, label: 'Pecah tugas', onTap: () => pecahTugasSheet(context, t)),
             if (!selesai && t.urgency != 'Urgent' && !gk.isOperator)
               GkIconButton(icon: Icons.bolt_rounded, label: 'Jadikan urgent', onTap: () => urgentDialog(context, t)),
           ],
@@ -770,6 +772,19 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
                 ),
                 KV('Cetak ${angka(t.qtyTarget)}', _jam(cetak)),
                 KV('Total', _jam(screen + cetak)),
+                if (!selesai && !gk.isOperator && (t.qtyTarget - t.qtyJadi) >= 1000) ...[
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: GkButton(
+                      'Pecah tugas',
+                      kind: BtnKind.outline,
+                      small: true,
+                      icon: Icons.call_split_rounded,
+                      onTap: () => pecahTugasSheet(context, t),
+                    ),
+                  ),
+                ],
                 if (h?.rencana.mulai != null)
                   KV('Rencana', '${tglPendek(h!.rencana.mulai!.toDateTime())}${h.rencana.selesai != null ? ' – ${tglPendek(h.rencana.selesai!.toDateTime())}' : ''}'),
                 if ((t.operator ?? '').isNotEmpty) KV('Operator', t.operator!),
@@ -1112,6 +1127,81 @@ Future<void> aturJamSheet(BuildContext context, LocalDate awal) {
           }, done: 'Jam ${tglPendek(tgl.toDateTime())} disimpan');
           if (ok == true && context.mounted) Navigator.pop(context);
         }),
+      ]);
+    }),
+  );
+}
+
+Future<void> pecahTugasSheet(BuildContext context, ProductionTaskEntity t) {
+  final sisa = t.qtyTarget - t.qtyJadi;
+  var lot1 = (sisa / 2).round();
+  if (lot1 % 500 != 0 && sisa >= 1000) lot1 = (lot1 ~/ 500) * 500;
+  if (lot1 <= 0) lot1 = 1;
+  var lot2 = sisa - lot1;
+
+  return showGkSheet<void>(
+    context,
+    title: 'Pecah tugas ${t.nomorTask}',
+    builder: (context) => StatefulBuilder(builder: (context, set) {
+      final valid = lot1 > 0 && lot2 > 0 && (lot1 + lot2 == sisa);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(
+          'Bagi ${angka(sisa)} pcs ${t.namaBarang} menjadi 2 lot. '
+          'Screening hanya dihitung di Lot 1, Lot 2 lanjut otomatis tanpa screen baru.',
+          style: tMuted,
+        ),
+        gap14,
+        GkCounter(
+          label: 'Lot 1 (pcs)',
+          value: lot1,
+          step: 500,
+          min: 1,
+          max: sisa - 1,
+          format: angka,
+          onChanged: (v) => set(() {
+            lot1 = v.clamp(1, sisa - 1);
+            lot2 = sisa - lot1;
+          }),
+        ),
+        gap10,
+        GkCounter(
+          label: 'Lot 2 (pcs)',
+          value: lot2,
+          step: 500,
+          min: 1,
+          max: sisa - 1,
+          format: angka,
+          onChanged: (v) => set(() {
+            lot2 = v.clamp(1, sisa - 1);
+            lot1 = sisa - lot2;
+          }),
+        ),
+        gap14,
+        GkCard(
+          leaf: true,
+          child: Row(children: [
+            const IconBox(Icons.info_outline_rounded, soft: Soft.sky, size: 36, radius: 10),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('Total: ${angka(lot1 + lot2)} / ${angka(sisa)} pcs', style: tB),
+            ),
+          ]),
+        ),
+        gap14,
+        GkButton(
+          'Pecah jadi 2 lot',
+          icon: Icons.call_split_rounded,
+          onTap: !valid
+              ? null
+              : () async {
+                  Navigator.of(context).pop();
+                  await gk.act(
+                    context,
+                    (r) => r.pecahTugasProduksi(t.id, [lot1, lot2]),
+                    done: 'Tugas dipecah menjadi 2 lot',
+                  );
+                },
+        ),
       ]);
     }),
   );

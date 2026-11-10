@@ -395,6 +395,7 @@ void main() {
     testWidgets('selesai tugas', (t) async => render(t, 'selesai_tugas', layar, h: 1100, buka: (c) => selesaiSheet(c, tugas())));
     testWidgets('alasan telat', (t) async => render(t, 'alasan_telat', layar, buka: (c) => alasanTelatSheet(c, tugas())));
     testWidgets('urgent', (t) async => render(t, 'urgent', layar, buka: (c) => urgentDialog(c, tugas())));
+    testWidgets('pecah tugas', (t) async => render(t, 'pecah_tugas', layar, h: 1000, buka: (c) => pecahTugasSheet(c, tugas())));
     testWidgets('atur jam', (t) async => render(t, 'atur_jam', layar, buka: (c) => aturJamSheet(c, LocalDate.now())));
     testWidgets('tugas manual', (t) async => render(t, 'tugas_manual', layar, h: 1000, buka: tugasManualSheet));
     testWidgets('catat kas', (t) async => render(t, 'catat_kas', layar, h: 1000, buka: catatKasSheet));
