@@ -32,4 +32,20 @@ void main() {
     ]);
     expect(r.saranKategoriMutasi(r.db.bankMutations[3]), 'Listrik');
   });
+
+  test('mutasi.tutupBuku: satu baris di periode tutup buku membatalkan seluruh catat massal', () async {
+    FirestoreSyncManager.disableCloudForTesting = true;
+    final r = IndopackRepository(AppDatabase());
+    await r.tutupBuku('2026-10-31', '2026-11-05');
+    await r.imporMutasiBank(const [
+      BarisMutasiBank(tanggal: '2026-11-03', nominal: 100, masuk: false, keterangan: 'TRSF DB PLN'),
+      BarisMutasiBank(tanggal: '2026-10-30', nominal: 200, masuk: false, keterangan: 'TRSF DB SEWA'),
+    ], rekening: 'BCA');
+    final m = r.db.bankMutations;
+    await expectLater(
+      r.catatMutasiKeKas([(mutasiId: m[0].id, kategori: 'Listrik', keterangan: ''), (mutasiId: m[1].id, kategori: 'Sewa', keterangan: '')]),
+      throwsArgumentError,
+    );
+    expect(r.db.store.cashflowTransactions, isEmpty, reason: 'tidak ada yang tercatat setengah jalan');
+  });
 }

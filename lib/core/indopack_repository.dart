@@ -8392,12 +8392,27 @@ class IndopackRepository {
   /// Catat banyak mutasi sekaligus ke buku kas (kategori + keterangan dari admin). Ditautkan ke mutasinya
   /// lewat referensi `MUTASI-<id>` sehingga tidak tercatat dua kali.
   Future<int> catatMutasiKeKas(List<({String mutasiId, String kategori, String keterangan})> pilihan, {String? rekeningBawaan}) async {
+    // Semua baris dicek dulu (audit R5): dulu baris di periode tutup buku membuat pencatatan berhenti di tengah.
+    final ditolak = <String>[];
+    for (final p in pilihan) {
+      final m = db.bankMutations.where((x) => x.id == p.mutasiId).firstOrNull;
+      if (m == null || m.isMatched) continue;
+      if (p.kategori.trim().isEmpty) throw ArgumentError('Pilih kategori untuk semua baris yang dicatat.');
+      try {
+        _cekPeriode(normalTanggal(m.tanggal));
+      } on Object {
+        ditolak.add(normalTanggal(m.tanggal));
+      }
+    }
+    if (ditolak.isNotEmpty) {
+      throw ArgumentError('${ditolak.length} mutasi bertanggal di periode yang sudah tutup buku (${ditolak.toSet().take(3).join(', ')}). '
+          'Lepas centangnya dulu; tidak ada yang dicatat.');
+    }
     var n = 0;
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final p in pilihan) {
       final m = db.bankMutations.where((x) => x.id == p.mutasiId).firstOrNull;
       if (m == null || m.isMatched) continue;
-      if (p.kategori.trim().isEmpty) throw ArgumentError('Pilih kategori untuk semua baris yang dicatat.');
       final masuk = m.keterangan.startsWith(PREFIX_MUTASI_MASUK);
       final ket = m.keterangan.replaceFirst(PREFIX_MUTASI_MASUK, '').replaceFirst(PREFIX_MUTASI_KELUAR, '');
       await recordManualCashflow(CashflowTransactionEntity(
