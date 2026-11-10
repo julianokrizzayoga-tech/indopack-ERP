@@ -8451,13 +8451,24 @@ class IndopackRepository {
           '${b.masuk ? PREFIX_MUTASI_MASUK : PREFIX_MUTASI_KELUAR}${b.keterangan}';
       final key = kunci(b.tanggal, b.nominal, ket, rekening);
       final ke = diFile[key] = (diFile[key] ?? 0) + 1;
-      if (ke <= (sudahAda[key] ?? 0)) continue;
+      if (ke <= (sudahAda[key] ?? 0)) {
+        if (b.saldo != null) {
+          final idx = db.bankMutations.indexWhere((m) =>
+              m.saldo == null &&
+              kunci(m.tanggal, m.nominal, m.keterangan, m.rekening ?? rekening) == key);
+          if (idx >= 0) {
+            db.bankMutations[idx] = db.bankMutations[idx].copyWith(saldo: b.saldo);
+          }
+        }
+        continue;
+      }
       baru.add(BankMutationEntity(
         id: 'BM-$waktu-$i',
         tanggal: b.tanggal,
         nominal: b.nominal,
         keterangan: ket,
         rekening: rekening,
+        saldo: b.saldo,
       ));
     }
     db.bankMutations.addAll(baru);

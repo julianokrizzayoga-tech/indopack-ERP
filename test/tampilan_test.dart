@@ -210,9 +210,9 @@ void main() {
   testWidgets('modal', (t) async => render(t, 'modal', const ModalDividenScreen()));
   testWidgets('rekonsiliasi', (t) async {
     await t.runAsync(() => gk.repo.imporMutasiBank(const [
-          BarisMutasiBank(tanggal: '2026-10-21', nominal: 15000, masuk: false, keterangan: 'BIAYA ADM'),
-          BarisMutasiBank(tanggal: '2026-10-21', nominal: 412000, masuk: false, keterangan: 'TRSF E-BANKING DB PLN 55120031 GUDANG'),
-          BarisMutasiBank(tanggal: '2026-10-20', nominal: 3250000, masuk: true, keterangan: 'TRSF E-BANKING CR 2010 KUMINTANG'),
+          BarisMutasiBank(tanggal: '2026-10-21', nominal: 15000, masuk: false, keterangan: 'BIAYA ADM', saldo: 12500000),
+          BarisMutasiBank(tanggal: '2026-10-21', nominal: 412000, masuk: false, keterangan: 'TRSF E-BANKING DB PLN 55120031 GUDANG', saldo: 12515000),
+          BarisMutasiBank(tanggal: '2026-10-20', nominal: 3250000, masuk: true, keterangan: 'TRSF E-BANKING CR 2010 KUMINTANG', saldo: 12927000),
         ], rekening: 'BCA Utama'));
     await render(t, 'rekonsiliasi', const RekonsiliasiScreen(), h: 1300);
   });

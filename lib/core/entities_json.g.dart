@@ -956,6 +956,7 @@ extension BankMutationEntityJson on BankMutationEntity {
         'isMatched': isMatched,
         'matchedTransactionId': matchedTransactionId,
         'rekening': rekening,
+        'saldo': saldo,
       };
 }
 
@@ -967,6 +968,7 @@ BankMutationEntity bankMutationEntityFromJson(Map<String, dynamic> m) => BankMut
       isMatched: m['isMatched'] as bool,
       matchedTransactionId: m['matchedTransactionId'] as String?,
       rekening: m['rekening'] as String?,
+      saldo: (m['saldo'] as num?)?.toDouble(),
     );
 
 extension JurnalEntityJson on JurnalEntity {

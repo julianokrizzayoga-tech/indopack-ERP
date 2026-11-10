@@ -14,6 +14,7 @@ import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBa
 import '../../core/indopack_repository.dart';
 import '../../core/kategori_kas.dart';
 import '../../core/laporan_excel.dart';
+import '../../core/mutasi_bank.dart';
 import '../../core/mutasi_bayar.dart';
 import '../../core/payment_methods.dart';
 import '../../core/xlsx.dart' show bacaBarisXlsx;
@@ -1305,6 +1306,20 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
               ]),
               gap14,
             ],
+            for (final r in (_rekening != null ? [_rekening!] : (daftarRek.isNotEmpty ? daftarRek : ['Bank'])))
+              if (repo.cekSaldoRekeningKoran(r) != null) ...[
+                Builder(builder: (context) {
+                  final info = repo.cekSaldoRekeningKoran(r)!;
+                  final cocok = info.selisih.abs() < 0.01;
+                  return GkBanner(
+                    icon: cocok ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded,
+                    soft: cocok ? Soft.ok : Soft.amber,
+                    text: 'Saldo bank ${rp(info.saldoBank)} vs saldo app ${rp(info.saldoApp)}, selisih ${rp(info.selisih)}'
+                        '${daftarRek.length > 1 && _rekening == null ? ' (${info.rekening})' : ''}',
+                  );
+                }),
+                gap10,
+              ],
             if (semua.isNotEmpty) ...[
               FilterChips<String>(
                 items: [('Belum tercatat', 'Belum tercatat', belum.length), ('Perlu dicek', 'Perlu dicek', cek.length), ('Cocok', 'Cocok', sudah.length)],

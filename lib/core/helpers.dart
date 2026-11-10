@@ -262,12 +262,14 @@ class BarisMutasiBank {
   final double nominal;
   final bool masuk;
   final String keterangan;
+  final double? saldo;
 
   const BarisMutasiBank({
     required this.tanggal,
     required this.nominal,
     required this.masuk,
     required this.keterangan,
+    this.saldo,
   });
 }
 
@@ -296,6 +298,7 @@ class ImporMutasiBank {
     final cDebit = kolom(['debit', 'debet', 'keluar']);
     final cKredit = kolom(['kredit', 'credit', 'masuk']);
     final cJumlah = kolom(['jumlah', 'nominal', 'amount', 'mutasi']);
+    final cSaldo = kolom(['saldo', 'balance']);
     // Kolom debit & kredit terpisah didahulukan: judul "Mutasi Debit" juga cocok dengan kata "mutasi".
     final pakaiDebitKredit = cDebit >= 0 && cKredit >= 0 && cDebit != cKredit;
     if (cTanggal < 0 || (cJumlah < 0 && !pakaiDebitKredit)) return const [];
@@ -319,7 +322,8 @@ class ImporMutasiBank {
         final keluar = teks.toUpperCase().contains('DB') || n < 0;
         (nominal, masuk) = (n.abs(), !keluar);
       }
-      if (nominal > 0) out.add(BarisMutasiBank(tanggal: tanggal, nominal: nominal, masuk: masuk, keterangan: sel(r, cKet)));
+      final double? saldo = cSaldo >= 0 ? angka(sel(r, cSaldo)) : null;
+      if (nominal > 0) out.add(BarisMutasiBank(tanggal: tanggal, nominal: nominal, masuk: masuk, keterangan: sel(r, cKet), saldo: saldo));
     }
     return out;
   }

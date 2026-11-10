@@ -2553,6 +2553,7 @@ class BankMutationEntity {
   final String? matchedTransactionId;
   /// Nama rekening asal mutasi (mis. "BCA Utama"); null = data lama.
   final String? rekening;
+  final double? saldo;
 
   const BankMutationEntity({
     required this.id,
@@ -2562,6 +2563,7 @@ class BankMutationEntity {
     this.isMatched = false,
     this.matchedTransactionId,
     this.rekening,
+    this.saldo,
   });
 
   BankMutationEntity copyWith({
@@ -2572,6 +2574,7 @@ class BankMutationEntity {
     bool? isMatched,
     Object? matchedTransactionId = _sentinel,
     Object? rekening = _sentinel,
+    Object? saldo = _sentinel,
   }) =>
       BankMutationEntity(
         id: id ?? this.id,
@@ -2582,6 +2585,7 @@ class BankMutationEntity {
         matchedTransactionId:
             identical(matchedTransactionId, _sentinel) ? this.matchedTransactionId : matchedTransactionId as String?,
         rekening: identical(rekening, _sentinel) ? this.rekening : rekening as String?,
+        saldo: identical(saldo, _sentinel) ? this.saldo : saldo as double?,
       );
 }
 
