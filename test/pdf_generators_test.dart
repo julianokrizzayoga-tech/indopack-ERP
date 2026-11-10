@@ -396,8 +396,7 @@ void main() {
       expect(tplTunai.accountHolder, 'ANDRIANSYAH');
     });
 
-    test('pdf.surat_jalan_po_hp_label_slip_wa: audit semua dokumen keluaran', () async {
-      // Surat jalan dengan rincian kosong (Draft SJ) + warnaSablon2 kosong + tutup sebagian
+    test('pdf.surat_jalan: draft rincian kosong, sablon satu warna, dan tutup sebagian', () async {
       final sjBytes = await PdfService.generateSuratJalanPdfBytes(
         suratJalan: const SuratJalanEntity(
           id: 'SJ-DRF',
@@ -429,8 +428,9 @@ void main() {
       final sjTeks = _teksPdf(sjBytes);
       expect(sjTeks, contains('Cup 12oz [Sablon: 1 Warna Hitam] [Tutup: Putih 500 pcs]'));
       expect(sjTeks, isNot(contains('Hitam +')));
+    });
 
-      // PO dengan ongkir setelah diterima (po.totalHarga == subtotal barang, ongkir > 0)
+    test('pdf.po: telepon profil dan total PO menambah ongkir saat diterima', () async {
       final poBytes = await PdfService.generatePurchaseOrderPdfBytes(
         po: const PurchaseOrderEntity(
           id: 'PO-1',
@@ -452,8 +452,9 @@ void main() {
       expect(poTeks, contains('Rp 5.250.000'));
       expect(poTeks, contains('Rp 150.000'));
       expect(poTeks, contains('Rp 5.400.000'));
+    });
 
-      // HP Invoice dengan catatan & rekening kosong fallback
+    test('pdf.hp_invoice: catatan tampil dan rekening kosong kembali ke bawaan', () async {
       final hpBytes = await PdfService.generateHpInvoicePdfBytes(
         data: const HpInvoiceData(
           nomorInvoice: 'FAK-001',
@@ -473,8 +474,9 @@ void main() {
       expect(hpTeks, contains('No. Rek: 0450940534'));
       expect(hpTeks, contains('Catatan : Harap lunasi sebelum jatuh tempo'));
       expect(hpTeks, contains('Rp 1.500.000'));
+    });
 
-      // Label Dus / Koli PDF
+    test('pdf.label_dus: nomor koli dan nama penerima pada label dus', () async {
       final labelBytes = await PdfService.labelDusPdf(
         invoice: const InvoiceEntity(id: 'I-LBL', nomorInvoice: 'INV/IPL/11/26/0001', customerId: 'C-1', tanggal: '2026-11-10'),
         customer: const CustomerEntity(id: 'C-1', namaCustomer: 'Kopi Senandika', phone: '08123456789', alamat: 'Jl. Siliwangi 21, Pamulang'),
@@ -488,8 +490,9 @@ void main() {
       expect(labelTeks, contains('KOLI 1 / 2'));
       expect(labelTeks, contains('KOLI 2 / 2'));
       expect(labelTeks, contains('Kopi Senandika'));
+    });
 
-      // Slip Gaji
+    test('pdf.slip_gaji: bruto, potong kasbon, dan gaji diterima di teks slip', () {
       final slip = RincianGaji(
         karyawan: const KaryawanEntity(id: 'K-1', nama: 'Ahmad', peran: 'Operator Sablon', skema: 'BULANAN', siklus: 'BULANAN', gajiPokok: 3500000),
         periode: '2026-11',
@@ -508,8 +511,9 @@ void main() {
       expect(slipTeks, contains('*Total gaji: Rp 4.050.000*'));
       expect(slipTeks, contains('Potong kasbon: −Rp 250.000'));
       expect(slipTeks, contains('*Diterima: Rp 3.800.000*'));
+    });
 
-      // WA Penawaran & Pengingat
+    test('pdf.teks_wa: penawaran tutup tidak ganda, pengingat kas tunai, dan teks PO', () {
       const itemsWa = [
         InvoiceItemEntity(id: 'W-A', invoiceId: 'W-1', kodeBarang: 'CUP-1', namaBarang: 'Cup A', qty: 1000, hargaSatuan: 1600, subtotal: 1600000, itemType: 'BODY', pairedKodeBarang: 'LID-95'),
         InvoiceItemEntity(id: 'W-B', invoiceId: 'W-1', kodeBarang: 'CUP-2', namaBarang: 'Cup B', qty: 1000, hargaSatuan: 1600, subtotal: 1600000, itemType: 'BODY', pairedKodeBarang: 'LID-95'),
