@@ -203,7 +203,7 @@ class _EditorHppState extends State<_EditorHpp> {
       children: [
         GkCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            KV('Modal cup (dari stok)', '${rp(_produk?.hargaBeli ?? 0)}/pcs'),
+            KV('Modal cup (harga beli terakhir)', '${rp(_produk?.hargaBeli ?? 0)}/pcs'),
             Text('Ubah lewat harga beli barang di Stok, bukan di sini.', style: tSmall),
             gap10,
             GkButton(_tutupPilih == null ? 'Tanpa tutup' : 'Tutup: ${_tutupPilih!.namaBarang} · ${rp(_tutupPilih!.hargaBeli)}', kind: BtnKind.outline, small: true, wide: true, onTap: () async {
