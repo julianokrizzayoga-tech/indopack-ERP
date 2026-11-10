@@ -418,4 +418,41 @@ void main() {
       expect(r.db.store.hutangPiutangs[lain.id]!.nomorFaktur, 'FK-01');
     });
   });
+
+  test('penawaran.po_terima: tanpa penawaran berlaku otomatis dibuat dari harga PO', () async {
+    expect(r.penawaranBerlaku('CV Plastik Jaya', 'PET12'), isNull);
+
+    await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], tanggal: '2026-10-20');
+
+    final pnw = r.penawaranBerlaku('CV Plastik Jaya', 'PET12');
+    expect(pnw, isNotNull);
+    expect(pnw!.harga, closeTo(1000, 0.01));
+    expect(pnw.supplier, 'CV Plastik Jaya');
+  });
+
+  test('penawaran.po_terima: kenaikan harga PO dapat memperbarui penawaran berlaku jika disetujui', () async {
+    await r.simpanPenawaran(const PenawaranSupplierEntity(
+      id: 'PNW-1',
+      supplier: 'CV Plastik Jaya',
+      kodeBarang: 'PET12',
+      harga: 1000,
+      berlakuSampai: '2026-12-31',
+      tanggal: '2026-10-01',
+    ));
+    expect(r.penawaranBerlaku('CV Plastik Jaya', 'PET12')!.harga, closeTo(1000, 0.01));
+
+    // PO datang dengan harga 1100 (kenaikan harga), tapi perbaruiPenawaran = false
+    const poNaik = PurchaseOrderEntity(id: 'PO-N', nomorPO: 'PO/IPL/2610/099', supplierId: 'S-1', tanggalPesan: '2026-10-22', status: 'Dikirim Supplier', totalHarga: 1100000);
+    const itemNaik = PurchaseOrderItemEntity(id: 'PO-N-0', poId: 'PO-N', kodeBarang: 'PET12', namaBarang: 'PET 12 oz', qty: 1000, hargaSatuan: 1100, subtotal: 1100000);
+    await r.createPurchaseOrder(poNaik, [itemNaik]);
+    await terimaPo(r, po: poNaik, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(itemNaik, 1000, perbaruiPenawaran: false)], tanggal: '2026-10-22');
+    expect(r.penawaranBerlaku('CV Plastik Jaya', 'PET12')!.harga, closeTo(1000, 0.01), reason: 'tidak diperbarui jika tidak disetujui');
+
+    // PO datang berikutnya dengan harga 1200 dan perbaruiPenawaran = true
+    const poNaik2 = PurchaseOrderEntity(id: 'PO-N2', nomorPO: 'PO/IPL/2610/100', supplierId: 'S-1', tanggalPesan: '2026-10-23', status: 'Dikirim Supplier', totalHarga: 1200000);
+    const itemNaik2 = PurchaseOrderItemEntity(id: 'PO-N2-0', poId: 'PO-N2', kodeBarang: 'PET12', namaBarang: 'PET 12 oz', qty: 1000, hargaSatuan: 1200, subtotal: 1200000);
+    await r.createPurchaseOrder(poNaik2, [itemNaik2]);
+    await terimaPo(r, po: poNaik2, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(itemNaik2, 1000, perbaruiPenawaran: true)], tanggal: '2026-10-23');
+    expect(r.penawaranBerlaku('CV Plastik Jaya', 'PET12')!.harga, closeTo(1200, 0.01), reason: 'diperbarui mengikuti kenaikan harga PO');
+  });
 }

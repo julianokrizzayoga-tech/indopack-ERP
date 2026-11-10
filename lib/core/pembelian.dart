@@ -5,11 +5,18 @@ import 'indopack_repository.dart';
 import 'payment_methods.dart';
 
 class BarisTerima {
-  const BarisTerima(this.item, this.baik, {this.reject = 0, this.alasanReject = const []});
+  const BarisTerima(
+    this.item,
+    this.baik, {
+    this.reject = 0,
+    this.alasanReject = const [],
+    this.perbaruiPenawaran = false,
+  });
   final PurchaseOrderItemEntity item;
   final int baik;
   final int reject;
   final List<String> alasanReject;
+  final bool perbaruiPenawaran;
 }
 
 /// 1) barang baik masuk stok (catatan "Ref: nomor PO", modal = harga + ongkir pabrik per pcs),
@@ -64,6 +71,15 @@ Future<void> terimaPo(
     final baru = b.item.hargaSatuan + perPcs;
     if (p != null && baru > 0 && (p.hargaBeli - baru).abs() >= 0.01) {
       await r.saveProduct(p.copyWith(hargaBeli: baru), isNew: false, sumberHarga: 'PO ${po.nomorPO}');
+    }
+    // Penawaran supplier cara Odoo: jika belum ada penawaran berlaku, buat otomatis dari harga PO.
+    // Jika harga PO berbeda dan ditandai perbaruiPenawaran, perbarui penawaran yang berlaku ke harga PO ini.
+    final pnw = r.penawaranBerlaku(supplier, b.item.kodeBarang, qty: b.item.qty, hariIni: tgl) ??
+        r.penawaranBerlaku(supplier, b.item.kodeBarang, hariIni: tgl);
+    if (pnw == null) {
+      await r.perbaruiPenawaranDariMasuk(supplier, b.item.kodeBarang, b.item.hargaSatuan, hariIni: tgl);
+    } else if (b.perbaruiPenawaran && (pnw.harga - b.item.hargaSatuan).abs() >= 0.01) {
+      await r.perbaruiPenawaranDariMasuk(supplier, b.item.kodeBarang, b.item.hargaSatuan, hariIni: tgl);
     }
   }
   if (tempo) {

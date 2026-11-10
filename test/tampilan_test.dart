@@ -459,7 +459,37 @@ void main() {
     });
     testWidgets('template chat', (t) async => render(t, 'template_chat', const TemplateChatScreen(), h: 1100));
     testWidgets('kemasan baru', (t) async => render(t, 'kemasan_baru', const SizedBox(), h: 1300, buka: (c) => ubahKemasanSheet(c, null)));
-    testWidgets('terima barang', (t) async => render(t, 'terima_barang', const TerimaBarangScreen(), h: 1400));
+    testWidgets('terima barang', (t) async {
+      await gk.repo.simpanPenawaran(const PenawaranSupplierEntity(
+        id: 'PNW-TB-1',
+        supplier: 'CV Plastik Jaya',
+        kodeBarang: 'PP-PPI12-F-BNG',
+        harga: 1000,
+        berlakuSampai: '2026-12-31',
+        tanggal: '2026-10-01',
+      ));
+      const poTb = PurchaseOrderEntity(
+        id: 'PO-TB',
+        nomorPO: 'PO/IPL/2610/003',
+        supplierId: 'S-PJ',
+        tanggalPesan: '2026-10-25',
+        status: 'Dikirim Supplier',
+        totalHarga: 5250000,
+      );
+      const itemTb = PurchaseOrderItemEntity(
+        id: 'PO-TB-0',
+        poId: 'PO-TB',
+        kodeBarang: 'PP-PPI12-F-BNG',
+        namaBarang: 'PP Inject 12 oz',
+        qty: 5000,
+        hargaSatuan: 1050,
+        subtotal: 5250000,
+      );
+      gk.db.store.purchaseOrders[poTb.id] = poTb;
+      gk.db.store.purchaseOrderItems[itemTb.id] = itemTb;
+      await render(t, 'terima_barang', const TerimaBarangScreen(poId: 'PO-TB'), h: 1400);
+      expect(find.text('Perbarui penawaran supplier ke harga ini?'), findsOneWidget);
+    });
     testWidgets('stok opname', (t) async => render(t, 'stok_opname', const StokOpnameScreen(), h: 1300));
     testWidgets('master list', (t) async => render(t, 'master_list', const MasterListScreen(), h: 1300));
     testWidgets('sisa sablon', (t) async => render(t, 'sisa_sablon', const SisaSablonScreen()));

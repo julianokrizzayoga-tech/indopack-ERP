@@ -4,7 +4,7 @@
 import 'hpp.dart' show pilihDariDaftar;
 import '../../core/template_chat.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
@@ -48,12 +48,6 @@ int _tahapPo(PurchaseOrderEntity po) {
       _ => ('Dibuat', Soft.gray),
     };
 
-String _nomorWa(String? hp) {
-  var n = (hp ?? '').replaceAll(RegExp(r'[^0-9]'), '');
-  if (n.startsWith('0')) n = '62${n.substring(1)}';
-  return n;
-}
-
 Future<void> kirimPoWa(BuildContext context, PurchaseOrderEntity po) async {
   final s = _supplier(po.supplierId);
   final items = gk.db.store.purchaseOrderItems.values.where((i) => i.poId == po.id).toList();
@@ -64,9 +58,20 @@ Future<void> kirimPoWa(BuildContext context, PurchaseOrderEntity po) async {
     'total': rp(po.totalHarga),
     'tanggal': (po.estimasiTerima ?? '').isEmpty ? null : tglDari(normalTanggal(po.estimasiTerima!)),
   });
-  final ok = await launchUrl(Uri.parse('https://wa.me/${_nomorWa(s?.kontak)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
+  final bytes = await PdfService.generatePurchaseOrderPdfBytes(
+    po: po,
+    items: items,
+    supplier: s,
+    profile: gk.db.store.companyProfile,
+  );
+  final safeNomor = po.nomorPO.replaceAll('/', '_').replaceAll('\\', '_');
+  final filename = 'PO_$safeNomor.pdf';
+  await SharePlus.instance.share(ShareParams(
+    files: [XFile.fromData(bytes, name: filename, mimeType: 'application/pdf')],
+    fileNameOverrides: [filename],
+    text: teks,
+  ));
   if (!context.mounted) return;
-  if (!ok) return toast(context, 'WhatsApp tidak bisa dibuka.');
   if (po.status == 'Dipesan') {
     await gk.act(context, (r) async {
       gk.db.store.purchaseOrders[po.id] = po.copyWith(status: 'Dikirim Supplier');
@@ -720,6 +725,7 @@ class _BarisTerima {
   int baik;
   int reject = 0;
   final alasan = <String>{};
+  bool perbaruiPenawaran = false;
 }
 
 class TerimaBarangScreen extends StatefulWidget {
@@ -783,7 +789,7 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
         supplier: nama,
         baris: [
           for (final b in _baris.where((b) => b.baik > 0))
-            BarisTerima(b.item, b.baik, reject: b.reject, alasanReject: b.alasan.toList()),
+            BarisTerima(b.item, b.baik, reject: b.reject, alasanReject: b.alasan.toList(), perbaruiPenawaran: b.perbaruiPenawaran),
         ],
         ongkir: ongkir,
         tempo: _tempo,
@@ -909,6 +915,13 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
 
   Widget _kartu(_BarisTerima b) {
     const alasan = ['Retak', 'Kotor', 'Ukuran beda', 'Penyok'];
+    final s = _po == null ? null : _supplier(_po!.supplierId);
+    final supplierNama = s?.nama ?? _po?.supplierId ?? '';
+    final pw = supplierNama.isEmpty
+        ? null
+        : (gk.repo.penawaranBerlaku(supplierNama, b.item.kodeBarang, qty: b.item.qty) ??
+            gk.repo.penawaranBerlaku(supplierNama, b.item.kodeBarang));
+    final bedaHarga = pw != null && (pw.harga - b.item.hargaSatuan).abs() >= 0.01;
     return GkCard(
       leaf: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -931,6 +944,15 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final a in alasan) ChoiceTag(a, selected: b.alasan.contains(a), onTap: () => setState(() => b.alasan.contains(a) ? b.alasan.remove(a) : b.alasan.add(a))),
           ]),
+        ],
+        if (bedaHarga) ...[
+          gap10,
+          CheckRow(
+            title: 'Perbarui penawaran supplier ke harga ini?',
+            sub: 'Penawaran aktif ${rp(pw.harga)} → PO ${rp(b.item.hargaSatuan)}',
+            value: b.perbaruiPenawaran,
+            onChanged: (v) => setState(() => b.perbaruiPenawaran = v),
+          ),
         ],
       ]),
     );
