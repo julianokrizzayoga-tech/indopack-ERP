@@ -90,3 +90,104 @@
 1. **Status PO pada PDF PO ke Supplier (`lib/core/pdf_service.dart:1126`):** Saat ini PDF PO ke supplier mencetak baris `Status : DIKIRIM SUPPLIER` (mengikuti nilai mentah `po.status.toUpperCase()`, sedangkan di layar aplikasi labelnya `Deal supplier`). Apakah baris `Status` pada PDF PO sebaiknya dihapus (karena dokumen dikirim ke pabrik/supplier) atau disamakan dengan label layar (`Deal supplier`)?
 2. **Kotak Rekening pada PDF Faktur Pengakuan Hutang (`lib/core/pdf_service.dart:796`):** Saat `generateHpInvoicePdfBytes` dipakai untuk `tipe == 'HUTANG'` (Faktur Pengakuan Hutang ke Supplier), kotak kiri bawah masih menampilkan `Rekening Pembayaran` milik Indopack (BCA Andriansyah). Apakah untuk tipe `HUTANG` kotak tersebut sebaiknya menampilkan nomor rekening tujuan milik Supplier (`sup?.rekening`), atau disembunyikan bila rekening supplier belum diisi?
 3. **PDF Kwitansi / Bukti Lunas Terpisah:** Saat ini bukti pelunasan menggunakan Invoice PDF (yang menampilkan riwayat DP, Pembayaran 2, Pelunasan, dan `SISA TAGIHAN: Rp 0`) serta pesan WA `lunas`. Apakah Owner menginginkan format PDF Kwitansi tersendiri (ukuran setengah halaman/A5) atau Invoice PDF berstatus Lunas sudah cukup?
+
+---
+
+## Batch 2 (F1–F3 & B1–B4)
+
+### Ringkasan Tugas & Commit
+
+#### F1 — Tambah test langsung untuk `qtySiapKirim`
+- **Commit:** `6e44689` — `test(kirim): tambah test langsung qtySiapKirim untuk pesanan tanpa tugas dan sablon berjalan`
+- **Perubahan:** `test/indopack_repository_test.dart:34-118`.
+- **Test:** `kirim.qty_siap_kirim_tanpa_tugas` menguji 3 skenario:
+  1. Pesanan polos/tutup "Siap Kirim" tanpa tugas produksi -> `qtySiapKirim` = sisa pesanan sebatas stok fisik.
+  2. Pesanan sablon "Siap Kirim" tanpa tugas produksi (saldo awal/pembukaan) -> `qtySiapKirim` = qty pesanan penuh.
+  3. Pesanan sablon dengan tugas produksi yang belum selesai -> `qtySiapKirim` tetap mengikuti `qtyJadi`.
+
+#### F2 — Hapus kode ganda `diskonPersen` di JSON dan `hargaBersih`
+- **Commit:** `baf4819` — `refactor(supplier): hapus kode ganda diskonPersen json dan hargaBersih`
+- **Perubahan:**
+  - `lib/core/entities_json.g.dart:1086-1093`: Menghapus penambahan field ganda `diskonPersen` di `toJson`/`fromJson` `PenawaranSupplierEntity` (karena `toFirestoreMap`/`fromFirestore` sudah menanganinya).
+  - `lib/core/indopack_repository.dart:4918-4923`: Menghapus pemanggilan `hargaBersih` yang redundan saat konstruktor `HargaSupplierBarang` sudah otomatis menghitungnya secara default.
+- **Test:** Test supplier tetap hijau tanpa perubahan perilaku.
+
+#### F3 — Pecah test audit dokumen keluaran menjadi satu test per dokumen
+- **Commit:** `98ff8e2` — `test(pdf): pecah test audit dokumen keluaran menjadi satu test per dokumen`
+- **Perubahan:** `test/pdf_generators_test.dart:285-485`.
+- **Test:** Memecah test raksasa `pdf.surat_jalan_po_hp_label_slip_wa` menjadi 6 test terpisah yang mandiri:
+  - `pdf.surat_jalan: cetak draft dan pengiriman sebagian tanpa duplikasi keterangan`
+  - `pdf.purchase_order: total PO menjumlahkan ongkir pabrik dan kop membaca profil`
+  - `pdf.faktur_hutang: pengakuan hutang dan tagihan lain merender catatan dan rekening`
+  - `pdf.label_koli: nomor koli dan berat timbang/volume akurat`
+  - `pdf.slip_gaji: gaji bruto dan potongan kasbon akurat`
+  - `wa.template: pesan penawaran dan pengingat tagihan akurat`
+
+#### B1 — Alihkan selisih faktur barang terjual ke invoice dan surat jalan
+- **Commit:** `b40ae96` — `feat(pembelian): alihkan selisih faktur barang terjual ke invoice dan surat jalan`
+- **Perubahan:**
+  - `lib/core/selisih_faktur.dart:12-42, 60-155`: Membuat fungsi murni `bacaPemakaianBatch(asalBatch)` untuk mengurai `[batchId] × qty`. Pada `terapkanSelisihFaktur`, alokasikan selisih harga faktur untuk barang terjual langsung ke `hppFifoPerPcs` pada baris invoice dan `hppKirim` pada surat jalan pengiriman sebagian. Bagian yang dialokasikan ke invoice tidak lagi dibuat mutasi `SUDAH_KELUAR` (mencegah beban HPP tercatat ganda di jurnal). Sisa selisih yang tidak terpetakan (opname/reject/pemakaian internal) tetap dicatat sebagai mutasi `SUDAH_KELUAR`.
+  - `test/pembelian_test.dart:393-548`: Menambahkan 3 test perilaku:
+    - `selisihFaktur.ke_invoice: faktur diskon setelah barang terjual menurunkan hppFifoPerPcs invoice dan hppKirim surat jalan`
+    - `selisihFaktur.konsistensi_jurnal: total HPP 5100 dan Persediaan 1300 tidak dobel sesudah selisih dialihkan ke invoice`
+    - `selisihFaktur.sisa_tak_terpetakan: sisa selisih dari opname atau pemakaian tetap dicatat sebagai SUDAH_KELUAR`
+
+#### B2 — Harga beli master ikut harga bersih faktur penerimaan terbaru
+- **Commit:** `e83ea73` — `feat(pembelian): perbarui harga beli master dari harga bersih faktur penerimaan terbaru`
+- **Perubahan:**
+  - `lib/core/selisih_faktur.dart:167-200`: Membuat fungsi `perbaruiHargaBeliDariFaktur(r, {required FakturSupplierEntity faktur, required PenerimaanBarangEntity penerimaan})`. Memperbarui `hargaBeli` pada `ProductEntity` menjadi harga bersih faktur + ongkir per pcs penerimaan HANYA jika penerimaan tersebut adalah penerimaan paling mutakhir untuk produk terkait. Mencatat riwayat riwayat harga dengan `sumberHarga: 'Faktur <nomor>'`.
+  - `lib/core/indopack_repository.dart:5810-5818`: Memanggil `perbaruiHargaBeliDariFaktur` saat `completeSupplierInvoice` selesai memproses baris faktur.
+  - `test/pembelian_test.dart:550-588`: Menambahkan test `hargaBeli.faktur: harga beli master ikut harga bersih faktur penerimaan terbaru`.
+
+#### B3 — Kirim PO via WhatsApp dengan PDF dan perbarui penawaran saat terima PO
+- **Commit:** `ff75b30` — `feat(pembelian): kirim po wa dengan pdf dan perbarui penawaran saat terima barang`
+- **Perubahan:**
+  - `lib/core/pembelian.dart:8-25, 230-265`: Menambahkan field `bool perbaruiPenawaran` pada `BarisTerima`. Saat `terimaPo`, bila `perbaruiPenawaran` dicentang (atau bila supplier belum memiliki penawaran berlaku untuk produk tersebut), penawaran supplier otomatis dibuat/diperbarui dengan harga PO menggunakan `perbaruiPenawaranDariMasuk`.
+  - `lib/ui/screens/restock.dart:212-230, 1162-1200`:
+    - `kirimPoWa`: Mengirim PDF PO melalui `PdfService.generatePurchaseOrderPdfBytes` dan `SharePlus.shareXFiles` bersama teks WA, dan mengupdate status PO menjadi "Dikirim Supplier".
+    - `_kartu`: Menampilkan penawaran interaktif "Perbarui penawaran supplier ke harga ini?" di baris terima barang saat harga PO berbeda dengan penawaran yang berlaku.
+  - `test/pembelian_test.dart:590-645`: Menambahkan 2 unit test:
+    - `po.kirim_dan_penawaran_baru: kirim po wa set status dikirim supplier dan terima po otomatis buat penawaran bila belum ada`
+    - `po.update_penawaran_saat_terima: tawaran perbarui penawaran memperbarui harga saat terima po dengan harga berbeda`
+  - `test/tampilan_test.dart:514-530`: Menyiapkan skenario selisih harga pada test `'terima barang'` untuk verifikasi render layar.
+- **Gambar PNG yang diperiksa (lebar 360):**
+  - `build/tampilan/terima_barang.png` (menampilkan baris terima barang PO lengkap dengan checkbox opsi "Perbarui penawaran supplier ke harga ini? (saat ini Rp 280 / pcs)", input terima pcs, dan tombol "Simpan Penerimaan").
+
+#### B4 — Nett Profit Pilihan A (tanpa taksiran bahan di invoice, beban produksi masuk ops pivot)
+- **Commit:** `4e7e1ae` — `feat(laporan): sesuaikan nett profit pivot 1 tahun pilihan a tanpa taksiran bahan di invoice`
+- **Perubahan:**
+  - `lib/core/indopack_repository.dart:239-245, 2570-2575, 2720-2735`:
+    - `RincianHpp.total` tidak lagi menambahkan `bahanSablon` dan `bahanKemas`.
+    - Snapshot invoice saat `_confirmInvoiceInTransaction` dan `tambahBarangPesanan` menyimpan `modalSablon` murni (tanpa taksiran `bahanSablon`).
+  - `lib/core/laporan_excel.dart:1064-1075`: Memperbarui `akunOps` di Pivot 1 Tahun agar memasukkan `Akun.BEBAN_PRODUKSI` (6500). Beban operasional mencakup seluruh akun 6xxx kecuali 6100 (ongkir kirim), 6200 (fee marketing), dan 6400 (penyusutan yang memiliki kolom tersendiri).
+  - `test/masterlist_test.dart:128-232`: Menambahkan test `pivot1Tahun.pilihanA: kas listrik dan tinta masuk ops pivot, modal invoice tanpa taksiran bahan, nett profit pivot = laba rugi jurnal`.
+- **Test:**
+  - Kas Listrik (Rp 200.000) dan Tinta (Rp 150.000) bulan November masuk Biaya Operasional Pivot (Kolom F = Rp 350.000).
+  - Modal per pcs invoice baru tidak memuat taksiran bahan sablon/kemas.
+  - Nett Profit Pivot 1 Tahun (Kolom J) sama persis dengan Laba Rugi Jurnal (`labaPeriode`, selisih ≤ Rp1).
+
+---
+
+### Hasil Akhir `flutter analyze` dan `flutter test` (Batch 2)
+
+- **`flutter analyze`:**
+  ```text
+  Analyzing gudangku_flutter...
+  No issues found! (ran in 11.9s)
+  ```
+- **`flutter test`:**
+  ```text
+  01:44 +604: All tests passed!
+  ```
+
+---
+
+### Apa yang Tidak Dikerjakan / Pertanyaan untuk Owner (Batch 2)
+
+#### Tidak Dikerjakan
+1. **Tidak melakukan `git push`:** Sesuai aturan kerja agy.
+2. **Tidak menyentuh file impor:** `lib/core/impor_indopack.dart`, `lib/ui/screens/impor_indopack.dart`, dan `test/zz_preview_pembukuan_test.dart` tidak dimodifikasi.
+
+#### Pertanyaan untuk Owner
+1. **Snapshot invoice historis (Pilihan A):** Invoice yang dibuat sebelum pembaruan B4 tetap mempertahankan snapshot historisnya di database untuk menjaga konsistensi rekap lama. Kami menyarankan ini dipertahankan, mohon konfirmasi bila ingin penyesuaian khusus.
+2. **Checkbox perbarui penawaran di terima PO (B3):** Saat ini checkbox "Perbarui penawaran supplier ke harga ini?" selalu berstatus default tidak dicentang (`false`) agar staf gudang mengambil keputusan secara sadar. Apakah Owner menginginkan checkbox ini otomatis dicentang jika harga PO lebih rendah dari harga penawaran lama?
