@@ -7448,7 +7448,6 @@ class IndopackRepository {
           (po.supplierId.trim().isEmpty ? 'Supplier' : po.supplierId);
       for (final item in items.where((i) => sejenis.containsKey(i.kodeBarang))) {
         final key = '$supplier|${item.kodeBarang}';
-        final rej = rejectPersen(supplier, item.kodeBarang);
         hasil.putIfAbsent(
           key,
           () => HargaSupplierBarang(
@@ -7458,12 +7457,7 @@ class IndopackRepository {
             hargaBeli: item.hargaSatuan,
             ongkirPerPcs: ongkirPerPcs,
             tanggal: po.tanggalPesan,
-            rejectPersen: rej,
-            hargaBersih: hs.hargaBersih(
-              harga: item.hargaSatuan,
-              ongkirPerPcs: ongkirPerPcs,
-              rejectPersen: rej,
-            ),
+            rejectPersen: rejectPersen(supplier, item.kodeBarang),
           ),
         );
       }
@@ -7473,32 +7467,23 @@ class IndopackRepository {
     for (final pw in db.store.penawaranSuppliers.values.where((p) => sejenis.containsKey(p.kodeBarang) && p.berlakuSampai.compareTo(hariIni) >= 0 && p.harga > 0)) {
       final key = '${pw.supplier}|${pw.kodeBarang}';
       final lama = hasil[key];
-      final ongkir = lama?.ongkirPerPcs ?? 0.0;
-      final rej = rejectPersen(pw.supplier, pw.kodeBarang);
-      final bersih = hs.hargaBersih(
-        harga: pw.harga,
-        diskonPersen: pw.diskonPersen,
-        ongkirPerPcs: ongkir,
-        rejectPersen: rej,
-      );
-      if (lama != null && lama.penawaranSampai != null && lama.hargaBersih <= bersih) continue;
-      hasil[key] = HargaSupplierBarang(
+      final baru = HargaSupplierBarang(
         kodeBarang: pw.kodeBarang,
         namaBarang: sejenis[pw.kodeBarang]!.namaBarang,
         supplier: pw.supplier,
         hargaBeli: pw.harga,
         diskonPersen: pw.diskonPersen,
-        ongkirPerPcs: ongkir,
+        ongkirPerPcs: lama?.ongkirPerPcs ?? 0.0,
         tanggal: pw.tanggal,
-        rejectPersen: rej,
+        rejectPersen: rejectPersen(pw.supplier, pw.kodeBarang),
         penawaranSampai: pw.berlakuSampai,
-        hargaBersih: bersih,
       );
+      if (lama != null && lama.penawaranSampai != null && lama.hargaBersih <= baru.hargaBersih) continue;
+      hasil[key] = baru;
     }
     final sudahAda = hasil.values.map((h) => h.kodeBarang).toSet();
     for (final p in sejenis.values) {
       if (!sudahAda.contains(p.kodeBarang) && p.hargaBeli > 0) {
-        final rej = rejectPersen(p.merk, p.kodeBarang);
         hasil['${p.merk}|${p.kodeBarang}'] = HargaSupplierBarang(
           kodeBarang: p.kodeBarang,
           namaBarang: p.namaBarang,
@@ -7506,12 +7491,7 @@ class IndopackRepository {
           hargaBeli: p.hargaBeli,
           ongkirPerPcs: 0.0,
           tanggal: 'harga master',
-          rejectPersen: rej,
-          hargaBersih: hs.hargaBersih(
-            harga: p.hargaBeli,
-            ongkirPerPcs: 0.0,
-            rejectPersen: rej,
-          ),
+          rejectPersen: rejectPersen(p.merk, p.kodeBarang),
         );
       }
     }
