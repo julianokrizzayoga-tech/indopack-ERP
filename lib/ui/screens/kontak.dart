@@ -17,7 +17,7 @@ import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 import 'wilayah_sheet.dart' show TombolWilayah;
-import 'buat_invoice.dart' show Termin, TerminX, namaMarketing;
+import 'buat_invoice.dart' show Termin, TerminX, namaMarketing, terminDariNama;
 import 'ekspor.dart' show bagikanXlsx;
 import 'invoices.dart' show KartuInvoice;
 import 'uang.dart' show nomorWa;
@@ -257,7 +257,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                     if ((c.phone ?? '').isNotEmpty) KV('WhatsApp', c.phone!),
                     if ((c.lokasi ?? '').isNotEmpty) KV('Kota', c.lokasi!),
                     if ((c.jenisUsaha ?? '').isNotEmpty) KV('Jenis usaha', c.jenisUsaha!),
-                    if (Termin.values.any((t) => t.name == c.terminDefault)) KV('Default pembayaran', Termin.values.firstWhere((t) => t.name == c.terminDefault).label),
+                    if (terminDariNama(c.terminDefault) case final t?) KV('Default pembayaran', t.label),
                     if ((c.marketing ?? '').isNotEmpty) KV('Marketing', c.marketing!),
                     if ((c.email ?? '').isNotEmpty) KV('Email', c.email!),
                     if ((c.npwp ?? '').isNotEmpty) KV('NPWP', c.npwp!),
@@ -346,7 +346,7 @@ class _CustomerFormScreenState extends State<CustomerFormScreen> {
   late bool _tanpaDp = _lama?.bolehTanpaDp ?? false;
   late String? _jenis = _lama?.jenisUsaha;
   late final _jenisLain = TextEditingController(text: _jenis != null && !jenisUsahaPilihan.contains(_jenis) ? _jenis : null);
-  late Termin? _termin = Termin.values.where((t) => t.name == _lama?.terminDefault).firstOrNull;
+  late Termin? _termin = terminDariNama(_lama?.terminDefault);
   late String? _marketing = _lama?.marketing;
   bool _busy = false;
 

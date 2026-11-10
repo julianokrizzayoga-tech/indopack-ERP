@@ -50,25 +50,26 @@ class _Baris {
 }
 
 /// Termin pembayaran; nama enum juga disimpan sebagai termin bawaan customer.
-enum Termin { dp50, dp30, lunas, tempo7, tempo14, tempo30 }
+enum Termin { dp, lunas, tempo7, tempo14, tempo30 }
+
+/// Termin dari nama tersimpan; "dp50"/"dp30" lama dibaca sebagai DP (owner 2026-11-09: DP tanpa persen tetap).
+Termin? terminDariNama(String? nama) => nama == 'dp50' || nama == 'dp30' ? Termin.dp : Termin.values.where((t) => t.name == nama).firstOrNull;
 
 extension TerminX on Termin {
   String get label => switch (this) {
-        Termin.dp50 => 'DP 50%',
-        Termin.dp30 => 'DP 30%',
+        Termin.dp => 'DP',
         Termin.lunas => 'Lunas di depan',
         Termin.tempo7 => 'Tempo 7 hari',
         Termin.tempo14 => 'Tempo 14 hari',
         Termin.tempo30 => 'Tempo 30 hari',
       };
   String get kode => switch (this) {
-        Termin.dp50 || Termin.dp30 => 'DP_COD',
+        Termin.dp => 'DP_COD',
         Termin.lunas => 'CASH',
         Termin.tempo7 => 'TEMPO_7',
         Termin.tempo14 => 'TEMPO_14',
         Termin.tempo30 => 'TEMPO_30',
       };
-  int get dpPersen => switch (this) { Termin.dp50 => 50, Termin.dp30 => 30, _ => 0 };
 }
 
 Termin terminDari(String kode) => switch (kode) {
@@ -76,7 +77,7 @@ Termin terminDari(String kode) => switch (kode) {
       'TEMPO_7' => Termin.tempo7,
       'TEMPO_14' => Termin.tempo14,
       'TEMPO_30' => Termin.tempo30,
-      _ => Termin.dp50,
+      _ => Termin.dp,
     };
 
 class BuatInvoiceScreen extends StatefulWidget {
@@ -99,7 +100,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   String? _sumberKebiasaan;
   String? _alamat;
   final List<_Baris> _baris = [];
-  var _termin = Termin.dp50;
+  var _termin = Termin.dp;
   String? _marketing;
   int? _dpManual;
   late DateTime _deadline = DateTime.now().add(const Duration(days: _deadlineBawaanHari));
@@ -131,7 +132,8 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   /// Total tagihan; bila PKP dan harga belum termasuk PPN, PPN ditambahkan di atasnya.
   double get _total => _tarifPpn > 0 && !_ppnTermasuk ? (_subtotal * (1 + _tarifPpn / 100)).roundToDouble() : _subtotal;
   double get _ppn => _tarifPpn > 0 ? (_total * _tarifPpn / (100 + _tarifPpn)).roundToDouble() : 0.0;
-  int get _dp => _dpManual ?? (_total * _termin.dpPersen / 100).round();
+  // DP diisi nominal oleh admin; persennya hanya ditampilkan.
+  int get _dp => switch (_termin) { Termin.dp => _dpManual ?? 0, Termin.lunas => _total.round(), _ => 0 };
   double? get _margin {
     if (_baris.isEmpty || _baris.any((b) => !b.adaModal)) return null;
     return Formatters.marginPersen(_total - _ppn, _baris.fold(0.0, (a, b) => a + b.modal));
@@ -155,7 +157,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
       _kebiasaan = k;
       _sumberKebiasaan = terakhir?.nomorInvoice;
       // Seperti Odoo: termin & marketing bawaan customer dulu, lalu kebiasaan invoice terakhir.
-      final bawaan = Termin.values.where((t) => t.name == c.terminDefault).firstOrNull;
+      final bawaan = terminDariNama(c.terminDefault);
       if (bawaan != null) {
         _termin = bawaan;
       } else if (terakhir != null) {
@@ -683,11 +685,11 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final t in Termin.values)
-            ChoiceTag(t.label, keterangan: t.dpPersen > 0 ? 'DP ${rp(_total * t.dpPersen / 100)}' : (t == Termin.lunas ? rp(_total) : null), selected: _termin == t, onTap: () => setState(() {
+            ChoiceTag(t.label, keterangan: t == Termin.lunas ? rp(_total) : null, selected: _termin == t, onTap: () => setState(() {
                   _termin = t;
                   _dpManual = null;
                   // Tempo biasanya tanpa DP: centang otomatis, tetap bisa dilepas.
-                  if (t.dpPersen == 0 && t != Termin.lunas) _tanpaDp = true;
+                  if (t != Termin.dp && t != Termin.lunas) _tanpaDp = true;
                 })),
         ]),
         if (_cust?.bolehTanpaDp == true)
@@ -700,10 +702,10 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
             onChanged: (v) => setState(() => _tanpaDp = v),
           ),
         const SizedBox(height: 10),
-        if (_termin.dpPersen > 0) ...[
-          KV('DP sebelum produksi', rp(_dp)),
+        if (_termin == Termin.dp) ...[
+          KV('DP sebelum produksi', _dp > 0 ? '${rp(_dp)} · ${_total > 0 ? (_dp / _total * 100).round() : 0}%' : 'Belum diisi'),
           KV('Pelunasan saat terima', rp(_total - _dp)),
-          Align(alignment: Alignment.centerRight, child: GkButton('Ubah DP', kind: BtnKind.text, onTap: _ubahDp)),
+          Align(alignment: Alignment.centerRight, child: GkButton(_dp > 0 ? 'Ubah DP' : 'Isi nominal DP', kind: BtnKind.text, onTap: _ubahDp)),
         ] else
           KV(_termin == Termin.lunas ? 'Dibayar di depan' : 'Ditagih setelah kirim', rp(_total)),
         GkTile(
@@ -728,7 +730,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
           ]),
           gap10,
         ],
-        if (_termin.dpPersen > 0 || _termin == Termin.lunas) ...[
+        if (_termin == Termin.dp || _termin == Termin.lunas) ...[
           gkDivider,
           SwitchRow(
             title: _termin == Termin.lunas ? 'Sudah dibayar sekarang' : 'DP sudah diterima sekarang',
