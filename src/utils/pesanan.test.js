@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, createVerify } from "node:crypto";
 import { jwtAkunLayanan, tokenAkses } from "../../api/_googleAuth.js";
-import handler from "../../api/orders.js";
+import handler, { cekRateLimitIp, resetRateLimitUntukUji, verifikasiTurnstile } from "../../api/orders.js";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const sa = { client_email: "web@indopack-lestari.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }) };
@@ -52,5 +52,46 @@ test("form pesanan menulis prospek dengan Authorization Bearer dari service acco
   } finally {
     globalThis.fetch = fetchAsli;
     delete process.env.FIREBASE_SERVICE_ACCOUNT;
+    resetRateLimitUntukUji();
+  }
+});
+
+test("rate limit per IP: menolak pesanan ke-6 dalam 10 menit", () => {
+  resetRateLimitUntukUji();
+  const ip = "192.168.1.10";
+  const now = 1000000;
+  for (let i = 0; i < 5; i++) {
+    assert.equal(cekRateLimitIp(ip, now).boleh, true);
+  }
+  const ditolak = cekRateLimitIp(ip, now);
+  assert.equal(ditolak.boleh, false);
+  assert.match(ditolak.pesan, /Batas pengiriman pesanan tercapai/);
+
+  // Setelah lewat 10 menit (600.000 ms), IP boleh mengirim lagi
+  assert.equal(cekRateLimitIp(ip, now + 600001).boleh, true);
+  resetRateLimitUntukUji();
+});
+
+test("verifikasi Turnstile di server toko: menolak jika secret aktif tapi tanpa token", async () => {
+  const hasil = await verifikasiTurnstile(null, "1.2.3.4", "secret_key_uji");
+  assert.equal(hasil.success, false);
+  assert.match(hasil.error, /Turnstile/);
+});
+
+test("verifikasi Turnstile di server toko: memverifikasi ke siteverify Cloudflare", async () => {
+  const fetchAsli = globalThis.fetch;
+  let dipanggilUrl = "";
+  globalThis.fetch = async (url, opsi) => {
+    dipanggilUrl = url;
+    return {
+      json: async () => ({ success: true }),
+    };
+  };
+  try {
+    const hasil = await verifikasiTurnstile("token_valid", "1.2.3.4", "secret_key_uji");
+    assert.equal(hasil.success, true);
+    assert.match(dipanggilUrl, /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify/);
+  } finally {
+    globalThis.fetch = fetchAsli;
   }
 });

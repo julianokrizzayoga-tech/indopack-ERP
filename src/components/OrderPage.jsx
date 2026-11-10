@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { MessageCircle, Check, AlertCircle, Minus, Plus, Layers } from "lucide-react";
 import { submitStorefrontOrder } from "../utils/api";
@@ -64,6 +64,45 @@ export default function OrderPage() {
   const [material, setMaterial] = useState(prefill.material || "PP Cup Bening");
   const [quantity, setQuantity] = useState(prefill.quantity ? String(prefill.quantity) : "");
   const [touched, setTouched] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileContainerRef = useRef(null);
+  const widgetIdRef = useRef(null);
+  const TURNSTILE_SITEKEY = import.meta.env.VITE_CLOUDFLARE_SITEKEY || "0x4AAAAAAFmTEf_xDkNACarh1lU1-Co44W0";
+
+  useEffect(() => {
+    const scriptId = "cf-turnstile-script";
+    const renderWidget = () => {
+      if (window.turnstile && turnstileContainerRef.current) {
+        try {
+          turnstileContainerRef.current.innerHTML = "";
+          widgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
+            sitekey: TURNSTILE_SITEKEY,
+            theme: "light",
+            size: "normal",
+            callback: (token) => {
+              setTurnstileToken(token);
+            },
+            "expired-callback": () => setTurnstileToken(""),
+            "error-callback": () => setTurnstileToken(""),
+          });
+        } catch (e) {
+          console.warn("Turnstile render note:", e);
+        }
+      }
+    };
+
+    if (!document.getElementById(scriptId)) {
+      const script = document.createElement("script");
+      script.id = scriptId;
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.onload = renderWidget;
+      document.head.appendChild(script);
+    } else {
+      renderWidget();
+    }
+  }, []);
 
   const qtyNumber = Number(quantity) || 0;
   const qtyError = touched && quantity !== "" && qtyNumber < MIN_QTY;
@@ -89,6 +128,13 @@ export default function OrderPage() {
     setTouched(true);
     if (!isValid) return;
 
+    let activeToken = turnstileToken;
+    if (!activeToken && window.turnstile) {
+      try {
+        activeToken = widgetIdRef.current !== null ? window.turnstile.getResponse(widgetIdRef.current) : window.turnstile.getResponse();
+      } catch (e) {}
+    }
+
     try {
       await submitStorefrontOrder({
         nama,
@@ -96,7 +142,8 @@ export default function OrderPage() {
         cupType,
         lidType,
         material,
-        quantity: qtyNumber
+        quantity: qtyNumber,
+        turnstileToken: activeToken,
       });
     } catch (err) {
       console.warn("Offline order submit:", err);
@@ -286,6 +333,9 @@ export default function OrderPage() {
                 </p>
               )}
             </FieldGroup>
+
+            {/* Cloudflare Turnstile */}
+            <div ref={turnstileContainerRef} className="my-2 flex justify-center min-h-[65px]" />
 
             {/* Submit */}
             <button

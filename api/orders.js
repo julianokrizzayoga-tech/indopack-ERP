@@ -1,12 +1,67 @@
 // Form pesanan website -> Prospek baru di aplikasi Indopack Lestari (seperti website -> CRM lead di Odoo).
 // Server menulis prospek dengan kunci service account (env FIREBASE_SERVICE_ACCOUNT di Vercel); Firestore rules
 // tidak lagi mengizinkan publik menulis, jadi prospek hanya bisa masuk lewat API ini (di belakang Cloudflare).
-// Daftar pesanan dilihat staf di aplikasi, bukan lewat API ini.
+// Dilengkapi: verifikasi Cloudflare Turnstile di server toko (siteverify) dan rate limit per IP.
 import { tokenAkses } from "./_googleAuth.js";
 
 const PROSPEK_URL = "https://firestore.googleapis.com/v1/projects/indopack-lestari/databases/(default)/documents/prospek";
 
 const teks = (v, max) => String(v ?? "").trim().slice(0, max);
+
+// Rate limiting di memori server: max 5 order per 10 menit per IP
+const ipPemesanan = new Map();
+const JENDELA_RATE_LIMIT_MS = 10 * 60 * 1000;
+const MAKS_PESANAN_PER_JENDELA = 5;
+
+export function cekRateLimitIp(ip, now = Date.now()) {
+  if (!ip) return { boleh: true };
+  const riwayat = (ipPemesanan.get(ip) || []).filter((waktu) => now - waktu < JENDELA_RATE_LIMIT_MS);
+  if (riwayat.length >= MAKS_PESANAN_PER_JENDELA) {
+    const sisaMenit = Math.max(1, Math.ceil((riwayat[0] + JENDELA_RATE_LIMIT_MS - now) / 60000));
+    return {
+      boleh: false,
+      pesan: `Batas pengiriman pesanan tercapai (${MAKS_PESANAN_PER_JENDELA} pesanan per 10 menit). Silakan coba lagi dalam ${sisaMenit} menit atau hubungi WhatsApp resmi kami.`,
+    };
+  }
+  riwayat.push(now);
+  ipPemesanan.set(ip, riwayat);
+  return { boleh: true };
+}
+
+export function resetRateLimitUntukUji() {
+  ipPemesanan.clear();
+}
+
+export async function verifikasiTurnstile(token, ip, secretKey = process.env.CLOUDFLARE_SECRET_KEY) {
+  if (!secretKey) {
+    // Mode dev atau lingkungan belum dipasang secret key Cloudflare
+    return { success: true };
+  }
+  if (!token) {
+    return { success: false, error: "Verifikasi bot Cloudflare Turnstile diperlukan." };
+  }
+  try {
+    const formData = new URLSearchParams();
+    formData.append("secret", secretKey);
+    formData.append("response", token);
+    if (ip) {
+      formData.append("remoteip", ip);
+    }
+    const cfRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: formData,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+    const outcome = await cfRes.json().catch(() => ({}));
+    if (outcome.success) {
+      return { success: true };
+    }
+    return { success: false, error: "Verifikasi keamanan bot gagal. Muat ulang halaman.", detail: outcome["error-codes"] };
+  } catch (err) {
+    console.error("Gagal verifikasi turnstile ke Cloudflare:", err?.message || err);
+    return { success: false, error: "Gagal memverifikasi Turnstile ke server Cloudflare." };
+  }
+}
 
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -20,6 +75,14 @@ export default async function handler(req, res) {
     return res.status(405).json({ success: false, error: "Method Not Allowed" });
   }
 
+  const ip = String(req.headers?.["x-forwarded-for"] || req.headers?.["x-real-ip"] || "127.0.0.1").split(",")[0].trim();
+
+  // 1. Rate Limit per IP di server toko
+  const limitCheck = cekRateLimitIp(ip);
+  if (!limitCheck.boleh) {
+    return res.status(429).json({ success: false, error: limitCheck.pesan });
+  }
+
   let body = req.body;
   if (typeof body === "string") {
     try {
@@ -28,6 +91,14 @@ export default async function handler(req, res) {
       body = {};
     }
   }
+
+  // 2. Verifikasi Turnstile di server toko (siteverify)
+  const turnstileToken = body?.turnstileToken || body?.token;
+  const cfHasil = await verifikasiTurnstile(turnstileToken, ip);
+  if (!cfHasil.success) {
+    return res.status(403).json({ success: false, error: cfHasil.error, detail: cfHasil.detail });
+  }
+
   const nama = teks(body?.nama, 100);
   const qty = Math.max(0, Math.min(10000000, Math.round(Number(body?.quantity) || 0)));
   if (!nama || qty <= 0) {
