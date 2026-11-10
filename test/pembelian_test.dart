@@ -87,6 +87,13 @@ void main() {
     expect((await r.rincianHpp(null, 'PET12')).modalCup, closeTo(1050, 0.01));
   });
 
+  test('tanggalTerima: mutasi dan batch FIFO memakai tanggal barang datang', () async {
+    await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], tanggal: '25/10/2026');
+    expect(r.db.stockMovements.single.tanggal, startsWith('2026-10-25'));
+    final masuk = DateTime.fromMillisecondsSinceEpoch(r.getBatchesForProduct('PET12').single.tanggalMasuk);
+    expect((masuk.year, masuk.month, masuk.day), (2026, 10, 25));
+  });
+
   test('tunai: kas keluar pembelian, tanpa hutang', () async {
     await terimaPo(r, po: po, supplier: 'CV Plastik Jaya', baris: [const BarisTerima(item, 1000)], tempo: false);
     expect(r.db.store.hutangPiutangs, isEmpty);

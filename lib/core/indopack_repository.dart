@@ -1635,11 +1635,19 @@ class IndopackRepository {
     String? tujuanManual,
     double? hargaSatuan,
     String? fotoLampiranPath,
+    String? tanggal,
   }) async {
     final prod = db.store.products[kodeBarang];
     if (prod == null) {
       throw ArgumentError('Barang dengan kode $kodeBarang tidak ditemukan!');
     }
+    // Tanggal barang benar-benar datang (audit P3): dulu selalu hari input, sehingga laporan stok dan FIFO bergeser.
+    final now = DateTime.now();
+    final tgl = tanggal == null ? null : DateTime.tryParse(normalTanggal(tanggal));
+    final waktu = tgl == null ? now : DateTime(tgl.year, tgl.month, tgl.day, now.hour, now.minute, now.second);
+    final waktuStr = tgl == null
+        ? Formatters.getCurrentDateTimeStr()
+        : '${normalTanggal(tanggal!)} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
     final newStock = switch (tipe) {
       'MASUK' || 'RETUR' => prod.stockQty + qty,
       'KELUAR' => prod.stockQty - qty,
@@ -1649,7 +1657,7 @@ class IndopackRepository {
     final finalHarga = hargaSatuan ?? prod.hargaBeli;
     db.stockMovements.add(StockMovementEntity(
       id: db.nextMovementId(),
-      tanggal: Formatters.getCurrentDateTimeStr(),
+      tanggal: waktuStr,
       kodeBarang: kodeBarang,
       tipe: tipe,
       qty: qty,
@@ -1670,6 +1678,7 @@ class IndopackRepository {
         // Batch menyimpan no PO ("Ref: PO-..." di catatan) dan supplier, untuk lacak asal stok.
         noPoOrRef: RegExp(r'Ref: ([^|]+)').firstMatch(catatan ?? '')?.group(1)?.trim() ?? referensi,
         supplierId: supplierId,
+        tanggalMillis: waktu.millisecondsSinceEpoch,
       );
     }
     logActivity(
@@ -1701,6 +1710,7 @@ class IndopackRepository {
         supplierId: supplierId,
         hargaSatuan: hargaSatuan,
         fotoLampiranPath: fotoLampiranPath,
+        tanggal: tanggal,
       );
 
   /// Restock / pembelian dari file Excel (processExcelRestockRows di Kotlin). Dengan [supplier], totalnya jadi hutang.
