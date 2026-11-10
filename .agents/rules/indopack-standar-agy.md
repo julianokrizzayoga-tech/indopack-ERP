@@ -46,4 +46,13 @@ Jangan menulis "selesai" untuk yang belum diuji.
 
 ## Pelajaran dari evaluasi sebelumnya
 (diisi Claude setelah setiap evaluasi; patuhi semuanya)
-- (belum ada)
+- [Batch 1, 2026-11-10] Perubahan LOGIKA di luar file tugas (contoh: `qtySiapKirim` di repository diubah di dalam
+  commit `fix(pdf)`) wajib commit sendiri + test sendiri yang menguji fungsi itu langsung. Jangan sembunyikan
+  perubahan perilaku di commit bertema lain.
+- [Batch 1] Jangan menulis kode ganda: kalau `toFirestoreMap`/`fromFirestore` sudah memuat field, `toJson`/`fromJson`
+  jangan menambah field yang sama lagi. Kalau konstruktor sudah menghitung nilai bawaan, pemanggil jangan menghitung
+  ulang dengan rumus yang sama.
+- [Batch 1] Satu test = satu perilaku. Jangan satu test raksasa untuk banyak dokumen; pecah per dokumen supaya
+  kegagalan langsung menunjuk dokumen yang salah.
+- [Batch 1] Yang sudah benar dan harus dipertahankan: laporan jujur dengan file:baris, png disebut, analyze/test hijau,
+  tidak menyentuh file impor, tidak push.
