@@ -11,12 +11,13 @@ class PenawaranHarga {
     final inv = d.invoice;
     final c = d.customer;
     bool tutup(String t) => t.toUpperCase() == 'TUTUP';
-    // Tutup yang dipasang ke cup ditampilkan di bawah cup-nya
-    final lidPasangan = d.items.where((i) => !tutup(i.itemType)).map((i) => i.pairedKodeBarang).whereType<String>().toSet();
+    // Tutup yang dipasang ke cup ditampilkan di bawah cup-nya (sekali per baris tutup).
+    final sudahTampil = <String>{};
     final rincian = <String>[];
     var no = 0;
     for (final itm in d.items) {
-      if (tutup(itm.itemType) && lidPasangan.contains(itm.kodeBarang)) continue;
+      if (tutup(itm.itemType)) continue;
+      sudahTampil.add(itm.id);
       no++;
       rincian
         ..add('$no. ${itm.namaBarang}')
@@ -25,13 +26,34 @@ class PenawaranHarga {
         final warna = [itm.warnaSablon, itm.warnaSablon2].whereType<String>().where((w) => w.trim().isNotEmpty && w != '-').join(' + ');
         rincian.add('   Sablon: ${itm.printSablon}${warna.isNotEmpty ? ' ($warna)' : ''}');
       }
-      final lid = d.items.where((l) => l.kodeBarang == itm.pairedKodeBarang && tutup(l.itemType)).firstOrNull;
+      final lid = d.items.where((l) => !sudahTampil.contains(l.id) && l.kodeBarang == itm.pairedKodeBarang && tutup(l.itemType)).firstOrNull;
       if (lid != null) {
+        sudahTampil.add(lid.id);
         rincian.add('   + Tutup ${lid.namaBarang}: ${Formatters.formatNumber(lid.qty)} pcs x ${Formatters.formatRupiah(lid.hargaSatuan)} = ${Formatters.formatRupiah(lid.subtotal)}');
       }
     }
+    for (final itm in d.items) {
+      if (sudahTampil.contains(itm.id)) continue;
+      sudahTampil.add(itm.id);
+      no++;
+      rincian
+        ..add('$no. ${itm.namaBarang}')
+        ..add('   ${Formatters.formatNumber(itm.qty)} pcs x ${Formatters.formatRupiah(itm.hargaSatuan)} = ${Formatters.formatRupiah(itm.subtotal)}');
+    }
+    final diskonNom = inv.diskonNominal > 0
+        ? inv.diskonNominal
+        : (inv.diskonPersen > 0 ? (inv.subtotal * inv.diskonPersen / 100).roundToDouble() : 0.0);
+    final diskonLabel = inv.diskonPersen > 0
+        ? 'Diskon (${inv.diskonPersen == inv.diskonPersen.roundToDouble() ? inv.diskonPersen.toInt() : inv.diskonPersen}%)'
+        : 'Diskon';
+    final ppnStr = inv.ppnPersen == inv.ppnPersen.roundToDouble() ? '${inv.ppnPersen.toInt()}' : '${inv.ppnPersen}';
     final ringkasan = [
-      if (inv.diskonNominal > 0) ...['Subtotal: ${Formatters.formatRupiah(inv.subtotal)}', 'Diskon: -${Formatters.formatRupiah(inv.diskonNominal)}'],
+      if (diskonNom > 0 || inv.ppnPersen > 0) 'Subtotal: ${Formatters.formatRupiah(inv.subtotal)}',
+      if (diskonNom > 0) '$diskonLabel: -${Formatters.formatRupiah(diskonNom)}',
+      if (inv.ppnPersen > 0) ...[
+        'DPP: ${Formatters.formatRupiah(inv.dpp)}',
+        'PPN ($ppnStr%${inv.ppnTermasuk ? ' termasuk' : ''}): ${Formatters.formatRupiah(inv.ppnNominal)}',
+      ],
       '*Total: ${Formatters.formatRupiah(inv.totalAkhir)}*',
       if (inv.downPayment > 0) 'DP: ${Formatters.formatRupiah(inv.downPayment)}',
       if ((inv.deadlineTanggal ?? '').trim().isNotEmpty) 'Estimasi kirim: ${inv.deadlineTanggal}',
@@ -62,7 +84,9 @@ class PenawaranHarga {
 /// Teks WA penagihan: pengingat satu tagihan & rekap semua tagihan customer. Tujuan transfer = rekening Utama.
 class PengingatTagihan {
   static String? _tujuanTransfer(RekeningWa? rek) =>
-      rek == null ? null : 'Pembayaran bisa ditransfer ke ${rek.bank} ${rek.nomor}${rek.atasNama.trim().isNotEmpty ? ' a.n. ${rek.atasNama}' : ''}.';
+      (rek == null || rek.nomor.trim().isEmpty)
+          ? null
+          : 'Pembayaran bisa ditransfer ke ${rek.bank} ${rek.nomor}${rek.atasNama.trim().isNotEmpty ? ' a.n. ${rek.atasNama}' : ''}.';
 
   /// [jatuhTempo] & [hariIni] format yyyy-MM-dd.
   static String pesanPengingat(String pihak, String keterangan, double sisa, String? jatuhTempo, String hariIni, RekeningWa? rekening, [Map<String, String> tersimpan = const {}]) {

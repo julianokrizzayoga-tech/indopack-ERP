@@ -6,7 +6,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/core/entities.dart';
 import 'package:gudangku/core/helpers.dart';
 import 'package:gudangku/core/indopack_repository.dart';
+import 'package:gudangku/core/kemas.dart';
+import 'package:gudangku/core/payment_methods.dart';
 import 'package:gudangku/core/pdf_service.dart';
+import 'package:gudangku/core/pesan_wa.dart';
+import 'package:gudangku/core/template_chat.dart';
+
+String _teksPdf(Uint8List bytes) {
+  final raw = latin1.decode(bytes);
+  final sb = StringBuffer();
+  final re = RegExp(r'stream\r?\n([\s\S]*?)\r?\nendstream');
+  for (final m in re.allMatches(raw)) {
+    final chunk = latin1.encode(m.group(1)!);
+    try {
+      final dec = latin1.decode(zlib.decode(chunk), allowInvalid: true);
+      final lit = RegExp(r'\((?:\\.|[^\\)])*\)');
+      for (final lm in lit.allMatches(dec)) {
+        final s = lm.group(0)!;
+        sb
+          ..write(s.substring(1, s.length - 1).replaceAll(r'\(', '(').replaceAll(r'\)', ')').replaceAll(r'\\', r'\'))
+          ..write(' ');
+      }
+    } catch (_) {}
+  }
+  return sb.toString();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -250,6 +274,294 @@ void main() {
       expect(bytes.isNotEmpty, isTrue);
       final header = utf8.decode(bytes.sublist(0, 5), allowMalformed: true);
       expect(header, equals('%PDF-'));
+    });
+
+    test('pdf.invoice: diskon nominal, PPN, cicilan 3x, proforma DP, dan tutup tidak ganda', () async {
+      // 1. Dua cup memakai tutup kode sama -> tutup hanya muncul 1 kali, diskon nominal tanpa persen tampil.
+      const inv1 = InvoiceEntity(
+        id: 'I-1',
+        nomorInvoice: 'INV/IPL/11/26/0001',
+        customerId: 'C-1',
+        tanggal: '2026-11-10',
+        subtotal: 3750000,
+        diskonPersen: 0,
+        diskonNominal: 150000,
+        ppnPersen: 11,
+        ppnTermasuk: false,
+        totalAkhir: 3996000,
+        downPayment: 1500000,
+      );
+      const items1 = [
+        InvoiceItemEntity(
+          id: 'IT-1',
+          invoiceId: 'I-1',
+          kodeBarang: 'CUP-16-A',
+          namaBarang: 'Cup 16oz Desain A',
+          qty: 1000,
+          hargaSatuan: 1600,
+          subtotal: 1600000,
+          itemType: 'BODY',
+          pairedKodeBarang: 'LID-95',
+        ),
+        InvoiceItemEntity(
+          id: 'IT-2',
+          invoiceId: 'I-1',
+          kodeBarang: 'CUP-16-B',
+          namaBarang: 'Cup 16oz Desain B',
+          qty: 1000,
+          hargaSatuan: 1600,
+          subtotal: 1600000,
+          itemType: 'BODY',
+          pairedKodeBarang: 'LID-95',
+        ),
+        InvoiceItemEntity(
+          id: 'IT-3',
+          invoiceId: 'I-1',
+          kodeBarang: 'LID-95',
+          namaBarang: 'Tutup Dome 95',
+          qty: 1000,
+          hargaSatuan: 550,
+          subtotal: 550000,
+          itemType: 'TUTUP',
+        ),
+      ];
+      // Proforma (belum ada pembayaran masuk, DP rencana 1.500.000): sisa tagihan setelah DP = 2.496.000
+      final pdfProforma = _teksPdf(await PdfService.generateInvoicePdfBytes(
+        details: const InvoiceWithDetails(
+          invoice: inv1,
+          customer: CustomerEntity(id: 'C-1', namaCustomer: 'Rina', namaBisnis: 'Kopi Rina'),
+          items: items1,
+          payments: [],
+          suratJalan: null,
+          totalPaid: 0,
+          remainingBalance: 3996000,
+          paymentStatus: 'Belum Bayar',
+        ),
+        logo: Uint8List(0),
+      ));
+      expect('Tutup Dome 95'.allMatches(pdfProforma).length, 1);
+      expect(pdfProforma, contains('DISKON'));
+      expect(pdfProforma, contains('- Rp 150.000'));
+      expect(pdfProforma, contains('DPP'));
+      expect(pdfProforma, contains('PPN (11%)'));
+      expect(pdfProforma, contains('Rp 396.000'));
+      expect(pdfProforma, contains('Rp 1.500.000'));
+      expect(pdfProforma, contains('Rp 2.496.000'));
+
+      // 2. Cicilan 3 tahap (DP + Pembayaran 2 + Pelunasan) + diskon persen bulat
+      const inv2 = InvoiceEntity(
+        id: 'I-2',
+        nomorInvoice: 'INV/IPL/11/26/0002',
+        customerId: 'C-1',
+        tanggal: '2026-11-10',
+        subtotal: 5000000,
+        diskonPersen: 5,
+        diskonNominal: 250000,
+        totalAkhir: 4750000,
+        downPayment: 2000000,
+      );
+      final payments2 = const <PaymentEntity>[
+        PaymentEntity(id: 'P1', invoiceId: 'I-2', jumlah: 2000000, tanggal: '2026-11-10', catatan: 'DP'),
+        PaymentEntity(id: 'P2', invoiceId: 'I-2', jumlah: 1500000, tanggal: '2026-11-12', catatan: 'Pembayaran 2'),
+        PaymentEntity(id: 'P3', invoiceId: 'I-2', jumlah: 1250000, tanggal: '2026-11-15', catatan: 'Pelunasan'),
+      ];
+      final pdfCicil = _teksPdf(await PdfService.generateInvoicePdfBytes(
+        details: InvoiceWithDetails(
+          invoice: inv2,
+          customer: const CustomerEntity(id: 'C-1', namaCustomer: 'Rina'),
+          items: const [
+            InvoiceItemEntity(id: 'IT-A', invoiceId: 'I-2', kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qty: 5000, hargaSatuan: 1000, subtotal: 5000000),
+          ],
+          payments: payments2,
+          suratJalan: null,
+          totalPaid: 4750000,
+          remainingBalance: 0,
+          paymentStatus: 'Lunas',
+        ),
+        logo: Uint8List(0),
+      ));
+      expect(pdfCicil, contains('DISKON (5%)'));
+      expect(pdfCicil, contains('DOWN PAYMENT'));
+      expect(pdfCicil, contains('PEMBAYARAN 2'));
+      expect(pdfCicil, contains('PELUNASAN'));
+      expect(pdfCicil, contains('SISA TAGIHAN'));
+      expect(pdfCicil, contains('Rp 0'));
+
+      // 3. Rekening utama dengan nomor kosong / tunai kembali ke default
+      final tplTunai = InvoiceTemplate.load(
+        utama: const PaymentMethod(id: 'kas', nama: 'Kas Tunai', jenis: 'TUNAI', nomorRekening: '', atasNama: ''),
+      );
+      expect(tplTunai.bankName, 'BANK BCA');
+      expect(tplTunai.accountNumber, '0450940534');
+      expect(tplTunai.accountHolder, 'ANDRIANSYAH');
+    });
+
+    test('pdf.surat_jalan_po_hp_label_slip_wa: audit semua dokumen keluaran', () async {
+      // Surat jalan dengan rincian kosong (Draft SJ) + warnaSablon2 kosong + tutup sebagian
+      final sjBytes = await PdfService.generateSuratJalanPdfBytes(
+        suratJalan: const SuratJalanEntity(
+          id: 'SJ-DRF',
+          nomorSuratJalan: 'SJ/IPL/2611/DRAFT',
+          invoiceId: 'I-SJ',
+          tanggal: '2026-11-10',
+          rincian: {},
+        ),
+        invoice: const InvoiceEntity(id: 'I-SJ', nomorInvoice: 'INV/IPL/11/26/0009', customerId: 'C', tanggal: '2026-11-10', subtotal: 1000000, totalAkhir: 1000000),
+        customer: const CustomerEntity(id: 'C', namaCustomer: 'Budi', alamat: 'Jl. Raya 1'),
+        items: const [
+          InvoiceItemEntity(
+            id: 'ISJ-1',
+            invoiceId: 'I-SJ',
+            kodeBarang: 'CUP-12',
+            namaBarang: 'Cup 12oz',
+            qty: 1000,
+            hargaSatuan: 1000,
+            subtotal: 1000000,
+            printSablon: '1 Warna',
+            warnaSablon: 'Hitam',
+            warnaSablon2: '',
+            warnaTutup: 'Putih',
+            qtyTutup: 500,
+          ),
+        ],
+        logo: Uint8List(0),
+      );
+      final sjTeks = _teksPdf(sjBytes);
+      expect(sjTeks, contains('Cup 12oz [Sablon: 1 Warna Hitam] [Tutup: Putih 500 pcs]'));
+      expect(sjTeks, isNot(contains('Hitam +')));
+
+      // PO dengan ongkir setelah diterima (po.totalHarga == subtotal barang, ongkir > 0)
+      final poBytes = await PdfService.generatePurchaseOrderPdfBytes(
+        po: const PurchaseOrderEntity(
+          id: 'PO-1',
+          nomorPO: 'PO/IPL/2611/001',
+          supplierId: 'SUP-1',
+          tanggalPesan: '2026-11-10',
+          status: 'Diterima',
+          totalHarga: 5250000,
+          ongkir: 150000,
+        ),
+        items: const [
+          PurchaseOrderItemEntity(id: 'PI-1', poId: 'PO-1', kodeBarang: 'CUP', namaBarang: 'Cup 16oz', qty: 15000, hargaSatuan: 350, subtotal: 5250000),
+        ],
+        profile: const CompanyProfileEntity(telepon: '0811-2233-4455'),
+        logo: Uint8List(0),
+      );
+      final poTeks = _teksPdf(poBytes);
+      expect(poTeks, contains('Telp/WA: 0811-2233-4455'));
+      expect(poTeks, contains('Rp 5.250.000'));
+      expect(poTeks, contains('Rp 150.000'));
+      expect(poTeks, contains('Rp 5.400.000'));
+
+      // HP Invoice dengan catatan & rekening kosong fallback
+      final hpBytes = await PdfService.generateHpInvoicePdfBytes(
+        data: const HpInvoiceData(
+          nomorInvoice: 'FAK-001',
+          tipe: 'HUTANG',
+          pihak: 'CV Plastik Jaya',
+          tanggal: '2026-11-10',
+          jatuhTempo: '2026-12-10',
+          items: [HpInvoiceItem(deskripsi: 'Tagihan PO', totalNominal: 2000000, isLumpSum: true)],
+          dpNominal: 500000,
+          catatan: 'Harap lunasi sebelum jatuh tempo',
+        ),
+        rekeningUtama: const PaymentMethod(id: 'bca', nama: 'Bank BCA', jenis: 'BANK', nomorRekening: '', atasNama: ''),
+        logo: Uint8List(0),
+      );
+      final hpTeks = _teksPdf(hpBytes);
+      expect(hpTeks, contains('FAK-001'));
+      expect(hpTeks, contains('No. Rek: 0450940534'));
+      expect(hpTeks, contains('Catatan : Harap lunasi sebelum jatuh tempo'));
+      expect(hpTeks, contains('Rp 1.500.000'));
+
+      // Label Dus / Koli PDF
+      final labelBytes = await PdfService.labelDusPdf(
+        invoice: const InvoiceEntity(id: 'I-LBL', nomorInvoice: 'INV/IPL/11/26/0001', customerId: 'C-1', tanggal: '2026-11-10'),
+        customer: const CustomerEntity(id: 'C-1', namaCustomer: 'Kopi Senandika', phone: '08123456789', alamat: 'Jl. Siliwangi 21, Pamulang'),
+        nomorSj: 'SJ/IPL/2611/001',
+        koli: const <KoliKirim>[
+          (isi: 'Cup 16oz · 1.000 pcs', p: 60.0, l: 40.0, t: 50.0, kg: 12.0, kosong: 0.6, nilai: 1600000.0, timbang: true),
+          (isi: 'Tutup Dome · 1.000 pcs', p: 50.0, l: 30.0, t: 40.0, kg: 6.0, kosong: 0.4, nilai: 550000.0, timbang: true),
+        ],
+      );
+      final labelTeks = _teksPdf(labelBytes);
+      expect(labelTeks, contains('KOLI 1 / 2'));
+      expect(labelTeks, contains('KOLI 2 / 2'));
+      expect(labelTeks, contains('Kopi Senandika'));
+
+      // Slip Gaji
+      final slip = RincianGaji(
+        karyawan: const KaryawanEntity(id: 'K-1', nama: 'Ahmad', peran: 'Operator Sablon', skema: 'BULANAN', siklus: 'BULANAN', gajiPokok: 3500000),
+        periode: '2026-11',
+        labelPeriode: 'November 2026',
+        hari: 25,
+        pokok: 3500000,
+        ketPokok: 'Bulanan',
+        tunjangan: 300000,
+        lembur: 200000,
+        bonus: 100000,
+        potongan: 50000,
+      )..kasbon = 250000;
+      expect(slip.bruto, 4050000);
+      expect(slip.dibayar, 3800000);
+      final slipTeks = slip.teksSlip('INDOPACK LESTARI');
+      expect(slipTeks, contains('*Total gaji: Rp 4.050.000*'));
+      expect(slipTeks, contains('Potong kasbon: −Rp 250.000'));
+      expect(slipTeks, contains('*Diterima: Rp 3.800.000*'));
+
+      // WA Penawaran & Pengingat
+      const itemsWa = [
+        InvoiceItemEntity(id: 'W-A', invoiceId: 'W-1', kodeBarang: 'CUP-1', namaBarang: 'Cup A', qty: 1000, hargaSatuan: 1600, subtotal: 1600000, itemType: 'BODY', pairedKodeBarang: 'LID-95'),
+        InvoiceItemEntity(id: 'W-B', invoiceId: 'W-1', kodeBarang: 'CUP-2', namaBarang: 'Cup B', qty: 1000, hargaSatuan: 1600, subtotal: 1600000, itemType: 'BODY', pairedKodeBarang: 'LID-95'),
+        InvoiceItemEntity(id: 'W-C', invoiceId: 'W-1', kodeBarang: 'LID-95', namaBarang: 'Tutup Dome 95', qty: 1000, hargaSatuan: 550, subtotal: 550000, itemType: 'TUTUP'),
+      ];
+      final waPenawaran = PenawaranHarga.buildPesan(
+        const InvoiceWithDetails(
+          invoice: InvoiceEntity(
+            id: 'W-1',
+            nomorInvoice: 'INV/IPL/11/26/0010',
+            customerId: 'C-1',
+            tanggal: '2026-11-10',
+            subtotal: 3750000,
+            diskonPersen: 10,
+            diskonNominal: 0,
+            ppnPersen: 11,
+            totalAkhir: 3746250,
+          ),
+          customer: CustomerEntity(id: 'C-1', namaCustomer: 'Rina'),
+          items: itemsWa,
+          payments: [],
+          suratJalan: null,
+          totalPaid: 0,
+          remainingBalance: 3746250,
+          paymentStatus: 'Belum Bayar',
+        ),
+        '17/11/2026',
+      );
+      expect('Tutup Dome 95'.allMatches(waPenawaran).length, 1);
+      expect(waPenawaran, contains('Diskon (10%): -Rp 375.000'));
+      expect(waPenawaran, contains('DPP: Rp 3.375.000'));
+      expect(waPenawaran, contains('PPN (11%): Rp 371.250'));
+
+      final waIngatKosong = PengingatTagihan.pesanPengingat(
+        'Rina',
+        'INV-1',
+        500000,
+        '2026-11-20',
+        '2026-11-10',
+        const RekeningWa('Kas Tunai', '', ''),
+      );
+      expect(waIngatKosong, isNot(contains('ditransfer ke')));
+
+      final waPo = teksChat('po', {
+        'supplier': 'CV Plastik Jaya',
+        'nomor': 'PO/IPL/2611/001',
+        'rincian': '- Cup 16oz: 10.000 pcs',
+        'total': 'Rp 3.500.000',
+        'estimasi': 'Estimasi kirim: 15/11/2026',
+      });
+      expect(waPo, contains('PO/IPL/2611/001'));
+      expect(waPo, contains('Rp 3.500.000'));
     });
   });
 }

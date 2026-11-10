@@ -526,7 +526,9 @@ String _templateWa(_JenisWa j, InvoiceWithDetails d, PaymentMethod? rek) {
   final inv = d.invoice;
   final nama = d.customer?.namaCustomer ?? namaCustomer(inv.customerId);
   final barang = d.items.where((i) => i.itemType != 'TUTUP').map((i) => '${i.namaBarang} × ${angka(i.qty)}').join(', ');
-  final rekTeks = rek == null ? null : 'Transfer ke ${rek.nama} ${rek.nomorRekening} a.n. ${rek.atasNama}.';
+  final rekTeks = (rek == null || rek.nomorRekening.trim().isEmpty)
+      ? null
+      : 'Transfer ke ${rek.nama} ${rek.nomorRekening}${rek.atasNama.trim().isNotEmpty ? ' a.n. ${rek.atasNama}' : ''}.';
   final tersimpan = gk.repo.templateChatTersimpan;
   final adaSisa = d.remainingBalance > 0.5;
   final alamat = inv.alamatTujuan(d.customer) ?? '';

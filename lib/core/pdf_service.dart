@@ -59,23 +59,27 @@ class InvoiceTemplate {
 
   static InvoiceTemplate load({LocalDb? localDb, CompanyProfileEntity? profile, PaymentMethod? utama}) {
     final d = defaults(profile);
-    if (localDb == null) return d;
-    final box = localDb.box;
-    final bankName = utama?.nama ?? box.get('tpl_bankName') as String? ?? d.bankName;
-    final accountHolder = (utama?.atasNama != null && utama!.atasNama.isNotEmpty)
-        ? utama.atasNama
-        : box.get('tpl_accountHolder') as String? ?? d.accountHolder;
-    final accountNumber = utama?.nomorRekening ?? box.get('tpl_accountNumber') as String? ?? d.accountNumber;
+    final box = localDb?.box;
+    final rek = (utama != null && !utama.tunai) ? utama : null;
+    final bankName = (rek != null && rek.nama.isNotEmpty)
+        ? rek.nama
+        : box?.get('tpl_bankName') as String? ?? d.bankName;
+    final accountHolder = (rek != null && rek.atasNama.isNotEmpty)
+        ? rek.atasNama
+        : box?.get('tpl_accountHolder') as String? ?? d.accountHolder;
+    final accountNumber = (rek != null && rek.nomorRekening.isNotEmpty)
+        ? rek.nomorRekening
+        : box?.get('tpl_accountNumber') as String? ?? d.accountNumber;
 
     return InvoiceTemplate(
-      companyName: box.get('tpl_companyName') as String? ?? d.companyName,
-      invoiceTitle: box.get('tpl_invoiceTitle') as String? ?? d.invoiceTitle,
-      street: box.get('tpl_street') as String? ?? d.street,
-      cityPostal: box.get('tpl_cityPostal') as String? ?? d.cityPostal,
+      companyName: box?.get('tpl_companyName') as String? ?? d.companyName,
+      invoiceTitle: box?.get('tpl_invoiceTitle') as String? ?? d.invoiceTitle,
+      street: box?.get('tpl_street') as String? ?? d.street,
+      cityPostal: box?.get('tpl_cityPostal') as String? ?? d.cityPostal,
       bankName: bankName,
       accountHolder: accountHolder,
       accountNumber: accountNumber,
-      notes: box.get('tpl_notes') as String? ?? d.notes,
+      notes: box?.get('tpl_notes') as String? ?? d.notes,
     );
   }
 
@@ -218,16 +222,19 @@ class PdfService {
     // Urutan baris seperti Kotlin: cup (BODY) + tutup pasangannya, lalu barang lain yang belum tampil.
     final body = details.items.where((it) => it.itemType.toUpperCase() == 'BODY').toList();
     final lain = details.items.where((it) => it.itemType.toUpperCase() != 'BODY').toList();
-    final dipasang = body.map((b) => b.pairedKodeBarang).whereType<String>().toSet();
+    final sudahTampil = <String>{};
     final baris = <(String, InvoiceItemEntity, String)>[];
     var no = 1;
     for (final b in body) {
+      sudahTampil.add(b.id);
       baris.add(('${no++}.', b, keterangan(b)));
-      final tutup = details.items.where((x) => x.kodeBarang == b.pairedKodeBarang).firstOrNull;
+      final tutup = details.items
+          .where((x) => x.itemType.toUpperCase() == 'TUTUP' && x.kodeBarang == b.pairedKodeBarang && sudahTampil.add(x.id))
+          .firstOrNull;
       if (tutup != null) baris.add(('', tutup, tutup.namaBarang.toLowerCase().startsWith('tutup') ? tutup.namaBarang : 'Tutup: ${tutup.namaBarang}'));
     }
     for (final x in lain) {
-      if (dipasang.contains(x.kodeBarang)) continue;
+      if (!sudahTampil.add(x.id)) continue;
       baris.add(('${no++}.', x, x.namaBarang));
     }
 
@@ -353,21 +360,41 @@ class PdfService {
                   ),
                   pw.SizedBox(
                     width: 225,
-                    child: pw.Column(children: [
-                      nilai('SUB TOTAL', Formatters.formatRupiah(inv.subtotal), tebal: true),
-                      if (inv.diskonPersen > 0)
-                        nilai('DISKON (${inv.diskonPersen}%)', '- ${Formatters.formatRupiah(inv.diskonNominal)}'),
-                      // DPP + PPN hanya bila invoice dibuat saat PKP aktif.
-                      if (inv.ppnPersen > 0) ...[
-                        nilai('DPP', Formatters.formatRupiah(inv.dpp)),
-                        nilai('PPN (${inv.ppnPersen % 1 == 0 ? inv.ppnPersen.toInt() : inv.ppnPersen}%)', Formatters.formatRupiah(inv.ppnNominal)),
-                      ],
-                      nilai('TOTAL ${tpl.invoiceTitle}', Formatters.formatRupiah(inv.totalAkhir), tebal: true),
-                      if (inv.downPayment > 0 || details.totalPaid > 0) ...[
-                        nilai('DOWN PAYMENT', Formatters.formatRupiah(inv.downPayment > 0 ? inv.downPayment : details.totalPaid)),
-                        nilai('SISA TAGIHAN', Formatters.formatRupiah(details.remainingBalance), tebal: true),
-                      ],
-                    ]),
+                    child: pw.Builder(builder: (_) {
+                      final nominalDiskon = inv.diskonNominal > 0
+                          ? inv.diskonNominal
+                          : (inv.diskonPersen > 0 ? (inv.subtotal * inv.diskonPersen / 100).roundToDouble() : 0.0);
+                      final labelDiskon = inv.diskonPersen > 0
+                          ? 'DISKON (${inv.diskonPersen % 1 == 0 ? inv.diskonPersen.toInt() : inv.diskonPersen}%)'
+                          : 'DISKON';
+                      final bayar = details.payments.where((p) => p.metode != METODE_KREDIT_RETUR && p.jumlah > 0).toList();
+                      final kreditRetur = details.payments.where((p) => p.metode == METODE_KREDIT_RETUR && p.jumlah > 0).toList();
+                      const labelBayar = ['DOWN PAYMENT', 'PEMBAYARAN 2', 'PELUNASAN'];
+                      return pw.Column(children: [
+                        nilai('SUB TOTAL', Formatters.formatRupiah(inv.subtotal), tebal: true),
+                        if (nominalDiskon > 0 || inv.diskonPersen > 0)
+                          nilai(labelDiskon, '- ${Formatters.formatRupiah(nominalDiskon)}'),
+                        // DPP + PPN hanya bila invoice dibuat saat PKP aktif.
+                        if (inv.ppnPersen > 0) ...[
+                          nilai('DPP', Formatters.formatRupiah(inv.dpp)),
+                          nilai('PPN (${inv.ppnPersen % 1 == 0 ? inv.ppnPersen.toInt() : inv.ppnPersen}%)', Formatters.formatRupiah(inv.ppnNominal)),
+                        ],
+                        nilai('TOTAL ${tpl.invoiceTitle}', Formatters.formatRupiah(inv.totalAkhir), tebal: true),
+                        if (bayar.length > 1 || kreditRetur.isNotEmpty) ...[
+                          for (var i = 0; i < bayar.length; i++)
+                            nilai(i < labelBayar.length ? labelBayar[i] : 'PEMBAYARAN ${i + 1}', Formatters.formatRupiah(bayar[i].jumlah)),
+                          for (final kr in kreditRetur)
+                            nilai('KREDIT RETUR', Formatters.formatRupiah(kr.jumlah)),
+                          nilai('SISA TAGIHAN', Formatters.formatRupiah(details.remainingBalance), tebal: true),
+                        ] else if (details.totalPaid > 0) ...[
+                          nilai('DOWN PAYMENT', Formatters.formatRupiah(details.totalPaid)),
+                          nilai('SISA TAGIHAN', Formatters.formatRupiah(details.remainingBalance), tebal: true),
+                        ] else if (inv.downPayment > 0) ...[
+                          nilai('DOWN PAYMENT', Formatters.formatRupiah(inv.downPayment)),
+                          nilai('SISA TAGIHAN', Formatters.formatRupiah((inv.totalAkhir - inv.downPayment).clamp(0.0, double.infinity)), tebal: true),
+                        ],
+                      ]);
+                    }),
                   ),
                 ],
               ),
@@ -446,7 +473,7 @@ class PdfService {
     logo ??= await logoBawaan();
     // Kirim sebagian: hanya barang & pcs di surat jalan ini.
     final rin = suratJalan.rincian;
-    final barisSj = rin == null
+    final barisSj = (rin == null || rin.isEmpty)
         ? items
         : [
             for (final it in items)
@@ -554,13 +581,14 @@ class PdfService {
                     final it = entry.value;
                     String desc = it.namaBarang;
                     if (it.printSablon != null && it.printSablon != 'Polos' && it.printSablon!.isNotEmpty) {
-                      final warna = (it.warnaSablon2 != null && it.warnaSablon2 != '-')
+                      final warna = (it.warnaSablon2 != null && it.warnaSablon2!.isNotEmpty && it.warnaSablon2 != '-')
                           ? '${it.warnaSablon ?? '-'} + ${it.warnaSablon2}'
                           : it.warnaSablon ?? '';
                       desc = '$desc [Sablon: ${it.printSablon} $warna]'.trim();
                     }
                     if (it.warnaTutup != null && it.warnaTutup != '-' && it.warnaTutup!.isNotEmpty) {
-                      desc = '$desc [Tutup: ${it.warnaTutup}]';
+                      final q = it.qtyTutup > 0 && it.qtyTutup != it.qty ? ' ${Formatters.formatNumber(it.qtyTutup)} pcs' : '';
+                      desc = '$desc [Tutup: ${it.warnaTutup}$q]';
                     }
                     return pw.TableRow(children: [
                       _selSj('${entry.key + 1}.'),
@@ -641,9 +669,16 @@ class PdfService {
   }) async {
     logo ??= await logoBawaan();
     final pdf = pw.Document();
-    final bankName = rekeningUtama?.nama ?? profile?.namaBank ?? 'BANK BCA';
-    final accountHolder = rekeningUtama?.atasNama ?? profile?.atasNama ?? 'ANDRIANSYAH';
-    final accountNumber = rekeningUtama?.nomorRekening ?? profile?.nomorRekening ?? '0450940534';
+    final rek = (rekeningUtama != null && !rekeningUtama.tunai) ? rekeningUtama : null;
+    final bankName = (rek != null && rek.nama.isNotEmpty)
+        ? rek.nama
+        : (profile != null && profile.namaBank.isNotEmpty ? profile.namaBank : 'BANK BCA');
+    final accountHolder = (rek != null && rek.atasNama.isNotEmpty)
+        ? rek.atasNama
+        : (profile != null && profile.atasNama.isNotEmpty ? profile.atasNama : 'ANDRIANSYAH');
+    final accountNumber = (rek != null && rek.nomorRekening.isNotEmpty)
+        ? rek.nomorRekening
+        : (profile != null && profile.nomorRekening.isNotEmpty ? profile.nomorRekening : '0450940534');
 
     pdf.addPage(
       pw.Page(
@@ -808,7 +843,11 @@ class PdfService {
                 ],
               ),
               pw.Divider(thickness: 0.5, borderStyle: pw.BorderStyle.dashed),
-              pw.SizedBox(height: 16),
+              pw.SizedBox(height: 12),
+              if (data.catatan.trim().isNotEmpty) ...[
+                pw.Text('Catatan : ${data.catatan.trim()}', style: const pw.TextStyle(fontSize: 8)),
+                pw.SizedBox(height: 12),
+              ],
 
               // Signatures
               pw.Row(
@@ -1078,7 +1117,8 @@ class PdfService {
                           style: const pw.TextStyle(fontSize: 8)),
                       pw.Text('Kelurahan Sukamantri, Pasarkemis, Kab. Tangerang 15560',
                           style: const pw.TextStyle(fontSize: 8)),
-                      pw.Text('Telp/WA: 0812-8888-2831', style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('Telp/WA: ${(profile?.telepon ?? '').trim().isNotEmpty ? profile!.telepon.trim() : '0812-8888-2831'}',
+                          style: const pw.TextStyle(fontSize: 8)),
                     ],
                   ),
                   pw.Column(
@@ -1203,15 +1243,21 @@ class PdfService {
                   pw.SizedBox(width: 16),
                   pw.Expanded(
                     flex: 4,
-                    child: pw.Column(
-                      children: [
-                        _kv('Subtotal :', Formatters.formatRupiah(items.fold(0.0, (a, b) => a + b.subtotal))),
-                        if (po.ongkir > 0)
-                          _kv('Ongkir Pabrik :', Formatters.formatRupiah(po.ongkir)),
-                        pw.Divider(thickness: 0.5),
-                        _kv('Total PO :', Formatters.formatRupiah(po.totalHarga), bold: true),
-                      ],
-                    ),
+                    child: pw.Builder(builder: (_) {
+                      final sub = items.fold(0.0, (a, b) => a + b.subtotal);
+                      final totalPo = (po.ongkir > 0 && (po.totalHarga - sub).abs() < 0.5)
+                          ? sub + po.ongkir
+                          : (po.totalHarga > 0 ? po.totalHarga : sub + po.ongkir);
+                      return pw.Column(
+                        children: [
+                          _kv('Subtotal :', Formatters.formatRupiah(sub)),
+                          if (po.ongkir > 0)
+                            _kv('Ongkir Pabrik :', Formatters.formatRupiah(po.ongkir)),
+                          pw.Divider(thickness: 0.5),
+                          _kv('Total PO :', Formatters.formatRupiah(totalPo), bold: true),
+                        ],
+                      );
+                    }),
                   ),
                 ],
               ),

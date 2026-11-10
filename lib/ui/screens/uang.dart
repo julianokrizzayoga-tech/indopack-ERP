@@ -730,7 +730,9 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
                     'nama': p.nama,
                     'rincian': p.tagihan.map((t) => '- ${t.$1} (${tglDari(normalTanggal(t.$2))}): ${rp(t.$3)}').join('\n'),
                     'total': rp(p.tagihan.fold(0.0, (a, t) => a + t.$3)),
-                    'rekening': rek == null ? null : 'Transfer ke ${rek.nama} ${rek.nomorRekening} a.n. ${rek.atasNama}.',
+                    'rekening': (rek == null || rek.nomorRekening.trim().isEmpty)
+                        ? null
+                        : 'Transfer ke ${rek.nama} ${rek.nomorRekening}${rek.atasNama.trim().isNotEmpty ? ' a.n. ${rek.atasNama}' : ''}.',
                   });
                   launchUrl(Uri.parse('https://wa.me/${nomorWa(p.phone)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
                 }),
@@ -755,7 +757,7 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
             : 'Hutang Usaha / Kewajiban ke ${h.pihak}';
 
     final hp = HpInvoiceData(
-      nomorInvoice: h.id,
+      nomorInvoice: (h.nomorFaktur ?? '').isNotEmpty ? h.nomorFaktur! : h.id,
       tipe: 'HUTANG',
       pihak: h.pihak,
       pihakKontak: sup?.kontak ?? '',
@@ -1712,7 +1714,9 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
       'rincian': rincian.map((x) => '- $x').join('\n'),
       'total': rp(_total),
       'pembayaran': dp > 0 ? ', sudah dibayar ${rp(dp)}, sisa ${rp(_total - dp)}' : '',
-      'rekening': rek == null ? null : 'Transfer ke ${rek.nama} ${rek.nomorRekening} a.n. ${rek.atasNama}.',
+      'rekening': (rek == null || rek.nomorRekening.trim().isEmpty)
+          ? null
+          : 'Transfer ke ${rek.nama} ${rek.nomorRekening}${rek.atasNama.trim().isNotEmpty ? ' a.n. ${rek.atasNama}' : ''}.',
     });
     await launchUrl(Uri.parse('https://wa.me/${nomorWa(_wa.text)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
     if (mounted) Navigator.pop(context);
@@ -1734,6 +1738,7 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
       pihak: _nama.text.trim().isEmpty ? 'Pelanggan' : _nama.text.trim(),
       pihakKontak: _wa.text.trim(),
       tanggal: Formatters.getCurrentDateStr(),
+      jatuhTempo: _jatuhTempo,
       items: rincian,
       dpNominal: parseAngka(_dp.text).toDouble(),
       catatan: '',

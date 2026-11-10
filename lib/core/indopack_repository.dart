@@ -2853,14 +2853,16 @@ class IndopackRepository {
     }
     final stok = <String, int>{};
     final hasil = <String, int>{};
+    final sudahJadi = stokSudahKeluarPembukaan(inv) ||
+        (inv.statusPesanan == 'Siap Kirim' && !db.taskInvoiceRefs.any((r) => r.invoiceId == inv.id));
     final items = db.store.invoiceItems.values.where((i) => i.invoiceId == inv.id).toList()..sort((a, b) => a.no.compareTo(b.no));
     for (final it in items) {
       final sisa = it.qty - (sudah[it.id] ?? 0);
       if (sisa <= 0) continue;
       int bisa;
       if (perluProduksi(it)) {
-        final dicetak = math.min(it.qty, jadi[it.kodeBarang] ?? 0);
-        jadi[it.kodeBarang] = (jadi[it.kodeBarang] ?? 0) - dicetak;
+        final dicetak = sudahJadi ? it.qty : math.min(it.qty, jadi[it.kodeBarang] ?? 0);
+        if (!sudahJadi) jadi[it.kodeBarang] = (jadi[it.kodeBarang] ?? 0) - dicetak;
         bisa = math.max(0, dicetak - (sudah[it.id] ?? 0));
       } else {
         final ada = stok[it.kodeBarang] ?? (db.store.products[it.kodeBarang]?.stockQty ?? 0);
