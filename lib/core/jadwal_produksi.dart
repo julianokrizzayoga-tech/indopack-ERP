@@ -281,6 +281,16 @@ class JadwalProduksi {
     return d;
   }
 
+  /// Maju [hari] hari kerja dari [waktu] (libur dan akhir pekan dilewati), jam dinding sama.
+  static DateTime majuHariKerja(DateTime waktu, int hari, JadwalAturan a) {
+    var d = waktu;
+    for (var sisa = hari, aman = 0; sisa > 0 && aman < 366; aman++) {
+      d = DateTime(d.year, d.month, d.day + 1, d.hour, d.minute);
+      if (kapasitas(LocalDate(d.year, d.month, d.day), a) > 0) sisa--;
+    }
+    return d;
+  }
+
   static double kapasitas(LocalDate tgl, JadwalAturan a) {
     if (a.jamKhusus.containsKey(tgl)) {
       return a.jamKhusus[tgl]!;

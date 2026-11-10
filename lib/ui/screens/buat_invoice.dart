@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/entities.dart';
 import '../../core/helpers.dart' show alasanBarangTidakBisaDipilih, Formatters, cekAreaCetak;
 import '../../core/indopack_repository.dart';
+import '../../core/jadwal_produksi.dart' show JadwalProduksi;
 import '../../core/pengaturan_lokal.dart' show OpsiSablon;
 import '../../core/payment_methods.dart';
 import '../app.dart';
@@ -15,7 +16,8 @@ import '../kit.dart';
 import '../nav.dart';
 import 'order_detail.dart';
 
-const _deadlineBawaanHari = 4;
+/// Owner 2026-11-09: target 3 hari kerja, paling lambat 5 hari kerja (libur dan akhir pekan dilewati).
+const _deadlineBawaanHari = 3, _deadlinePalingLambatHari = 5;
 
 bool _isTutup(ProductEntity p) => p.kategori.toUpperCase() == 'TUTUP';
 
@@ -103,7 +105,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   var _termin = Termin.dp;
   String? _marketing;
   int? _dpManual;
-  late DateTime _deadline = DateTime.now().add(const Duration(days: _deadlineBawaanHari));
+  late DateTime _deadline = JadwalProduksi.majuHariKerja(DateTime.now(), _deadlineBawaanHari, gk.repo.aturanJadwal(gk.db.store.companyProfile));
   late final Set<String> _catatan = gk.setelan.catatan.toSet();
   final _catatanKhusus = TextEditingController();
   String? _desain;
@@ -657,6 +659,8 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   Widget _kartuJadwal(CekJadwal j) {
     final ok = !j.telat;
     final selesai = j.selesai?.toDateTime();
+    final batas = JadwalProduksi.majuHariKerja(DateTime.now(), _deadlinePalingLambatHari, gk.repo.aturanJadwal(gk.db.store.companyProfile));
+    final lama = selesai != null && DateTime(selesai.year, selesai.month, selesai.day).isAfter(DateTime(batas.year, batas.month, batas.day));
     return GkCard(
       child: Row(children: [
         IconBox(ok ? Icons.event_available_rounded : Icons.event_busy_rounded, soft: ok ? Soft.ok : Soft.red, size: 44, radius: 14),
@@ -671,6 +675,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
               '${desimal(j.jamPesanan)} jam produksi${ok ? '' : ' · kurang ${desimal(j.jamKurang)} jam'} · mulai setelah DP',
               style: tSmall,
             ),
+            if (lama) Text('Lewat $_deadlinePalingLambatHari hari kerja: kabari customer, atau lembur / pecah pesanan.', style: TextStyle(fontSize: 12, color: GK.red)),
           ]),
         ),
       ]),
@@ -710,7 +715,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
           KV(_termin == Termin.lunas ? 'Dibayar di depan' : 'Ditagih setelah kirim', rp(_total)),
         GkTile(
           title: 'Deadline',
-          sub: 'Otomatis +$_deadlineBawaanHari hari, ketuk untuk ubah',
+          sub: 'Otomatis +$_deadlineBawaanHari hari kerja, ketuk untuk ubah',
           trailing: Text(tglHari(_deadline), style: tB),
           onTap: () async {
             final d = await showDatePicker(context: context, initialDate: _deadline, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365)));

@@ -10,6 +10,10 @@ void main() {
     expect(JadwalProduksi.mundurHariKerja(DateTime(2026, 11, 9, 17), 0, a), DateTime(2026, 11, 9, 17));
   });
 
+  test('jadwal.majuHariKerja: Kamis + 3 hari kerja = Selasa, akhir pekan dilewati', () {
+    expect(JadwalProduksi.majuHariKerja(DateTime(2026, 11, 12, 10), 3, const JadwalAturan()), DateTime(2026, 11, 17, 10));
+  });
+
   test('jadwal.hariKirim: batas produksi = deadline customer − hari kirim; tugas pas di deadline jadi telat', () async {
     FirestoreSyncManager.disableCloudForTesting = true;
     final r = IndopackRepository(AppDatabase());
