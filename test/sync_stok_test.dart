@@ -90,7 +90,8 @@ void main() {
     test('owner emails and role mapping come from explicit lists', () {
       expect(FirebaseAuthManager.isOwner('andrisyah484@gmail.com'), isTrue);
       expect(FirebaseAuthManager.isOwner('JULIANOKRIZZAYOGA@GMAIL.COM'), isTrue);
-      expect(FirebaseAuthManager.isOwner('rafkazrul@gmail.com'), isFalse);
+      expect(FirebaseAuthManager.isOwner('rafkazrul@gmail.com'), isTrue);
+      expect(FirebaseAuthManager.isOwner('indopacklestari56@gmail.com'), isFalse);
 
       // Peran dari daftar operatorEmails (cara B), bukan tebakan kata di email seperti Kotlin lama.
       expect(FirebaseAuthManager.determineRoleForEmail('operator.gudang@example.com'), UserRole.SUPER_ADMIN);

@@ -44,6 +44,7 @@ class FirebaseAuthManager {
   static const Set<String> ownerEmails = {
     'andrisyah484@gmail.com',
     'julianokrizzayoga@gmail.com',
+    'rafkazrul@gmail.com',
   };
 
   /// Override email saat testing unit/integrasi tanpa Firebase aktif.
