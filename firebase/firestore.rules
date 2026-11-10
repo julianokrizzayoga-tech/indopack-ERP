@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Hanya akun yang terdaftar di sini yang boleh membaca/mengubah data Indopack.
+    // Sebelumnya semua akun yang berhasil login punya akses penuh.
+    // Tambah/hapus email di daftar ini lalu deploy ulang rules untuk mengatur akses.
+    // Staf yang ditambah owner dari app (menu Staf): email → 'ADMIN' | 'OPERATOR'.
+    function stafTambahan() {
+      return exists(/databases/$(database)/documents/staf/daftar)
+        ? get(/databases/$(database)/documents/staf/daftar).data.get('emails', {})
+        : {};
+    }
+
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.email != null
+        // Staf tambahan wajib email terverifikasi: tanpa ini, email yang belum punya akun bisa didaftarkan orang lain.
+        // Empat email tetap di bawah sudah punya akun, jadi tidak bisa didaftarkan ulang.
+        && ((request.auth.token.email.lower() in stafTambahan() && request.auth.token.email_verified == true)
+          || request.auth.token.email.lower() in [
+          'andrisyah484@gmail.com',
+          'julianokrizzayoga@gmail.com',
+          'rafkazrul@gmail.com',
+          // Operator (hanya jadwal produksi di app); samakan dengan operatorEmails di app Flutter
+          'indopacklestari56@gmail.com'
+        ]);
+    }
+
+    // Owner: yang boleh menyetujui/menolak, menghapus kas, dan mengizinkan customer tanpa DP.
+    // Samakan dengan OWNER_EMAILS di FirebaseAuthManager.kt.
+    function isOwner() {
+      return isStaff() && request.auth.token.email.lower() in [
+        'andrisyah484@gmail.com',
+        'julianokrizzayoga@gmail.com',
+        'rafkazrul@gmail.com'
+      ];
+    }
+
+    // Jendela hapus data uji (menu Backup & data > Mulai pemakaian), dibuka owner 15 menit.
+    function resetTerbuka() {
+      return isOwner()
+        && get(/databases/$(database)/documents/system/meta).data.get('resetSampai', 0) > request.time.toMillis();
+    }
+
+    function menunggu(s) {
+      return s in ['Menunggu Persetujuan', 'PENDING'];
+    }
+
+    function diputuskan(s) {
+      return s in ['Disetujui', 'Ditolak', 'APPROVED', 'REJECTED'];
+    }
+
+    // Selain Owner tidak boleh mengubah status "Menunggu Persetujuan" menjadi Disetujui/Ditolak.
+    // Dokumen baru yang langsung "Disetujui" tetap boleh (alur normal saat margin & MOQ aman) karena server tidak
+    // menghitung margin; yang melewati aturan ketahuan lewat tanda accOwner (lihat accOwnerSah).
+    function approvalSah() {
+      return isOwner()
+        || !(menunggu(resource.data.get('statusApproval', ''))
+             && diputuskan(request.resource.data.get('statusApproval', '')));
+    }
+
+    // Log aktivitas hanya boleh ditambah, tidak boleh diubah atau dihapus siapa pun
+    match /activity_logs/{logId} {
+      allow read, create: if isStaff();
+      allow update: if false;
+      allow delete: if resetTerbuka();
+    }
+
+    // Jurnal akuntansi: hanya boleh ditambah. Koreksi lewat jurnal balik, bukan diubah/dihapus.
+    match /jurnal/{id} {
+      allow read: if isStaff();
+      // Penanda tutup buku (TUTUP-yyyy-MM-dd) hanya boleh dibuat Owner
+      allow create: if isStaff() && (!id.matches('TUTUP-.*') || isOwner());
+      allow update: if false;
+      allow delete: if resetTerbuka();
+    }
+
+    // Tanda ACC Owner hanya boleh diisi Owner. Aplikasi memeriksa ulang invoice "Disetujui" yang menurut aturan
+    // margin/MOQ/diskon butuh ACC tapi tidak bertanda ini (server sendiri tidak bisa menghitung margin).
+    function accOwnerSah() {
+      return isOwner()
+        || request.resource.data.get('accOwner', false) == (resource == null ? false : resource.data.get('accOwner', false));
+    }
+
+    match /invoices/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && accOwnerSah();
+      allow update: if isStaff() && approvalSah() && accOwnerSah();
+      // Invoice yang masih menunggu persetujuan hanya boleh dihapus Owner (supaya tidak dihapus lalu dibuat ulang sebagai Disetujui)
+      allow delete: if isOwner() || (isStaff() && !menunggu(resource.data.get('statusApproval', '')));
+    }
+
+    match /cashflow_transactions/{id} {
+      allow read, create: if isStaff();
+      allow update: if isStaff() && approvalSah();
+      allow delete: if isOwner();
+    }
+
+    match /customers/{id} {
+      allow read: if isStaff();
+      allow create: if isOwner() || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == false);
+      allow update: if isOwner()
+        || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == resource.data.get('bolehTanpaDp', false));
+      allow delete: if isStaff();
+    }
+
+    // Katalog toko web (indopack-cup-store): dibaca publik oleh situs, diubah hanya oleh staf.
+    // Server toko tidak memegang kunci apa pun; ia meneruskan token login staf ke Firestore.
+    match /storefront/{doc} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
+    // Prospek (CRM). Formulir pesanan website menulis lewat server (api/orders.js) dengan service account,
+    // yang tidak terkena rules. Publik tanpa login tidak boleh menulis langsung (dulu bisa: spam prospek palsu).
+    match /prospek/{id} {
+      allow read, write: if isStaff();
+    }
+
+    // Data karyawan & gaji (payroll app Flutter): staf kantor saja, akun operator tidak boleh membaca gaji.
+    match /karyawan/{id} {
+      allow read, write: if isStaff()
+        && request.auth.token.email.lower() != 'indopacklestari56@gmail.com'
+        && stafTambahan().get(request.auth.token.email.lower(), '') != 'OPERATOR';
+    }
+
+    // Daftar staf tambahan: dibaca staf (untuk peran), diubah hanya Owner.
+    match /staf/{doc} {
+      allow read: if isStaff();
+      allow write: if isOwner();
+    }
+
+    // Selisih opname yang menunggu ACC: staf mengajukan, hanya Owner yang memutuskan atau menghapus.
+    match /opname_permintaan/{id} {
+      allow read, create: if isStaff();
+      allow update, delete: if isOwner();
+    }
+
+    // Sistem (penomoran, sinyal reset). Kunci enkripsi backup cloud hanya untuk Owner:
+    // backup otomatis dan menu Backup memang hanya dijalankan Owner.
+    match /system/{doc} {
+      allow read, write: if isStaff() && (doc != 'kunci_backup' || isOwner());
+    }
+
+    // Kuota upload per user: hanya dibaca oleh user sendiri, diubah hanya lewat Cloud Function admin SDK
+    match /batas_upload/{uid} {
+      allow read: if isStaff() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Semua koleksi lain (produk, kas, utang/piutang, peran user, dll.).
+    // Koleksi yang punya blok sendiri di atas dikecualikan: aturan Firestore digabung OR,
+    // jadi tanpa pengecualian ini blok umum akan membuka semuanya lagi.
+    match /{collection}/{document=**} {
+      allow read, write: if isStaff()
+        && !(collection in ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan', 'staf', 'system', 'opname_permintaan', 'batas_upload']);
+    }
+  }
+}
