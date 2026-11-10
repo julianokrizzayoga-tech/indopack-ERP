@@ -13,6 +13,7 @@ import '../../core/entities.dart';
 import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK, KATEGORI_EKUITAS, KATEGORI_PEMAKAIAN_OWNER, KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
 import '../../core/indopack_repository.dart';
 import '../../core/laporan_excel.dart';
+import '../../core/mutasi_bayar.dart';
 import '../../core/payment_methods.dart';
 import '../../core/xlsx.dart' show bacaBarisXlsx;
 import '../../core/pdf_service.dart';
@@ -1319,21 +1320,29 @@ class _KartuSaranMutasi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inv = gk.repo.saranPelunasanMutasi(x);
+    final inv = gk.repo.saranInvoiceMutasi(x);
     final h = inv == null ? gk.repo.saranHutangMutasi(x) : null;
+    final pas = inv != null && (inv.remainingAmount - x.nominal).abs() < 1;
     return GkCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _KepalaMutasi(x),
         gap10,
         if (inv != null)
-          Text('Sama dengan sisa tagihan ${inv.nomorInvoice} · ${namaCustomer(inv.customerId)}. Catat sebagai pelunasan supaya piutang tertutup.',
+          Text('${pas ? 'Sama dengan sisa tagihan' : 'Pembayaran sebagian untuk'} ${inv.nomorInvoice} · ${namaCustomer(inv.customerId)} (sisa ${rp(inv.remainingAmount)}). '
+              'Catat sebagai pembayaran supaya tidak jadi pemasukan dobel.',
               style: TextStyle(fontSize: 12, color: GK.amber))
         else if (h != null)
-          Text('Sama dengan sisa hutang ke ${h.pihak}. Catat dari Hutang Piutang supaya hutang tertutup.', style: TextStyle(fontSize: 12, color: GK.amber)),
+          Text('Sama dengan sisa hutang ke ${h.pihak}. Catat sebagai pembayaran hutang supaya hutang tertutup.', style: TextStyle(fontSize: 12, color: GK.amber)),
         gap10,
         Wrap(spacing: 8, runSpacing: 8, children: [
-          if (inv != null) GkButton('Buka pesanan', kind: BtnKind.tonal, small: true, icon: Icons.receipt_long_rounded, onTap: () => bukaRute(context, 'order:${inv.id}')),
-          if (h != null) GkButton('Bayar hutang', kind: BtnKind.tonal, small: true, icon: Icons.request_quote_outlined, onTap: () => bukaRute(context, 'hutang_piutang')),
+          if (inv != null) ...[
+            GkButton('Catat pembayaran ${inv.nomorInvoice}', small: true, icon: Icons.check_rounded,
+                onTap: () => gk.act(context, (r) => r.lunasiDariMutasi(x.id, invoiceId: inv.id), done: 'Pembayaran ${inv.nomorInvoice} dicatat')),
+            GkButton('Buka pesanan', kind: BtnKind.text, small: true, onTap: () => bukaRute(context, 'order:${inv.id}')),
+          ],
+          if (h != null)
+            GkButton('Catat bayar hutang ${h.pihak}', small: true, icon: Icons.check_rounded,
+                onTap: () => gk.act(context, (r) => r.lunasiDariMutasi(x.id, hutangId: h.id), done: 'Pembayaran hutang dicatat')),
           GkButton('Bukan, catat biasa', kind: BtnKind.text, small: true, onTap: onAbaikan),
         ]),
       ]),
