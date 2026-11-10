@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 
 import 'akuntansi.dart';
+import 'batas_kredit.dart';
 import 'auth_manager.dart';
 import 'change_log.dart';
 import 'entities.dart';
@@ -2517,7 +2518,9 @@ class IndopackRepository {
       return p != null && p.moq > 0 && item.qty < p.moq;
     });
     final tanpaDp = invoice.produksiTanpaDp && db.store.customers[invoice.customerId]?.bolehTanpaDp != true;
-    return diskon >= thresholdDiskon || marginRendah || dibawahMoq || tanpaDp;
+    // Batas kredit customer terlampaui (audit M1): perlu ACC seperti margin/MOQ.
+    final lewatKredit = melewatiBatasKredit(invoice);
+    return diskon >= thresholdDiskon || marginRendah || dibawahMoq || tanpaDp || lewatKredit;
   }
 
   void _requireBuktiTransfer(String metodeAtauRekening, String? buktiPath) {
