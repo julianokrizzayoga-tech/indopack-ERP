@@ -28,6 +28,7 @@ Future<void> terimaPo(
   required String supplier,
   required List<BarisTerima> baris,
   double ongkir = 0,
+  bool ongkirRataPerPcs = false,
   bool tempo = true,
   String? nomorFaktur,
   String? perkiraanFaktur,
@@ -44,12 +45,21 @@ Future<void> terimaPo(
   final supNama = r.db.store.suppliers[supId]?.nama ?? supplier;
   // Diperiksa sebelum stok masuk, supaya penolakan tidak meninggalkan barang tanpa hutang.
   if (tempo && (nomorFaktur ?? '').isNotEmpty) r.pastikanFakturBelumAda(supId, nomorFaktur!);
-  final perPcs = ongkir / totalBaik;
   final nilai = baris.fold(0.0, (a, b) => a + b.baik * b.item.hargaSatuan);
   final now = DateTime.now().millisecondsSinceEpoch;
   final tunai = rekening?.tunai ?? false;
 
+  // Alokasi ongkir pabrik ke modal per pcs (ERPNext Landed Cost Voucher: Amount vs Rata per pcs)
+  double ongkirPerPcsUntuk(BarisTerima b) {
+    if (ongkir <= 0 || b.baik <= 0) return 0.0;
+    if (ongkirRataPerPcs || nilai <= 0) {
+      return ongkir / totalBaik;
+    }
+    return (b.item.hargaSatuan / nilai) * ongkir;
+  }
+
   for (final b in baris.where((b) => b.baik > 0)) {
+    final perPcs = ongkirPerPcsUntuk(b);
     await r.restockManual(
       kodeBarang: b.item.kodeBarang,
       qty: b.baik,
@@ -70,6 +80,7 @@ Future<void> terimaPo(
   // Dulu tetap harga lama, sehingga HPP invoice dan ACC margin memakai harga yang sudah tidak berlaku.
   for (final b in baris.where((b) => b.baik > 0)) {
     final p = r.db.store.products[b.item.kodeBarang];
+    final perPcs = ongkirPerPcsUntuk(b);
     final baru = b.item.hargaSatuan + perPcs;
     if (p != null && baru > 0 && (p.hargaBeli - baru).abs() >= 0.01) {
       await r.saveProduct(p.copyWith(hargaBeli: baru), isNew: false, sumberHarga: 'PO ${po.nomorPO}');

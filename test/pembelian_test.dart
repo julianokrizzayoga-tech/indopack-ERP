@@ -535,4 +535,114 @@ void main() {
     final skor = r.skorSupplier(supBaru);
     expect(skor.poDiterima, 1);
   });
+
+  test('ongkir.proporsionalNilai: alokasi ongkir pabrik menurut nilai barang (Landed Cost Voucher Amount)', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'MURAH', namaBarang: 'Barang Murah', hargaBeli: 1000), isNew: true);
+    await r.saveProduct(const ProductEntity(kodeBarang: 'MAHAL', namaBarang: 'Barang Mahal', hargaBeli: 90000), isNew: true);
+    await r.saveSupplier(const SupplierEntity(id: 'S-MULTI', nama: 'CV Multi Barang', terminHari: 30));
+
+    const poMulti = PurchaseOrderEntity(
+      id: 'PO-M',
+      nomorPO: 'PO/IPL/2610/999',
+      supplierId: 'S-MULTI',
+      tanggalPesan: '2026-10-25',
+      status: 'Dipesan',
+      totalHarga: 1000000,
+    );
+    const itemA = PurchaseOrderItemEntity(
+      id: 'PO-M-1',
+      poId: 'PO-M',
+      kodeBarang: 'MURAH',
+      namaBarang: 'Barang Murah',
+      qty: 100,
+      hargaSatuan: 1000,
+      subtotal: 100000,
+    );
+    const itemB = PurchaseOrderItemEntity(
+      id: 'PO-M-2',
+      poId: 'PO-M',
+      kodeBarang: 'MAHAL',
+      namaBarang: 'Barang Mahal',
+      qty: 10,
+      hargaSatuan: 90000,
+      subtotal: 900000,
+    );
+    await r.createPurchaseOrder(poMulti, [itemA, itemB]);
+
+    // Ongkir 100.000 untuk total nilai 1.000.000 (10% dari nilai).
+    // Murah: 100 pcs @ 1.000 = 100.000 (10% nilai). Ongkir per pcs = 10% * 1.000 = Rp 100. Modal = 1.100.
+    // Mahal: 10 pcs @ 90.000 = 900.000 (90% nilai). Ongkir per pcs = 10% * 90.000 = Rp 9.000. Modal = 99.000.
+    await terimaPo(
+      r,
+      po: poMulti,
+      supplier: 'CV Multi Barang',
+      baris: const [
+        BarisTerima(itemA, 100),
+        BarisTerima(itemB, 10),
+      ],
+      ongkir: 100000,
+      ongkirRataPerPcs: false,
+    );
+
+    expect(r.getProductByKode('MURAH')!.hargaBeli, closeTo(1100, 0.01));
+    expect(r.getProductByKode('MAHAL')!.hargaBeli, closeTo(99000, 0.01));
+    final batchA = r.getBatchesForProduct('MURAH').single;
+    final batchB = r.getBatchesForProduct('MAHAL').single;
+    expect(batchA.hargaBeliPabrik, closeTo(1100, 0.01));
+    expect(batchB.hargaBeliPabrik, closeTo(99000, 0.01));
+  });
+
+  test('ongkir.rataPerPcs: alokasi ongkir pabrik dibagi rata per pcs jika opsi dipilih', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'MURAH2', namaBarang: 'Barang Murah 2', hargaBeli: 1000), isNew: true);
+    await r.saveProduct(const ProductEntity(kodeBarang: 'MAHAL2', namaBarang: 'Barang Mahal 2', hargaBeli: 90000), isNew: true);
+    await r.saveSupplier(const SupplierEntity(id: 'S-MULTI2', nama: 'CV Multi Barang 2', terminHari: 30));
+
+    const poMulti = PurchaseOrderEntity(
+      id: 'PO-M2',
+      nomorPO: 'PO/IPL/2610/998',
+      supplierId: 'S-MULTI2',
+      tanggalPesan: '2026-10-25',
+      status: 'Dipesan',
+      totalHarga: 1000000,
+    );
+    const itemA = PurchaseOrderItemEntity(
+      id: 'PO-M2-1',
+      poId: 'PO-M2',
+      kodeBarang: 'MURAH2',
+      namaBarang: 'Barang Murah 2',
+      qty: 100,
+      hargaSatuan: 1000,
+      subtotal: 100000,
+    );
+    const itemB = PurchaseOrderItemEntity(
+      id: 'PO-M2-2',
+      poId: 'PO-M2',
+      kodeBarang: 'MAHAL2',
+      namaBarang: 'Barang Mahal 2',
+      qty: 10,
+      hargaSatuan: 90000,
+      subtotal: 900000,
+    );
+    await r.createPurchaseOrder(poMulti, [itemA, itemB]);
+
+    // Total pcs = 110. Ongkir = 110.000 => per pcs = 1.000.
+    // Murah: modal = 1.000 + 1.000 = 2.000.
+    // Mahal: modal = 90.000 + 1.000 = 91.000.
+    await terimaPo(
+      r,
+      po: poMulti,
+      supplier: 'CV Multi Barang 2',
+      baris: const [
+        BarisTerima(itemA, 100),
+        BarisTerima(itemB, 10),
+      ],
+      ongkir: 110000,
+      ongkirRataPerPcs: true,
+    );
+
+    expect(r.getProductByKode('MURAH2')!.hargaBeli, closeTo(2000, 0.01));
+    expect(r.getProductByKode('MAHAL2')!.hargaBeli, closeTo(91000, 0.01));
+  });
 }

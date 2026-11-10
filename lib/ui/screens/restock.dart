@@ -741,7 +741,7 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
   PurchaseOrderEntity? _po;
   final List<_BarisTerima> _baris = [];
   final _ongkir = TextEditingController();
-  bool _tempo = true, _fakturIkut = false, _busy = false;
+  bool _tempo = true, _fakturIkut = false, _busy = false, _ongkirRataPerPcs = false;
   int _hariFaktur = 3;
   final _noFaktur = TextEditingController();
   final _ppn = TextEditingController();
@@ -793,6 +793,7 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
             BarisTerima(b.item, b.baik, reject: b.reject, alasanReject: b.alasan.toList(), perbaruiPenawaran: b.perbaruiPenawaran),
         ],
         ongkir: ongkir,
+        ongkirRataPerPcs: _ongkirRataPerPcs,
         tempo: _tempo,
         nomorFaktur: _fakturIkut ? _noFaktur.text.trim() : null,
         perkiraanFaktur: _tempo && !_fakturIkut ? _tanggalFaktur : null,
@@ -876,6 +877,21 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: GkField(label: 'Ongkir pabrik (dibagi ke modal per pcs)', controller: _ongkir, prefix: 'Rp ', keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
               ),
+              if (parseAngka(_ongkir.text) > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Alokasi ongkir ke modal:', style: TextStyle(fontSize: 12, color: GK.muted)),
+                      const SizedBox(height: 6),
+                      Wrap(spacing: 6, children: [
+                        ChoiceTag('Menurut nilai barang', selected: !_ongkirRataPerPcs, onTap: () => setState(() => _ongkirRataPerPcs = false)),
+                        ChoiceTag('Rata per pcs', selected: _ongkirRataPerPcs, onTap: () => setState(() => _ongkirRataPerPcs = true)),
+                      ]),
+                    ],
+                  ),
+                ),
               if (gk.db.store.companyProfile?.pkp ?? false)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),

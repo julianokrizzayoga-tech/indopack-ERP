@@ -488,8 +488,12 @@ void main() {
       );
       gk.db.store.purchaseOrders[poTb.id] = poTb;
       gk.db.store.purchaseOrderItems[itemTb.id] = itemTb;
-      await render(t, 'terima_barang', const TerimaBarangScreen(poId: 'PO-TB'), h: 1400);
+      await render(t, 'terima_barang', const TerimaBarangScreen(poId: 'PO-TB'), h: 1400, lakukan: (t) async {
+        await t.enterText(find.widgetWithText(GkField, 'Ongkir pabrik (dibagi ke modal per pcs)'), '50000');
+        await t.pumpAndSettle();
+      });
       expect(find.text('Perbarui penawaran supplier ke harga ini?'), findsOneWidget);
+      expect(find.text('Menurut nilai barang'), findsOneWidget);
     });
     testWidgets('stok opname', (t) async => render(t, 'stok_opname', const StokOpnameScreen(), h: 1300));
     testWidgets('master list', (t) async => render(t, 'master_list', const MasterListScreen(), h: 1300));
