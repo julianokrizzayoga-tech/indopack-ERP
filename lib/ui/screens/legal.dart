@@ -12,7 +12,7 @@ const _privasi = [
           '• Data Perusahaan: Nama perusahaan, alamat gudang/kantor, informasi rekening bank.\n'
           '• Data Pelanggan: Nama pelanggan/toko, alamat kirim, kontak WhatsApp/telepon PIC.\n'
           '• Data Invoice & Transaksi: Nomor invoice, tanggal, rincian produk, kuantiti pesanan, diskon, ongkir, termin pembayaran, dan bukti pembayaran.\n'
-          '• Data Produk/Item: Kode barang, nama kemasan/cup, kategori, stok fisik, variasi sablon, dan skema harga bertingkat (B2B/retail).\n'
+          '• Data Produk/Item: Kode barang, nama kemasan/cup, kategori, stok fisik, variasi sablon.\n'
           '• Data Surat Jalan & Logistik: Nomor surat jalan, ekspedisi, nama supir, nopol armada, dan status pengiriman barang.\n\n'
           'PENTING: Seluruh data operasional disimpan pada database internal perangkat Anda dan hanya disinkronkan ke Cloud Firestore proyek resmi internal Anda sesuai hak akses multi-peran (Super Admin, Akuntan, Operator). Data Anda TIDAK PERNAH dijual atau dikirimkan ke pihak ketiga manapun.'),
   ('Penggunaan Informasi',
