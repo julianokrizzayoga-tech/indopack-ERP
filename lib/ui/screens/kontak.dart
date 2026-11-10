@@ -804,10 +804,11 @@ class SupplierDetailScreen extends StatelessWidget {
                 for (final p in l)
                   GkTile(
                     title: gk.db.store.products[p.kodeBarang]?.namaBarang ?? p.kodeBarang,
-                    sub: '${p.minQty > 0 ? 'min ${angka(p.minQty)} pcs · ' : ''}${p.leadTimeHari > 0 ? 'sampai ${p.leadTimeHari} hari · ' : ''}s/d ${tglDari(p.berlakuSampai)}',
+                    sub: '${p.diskonPersen > 0 ? 'diskon ${desimal(p.diskonPersen)}% · ' : ''}${p.minQty > 0 ? 'min ${angka(p.minQty)} pcs · ' : ''}${p.leadTimeHari > 0 ? 'sampai ${p.leadTimeHari} hari · ' : ''}s/d ${tglDari(p.berlakuSampai)}',
                     onTap: () => penawaranSheet(context, s.nama, lama: p),
                     trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text(rp(p.harga), style: tB),
+                      Text(rp(p.hargaSetelahDiskon), style: tB),
+                      if (p.diskonPersen > 0) Text('dari ${rp(p.harga)}', style: tSmall),
                       if (p.berlakuSampai.compareTo(hari) < 0) const Pill('Kedaluwarsa', soft: Soft.gray),
                     ]),
                   ),
@@ -978,6 +979,7 @@ Future<void> penawaranSheet(BuildContext context, String supplier, {PenawaranSup
   String? kode = lama?.kodeBarang;
   final cari = TextEditingController();
   final harga = TextEditingController(text: lama == null ? '' : angka(lama.harga));
+  final diskon = TextEditingController(text: (lama?.diskonPersen ?? 0) > 0 ? desimal(lama!.diskonPersen) : '');
   final minQty = TextEditingController(text: lama == null || lama.minQty == 0 ? '' : angka(lama.minQty));
   final catatan = TextEditingController(text: lama?.catatan);
   final lead = TextEditingController(text: (lama?.leadTimeHari ?? 0) > 0 ? '${lama!.leadTimeHari}' : '');
@@ -1008,8 +1010,10 @@ Future<void> penawaranSheet(BuildContext context, String supplier, {PenawaranSup
           gap10,
           Two(
             GkField(label: 'Harga / pcs', controller: harga, white: true, prefix: 'Rp ', keyboard: TextInputType.number),
-            GkField(label: 'Minimal qty (opsional)', controller: minQty, white: true, keyboard: TextInputType.number),
+            GkField(label: 'Diskon %', controller: diskon, white: true, suffix: '%', keyboard: TextInputType.number),
           ),
+          gap10,
+          GkField(label: 'Minimal qty (opsional)', controller: minQty, white: true, keyboard: TextInputType.number),
           gap10,
           GkTile(
             title: 'Berlaku sampai',
@@ -1031,6 +1035,7 @@ Future<void> penawaranSheet(BuildContext context, String supplier, {PenawaranSup
                 supplier: supplier,
                 kodeBarang: kode!,
                 harga: parseAngka(harga.text).toDouble(),
+                diskonPersen: double.tryParse(diskon.text.replaceAll(',', '.').trim()) ?? 0.0,
                 minQty: parseAngka(minQty.text),
                 berlakuSampai: isoTgl(sampai),
                 catatan: catatan.text.trim().isEmpty ? null : catatan.text.trim(),

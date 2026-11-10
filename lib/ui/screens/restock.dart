@@ -408,26 +408,27 @@ class _POBaruScreenState extends State<POBaruScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text(list[i].supplier, style: tB)),
-                if (i == 0) const Pill('Terbaik') else Pill('+${desimal(list[i].hargaEfektif / list[0].hargaEfektif * 100 - 100)}%', soft: Soft.gray),
+                if (i == 0) const Pill('Terbaik') else Pill('+${desimal(list[i].hargaBersih / list[0].hargaBersih * 100 - 100)}%', soft: Soft.gray),
               ]),
               gap10,
               Row(children: [
-                Expanded(child: _Kecil('Harga', rp(list[i].hargaBeli))),
+                Expanded(child: _Kecil(list[i].diskonPersen > 0 ? 'Harga (-${desimal(list[i].diskonPersen)}%)' : 'Harga', rp(list[i].hargaBeli))),
+                Expanded(child: _Kecil('Harga bersih', rp(list[i].hargaBersih))),
                 Expanded(child: _Kecil('+ ongkir', rp(list[i].ongkirPerPcs))),
                 Expanded(child: _Kecil('Reject QC', list[i].rejectPersen == null ? '—' : '${desimal(list[i].rejectPersen!)}%')),
               ]),
               const SizedBox(height: 6),
-              Text('Efektif ${rp(list[i].hargaEfektif)} / pcs bagus', style: tB),
+              Text('Harga bersih ${rp(list[i].hargaBersih)} / pcs bagus', style: tB),
               Text(list[i].penawaranSampai != null ? 'Penawaran berlaku s/d ${tglDari(list[i].penawaranSampai!)}' : 'Terakhir ${tglDari(normalTanggal(list[i].tanggal))}', style: tSmall),
             ]),
           ),
           gap10,
         ],
-        const Note('Urut dari harga efektif: harga + ongkir, dikoreksi reject QC supplier itu saat barang diterima. Ketuk supplier untuk pakai harganya.'),
+        const Note('Urut dari harga bersih: harga setelah diskon + ongkir, dikoreksi reject QC supplier itu saat barang diterima. Ketuk supplier untuk pakai harganya.'),
       ]),
     );
     if (pilih != null && mounted) {
-      setState(() => b.harga = pilih.hargaBeli);
+      setState(() => b.harga = pilih.hargaBeli * (1 - pilih.diskonPersen / 100));
       final s = _supplier(pilih.supplier);
       if (s != null) _pakaiSupplier(s);
     }
@@ -481,7 +482,7 @@ class _POBaruScreenState extends State<POBaruScreen> {
     final qty = p.uomDusToPcs > 0 ? p.uomDusToPcs * 5 : 5000;
     // Harga dari penawaran supplier yang masih berlaku (Odoo: vendor pricelist), selain itu harga beli master.
     final pw = _sup == null ? null : gk.repo.penawaranBerlaku(_sup!.nama, p.kodeBarang, qty: qty);
-    setState(() => _baris.add(_BarisPo(p, qty, pw?.harga ?? p.hargaBeli)));
+    setState(() => _baris.add(_BarisPo(p, qty, pw?.hargaSetelahDiskon ?? p.hargaBeli)));
   }
 }
 

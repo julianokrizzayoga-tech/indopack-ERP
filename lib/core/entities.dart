@@ -2915,6 +2915,7 @@ class PenawaranSupplierEntity {
   final String supplier;
   final String kodeBarang;
   final double harga;
+  final double diskonPersen;
   final int minQty;
   /// yyyy-MM-dd, masih berlaku sampai tanggal ini.
   final String berlakuSampai;
@@ -2929,6 +2930,7 @@ class PenawaranSupplierEntity {
     required this.supplier,
     required this.kodeBarang,
     required this.harga,
+    this.diskonPersen = 0.0,
     this.minQty = 0,
     required this.berlakuSampai,
     this.catatan,
@@ -2936,10 +2938,38 @@ class PenawaranSupplierEntity {
     this.leadTimeHari = 0,
   });
 
+  double get hargaSetelahDiskon => harga * (1 - diskonPersen / 100);
+
+  PenawaranSupplierEntity copyWith({
+    String? id,
+    String? supplier,
+    String? kodeBarang,
+    double? harga,
+    double? diskonPersen,
+    int? minQty,
+    String? berlakuSampai,
+    String? catatan,
+    String? tanggal,
+    int? leadTimeHari,
+  }) =>
+      PenawaranSupplierEntity(
+        id: id ?? this.id,
+        supplier: supplier ?? this.supplier,
+        kodeBarang: kodeBarang ?? this.kodeBarang,
+        harga: harga ?? this.harga,
+        diskonPersen: diskonPersen ?? this.diskonPersen,
+        minQty: minQty ?? this.minQty,
+        berlakuSampai: berlakuSampai ?? this.berlakuSampai,
+        catatan: catatan ?? this.catatan,
+        tanggal: tanggal ?? this.tanggal,
+        leadTimeHari: leadTimeHari ?? this.leadTimeHari,
+      );
+
   Map<String, dynamic> toFirestoreMap() => {
         'supplier': supplier,
         'kodeBarang': kodeBarang,
         'harga': harga,
+        'diskonPersen': diskonPersen,
         'minQty': minQty,
         'berlakuSampai': berlakuSampai,
         'catatan': catatan,
@@ -2952,6 +2982,7 @@ class PenawaranSupplierEntity {
         supplier: d['supplier'] as String? ?? '',
         kodeBarang: d['kodeBarang'] as String? ?? '',
         harga: (d['harga'] as num?)?.toDouble() ?? 0.0,
+        diskonPersen: (d['diskonPersen'] as num?)?.toDouble() ?? 0.0,
         minQty: (d['minQty'] as num?)?.toInt() ?? 0,
         berlakuSampai: d['berlakuSampai'] as String? ?? '',
         catatan: d['catatan'] as String?,

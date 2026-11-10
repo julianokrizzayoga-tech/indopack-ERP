@@ -14,6 +14,7 @@ import 'package:gudangku/core/xlsx.dart' show bacaBarisXlsx;
 import 'package:gudangku/core/kemas.dart';
 import 'package:gudangku/core/pdf_service.dart';
 import 'package:gudangku/core/diskon.dart';
+import 'package:gudangku/core/harga_supplier.dart';
 import 'package:gudangku/core/retur_supplier.dart';
 import 'package:gudangku/core/selisih_faktur.dart';
 import 'package:gudangku/core/status_pesanan.dart';
@@ -2515,5 +2516,52 @@ void main() {
     expect(s[Akun.UTANG_USAHA] ?? 0, closeTo(-120000, 0.01)); // pembelian jadi utang supplier
     expect(s[Akun.PEMBELIAN_BELUM_DITAGIH] ?? 0, closeTo(0, 0.01));
     expect(s[Akun.EKUITAS_SALDO_AWAL] ?? 0, closeTo(-120000, 0.01)); // stok awal tetap ke ekuitas
+  });
+
+  test('supplier.harga_bersih: hitung harga bersih dengan diskon, ongkir, dan reject serta urut penawaran', () async {
+    expect(
+      hargaBersih(harga: 1000, diskonPersen: 5, ongkirPerPcs: 50, rejectPersen: 2),
+      closeTo(1020.41, 0.01),
+    );
+    expect(
+      hargaBersih(harga: 1000, diskonPersen: 0, ongkirPerPcs: 0, rejectPersen: null),
+      closeTo(1000.0, 0.001),
+    );
+
+    // Dua penawaran supplier sama: Rp 400 diskon 10% (bersih 360) lebih murah dari Rp 380 tanpa diskon.
+    await repo.simpanPenawaran(const PenawaranSupplierEntity(
+      id: 'PW-A',
+      supplier: 'SupDiskon',
+      kodeBarang: 'CUP',
+      harga: 400,
+      diskonPersen: 10,
+      berlakuSampai: '2099-12-31',
+      tanggal: '2026-11-10',
+    ));
+    await repo.simpanPenawaran(const PenawaranSupplierEntity(
+      id: 'PW-B',
+      supplier: 'SupDiskon',
+      kodeBarang: 'CUP',
+      harga: 380,
+      diskonPersen: 0,
+      berlakuSampai: '2099-12-31',
+      tanggal: '2026-11-10',
+    ));
+    final terbaik = repo.penawaranBerlaku('SupDiskon', 'CUP', hariIni: '2026-11-10');
+    expect(terbaik?.id, 'PW-A');
+    expect(terbaik?.hargaSetelahDiskon, closeTo(360, 0.01));
+
+    await repo.simpanPenawaran(const PenawaranSupplierEntity(
+      id: 'PW-C',
+      supplier: 'SupTanpaDiskon',
+      kodeBarang: 'CUP',
+      harga: 370,
+      diskonPersen: 0,
+      berlakuSampai: '2099-12-31',
+      tanggal: '2026-11-10',
+    ));
+    final banding = await repo.bandingHargaSupplier('CUP');
+    expect(banding.first.supplier, 'SupDiskon');
+    expect(banding.first.hargaBersih, closeTo(360, 0.01));
   });
 }

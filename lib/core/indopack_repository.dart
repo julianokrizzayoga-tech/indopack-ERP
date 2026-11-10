@@ -22,6 +22,7 @@ import 'catat_galat.dart';
 import 'opname.dart';
 import 'opname_berkala.dart';
 import 'diskon.dart';
+import 'harga_supplier.dart' as hs;
 import 'hpp_baris.dart';
 import 'selisih_faktur.dart';
 import 'status_jurnal.dart';
@@ -385,29 +386,41 @@ class HargaSupplierBarang {
   final String namaBarang;
   final String supplier;
   final double hargaBeli;
+  final double diskonPersen;
   final double ongkirPerPcs;
   final String tanggal;
   final double? rejectPersen;
 
-  const HargaSupplierBarang({
+  /// Harga bersih per pcs bagus: (harga setelah diskon + ongkir/pcs) dibagi faktor lolos QC.
+  final double hargaBersih;
+
+  HargaSupplierBarang({
     required this.kodeBarang,
     required this.namaBarang,
     required this.supplier,
     required this.hargaBeli,
+    this.diskonPersen = 0.0,
     required this.ongkirPerPcs,
     required this.tanggal,
     this.rejectPersen,
     this.penawaranSampai,
-  });
+    double? hargaBersih,
+  }) : hargaBersih = hargaBersih ??
+            hs.hargaBersih(
+              harga: hargaBeli,
+              diskonPersen: diskonPersen,
+              ongkirPerPcs: ongkirPerPcs,
+              rejectPersen: rejectPersen,
+            );
 
   /// Harga dari penawaran supplier yang berlaku sampai tanggal ini (null = dari PO / master).
   final String? penawaranSampai;
 
-  double get hargaSampaiGudang => hargaBeli + ongkirPerPcs;
+  double get hargaSampaiGudang => hargaBeli * (1 - diskonPersen / 100) + ongkirPerPcs;
 
   /// Biaya per pcs yang lolos QC: harga sampai gudang dibagi bagian yang tidak di-reject supplier.
   /// Rp 400 dengan reject 5 % = Rp 421, lebih mahal dari Rp 410 tanpa reject.
-  double get hargaEfektif => hargaSampaiGudang / (1 - (rejectPersen ?? 0).clamp(0, 90) / 100);
+  double get hargaEfektif => hargaBersih;
 }
 
 class VendorSummary {
@@ -4898,7 +4911,7 @@ class IndopackRepository {
     await FirestoreSyncManager.deleteDocFromCloud('penawaran_supplier', id);
   }
 
-  /// Penawaran supplier yang masih berlaku untuk [qty] (qty ≥ minimal), harga terendah.
+  /// Penawaran supplier yang masih berlaku untuk [qty] (qty ≥ minimal), harga setelah diskon terendah.
   PenawaranSupplierEntity? penawaranBerlaku(String supplier, String kodeBarang, {int qty = 0, String? hariIni}) {
     final t = normalTanggal(hariIni ?? Formatters.getCurrentDateStr());
     final l = db.store.penawaranSuppliers.values
@@ -4908,7 +4921,7 @@ class IndopackRepository {
             p.berlakuSampai.compareTo(t) >= 0 &&
             qty >= p.minQty)
         .toList()
-      ..sort((a, b) => a.harga.compareTo(b.harga));
+      ..sort((a, b) => a.hargaSetelahDiskon.compareTo(b.hargaSetelahDiskon));
     return l.firstOrNull;
   }
 
@@ -7435,6 +7448,7 @@ class IndopackRepository {
           (po.supplierId.trim().isEmpty ? 'Supplier' : po.supplierId);
       for (final item in items.where((i) => sejenis.containsKey(i.kodeBarang))) {
         final key = '$supplier|${item.kodeBarang}';
+        final rej = rejectPersen(supplier, item.kodeBarang);
         hasil.putIfAbsent(
           key,
           () => HargaSupplierBarang(
@@ -7444,31 +7458,47 @@ class IndopackRepository {
             hargaBeli: item.hargaSatuan,
             ongkirPerPcs: ongkirPerPcs,
             tanggal: po.tanggalPesan,
-            rejectPersen: rejectPersen(supplier, item.kodeBarang),
+            rejectPersen: rej,
+            hargaBersih: hs.hargaBersih(
+              harga: item.hargaSatuan,
+              ongkirPerPcs: ongkirPerPcs,
+              rejectPersen: rej,
+            ),
           ),
         );
       }
     }
-    // Penawaran yang masih berlaku lebih baru dari harga PO lama: pakai harga terendahnya.
+    // Penawaran yang masih berlaku lebih baru dari harga PO lama: pakai harga bersih terendahnya.
     final hariIni = normalTanggal(Formatters.getCurrentDateStr());
     for (final pw in db.store.penawaranSuppliers.values.where((p) => sejenis.containsKey(p.kodeBarang) && p.berlakuSampai.compareTo(hariIni) >= 0 && p.harga > 0)) {
       final key = '${pw.supplier}|${pw.kodeBarang}';
       final lama = hasil[key];
-      if (lama != null && lama.penawaranSampai != null && lama.hargaBeli <= pw.harga) continue;
+      final ongkir = lama?.ongkirPerPcs ?? 0.0;
+      final rej = rejectPersen(pw.supplier, pw.kodeBarang);
+      final bersih = hs.hargaBersih(
+        harga: pw.harga,
+        diskonPersen: pw.diskonPersen,
+        ongkirPerPcs: ongkir,
+        rejectPersen: rej,
+      );
+      if (lama != null && lama.penawaranSampai != null && lama.hargaBersih <= bersih) continue;
       hasil[key] = HargaSupplierBarang(
         kodeBarang: pw.kodeBarang,
         namaBarang: sejenis[pw.kodeBarang]!.namaBarang,
         supplier: pw.supplier,
         hargaBeli: pw.harga,
-        ongkirPerPcs: lama?.ongkirPerPcs ?? 0.0,
+        diskonPersen: pw.diskonPersen,
+        ongkirPerPcs: ongkir,
         tanggal: pw.tanggal,
-        rejectPersen: rejectPersen(pw.supplier, pw.kodeBarang),
+        rejectPersen: rej,
         penawaranSampai: pw.berlakuSampai,
+        hargaBersih: bersih,
       );
     }
     final sudahAda = hasil.values.map((h) => h.kodeBarang).toSet();
     for (final p in sejenis.values) {
       if (!sudahAda.contains(p.kodeBarang) && p.hargaBeli > 0) {
+        final rej = rejectPersen(p.merk, p.kodeBarang);
         hasil['${p.merk}|${p.kodeBarang}'] = HargaSupplierBarang(
           kodeBarang: p.kodeBarang,
           namaBarang: p.namaBarang,
@@ -7476,12 +7506,17 @@ class IndopackRepository {
           hargaBeli: p.hargaBeli,
           ongkirPerPcs: 0.0,
           tanggal: 'harga master',
-          rejectPersen: rejectPersen(p.merk, p.kodeBarang),
+          rejectPersen: rej,
+          hargaBersih: hs.hargaBersih(
+            harga: p.hargaBeli,
+            ongkirPerPcs: 0.0,
+            rejectPersen: rej,
+          ),
         );
       }
     }
     final sorted = hasil.values.toList()
-      ..sort((a, b) => a.hargaEfektif.compareTo(b.hargaEfektif));
+      ..sort((a, b) => a.hargaBersih.compareTo(b.hargaBersih));
     return sorted;
   }
 

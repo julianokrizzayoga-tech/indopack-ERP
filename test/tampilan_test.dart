@@ -463,6 +463,28 @@ void main() {
     testWidgets('stok opname', (t) async => render(t, 'stok_opname', const StokOpnameScreen(), h: 1300));
     testWidgets('master list', (t) async => render(t, 'master_list', const MasterListScreen(), h: 1300));
     testWidgets('sisa sablon', (t) async => render(t, 'sisa_sablon', const SisaSablonScreen()));
+    testWidgets('banding harga', (t) async {
+      await render(t, 'banding_harga', const POBaruScreen(), h: 1200, lakukan: (t) async {
+        await t.tap(find.text('Bandingkan harga').first);
+        for (var i = 0; i < 4; i++) {
+          await t.pump(const Duration(milliseconds: 300));
+        }
+      });
+      expect(find.text('Harga bersih'), findsWidgets);
+    });
+    testWidgets('penawaran supplier', (t) async {
+      const p = PenawaranSupplierEntity(
+        id: 'PNW-1',
+        supplier: 'CV Plastik Jaya',
+        kodeBarang: 'PP-PPI12-F-BNG',
+        harga: 1050,
+        diskonPersen: 5,
+        berlakuSampai: '2026-12-31',
+        tanggal: '2026-11-10',
+      );
+      await render(t, 'penawaran_supplier', const SizedBox(), h: 1000, buka: (c) => penawaranSheet(c, p.supplier, lama: p));
+      expect(find.text('Diskon %'), findsOneWidget);
+    });
   });
   testWidgets('kunci periode', (t) async => render(t, 'kunci_periode', const KunciPeriodeScreen()));
 
