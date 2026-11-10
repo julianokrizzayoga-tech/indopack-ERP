@@ -497,7 +497,7 @@ void main() {
     final batch = r.db.stockBatches.firstWhere((b) => b.noPoPabrik == po1.nomorPO);
     expect(batch.supplierId, 'SUP-TEST-1');
     final htg = r.db.store.hutangPiutangs.values.firstWhere((h) => h.poId == po1.id);
-    expect(htg.supplierId, 'SUP-TEST-1');
+    expect(htg.pihakId, 'SUP-TEST-1');
     expect(htg.jatuhTempo, '2026-11-19');
 
     await r.simpanPenawaran(const PenawaranSupplierEntity(

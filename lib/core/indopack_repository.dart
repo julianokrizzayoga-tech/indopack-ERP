@@ -658,9 +658,9 @@ class InMemorySyncStore implements LocalSyncStore {
   /// Hutang ke supplier dan piutang ke customer menyimpan id master. Mitra sablon, kurir, dan lain-lain tetap teks.
   HutangPiutangEntity _lengkapiPihak(HutangPiutangEntity h) {
     if (h.tipe == 'HUTANG') {
-      final supId = h.supplierId ?? h.pihakId ?? suppliers.values.where((s) => s.nama.trim().toLowerCase() == h.pihak.trim().toLowerCase()).firstOrNull?.id;
+      final supId = h.pihakId ?? suppliers.values.where((s) => s.nama.trim().toLowerCase() == h.pihak.trim().toLowerCase()).firstOrNull?.id;
       if (supId != null) {
-        return h.copyWith(pihakId: supId, supplierId: supId);
+        return h.copyWith(pihakId: supId);
       }
     }
     if (h.pihakId != null) return h;
@@ -668,7 +668,7 @@ class InMemorySyncStore implements LocalSyncStore {
     final id = h.tipe == 'PIUTANG'
         ? customers.values.where((c) => c.namaCustomer.trim().toLowerCase() == nama).firstOrNull?.id
         : suppliers.values.where((s) => s.nama.trim().toLowerCase() == nama).firstOrNull?.id;
-    return id == null ? h : h.copyWith(pihakId: id, supplierId: h.tipe == 'HUTANG' ? id : h.supplierId);
+    return id == null ? h : h.copyWith(pihakId: id);
   }
 
   late final payments = TrackedMap<PaymentEntity>('payments', log, lengkapi: (v) => v.oleh == null ? v.copyWith(oleh: pencatatAktif()) : v);
@@ -4189,7 +4189,6 @@ class IndopackRepository {
       tipe: 'HUTANG',
       pihak: pihak,
       pihakId: supplier?.id ?? supId,
-      supplierId: supplier?.id ?? supId,
       keterangan:
           'Pembelian barang (Ref: ${noReferensi.trim().isEmpty ? "-" : noReferensi})',
       nominal: nominal,
@@ -4231,7 +4230,7 @@ class IndopackRepository {
     if (newNominal + 0.5 < paid) {
       throw ArgumentError('Total faktur lebih kecil dari yang sudah dibayar');
     }
-    final supId = idSupplierDari(item.supplierId ?? item.pihakId ?? item.pihak);
+    final supId = idSupplierDari(item.pihakId ?? item.pihak);
     final termin = db.store.suppliers[supId]?.terminHari ??
         db.store.suppliers.values
             .where((s) => s.nama.toLowerCase() == item.pihak.toLowerCase())
@@ -7475,7 +7474,7 @@ class IndopackRepository {
     final ganda = db.store.hutangPiutangs.values.any((h) {
       if (h.id == kecualiHutangId || h.tipe != 'HUTANG') return false;
       if ((h.nomorFaktur ?? '').trim().toLowerCase() != nomor) return false;
-      final hSupId = idSupplierDari(h.supplierId ?? h.pihakId ?? h.pihak);
+      final hSupId = idSupplierDari(h.pihakId ?? h.pihak);
       return hSupId == supId || h.pihak.trim().toLowerCase() == pihak;
     });
     if (ganda) throw ArgumentError('Faktur ${nomorFaktur.trim()} dari $supplier sudah pernah dicatat.');

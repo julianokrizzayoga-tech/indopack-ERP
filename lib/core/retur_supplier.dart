@@ -21,7 +21,7 @@ extension ReturSupplier on IndopackRepository {
     return db.store.hutangPiutangs.values
         .where((h) {
           if (h.tipe != 'HUTANG' || h.nominal <= 0) return false;
-          final hSupId = idSupplierDari(h.supplierId ?? h.pihakId ?? h.pihak);
+          final hSupId = idSupplierDari(h.pihakId ?? h.pihak);
           final cocok = hSupId == supId ||
               h.pihak.trim().toLowerCase() == nama ||
               h.pihak.trim().toLowerCase() == supNama;
@@ -81,7 +81,6 @@ extension ReturSupplier on IndopackRepository {
         tipe: 'HUTANG',
         pihak: supNama,
         pihakId: supId,
-        supplierId: supId,
         keterangan: 'Nota kredit retur ${mutasi.qty} pcs $kodeBarang ($ref)',
         nominal: -potong,
         tanggal: Formatters.getCurrentDateStr(),
@@ -103,7 +102,6 @@ extension ReturSupplier on IndopackRepository {
         tipe: 'PIUTANG',
         pihak: supNama,
         pihakId: supId,
-        supplierId: supId,
         keterangan: 'Retur ke supplier ($ref): minta refund atau potong tagihan berikutnya',
         nominal: sisa,
         tanggal: Formatters.getCurrentDateStr(),

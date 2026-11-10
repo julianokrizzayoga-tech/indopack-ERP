@@ -1554,8 +1554,6 @@ class HutangPiutangEntity {
 
   /// Id customer atau supplier master, supaya riwayat tidak putus kalau namanya berubah. Kosong untuk mitra dan data lama.
   final String? pihakId;
-  /// Id supplier untuk hutang pembelian, supaya termin dan retur mencari lewat ID.
-  final String? supplierId;
   /// PPN Masukan di dalam nominal (faktur supplier PKP).
   final double ppn;
 
@@ -1575,7 +1573,6 @@ class HutangPiutangEntity {
     this.poId,
     int? createdAt,
     this.pihakId,
-    this.supplierId,
     this.ppn = 0.0,
   }) : createdAt = createdAt ?? 0;
 
@@ -1595,7 +1592,6 @@ class HutangPiutangEntity {
     Object? poId = _sentinel,
     int? createdAt,
     String? pihakId,
-    Object? supplierId = _sentinel,
     double? ppn,
   }) =>
       HutangPiutangEntity(
@@ -1614,7 +1610,6 @@ class HutangPiutangEntity {
         poId: identical(poId, _sentinel) ? this.poId : poId as String?,
         createdAt: createdAt ?? this.createdAt,
         pihakId: pihakId ?? this.pihakId,
-        supplierId: identical(supplierId, _sentinel) ? this.supplierId : supplierId as String?,
         ppn: ppn ?? this.ppn,
       );
 
@@ -1634,7 +1629,6 @@ class HutangPiutangEntity {
         'poId': poId,
         'createdAt': createdAt,
         if (pihakId != null) 'pihakId': pihakId,
-        if (supplierId != null) 'supplierId': supplierId,
         'ppn': ppn,
       };
 
@@ -1653,8 +1647,7 @@ class HutangPiutangEntity {
         tanggalFaktur: data['tanggalFaktur'] as String?,
         poId: data['poId'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
-        pihakId: data['pihakId'] as String?,
-        supplierId: data['supplierId'] as String? ?? (data['tipe'] == 'HUTANG' ? data['pihakId'] as String? : null),
+        pihakId: data['pihakId'] as String? ?? data['supplierId'] as String?,
         ppn: (data['ppn'] as num?)?.toDouble() ?? 0.0,
       );
 }
