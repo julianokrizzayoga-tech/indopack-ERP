@@ -73,6 +73,23 @@ class Gk extends ChangeNotifier {
   DateTime? lastSync;
   StreamSubscription<dynamic>? _meta;
   StreamSubscription<User?>? _auth;
+  Timer? _reconnectTimer;
+  int _reconnectDelaySec = 10;
+
+  @visibleForTesting
+  int get reconnectDelaySec => _reconnectDelaySec;
+
+  @visibleForTesting
+  set reconnectDelaySec(int v) => _reconnectDelaySec = v;
+
+  @visibleForTesting
+  Timer? get reconnectTimer => _reconnectTimer;
+
+  @visibleForTesting
+  Stream<dynamic> Function()? koneksiStreamOverride;
+
+  @visibleForTesting
+  void watchConnectionForTesting({bool resetJeda = true}) => _watchConnection(resetJeda: resetJeda);
 
   SyncState get syncState => _adaGagal ? SyncState.gagal : !online ? SyncState.offline : (pendingWrites ? SyncState.running : SyncState.ok);
   bool get _adaGagal => daftarGalat.value.isNotEmpty || antreanKirimUlang.value.isNotEmpty;
@@ -161,7 +178,11 @@ class Gk extends ChangeNotifier {
       unawaited(NotifLatar.daftar());
     } else {
       await FirestoreSyncManager.stopRealtimeSync();
+      _reconnectTimer?.cancel();
+      _reconnectTimer = null;
+      _reconnectDelaySec = 10;
       await _meta?.cancel();
+      _meta = null;
     }
     notifyListeners();
   }
@@ -240,6 +261,7 @@ class Gk extends ChangeNotifier {
 
   /// Foto bukti yang diambil saat offline diunggah begitu online lagi; path lokal di record diganti URL.
   Future<void> _unggahTertunda() async {
+    if (!ready || user == null) return;
     if (antreanKirimUlang.value.isNotEmpty) await local.kirimUlang();
     try {
       final n = await UnifiedStorageManager.processPendingUploads(repo, localDb: local);
@@ -249,20 +271,48 @@ class Gk extends ChangeNotifier {
     }
   }
 
-  void _watchConnection() {
+  void _watchConnection({bool resetJeda = true}) {
+    if (resetJeda) _reconnectDelaySec = 10;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _meta?.cancel();
-    _meta = FirebaseFirestore.instance
-        .collection('system')
-        .doc('meta')
-        .snapshots(includeMetadataChanges: true)
-        .listen((s) {
-      final baruOnline = !s.metadata.isFromCache && !online;
-      online = !s.metadata.isFromCache;
+    final Stream<dynamic> stream = koneksiStreamOverride != null
+        ? koneksiStreamOverride!()
+        : FirebaseFirestore.instance
+            .collection('system')
+            .doc('meta')
+            .snapshots(includeMetadataChanges: true);
+
+    _meta = stream.listen((dynamic s) {
+      _reconnectDelaySec = 10;
+      bool isFromCache = false;
+      bool hasPendingWrites = false;
+      if (s is DocumentSnapshot) {
+        isFromCache = s.metadata.isFromCache;
+        hasPendingWrites = s.metadata.hasPendingWrites;
+      }
+      final baruOnline = !isFromCache && !online;
+      online = !isFromCache;
       if (baruOnline) _unggahTertunda();
-      pendingWrites = s.metadata.hasPendingWrites;
+      pendingWrites = hasPendingWrites;
       if (online) lastSync = DateTime.now();
       notifyListeners();
-    }, onError: (Object e) => catatGalat('dengar status sinkron', e));
+    }, onError: (Object e) {
+      catatGalat('dengar status sinkron', e);
+      online = false;
+      notifyListeners();
+      _meta?.cancel();
+      _meta = null;
+      _reconnectTimer?.cancel();
+      final jeda = _reconnectDelaySec;
+      _reconnectDelaySec = math.min(60, _reconnectDelaySec * 2);
+      _reconnectTimer = Timer(Duration(seconds: jeda), () {
+        _reconnectTimer = null;
+        if (loggedIn || koneksiStreamOverride != null) {
+          _watchConnection(resetJeda: false);
+        }
+      });
+    });
   }
 
   /// Masuk dengan akun yang sama dengan app Kotlin. Mengembalikan pesan galat, atau null bila berhasil.
@@ -325,7 +375,10 @@ class Gk extends ChangeNotifier {
   @override
   void dispose() {
     _auth?.cancel();
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _meta?.cancel();
+    _meta = null;
     super.dispose();
   }
 }
