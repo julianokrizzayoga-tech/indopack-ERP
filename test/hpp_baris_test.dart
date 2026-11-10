@@ -36,6 +36,13 @@ void main() {
     expect(b.totalModalPerPcs, 1035);
   });
 
+  test('hpp.fee: fee marketing per pcs dari tabel owner, nol kalau tanpa marketing', () {
+    const it = InvoiceItemEntity(id: 'x', invoiceId: 'I', no: 1, kodeBarang: 'PET12', namaBarang: 'PET', qty: 1000, hargaSatuan: 1500, subtotal: 1500000);
+    expect(feeMarketingPerPcs(it, marketing: 'Muslim', subtotalPesanan: 1500000), closeTo(90, 1e-9)); // < 2,5 jt = 6%
+    expect(feeMarketingPerPcs(it, marketing: 'Muslim', subtotalPesanan: 8000000), closeTo(60, 1e-9)); // 5-10 jt = 4%
+    expect(feeMarketingPerPcs(it, marketing: null, subtotalPesanan: 1500000), 0);
+  });
+
   test('hpp.tutupTerpisah: baris tutup sendiri tidak dihitung lagi di baris cup', () {
     const it = InvoiceItemEntity(id: 'x', invoiceId: 'I', no: 1, kodeBarang: 'PET12', namaBarang: 'PET', qty: 1000, hargaSatuan: 1, subtotal: 1, pairedKodeBarang: 'LID', qtyTutup: 500);
     expect(modalTutupPerPcs(it, tutupTerpisah: true, hargaTutup: 100), 0);

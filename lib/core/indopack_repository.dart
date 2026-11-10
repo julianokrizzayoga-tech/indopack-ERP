@@ -2543,14 +2543,15 @@ class IndopackRepository {
                 l.kodeBarang == it.pairedKodeBarang &&
                 l.itemType.toUpperCase() == 'TUTUP');
         final tutup = modalTutupPerPcs(it, tutupTerpisah: tutupTerpisah, hargaTutup: db.store.products[it.pairedKodeBarang ?? '']?.hargaBeli ?? 0.0);
+        final fee = feeMarketingPerPcs(it, marketing: invoice.marketing, subtotalPesanan: invoice.subtotal);
         enrichedItems.add(it.copyWith(
           modalCup: h.modalCup,
           modalTutup: tutup,
           modalSablon: h.modalSablon + h.bahanSablon,
-          feeMarketing: h.feeMarketing,
+          feeMarketing: fee,
           ongkirKirim: h.ongkirKirim,
           diskonItem: h.diskon,
-          totalModalPerPcs: h.total - h.modalTutup + tutup,
+          totalModalPerPcs: h.total - h.modalTutup + tutup - h.feeMarketing + fee,
         ));
       } else {
         enrichedItems.add(it);
@@ -2692,6 +2693,7 @@ class IndopackRepository {
     final no = lama.fold<int>(0, (m, i) => math.max(m, i.no)) + 1;
     final h = await rincianHpp(inv.customerId, item.kodeBarang);
     final tutup = modalTutupPerPcs(item, tutupTerpisah: false, hargaTutup: db.store.products[item.pairedKodeBarang ?? '']?.hargaBeli ?? 0.0);
+    final fee = feeMarketingPerPcs(item, marketing: inv.marketing, subtotalPesanan: inv.subtotal + item.qty * item.hargaSatuan);
     final baris = item.copyWith(
       id: '$invoiceId-TAMBAH-$no',
       invoiceId: invoiceId,
@@ -2700,10 +2702,10 @@ class IndopackRepository {
       modalCup: h.modalCup,
       modalTutup: tutup,
       modalSablon: perluProduksi(item) ? h.modalSablon + h.bahanSablon : 0.0,
-      feeMarketing: h.feeMarketing,
+      feeMarketing: fee,
       ongkirKirim: h.ongkirKirim,
       diskonItem: h.diskon,
-      totalModalPerPcs: h.total - h.modalTutup + tutup - (perluProduksi(item) ? 0.0 : h.modalSablon + h.bahanSablon),
+      totalModalPerPcs: h.total - h.modalTutup + tutup - h.feeMarketing + fee - (perluProduksi(item) ? 0.0 : h.modalSablon + h.bahanSablon),
     );
     // Total ikut aturan invoice: diskon persen dan PPN (bila tidak termasuk harga).
     final kenaPpn = inv.ppnPersen > 0 && !inv.ppnTermasuk ? 1 + inv.ppnPersen / 100 : 1.0;
