@@ -2015,7 +2015,11 @@ void main() {
     // Batch tertua dari stok awal tidak ada (dibersihkan), jadi modal retur = batch PO1 Rp 100
     final nilai = await repo.returKeSupplier(kodeBarang: 'CUP', qty: 200, supplier: 'pabrik a', alasan: 'Cacat');
     expect(nilai, closeTo(20000, 0.01));
-    expect(db.store.hutangPiutangs[h.id]!.nominal, closeTo(80000, 0.01));
+    expect(db.store.hutangPiutangs[h.id]!.nominal, closeTo(100000, 0.01), reason: 'nominal hutang asli tidak diubah');
+    expect(repo.sisaHutangPiutang(db.store.hutangPiutangs[h.id]!), closeTo(80000, 0.01));
+    final notaKredit = db.store.hutangPiutangs.values.firstWhere((x) => x.id.startsWith('HTG-RETURSUP-'));
+    expect(notaKredit.nominal, closeTo(-20000, 0.01));
+    expect(notaKredit.poId, 'PO1');
     // Hutang tinggal 80 rb: retur 800 pcs (80 rb) melunasinya, belum ada piutang
     await repo.returKeSupplier(kodeBarang: 'CUP', qty: 800, supplier: 'Pabrik A', alasan: 'Cacat');
     expect(repo.sisaHutangPiutang(db.store.hutangPiutangs[h.id]!), closeTo(0, 0.01));

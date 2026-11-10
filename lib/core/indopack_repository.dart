@@ -4142,9 +4142,19 @@ class IndopackRepository {
         .fold<double>(0.0, (s, tx) => s + tx.nominal);
   }
 
-  /// Sisa hutang/piutang setelah cicilan yang sah.
-  double sisaHutangPiutang(HutangPiutangEntity hp) =>
-      math.max(0.0, hp.nominal - _getPaidForHutangPiutang(hp.id));
+  /// Sisa hutang/piutang setelah cicilan yang sah dan nota kredit retur (T30).
+  double sisaHutangPiutang(HutangPiutangEntity hp) {
+    if (hp.nominal <= 0) return 0.0;
+    final kredit = db.store.hutangPiutangs.values
+        .where((x) =>
+            x.tipe == 'HUTANG' &&
+            x.nominal < 0 &&
+            ((hp.poId != null && x.poId == hp.poId) ||
+                x.id.contains(hp.id) ||
+                x.keterangan.contains(hp.id)))
+        .fold(0.0, (s, x) => s + x.nominal.abs());
+    return math.max(0.0, hp.nominal - kredit - _getPaidForHutangPiutang(hp.id));
+  }
 
   Future<void> saveHutangPiutang(HutangPiutangEntity item) async {
     db.store.hutangPiutangs[item.id] = item;

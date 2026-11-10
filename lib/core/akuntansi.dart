@@ -266,6 +266,9 @@ List<RencanaJurnal> jurnalInvoice(
 }
 
 String akunHutangPiutang(HutangPiutangEntity hp) {
+  if (hp.id.startsWith('HTG-RETURSUP-')) {
+    return Akun.UTANG_USAHA;
+  }
   if (prefixKreditCustomer.any((p) => hp.id.startsWith(p))) {
     return Akun.KREDIT_CUSTOMER;
   }
@@ -293,6 +296,9 @@ RencanaJurnal? jurnalHutangPiutang(HutangPiutangEntity hp, [String? pesanan]) {
     // Retur ke supplier melebihi hutangnya (lihat retur_supplier.dart): tagihan balik ke supplier.
     debit = Akun.PIUTANG_LAIN;
     kredit = Akun.PEMBELIAN_BELUM_DITAGIH;
+  } else if (hp.id.startsWith('HTG-RETURSUP-')) {
+    debit = Akun.PEMBELIAN_BELUM_DITAGIH;
+    kredit = Akun.UTANG_USAHA;
   } else if (hp.id.startsWith('PTG-KASBON-')) {
     // Kasbon sudah dijurnal dari kas keluarnya (Piutang lain / Kas).
     return null;
@@ -304,7 +310,8 @@ RencanaJurnal? jurnalHutangPiutang(HutangPiutangEntity hp, [String? pesanan]) {
     kredit = Akun.UTANG_USAHA;
   } else if (hp.statusFaktur != null ||
       hp.poId != null ||
-      hp.id.startsWith('HTG-PO-')) {
+      hp.id.startsWith('HTG-PO-') ||
+      hp.id.startsWith('HTG-RETUR-')) {
     debit = Akun.PEMBELIAN_BELUM_DITAGIH;
     kredit = Akun.UTANG_USAHA;
   } else if (hp.tipe == 'HUTANG') {

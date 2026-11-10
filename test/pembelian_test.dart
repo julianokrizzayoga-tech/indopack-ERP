@@ -521,10 +521,13 @@ void main() {
     await r.completeSupplierInvoice(htg.id, 'FK-TEST-99', '2026-10-10');
     expect(r.db.store.hutangPiutangs[htg.id]!.jatuhTempo, '2026-11-24');
 
-    // 3. Retur ke supplier dengan nama baru tetap memotong hutang nama lama
+    // 3. Retur ke supplier dengan nama baru tetap membuat dokumen kredit tertaut ke hutang nama lama
     final potong = await r.returKeSupplier(kodeBarang: 'PET12', qty: 100, supplier: 'PT Baru Makmur', alasan: 'Cacat');
     expect(potong, 100000);
-    expect(r.db.store.hutangPiutangs[htg.id]!.nominal, 900000);
+    expect(r.db.store.hutangPiutangs[htg.id]!.nominal, 1000000, reason: 'nominal hutang asal tidak diubah');
+    expect(r.sisaHutangPiutang(r.db.store.hutangPiutangs[htg.id]!), 900000);
+    final notaKredit = r.db.store.hutangPiutangs.values.firstWhere((x) => x.id.startsWith('HTG-RETURSUP-'));
+    expect(notaKredit.nominal, -100000);
 
     // 4. Banding harga mencari lewat ID & menampilkan nama baru
     final banding = await r.bandingHargaSupplier('PET12');
@@ -644,5 +647,72 @@ void main() {
 
     expect(r.getProductByKode('MURAH2')!.hargaBeli, closeTo(2000, 0.01));
     expect(r.getProductByKode('MAHAL2')!.hargaBeli, closeTo(91000, 0.01));
+  });
+
+  test('returSupplier.notaKredit: retur membuat dokumen kredit tertaut PO tanpa ubah nominal lama dan saldo 2100/2150 seimbang', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'CUP-RET', namaBarang: 'Cup Retur', hargaBeli: 2000), isNew: true);
+    await r.saveSupplier(const SupplierEntity(id: 'S-RET', nama: 'PT Pabrik Retur', terminHari: 30));
+
+    const poRet = PurchaseOrderEntity(
+      id: 'PO-RET-01',
+      nomorPO: 'PO/IPL/2610/888',
+      supplierId: 'S-RET',
+      tanggalPesan: '2026-10-25',
+      status: 'Dipesan',
+      totalHarga: 2000000,
+    );
+    const itemRet = PurchaseOrderItemEntity(
+      id: 'PO-RET-IT',
+      poId: 'PO-RET-01',
+      kodeBarang: 'CUP-RET',
+      namaBarang: 'Cup Retur',
+      qty: 1000,
+      hargaSatuan: 2000,
+      subtotal: 2000000,
+    );
+    await r.createPurchaseOrder(poRet, [itemRet]);
+    await terimaPo(r, po: poRet, supplier: 'PT Pabrik Retur', baris: const [BarisTerima(itemRet, 1000)], tanggal: '2026-10-25');
+
+    final hAwal = r.db.store.hutangPiutangs.values.singleWhere((h) => h.poId == 'PO-RET-01');
+    expect(hAwal.nominal, 2000000);
+    expect(r.sisaHutangPiutang(hAwal), 2000000);
+
+    // Retur 200 pcs (nilai 400.000)
+    final nilaiRetur = await r.returKeSupplier(
+      kodeBarang: 'CUP-RET',
+      qty: 200,
+      supplier: 'PT Pabrik Retur',
+      alasan: 'Bibir cup sompel',
+      referensiDoc: 'RET-PO-01',
+    );
+    expect(nilaiRetur, 400000);
+
+    // 1. Dokumen hutang lama nominalnya TIDAK diubah
+    final hSetelah = r.db.store.hutangPiutangs[hAwal.id]!;
+    expect(hSetelah.nominal, 2000000);
+    expect(r.sisaHutangPiutang(hSetelah), 1600000);
+
+    // 2. Dokumen kredit (hutang negatif) tertaut ke PO asal
+    final kredit = r.db.store.hutangPiutangs.values.firstWhere((x) => x.id.startsWith('HTG-RETURSUP-'));
+    expect(kredit.nominal, -400000);
+    expect(kredit.poId, 'PO-RET-01');
+    expect(kredit.tipe, 'HUTANG');
+
+    // 3. Jurnal seimbang dan saldo 2100 & 2150 tepat
+    await r.postingJurnal(Formatters.getCurrentDateStr());
+    final lap = await r.laporanJurnal('2026-01-01', '2026-12-31');
+    final saldo = {for (final b in lap!.laporan.neracaSaldo) b.akun: b.saldo};
+
+    // Akun 2150 (Pembelian Belum Ditagih) kliring harus 0
+    expect(saldo[Akun.PEMBELIAN_BELUM_DITAGIH] ?? 0.0, closeTo(0, 0.01));
+
+    // Cek konsistensi jurnal vs data
+    final cek = {for (final c in lap.cek) c.nama: c};
+    expect(cek['Kliring pembelian']!.menurutJurnal, closeTo(0, 0.5));
+    expect(cek['Utang Usaha vs sisa utang']!.menurutJurnal, closeTo(1600000, 0.5));
+    expect(cek['Utang Usaha vs sisa utang']!.menurutData, closeTo(1600000, 0.5));
+    expect(cek['Persediaan vs nilai FIFO']!.menurutJurnal, closeTo(1600000, 0.5));
+    expect(cek['Persediaan vs nilai FIFO']!.menurutData, closeTo(1600000, 0.5));
   });
 }

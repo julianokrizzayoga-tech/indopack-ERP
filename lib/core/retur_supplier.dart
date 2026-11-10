@@ -7,6 +7,8 @@ import 'entities.dart';
 import 'helpers.dart';
 import 'indopack_repository.dart';
 
+/// Awalan id dokumen retur ke supplier; jurnalnya Utang Usaha / Pembelian belum ditagih.
+const prefixHutangReturSupplier = 'HTG-RETURSUP-';
 /// Awalan id piutang ke supplier dari retur; jurnalnya Piutang lain / Pembelian belum ditagih.
 const prefixPiutangReturSupplier = 'PTG-RETURSUP-';
 
@@ -18,7 +20,7 @@ extension ReturSupplier on IndopackRepository {
     final supNama = db.store.suppliers[supId]?.nama.trim().toLowerCase() ?? nama;
     return db.store.hutangPiutangs.values
         .where((h) {
-          if (h.tipe != 'HUTANG') return false;
+          if (h.tipe != 'HUTANG' || h.nominal <= 0) return false;
           final hSupId = idSupplierDari(h.supplierId ?? h.pihakId ?? h.pihak);
           final cocok = hSupId == supId ||
               h.pihak.trim().toLowerCase() == nama ||
@@ -31,7 +33,8 @@ extension ReturSupplier on IndopackRepository {
       ..sort((a, b) => a.tanggal.compareTo(b.tanggal));
   }
 
-  /// Catat retur ke [supplier]: stok & batch FIFO keluar, lalu nilainya memotong hutang. Mengembalikan nilai retur.
+  /// Catat retur ke [supplier]: stok & batch FIFO keluar, lalu nilainya membuat dokumen kredit (T30).
+  /// Mengembalikan nilai retur.
   Future<double> returKeSupplier({
     required String kodeBarang,
     required int qty,
@@ -45,16 +48,50 @@ extension ReturSupplier on IndopackRepository {
     final nilai = (mutasi.qty * mutasi.hargaSatuan).roundToDouble();
     final ref = referensiDoc.trim().isEmpty ? 'retur ${mutasi.qty} pcs $kodeBarang' : referensiDoc.trim();
 
+    String? poAsalId;
+    final batchesBarang = db.stockBatches.where((b) => b.kodeBarang == kodeBarang).toList();
+    for (final b in batchesBarang) {
+      if ((b.noPoPabrik ?? '').isNotEmpty) {
+        final po = db.store.purchaseOrders[b.noPoPabrik] ??
+            db.store.purchaseOrders.values.where((p) => p.nomorPO == b.noPoPabrik).firstOrNull;
+        poAsalId = po?.id ?? b.noPoPabrik;
+        break;
+      }
+    }
+    if (poAsalId == null && referensiDoc.isNotEmpty) {
+      final po = db.store.purchaseOrders[referensiDoc] ??
+          db.store.purchaseOrders.values.where((p) => p.nomorPO == referensiDoc).firstOrNull;
+      if (po != null) poAsalId = po.id;
+    }
+
     var sisa = nilai;
     for (final h in hutangPembelianTerbuka(supplier)) {
       if (sisa <= 0.5) break;
       final bisa = sisaHutangPiutang(h);
+      if (bisa <= 0.5) continue;
       final potong = math.min(sisa, bisa);
-      db.store.hutangPiutangs[h.id] = h.copyWith(
-        nominal: h.nominal - potong,
-        status: bisa - potong <= 0.5 ? 'Lunas' : 'Belum Lunas',
-        keterangan: '${h.keterangan} • Dipotong retur ${Formatters.formatRupiah(potong)} ($ref)',
+      final kreditId = '$prefixHutangReturSupplier${h.id}-${mutasi.id}';
+      final supId = idSupplierDari(supplier);
+      final supNama = db.store.suppliers[supId]?.nama ?? h.pihak;
+      final targetPoId = h.poId ?? poAsalId;
+
+      // Audit T30 (D4): retur membuat dokumen kredit tertaut PO asal barang, bukan mengubah nominal hutang lama.
+      db.store.hutangPiutangs[kreditId] = HutangPiutangEntity(
+        id: kreditId,
+        tipe: 'HUTANG',
+        pihak: supNama,
+        pihakId: supId,
+        supplierId: supId,
+        keterangan: 'Nota kredit retur ${mutasi.qty} pcs $kodeBarang ($ref)',
+        nominal: -potong,
+        tanggal: Formatters.getCurrentDateStr(),
+        status: 'Lunas',
+        poId: targetPoId,
+        statusFaktur: h.statusFaktur,
       );
+      if (bisa - potong <= 0.5) {
+        db.store.hutangPiutangs[h.id] = h.copyWith(status: 'Lunas');
+      }
       sisa -= potong;
     }
     if (sisa > 0.5) {
@@ -70,6 +107,7 @@ extension ReturSupplier on IndopackRepository {
         keterangan: 'Retur ke supplier ($ref): minta refund atau potong tagihan berikutnya',
         nominal: sisa,
         tanggal: Formatters.getCurrentDateStr(),
+        poId: poAsalId,
       );
     }
     return nilai;
