@@ -12,6 +12,7 @@ import '../../core/akuntansi.dart' show BebanRutin, KELOMPOK_BEBAN, bacaKategori
 import '../../core/entities.dart';
 import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK, KATEGORI_EKUITAS, KATEGORI_PEMAKAIAN_OWNER, KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
 import '../../core/indopack_repository.dart';
+import '../../core/kategori_kas.dart';
 import '../../core/laporan_excel.dart';
 import '../../core/mutasi_bayar.dart';
 import '../../core/payment_methods.dart';
@@ -1050,18 +1051,36 @@ List<String> daftarKategoriKas(bool masuk) {
 Future<String?> pilihKategoriKas(BuildContext context, bool masuk, String? sekarang) => showGkSheet<String>(
       context,
       title: masuk ? 'Kategori uang masuk' : 'Kategori uang keluar',
-      builder: (context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final k in daftarKategoriKas(masuk)) ChoiceTag(k, selected: k == sekarang, onTap: () => Navigator.pop(context, k)),
-        ]),
-        if (!masuk) ...[
+      builder: (context) {
+        final sering = gk.repo.kategoriSering(masuk);
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (sering.isNotEmpty) ...[
+            Text('Sering dipakai', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final k in sering) ChoiceTag(k, selected: k == sekarang, onTap: () => Navigator.pop(context, k)),
+            ]),
+            gap14,
+            Text('Semua kategori', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+          ],
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final k in daftarKategoriKas(masuk).where((k) => !sering.contains(k))) ChoiceTag(k, selected: k == sekarang, onTap: () => Navigator.pop(context, k)),
+          ]),
           gap14,
-          GkButton('Atur kategori beban', kind: BtnKind.text, icon: Icons.tune_rounded, onTap: () {
-            Navigator.pop(context);
-            bukaRute(context, 'kategori_beban');
+          GkButton('+ Kategori baru', kind: BtnKind.outline, small: true, onTap: () async {
+            final baru = await _kategoriBaru(context, masuk);
+            if (baru != null && context.mounted) Navigator.pop(context, baru);
           }),
-        ],
-      ]),
+          if (!masuk) ...[
+            gap10,
+            GkButton('Atur kategori beban', kind: BtnKind.text, icon: Icons.tune_rounded, onTap: () {
+              Navigator.pop(context);
+              bukaRute(context, 'kategori_beban');
+            }),
+          ],
+        ]);
+      },
     );
 
 class RekonsiliasiScreen extends StatefulWidget {
