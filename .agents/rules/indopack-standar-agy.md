@@ -75,5 +75,8 @@ Jangan menulis "selesai" untuk yang belum diuji.
 - [Akuntansi] Satu angka jangan dipakai untuk dua arti. Modal FIFO (harga + ongkir) = nilai stok; harga beli/faktur = nilai
   tagihan supplier. Retur, selisih faktur, dan hutang memakai harga tagihan; persediaan dan HPP memakai modal. Selisihnya
   dijurnal ke akun beban/selisih, tidak hilang.
+- [Riset 11 Nov] Hampir semua bug P0/P1 lahir dari pengecekan yang hanya ada di SATU jalur (UI saja, jalur bayar saja, dokumen uang
+  saja). Gerbang (stok cukup, tutup buku, ACC, DP) ditaruh di repository dan dicek di SEMUA jalur masuk: grep semua penulis data itu.
+- [Riset 11 Nov] Test yang membuktikan bug harus GAGAL dulu di kode lama. Test yang langsung lulus berarti bug tidak ada atau test salah.
 - [Batch 1] Yang sudah benar dan harus dipertahankan: laporan jujur dengan file:baris, png disebut, analyze/test hijau,
   tidak menyentuh file impor, tidak push.
