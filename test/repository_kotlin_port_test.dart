@@ -1117,6 +1117,34 @@ void main() {
     expect(tugas.any((t) => t.qtyTarget == 500 && t.sumber == 'PESANAN'), isTrue);
   });
 
+  test('lb1.tambah_barang: invoice disetujui tanpa bayar tambah barang belum ada tugas catat DP buat tugas semua baris', () async {
+    db.store.customers['C_NORMAL'] = const CustomerEntity(id: 'C_NORMAL', namaCustomer: 'Toko Normal', alamat: '', bolehTanpaDp: false);
+    final inv = invoice('INV-LB1').copyWith(customerId: 'C_NORMAL', statusApproval: 'Disetujui');
+    final it1 = item('INV-LB1', 1000).copyWith(id: 'IT1', printSablon: 'Sablon 1 sisi', warnaSablon: 'Hitam');
+    await repo.createInvoiceAtomic(inv, [it1]);
+
+    // Belum bayar DP dan customer tidak bebas DP: belum ada tugas produksi
+    expect(db.taskInvoiceRefs.where((r) => r.invoiceId == 'INV-LB1'), isEmpty);
+
+    // Tambah barang kedua
+    final it2 = item('INV-LB1', 500, kode: 'CUP2').copyWith(id: 'IT2', printSablon: 'Sablon 1 sisi', warnaSablon: 'Merah');
+    await repo.tambahBarangPesanan('INV-LB1', it2);
+
+    // Karena pesanan belum punya tugas, tambahBarangPesanan tidak boleh langsung membuat tugas
+    expect(db.taskInvoiceRefs.where((r) => r.invoiceId == 'INV-LB1'), isEmpty,
+        reason: 'Sebelum DP, belum boleh ada tugas produksi untuk pesanan');
+
+    // Sekarang customer membayar DP
+    await repo.recordInvoicePaymentWithProof(invoiceId: 'INV-LB1', jumlah: 300000, metode: 'Kas Tunai', tanggal: '2026-11-11');
+
+    // Setelah DP dicatat, _mulaiProduksiJikaSiap harus membuat tugas untuk SEMUA baris (IT1 dan IT2)
+    final taskRefs = db.taskInvoiceRefs.where((r) => r.invoiceId == 'INV-LB1').toList();
+    expect(taskRefs.length, 2, reason: 'Harus ada tugas untuk kedua baris barang');
+    final tasks = taskRefs.map((r) => db.store.productionTasks[r.taskId]).whereType<ProductionTaskEntity>().toList();
+    expect(tasks.any((t) => t.qtyTarget == 1000), isTrue, reason: 'Baris asli (1000 pcs) harus dibuatkan tugas');
+    expect(tasks.any((t) => t.qtyTarget == 500), isTrue, reason: 'Baris tambahan (500 pcs) harus dibuatkan tugas');
+  });
+
   test('partialShipmentsShareOneInvoiceAndPostJournalsPerShipment', () async {
     db.store.products['CUP'] = db.store.products['CUP']!.copyWith(stockQty: 50000);
     await repo.createInvoiceAtomic(invoice('B1').copyWith(subtotal: 5000000, totalAkhir: 5000000), [item('B1', 5000).copyWith(printSablon: 'Sablon 1 sisi')]);

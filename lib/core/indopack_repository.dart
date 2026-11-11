@@ -2803,7 +2803,8 @@ class IndopackRepository {
       statusApproval: acc ? 'Menunggu Persetujuan' : inv.statusApproval,
     );
     logActivity(tipe: 'INVOICE', judul: 'Barang ditambahkan', deskripsi: '${inv.nomorInvoice}: ${baris.namaBarang} × ${baris.qty}', refId: invoiceId);
-    if (perluProduksi(baris)) {
+    final sudahPunyaTugas = db.taskInvoiceRefs.any((r) => r.invoiceId == invoiceId);
+    if (sudahPunyaTugas && perluProduksi(baris)) {
       final t = DateTime.now();
       String two(int v) => v.toString().padLeft(2, '0');
       await simpanTugasManual(
