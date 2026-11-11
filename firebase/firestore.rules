@@ -139,7 +139,8 @@ service cloud.firestore {
 
     // Sistem (penomoran, sinyal reset, kunci backup).
     // Kunci enkripsi backup cloud dan sinyal reset (meta) hanya ditulis Owner.
-    // Penghitung nomor_* hanya boleh naik tepat 1 dan tidak boleh dihapus (kecuali reset total oleh Owner).
+    // Penghitung nomor_* hanya boleh naik (tidak boleh turun atau tetap) dan tidak boleh dihapus (kecuali reset total oleh Owner).
+    // Boleh loncat lebih dari 1: app memakai max(server, urutan terbesar di HP) + 1 supaya penghitung baru tidak mulai dari 1.
     match /system/{doc} {
       allow read: if isStaff() && (doc != 'kunci_backup' || isOwner());
       allow create: if isStaff()
@@ -149,7 +150,7 @@ service cloud.firestore {
       allow update: if isStaff()
         && (doc != 'kunci_backup' || isOwner())
         && (doc != 'meta' || isOwner())
-        && (!doc.matches('nomor_.*') || request.resource.data.get('seq', 0) == resource.data.get('seq', 0) + 1);
+        && (!doc.matches('nomor_.*') || request.resource.data.get('seq', 0) > resource.data.get('seq', 0));
       allow delete: if resetTerbuka();
     }
 

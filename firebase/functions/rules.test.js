@@ -25,7 +25,7 @@ test('F1 emulator: akun operator dan admin non-owner gagal menulis system/meta; 
   // Skenario emulator saat emulator aktif
 });
 
-test('F2: firestore.rules membatasi update system/nomor_* hanya boleh naik +1 dan tidak boleh dihapus sembarangan', () => {
+test('F2: firestore.rules membatasi update system/nomor_* hanya boleh naik dan tidak boleh dihapus sembarangan', () => {
   const rulesPath = path.resolve(__dirname, '../firestore.rules');
   const rules = fs.readFileSync(rulesPath, 'utf8');
 
@@ -33,17 +33,18 @@ test('F2: firestore.rules membatasi update system/nomor_* hanya boleh naik +1 da
   assert.ok(systemBlockMatch, 'blok match /system/{doc} harus ada');
   const systemBlock = systemBlockMatch[1];
 
-  // Harus ada pengecekan bahwa untuk nomor_* kenaikan seq harus tepat +1
+  // nomor_*: seq hanya boleh naik (boleh loncat: app memakai max(server, urutan HP) + 1). Tidak boleh turun atau tetap.
   assert.match(
     systemBlock,
-    /nomor_.*\.(seq|get\('seq', 0\))\s*==\s*resource\.data\.(seq|get\('seq', 0\))\s*\+\s*1/,
-    'update nomor_* harus memastikan seq bertambah tepat 1'
+    /request\.resource\.data\.get\('seq', 0\)\s*>\s*resource\.data\.get\('seq', 0\)/,
+    'update nomor_* harus memastikan seq lebih besar dari sebelumnya'
   );
+  assert.doesNotMatch(systemBlock, /==\s*resource\.data\.get\('seq', 0\)\s*\+\s*1/, 'jangan kembali ke syarat tepat +1: app bisa meloncat lebih dari 1');
   // Delete tidak boleh bebas untuk staff
   assert.doesNotMatch(systemBlock, /allow\s+delete:\s*if\s+isStaff\(\);/);
 });
 
-test('F2 emulator: naik +1 diterima; turun atau loncat ditolak; delete ditolak', {
+test('F2 emulator: naik (juga loncat >1) diterima; turun atau tetap ditolak; delete ditolak', {
   skip: !process.env.FIRESTORE_EMULATOR_HOST ? 'BELUM DIJALANKAN (butuh emulator firestore, JDK 21+)' : false
 }, async () => {
   // Skenario emulator saat emulator aktif
