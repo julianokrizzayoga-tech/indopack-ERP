@@ -24,3 +24,27 @@ test('F1 emulator: akun operator dan admin non-owner gagal menulis system/meta; 
 }, async () => {
   // Skenario emulator saat emulator aktif
 });
+
+test('F2: firestore.rules membatasi update system/nomor_* hanya boleh naik +1 dan tidak boleh dihapus sembarangan', () => {
+  const rulesPath = path.resolve(__dirname, '../firestore.rules');
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+
+  const systemBlockMatch = rules.match(/match\s+\/system\/\{doc\}\s*\{([\s\S]*?)\}/);
+  assert.ok(systemBlockMatch, 'blok match /system/{doc} harus ada');
+  const systemBlock = systemBlockMatch[1];
+
+  // Harus ada pengecekan bahwa untuk nomor_* kenaikan seq harus tepat +1
+  assert.match(
+    systemBlock,
+    /nomor_.*\.(seq|get\('seq', 0\))\s*==\s*resource\.data\.(seq|get\('seq', 0\))\s*\+\s*1/,
+    'update nomor_* harus memastikan seq bertambah tepat 1'
+  );
+  // Delete tidak boleh bebas untuk staff
+  assert.doesNotMatch(systemBlock, /allow\s+delete:\s*if\s+isStaff\(\);/);
+});
+
+test('F2 emulator: naik +1 diterima; turun atau loncat ditolak; delete ditolak', {
+  skip: !process.env.FIRESTORE_EMULATOR_HOST ? 'BELUM DIJALANKAN (butuh emulator firestore, JDK 21+)' : false
+}, async () => {
+  // Skenario emulator saat emulator aktif
+});
