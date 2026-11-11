@@ -1522,6 +1522,20 @@ void main() {
     expect(db.taskInvoiceRefs.any((r) => r.invoiceId == 'TD2'), isTrue);
   });
 
+  test('izinProduksiTanpaDpOwnerTidakMengAccAlasanLainDiam2', () async {
+    db.store.customers['C1'] = db.store.customers['C1']!.copyWith(bolehTanpaDp: false);
+    await repo.createInvoiceAtomic(invoice('TD3', diskon: 20), [item('TD3', 1000)]);
+    expect(db.store.invoices['TD3']!.statusApproval, 'Menunggu Persetujuan');
+    await repo.izinProduksiTanpaDp('TD3', owner: true);
+    final inv = db.store.invoices['TD3']!;
+    expect(inv.produksiTanpaDp, isTrue, reason: 'izin tanpa DP tercatat');
+    expect(inv.statusApproval, 'Menunggu Persetujuan', reason: 'alasan diskon 20% belum di-ACC, jangan ikut disetujui diam-diam');
+    expect(db.taskInvoiceRefs.any((r) => r.invoiceId == 'TD3'), isFalse);
+    expect(await repo.alasanPerluApproval('TD3'), contains('Diskon 20% ≥ batas 15%'));
+    await repo.approveInvoice('TD3');
+    expect(db.taskInvoiceRefs.any((r) => r.invoiceId == 'TD3'), isTrue, reason: 'ACC biasa oleh owner melihat alasan, lalu produksi mulai');
+  });
+
   test('specsCopiedToSameModelSkus', () async {
     final a = db.store.products['CUP']!.copyWith(diameterAtas: 93, diameterBawah: 60, tinggiCup: 155, beratPerPcs: 13.5);
     db.store.products['CUP2'] = db.store.products['CUP']!.copyWith(kodeBarang: 'CUP2', namaBarang: 'Cup hitam', warna: 'HITAM');

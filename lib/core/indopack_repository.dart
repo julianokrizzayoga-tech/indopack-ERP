@@ -3244,6 +3244,13 @@ class IndopackRepository {
     final inv = db.store.invoices[invoiceId];
     if (inv == null || inv.statusPesanan.toLowerCase() == 'batal') return;
     if (owner) {
+      // Izin ini hanya soal DP. Alasan ACC lain (margin, MOQ, diskon, kredit) tidak ikut disetujui diam-diam.
+      final items = db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId).toList();
+      final alasanLain = _perluAccOwner(inv.copyWith(produksiTanpaDp: false), items);
+      if (inv.statusApproval != 'Disetujui' && alasanLain) {
+        db.store.invoices[invoiceId] = inv.copyWith(produksiTanpaDp: true, accOwner: false, statusApproval: 'Menunggu Persetujuan');
+        return;
+      }
       db.store.invoices[invoiceId] = inv.copyWith(produksiTanpaDp: true, accOwner: true, statusApproval: 'Disetujui');
       await _mulaiProduksiJikaSiap(invoiceId);
     } else {
