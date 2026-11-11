@@ -25,6 +25,11 @@ Tahap ini = DESAIN di Figma lewat MCP `figcraft`. JANGAN mengubah kode Flutter a
   `ref2_mobile_kartu_sheet.jpg` (HP: kartu bertumpuk, bottom sheet), `ref3_dashboard_corehr.jpg` (kartu putih lembut,
   angka besar, chip). Ambil GAYA (tata letak, jarak, tipografi, kartu, radius), bukan isi dan bukan warnanya.
 
+- **Referensi tambahan owner (11 Nov):** `docs/design/referensi/ref4_web_billing_aging.png` (dashboard web: kartu KPI satu baris, umur piutang 4 kolom,
+  rel kanan "Kerjakan dulu"), `ref5_mobile_dompet_logo_bank.png` (tab Uang: kartu rekening berlogo bank, daftar akun), `ref6_mobile_laporan_donut.png`
+  (Beranda/Aktivitas/Laporan). **Baca `docs/design/referensi/CATATAN_REF4-6.md` dulu**: pola yang diambil, padanan ke fitur Indopack, aturan
+  tanpa bayangan berat, dan **aturan logo bank (tidak boleh mengarang logo; pakai monogram seragam kecuali owner menaruh file logo sah)**.
+
 ## Skill (WAJIB dimuat sebelum mendesain, dan dipakai sebagai daftar cek sebelum menyerahkan)
 - `ui-ux-pro-max` + `ui-ux-design-system`: sistem desain, token, kontras ≥ 4.5:1, target sentuh ≥ 44px, lebar 360 dp,
   keadaan kosong/memuat/galat, aksesibilitas. Jalankan daftar cek pra-serah (pre-delivery checklist) skill ini per halaman.
