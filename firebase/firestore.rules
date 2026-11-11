@@ -87,8 +87,8 @@ service cloud.firestore {
       allow read: if isStaff();
       allow create: if isStaff() && accOwnerSah();
       allow update: if isStaff() && approvalSah() && accOwnerSah();
-      // Invoice yang masih menunggu persetujuan hanya boleh dihapus Owner (supaya tidak dihapus lalu dibuat ulang sebagai Disetujui)
-      allow delete: if isOwner() || (isStaff() && !menunggu(resource.data.get('statusApproval', '')));
+      // Staf non-Owner hanya boleh menghapus Draft. Pesanan yang sudah diajukan/disetujui dibatalkan (status Batal), tidak dihapus.
+      allow delete: if isOwner() || (isStaff() && resource.data.get('statusApproval', '') == 'Draft');
     }
 
     match /cashflow_transactions/{id} {
@@ -102,7 +102,7 @@ service cloud.firestore {
       allow create: if isOwner() || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == false);
       allow update: if isOwner()
         || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == resource.data.get('bolehTanpaDp', false));
-      allow delete: if isStaff();
+      allow delete: if isOwner();
     }
 
     // Katalog toko web (indopack-cup-store): dibaca publik oleh situs, diubah hanya oleh staf.

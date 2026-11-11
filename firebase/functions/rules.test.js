@@ -48,3 +48,21 @@ test('F2 emulator: naik +1 diterima; turun atau loncat ditolak; delete ditolak',
 }, async () => {
   // Skenario emulator saat emulator aktif
 });
+
+test('F10 (cek teks aturan, bukan emulator): invoice non-Owner hanya boleh dihapus bila Draft; customer hanya Owner', () => {
+  const rules = fs.readFileSync(path.resolve(__dirname, '../firestore.rules'), 'utf8');
+  const inv = rules.match(/match\s+\/invoices\/\{id\}\s*\{([\s\S]*?)\n\s{4}\}/);
+  assert.ok(inv, 'blok match /invoices/{id} harus ada');
+  const del = inv[1].match(/allow\s+delete:\s*if([^;]*);/);
+  assert.ok(del, 'allow delete invoices harus ada');
+  assert.match(del[1], /isOwner\(\)/, 'Owner boleh menghapus');
+  assert.match(del[1], /statusApproval'\s*,\s*''\)\s*==\s*'Draft'/, 'staf lain hanya boleh menghapus Draft');
+  assert.doesNotMatch(del[1], /!menunggu\(/, 'aturan lama (semua status selain menunggu) tidak boleh kembali');
+
+  const cus = rules.match(/match\s+\/customers\/\{id\}\s*\{([\s\S]*?)\n\s{4}\}/);
+  assert.ok(cus, 'blok match /customers/{id} harus ada');
+  const dc = cus[1].match(/allow\s+delete:\s*if([^;]*);/);
+  assert.ok(dc, 'allow delete customers harus ada');
+  assert.match(dc[1], /isOwner\(\)/);
+  assert.doesNotMatch(dc[1], /isStaff\(\)/, 'customer tidak boleh dihapus staf biasa');
+});
