@@ -78,5 +78,12 @@ Jangan menulis "selesai" untuk yang belum diuji.
 - [Riset 11 Nov] Hampir semua bug P0/P1 lahir dari pengecekan yang hanya ada di SATU jalur (UI saja, jalur bayar saja, dokumen uang
   saja). Gerbang (stok cukup, tutup buku, ACC, DP) ditaruh di repository dan dicek di SEMUA jalur masuk: grep semua penulis data itu.
 - [Riset 11 Nov] Test yang membuktikan bug harus GAGAL dulu di kode lama. Test yang langsung lulus berarti bug tidak ada atau test salah.
+- [Batch 5] Sebelum mengubah aturan keamanan (rules), baca pola tulis aplikasi yang sebenarnya. F2 memaksa penghitung nomor naik tepat 1,
+  padahal app menulis `max(server, urutan HP) + 1`; aturan menolak nomor sah dan penomoran jatuh ke nomor lokal diam-diam. Kalau rencana dan kode
+  bertentangan, ikuti kode yang berjalan dan tulis di 'Perlu keputusan owner'.
+- [Batch 5] Test yang badannya kosong atau hanya `skip` bukan bukti. Jangan membuat test 'emulator' tanpa isi; tulis 'BELUM DIJALANKAN' di laporan
+  dan jangan menghitungnya sebagai lulus.
+- [Batch 5] Menyunting file lewat skrip: jaga akhir baris asli (baca dan tulis biner, atau pakai alat edit). Skrip teks yang mengubah CRLF menjadi LF
+  membuat diff ribuan baris.
 - [Batch 1] Yang sudah benar dan harus dipertahankan: laporan jujur dengan file:baris, png disebut, analyze/test hijau,
   tidak menyentuh file impor, tidak push.
