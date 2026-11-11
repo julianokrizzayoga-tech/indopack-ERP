@@ -7928,6 +7928,7 @@ class IndopackRepository {
     ReturBarangEntity retur, {
     bool kurangiTagihanInvoice = true,
   }) async {
+    if (retur.status.toLowerCase() == 'selesai') _cekPeriode(retur.tanggal);
     db.store.returBarangs[retur.id] = retur;
     if (retur.status.toLowerCase() == 'selesai') {
       await _applyCustomerRetur(retur, kurangiTagihanInvoice);
@@ -7941,6 +7942,7 @@ class IndopackRepository {
       throw StateError(
           'Retur sudah selesai diproses (stok dan tagihan sudah disesuaikan), jadi statusnya tidak bisa diubah.');
     }
+    if (newStatus.toLowerCase() == 'selesai') _cekPeriode(existing.tanggal);
     final updated = existing.copyWith(status: newStatus);
     db.store.returBarangs[returId] = updated;
     if (newStatus.toLowerCase() == 'selesai') {
