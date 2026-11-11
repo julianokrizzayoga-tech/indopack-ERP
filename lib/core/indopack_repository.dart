@@ -3159,7 +3159,7 @@ class IndopackRepository {
       }
       return;
     }
-    final dipesanLain = await stokDipesan(kecuali: invoiceId);
+    final dipesanLain = await stokDipesan(kecuali: invoiceId, termasukMenunggu: false);
     final logoBaru = await logoBaruBawaan(invoice.customerId);
     final sudahKeluar = invoice.tanggalKirim != null;
 
@@ -3410,11 +3410,13 @@ class IndopackRepository {
     await pastikanStokCukup(diminta, kecuali: invoiceId);
   }
 
-  Future<Map<String, int>> stokDipesan({String? kecuali}) async {
+  /// Stok yang sudah dipesan pesanan belum terkirim. Pesanan menunggu ACC ikut memesan ([termasukMenunggu]), supaya dua
+  /// invoice tidak menjual cup yang sama. Perencanaan produksi dan saran restock memakai hanya yang sudah disetujui.
+  Future<Map<String, int>> stokDipesan({String? kecuali, bool termasukMenunggu = true}) async {
     final hasil = <String, int>{};
     for (final inv in db.store.invoices.values) {
       if (inv.id == kecuali ||
-          inv.statusApproval != 'Disetujui' ||
+          !(inv.statusApproval == 'Disetujui' || (termasukMenunggu && inv.statusApproval == 'Menunggu Persetujuan')) ||
           inv.tanggalKirim != null ||
           inv.statusPesanan.toLowerCase() == 'batal' ||
           stokSudahKeluarPembukaan(inv)) {
@@ -5351,7 +5353,7 @@ class IndopackRepository {
         masukPo[item.kodeBarang] = (masukPo[item.kodeBarang] ?? 0) + item.qty;
       }
     }
-    final dipesan = await stokDipesan();
+    final dipesan = await stokDipesan(termasukMenunggu: false);
     final lead = leadTimeSupplier();
     final out = <SaranRestock>[];
     for (final p in db.store.products.values.where((p) => !p.isArchived)) {
