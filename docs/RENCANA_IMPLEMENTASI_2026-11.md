@@ -28,7 +28,7 @@ Sumber: `docs/AUDIT_INTEGRASI_ODOO_2026-11.md` (kode temuan H, P, M, I, S, J, A 
 | Kode | Pertanyaan | Memblok |
 |---|---|---|
 | K1 | Akun ketiga (rafkazrul) boleh memberi ACC, atau hanya dua akun Owner? | T26 |
-| K2 | Nett Profit: pilihan A (disarankan) atau B? | T3 |
+| K2 | Nett Profit: pilihan A (disarankan) atau B? | T3 — **DIJAWAB: A (owner, 11 Nov 2026)** |
 | K3 | Harga bertingkat qty dibuat atau tidak? | T27 atau T28 |
 
 ---
@@ -50,7 +50,7 @@ Snapshot modal saat konfirmasi dan tambah barang membaca `pairedKodeBarang`/`qty
 - File: `lib/core/hpp_baris.dart` (baru), `lib/core/indopack_repository.dart:2520-2536, 2675-2688`, test baru.
 - Bergantung: —.
 
-### T3. Nett Profit dari satu sumber (H7, H4) — M — **menunggu K2**
+### T3. Nett Profit dari satu sumber (H7, H4) — M — **K2 = A (11 Nov); dikerjakan sebagai G18 di batch 6**
 Pilihan A: Biaya Operasional di Pivot = semua 6xxx kecuali 6100, 6200, 6400 (penyusutan punya kolom sendiri); taksiran tinta/kemas bulanan dikeluarkan dari modal per pcs.
 - [ ] `RincianHpp.total` tanpa `bahanSablon`/`bahanKemas`; snapshot konfirmasi dan tambah barang tidak lagi menambahkannya.
 - [ ] `akunOps` Pivot memakai semua akun 6xxx kecuali 6100/6200/6400.

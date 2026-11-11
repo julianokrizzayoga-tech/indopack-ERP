@@ -26,7 +26,7 @@ bagian 4-5 (baca bagian 4 untuk alasan tiap temuan). Ikuti `.agents/rules/indopa
 
 ## Daftar tugas
 
-Laporan: `docs/LAPORAN_AGY_2026-11-B6.md`. Catatan: P1-18 (definisi laba) menunggu keputusan owner K2 dan P1-19 adalah cek tanpa kode; keduanya TIDAK di batch ini.
+Laporan: `docs/LAPORAN_AGY_2026-11-B6.md`. Catatan: K2 = A (owner, 11 Nov 2026) jadi P1-18 masuk batch ini sebagai G18. P1-19 adalah cek tanpa kode (Claude yang mengerjakan), TIDAK di batch ini.
 P1-1 dikerjakan lebih dulu karena menjadi jaring pengaman untuk tugas sesudahnya.
 
 
@@ -114,3 +114,14 @@ P1-1 dikerjakan lebih dulu karena menjadi jaring pengaman untuk tugas sesudahnya
 - **Ubah:** Test rules di emulator untuk matriks owner/admin/operator pada `invoices`, `cashflow_transactions`, `jurnal`, `system`, dan koleksi umum
 - **File:** `firebase/` (file test baru di samping `cek.test.js`)
 - **Uji penerimaan (tulis DULU, harus gagal sebelum perbaikan):** Suite lulus; semua tugas P0 rules ikut teruji
+
+### G18  (P1-18 = T3 di `docs/RENCANA_IMPLEMENTASI_2026-11.md`, temuan H7/H4/L1/L2, usaha M) — KEPUTUSAN OWNER: pilihan A
+- **Ubah:** Nett Profit dari satu sumber. Biaya Operasional di Pivot 1 Tahun = semua akun 6xxx KECUALI 6100, 6200, 6400
+  (penyusutan punya kolom sendiri). Taksiran tinta dan bahan kemas bulanan DIKELUARKAN dari modal per pcs di Master List
+  (`RincianHpp.total` tanpa `bahanSablon`/`bahanKemas`; snapshot konfirmasi pesanan dan tambah barang tidak lagi menambahkannya).
+  Alasan: owner mencatat listrik dan kontrakan sebagai Biaya Operasional di Excel-nya, dan laba bulanan dipakai untuk bagi hasil 25%.
+- **File:** `lib/core/indopack_repository.dart` (sekitar `RincianHpp`, snapshot konfirmasi dan tambah barang), `lib/core/laporan_excel.dart` (`akunOps` Pivot, sekitar :1063), test Master List dan Pivot.
+- **Uji penerimaan (tulis DULU, harus gagal sebelum perbaikan):** kas "Listrik" bulan November masuk Biaya Operasional di Pivot;
+  kas "Tinta & bahan" tidak terhitung dua kali (tidak di modal per pcs DAN di operasional); modal per pcs Master List sama dengan HPP FIFO
+  di jurnal. Tampilkan satu tabel jembatan "laba Master List vs L/R jurnal" di test (angka contoh) supaya selisihnya terlihat.
+- Jangan mengubah pembagian kelompok beban (`KELOMPOK_BEBAN`) atau tanggal `MULAI_KELOMPOK_BEBAN`; hanya cara Pivot membaca akun.
