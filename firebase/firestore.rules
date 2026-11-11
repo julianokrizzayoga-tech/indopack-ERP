@@ -137,10 +137,13 @@ service cloud.firestore {
       allow update, delete: if isOwner();
     }
 
-    // Sistem (penomoran, sinyal reset). Kunci enkripsi backup cloud hanya untuk Owner:
+    // Sistem (penomoran, sinyal reset). Kunci enkripsi backup cloud dan sinyal reset (meta) hanya untuk Owner:
     // backup otomatis dan menu Backup memang hanya dijalankan Owner.
     match /system/{doc} {
-      allow read, write: if isStaff() && (doc != 'kunci_backup' || isOwner());
+      allow read: if isStaff() && (doc != 'kunci_backup' || isOwner());
+      allow write: if isStaff()
+        && (doc != 'kunci_backup' || isOwner())
+        && (doc != 'meta' || isOwner());
     }
 
     // Kuota upload per user: hanya dibaca oleh user sendiri, diubah hanya lewat Cloud Function admin SDK

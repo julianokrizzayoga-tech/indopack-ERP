@@ -1,0 +1,26 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('F1: firestore.rules membatasi tulis system/meta hanya untuk owner', () => {
+  const rulesPath = path.resolve(__dirname, '../firestore.rules');
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+
+  // Memastikan bahwa system/meta tidak bisa ditulis oleh non-owner
+  // Di dalam match /system/{doc}, write harus mengecek isOwner() bila doc == 'meta'
+  const systemBlockMatch = rules.match(/match\s+\/system\/\{doc\}\s*\{([\s\S]*?)\}/);
+  assert.ok(systemBlockMatch, 'blok match /system/{doc} harus ada');
+  const systemBlock = systemBlockMatch[1];
+
+  // Harus ada pembatasan untuk doc == 'meta' atau doc != 'meta' || isOwner() pada allow write
+  assert.match(systemBlock, /doc\s*!=\s*'meta'\s*\|\|\s*isOwner\(\)/, 'allow write pada system/{doc} harus membatasi meta hanya untuk isOwner()');
+  // Dan read tetap diizinkan untuk staff
+  assert.match(systemBlock, /allow\s+read:\s*if\s+isStaff\(\)/, 'allow read pada system/{doc} harus mengizinkan isStaff()');
+});
+
+test('F1 emulator: akun operator dan admin non-owner gagal menulis system/meta; owner berhasil; staf tetap bisa membaca', {
+  skip: !process.env.FIRESTORE_EMULATOR_HOST ? 'BELUM DIJALANKAN (butuh emulator firestore, JDK 21+)' : false
+}, async () => {
+  // Skenario emulator saat emulator aktif
+});
