@@ -1424,6 +1424,10 @@ class FirestoreSyncManager {
   static Future<void> _terapkanReset(Map<String, dynamic>? meta, LocalSyncStore store) async {
     final remoteResetTime = (meta?['lastResetTimestamp'] as num?)?.toInt() ?? 0;
     if (remoteResetTime == 0) return;
+    final resetBy = meta?['resetBy'];
+    if (resetBy is! String || !FirebaseAuthManager.ownerEmails.contains(resetBy.trim().toLowerCase())) {
+      return;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final localResetTime = prefs.getInt('last_local_reset_timestamp') ?? 0;

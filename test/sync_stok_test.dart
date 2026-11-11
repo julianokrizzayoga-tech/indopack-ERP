@@ -155,7 +155,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'first_sync_timestamp': 1});
     var kosongkan = 0;
     FirestoreSyncManager.saatReset = () => kosongkan++;
-    final meta = {'lastResetTimestamp': 5000};
+    final meta = {'lastResetTimestamp': 5000, 'resetBy': 'andrisyah484@gmail.com'};
     final store = AppDatabase().store;
     try {
       await FirestoreSyncManager.terapkanResetUntukTes(meta, store);
@@ -165,8 +165,51 @@ void main() {
       await FirestoreSyncManager.terapkanResetUntukTes(meta, store);
       expect(kosongkan, 1);
       // Reset baru dari owner: diterapkan lagi.
-      await FirestoreSyncManager.terapkanResetUntukTes({'lastResetTimestamp': 9000}, store);
+      await FirestoreSyncManager.terapkanResetUntukTes({'lastResetTimestamp': 9000, 'resetBy': 'andrisyah484@gmail.com'}, store);
       expect(kosongkan, 2);
+    } finally {
+      FirestoreSyncManager.saatReset = null;
+    }
+  });
+
+  test('F3: sinyal reset diabaikan bila resetBy bukan email owner', () async {
+    SharedPreferences.setMockInitialValues({'first_sync_timestamp': 1});
+    var kosongkan = 0;
+    FirestoreSyncManager.saatReset = () => kosongkan++;
+    final store = AppDatabase().store;
+    try {
+      // 1. Operator mencoba mengirim sinyal reset
+      final metaOperator = {
+        'lastResetTimestamp': 5000,
+        'resetBy': 'indopacklestari56@gmail.com',
+      };
+      await FirestoreSyncManager.terapkanResetUntukTes(metaOperator, store);
+      expect(kosongkan, 0, reason: 'Reset dari akun operator harus diabaikan');
+      expect((await SharedPreferences.getInstance()).getInt('last_local_reset_timestamp'), isNull);
+
+      // 2. Akun non-owner / sembarang email
+      final metaAsing = {
+        'lastResetTimestamp': 6000,
+        'resetBy': 'hacker@example.com',
+      };
+      await FirestoreSyncManager.terapkanResetUntukTes(metaAsing, store);
+      expect(kosongkan, 0, reason: 'Reset dari email bukan owner harus diabaikan');
+
+      // 3. Tanpa field resetBy
+      final metaTanpaResetBy = {
+        'lastResetTimestamp': 7000,
+      };
+      await FirestoreSyncManager.terapkanResetUntukTes(metaTanpaResetBy, store);
+      expect(kosongkan, 0, reason: 'Reset tanpa resetBy harus diabaikan');
+
+      // 4. Owner sah
+      final metaOwner = {
+        'lastResetTimestamp': 8000,
+        'resetBy': 'andrisyah484@gmail.com',
+      };
+      await FirestoreSyncManager.terapkanResetUntukTes(metaOwner, store);
+      expect(kosongkan, 1, reason: 'Reset dari owner sah harus dieksekusi');
+      expect((await SharedPreferences.getInstance()).getInt('last_local_reset_timestamp'), 8000);
     } finally {
       FirestoreSyncManager.saatReset = null;
     }
