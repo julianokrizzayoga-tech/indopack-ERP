@@ -25,4 +25,13 @@ void main() {
     await r.saveReturBarang(const ReturBarangEntity(id: 'RB-2', kodeBarang: 'PET12', qty: 100, tanggal: '2026-11-06', alasan: 'Cacat', status: 'Selesai', bisaDijual: true));
     expect(r.getProductByKode('PET12')!.stockQty, 600);
   });
+
+  test('tutupBuku.retur: update status ke Selesai di periode tutup buku ditolak', () async {
+    await r.saveReturBarang(const ReturBarangEntity(id: 'RB-3', kodeBarang: 'PET12', qty: 100, tanggal: '2026-10-15', alasan: 'Cacat', status: 'Draft', bisaDijual: true));
+    await expectLater(
+      r.updateReturStatus('RB-3', 'Selesai'),
+      throwsStateError,
+    );
+    expect(r.db.store.returBarangs['RB-3']?.status, 'Draft');
+  });
 }
