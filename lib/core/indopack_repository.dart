@@ -2807,13 +2807,21 @@ class IndopackRepository {
       diskonItem: h.diskon,
       totalModalPerPcs: h.total - h.modalTutup + tutup - h.feeMarketing + fee - (perluProduksi(item) ? 0.0 : h.modalSablon),
     );
-    // Total ikut aturan invoice: diskon persen dan PPN (bila tidak termasuk harga).
+    // Total ikut aturan invoice: diskon persen, diskon nominal proporsional, dan PPN (bila tidak termasuk harga).
+    final rasioDiskonNominal = (inv.subtotal > 0 && inv.diskonNominal > 0)
+        ? inv.diskonNominal / inv.subtotal
+        : 0.0;
+    final diskonNominalTambah =
+        (baris.subtotal * (1 - inv.diskonPersen / 100) * rasioDiskonNominal).roundToDouble();
     final kenaPpn = inv.ppnPersen > 0 && !inv.ppnTermasuk ? 1 + inv.ppnPersen / 100 : 1.0;
-    final tambah = (baris.subtotal * (1 - inv.diskonPersen / 100) * kenaPpn).roundToDouble();
+    final tambah =
+        ((baris.subtotal * (1 - inv.diskonPersen / 100) - diskonNominalTambah) * kenaPpn)
+            .roundToDouble();
     final acc = _perluAccOwner(inv, [...lama, baris]);
     db.store.invoiceItems[baris.id] = baris;
     db.store.invoices[invoiceId] = inv.copyWith(
       subtotal: inv.subtotal + baris.subtotal,
+      diskonNominal: inv.diskonNominal + diskonNominalTambah,
       totalAkhir: inv.totalAkhir + tambah,
       remainingAmount: inv.remainingAmount + tambah,
       statusPesanan: inv.statusPesanan == 'Lunas' ? 'Diproses' : inv.statusPesanan,
