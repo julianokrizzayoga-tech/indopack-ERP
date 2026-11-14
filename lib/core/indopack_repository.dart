@@ -3565,7 +3565,7 @@ class IndopackRepository {
         .where((p) => p.invoiceId == invoiceId)
         .toList();
     final slotTerpakai =
-        sudahBayar.where((p) => p.metode != METODE_KREDIT_RETUR).length;
+        sudahBayar.where((p) => p.metode != METODE_KREDIT_RETUR && p.jumlah > 0).length;
     if (slotTerpakai >= MAKS_PEMBAYARAN_INVOICE) {
       throw StateError(
           'Invoice ${inv.nomorInvoice} sudah ${MAKS_PEMBAYARAN_INVOICE}x dibayar (maksimal $MAKS_PEMBAYARAN_INVOICE).');
