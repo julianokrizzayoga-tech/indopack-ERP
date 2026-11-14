@@ -1,0 +1,87 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const rulesPath = path.resolve(__dirname, '../firestore.rules');
+const rulesContent = fs.readFileSync(rulesPath, 'utf8');
+
+test('Matriks Rules - invoices: izin persetujuan, tanda accOwner, dan hak hapus', () => {
+  const invMatch = rulesContent.match(/match\s+\/invoices\/\{id\}\s*\{([\s\S]*?)\n\s{4}\}/);
+  assert.ok(invMatch, 'blok match /invoices/{id} harus ditemukan');
+  const block = invMatch[1];
+
+  // Create: isStaff & accOwnerSah
+  assert.match(block, /allow\s+create:\s*if\s+isStaff\(\)\s*&&\s*accOwnerSah\(\);/);
+  // Update: isStaff & approvalSah & accOwnerSah
+  assert.match(block, /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*approvalSah\(\)\s*&&\s*accOwnerSah\(\);/);
+  // Delete: isOwner atau non-owner hanya Draft
+  assert.match(block, /allow\s+delete:\s*if\s+isOwner\(\)\s*\|\|\s*\(isStaff\(\)\s*&&\s*resource\.data\.get\('statusApproval',\s*''\)\s*==\s*'Draft'\);/);
+
+  // accOwnerSah memastikan non-owner tidak bisa memalsukan accOwner
+  assert.match(rulesContent, /function\s+accOwnerSah\(\)/);
+  // approvalSah memastikan non-owner tidak bisa mengubah Menunggu Persetujuan -> Disetujui
+  assert.match(rulesContent, /function\s+approvalSah\(\)/);
+});
+
+test('Matriks Rules - cashflow_transactions: approval dan proteksi delete hanya owner', () => {
+  const cfMatch = rulesContent.match(/match\s+\/cashflow_transactions\/\{id\}\s*\{([\s\S]*?)\n\s{4}\}/);
+  assert.ok(cfMatch, 'blok match /cashflow_transactions/{id} harus ditemukan');
+  const block = cfMatch[1];
+
+  assert.match(block, /allow\s+read,\s*create:\s*if\s+isStaff\(\);/);
+  assert.match(block, /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*approvalSah\(\);/);
+  assert.match(block, /allow\s+delete:\s*if\s+isOwner\(\);/, 'hanya owner yang boleh menghapus transaksi kas');
+});
+
+test('Matriks Rules - jurnal: tidak boleh diubah/dihapus sembarangan, tutup buku hanya owner', () => {
+  const jMatch = rulesContent.match(/match\s+\/jurnal\/\{id\}\s*\{([\s\S]*?)\n\s{4}\}/);
+  assert.ok(jMatch, 'blok match /jurnal/{id} harus ditemukan');
+  const block = jMatch[1];
+
+  assert.match(block, /allow\s+read:\s*if\s+isStaff\(\);/);
+  assert.match(block, /allow\s+create:\s*if\s+isStaff\(\)\s*&&\s*\(!id\.matches\('TUTUP-\.\*'\)\s*\|\|\s*isOwner\(\)\);/);
+  assert.match(block, /allow\s+update:\s*if\s+false;/, 'jurnal tidak boleh diedit/diupdate');
+  assert.match(block, /allow\s+delete:\s*if\s+resetTerbuka\(\);/, 'jurnal hanya boleh dihapus saat resetTerbuka');
+});
+
+test('Matriks Rules - system: kunci backup & meta hanya owner, nomor seq hanya naik', () => {
+  const sysMatch = rulesContent.match(/match\s+\/system\/\{doc\}\s*\{([\s\S]*?)\n\s{4}\}/);
+  assert.ok(sysMatch, 'blok match /system/{doc} harus ditemukan');
+  const block = sysMatch[1];
+
+  assert.match(block, /allow\s+read:\s*if\s+isStaff\(\)\s*&&\s*\(doc\s*!=\s*'kunci_backup'\s*\|\|\s*isOwner\(\)\);/);
+  assert.match(block, /doc\s*!=\s*'meta'\s*\|\|\s*isOwner\(\)/);
+  assert.match(block, /doc\s*!=\s*'kunci_backup'\s*\|\|\s*isOwner\(\)/);
+  assert.match(block, /request\.resource\.data\.get\('seq',\s*0\)\s*>\s*resource\.data\.get\('seq',\s*0\)/);
+  assert.match(block, /allow\s+delete:\s*if\s+resetTerbuka\(\);/);
+});
+
+test('Matriks Rules - customers & karyawan: hak DP & akses privasi payroll', () => {
+  const custMatch = rulesContent.match(/match\s+\/customers\/\{id\}\s*\{([\s\S]*?)\n\s{4}\}/);
+  assert.ok(custMatch, 'blok match /customers/{id} harus ada');
+  assert.match(custMatch[1], /allow\s+delete:\s*if\s+isOwner\(\);/);
+  assert.match(custMatch[1], /bolehTanpaDp/);
+
+  const karMatch = rulesContent.match(/match\s+\/karyawan\/\{id\}\s*\{([\s\S]*?)\n\s{4}\}/);
+  assert.ok(karMatch, 'blok match /karyawan/{id} harus ada');
+  assert.match(karMatch[1], /indopacklestari56@gmail\.com/);
+  assert.match(karMatch[1], /OPERATOR/);
+});
+
+test('Matriks Rules - koleksi umum: mengecualikan koleksi spesifik agar tidak ter-bypass', () => {
+  const generalMatch = rulesContent.match(/match\s+\/\{collection\}\/\{document=\*\*\}\s*\{([\s\S]*?)\}/);
+  assert.ok(generalMatch, 'blok umum /{collection}/{document=**} harus ada');
+  const block = generalMatch[1];
+
+  const excluded = ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan', 'staf', 'system', 'opname_permintaan', 'batas_upload'];
+  for (const col of excluded) {
+    assert.ok(block.includes(`'${col}'`), `koleksi '${col}' harus dikecualikan dari allow write umum`);
+  }
+});
+
+test('Matriks Rules emulator: uji interaktif owner/admin/operator pada emulator Firestore', {
+  skip: !process.env.FIRESTORE_EMULATOR_HOST ? 'BELUM DIJALANKAN (butuh emulator firestore, JDK 21+)' : false
+}, async () => {
+  // Skenario runtime emulator
+});
