@@ -159,6 +159,9 @@ class FirestoreSyncManager {
   /// Hook pengujian: mencatat penulisan yang dikirim ke server Firestore.
   static void Function(String collection, String docId, Map<String, dynamic> data)? onSyncWrite;
 
+  /// Hook pengujian: override penomoran transaksi.
+  static Future<int?> Function(String kunci, int minimal)? penomoranOverride;
+
   static FirebaseFirestore? _tryFirestore() {
     if (disableCloudForTesting) return null;
     try {
@@ -171,7 +174,20 @@ class FirestoreSyncManager {
   /// Ambil urutan nomor dokumen berikutnya dari server (transaksi Firestore di `system/nomor_<kunci>`).
   /// [minimal] = urutan terbesar di perangkat ini, supaya penghitung baru tidak mulai dari 1.
   /// Mengembalikan `null` kalau offline / gagal: pemanggil memakai nomor lokal.
+  /// Melempar galat bila ditolak rules (permission-denied), bukan diam-diam memakai nomor lokal.
   static Future<int?> ambilUrutanNomor(String kunci, int minimal) async {
+    if (penomoranOverride != null) {
+      try {
+        return await penomoranOverride!(kunci, minimal);
+      } catch (e) {
+        if (e is FirebaseException && e.code == 'permission-denied' ||
+            e.toString().contains('permission-denied')) {
+          catatGalat('ambilUrutanNomor: nomor_$kunci', e);
+          rethrow;
+        }
+        return null;
+      }
+    }
     final fs = _tryFirestore();
     if (fs == null) return null;
     try {
@@ -185,7 +201,12 @@ class FirestoreSyncManager {
             return berikut;
           })
           .timeout(const Duration(seconds: 5));
-    } catch (_) {
+    } catch (e) {
+      if (e is FirebaseException && e.code == 'permission-denied' ||
+          e.toString().contains('permission-denied')) {
+        catatGalat('ambilUrutanNomor: nomor_$kunci', e);
+        rethrow;
+      }
       return null;
     }
   }
