@@ -2703,6 +2703,23 @@ class IndopackRepository {
   static bool perluProduksi(InvoiceItemEntity it) =>
       it.itemType.toUpperCase() != 'TUTUP' && (it.printSablon ?? '').trim() != 'Polos';
 
+  /// Satu fungsi standar sisa piutang sebuah invoice:
+  /// totalAkhir − semua pembayaran (termasuk DP dan kredit retur) − kredit retur terbuka yang dialokasikan ke invoice ini.
+  double sisaPiutang(InvoiceEntity invoice) {
+    if (invoice.statusPesanan.toLowerCase() == 'batal') return 0.0;
+    final dibayar = db.store.payments.values
+        .where((p) => p.invoiceId == invoice.id)
+        .fold<double>(0.0, (s, p) => s + p.jumlah);
+    final kreditHp = db.store.hutangPiutangs.values
+        .where((h) =>
+            h.tipe == 'HUTANG' &&
+            h.status == 'Belum Lunas' &&
+            PREFIX_KREDIT_CUSTOMER.any((p) => h.id.startsWith(p)) &&
+            h.keterangan.contains(invoice.nomorInvoice))
+        .fold<double>(0.0, (s, h) => s + (h.nominal - _getPaidForHutangPiutang(h.id)));
+    return math.max(0.0, invoice.totalAkhir - dibayar - kreditHp);
+  }
+
   /// Pesanan boleh dikirim (Odoo: delivery order "Ready"): disetujui, belum dikirim, dan semua
   /// tugas sablonnya selesai, atau tidak punya baris sablon (polos/tutup) dan sudah boleh jalan (DP / tanpa DP).
   /// Dihitung, bukan dari teks status, karena pembayaran menimpa status menjadi DP/Lunas.
@@ -4462,6 +4479,22 @@ class IndopackRepository {
       final jh = jurnalHutangPiutang(hp, pesananHp(hp));
       if (jh != null) out.add(jh);
     }
+    for (final p in db.store.payments.values) {
+      if (p.metode == METODE_KREDIT_RETUR && p.jumlah > 0) {
+        final inv = db.store.invoices[p.invoiceId];
+        final j = jurnalDua(
+          'PAY-KREDIT-${p.id}',
+          p.tanggal,
+          inv?.nomorInvoice ?? p.invoiceId,
+          'Pelunasan kredit retur ${inv?.nomorInvoice ?? p.invoiceId}',
+          Akun.KREDIT_CUSTOMER,
+          Akun.PIUTANG_USAHA,
+          p.jumlah,
+          p.invoiceId,
+        );
+        if (j != null) out.add(j);
+      }
+    }
     for (final m in mutasi) {
       final jm = jurnalMutasiStok(m, pesananMutasi(m), kodePerangkat);
       if (jm != null) out.add(jm);
@@ -4641,6 +4674,20 @@ class IndopackRepository {
     }
     final persediaanFifo = db.stockBatches.fold<double>(
         0.0, (s, b) => s + b.qtyTersisa * b.hargaBeliPabrik);
+    double piutangData = 0.0;
+    for (final inv in db.store.invoices.values) {
+      if (inv.statusApproval != 'Disetujui' || inv.statusPesanan.toLowerCase() == 'batal') continue;
+      if (inv.tanggalKirim != null) {
+        piutangData += sisaPiutang(inv);
+      } else {
+        final bertahap = kirimanSebagian(inv.id);
+        if (bertahap.isNotEmpty) {
+          final nilaiTerkirim = bertahap.fold<double>(0.0, (s, sj) => s + (sj.nilaiKirim ?? 0.0));
+          final bayar = db.store.payments.values.where((p) => p.invoiceId == inv.id).fold<double>(0.0, (s, p) => s + p.jumlah);
+          piutangData += math.max(0.0, nilaiTerkirim - bayar);
+        }
+      }
+    }
     // Penyebab selisih persediaan (audit I1/A4, ide ERPNext Stock and Account Value Comparison): barang yang stoknya
     // tidak sama dengan sisa batch FIFO (stok tanpa batch keluar memakai harga master).
     final sisaBatch = <String, int>{};
@@ -4682,6 +4729,12 @@ class IndopackRepository {
         -saldo(Akun.PEMBELIAN_BELUM_DITAGIH),
         0.0,
         'Barang masuk yang belum ditagih/dibayar supplier',
+      ),
+      CekKonsistensi(
+        'Piutang Usaha vs sisa invoice',
+        saldo(Akun.PIUTANG_USAHA),
+        piutangData,
+        'Piutang invoice terkirim yang belum lunas',
       ),
     ];
 
@@ -5465,7 +5518,7 @@ class IndopackRepository {
           inv.statusPesanan.toLowerCase() == 'batal') {
         continue;
       }
-      final sisa = inv.totalAkhir - (dibayar[inv.id] ?? 0.0);
+      final sisa = sisaPiutang(inv);
       if (sisa > 0.5) {
         byCust.putIfAbsent(inv.customerId, () => []).add((inv, sisa));
       }

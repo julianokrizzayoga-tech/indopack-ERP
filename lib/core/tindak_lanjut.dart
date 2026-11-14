@@ -144,7 +144,7 @@ extension TindakLanjut on IndopackRepository {
     final hasil = <ItemTagih>[];
     for (final inv in db.store.invoices.values) {
       if (inv.statusApproval != 'Disetujui' || inv.tanggalKirim == null || inv.statusPesanan.toLowerCase() == 'batal') continue;
-      final sisa = inv.totalAkhir - (dibayar[inv.id] ?? 0.0);
+      final sisa = sisaPiutang(inv);
       if (sisa <= 0.5) continue;
       final tempo = inv.dueDate != null ? DateTime.fromMillisecondsSinceEpoch(inv.dueDate!) : _hari(inv.tanggalKirim);
       final jatuh = DateTime(tempo.year, tempo.month, tempo.day);
