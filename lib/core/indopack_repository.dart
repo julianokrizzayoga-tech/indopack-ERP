@@ -5820,7 +5820,7 @@ class IndopackRepository {
       buktiFotoSelesai:
           nowDone ? (buktiFotoSelesai ?? task.buktiFotoSelesai) : task.buktiFotoSelesai,
       alasanTelat: nowDone ? (alasanTelat ?? task.alasanTelat) : null,
-      qtyReject: task.qtyReject + (catatReject ? qtyReject : 0),
+      qtyReject: (wasDone && !nowDone) ? 0 : task.qtyReject + (catatReject ? qtyReject : 0),
       alasanReject: catatReject ? alasanReject : task.alasanReject,
       qtyLebih: (wasDone && !nowDone) ? 0 : task.qtyLebih + lebih,
     );
