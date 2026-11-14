@@ -100,4 +100,102 @@ void main() {
       expect(c.menurutJurnal, closeTo(c.menurutData, 0.5), reason: c.nama);
     }
   });
+
+  test('alur.emas: PO -> terima -> faktur -> jual -> kirim sebagian -> bayar -> retur -> tutup buku', () async {
+    // 1. Faktur supplier
+    await r.completeSupplierInvoice(hutangPo().id, 'FK-EMAS-1', '2026-11-03');
+
+    // 2. Jual
+    const invEmas = InvoiceEntity(
+      id: 'INV-EMAS',
+      nomorInvoice: 'INV-EMAS',
+      tanggal: '2026-11-04',
+      customerId: 'C1',
+      subtotal: 900000,
+      diskonPersen: 0,
+      diskonNominal: 0,
+      downPayment: 0,
+      totalAkhir: 900000,
+      statusPesanan: 'Diproses',
+      createdAt: 2,
+    );
+    await r.createInvoiceAtomic(invEmas, [
+      const InvoiceItemEntity(
+        id: 'INV-EMAS-1',
+        invoiceId: 'INV-EMAS',
+        no: 1,
+        kodeBarang: 'PET12',
+        namaBarang: 'PET 12 oz',
+        qty: 600,
+        hargaSatuan: 1500,
+        subtotal: 900000,
+        printSablon: 'Polos',
+      ),
+    ]);
+    await r.approveInvoice('INV-EMAS');
+    r.db.store.invoices['INV-EMAS'] = r.db.store.invoices['INV-EMAS']!.copyWith(produksiTanpaDp: true);
+
+    // 3. Kirim sebagian: 400 dari 600 pcs
+    await r.kirimSebagian(
+      invoiceId: 'INV-EMAS',
+      qty: {'INV-EMAS-1': 400},
+      namaKurir: 'Budi',
+      fotoKurir: 'sj1.jpg',
+      tanggal: '2026-11-05',
+    );
+
+    // 4. Bayar sebagian: Rp500.000
+    await r.recordInvoicePaymentWithProof(
+      invoiceId: 'INV-EMAS',
+      jumlah: 500000,
+      tanggal: '2026-11-06',
+      metode: 'Transfer Bank BCA',
+      buktiPath: 'bukti.jpg',
+    );
+
+    // 5. Retur ke supplier: 100 pcs cacat
+    await r.returKeSupplier(kodeBarang: 'PET12', qty: 100, supplier: 'CV Plastik Jaya', alasan: 'Cacat');
+
+    // 6. Bayar sisa hutang supplier
+    await r.recordHutangPiutangPayment(
+      id: hutangPo().id,
+      jumlah: r.sisaHutangPiutang(hutangPo()),
+      tanggal: '2026-11-08',
+      metode: 'Transfer Bank',
+      sumberDana: 'BCA',
+    );
+
+    // 7. Tutup buku
+    await r.tutupBuku('2026-11-30', '2026-12-01');
+
+    // 8. Assertions
+    final lap = (await r.laporanJurnal('2026-01-01', '2026-12-31'))!;
+    final s = await saldo();
+    double a(String akun) => s[akun] ?? 0;
+
+    // Neraca seimbang
+    final totalDebet = lap.laporan.neracaSaldo.where((ns) => ns.saldo > 0).fold(0.0, (sum, ns) => sum + ns.saldo);
+    final totalKredit = lap.laporan.neracaSaldo.where((ns) => ns.saldo < 0).fold(0.0, (sum, ns) => sum - ns.saldo);
+    expect(totalDebet, closeTo(totalKredit, 0.5), reason: 'neraca saldo seimbang');
+
+    // Piutang = 600.000 (nilai terkirim) - 500.000 (bayar) = 100.000
+    expect(a(Akun.PIUTANG_USAHA), closeTo(100000, 0.5), reason: 'piutang di jurnal sesuai sisa nilai kirim');
+
+    // Hutang lunas
+    expect(a(Akun.UTANG_USAHA), closeTo(0, 0.5), reason: 'utang usaha lunas');
+
+    // Sisa batch dan persediaan
+    final sisaPcs = r.db.stockBatches.fold<int>(0, (sum, b) => sum + b.qtyTersisa);
+    expect(sisaPcs, equals(500), reason: 'sisa fisik 500 pcs');
+    expect(a(Akun.PERSEDIAAN), closeTo(525000, 0.5), reason: 'persediaan 500 pcs x 1.050');
+
+    // Cek konsistensi
+    for (final c in lap.cek) {
+      expect(c.menurutJurnal, closeTo(c.menurutData, 0.5), reason: c.nama);
+    }
+
+    // Posting kedua kali idempoten
+    final postingUlang = await r.postingJurnal('2026-12-01');
+    expect(postingUlang, equals(0), reason: 'posting kedua kali idempoten (0 jurnal baru)');
+  });
 }
