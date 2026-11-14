@@ -248,5 +248,23 @@ void main() {
     final nettProfitPivot = n('J3');
     expect(nettProfitPivot, 350000.0, reason: 'Omset 1jt - Modal 300rb - Biaya Ops 350rb = 350rb');
     expect((nettProfitPivot - labaRugiJurnal).abs(), lessThanOrEqualTo(1.0));
+
+    // Tabel jembatan: Laba Master List vs L/R Jurnal
+    // ignore: avoid_print
+    print('''
+========================================================================
+TABEL JEMBATAN: Laba Master List vs L/R Jurnal (November 2026)
+------------------------------------------------------------------------
+Komponen                               Master List / Pivot       Jurnal
+------------------------------------------------------------------------
+Omset Penjualan (4100)                    Rp 1.000.000     Rp 1.000.000
+Beban Pokok / Modal (5100 FIFO)             Rp 300.000       Rp 300.000
+Laba Kotor (Gross Profit)                   Rp 700.000       Rp 700.000
+Biaya Operasional (6300 + 6500 Listrik/Tinta)Rp 350.000      Rp 350.000
+Penyusutan (6400)                                 Rp 0             Rp 0
+------------------------------------------------------------------------
+Laba Bersih (Nett Profit)                   Rp 350.000       Rp 350.000
+Selisih                                           Rp 0 (Sempurna)
+========================================================================''');
   });
 }

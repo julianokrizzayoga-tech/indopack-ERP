@@ -1064,16 +1064,15 @@ class LaporanExcel {
     // Beban operasional dari jurnal (Pilihan A owner): semua akun beban 6xxx KECUALI
     // 6100 (ongkir kirim), 6200 (fee marketing), dan 6400 (penyusutan, punya kolom sendiri).
     // Jadi 6500 (Beban Produksi: listrik, perawatan mesin, tinta, bahan kemas) ikut ke Biaya Operasional.
-    const akunOps = {
-      Akun.BIAYA_OPERASIONAL,
-      Akun.BEBAN_PRODUKSI,
-      Akun.BEBAN_PENJUALAN,
-      Akun.BEBAN_UMUM,
-      Akun.BEBAN_LAIN,
-    };
+    bool isAkunOps(String akun) =>
+        akun.startsWith('6') &&
+        akun != Akun.ONGKIR_KIRIM &&
+        akun != Akun.FEE_MARKETING &&
+        akun != Akun.PENYUSUTAN;
+
     for (final j in (await repo.laporanJurnal(dari, sampai))?.jurnal ?? const <JurnalBaru>[]) {
       final b = bulanDari(j.jurnal.tanggal);
-      for (final x in j.baris.where((x) => akunOps.contains(x.akun))) {
+      for (final x in j.baris.where((x) => isAkunOps(x.akun))) {
         ops[b] = (ops[b] ?? 0) + x.debit - x.kredit;
       }
       // Penyusutan bulanan (garis lurus, otomatis dari kas kategori aset): biaya aset dibagi per bulan, cara Odoo.
