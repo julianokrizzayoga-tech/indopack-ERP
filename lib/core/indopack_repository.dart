@@ -2899,6 +2899,7 @@ class IndopackRepository {
       db.store.hutangPiutangs[id] = HutangPiutangEntity(
         id: id,
         tipe: 'HUTANG',
+        pihakId: inv.customerId,
         pihak: db.store.customers[inv.customerId]?.namaCustomer ?? 'Customer',
         keterangan: 'Kelebihan bayar ${inv.nomorInvoice} setelah sisa pesanan ditutup (refund atau potong ke pesanan berikutnya)',
         nominal: dibayar - total,
@@ -3595,6 +3596,7 @@ class IndopackRepository {
       final hp = HutangPiutangEntity(
         id: 'HTG-LEBIH-${payment.id}',
         tipe: 'HUTANG',
+        pihakId: inv.customerId,
         pihak: db.store.customers[inv.customerId]?.namaCustomer ?? 'Customer',
         keterangan:
             'Kelebihan bayar ${inv.nomorInvoice} (refund atau potong ke pesanan berikutnya)',
@@ -4095,6 +4097,7 @@ class IndopackRepository {
       final hp = HutangPiutangEntity(
         id: 'HTG-REFUND-$invoiceId',
         tipe: 'HUTANG',
+        pihakId: invoice.customerId,
         pihak:
             db.store.customers[invoice.customerId]?.namaCustomer ?? 'Customer',
         keterangan:
@@ -8141,6 +8144,7 @@ class IndopackRepository {
       final hp = HutangPiutangEntity(
         id: 'HTG-RETUR-${retur.id}',
         tipe: 'HUTANG',
+        pihakId: inv.customerId,
         pihak: customer?.namaCustomer ?? 'Customer',
         keterangan:
             'Kredit retur pesanan ${inv.nomorInvoice} (${retur.qty} ${prod.unit} ${retur.kodeBarang})',
@@ -8211,9 +8215,11 @@ class IndopackRepository {
       if (!PREFIX_KREDIT_CUSTOMER.any((p) => hp.id.startsWith(p))) continue;
       final asalId = pesananAsal(hp);
       final asal = asalId != null ? db.store.invoices[asalId] : null;
-      final match = asal != null
-          ? asal.customerId == customerId
-          : hp.pihak.toLowerCase() == nama.toLowerCase();
+      final match = (hp.pihakId != null && hp.pihakId!.isNotEmpty)
+          ? hp.pihakId == customerId
+          : (asal != null
+              ? asal.customerId == customerId
+              : hp.pihak.toLowerCase() == nama.toLowerCase());
       if (!match) continue;
       final sisa = hp.nominal - _getPaidForHutangPiutang(hp.id);
       if (sisa > 0.5) out.add((hp, sisa));
