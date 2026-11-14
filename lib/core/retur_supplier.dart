@@ -13,15 +13,15 @@ export 'akuntansi.dart' show prefixHutangReturSupplier, prefixPiutangReturSuppli
 
 extension ReturSupplier on IndopackRepository {
   /// Hutang pembelian (dari barang masuk / PO) ke [supplier] yang masih bersisa, terlama dulu.
-  List<HutangPiutangEntity> hutangPembelianTerbuka(String supplier) {
-    final supId = idSupplierDari(supplier);
+  List<HutangPiutangEntity> hutangPembelianTerbuka(String supplier, {String? supplierId}) {
+    final supId = (supplierId != null && supplierId.isNotEmpty) ? supplierId : idSupplierDari(supplier);
     final nama = supplier.trim().toLowerCase();
     final supNama = db.store.suppliers[supId]?.nama.trim().toLowerCase() ?? nama;
     return db.store.hutangPiutangs.values
         .where((h) {
           if (h.tipe != 'HUTANG' || h.nominal <= 0) return false;
           final hSupId = idSupplierDari(h.pihakId ?? h.pihak);
-          final cocok = hSupId == supId ||
+          final cocok = (supId.isNotEmpty && (h.pihakId == supId || hSupId == supId)) ||
               h.pihak.trim().toLowerCase() == nama ||
               h.pihak.trim().toLowerCase() == supNama;
           if (!cocok) return false;
@@ -38,10 +38,13 @@ extension ReturSupplier on IndopackRepository {
     required String kodeBarang,
     required int qty,
     required String supplier,
+    String? supplierId,
     required String alasan,
     String referensiDoc = '',
   }) async {
-    if (supplier.trim().isEmpty) throw ArgumentError('Pilih supplier tujuan retur.');
+    final supId = (supplierId != null && supplierId.isNotEmpty) ? supplierId : idSupplierDari(supplier);
+    final supNama = db.store.suppliers[supId]?.nama ?? supplier.trim();
+    if (supplier.trim().isEmpty && supNama.isEmpty) throw ArgumentError('Pilih supplier tujuan retur.');
 
     final fifo = await recordReturBarang(
       kodeBarang: kodeBarang,
@@ -103,21 +106,20 @@ extension ReturSupplier on IndopackRepository {
     }
 
     var sisa = nilai;
-    for (final h in hutangPembelianTerbuka(supplier)) {
+    for (final h in hutangPembelianTerbuka(supplier, supplierId: supId)) {
       if (sisa <= 0.5) break;
       final bisa = sisaHutangPiutang(h);
       if (bisa <= 0.5) continue;
       final potong = math.min(sisa, bisa);
       final kreditId = '$prefixHutangReturSupplier${h.id}-${mutasi.id}';
-      final supId = idSupplierDari(supplier);
-      final supNama = db.store.suppliers[supId]?.nama ?? h.pihak;
+      final itemSupNama = db.store.suppliers[supId]?.nama ?? h.pihak;
       final targetPoId = h.poId ?? poAsalId;
 
       // Audit T30 (D4): retur membuat dokumen kredit tertaut PO asal barang, bukan mengubah nominal hutang lama.
       db.store.hutangPiutangs[kreditId] = HutangPiutangEntity(
         id: kreditId,
         tipe: 'HUTANG',
-        pihak: supNama,
+        pihak: itemSupNama,
         pihakId: supId,
         keterangan: 'Nota kredit retur ${mutasi.qty} pcs $kodeBarang ($ref)',
         nominal: -potong,
@@ -133,8 +135,6 @@ extension ReturSupplier on IndopackRepository {
     }
     if (sisa > 0.5) {
       final id = '$prefixPiutangReturSupplier${mutasi.id}';
-      final supId = idSupplierDari(supplier);
-      final supNama = db.store.suppliers[supId]?.nama ?? supplier.trim();
       db.store.hutangPiutangs[id] = HutangPiutangEntity(
         id: id,
         tipe: 'PIUTANG',
