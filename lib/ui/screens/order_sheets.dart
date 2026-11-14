@@ -487,7 +487,7 @@ Future<void> batalDialog(BuildContext context, InvoiceWithDetails d) async {
             if (d.totalPaid > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: KV('Sudah dibayar ${rp(d.totalPaid)}', 'jadi kredit / refund'),
+                child: KV('Sudah dibayar ${rp(d.totalPaid)}', 'catat refund dulu'),
               ),
             const SizedBox(height: 14),
             Row(children: [
