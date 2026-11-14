@@ -537,6 +537,7 @@ extension CashflowTransactionEntityJson on CashflowTransactionEntity {
         'createdAt': createdAt,
         'oleh': oleh,
         'ppn': ppn,
+        'potongKasbon': potongKasbon,
       };
 }
 
@@ -559,6 +560,7 @@ CashflowTransactionEntity cashflowTransactionEntityFromJson(Map<String, dynamic>
       createdAt: (m['createdAt'] as num).toInt(),
       oleh: m['oleh'] as String?,
       ppn: (m['ppn'] as num?)?.toDouble() ?? 0.0,
+      potongKasbon: (m['potongKasbon'] as num?)?.toDouble() ?? 0.0,
     );
 
 extension CashflowCategoryEntityJson on CashflowCategoryEntity {

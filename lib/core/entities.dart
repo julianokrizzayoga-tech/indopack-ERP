@@ -1414,6 +1414,8 @@ class CashflowTransactionEntity {
   final String? oleh;
   /// PPN Masukan di dalam nominal (pembelian tunai dari supplier PKP).
   final double ppn;
+  /// Potongan kasbon karyawan saat bayar gaji bersih (P1-3).
+  final double potongKasbon;
 
   const CashflowTransactionEntity({
     required this.id,
@@ -1434,6 +1436,7 @@ class CashflowTransactionEntity {
     int? createdAt,
     this.oleh,
     this.ppn = 0.0,
+    this.potongKasbon = 0.0,
   })  : timestamp = timestamp ?? 0,
         createdAt = createdAt ?? 0;
 
@@ -1456,6 +1459,7 @@ class CashflowTransactionEntity {
     int? createdAt,
     String? oleh,
     double? ppn,
+    double? potongKasbon,
   }) =>
       CashflowTransactionEntity(
         id: id ?? this.id,
@@ -1476,6 +1480,7 @@ class CashflowTransactionEntity {
         createdAt: createdAt ?? this.createdAt,
         oleh: oleh ?? this.oleh,
         ppn: ppn ?? this.ppn,
+        potongKasbon: potongKasbon ?? this.potongKasbon,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1497,6 +1502,7 @@ class CashflowTransactionEntity {
         'createdAt': createdAt,
         if (oleh != null) 'oleh': oleh,
         'ppn': ppn,
+        'potongKasbon': potongKasbon,
       };
 
   factory CashflowTransactionEntity.fromFirestore(String id, Map<String, dynamic> data) => CashflowTransactionEntity(
@@ -1518,6 +1524,7 @@ class CashflowTransactionEntity {
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
         oleh: data['oleh'] as String?,
         ppn: (data['ppn'] as num?)?.toDouble() ?? 0.0,
+        potongKasbon: (data['potongKasbon'] as num?)?.toDouble() ?? 0.0,
       );
 }
 

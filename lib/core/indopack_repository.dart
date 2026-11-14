@@ -4179,7 +4179,7 @@ class IndopackRepository {
     if (hp.nominal <= 0) return 0.0;
     final kredit = db.store.hutangPiutangs.values
         .where((x) =>
-            x.tipe == 'HUTANG' &&
+            x.tipe == hp.tipe &&
             x.nominal < 0 &&
             ((hp.poId != null && x.poId == hp.poId) ||
                 x.id.contains(hp.id) ||
@@ -5207,7 +5207,7 @@ class IndopackRepository {
     ..sort((a, b) => a.tanggal.compareTo(b.tanggal));
 
   double sisaKasbon(KaryawanEntity k) =>
-      kasbonTerbuka(k).fold(0.0, (s, h) => s + math.max(0.0, h.nominal - _getPaidForHutangPiutang(h.id)));
+      kasbonTerbuka(k).fold(0.0, (s, h) => s + math.max(0.0, sisaHutangPiutang(h)));
 
   /// Kasbon: kas keluar kategori "Kasbon karyawan" + piutang karyawan, dipotong saat gajian.
   Future<void> beriKasbon(KaryawanEntity k, double nominal, {String? tanggal, String? sumberDana, bool tunai = true}) async {
@@ -5273,7 +5273,7 @@ class IndopackRepository {
   String? keteranganGaji(RincianGaji r) =>
       db.store.cashflowTransactions.values.where((t) => t.referensiTransaksi == r.ref).firstOrNull?.keterangan;
 
-  /// Bayar gaji: kas keluar kategori "Gaji" sebesar total gaji, lalu kasbon dilunasi lewat potong gaji.
+  /// Bayar gaji: kas keluar kategori "Gaji" sebesar gaji bersih (setelah potong kasbon), lalu kasbon dilunasi lewat potong gaji tanpa kas masuk.
   Future<void> bayarGaji(RincianGaji r, {String? tanggal, String? sumberDana, bool tunai = false}) async {
     if (keteranganGaji(r) != null) throw StateError('Gaji ${r.karyawan.nama} periode ini sudah dibayar');
     if (r.bruto <= 0) throw ArgumentError('Total gaji ${r.karyawan.nama} masih kosong');
@@ -5284,7 +5284,8 @@ class IndopackRepository {
       id: 'CSH-GAJI-$now-${_nextSeq()}',
       tanggal: t,
       timestamp: now,
-      nominal: r.bruto,
+      nominal: r.dibayar,
+      potongKasbon: r.kasbon,
       kategori: 'Gaji',
       tipe: 'KELUAR',
       metodePembayaran: tunai ? 'Kas Tunai' : 'Transfer Bank',
@@ -5296,9 +5297,24 @@ class IndopackRepository {
     var sisa = r.kasbon;
     for (final h in kasbonTerbuka(r.karyawan)) {
       if (sisa <= 0.5) break;
-      final j = math.min(sisa, h.nominal - _getPaidForHutangPiutang(h.id));
+      final sisaH = math.max(0.0, sisaHutangPiutang(h));
+      final j = math.min(sisa, sisaH);
       if (j <= 0) continue;
-      await recordHutangPiutangPayment(id: h.id, jumlah: j, tanggal: t, metode: 'Potong gaji', catatan: 'potong gaji ${r.labelPeriode}');
+      if (sisaH - j <= 0.5) {
+        db.store.hutangPiutangs[h.id] = h.copyWith(status: 'Lunas');
+      } else {
+        final potonganId = 'PTG-KASBON-POTONG-${h.id}-$now-${_nextSeq()}';
+        db.store.hutangPiutangs[potonganId] = HutangPiutangEntity(
+          id: potonganId,
+          tipe: 'PIUTANG',
+          pihak: h.pihak,
+          keterangan: 'Potong gaji ${r.labelPeriode} (${h.id})',
+          nominal: -j,
+          tanggal: t,
+          status: 'Lunas',
+          createdAt: now,
+        );
+      }
       sisa -= j;
     }
   }

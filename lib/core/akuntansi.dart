@@ -416,6 +416,13 @@ String akunBeban(CashflowTransactionEntity tx, Map<String, String>? kelompok) {
   return KELOMPOK_BEBAN[kelompok[tx.kategori]] ?? Akun.BIAYA_OPERASIONAL;
 }
 
+double _ekstrakPotongKasbon(String ket) {
+  final m = RegExp(r'potong kasbon\s*[−-]?\s*(?:Rp\s*)?([0-9.,]+)', caseSensitive: false).firstMatch(ket);
+  if (m == null) return 0.0;
+  final raw = m.group(1)!.replaceAll('.', '').replaceAll(',', '.');
+  return double.tryParse(raw) ?? 0.0;
+}
+
 RencanaJurnal? jurnalKas(
   CashflowTransactionEntity tx,
   HutangPiutangEntity? hp, [
@@ -427,6 +434,33 @@ RencanaJurnal? jurnalKas(
     return null;
   }
   final masuk = tx.tipe == 'MASUK';
+
+  // Gaji bersih (P1-3, temuan G1): kas keluar sebesar gaji bersih yang diterima karyawan.
+  // Bila ada potongan kasbon, jurnal memuat Dr Beban Gaji bruto / Cr Piutang Kasbon (1210) / Cr Kas bersih.
+  if (tx.kategori == 'Gaji' && !masuk) {
+    final kasbon = tx.potongKasbon > 0 ? tx.potongKasbon : _ekstrakPotongKasbon(tx.keterangan);
+    if (kasbon > 0) {
+      final lawan = akunBeban(tx, kelompokBeban);
+      final ket = _takeStr('${tx.kategori}: ${tx.keterangan}', 160);
+      final ref = tx.referensiTransaksi ?? tx.id;
+      final kKas = bulatAkun(tx.nominal);
+      final kKasbon = bulatAkun(kasbon);
+      final dBeban = bulatAkun(tx.nominal + kasbon);
+      return RencanaJurnal(
+        kunci: 'KAS-${tx.id}',
+        tanggal: normalTanggal(tx.tanggal),
+        referensi: ref,
+        keterangan: ket,
+        baris: [
+          BarisJurnal(lawan, dBeban, 0.0, pesanan),
+          BarisJurnal(Akun.PIUTANG_LAIN, 0.0, kKasbon, pesanan),
+          if (kKas > 0)
+            BarisJurnal(Akun.KAS, 0.0, kKas, pesanan),
+        ],
+      );
+    }
+  }
+
   String lawan;
   if (hp != null) {
     lawan = akunHutangPiutang(hp);
