@@ -8129,9 +8129,13 @@ class IndopackRepository {
         .firstOrNull;
     final unitPrice = matchedItem?.hargaSatuan ??
         (prod.hargaJual > 0 ? prod.hargaJual : prod.harga);
+    final rasioDiskonNominal = (inv.subtotal > 0 && inv.diskonNominal > 0)
+        ? inv.diskonNominal / inv.subtotal
+        : 0.0;
+    final pengaliDiskon = (1 - inv.diskonPersen / 100.0) * (1 - rasioDiskonNominal);
     final credit = unitPrice *
         retur.qty *
-        (1 - inv.diskonPersen / 100.0) *
+        pengaliDiskon *
         (inv.ppnPersen > 0 && !inv.ppnTermasuk ? 1 + inv.ppnPersen / 100.0 : 1.0);
     final newTotal = math.max(0.0, inv.totalAkhir - credit);
     final totalPaid = db.store.payments.values
