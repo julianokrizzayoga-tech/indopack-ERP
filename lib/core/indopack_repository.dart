@@ -3597,12 +3597,23 @@ class IndopackRepository {
     String? buktiPath,
     String? sumberDana = 'BCA',
     String? catatan,
+    String? requestId,
   }) async {
     final inv = db.store.invoices[invoiceId];
     if (inv == null) throw ArgumentError('Invoice tidak ditemukan!');
     if (jumlah <= 0.0) {
       throw ArgumentError('Nominal pembayaran harus lebih dari 0');
     }
+
+    final payId = (requestId != null && requestId.trim().isNotEmpty)
+        ? 'PAY-$invoiceId-${requestId.trim()}'
+        : 'PAY-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}';
+
+    // Idempotensi: jika ID pembayaran ini sudah pernah dicatat, jangan lakukan duplikasi
+    if (db.store.payments.containsKey(payId)) {
+      return;
+    }
+
     if (inv.statusApproval == 'Draft') {
       throw StateError(
           'Pesanan ${inv.nomorInvoice} masih Draft. Konfirmasi pesanan dulu sebelum mencatat pembayaran.');
@@ -3636,7 +3647,7 @@ class IndopackRepository {
     final dipakaiTagihan = math.min(jumlah, math.max(0.0, sisa));
     final kelebihan = jumlah - dipakaiTagihan;
     final payment = PaymentEntity(
-      id: 'PAY-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}',
+      id: payId,
       invoiceId: invoiceId,
       tanggal: tanggal,
       jumlah: dipakaiTagihan,
@@ -3662,8 +3673,11 @@ class IndopackRepository {
     }
     await _mulaiProduksiJikaSiap(invoiceId);
 
+    final cshId = (requestId != null && requestId.trim().isNotEmpty)
+        ? 'CSH-$invoiceId-${requestId.trim()}'
+        : 'CSH-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}';
     final cashflow = CashflowTransactionEntity(
-      id: 'CSH-${DateTime.now().millisecondsSinceEpoch}-${_nextSeq()}',
+      id: cshId,
       tanggal: tanggal,
       nominal: jumlah,
       kategori: 'Penjualan',
@@ -3677,6 +3691,7 @@ class IndopackRepository {
       statusApproval: 'Disetujui',
       referensiTransaksi: inv.nomorInvoice,
     );
+    db.store.cashflowTransactions[cashflow.id] = cashflow;
     db.store.cashflowTransactions[cashflow.id] = cashflow;
 
     final allPayments = db.store.payments.values

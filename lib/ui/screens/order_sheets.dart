@@ -45,6 +45,7 @@ Future<void> catatBayarSheet(BuildContext context, InvoiceWithDetails d) {
   var tanggal = isoTgl(DateTime.now());
   String? bukti;
   var busy = false;
+  final formRequestId = '${DateTime.now().millisecondsSinceEpoch}';
 
   return showGkSheet<void>(
     context,
@@ -128,7 +129,7 @@ Future<void> catatBayarSheet(BuildContext context, InvoiceWithDetails d) {
               lebih >= -0.5 ? 'Simpan · Lunas' : 'Simpan',
               icon: Icons.check_rounded,
               busy: busy,
-              onTap: ke >= 3 || pilih == null || nilai <= 0
+              onTap: busy || ke >= 3 || pilih == null || nilai <= 0
                   ? null
                   : () async {
                       set(() => busy = true);
@@ -143,6 +144,7 @@ Future<void> catatBayarSheet(BuildContext context, InvoiceWithDetails d) {
                             metode: m.tunai ? 'Tunai' : 'Transfer Bank ${m.nama}',
                             buktiPath: bukti,
                             sumberDana: m.nama,
+                            requestId: formRequestId,
                           );
                           return true;
                         },
