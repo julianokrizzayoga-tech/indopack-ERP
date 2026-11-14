@@ -4555,9 +4555,9 @@ class IndopackRepository {
     return out;
   }
 
-  Future<int> postingJurnal([String? hariIni]) async {
+  Future<int> postingJurnal([String? hariIni, List<RencanaJurnal>? rencanaOverride]) async {
     final tgl = hariIni ?? Formatters.getCurrentDateStr();
-    final rencana = _rencanaJurnalSemua(tgl);
+    final rencana = rencanaOverride ?? _rencanaJurnalSemua(tgl);
     final kunciRencana = rencana.map((r) => r.kunci).toSet();
     final tandaTutup = db.store.jurnals.values
         .where((j) => j.kunci == KUNCI_TUTUP_BUKU)
@@ -4594,6 +4594,17 @@ class IndopackRepository {
     }
     if (baru.isEmpty) return 0;
     for (final j in baru) {
+      // P1-4 (temuan LP-5): Assert total debit = total kredit per JurnalBaru sebelum disimpan
+      final totalDebit = bulatAkun(j.baris.fold<double>(0.0, (s, b) => s + b.debit));
+      final totalKredit = bulatAkun(j.baris.fold<double>(0.0, (s, b) => s + b.kredit));
+      if ((totalDebit - totalKredit).abs() > 0.01) {
+        throw StateError(
+          'Jurnal ${j.jurnal.kunci} (${j.jurnal.id}) tidak seimbang: debit=$totalDebit, kredit=$totalKredit',
+        );
+      }
+      assert((totalDebit - totalKredit).abs() <= 0.01,
+          'Jurnal ${j.jurnal.kunci} (${j.jurnal.id}) tidak seimbang: debit=$totalDebit, kredit=$totalKredit');
+
       db.store.jurnals[j.jurnal.id] = j.jurnal;
       db.store.jurnalBaris.addAll(j.baris);
       try {
