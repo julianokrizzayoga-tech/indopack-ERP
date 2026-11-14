@@ -3145,16 +3145,59 @@ class IndopackRepository {
       catatan: 'Siap Muat',
       status: 'DALAM_PENGIRIMAN',
     );
-    db.store.suratJalans[sj.id] = sj;
-    _ongkirOtomatis(sj.id);
-    await keluarkanStokTerkirim(tanggal);
-    logActivity(
-      tipe: 'DELIVERY',
-      judul: 'Pesanan dikirim',
-      deskripsi: '${inv.nomorInvoice} · SJ ${sj.nomorSuratJalan} · $kurir · jam $jam',
-      refId: sj.id,
-    );
-    return db.store.suratJalans[sj.id]!;
+    final tgl = tanggal ?? Formatters.getCurrentDateStr();
+    final items = db.store.invoiceItems.values
+        .where((i) => i.invoiceId == invoiceId)
+        .toList();
+
+    // Snapshot state untuk atomisitas & rollback bila ada kegagalan di stok
+    final prevSj = db.store.suratJalans[sj.id];
+    final prevInv = db.store.invoices[invoiceId];
+    final prevMovementsLength = db.stockMovements.length;
+    final prevBatchesLength = db.stockBatches.length;
+    final prevProducts = {
+      for (final it in items)
+        if (db.store.products.containsKey(it.kodeBarang))
+          it.kodeBarang: db.store.products[it.kodeBarang]!,
+    };
+
+    try {
+      if (!stokSudahKeluarPembukaan(inv)) {
+        await _deductStockForInvoice(inv, items);
+      }
+      db.store.invoices[invoiceId] = inv.copyWith(tanggalKirim: tgl);
+      for (final it in items) {
+        await _syncProductByKodeSafely(it.kodeBarang);
+      }
+      db.store.suratJalans[sj.id] = sj;
+      _ongkirOtomatis(sj.id);
+      logActivity(
+        tipe: 'DELIVERY',
+        judul: 'Pesanan dikirim',
+        deskripsi: '${inv.nomorInvoice} · SJ ${sj.nomorSuratJalan} · $kurir · jam $jam',
+        refId: sj.id,
+      );
+      return db.store.suratJalans[sj.id]!;
+    } catch (e) {
+      if (prevSj != null) {
+        db.store.suratJalans[sj.id] = prevSj;
+      } else {
+        db.store.suratJalans.remove(sj.id);
+      }
+      if (prevInv != null) {
+        db.store.invoices[invoiceId] = prevInv;
+      }
+      if (db.stockMovements.length > prevMovementsLength) {
+        db.stockMovements.length = prevMovementsLength;
+      }
+      if (db.stockBatches.length > prevBatchesLength) {
+        db.stockBatches.length = prevBatchesLength;
+      }
+      for (final entry in prevProducts.entries) {
+        db.store.products[entry.key] = entry.value;
+      }
+      rethrow;
+    }
   }
 
   Future<void> _mulaiProduksiJikaSiap(String invoiceId) async {
