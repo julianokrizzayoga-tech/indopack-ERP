@@ -4,7 +4,7 @@ import 'aturan_mutasi.dart';
 import 'catat_galat.dart';
 import 'entities.dart';
 import 'firestore_sync_manager.dart';
-import 'helpers.dart' show BarisMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK;
+import 'helpers.dart' show BarisMutasiBank, Formatters, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK;
 import 'indopack_repository.dart';
 import 'kategori_kas.dart';
 import 'mutasi_bayar.dart';
@@ -131,6 +131,24 @@ extension MutasiBankExtension on IndopackRepository {
       final m = db.bankMutations.where((x) => x.id == p.mutasiId).firstOrNull;
       if (m == null || m.isMatched) continue;
       if (p.kategori.trim().isEmpty) throw ArgumentError('Pilih kategori untuk semua baris yang dicatat.');
+
+      // P1-5 (temuan LB-7): Kategori "Penjualan" ditolak untuk mutasi masuk yang cocok dengan invoice terbuka.
+      final masuk = m.keterangan.startsWith(PREFIX_MUTASI_MASUK);
+      if (masuk && p.kategori.trim().toLowerCase().startsWith('penjualan')) {
+        final cocok = saranInvoiceMutasi(m) != null ||
+            db.store.invoices.values.any((i) =>
+                i.statusApproval == 'Disetujui' &&
+                i.statusPesanan.toLowerCase() != 'batal' &&
+                i.remainingAmount > 0.5 &&
+                (i.remainingAmount - m.nominal).abs() < 1);
+        if (cocok) {
+          throw ArgumentError(
+            'Mutasi masuk ${Formatters.formatRupiah(m.nominal)} cocok dengan invoice terbuka. '
+            'Gunakan lunasiDariMutasi agar tidak terjadi pencatatan penjualan ganda.',
+          );
+        }
+      }
+
       try {
         cekPeriode(normalTanggal(m.tanggal));
       } on Object {
