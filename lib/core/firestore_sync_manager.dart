@@ -156,6 +156,9 @@ class FirestoreSyncManager {
   /// Nonaktifkan panggilan jaringan saat unit test murni berjalan.
   static bool disableCloudForTesting = false;
 
+  /// Hook pengujian: mencatat penulisan yang dikirim ke server Firestore.
+  static void Function(String collection, String docId, Map<String, dynamic> data)? onSyncWrite;
+
   static FirebaseFirestore? _tryFirestore() {
     if (disableCloudForTesting) return null;
     try {
@@ -784,6 +787,7 @@ class FirestoreSyncManager {
 
   /// Stok dikirim sebagai selisih sejak sync terakhir lewat `FieldValue.increment` atomik, bukan angka akhir.
   static Future<void> syncProduct(ProductEntity product, int deltaStok) async {
+    onSyncWrite?.call('products', product.kodeBarang, product.toFirestoreMap());
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -866,6 +870,65 @@ class FirestoreSyncManager {
     }
   }
 
+  /// Tulis kumpulan entitas sekaligus dalam satu WriteBatch ke Firestore.
+  static Future<void> commitBatch({
+    List<ProductEntity> products = const [],
+    List<StockBatchEntity> batches = const [],
+    HutangPiutangEntity? hutang,
+    CashflowTransactionEntity? cashflowBeli,
+    CashflowTransactionEntity? cashflowOngkir,
+    PurchaseOrderEntity? po,
+    List<PurchaseOrderItemEntity> poItems = const [],
+  }) async {
+    for (final p in products) {
+      onSyncWrite?.call('products', p.kodeBarang, p.toFirestoreMap());
+    }
+    for (final b in batches) {
+      onSyncWrite?.call('stock_batches', b.id, b.toFirestoreMap());
+    }
+    if (hutang != null) {
+      onSyncWrite?.call('debts', hutang.id, hutang.toFirestoreMap());
+    }
+    if (cashflowBeli != null) {
+      onSyncWrite?.call('cashflow_transactions', cashflowBeli.id, cashflowBeli.toFirestoreMap());
+    }
+    if (cashflowOngkir != null) {
+      onSyncWrite?.call('cashflow_transactions', cashflowOngkir.id, cashflowOngkir.toFirestoreMap());
+    }
+    if (po != null) {
+      onSyncWrite?.call('purchase_orders', po.id, po.toFirestoreMap(poItems));
+    }
+
+    if (isApplyingRemoteChanges) return;
+    final fs = _tryFirestore();
+    if (fs == null) return;
+    try {
+      final b = fs.batch();
+      for (final p in products) {
+        b.set(fs.collection('products').doc(p.kodeBarang), p.toFirestoreMap(), SetOptions(merge: true));
+      }
+      for (final item in batches) {
+        b.set(fs.collection('stock_batches').doc(item.id), item.toFirestoreMap(), SetOptions(merge: true));
+      }
+      if (hutang != null) {
+        b.set(fs.collection('debts').doc(hutang.id), hutang.toFirestoreMap(), SetOptions(merge: true));
+      }
+      if (cashflowBeli != null) {
+        b.set(fs.collection('cashflow_transactions').doc(cashflowBeli.id), cashflowBeli.toFirestoreMap(), SetOptions(merge: true));
+      }
+      if (cashflowOngkir != null) {
+        b.set(fs.collection('cashflow_transactions').doc(cashflowOngkir.id), cashflowOngkir.toFirestoreMap(), SetOptions(merge: true));
+      }
+      if (po != null) {
+        b.set(fs.collection('purchase_orders').doc(po.id), po.toFirestoreMap(poItems), SetOptions(merge: true));
+      }
+      await b.commit();
+    } catch (e) {
+      catatGalat('commitBatch', e);
+      rethrow;
+    }
+  }
+
   static Future<void> syncCustomer(CustomerEntity customer) async {
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
@@ -928,6 +991,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncHutangPiutang(HutangPiutangEntity item) async {
+    onSyncWrite?.call('debts', item.id, item.toFirestoreMap());
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1034,6 +1098,7 @@ class FirestoreSyncManager {
   /// Batch baru dikirim utuh ([delta] null); sesudahnya sisa dikirim sebagai selisih lewat
   /// `FieldValue.increment`, supaya pemakaian dari beberapa HP tidak saling menimpa.
   static Future<void> syncBatch(StockBatchEntity b, int? delta) async {
+    onSyncWrite?.call('stock_batches', b.id, b.toFirestoreMap());
     final fs = _tryFirestore();
     if (fs == null) return;
     try {

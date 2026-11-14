@@ -1054,6 +1054,10 @@ class IndopackRepository {
   final AppDatabase db;
   static int _seq = 100;
   static int _nextSeq() => _seq++;
+  static int nextSeq() => _nextSeq();
+
+  String hitungJatuhTempo(String tanggal, int days) => _addDays(tanggal, days);
+  double getPaidForHutangPiutang(String hpId) => _getPaidForHutangPiutang(hpId);
 
   IndopackRepository([AppDatabase? database]) : db = database ?? AppDatabase() {
     db.log.onUbah = _lacakPerubahan;

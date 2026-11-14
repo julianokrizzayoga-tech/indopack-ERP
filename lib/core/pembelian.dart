@@ -1,5 +1,8 @@
 // Terima barang dari PO: urutan sama dengan RestockScreen.kt (konfirmasi masuk).
+import 'dart:math' as math;
+import 'akuntansi.dart' show normalTanggal;
 import 'entities.dart';
+import 'firestore_sync_manager.dart';
 import 'helpers.dart' show Formatters;
 import 'indopack_repository.dart';
 import 'payment_methods.dart';
@@ -68,18 +71,9 @@ Future<void> terimaPo(
   final now = DateTime.now().millisecondsSinceEpoch;
   final tunai = rekening?.tunai ?? false;
 
-  // Snapshot sebelum menulis untuk rollback jika terjadi galat di tengah jalan
-  final prevMovementsLength = r.db.stockMovements.length;
-  final prevBatchesLength = r.db.stockBatches.length;
-  final prevProducts = <String, ProductEntity>{
-    for (final b in baris.where((b) => b.baik > 0))
-      b.item.kodeBarang: r.db.store.products[b.item.kodeBarang]!,
-  };
-  final prevPenawaranValues = Map<String, PenawaranSupplierEntity>.from(r.db.store.penawaranSuppliers);
-  final prevPriceHistoriesLength = r.db.priceHistories.length;
-  final prevHutangKeys = r.db.store.hutangPiutangs.keys.toSet();
-  final prevCashflowKeys = r.db.store.cashflowTransactions.keys.toSet();
-  final prevPo = r.db.store.purchaseOrders[po.id];
+  if (tempo && (nilai + ppn) <= 0.0) {
+    throw ArgumentError('Nominal utang harus lebih dari 0');
+  }
 
   // Alokasi ongkir pabrik ke modal per pcs (ERPNext Landed Cost Voucher: Amount vs Rata per pcs)
   double ongkirPerPcsUntuk(BarisTerima b) {
@@ -90,106 +84,222 @@ Future<void> terimaPo(
     return (b.item.hargaSatuan / nilai) * ongkir;
   }
 
-  try {
-    for (final b in baris.where((b) => b.baik > 0)) {
-      final perPcs = ongkirPerPcsUntuk(b);
-      await r.restockManual(
-        kodeBarang: b.item.kodeBarang,
-        qty: b.baik,
+  final productsToCommit = <ProductEntity>[];
+  final batchesToCommit = <StockBatchEntity>[];
+  final movementsToCommit = <StockMovementEntity>[];
+  final priceHistoriesToCommit = <PriceHistoryEntity>[];
+  final penawaranToCommit = <PenawaranSupplierEntity>[];
+
+  final nowDt = DateTime.now();
+  final tglDt = DateTime.tryParse(normalTanggal(tgl));
+  final waktu = tglDt == null ? nowDt : DateTime(tglDt.year, tglDt.month, tglDt.day, nowDt.hour, nowDt.minute, nowDt.second);
+  final waktuStr = tglDt == null
+      ? Formatters.getCurrentDateTimeStr()
+      : '${normalTanggal(tgl)} ${nowDt.hour.toString().padLeft(2, '0')}:${nowDt.minute.toString().padLeft(2, '0')}:${nowDt.second.toString().padLeft(2, '0')}';
+
+  var nextMovementId = r.db.nextMovementId();
+
+  for (final b in baris.where((b) => b.baik > 0)) {
+    final p = r.db.store.products[b.item.kodeBarang]!;
+    final perPcs = ongkirPerPcsUntuk(b);
+    final finalHarga = b.item.hargaSatuan + perPcs;
+    final newStock = p.stockQty + b.baik;
+    final baru = finalHarga;
+    final gantiHargaBeli = baru > 0 && (p.hargaBeli - baru).abs() >= 0.01;
+    final newHargaBeli = gantiHargaBeli ? baru : p.hargaBeli;
+
+    final updatedP = p.copyWith(
+      stockQty: newStock,
+      hargaBeli: newHargaBeli,
+      updatedAt: now,
+    );
+    productsToCommit.add(updatedP);
+
+    if (gantiHargaBeli) {
+      priceHistoriesToCommit.add(PriceHistoryEntity(
+        id: r.db.priceHistories.length + priceHistoriesToCommit.length + 1,
+        kodeBarang: p.kodeBarang,
+        jenis: 'BELI',
+        hargaLama: p.hargaBeli,
+        hargaBaru: baru,
         tanggal: tgl,
-        catatan: [
-          'Restock Masuk',
-          'Supplier: $supNama',
-          'Ref: ${po.nomorPO}',
-          if (penerima != null) 'Penerima: $penerima',
-          if (b.reject > 0) 'Reject QC ${b.reject}${b.alasanReject.isEmpty ? '' : ' (${b.alasanReject.join(', ')})'}',
-        ].join(' | '),
-        hargaSatuan: b.item.hargaSatuan + perPcs,
-        fotoLampiranPath: foto,
+        sumber: 'PO ${po.nomorPO}',
+      ));
+    }
+
+    final catatan = [
+      'Restock Masuk',
+      'Supplier: $supNama',
+      'Ref: ${po.nomorPO}',
+      if (penerima != null) 'Penerima: $penerima',
+      if (b.reject > 0) 'Reject QC ${b.reject}${b.alasanReject.isEmpty ? '' : ' (${b.alasanReject.join(', ')})'}',
+    ].join(' | ');
+
+    movementsToCommit.add(StockMovementEntity(
+      id: nextMovementId++,
+      tanggal: waktuStr,
+      kodeBarang: b.item.kodeBarang,
+      tipe: 'MASUK',
+      qty: b.baik,
+      referensi: 'Restock Manual',
+      saldoSetelah: newStock,
+      catatan: catatan,
+      supplierId: supId,
+      hargaSatuan: finalHarga,
+      fotoLampiranPath: foto,
+    ));
+
+    final batchId = 'BATCH-$now-${IndopackRepository.nextSeq()}';
+    batchesToCommit.add(StockBatchEntity(
+      id: batchId,
+      kodeBarang: b.item.kodeBarang,
+      noPoPabrik: po.nomorPO,
+      supplierId: supId,
+      tanggalMasuk: waktu.millisecondsSinceEpoch,
+      qtyMasuk: b.baik,
+      qtyTersisa: b.baik,
+      tersisaTersinkron: b.baik,
+      hargaBeliPabrik: finalHarga,
+    ));
+
+    final pnw = r.penawaranBerlaku(supId, b.item.kodeBarang, qty: b.item.qty, hariIni: tgl) ??
+        r.penawaranBerlaku(supId, b.item.kodeBarang, hariIni: tgl);
+    if (pnw == null || (b.perbaruiPenawaran && (pnw.harga - b.item.hargaSatuan).abs() >= 0.01)) {
+      final lama = r.db.store.penawaranSuppliers.values
+          .where((p) {
+            final pSupId = p.supplierId.isNotEmpty ? p.supplierId : r.idSupplierDari(p.supplier);
+            return (pSupId == supId || p.supplier.trim().toLowerCase() == supNama.trim().toLowerCase()) &&
+                p.kodeBarang == b.item.kodeBarang;
+          })
+          .fold<PenawaranSupplierEntity?>(null, (a, p) => a == null || p.berlakuSampai.compareTo(a.berlakuSampai) > 0 ? p : a);
+      final sampai = DateTime.parse(normalTanggal(tgl)).add(const Duration(days: 30));
+      final berlaku = lama != null && lama.berlakuSampai.compareTo(tgl) >= 0 ? lama.berlakuSampai : IndopackRepository.isoTanggal(sampai);
+      penawaranToCommit.add(PenawaranSupplierEntity(
+        id: lama?.id ?? 'PNW-$now-${b.item.kodeBarang}',
         supplierId: supId,
+        supplier: supNama,
+        kodeBarang: b.item.kodeBarang,
+        harga: b.item.hargaSatuan,
+        minQty: lama?.minQty ?? 0,
+        berlakuSampai: berlaku,
+        catatan: [if ((lama?.catatan ?? '').isNotEmpty) lama!.catatan!, 'Harga dari barang masuk $tgl'].join(' · '),
+        tanggal: tgl,
+        leadTimeHari: lama?.leadTimeHari ?? 0,
+      ));
+    }
+  }
+
+  HutangPiutangEntity? hutangToCommit;
+  if (tempo) {
+    final termin = r.db.store.suppliers[supId]?.terminHari ?? 30;
+    var h = HutangPiutangEntity(
+      id: 'HTG-$now-${IndopackRepository.nextSeq()}',
+      tipe: 'HUTANG',
+      pihak: supNama,
+      pihakId: supId,
+      keterangan: 'Pembelian barang (Ref: ${po.nomorPO.trim().isEmpty ? "-" : po.nomorPO})',
+      nominal: nilai + ppn,
+      tanggal: tgl,
+      jatuhTempo: r.hitungJatuhTempo(perkiraanFaktur ?? tgl, termin),
+      status: 'Belum Lunas',
+      statusFaktur: 'MENUNGGU',
+      perkiraanFaktur: perkiraanFaktur,
+      poId: po.id,
+      ppn: ppn > 0 ? ppn : 0.0,
+    );
+    if (nomorFaktur != null && nomorFaktur.isNotEmpty) {
+      h = h.copyWith(
+        nomorFaktur: nomorFaktur.trim(),
+        tanggalFaktur: tgl,
+        jatuhTempo: r.hitungJatuhTempo(tgl, termin),
+        statusFaktur: 'LENGKAP',
       );
     }
-    // Harga beli master = modal barang masuk terbaru (harga PO + ongkir per pcs), seperti standard_price Odoo.
-    // Dulu tetap harga lama, sehingga HPP invoice dan ACC margin memakai harga yang sudah tidak berlaku.
-    for (final b in baris.where((b) => b.baik > 0)) {
-      final p = r.db.store.products[b.item.kodeBarang];
-      final perPcs = ongkirPerPcsUntuk(b);
-      final baru = b.item.hargaSatuan + perPcs;
-      if (p != null && baru > 0 && (p.hargaBeli - baru).abs() >= 0.01) {
-        await r.saveProduct(p.copyWith(hargaBeli: baru), isNew: false, sumberHarga: 'PO ${po.nomorPO}');
-      }
-      // Penawaran supplier cara Odoo: jika belum ada penawaran berlaku, buat otomatis dari harga PO.
-      // Jika harga PO berbeda dan ditandai perbaruiPenawaran, perbarui penawaran yang berlaku ke harga PO ini.
-      final pnw = r.penawaranBerlaku(supId, b.item.kodeBarang, qty: b.item.qty, hariIni: tgl) ??
-          r.penawaranBerlaku(supId, b.item.kodeBarang, hariIni: tgl);
-      if (pnw == null) {
-        await r.perbaruiPenawaranDariMasuk(supId, b.item.kodeBarang, b.item.hargaSatuan, hariIni: tgl);
-      } else if (b.perbaruiPenawaran && (pnw.harga - b.item.hargaSatuan).abs() >= 0.01) {
-        await r.perbaruiPenawaranDariMasuk(supId, b.item.kodeBarang, b.item.hargaSatuan, hariIni: tgl);
-      }
-    }
-    if (tempo) {
-      // PPN Masukan dari faktur supplier PKP: masuk ke hutang, dipisah ke akun PPN Masukan di jurnal.
-      var h = await r.recordSupplierDebtOnReceipt(supId, nilai + ppn, tgl, po.nomorPO, po.id, perkiraanFaktur);
-      if (ppn > 0) {
-        h = h.copyWith(ppn: ppn);
-        await r.saveHutangPiutang(h);
-      }
-      if (nomorFaktur != null && nomorFaktur.isNotEmpty) await r.completeSupplierInvoice(h.id, nomorFaktur, tgl);
-    } else {
-      await r.recordManualCashflow(CashflowTransactionEntity(
-        id: 'CSH-BELI-${po.id}-$now',
-        tanggal: tgl,
-        timestamp: now,
-        nominal: nilai + ppn,
-        ppn: ppn,
-        kategori: 'Pembelian Stok / Kulakan',
-        tipe: 'KELUAR',
-        metodePembayaran: tunai ? 'Kas Tunai' : 'Transfer Bank',
-        sumberDana: rekening?.nama,
-        keterangan: 'Pembelian Stok: $supplier (Ref: ${po.nomorPO})',
-        referensiTransaksi: po.nomorPO,
-        createdAt: now,
-      ));
-    }
-    if (ongkir > 0) {
-      await r.recordManualCashflow(CashflowTransactionEntity(
-        id: 'CSH-ONGKIRPO-${po.id}-$now',
-        tanggal: tgl,
-        timestamp: now,
-        nominal: ongkir,
-        kategori: 'Ongkir Pembelian',
-        tipe: 'KELUAR',
-        metodePembayaran: tunai ? 'Kas Tunai' : 'Transfer Bank',
-        sumberDana: rekening?.nama,
-        keterangan: 'Ongkir ekspedisi barang masuk (Ref: ${po.nomorPO})',
-        referensiTransaksi: po.nomorPO,
-        createdAt: now,
-      ));
-    }
-    await r.markPOReceived(po.id, ongkir: ongkir);
-  } catch (e) {
-    // Rollback atomic: tidak ada stok tanpa hutang
-    if (r.db.stockMovements.length > prevMovementsLength) {
-      r.db.stockMovements.length = prevMovementsLength;
-    }
-    if (r.db.stockBatches.length > prevBatchesLength) {
-      r.db.stockBatches.length = prevBatchesLength;
-    }
-    for (final entry in prevProducts.entries) {
-      r.db.store.products[entry.key] = entry.value;
-    }
-    r.db.store.penawaranSuppliers.clear();
-    r.db.store.penawaranSuppliers.addAll(prevPenawaranValues);
-    if (r.db.priceHistories.length > prevPriceHistoriesLength) {
-      r.db.priceHistories.length = prevPriceHistoriesLength;
-    }
-    r.db.store.hutangPiutangs.removeWhere((k, _) => !prevHutangKeys.contains(k));
-    r.db.store.cashflowTransactions.removeWhere((k, _) => !prevCashflowKeys.contains(k));
-    if (prevPo != null) {
-      r.db.store.purchaseOrders[po.id] = prevPo;
-    }
-    rethrow;
+    hutangToCommit = h;
+  }
+
+  CashflowTransactionEntity? cashflowBeliToCommit;
+  if (!tempo) {
+    cashflowBeliToCommit = CashflowTransactionEntity(
+      id: 'CSH-BELI-${po.id}-$now',
+      tanggal: tgl,
+      timestamp: now,
+      nominal: nilai + ppn,
+      ppn: ppn,
+      kategori: 'Pembelian Stok / Kulakan',
+      tipe: 'KELUAR',
+      metodePembayaran: tunai ? 'Kas Tunai' : 'Transfer Bank',
+      sumberDana: rekening?.nama,
+      keterangan: 'Pembelian Stok: $supNama (Ref: ${po.nomorPO})',
+      referensiTransaksi: po.nomorPO,
+      createdAt: now,
+    );
+  }
+
+  CashflowTransactionEntity? cashflowOngkirToCommit;
+  if (ongkir > 0) {
+    cashflowOngkirToCommit = CashflowTransactionEntity(
+      id: 'CSH-ONGKIRPO-${po.id}-$now',
+      tanggal: tgl,
+      timestamp: now,
+      nominal: ongkir,
+      kategori: 'Ongkir Pembelian',
+      tipe: 'KELUAR',
+      metodePembayaran: tunai ? 'Kas Tunai' : 'Transfer Bank',
+      sumberDana: rekening?.nama,
+      keterangan: 'Ongkir ekspedisi barang masuk (Ref: ${po.nomorPO})',
+      referensiTransaksi: po.nomorPO,
+      createdAt: now,
+    );
+  }
+
+  final updatedPo = po.copyWith(
+    status: 'Diterima',
+    diterimaTanggal: Formatters.getCurrentDateTimeStr(),
+    ongkir: math.max(0.0, ongkir),
+  );
+
+  // Tulis semua entitas sekaligus lewat satu WriteBatch ke Firestore
+  await FirestoreSyncManager.commitBatch(
+    products: productsToCommit,
+    batches: batchesToCommit,
+    hutang: hutangToCommit,
+    cashflowBeli: cashflowBeliToCommit,
+    cashflowOngkir: cashflowOngkirToCommit,
+    po: updatedPo,
+    poItems: r.db.store.getPoItems(po.id),
+  );
+
+  // Terapkan ke memori lokal setelah WriteBatch berhasil
+  for (final p in productsToCommit) {
+    r.db.store.products[p.kodeBarang] = p;
+    r.logActivity(
+      tipe: 'PRODUCT',
+      judul: 'Stok Diperbarui via PO',
+      deskripsi: 'Kode: ${p.kodeBarang} - ${p.namaBarang} (Stok: ${p.stockQty})',
+      refId: p.kodeBarang,
+    );
+  }
+  r.db.stockBatches.addAll(batchesToCommit);
+  r.db.stockMovements.addAll(movementsToCommit);
+  r.db.priceHistories.addAll(priceHistoriesToCommit);
+  for (final pnw in penawaranToCommit) {
+    r.db.store.penawaranSuppliers[pnw.id] = pnw;
+  }
+  if (hutangToCommit != null) {
+    r.db.store.hutangPiutangs[hutangToCommit.id] = hutangToCommit;
+  }
+  if (cashflowBeliToCommit != null) {
+    r.db.store.cashflowTransactions[cashflowBeliToCommit.id] = cashflowBeliToCommit;
+  }
+  if (cashflowOngkirToCommit != null) {
+    r.db.store.cashflowTransactions[cashflowOngkirToCommit.id] = cashflowOngkirToCommit;
+  }
+  r.db.store.purchaseOrders[po.id] = updatedPo;
+  final oldHutangId = 'HTG-PO-${po.id}';
+  if (r.db.store.hutangPiutangs.containsKey(oldHutangId) &&
+      r.getPaidForHutangPiutang(oldHutangId) <= 0.0) {
+    r.db.store.hutangPiutangs.remove(oldHutangId);
   }
 }
 
