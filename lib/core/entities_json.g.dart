@@ -106,6 +106,8 @@ extension StockMovementEntityJson on StockMovementEntity {
         'fotoLampiranPath': fotoLampiranPath,
         'uid': uid,
         'oleh': oleh,
+        if (sumberTipe != null) 'sumberTipe': sumberTipe,
+        if (sumberId != null) 'sumberId': sumberId,
       };
 }
 
@@ -127,6 +129,8 @@ StockMovementEntity stockMovementEntityFromJson(Map<String, dynamic> m) => Stock
       fotoLampiranPath: m['fotoLampiranPath'] as String?,
       uid: m['uid'] as String?,
       oleh: m['oleh'] as String?,
+      sumberTipe: m['sumberTipe'] as String?,
+      sumberId: m['sumberId'] as String?,
     );
 
 extension PriceHistoryEntityJson on PriceHistoryEntity {
@@ -597,6 +601,9 @@ extension HutangPiutangEntityJson on HutangPiutangEntity {
         'createdAt': createdAt,
         if (pihakId != null) 'pihakId': pihakId,
         'ppn': ppn,
+        if (sumberTipe != null) 'sumberTipe': sumberTipe,
+        if (sumberId != null) 'sumberId': sumberId,
+        if (invoiceId != null) 'invoiceId': invoiceId,
       };
 }
 
@@ -617,6 +624,9 @@ HutangPiutangEntity hutangPiutangEntityFromJson(Map<String, dynamic> m) => Hutan
       createdAt: (m['createdAt'] as num).toInt(),
       pihakId: m['pihakId'] as String? ?? m['supplierId'] as String?,
       ppn: (m['ppn'] as num?)?.toDouble() ?? 0.0,
+      sumberTipe: m['sumberTipe'] as String?,
+      sumberId: m['sumberId'] as String?,
+      invoiceId: m['invoiceId'] as String?,
     );
 
 extension ProductionTaskEntityJson on ProductionTaskEntity {

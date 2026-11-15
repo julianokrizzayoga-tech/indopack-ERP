@@ -287,6 +287,8 @@ class StockMovementEntity {
 
   /// Email yang mencatat baris ini (Odoo: create_uid). Kosong untuk data lama.
   final String? oleh;
+  final String? sumberTipe;
+  final String? sumberId;
 
   const StockMovementEntity({
     this.id = 0,
@@ -306,6 +308,8 @@ class StockMovementEntity {
     this.fotoLampiranPath,
     this.uid,
     this.oleh,
+    this.sumberTipe,
+    this.sumberId,
   }) : timestamp = timestamp ?? 0;
 
   StockMovementEntity denganOleh(String? oleh) => StockMovementEntity(
@@ -326,6 +330,8 @@ class StockMovementEntity {
         fotoLampiranPath: fotoLampiranPath,
         uid: uid,
         oleh: oleh,
+        sumberTipe: sumberTipe,
+        sumberId: sumberId,
       );
 
   StockMovementEntity denganId(int id, String uid) => StockMovementEntity(
@@ -346,6 +352,8 @@ class StockMovementEntity {
         fotoLampiranPath: fotoLampiranPath,
         uid: uid,
         oleh: oleh,
+        sumberTipe: sumberTipe,
+        sumberId: sumberId,
       );
 }
 
@@ -1563,6 +1571,9 @@ class HutangPiutangEntity {
   final String? pihakId;
   /// PPN Masukan di dalam nominal (faktur supplier PKP).
   final double ppn;
+  final String? sumberTipe;
+  final String? sumberId;
+  final String? invoiceId;
 
   const HutangPiutangEntity({
     required this.id,
@@ -1581,6 +1592,9 @@ class HutangPiutangEntity {
     int? createdAt,
     this.pihakId,
     this.ppn = 0.0,
+    this.sumberTipe,
+    this.sumberId,
+    this.invoiceId,
   }) : createdAt = createdAt ?? 0;
 
   HutangPiutangEntity copyWith({
@@ -1600,6 +1614,9 @@ class HutangPiutangEntity {
     int? createdAt,
     String? pihakId,
     double? ppn,
+    Object? sumberTipe = _sentinel,
+    Object? sumberId = _sentinel,
+    Object? invoiceId = _sentinel,
   }) =>
       HutangPiutangEntity(
         id: id ?? this.id,
@@ -1618,6 +1635,9 @@ class HutangPiutangEntity {
         createdAt: createdAt ?? this.createdAt,
         pihakId: pihakId ?? this.pihakId,
         ppn: ppn ?? this.ppn,
+        sumberTipe: identical(sumberTipe, _sentinel) ? this.sumberTipe : sumberTipe as String?,
+        sumberId: identical(sumberId, _sentinel) ? this.sumberId : sumberId as String?,
+        invoiceId: identical(invoiceId, _sentinel) ? this.invoiceId : invoiceId as String?,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1637,6 +1657,9 @@ class HutangPiutangEntity {
         'createdAt': createdAt,
         if (pihakId != null) 'pihakId': pihakId,
         'ppn': ppn,
+        if (sumberTipe != null) 'sumberTipe': sumberTipe,
+        if (sumberId != null) 'sumberId': sumberId,
+        if (invoiceId != null) 'invoiceId': invoiceId,
       };
 
   factory HutangPiutangEntity.fromFirestore(String id, Map<String, dynamic> data) => HutangPiutangEntity(
@@ -1656,6 +1679,9 @@ class HutangPiutangEntity {
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
         pihakId: data['pihakId'] as String? ?? data['supplierId'] as String?,
         ppn: (data['ppn'] as num?)?.toDouble() ?? 0.0,
+        sumberTipe: data['sumberTipe'] as String?,
+        sumberId: data['sumberId'] as String?,
+        invoiceId: data['invoiceId'] as String?,
       );
 }
 

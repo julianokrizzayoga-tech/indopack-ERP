@@ -4513,15 +4513,16 @@ class IndopackRepository {
       for (final inv in invoices) inv.nomorInvoice: inv.id
     };
     final tasks = db.store.productionTasks.values.toList();
+    // H8 (P2-8): Pre-indeks taskInvoiceRefs satu kali O(N) menghindari pencarian O(NxM)
+    final taskRefMap = <String, String>{};
+    for (final r in db.taskInvoiceRefs) {
+      taskRefMap.putIfAbsent(r.taskId, () => r.invoiceId);
+    }
     final invoicePerTask = <String, String?>{
-      for (final t in tasks)
-        t.id: db.taskInvoiceRefs
-            .where((r) => r.taskId == t.id)
-            .map((r) => r.invoiceId)
-            .firstOrNull
+      for (final t in tasks) t.id: taskRefMap[t.id]
     };
     final invoicePerNomorTask = <String, String?>{
-      for (final t in tasks) t.nomorTask: invoicePerTask[t.id]
+      for (final t in tasks) t.nomorTask: taskRefMap[t.id]
     };
     final invoicePerRetur = <String, String?>{
       for (final r in db.store.returBarangs.values) r.id: r.invoiceIdAsal
@@ -4531,6 +4532,14 @@ class IndopackRepository {
     };
 
     String? pesananHp(HutangPiutangEntity hp) {
+      // H7 (P2-7): Prioritaskan field terstruktur sebelum fallback parsing string ID
+      if (hp.invoiceId != null && hp.invoiceId!.isNotEmpty) return hp.invoiceId;
+      if (hp.sumberTipe == 'INVOICE' && hp.sumberId != null) return hp.sumberId;
+      if (hp.sumberTipe == 'PRODUKSI' && hp.sumberId != null) return invoicePerTask[hp.sumberId];
+      if (hp.sumberTipe == 'RETUR' && hp.sumberId != null) return invoicePerRetur[hp.sumberId];
+      if (hp.sumberTipe == 'SURAT_JALAN' && hp.sumberId != null) return db.store.suratJalans[hp.sumberId]?.invoiceId;
+      if (hp.sumberTipe == 'PAYMENT' && hp.sumberId != null) return invoicePerPayment[hp.sumberId];
+
       if (hp.id.startsWith('HTG-SABLON-')) {
         return invoicePerTask[hp.id.substring('HTG-SABLON-'.length)];
       }
@@ -4559,7 +4568,12 @@ class IndopackRepository {
     }
 
     String? pesananMutasi(StockMovementEntity m) {
-      if (m.invoiceId != null) return m.invoiceId;
+      // H7 (P2-7): Prioritaskan field terstruktur sebelum fallback parsing string
+      if (m.invoiceId != null && m.invoiceId!.isNotEmpty) return m.invoiceId;
+      if (m.sumberTipe == 'INVOICE' && m.sumberId != null) return m.sumberId;
+      if (m.sumberTipe == 'PRODUKSI' && m.sumberId != null) {
+        return invoicePerNomorTask[m.sumberId] ?? invoicePerTask[m.sumberId];
+      }
       if (m.referensi.startsWith('Reject Produksi ')) {
         return invoicePerNomorTask[
             m.referensi.substring('Reject Produksi '.length)];
@@ -4738,6 +4752,126 @@ class IndopackRepository {
       }
     }
     return baru.length;
+  }
+
+  /// H7 (P2-7): Migrasi data lama ke field terstruktur sumberTipe, sumberId, invoiceId
+  Future<int> migrasiSumberTransaksiJurnal() async {
+    int count = 0;
+    final tasks = db.store.productionTasks.values.toList();
+    final taskRefMap = <String, String>{};
+    for (final r in db.taskInvoiceRefs) {
+      taskRefMap.putIfAbsent(r.taskId, () => r.invoiceId);
+    }
+    final invoicePerTask = <String, String?>{
+      for (final t in tasks) t.id: taskRefMap[t.id]
+    };
+    final invoicePerNomorTask = <String, String?>{
+      for (final t in tasks) t.nomorTask: taskRefMap[t.id]
+    };
+    final invoicePerRetur = <String, String?>{
+      for (final r in db.store.returBarangs.values) r.id: r.invoiceIdAsal
+    };
+    final invoicePerPayment = <String, String>{
+      for (final p in db.store.payments.values) p.id: p.invoiceId
+    };
+
+    for (final hp in db.store.hutangPiutangs.values.toList()) {
+      if (hp.sumberTipe != null && hp.invoiceId != null) continue;
+      String? tipe;
+      String? sId;
+      String? invId = hp.invoiceId;
+      if (hp.id.startsWith('HTG-SABLON-')) {
+        tipe = 'PRODUKSI';
+        sId = hp.id.substring('HTG-SABLON-'.length);
+        invId ??= invoicePerTask[sId];
+      } else if (hp.id.startsWith('HTG-FEE-')) {
+        tipe = 'INVOICE';
+        sId = hp.id.substring('HTG-FEE-'.length);
+        invId ??= sId;
+      } else if (hp.id.startsWith('HTG-REFUND-')) {
+        tipe = 'INVOICE';
+        sId = hp.id.substring('HTG-REFUND-'.length);
+        invId ??= sId;
+      } else if (hp.id.startsWith('HTG-RETUR-')) {
+        tipe = 'RETUR';
+        sId = hp.id.substring('HTG-RETUR-'.length);
+        invId ??= invoicePerRetur[sId];
+      } else if (hp.id.startsWith('PTG-FEE-BATAL-')) {
+        tipe = 'INVOICE';
+        sId = hp.id.substring('PTG-FEE-BATAL-'.length);
+        invId ??= sId;
+      } else if (hp.id.startsWith('PTG-FEE-')) {
+        tipe = 'RETUR';
+        sId = hp.id.substring('PTG-FEE-'.length);
+        invId ??= invoicePerRetur[sId];
+      } else if (hp.id.startsWith('PTG-ONGKIR-')) {
+        tipe = 'SURAT_JALAN';
+        sId = hp.id.substring('PTG-ONGKIR-'.length);
+        invId ??= db.store.suratJalans[sId]?.invoiceId;
+      } else if (hp.id.startsWith('HTG-LEBIH-')) {
+        tipe = 'PAYMENT';
+        sId = hp.id.substring('HTG-LEBIH-'.length);
+        invId ??= invoicePerPayment[sId];
+      } else if (hp.poId != null) {
+        tipe = 'PO';
+        sId = hp.poId;
+      }
+      if (tipe != null || invId != null) {
+        db.store.hutangPiutangs[hp.id] = hp.copyWith(
+          sumberTipe: tipe ?? hp.sumberTipe,
+          sumberId: sId ?? hp.sumberId,
+          invoiceId: invId ?? hp.invoiceId,
+        );
+        count++;
+      }
+    }
+
+    for (var i = 0; i < db.stockMovements.length; i++) {
+      final m = db.stockMovements[i];
+      if (m.sumberTipe != null && m.invoiceId != null) continue;
+      String? tipe;
+      String? sId;
+      String? invId = m.invoiceId;
+      if (m.referensi.startsWith('Reject Produksi ')) {
+        tipe = 'PRODUKSI';
+        sId = m.referensi.substring('Reject Produksi '.length);
+        invId ??= invoicePerNomorTask[sId];
+      } else {
+        final clean = m.referensi.startsWith('Batal ')
+            ? m.referensi.substring('Batal '.length)
+            : m.referensi;
+        if (clean.startsWith('Pemakaian produksi ')) {
+          tipe = 'PRODUKSI';
+          sId = clean.substring('Pemakaian produksi '.length);
+          invId ??= invoicePerNomorTask[sId];
+        }
+      }
+      if (tipe != null || invId != null) {
+        db.stockMovements[i] = StockMovementEntity(
+          id: m.id,
+          tanggal: m.tanggal,
+          timestamp: m.timestamp,
+          kodeBarang: m.kodeBarang,
+          tipe: m.tipe,
+          qty: m.qty,
+          referensi: m.referensi,
+          saldoSetelah: m.saldoSetelah,
+          catatan: m.catatan,
+          supplierId: m.supplierId,
+          invoiceId: invId ?? m.invoiceId,
+          kategoriKeluarManual: m.kategoriKeluarManual,
+          tujuanManual: m.tujuanManual,
+          hargaSatuan: m.hargaSatuan,
+          fotoLampiranPath: m.fotoLampiranPath,
+          uid: m.uid,
+          oleh: m.oleh,
+          sumberTipe: tipe ?? m.sumberTipe,
+          sumberId: sId ?? m.sumberId,
+        );
+        count++;
+      }
+    }
+    return count;
   }
 
   Future<String?> tanggalTutupBuku() async => _tutupSampai;
