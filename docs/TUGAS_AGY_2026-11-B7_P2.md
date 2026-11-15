@@ -17,9 +17,10 @@ Dokumen ini adalah rincian tugas untuk Batch 7 (P2) yang akan dikerjakan setelah
 4. **Keputusan owner ditaati:**
    - Operator tetap boleh menulis hutang jasa sablon, mutasi stok jadi, dan jurnal saat tugas selesai.
    - Owner = admin (satu orang, tiga akun). Owner tidak ingin ada persetujuan kas keluar.
-   - Tanpa deploy ke Firebase production langsung; perubahan rules hanya ditulis di file `firebase/firestore.rules`.
-5. **Perubahan entitas (`entities.dart`):** Jika menambah field baru, wajib ubah 6 tempat di `entities.dart` (field, ctor, copyWith param, copyWith body, toFirestoreMap, fromFirestore) DAN 2 tempat di `entities_json.g.dart` (manual). Data lama tanpa field harus tetap terbaca aman dengan nilai bawaan (*default value*).
-6. **Laporan hasil:** Tulis di `docs/LAPORAN_AGY_2026-11-B7.md`.
+   - **Tidak di-deploy.** Tanpa deploy ke Firebase production langsung; perubahan rules hanya ditulis di file `firebase/firestore.rules`.
+5. **Jangan sentuh:** `lib/core/impor_indopack.dart`, `lib/ui/screens/impor_indopack.dart`, `test/zz_preview_pembukuan_test.dart`.
+6. **Perubahan entitas (`entities.dart`):** Jika menambah field baru, wajib ubah 6 tempat di `entities.dart` (field, ctor, copyWith param, copyWith body, toFirestoreMap, fromFirestore) DAN 2 tempat di `entities_json.g.dart` (manual). Data lama tanpa field harus tetap terbaca aman dengan nilai bawaan (*default value*).
+7. **Laporan hasil:** Tulis di `docs/LAPORAN_AGY_2026-11-B7.md`.
 
 ---
 

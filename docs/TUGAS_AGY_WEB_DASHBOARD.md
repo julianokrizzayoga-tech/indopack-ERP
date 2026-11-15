@@ -9,18 +9,28 @@ Dari: Peta Jalan Lengkap `docs/PETA_JALAN_LENGKAP_2026-11.md`. Dikerjakan PALING
 
 ## Aturan kerja batch ini
 
-1. **Web app dashboard admin** yang consume repository/API yang sama dengan mobile app.
-2. **Isi = fitur yang SUDAH ada** di app mobile. Tidak menambah fitur baru backend.
-3. **Platform:** Flutter Web (atau standalone React/Next.js — menunggu keputusan owner).
-4. **Responsive:** 1440px (desktop) dan 1024px (tablet).
-5. **Warna merek:** ApexRed #B61722 + palet Pine Ledger.
-6. **Gaya utama:** Mengikuti `indopack-fig.fig`, Pine Ledger sebagai contoh penerapan.
-7. **Referensi visual:**
+1. **Scope:** HANYA dashboard admin web (desktop 1440px dan tablet 1024px). TIDAK mendesain ulang semua layar mobile app.
+2. **Web app dashboard admin** yang consume repository/API yang sama dengan mobile app. Isi = fitur yang SUDAH ada di app mobile. Tidak menambah fitur baru backend.
+3. **Satu tugas = satu commit.** Urutan pengerjaan mengikuti nomor. Untuk implementasi kode: tulis test skenario yang GAGAL dulu (widget test/unit test), lakukan perbaikan, dan pastikan test lulus.
+4. Sebelum commit kode wajib:
+   - `flutter analyze` 0 issue / 0 warning.
+   - `flutter test` PENUH hijau (bukan hanya satu file).
+   - `git diff --stat --cached` diperiksa baris yang berubah; pertahankan akhir baris asli (CRLF/LF).
+   Jangan menulis ulang file utuh (akhir baris asli dipertahankan).
+5. **Keputusan owner ditaati:**
+   - Owner = admin (satu orang, tiga akun).
+   - **Tidak di-deploy.** Tanpa deploy ke Firebase production langsung; perubahan rules hanya ditulis di file `firebase/firestore.rules`. Owner deploy.
+   - Jangan push ke remote (`origin/main`).
+6. **Jangan sentuh:** `lib/core/impor_indopack.dart`, `lib/ui/screens/impor_indopack.dart`, `test/zz_preview_pembukuan_test.dart`.
+7. **Perubahan entitas (`entities.dart`):** Jika menambah field baru, wajib ubah 6 tempat di `entities.dart` (field, ctor, copyWith param, copyWith body, toFirestoreMap, fromFirestore) DAN 2 tempat di `entities_json.g.dart` (manual). Data lama tanpa field harus tetap terbaca aman dengan nilai bawaan (*default value*).
+8. **Platform:** Flutter Web (atau standalone React/Next.js — menunggu keputusan owner).
+9. **Warna merek:** ApexRed #B61722 + palet Pine Ledger.
+10. **Gaya utama:** Mengikuti `indopack-fig.fig`, Pine Ledger sebagai contoh penerapan.
+11. **Referensi visual:**
    - `ref1_dashboard_sit_bki.jpg` — sidebar, kartu KPI, grafik
    - `ref3_dashboard_corehr.jpg` — kartu putih lembut, angka besar, chip
    - `ref4_web_billing_aging.png` — kartu KPI satu baris, umur piutang 4 kolom
-8. **Tidak mengubah** backend/core Dart apa pun. Hanya menambah UI web.
-9. **Laporan:** `docs/LAPORAN_AGY_WEB_2026-11.md`.
+12. **Laporan hasil:** Tulis di `docs/LAPORAN_AGY_WEB_2026-11.md`.
 
 ---
 

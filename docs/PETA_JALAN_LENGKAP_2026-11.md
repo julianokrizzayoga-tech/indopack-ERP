@@ -38,7 +38,7 @@
 5. **Keputusan owner ditaati:**
    - Operator tetap boleh menulis hutang jasa sablon, mutasi stok jadi, dan jurnal saat tugas selesai.
    - Owner = admin (satu orang, tiga akun). Owner tidak ingin ada persetujuan kas keluar.
-   - Tanpa deploy ke Firebase production langsung; perubahan rules hanya ditulis di file `firebase/firestore.rules`.
+   - **Tidak di-deploy.** Tanpa deploy ke Firebase production langsung; perubahan rules hanya ditulis di file `firebase/firestore.rules`.
 6. **Jangan sentuh:** `lib/core/impor_indopack.dart`, `lib/ui/screens/impor_indopack.dart`, `test/zz_preview_pembukuan_test.dart`.
 7. **Perubahan entitas (`entities.dart`):** Ubah 6 tempat (field, ctor, copyWith param, copyWith body, toFirestoreMap, fromFirestore) DAN 2 tempat di `entities_json.g.dart`. Data lama tanpa field harus tetap terbaca.
 8. **Jangan push ke remote.** Owner yang deploy (`indopacklestari56`).
