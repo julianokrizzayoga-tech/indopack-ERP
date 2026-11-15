@@ -4633,19 +4633,30 @@ class IndopackRepository {
         if (j != null) out.add(j);
       }
     }
+    // H8 (P2-8): Pre-indeks kredit retur supplier per ID mutasi O(N)
+    final kreditReturPerMutasi = <int, double>{};
+    for (final hp in hpPerId.values) {
+      if (hp.id.startsWith(prefixHutangReturSupplier)) {
+        final lastDash = hp.id.lastIndexOf('-');
+        if (lastDash >= 0) {
+          final mId = int.tryParse(hp.id.substring(lastDash + 1));
+          if (mId != null) {
+            kreditReturPerMutasi[mId] = (kreditReturPerMutasi[mId] ?? 0.0) - hp.nominal;
+          }
+        }
+      } else if (hp.id.startsWith(prefixPiutangReturSupplier)) {
+        final mId = int.tryParse(hp.id.substring(prefixPiutangReturSupplier.length));
+        if (mId != null) {
+          kreditReturPerMutasi[mId] = (kreditReturPerMutasi[mId] ?? 0.0) + hp.nominal;
+        }
+      }
+    }
+
     for (final m in mutasi) {
       final jm = jurnalMutasiStok(m, pesananMutasi(m), kodePerangkat);
       if (jm != null) out.add(jm);
       if (m.tipe == 'RETUR_KELUAR' || (m.tipe == 'KELUAR' && m.kategoriKeluarManual == 'RETUR_KE_SUPPLIER')) {
-        final mId = m.id;
-        double totalKredit = 0.0;
-        for (final hp in hpPerId.values) {
-          if (hp.id.startsWith(prefixHutangReturSupplier) && hp.id.endsWith('-$mId')) {
-            totalKredit += -hp.nominal;
-          } else if (hp.id == '$prefixPiutangReturSupplier$mId') {
-            totalKredit += hp.nominal;
-          }
-        }
+        final totalKredit = kreditReturPerMutasi[m.id] ?? 0.0;
         if (totalKredit > 0.005) {
           final modalFifo = (m.qty * m.hargaSatuan).roundToDouble();
           final selisih = modalFifo - totalKredit;
