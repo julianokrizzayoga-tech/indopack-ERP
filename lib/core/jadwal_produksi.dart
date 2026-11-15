@@ -115,7 +115,7 @@ class JadwalAturan {
   final int efisiensiPersen;
 
   const JadwalAturan({
-    this.jamKerjaPerHari = 10.0,
+    this.jamKerjaPerHari = 7.0,
     this.jamKhusus = const {},
     this.jamScreenBaru = 2.0,
     this.jamScreenAda = 1.0,
@@ -298,12 +298,16 @@ class JadwalProduksi {
     return d;
   }
 
-  static double kapasitas(LocalDate tgl, JadwalAturan a) {
+  static double kapasitas(LocalDate tgl, JadwalAturan a, {String? jamKerjaHarian}) {
     if (a.jamKhusus.containsKey(tgl)) {
       return a.jamKhusus[tgl]!;
     }
     if (tgl.weekday == DateTime.saturday || tgl.weekday == DateTime.sunday) {
       return 0.0;
+    }
+    if (jamKerjaHarian != null && jamKerjaHarian.trim().isNotEmpty) {
+      final parsed = JadwalAturan.bacaJamKerja(jamKerjaHarian);
+      if (parsed != null) return parsed.kapasitas;
     }
     return a.jamKerjaPerHari;
   }

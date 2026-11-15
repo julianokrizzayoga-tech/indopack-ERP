@@ -6280,9 +6280,13 @@ class IndopackRepository {
   JadwalAturan aturanJadwal(CompanyProfileEntity? p) {
     final profil = p ?? const CompanyProfileEntity();
     // Owner 2026-10-28: jam kerja 09.00-17.00, istirahat 12.00-13.00 (bisa diubah di Aturan produksi).
-    final jk = JadwalAturan.bacaJamKerja(profil.jamKerjaHarian);
+    final rawJk = profil.jamKerjaHarian.trim().isNotEmpty
+        ? profil.jamKerjaHarian
+        : '09:00-17:00;12:00-13:00';
+    final jk = JadwalAturan.bacaJamKerja(rawJk) ??
+        JadwalAturan.bacaJamKerja('09:00-17:00;12:00-13:00');
     return JadwalAturan(
-      jamKerjaPerHari: jk?.kapasitas ?? profil.jamKerjaPerHari,
+      jamKerjaPerHari: jk?.kapasitas ?? (profil.jamKerjaPerHari > 0 ? profil.jamKerjaPerHari : 7.0),
       jamKhusus: JadwalProduksi.bacaJamKhusus(profil.jamKerjaKhusus),
       jamScreenBaru: profil.jamScreenBaru,
       jamScreenAda: profil.jamScreenAda,
@@ -6290,7 +6294,7 @@ class IndopackRepository {
       pcsPerJamBowl: profil.pcsPerJamBowl,
       jamMulai: jk?.mulai ?? 9.0,
       istirahatMulai: jk?.istirahatMulai ?? 12.0,
-      istirahatLama: jk?.istirahatLama ?? 0.0,
+      istirahatLama: jk?.istirahatLama ?? 1.0,
       hariKirim: profil.hariKirim,
       efisiensiPersen: profil.efisiensiPersen,
     );
