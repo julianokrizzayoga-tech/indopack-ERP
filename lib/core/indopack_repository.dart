@@ -4103,6 +4103,9 @@ class IndopackRepository {
     final invoice = db.store.invoices[invoiceId];
     if (invoice == null || invoice.statusApproval == 'Disetujui') return;
 
+    // H1 (P2-1): Cek ulang ketersediaan stok fisik & terpesan sebelum menyetujui
+    await pastikanStokInvoice(invoiceId);
+
     db.store.invoices[invoiceId] = invoice.copyWith(
       statusApproval: 'Disetujui',
       accOwner: true,
