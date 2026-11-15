@@ -2602,7 +2602,14 @@ class IndopackRepository {
     final tanpaDp = invoice.produksiTanpaDp && db.store.customers[invoice.customerId]?.bolehTanpaDp != true;
     // Batas kredit customer terlampaui (audit M1): perlu ACC seperti margin/MOQ.
     final lewatKredit = melewatiBatasKredit(invoice);
-    return diskon >= thresholdDiskon || marginRendah || dibawahMoq || tanpaDp || lewatKredit;
+    // H3 (P2-3): Modal <= 0 otomatis tahan ACC ("Modal barang belum diisi")
+    final modalBelumDiisi = items.any((item) {
+      if (item.totalModalPerPcs <= 0.0) return true;
+      final p = db.store.products[item.kodeBarang];
+      if (p != null && p.hargaBeli <= 0.0) return true;
+      return false;
+    });
+    return diskon >= thresholdDiskon || marginRendah || dibawahMoq || tanpaDp || lewatKredit || modalBelumDiisi;
   }
 
   void _requireBuktiTransfer(String metodeAtauRekening, String? buktiPath) {
@@ -3829,6 +3836,16 @@ class IndopackRepository {
         out.add(
             '${item.namaBarang}: ${Formatters.formatNumber(item.qty)} pcs < MOQ ${Formatters.formatNumber(p.moq)}');
       }
+    }
+    // H3 (P2-3): Alasan penahanan modal barang belum diisi
+    final modalBelumDiisi = items.any((item) {
+      if (item.totalModalPerPcs <= 0.0) return true;
+      final p = db.store.products[item.kodeBarang];
+      if (p != null && p.hargaBeli <= 0.0) return true;
+      return false;
+    });
+    if (modalBelumDiisi) {
+      out.add('Modal barang belum diisi');
     }
     if (inv.produksiTanpaDp && db.store.customers[inv.customerId]?.bolehTanpaDp != true) {
       out.add('Produksi tanpa DP (belum ada pembayaran)');
