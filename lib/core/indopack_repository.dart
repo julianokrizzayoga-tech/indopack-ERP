@@ -2806,6 +2806,14 @@ class IndopackRepository {
     if (inv.statusPesanan.toLowerCase() == 'batal') throw StateError('Pesanan sudah dibatalkan.');
     _validateMoq([item]);
     final lama = db.store.invoiceItems.values.where((i) => i.invoiceId == invoiceId).toList();
+    // H5 (P2-5): Validasi ketersediaan stok fisik vs dipesan sebelum barang ditambahkan
+    final diminta = <String, int>{};
+    for (final it in [...lama, item]) {
+      diminta[it.kodeBarang] = (diminta[it.kodeBarang] ?? 0) + it.qty;
+      final tutup = it.pairedKodeBarang;
+      if (tutup != null && it.qtyTutup > 0) diminta[tutup] = (diminta[tutup] ?? 0) + it.qtyTutup;
+    }
+    await pastikanStokCukup(diminta, kecuali: invoiceId);
     final no = lama.fold<int>(0, (m, i) => math.max(m, i.no)) + 1;
     final h = await rincianHpp(inv.customerId, item.kodeBarang);
     final tutup = modalTutupPerPcs(item, tutupTerpisah: false, hargaTutup: db.store.products[item.pairedKodeBarang ?? '']?.hargaBeli ?? 0.0);
