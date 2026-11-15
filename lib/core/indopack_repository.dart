@@ -1941,8 +1941,20 @@ class IndopackRepository {
   }
 
   /// Ambil stok FIFO: modal rata-rata per pcs + batch yang terpakai (lacak batch ala Odoo).
-  Future<({double hpp, String asal, List<({StockBatchEntity batch, int qty})> rincian})> ambilStokFifo(String kodeBarang, int qtyNeeded) async {
-    if (qtyNeeded <= 0) return (hpp: 0.0, asal: '', rincian: const <({StockBatchEntity batch, int qty})>[]);
+  /// [defisit] mencatat sisa kebutuhan yang tidak tercukupi oleh batch fisik yang tersedia.
+  Future<({double hpp, String asal, List<({StockBatchEntity batch, int qty})> rincian, int defisit})> ambilStokFifo(
+    String kodeBarang,
+    int qtyNeeded, {
+    bool izinkanTanpaBatch = false,
+  }) async {
+    if (qtyNeeded <= 0) {
+      return (
+        hpp: 0.0,
+        asal: '',
+        rincian: const <({StockBatchEntity batch, int qty})>[],
+        defisit: 0,
+      );
+    }
     final asal = <String>[];
     final rincian = <({StockBatchEntity batch, int qty})>[];
     final batches = db.stockBatches
@@ -1971,14 +1983,20 @@ class IndopackRepository {
       }
     }
 
+    final defisit = remainingToConsume;
     if (remainingToConsume > 0) {
       final prod = db.store.products[kodeBarang];
       final fallbackHpp = prod?.hargaBeli ?? 0.0;
       totalCost += remainingToConsume * fallbackHpp;
       consumedCount += remainingToConsume;
-      asal.add('tanpa batch × $remainingToConsume');
+      asal.add('DEFISIT: tanpa batch × $remainingToConsume');
     }
-    return (hpp: consumedCount > 0 ? totalCost / consumedCount : 0.0, asal: asal.join('; '), rincian: rincian);
+    return (
+      hpp: consumedCount > 0 ? totalCost / consumedCount : 0.0,
+      asal: asal.join('; '),
+      rincian: rincian,
+      defisit: defisit,
+    );
   }
 
   List<StockBatchEntity> getBatchesForProduct(String kodeBarang) {
@@ -8425,7 +8443,7 @@ class IndopackRepository {
   // FUNGSI KOMPATIBILITAS TAMBAHAN
   // ----------------------------------------------------
 
-  Future<({double hpp, String asal, List<({StockBatchEntity batch, int qty})> rincian})?> recordReturBarang({
+  Future<({double hpp, String asal, List<({StockBatchEntity batch, int qty})> rincian, int defisit})?> recordReturBarang({
     required String kodeBarang,
     required int qty,
     required bool isCustomerRetur,
@@ -8443,7 +8461,7 @@ class IndopackRepository {
     db.store.products[kodeBarang] = prod.copyWith(stockQty: newStock);
     // Batch FIFO ikut berubah supaya isi batch tetap sama dengan stok (sebelumnya hanya stockQty).
     var modal = prod.hargaBeli;
-    ({double hpp, String asal, List<({StockBatchEntity batch, int qty})> rincian})? fifoResult;
+    ({double hpp, String asal, List<({StockBatchEntity batch, int qty})> rincian, int defisit})? fifoResult;
     if (isCustomerRetur) {
       await recordIncomingStockBatch(kodeBarang: kodeBarang, qty: qty, hppSatuan: modal, noPoOrRef: 'RETUR CUSTOMER');
     } else {
