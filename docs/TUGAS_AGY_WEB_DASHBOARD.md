@@ -48,96 +48,73 @@ Dari: Peta Jalan Lengkap `docs/PETA_JALAN_LENGKAP_2026-11.md`. Dikerjakan PALING
 - Spacing scale: 4, 8, 12, 16, 24, 32, 48, 64.
 - Komponen dasar: sidebar, top bar, kartu KPI, data table, chart container, form dialog, breadcrumb, chip/badge, empty state, loading skeleton.
 
-#### WEB-D3. Desain per halaman (Figma)
-- Halaman Beranda + Perlu Tindakan
-- Halaman Invoice (list + detail)
-- Halaman Produksi (kanban + Gantt + detail)
-- Halaman Stok & Restock (list + PO)
-- Halaman Cashflow (rekening + transaksi + rekonsiliasi)
-- Halaman Hutang Piutang (piutang + hutang + umur)
-- Halaman Laporan (L/R + neraca + buku besar + Master List + cek konsistensi)
-- Halaman Kontak (customer + supplier)
-- Halaman Pengaturan (profil, mesin, rekening, pengguna)
-- Halaman Katalog (etalase B2B)
+## Pemetaan Lengkap: Seluruh Layar & Fitur APK ke Web (37 Modul)
 
-### Tahap 2: Implementasi
+Setiap layar dan fitur yang ada di APK (`lib/ui/screens/*.dart`) memiliki padanan tampilan desktop di Web App tanpa ada yang dihilangkan:
 
-#### WEB-I1. Setup proyek web
-- Flutter Web setup (atau standalone framework — keputusan owner).
-- Routing web: sidebar-based navigation.
-- Auth: Firebase Auth (sama dengan mobile).
-- Shared repository: import `lib/core/` yang sama.
+| No | Modul APK | File Sumber APK | Padanan di Web Dashboard | Fitur Wajib yang Harus Ada di Web |
+|:---:|---|---|---|---|
+| 1 | **Beranda / Dashboard** | `dashboard.dart` | `/dashboard` | Kartu KPI 1 baris, grafik tren 6 bulan, daftar Perlu Tindakan (ACC margin/MOQ, cup kurang, DP belum masuk, restock, invoice jatuh tempo). |
+| 2 | **Daftar Invoices** | `invoices.dart` | `/invoices` | Tabel invoice lengkap dengan filter status bayar, status approval, tanggal, customer, pencarian nomor. |
+| 3 | **Buat / Edit Invoice** | `buat_invoice.dart` | `/invoices/baru` | Form buat invoice: multi-item cup, tutup otomatis/manual, harga customer, diskon bertingkat, DP nominal, cek stok real-time, hitung margin otomatis. |
+| 4 | **Detail Invoice & Aksi** | `order_detail.dart`, `order_sheets.dart` | `/invoices/:id` | Rincian pesanan, riwayat pembayaran, tombol ACC Owner, dialog pembayaran (+ bukti transfer), batal invoice, catat refund, cetak faktur. |
+| 5 | **Surat Jalan & Ekspedisi** | `surat_jalan.dart`, `kemas_sheet.dart`, `ongkir_sheet.dart` | `/surat-jalan` | Daftar surat jalan, form buat surat jalan saat produksi selesai, pembagian koli/dus, input resi ekspedisi & kurir, cetak surat jalan PDF, status kirim. |
+| 6 | **Papan Produksi (Kanban)** | `papan_produksi.dart` | `/produksi/kanban` | Kolom antrean sablon (Menunggu → Dikerjakan → Selesai), kartu tugas dengan status mesin, operator, timer pengerjaan, dan filter tanggal. |
+| 7 | **Gantt Chart Jadwal** | `gantt_produksi.dart` | `/produksi/jadwal` | Timeline Gantt per mesin, alokasi jam kerja (7 jam efektif + istirahat), visualisasi slack, tugas tentatif (pesanan belum DP), deteksi bentrok jadwal. |
+| 8 | **Detail Tugas Produksi & QC** | `produksi.dart` | `/produksi/:id` | Rincian pengerjaan tugas, input qty reject & alasan cacat, foto bukti reject, catat hutang jasa sablon mitra (Rp35/pcs), tombol buka ulang tugas. |
+| 9 | **Stok & FIFO Batches** | `stok.dart` | `/stok` | Tabel master produk, stok fisik vs dipesan, daftar batch FIFO per barang (tanggal masuk, modal + ongkir, sisa qty), kartu mutasi stok (11 tipe). |
+| 10 | **Stok Opname & ACC Selisih** | `opname_acc.dart` | `/stok/opname` | Sesi hitung fisik berkala/multi-user, kalkulasi selisih fisik vs buku, persetujuan Owner untuk selisih, otomatis jurnal penyesuaian (akun 5300). |
+| 11 | **Restock & Purchase Orders** | `restock.dart` | `/pembelian` | Saran restock otomatis ("pesan paling lambat"), buat PO ke supplier, status PO (Dipesan → Deal supplier → Diterima), terima PO atomik, alokasi ongkir pabrik (Largest Remainder). |
+| 12 | **Faktur Supplier & Selisih** | `restock.dart`, `selisih_faktur.dart` | `/pembelian/faktur` | Pencatatan faktur supplier per baris barang, penyesuaian harga faktur vs PO, selisih masuk ke modal batch dan HPP invoice yang sudah terjual. |
+| 13 | **Retur Supplier** | `retur_supplier.dart` | `/pembelian/retur` | Form retur barang cacat ke supplier, nota kredit tertaut PO asal, pemotongan hutang supplier via supplierId, jurnal balik persediaan. |
+| 14 | **Kas & Cashflow** | `uang.dart` | `/cashflow` | Ringkasan saldo per rekening (BCA, Mandiri, Kas Tunai), tabel transaksi masuk/keluar, filter kategori & tanggal, dialog kas masuk/keluar tanpa approval. |
+| 15 | **Rekonsiliasi Bank & Mutasi** | `mutasi_bank.dart`, `aturan_mutasi.dart` | `/cashflow/rekonsiliasi` | Impor rekening koran bank, aturan pencocokan otomatis (tanggal ±3 hari, nominal tepat), deteksi pembayaran invoice otomatis, tolak kategori Penjualan tanpa invoice. |
+| 16 | **Piutang & Umur Piutang** | `tindak_lanjut.dart` | `/hutang-piutang/piutang` | Analisis umur piutang (Current, 1-30, 31-60, 61-90, >90 hari), batas kredit customer, sisa piutang satu sumber (dikurangi DP & retur), template WA penagihan. |
+| 17 | **Hutang Usaha & Mitra** | `uang.dart` | `/hutang-piutang/hutang` | Daftar hutang pembelian supplier per jatuh tempo, daftar hutang jasa sablon mitra (HTG-SABLON), pencatatan pelunasan hutang. |
+| 18 | **Retur Customer & Kredit** | `order_sheets.dart` | `/invoices/retur` | Penerimaan retur barang dari customer, kalkulasi kredit retur proporsional diskon nominal, pengembalian stok ke karantina/afkir, alokasi kredit ke invoice berikutnya. |
+| 19 | **Karyawan & Payroll (Gaji)** | `gaji.dart` | `/karyawan/gaji` | Master data karyawan (skema tetap, harian, borongan sablon), pencatatan kehadiran/lembur, potongan kasbon karyawan, jurnal gaji bersih (tanpa kas masuk palsu), cetak slip gaji teks/PDF. |
+| 20 | **Kasbon Karyawan** | `gaji.dart` | `/karyawan/kasbon` | Riwayat pinjaman/kasbon per karyawan, sisa saldo akun 1210 (Piutang Karyawan), pencatatan kasbon baru dan pelunasan otomatis saat gajian. |
+| 21 | **Rincian HPP & Modal Produk** | `hpp.dart` | `/master/hpp` | Breakdown HPP per produk: modal cup (harga beli terakhir), modal tutup bundel/terpisah, modal sablon tinta/kemas, tarif fee marketing bertingkat, target margin minimal 10%. |
+| 22 | **Laporan Laba Rugi** | `laporan.dart` | `/laporan/laba-rugi` | L/R komparatif periodik: Penjualan netto, HPP riil FIFO, Beban operasional (akun 6xxx non-HPP), Laba Bersih sesuai Pilihan A (G18). |
+| 23 | **Laporan Neraca** | `laporan.dart` | `/laporan/neraca` | Neraca dari jurnal per tanggal akhir periode: Aset Lancar (Kas, Piutang, Persediaan), Aset Tetap & Akumulasi Penyusutan, Kewajiban (Hutang, Kredit Customer), Ekuitas. |
+| 24 | **Laporan Buku Besar** | `laporan.dart` | `/laporan/buku-besar` | Kartu mutasi debit/kredit per akun (COA 27 akun standar), filter tanggal & akun, verifikasi keseimbangan saldo debit = kredit. |
+| 25 | **Laporan Master List & Margin** | `laporan.dart`, `laporan_excel.dart` | `/laporan/master-list` | Tabel performa invoice per baris: omzet, HPP modal, fee marketing, profit bersih, persentase margin per pesanan. |
+| 26 | **Tutup Buku & Lock Date** | `laporan.dart` | `/laporan/tutup-buku` | Fitur tutup buku bulanan, penguncian transaksi tanggal mundur di level Firestore rules, penanda jurnal TUTUP-tgl. |
+| 27 | **Cek Konsistensi Data** | `laporan.dart` | `/laporan/konsistensi` | Audit integritas: Piutang vs sisa invoice, Hutang vs PO belum lunas, Nilai Persediaan vs batch FIFO, Kas vs Saldo bank koran. Indikator hijau/merah. |
+| 28 | **Grafik & Analitik Visual** | `grafik.dart` | `/laporan/grafik` | Visualisasi tren omzet bulanan, produk terlaris (Pareto), utilisasi mesin sablon, rasio reject sablon. |
+| 29 | **Ekspor Laporan (Excel/PDF)** | `ekspor.dart` | `/laporan/ekspor` | Download file Excel pembukuan standar: Master List, Stock Cup FIFO, Pivot Biaya Ops, L/R, dan Neraca. |
+| 30 | **Data Customer & CRM** | `kontak.dart` | `/kontak/customer` | Database customer, riwayat transaksi, pengaturan termin jatuh tempo (bawaan ke invoice), batas kredit maksimal, status boleh tanpa DP. |
+| 31 | **Data Supplier & Penawaran** | `kontak.dart` | `/kontak/supplier` | Database supplier, katalog penawaran harga & diskon, lead time kirim, skor rating ketepatan supplier. |
+| 32 | **Mesin & Kalender Kerja** | `sistem.dart` | `/pengaturan/mesin` | Master mesin sablon, kapasitas cetak (pcs/jam), setelan jam kerja (09.00-17.00 istirahat 12.00-13.00), kalender hari libur nasional & pabrik. |
+| 33 | **Akun Bank & Rekening** | `sistem.dart` | `/pengaturan/rekening` | Daftar rekening bank operasional (BCA, Mandiri, Kas Tunai), nomor rekening, saldo awal. |
+| 34 | **Profil Usaha & Peran User** | `sistem.dart` | `/pengaturan/profil` | Identitas CV Indopack Lestari, threshold diskon approval (15%), batas margin minimal (10%), manajemen pengguna & hak akses role (Owner/Admin/Operator). |
+| 35 | **Template Pesan WhatsApp** | `template_chat.dart` | `/pengaturan/template-wa` | Template teks otomatis wa.me: konfirmasi pesanan, invoice penagihan, pemberitahuan pengiriman surat jalan, slip gaji karyawan. |
+| 36 | **Status Sinkron & Antrean Offline** | `galat_sinkron.dart` | `/sistem/sinkron` | Monitor koneksi Firestore, daftar antrean kirim offline, penanganan galat permanen (`permission-denied`), log reset sistem. |
+| 37 | **Katalog Publik B2B (Etalase)** | `etalase.dart` | `/katalog` | Etalase web publik untuk calon customer melihat varian cup polos/sablon, ukuran, MOQ, dan link chat WA pemesanan. |
 
-#### WEB-I2. Halaman Beranda + Perlu Tindakan
-- **Konten:**
-  - Kartu KPI 1 baris: Omzet Bulan Ini, Laba Kotor, Kas Tersedia, Piutang Terbuka, Hutang Terbuka.
-  - Grafik tren penjualan 6 bulan (dari data invoice per bulan).
-  - Daftar Perlu Tindakan: ACC margin/MOQ/kredit, cup kurang, DP belum masuk, saran restock, invoice overdue.
-- **Sumber data:** `perluTindakan()`, `dashboardData()`, `laporanJurnal()`.
+---
 
-#### WEB-I3. Halaman Invoice
-- **List:** Tabel invoice dengan kolom: Nomor, Customer, Tanggal, Total, Sisa, Status Bayar, Status Approval.
-  - Filter: status, tanggal range, customer.
-  - Sort: tanggal, total, customer.
-  - Pagination server-side.
-- **Detail:** Baris barang, riwayat pembayaran, status produksi, surat jalan, tombol ACC/Batal/Cetak.
-- **Sumber data:** `db.store.invoices`, `db.store.invoiceItems`, `db.store.payments`, `sisaPiutang()`.
+## Langkah Pengerjaan Web Dashboard (Tahap demi Tahap)
 
-#### WEB-I4. Halaman Produksi
-- **Kanban:** Kolom Menunggu → Dikerjakan → Selesai. Kartu: nama produk, qty, mesin, deadline.
-- **Gantt chart:** Timeline tugas per mesin (data dari `jadwalProduksi`).
-- **Detail tugas:** Mesin, operator, progress, reject, catatan QC.
-- **Sumber data:** `db.store.productionTasks`, `jadwalProduksi()`.
+### Tahap 1: Desain Desktop (Figma / FigCraft)
+- **WEB-D1. Desain Fondasi Web (Desktop Layout)**:
+  - Sidebar navigasi tetap (kiri), Topbar (profil, status koneksi/sinkron, notifikasi Perlu Tindakan), Content Area responsif (1440px / 1024px).
+  - Sistem token: ApexRed `#B61722`, Neutral White/Gray, typography scale desktop, data-density compact untuk tabel ERP.
+- **WEB-D2. Desain Master Layout & Komponen Web**:
+  - Komponen tabel data lebar (dengan sorting, filtering chip, multi-select, pagination).
+  - Komponen form modal/drawer untuk input cepat (buat invoice, catat bayar, tambah produk).
+  - Komponen Kanban board & Gantt timeline untuk produksi sablon.
+- **WEB-D3. Desain Seluruh Layar (Modul 1 s/d 37)** mengikuti tabel pemetaan di atas.
 
-#### WEB-I5. Halaman Stok & Restock
-- **Daftar produk:** Kode, Nama, Stok, MOQ, Harga Beli, Saran Restock.
-  - Filter: kategori, stok rendah.
-  - Tombol: Buat PO dari saran.
-- **Detail produk:** Batch FIFO (qty, harga, tanggal masuk), riwayat mutasi.
-- **Daftar PO:** Nomor, Supplier, Status, Tanggal, Total.
-- **Sumber data:** `db.store.products`, `db.store.stockMovements`, `db.store.purchaseOrders`, `saranRestock()`.
+### Tahap 2: Implementasi Kode Web
+- **WEB-I1. Setup Shell & Navigasi**: Framework Flutter Web (import langsung `lib/core/` shared repository). Sidebar terstruktur dengan grup menu:
+  1. *Dashboard & Penjualan*: Beranda, Invoices, Surat Jalan, Etalase.
+  2. *Produksi & Logistik*: Kanban Produksi, Gantt Jadwal, Stok FIFO, Opname, Restock PO.
+  3. *Keuangan & Akuntansi*: Kas & Bank, Rekonsiliasi, Piutang & Hutang, Retur, Penggajian.
+  4. *Laporan & Analitik*: Laba Rugi, Neraca, Buku Besar, Master List, Grafik, Ekspor.
+  5. *Pengaturan*: Customer & Supplier, Mesin & Jam Kerja, Profil, Template WA, Sistem Sinkron.
+- **WEB-I2 s/d WEB-I37. Implementasi modul 1 s/d 37** secara bertahap dan teruji.
 
-#### WEB-I6. Halaman Cashflow
-- **Ringkasan kas:** Kartu per rekening (BCA, Mandiri, Kas Tunai) dengan saldo.
-- **Daftar transaksi:** Tanggal, Keterangan, Masuk, Keluar, Saldo.
-  - Filter: rekening, tanggal range, kategori.
-- **Rekonsiliasi:** Mutasi bank vs cashflow.
-- **Sumber data:** `db.store.cashflowTransactions`, `rekonsiliasiBankData()`.
-
-#### WEB-I7. Halaman Hutang Piutang
-- **Tab Piutang:**
-  - Per customer: nama, total piutang, umur piutang (current / 30 / 60 / 90+ hari).
-  - Detail per invoice: sisa tagihan, jatuh tempo, status.
-- **Tab Hutang:**
-  - Per supplier: nama, total hutang, jatuh tempo.
-  - Detail per PO/faktur.
-- **Sumber data:** `sisaPiutang()`, `umurPiutang()`, `db.store.hutangPiutangs`.
-
-#### WEB-I8. Halaman Laporan
-- **Laba Rugi:** Pendapatan − HPP − Biaya Operasional = Laba Bersih. Filter periode.
-- **Neraca:** Aset / Kewajiban / Ekuitas per tanggal.
-- **Buku Besar:** Filter per akun dan periode.
-- **Master List:** Invoice + HPP + margin per baris.
-- **Cek konsistensi:** Daftar cek (Piutang, Persediaan, dll) dengan status hijau/merah.
-- **Ekspor:** Tombol download Excel untuk setiap laporan.
-- **Sumber data:** `laporanJurnal()`, `laporanMasterList()`, `cekKonsistensi()`.
-
-#### WEB-I9. Halaman Kontak
-- **Customer:** Daftar + detail (nama, alamat, batas kredit, termin, riwayat order).
-- **Supplier:** Daftar + detail (nama, penawaran, skor, riwayat PO).
-- **Sumber data:** `db.store.customers`, `db.store.suppliers`.
-
-#### WEB-I10. Halaman Pengaturan
-- **Profil usaha:** Nama, alamat, NPWP, logo, jam kerja, hari libur.
-- **Mesin:** Daftar mesin + kapasitas.
-- **Rekening:** Daftar rekening bank.
-- **Pengguna:** Daftar user + role (Owner/Admin/Operator).
-- **Sumber data:** `db.store.companyProfile`, `db.store.machines`, `db.store.rekening`.
-
-#### WEB-I11. Halaman Katalog
-- **Etalase B2B:** Produk yang ditampilkan di web publik.
-- **Manajemen:** Tambah/edit/hapus produk katalog, atur harga etalase.
-- **Sumber data:** `db.store.products` (subset untuk etalase).
 
 ---
 
