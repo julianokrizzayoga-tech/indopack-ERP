@@ -2650,13 +2650,18 @@ class IndopackRepository {
         : 'Disetujui';
     if (catatKeCashflow && invoice.downPayment > 0) {
       _requireBuktiTransfer(rekeningSumber, buktiDpPath);
+      _cekPeriode(invoice.tanggal);
     }
     final dpDiterima = catatKeCashflow ? invoice.downPayment : 0.0;
     final calculatedRemaining =
         (invoice.totalAkhir - dpDiterima).clamp(0.0, double.infinity);
-    final initialStatusPesanan = calculatedRemaining <= 0.0
-        ? 'Lunas'
-        : (dpDiterima > 0 ? 'DP' : 'Diproses');
+    // H2 (P2-2): Gunakan statusSetelahBayar agar konsisten dengan alur bayar biasa
+    // dan tidak menimpa status tahap kirim (Siap Kirim, Dikirim, Selesai, Batal).
+    final initialStatusPesanan = statusSetelahBayar(
+      invoice.statusPesanan,
+      sisa: calculatedRemaining,
+      dibayar: dpDiterima,
+    );
 
     final invoiceToSave = invoice.copyWith(
       statusApproval: approvalStatus,
