@@ -1,6 +1,6 @@
 # Tugas agy — batch 9 (Sisa T-tasks: fitur & perbaikan dari Rencana November)
 
-Dari: Peta Jalan Lengkap `docs/PETA_JALAN_LENGKAP_2026-11.md`. Sumber: `docs/RENCANA_IMPLEMENTASI_2026-11.md` bagian "Belum dikerjakan", diselaraskan dengan `.agents/rules/indopack-standar-agy.md`.
+Dari: Peta Jalan Lengkap `docs/PETA_JALAN_LENGKAP_2026-11.md`. Sumber: `docs/RENCANA_IMPLEMENTASI_2026-11.md` bagian "Belum dikerjakan". Ikuti `.agents/rules/indopack-standar-agy.md`, termasuk SEMUA Pelajaran.
 
 Dokumen ini adalah rincian tugas untuk Batch 9 yang dikerjakan setelah Batch 8 selesai. Tugas-tugas ini adalah sisa dari Rencana Implementasi November yang belum sempat dikerjakan.
 
@@ -13,12 +13,18 @@ Dokumen ini adalah rincian tugas untuk Batch 9 yang dikerjakan setelah Batch 8 s
    - `flutter analyze` 0 issue / 0 warning.
    - `flutter test` PENUH hijau (bukan hanya satu file).
    - `git diff --stat --cached` diperiksa baris yang berubah; pertahankan akhir baris asli (CRLF/LF).
-3. **Gerbang ada di repository/core, bukan hanya di UI.** Grep semua pemanggil yang menulis data terkait.
-4. **Keputusan owner ditaati.** Tugas J7 (harga customer) menunggu K9.
-5. **Tidak di-deploy.** Perubahan rules hanya ke file; owner deploy.
-6. **Jangan sentuh:** `lib/core/impor_indopack.dart`, `lib/ui/screens/impor_indopack.dart`, `test/zz_preview_pembukuan_test.dart`.
-7. **Perubahan entitas:** Ubah 6 tempat di `entities.dart` + 2 tempat di `entities_json.g.dart`. Data lama harus terbaca dengan nilai bawaan.
-8. **Laporan hasil:** Tulis di `docs/LAPORAN_AGY_2026-11-B9.md`.
+   Jangan menulis ulang file utuh (akhir baris asli dipertahankan).
+3. **Gerbang harus ada di repository, bukan hanya di UI, dan di SEMUA jalur masuk.** Sebelum memperbaiki, `grep` semua pemanggil/jalur lain yang menulis data yang sama dan sebutkan hasilnya di laporan.
+4. **Keputusan owner tidak boleh dilanggar** (lihat Pelajaran K7): operator tetap boleh menulis hutang/jurnal; owner = admin (satu orang, tiga akun); produksi tanpa DP butuh ACC; tanpa Owner-ACC untuk kas keluar. Ragu = pilih opsi paling tidak merusak, jangan ubah perilaku di luar tugas, dan tulis di laporan bagian "Perlu keputusan owner".
+5. **Tidak di-deploy.** Perubahan `firebase/firestore.rules` dan `firebase/functions` hanya ke file; owner yang deploy (`--account indopacklestari56`). Jangan push. Jangan menyentuh `lib/core/impor_indopack.dart`.
+6. Test rules Firestore (emulator): kalau emulator tidak bisa jalan (butuh Java/firebase-tools), tulis file test-nya, tandai "BELUM DIJALANKAN" di laporan. Jangan mengklaim lulus.
+7. Jangan menambah fitur atau perilaku yang tidak tertulis di tugas. Pekerjaan lain yang ditemukan: tulis di laporan sebagai saran.
+8. Pajak/BPJS/QC formal TIDAK dikerjakan (keputusan owner). Kode PPN yang ada jangan diubah.
+9. **Jangan sentuh:** `lib/core/impor_indopack.dart`, `lib/ui/screens/impor_indopack.dart`, `test/zz_preview_pembukuan_test.dart`.
+10. **Perubahan entitas (`entities.dart`):** Kalau menambah field baru, wajib ubah 6 tempat di `entities.dart` (field, ctor, copyWith param, copyWith body, toFirestoreMap, fromFirestore) DAN 2 tempat di `entities_json.g.dart` (manual). Data lama tanpa field harus tetap terbaca aman dengan nilai bawaan (*default value*).
+11. Nomor baris di tugas dihitung dari HEAD saat ini dan bisa bergeser. Cari lewat nama fungsi; jangan memakai nomor baris mentah.
+12. Tugas J7 (harga customer) **menunggu keputusan owner K9**. Jangan dikerjakan sebelum K9 dijawab.
+13. **Laporan hasil:** Tulis di `docs/LAPORAN_AGY_2026-11-B9.md` (per tugas: commit, file:baris, test baru, hasil analyze/test, hasil grep jalur lain, "Perlu keputusan owner").
 
 ---
 

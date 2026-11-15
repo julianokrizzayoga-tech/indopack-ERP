@@ -1,6 +1,6 @@
 # Tugas agy — batch 8 (P3: skala dan perawatan jangka panjang)
 
-Dari: Peta Jalan Lengkap `docs/PETA_JALAN_LENGKAP_2026-11.md`. Sumber: `docs/RISET_PETA_MODUL_ERP_2026-11.md` bagian 5 (tabel P3), diselaraskan dengan `.agents/rules/indopack-standar-agy.md`.
+Dari: Peta Jalan Lengkap `docs/PETA_JALAN_LENGKAP_2026-11.md`. Sumber: `docs/RISET_PETA_MODUL_ERP_2026-11.md` bagian 4-5 (baca bagian 4 untuk alasan tiap temuan, tabel P3). Ikuti `.agents/rules/indopack-standar-agy.md`, termasuk SEMUA Pelajaran.
 
 Dokumen ini adalah rincian tugas untuk Batch 8 (P3) yang dikerjakan setelah Batch 7 selesai.
 
@@ -13,13 +13,19 @@ Dokumen ini adalah rincian tugas untuk Batch 8 (P3) yang dikerjakan setelah Batc
    - `flutter analyze` 0 issue / 0 warning.
    - `flutter test` PENUH hijau (bukan hanya satu file).
    - `git diff --stat --cached` diperiksa baris yang berubah; pertahankan akhir baris asli (CRLF/LF).
-3. **Refactor tanpa perubahan perilaku.** Tugas I1–I6 adalah pecah kelas/migrasi tipe. Semua test lama harus tetap hijau **tanpa perubahan pada file test** (kecuali impor berubah). Kalau test harus diubah, itu tanda ada perubahan perilaku — berhenti dan laporkan.
-4. **Commit lebih sering:** Untuk pecah kelas besar (I1, I2), commit per langkah (misalnya: pindahkan 3 method → commit → pindahkan 3 lagi → commit). Bukan 1 commit raksasa.
-5. **Keputusan owner ditaati.** Sama dengan batch sebelumnya.
-6. **Tidak di-deploy.** Perubahan rules dan functions hanya ke file; owner deploy.
-7. **Jangan sentuh:** `lib/core/impor_indopack.dart`, `lib/ui/screens/impor_indopack.dart`, `test/zz_preview_pembukuan_test.dart`.
-8. **Perubahan entitas (`entities.dart`):** Kalau menambah field baru, ubah 6 tempat + 2 tempat di `entities_json.g.dart`. Data lama tanpa field harus terbaca dengan nilai bawaan.
-9. **Laporan hasil:** Tulis di `docs/LAPORAN_AGY_2026-11-B8.md`.
+   Jangan menulis ulang file utuh (akhir baris asli dipertahankan).
+3. **Gerbang harus ada di repository, bukan hanya di UI, dan di SEMUA jalur masuk.** Sebelum memperbaiki, `grep` semua pemanggil/jalur lain yang menulis data yang sama dan sebutkan hasilnya di laporan.
+4. **Refactor tanpa perubahan perilaku.** Tugas I1–I6 adalah pecah kelas/migrasi tipe. Semua test lama harus tetap hijau **tanpa perubahan pada file test** (kecuali impor berubah). Kalau test harus diubah, itu tanda ada perubahan perilaku — berhenti dan laporkan.
+5. **Commit lebih sering:** Untuk pecah kelas besar (I1, I2), commit per langkah (misalnya: pindahkan 3 method → commit → pindahkan 3 lagi → commit). Bukan 1 commit raksasa.
+6. **Keputusan owner tidak boleh dilanggar** (lihat Pelajaran K7): operator tetap boleh menulis hutang/jurnal; owner = admin (satu orang, tiga akun); produksi tanpa DP butuh ACC; tanpa Owner-ACC untuk kas keluar. Ragu = pilih opsi paling tidak merusak, jangan ubah perilaku di luar tugas, dan tulis di laporan bagian "Perlu keputusan owner".
+7. **Tidak di-deploy.** Perubahan `firebase/firestore.rules` dan `firebase/functions` hanya ke file; owner yang deploy (`--account indopacklestari56`). Jangan push. Jangan menyentuh `lib/core/impor_indopack.dart`.
+8. Test rules Firestore (emulator): kalau emulator tidak bisa jalan (butuh Java/firebase-tools), tulis file test-nya, tandai "BELUM DIJALANKAN" di laporan. Jangan mengklaim lulus.
+9. Jangan menambah fitur atau perilaku yang tidak tertulis di tugas. Pekerjaan lain yang ditemukan: tulis di laporan sebagai saran.
+10. Pajak/BPJS/QC formal TIDAK dikerjakan (keputusan owner). Kode PPN yang ada jangan diubah.
+11. **Jangan sentuh:** `lib/core/impor_indopack.dart`, `lib/ui/screens/impor_indopack.dart`, `test/zz_preview_pembukuan_test.dart`.
+12. **Perubahan entitas (`entities.dart`):** Kalau menambah field baru, wajib ubah 6 tempat di `entities.dart` (field, ctor, copyWith param, copyWith body, toFirestoreMap, fromFirestore) DAN 2 tempat di `entities_json.g.dart` (manual). Data lama tanpa field harus tetap terbaca aman dengan nilai bawaan (*default value*).
+13. Nomor baris di tugas dihitung dari HEAD saat ini dan bisa bergeser. Cari lewat nama fungsi; jangan memakai nomor baris mentah.
+14. **Laporan hasil:** Tulis di `docs/LAPORAN_AGY_2026-11-B8.md` (per tugas: commit, file:baris, test baru, hasil analyze/test, hasil grep jalur lain, "Perlu keputusan owner").
 
 ---
 
