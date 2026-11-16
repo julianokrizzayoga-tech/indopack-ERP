@@ -3,7 +3,9 @@
 // ignore_for_file: constant_identifier_names
 
 import 'akuntansi.dart';
+import 'catat_galat.dart';
 import 'entities.dart';
+import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'impor_indopack.dart' show ImporIndopack;
 import 'indopack_repository.dart';
@@ -232,6 +234,73 @@ extension LedgerRepository on IndopackRepository {
       ));
     }
     return out;
+  }
+
+  Future<int> postingJurnal([
+    String? hariIni,
+    List<RencanaJurnal>? rencanaOverride,
+  ]) async {
+    final tgl = hariIni ?? Formatters.getCurrentDateStr();
+    final rencana = rencanaOverride ?? rencanaJurnalSemua(tgl);
+    final kunciRencana = rencana.map((r) => r.kunci).toSet();
+    final tandaTutup = db.store.jurnals.values
+        .where((j) => j.kunci == KUNCI_TUTUP_BUKU)
+        .toList();
+    final ada = db.store.jurnals.values
+        .where((j) => j.kunci != KUNCI_TUTUP_BUKU)
+        .toList();
+    final barisPerJurnal = <String, List<JurnalBarisEntity>>{};
+    for (final b in db.store.jurnalBaris) {
+      barisPerJurnal.putIfAbsent(b.jurnalId, () => []).add(b);
+    }
+    String? maxTutup;
+    for (final t in tandaTutup) {
+      if (maxTutup == null || t.tanggal.compareTo(maxTutup) > 0) {
+        maxTutup = t.tanggal;
+      }
+    }
+    final baru = rencanaPosting(
+      rencana,
+      ada,
+      barisPerJurnal,
+      tgl,
+      janganBalikKalauHilang: (k) =>
+          k.startsWith('STK-') || k.startsWith('RETUR-SELISIH-'),
+      kunciSampai: maxTutup,
+    );
+    final balikKarenaHilang = baru
+        .where((j) =>
+            j.jurnal.dibalikDari != null &&
+            !kunciRencana.contains(j.jurnal.kunci))
+        .length;
+    if (balikKarenaHilang > 25) {
+      throw StateError(
+          'Posting jurnal dibatalkan: $balikKarenaHilang sumber hilang sekaligus, cek sinkron data dulu');
+    }
+    if (baru.isEmpty) return 0;
+    for (final j in baru) {
+      // P1-4 (temuan LP-5): Assert total debit = total kredit per JurnalBaru sebelum disimpan
+      final totalDebit =
+          bulatAkun(j.baris.fold<double>(0.0, (s, b) => s + b.debit));
+      final totalKredit =
+          bulatAkun(j.baris.fold<double>(0.0, (s, b) => s + b.kredit));
+      if ((totalDebit - totalKredit).abs() > 0.01) {
+        throw StateError(
+          'Jurnal ${j.jurnal.kunci} (${j.jurnal.id}) tidak seimbang: debit=$totalDebit, kredit=$totalKredit',
+        );
+      }
+      assert((totalDebit - totalKredit).abs() <= 0.01,
+          'Jurnal ${j.jurnal.kunci} (${j.jurnal.id}) tidak seimbang: debit=$totalDebit, kredit=$totalKredit');
+
+      db.store.jurnals[j.jurnal.id] = j.jurnal;
+      db.store.jurnalBaris.addAll(j.baris);
+      try {
+        await FirestoreSyncManager.syncJurnal(j.jurnal, j.baris);
+      } catch (e) {
+        catatGalat('repo.syncJurnal', e);
+      }
+    }
+    return baru.length;
   }
 
   /// H7 (P2-7): Migrasi data lama ke field terstruktur sumberTipe, sumberId, invoiceId
