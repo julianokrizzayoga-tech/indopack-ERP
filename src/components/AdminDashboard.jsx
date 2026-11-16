@@ -17,8 +17,16 @@ import {
   KeyRound,
   ShieldCheck,
   X,
+  LayoutDashboard,
+  ShoppingCart,
+  Wrench,
+  ExternalLink,
 } from "lucide-react";
 import AdminLogin from "./AdminLogin";
+import AdminOverviewTab from "./admin/AdminOverviewTab";
+import AdminOrdersTab from "./admin/AdminOrdersTab";
+import AdminScheduleTab from "./admin/AdminScheduleTab";
+import AdminStockTab from "./admin/AdminStockTab";
 import { getLiveProducts, saveLiveProduct, syncAllProducts, getLiveBrands, syncAllBrands, saveLiveBrand, deleteLiveProduct, getAdminIdToken } from "../utils/api";
 
 // Preset foto default resmi siap pakai (dari assets IndoPack)
@@ -336,7 +344,8 @@ export default function AdminDashboard() {
   const sizeFileInputRef = useRef(null);
   const [cupSearchQuery, setCupSearchQuery] = useState("");
   const [cupCategoryFilter, setCupCategoryFilter] = useState("Semua");
-  const [activeTab, setActiveTab] = useState("produk");
+  const [activeTab, setActiveTab] = useState("ringkasan");
+  const [showNewOrderModal, setShowNewOrderModal] = useState(false);
 
   // State Logo Brand Mitra / Klien
   const [brands, setBrands] = useState(() => {
@@ -798,6 +807,17 @@ export default function AdminDashboard() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <a
+              href="/admin/"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Buka Aplikasi ERP Akuntansi & Pabrik (Flutter Web)"
+              className="cursor-pointer flex items-center gap-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 border border-slate-700 px-3.5 py-2 rounded-full transition-colors shadow-sm"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-rose-400" />
+              <span className="hidden lg:inline">ERP Gudangku (Flutter)</span>
+            </a>
+
             {activeTab === "produk" ? (
               <button
                 onClick={() => setShowAddModal(true)}
@@ -807,7 +827,7 @@ export default function AdminDashboard() {
                 <span className="hidden sm:inline">Tambah Produk Cup</span>
                 <span className="sm:hidden">Tambah Cup</span>
               </button>
-            ) : (
+            ) : activeTab === "portofolio" ? (
               <button
                 onClick={() => setShowAddBrandModal(true)}
                 className="cursor-pointer flex items-center gap-1.5 rounded-full bg-red-700 hover:bg-red-800 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-5 py-2 sm:py-2.5 transition-colors shadow-sm"
@@ -815,6 +835,15 @@ export default function AdminDashboard() {
                 <Plus className="w-4 h-4" />
                 <span className="hidden sm:inline">Tambah Logo Mitra</span>
                 <span className="sm:hidden">+ Logo</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => setShowNewOrderModal(true)}
+                className="cursor-pointer flex items-center gap-1.5 rounded-full bg-red-700 hover:bg-red-800 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-5 py-2 sm:py-2.5 transition-colors shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                <span className="hidden sm:inline">Pesanan Baru</span>
+                <span className="sm:hidden">+ Pesanan</span>
               </button>
             )}
 
@@ -841,52 +870,111 @@ export default function AdminDashboard() {
 
       {/* Main Content */}
       <main className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 pt-6 sm:pt-8">
-        {/* Banner Info */}
-        <div className="rounded-3xl bg-gradient-to-r from-red-700 to-red-900 p-6 sm:p-8 text-white mb-8 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-red-200 text-xs font-bold uppercase tracking-wider mb-1">
-              <Sparkles className="w-4 h-4" /> Single Source of Truth
-            </div>
-            <h2 className="text-xl sm:text-2xl font-black">
-              Kelola Produk &amp; Pasangan Tutup Toko Online
-            </h2>
-            <p className="text-red-100/90 text-xs sm:text-sm mt-1 max-w-xl">
-              Produk yang diatur di sini langsung tampil di etalase pembeli (<span className="underline">/katalog</span>) dengan auto-fit foto dan pasangan tutup otomatis.
-            </p>
-          </div>
-          <div className="bg-white/10 backdrop-blur-md rounded-2xl px-5 py-3 border border-white/20 text-center">
-            <span className="text-xs text-red-200 block">Total Produk Aktif</span>
-            <span className="text-2xl font-black">{products.filter((p) => p.active).length} / {products.length}</span>
-          </div>
-        </div>
-
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3">
+        <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3 overflow-x-auto">
           <button
             type="button"
-            onClick={() => setActiveTab("produk")}
-            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all ${
-              activeTab === "produk"
+            onClick={() => setActiveTab("ringkasan")}
+            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
+              activeTab === "ringkasan"
+                ? "bg-red-700 text-white shadow-sm"
+                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+            }`}
+          >
+            <LayoutDashboard className="w-4 h-4" />
+            <span>Ringkasan Pabrik</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("pesanan")}
+            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
+              activeTab === "pesanan"
+                ? "bg-red-700 text-white shadow-sm"
+                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+            }`}
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span>Pesanan &amp; Invoice</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("jadwal")}
+            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
+              activeTab === "jadwal"
+                ? "bg-red-700 text-white shadow-sm"
+                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+            }`}
+          >
+            <Wrench className="w-4 h-4" />
+            <span>Jadwal Mesin Sablon</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("stok")}
+            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
+              activeTab === "stok"
                 ? "bg-red-700 text-white shadow-sm"
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
             }`}
           >
             <Package className="w-4 h-4" />
-            <span>Katalog Produk Cup ({products.length})</span>
+            <span>Stok Gudang</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("produk")}
+            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
+              activeTab === "produk"
+                ? "bg-red-700 text-white shadow-sm"
+                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+            }`}
+          >
+            <Layers className="w-4 h-4" />
+            <span>Katalog Etalase ({products.length})</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setActiveTab("portofolio")}
-            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all ${
+            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
               activeTab === "portofolio"
                 ? "bg-red-700 text-white shadow-sm"
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
             }`}
           >
             <Sparkles className="w-4 h-4" />
-            <span>Logo Mitra &amp; Klien ({brands.length})</span>
+            <span>Logo Mitra ({brands.length})</span>
           </button>
         </div>
+
+        {/* Tab 1: Ringkasan Dashboard */}
+        {activeTab === "ringkasan" && (
+          <AdminOverviewTab
+            onSwitchTab={setActiveTab}
+            onOpenNewOrder={() => setShowNewOrderModal(true)}
+          />
+        )}
+
+        {/* Tab 2: Pesanan & Invoice */}
+        {activeTab === "pesanan" && (
+          <AdminOrdersTab
+            onOpenNewOrder={() => setShowNewOrderModal(true)}
+          />
+        )}
+
+        {/* Tab 3: Jadwal Mesin Sablon */}
+        {activeTab === "jadwal" && (
+          <AdminScheduleTab />
+        )}
+
+        {/* Tab 4: Stok Gudang */}
+        {activeTab === "stok" && (
+          <AdminStockTab />
+        )}
 
         {/* Tab 1: Product Grid */}
         {activeTab === "produk" && (
@@ -1295,6 +1383,118 @@ export default function AdminDashboard() {
                 <Trash2 className="w-4 h-4" /> Ya, Hapus
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL PESANAN BARU CEPAT */}
+      {showNewOrderModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
+          <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 my-8 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-xl font-black text-slate-900">Input Pesanan Sablon Baru</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Catat order pelanggan dan masukkan ke antrean cetak pabrik</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewOrderModal(false)}
+                className="cursor-pointer p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                showToast("Pesanan berhasil dibuat & masuk antrean produksi!");
+                setShowNewOrderModal(false);
+                setActiveTab("pesanan");
+              }}
+              className="mt-6 space-y-4 text-xs sm:text-sm"
+            >
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Nama Brand / Pelanggan *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Kopi Janji Jiwa Bintaro"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">Nomor WhatsApp Pelanggan *</label>
+                <input
+                  type="tel"
+                  required
+                  placeholder="081234567890"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Ukuran &amp; Jenis Cup *</label>
+                  <select className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold bg-white cursor-pointer">
+                    <option>Cup PP 16oz Oval (8gr)</option>
+                    <option>Cup PP 14oz Oval</option>
+                    <option>Cup PP 22oz Jumbo</option>
+                    <option>Paper Cup 12oz Hot Double Wall</option>
+                    <option>Paper Cup 8oz Hot</option>
+                    <option>Cup PP Dof 16oz Frosted</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Jumlah (pcs) *</label>
+                  <input
+                    type="number"
+                    min="1000"
+                    step="500"
+                    defaultValue="5000"
+                    required
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Warna Sablon *</label>
+                  <select className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold bg-white cursor-pointer">
+                    <option>1 Warna (Hitam)</option>
+                    <option>1 Warna (Putih)</option>
+                    <option>1 Warna (Coklat / Warna Lain)</option>
+                    <option>2 Warna (Multi-Color)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1">Alokasi Mesin</label>
+                  <select className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold bg-white cursor-pointer">
+                    <option>Mesin 1 (Semi-Auto PP)</option>
+                    <option>Mesin 2 (Sablon 2 Warna)</option>
+                    <option>Mesin 3 (Paper Cup Rotary)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowNewOrderModal(false)}
+                  className="cursor-pointer px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 transition"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="cursor-pointer px-5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold transition shadow-sm"
+                >
+                  Simpan &amp; Terbitkan Invoice
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

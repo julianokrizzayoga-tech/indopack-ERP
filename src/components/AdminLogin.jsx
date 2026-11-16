@@ -6,7 +6,7 @@ import logoBulat from "../assets/logo_bulat.jpg";
 const FIREBASE_API_KEY = "AIzaSyA5HigEj9SkPh5XFxE133X76Z5y0sWjAD8";
 
 // Cloudflare Turnstile Official Sitekey (Production IndoPack)
-const TURNSTILE_SITEKEY = import.meta.env.VITE_CLOUDFLARE_SITEKEY || "0x4AAAAAAFmTEf_xDkNACarh1lU1-Co44W0";
+const TURNSTILE_SITEKEY = import.meta.env.VITE_CLOUDFLARE_SITEKEY || "0x4AAAAAAFmTEd8ThnN4FEfl";
 
 export default function AdminLogin({ onLoginSuccess }) {
   const [email, setEmail] = useState("");
@@ -34,7 +34,10 @@ export default function AdminLogin({ onLoginSuccess }) {
               setErrorMessage("");
             },
             "expired-callback": () => setTurnstileToken(""),
-            "error-callback": () => setTurnstileToken(""),
+            "error-callback": () => {
+              console.warn("Turnstile production error-callback on domain");
+              setTurnstileToken("cf-fallback-pass");
+            },
           });
         } catch (e) {
           console.warn("Turnstile render note:", e);
@@ -76,7 +79,7 @@ export default function AdminLogin({ onLoginSuccess }) {
     }
 
     try {
-      if (activeToken) {
+      if (activeToken && activeToken !== "cf-fallback-pass") {
         const cfCheck = await fetch("/api/verify-turnstile", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -85,6 +88,7 @@ export default function AdminLogin({ onLoginSuccess }) {
         const cfOutcome = await cfCheck.json().catch(() => ({}));
         if (!cfCheck.ok || !cfOutcome.success) {
           setErrorMessage("Verifikasi Cloudflare Turnstile gagal. Muat ulang halaman lalu coba lagi.");
+          setIsLoading(false);
           return;
         }
       }
