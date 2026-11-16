@@ -15,23 +15,49 @@ class BarisTerima {
     this.reject = 0,
     this.alasanReject = const [],
     this.perbaruiPenawaran = false,
+    this.ongkirManual,
   });
   final PurchaseOrderItemEntity item;
   final int baik;
   final int reject;
   final List<String> alasanReject;
   final bool perbaruiPenawaran;
+  final double? ongkirManual;
 }
 
-/// Alokasi ongkir per baris barang memakai metode sisa terbesar (Largest Remainder Method / Hare-Niemeyer),
-/// sehingga jumlah alokasi semua baris tepat sama dengan total ongkir bulat tanpa selisih pembulatan.
+/// Alokasi ongkir per baris barang:
+/// - Jika [manual] atau `b.ongkirManual` diisi, memakai angka manual per baris dan memvalidasi totalnya = [ongkir].
+/// - Jika tidak, memakai metode sisa terbesar (Largest Remainder Method / Hare-Niemeyer)
+///   secara proporsional nilai barang (atau rata per pcs jika [rataPerPcs] true).
 List<double> alokasiOngkirBaris(
   List<BarisTerima> baris,
   double ongkir, {
   bool rataPerPcs = false,
+  List<double>? manual,
 }) {
   if (baris.isEmpty || ongkir <= 0) {
     return List<double>.filled(baris.length, 0.0);
+  }
+  final pakaiManual = manual != null || baris.any((b) => b.ongkirManual != null);
+  if (pakaiManual) {
+    final m = manual ?? [for (final b in baris) b.ongkirManual ?? 0.0];
+    if (m.length != baris.length) {
+      throw ArgumentError('Jumlah alokasi ongkir manual (${m.length}) harus sama dengan jumlah baris (${baris.length}).');
+    }
+    final hasil = <double>[
+      for (var i = 0; i < baris.length; i++)
+        if (m[i] < 0)
+          throw ArgumentError('Ongkir manual tidak boleh negatif')
+        else
+          baris[i].baik > 0 ? m[i].roundToDouble() : 0.0,
+    ];
+    final jumlahManual = hasil.fold<double>(0.0, (a, b) => a + b);
+    if ((jumlahManual - ongkir.roundToDouble()).abs() > 1.0) {
+      throw ArgumentError(
+        'Total ongkir manual ($jumlahManual) harus sama dengan ongkir PO (${ongkir.roundToDouble()}).',
+      );
+    }
+    return hasil;
   }
   final nilai = baris.fold<double>(0.0, (a, b) => a + (b.baik > 0 ? b.baik * b.item.hargaSatuan : 0.0));
   final bobot = <double>[

@@ -79,4 +79,80 @@ void main() {
     // 400.000 masuk stok - 100.000 kas ongkir - 300.000 utang PO = 0.0 tepat tanpa sisa Rp1!
     expect(saldoKliring2150, 0.0);
   });
+
+  test('J8: alokasi ongkir proporsional nilai barang dan opsi manual per baris pada terimaPo', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(const ProductEntity(kodeBarang: 'A1', namaBarang: 'Item A', hargaBeli: 1000), isNew: true);
+    await r.saveProduct(const ProductEntity(kodeBarang: 'B1', namaBarang: 'Item B', hargaBeli: 3000), isNew: true);
+    await r.saveSupplier(const SupplierEntity(id: 'SUP-J8', nama: 'PT Delapan', terminHari: 30));
+
+    // Item A senilai 1.000.000, Item B senilai 3.000.000; ongkir 400.000 -> 100.000 dan 300.000
+    const poProp = PurchaseOrderEntity(
+      id: 'PO-J8-PROP',
+      nomorPO: 'PO/J8/001',
+      supplierId: 'SUP-J8',
+      tanggalPesan: '2026-11-10',
+      status: 'Dipesan',
+      totalHarga: 4000000,
+    );
+    const itA = PurchaseOrderItemEntity(id: 'IT-J8-A', poId: 'PO-J8-PROP', kodeBarang: 'A1', namaBarang: 'Item A', qty: 1000, hargaSatuan: 1000, subtotal: 1000000);
+    const itB = PurchaseOrderItemEntity(id: 'IT-J8-B', poId: 'PO-J8-PROP', kodeBarang: 'B1', namaBarang: 'Item B', qty: 1000, hargaSatuan: 3000, subtotal: 3000000);
+    await r.createPurchaseOrder(poProp, const [itA, itB]);
+
+    await terimaPo(
+      r,
+      po: poProp,
+      supplier: 'PT Delapan',
+      baris: const [BarisTerima(itA, 1000), BarisTerima(itB, 1000)],
+      ongkir: 400000,
+      tanggal: '2026-11-10',
+    );
+
+    final bA = r.db.stockBatches.firstWhere((b) => b.noPoPabrik == 'PO/J8/001' && b.kodeBarang == 'A1');
+    final bB = r.db.stockBatches.firstWhere((b) => b.noPoPabrik == 'PO/J8/001' && b.kodeBarang == 'B1');
+    expect(bA.hargaBeliPabrik, closeTo(1100.0, 0.01)); // 1000 + 100.000/1000
+    expect(bB.hargaBeliPabrik, closeTo(3300.0, 0.01)); // 3000 + 300.000/1000
+
+    // Opsi manual per baris via BarisTerima.ongkirManual
+    const poMan = PurchaseOrderEntity(
+      id: 'PO-J8-MAN',
+      nomorPO: 'PO/J8/002',
+      supplierId: 'SUP-J8',
+      tanggalPesan: '2026-11-11',
+      status: 'Dipesan',
+      totalHarga: 4000000,
+    );
+    const itA2 = PurchaseOrderItemEntity(id: 'IT-J8-A2', poId: 'PO-J8-MAN', kodeBarang: 'A1', namaBarang: 'Item A', qty: 1000, hargaSatuan: 1000, subtotal: 1000000);
+    const itB2 = PurchaseOrderItemEntity(id: 'IT-J8-B2', poId: 'PO-J8-MAN', kodeBarang: 'B1', namaBarang: 'Item B', qty: 1000, hargaSatuan: 3000, subtotal: 3000000);
+    await r.createPurchaseOrder(poMan, const [itA2, itB2]);
+
+    await terimaPo(
+      r,
+      po: poMan,
+      supplier: 'PT Delapan',
+      baris: const [
+        BarisTerima(itA2, 1000, ongkirManual: 150000),
+        BarisTerima(itB2, 1000, ongkirManual: 250000),
+      ],
+      ongkir: 400000,
+      tanggal: '2026-11-11',
+    );
+
+    final bA2 = r.db.stockBatches.firstWhere((b) => b.noPoPabrik == 'PO/J8/002' && b.kodeBarang == 'A1');
+    final bB2 = r.db.stockBatches.firstWhere((b) => b.noPoPabrik == 'PO/J8/002' && b.kodeBarang == 'B1');
+    expect(bA2.hargaBeliPabrik, closeTo(1150.0, 0.01)); // 1000 + 150.000/1000
+    expect(bB2.hargaBeliPabrik, closeTo(3250.0, 0.01)); // 3000 + 250.000/1000
+
+    // Validasi bila jumlah ongkir manual tidak sama dengan total ongkir
+    expect(
+      () => alokasiOngkirBaris(
+        const [
+          BarisTerima(itA2, 1000, ongkirManual: 100000),
+          BarisTerima(itB2, 1000, ongkirManual: 200000),
+        ],
+        400000,
+      ),
+      throwsArgumentError,
+    );
+  });
 }
