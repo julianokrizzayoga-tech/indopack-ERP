@@ -391,11 +391,15 @@ class HargaSupplierBarang {
   final String kodeBarang;
   final String namaBarang;
   final String supplier;
+  final String supplierId;
   final double hargaBeli;
   final double diskonPersen;
   final double ongkirPerPcs;
   final String tanggal;
   final double? rejectPersen;
+  final int leadTimeHari;
+  final String? tanggalDatang;
+  final String? tanggalButuh;
 
   /// Harga bersih per pcs bagus: (harga setelah diskon + ongkir/pcs) dibagi faktor lolos QC.
   final double hargaBersih;
@@ -404,12 +408,16 @@ class HargaSupplierBarang {
     required this.kodeBarang,
     required this.namaBarang,
     required this.supplier,
+    this.supplierId = '',
     required this.hargaBeli,
     this.diskonPersen = 0.0,
     required this.ongkirPerPcs,
     required this.tanggal,
     this.rejectPersen,
     this.penawaranSampai,
+    this.leadTimeHari = 7,
+    this.tanggalDatang,
+    this.tanggalButuh,
     double? hargaBersih,
   }) : hargaBersih = hargaBersih ??
             hs.hargaBersih(
@@ -427,6 +435,11 @@ class HargaSupplierBarang {
   /// Biaya per pcs yang lolos QC: harga sampai gudang dibagi bagian yang tidak di-reject supplier.
   /// Rp 400 dengan reject 5 % = Rp 421, lebih mahal dari Rp 410 tanpa reject.
   double get hargaEfektif => hargaBersih;
+
+  bool get terlambatDariButuh =>
+      tanggalDatang != null &&
+      tanggalButuh != null &&
+      tanggalDatang!.compareTo(tanggalButuh!) > 0;
 }
 
 class VendorSummary {
@@ -6595,10 +6608,34 @@ class IndopackRepository {
   }
 
   Future<List<HargaSupplierBarang>> bandingHargaSupplier(
-    String kodeBarang,
-  ) async {
+    String kodeBarang, {
+    String? tanggalButuh,
+    String? hariIni,
+  }) async {
     final acuan = db.store.products[kodeBarang];
     if (acuan == null) return const [];
+    final tglSekarang = normalTanggal(hariIni ?? Formatters.getCurrentDateStr());
+    final tglSekarangDt = DateTime.tryParse(tglSekarang);
+    final butuh = tanggalButuh != null && tanggalButuh.trim().isNotEmpty
+        ? normalTanggal(tanggalButuh)
+        : () {
+            final d = dibutuhkanProduksi(
+              kodeBarang,
+              aturanJadwal(db.store.companyProfile),
+            );
+            return d == null ? null : isoTanggal(d);
+          }();
+    final leadMap = leadTimeSupplier();
+    int hitungLeadTime(String supId, String supNama, String kode) {
+      final hist = leadMap[supId] ?? leadMap[supNama];
+      if (hist != null && hist > 0) return hist.ceil();
+      final pnw = leadTimePenawaran(supId, kodeBarang: kode, hariIni: tglSekarang);
+      if (pnw != null && pnw > 0) return pnw.ceil();
+      return 7;
+    }
+    String? estimasiDatang(int lt) =>
+        tglSekarangDt == null ? null : isoTanggal(tglSekarangDt.add(Duration(days: lt)));
+
     String jenis(ProductEntity p) => [
           p.material,
           p.ukuran,
@@ -6649,37 +6686,46 @@ class IndopackRepository {
           (po.supplierId.trim().isEmpty ? 'Supplier' : po.supplierId);
       for (final item in items.where((i) => sejenis.containsKey(i.kodeBarang))) {
         final key = '$supId|${item.kodeBarang}';
+        final lt = hitungLeadTime(supId, supplier, item.kodeBarang);
         hasil.putIfAbsent(
           key,
           () => HargaSupplierBarang(
             kodeBarang: item.kodeBarang,
             namaBarang: item.namaBarang,
             supplier: supplier,
+            supplierId: supId,
             hargaBeli: item.hargaSatuan,
             ongkirPerPcs: ongkirPerPcs,
             tanggal: po.tanggalPesan,
             rejectPersen: rejectPersen(supId, item.kodeBarang),
+            leadTimeHari: lt,
+            tanggalDatang: estimasiDatang(lt),
+            tanggalButuh: butuh,
           ),
         );
       }
     }
     // Penawaran yang masih berlaku lebih baru dari harga PO lama: pakai harga bersih terendahnya.
-    final hariIni = normalTanggal(Formatters.getCurrentDateStr());
-    for (final pw in db.store.penawaranSuppliers.values.where((p) => sejenis.containsKey(p.kodeBarang) && p.berlakuSampai.compareTo(hariIni) >= 0 && p.harga > 0)) {
+    for (final pw in db.store.penawaranSuppliers.values.where((p) => sejenis.containsKey(p.kodeBarang) && p.berlakuSampai.compareTo(tglSekarang) >= 0 && p.harga > 0)) {
       final supId = idSupplierDari(pw.supplierId.isNotEmpty ? pw.supplierId : pw.supplier);
       final supNama = db.store.suppliers[supId]?.nama ?? pw.supplier;
       final key = '$supId|${pw.kodeBarang}';
       final lama = hasil[key];
+      final lt = hitungLeadTime(supId, supNama, pw.kodeBarang);
       final baru = HargaSupplierBarang(
         kodeBarang: pw.kodeBarang,
         namaBarang: sejenis[pw.kodeBarang]!.namaBarang,
         supplier: supNama,
+        supplierId: supId,
         hargaBeli: pw.harga,
         diskonPersen: pw.diskonPersen,
         ongkirPerPcs: lama?.ongkirPerPcs ?? 0.0,
         tanggal: pw.tanggal,
         rejectPersen: rejectPersen(supId, pw.kodeBarang),
         penawaranSampai: pw.berlakuSampai,
+        leadTimeHari: lt,
+        tanggalDatang: estimasiDatang(lt),
+        tanggalButuh: butuh,
       );
       if (lama != null && lama.penawaranSampai != null && lama.hargaBersih <= baru.hargaBersih) continue;
       hasil[key] = baru;
@@ -6690,14 +6736,19 @@ class IndopackRepository {
       final supNama = db.store.suppliers[supId]?.nama ?? p.merk;
       final key = '$supId|${p.kodeBarang}';
       if (!sudahAda.contains(p.kodeBarang) && p.hargaBeli > 0) {
+        final lt = hitungLeadTime(supId, supNama, p.kodeBarang);
         hasil[key] = HargaSupplierBarang(
           kodeBarang: p.kodeBarang,
           namaBarang: p.namaBarang,
           supplier: supNama,
+          supplierId: supId,
           hargaBeli: p.hargaBeli,
           ongkirPerPcs: 0.0,
           tanggal: 'harga master',
           rejectPersen: rejectPersen(supId, p.kodeBarang),
+          leadTimeHari: lt,
+          tanggalDatang: estimasiDatang(lt),
+          tanggalButuh: butuh,
         );
       }
     }
