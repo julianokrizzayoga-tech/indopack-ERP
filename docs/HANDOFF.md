@@ -73,3 +73,83 @@ keyPassword=<password>
 ```
 
 Simpan salinan keystore dan password di tempat aman di luar laptop. Kalau hilang, pembaruan tidak bisa dipasang di atas app lama. APK yang sudah terpasang dengan kunci debug harus di-uninstall sekali saat pindah ke kunci ini, jadi pastikan datanya sudah tersinkron dulu.
+
+---
+
+## Backup Otomatis Terjadwal Firestore, PITR 7 Hari & Disaster Recovery (H14 / P2-14)
+
+Fitur ini memerlukan paket **Blaze (Pay-as-you-go)** pada proyek Firebase `indopack-lestari`. Aktifkan **satu kali** oleh Owner menggunakan akun `indopacklestari56@gmail.com`.
+
+### 1. Aktivasi Point-in-Time Recovery (PITR) 7 Hari & Jadwal Backup Harian
+
+#### Opsi A: Lewat GCP CLI (`gcloud`)
+```bash
+# 1. Pastikan proyek aktif mengarah ke proyek produksi
+gcloud config set project indopack-lestari
+
+# 2. Aktifkan Point-in-Time Recovery (retensi riwayat versi bergulir 7 hari)
+gcloud firestore databases update ^
+  --database="(default)" ^
+  --enable-pitr
+
+# 3. Buat jadwal backup otomatis harian dengan retensi 14 hari
+gcloud firestore backups schedules create ^
+  --database="(default)" ^
+  --recurrence=daily ^
+  --retention=14d
+
+# 4. Verifikasi status PITR dan jadwal backup aktif
+gcloud firestore databases describe --database="(default)"
+gcloud firestore backups schedules list --database="(default)"
+```
+*(Untuk Linux/macOS bash, ganti `^` dengan `\`.)*
+
+#### Opsi B: Lewat Google Cloud / Firebase Console
+1. Buka **Firebase Console** (`indopack-lestari`) -> **Firestore Database** -> tab **Backups** (atau **Google Cloud Console -> Firestore -> Backups**).
+2. Pada bagian **Point-in-Time Recovery (PITR)**, klik **Enable** untuk mengaktifkan retensi 7 hari.
+3. Pada bagian **Schedules**, klik **Add Schedule**:
+   - **Recurrence**: Daily (Harian)
+   - **Retention**: 14 days (`14d`)
+   - **Database**: `(default)`
+4. Klik **Create** dan pastikan jadwal muncul berstatus aktif.
+
+### 2. Prosedur Pemulihan Bencana (*Disaster Recovery*)
+
+#### Skenario A: Salah Hapus / Timpa Data dalam 7 Hari Terakhir (PITR Snapshot)
+Gunakan `--snapshot-time` dalam format UTC (kelipatan menit bulat, dalam jendela 7 hari terakhir setelah PITR aktif):
+```bash
+# 1. Ekspor kondisi database tepat sebelum insiden ke bucket GCS sementara
+gcloud firestore export gs://indopack-lestari-dr-temp/pitr-2026-11-16 ^
+  --database="(default)" ^
+  --snapshot-time="2026-11-16T03:00:00.00Z"
+
+# 2. Jika hanya koleksi tertentu yang rusak (mis. invoices atau debts), filter koleksinya:
+gcloud firestore export gs://indopack-lestari-dr-temp/pitr-partial ^
+  --database="(default)" ^
+  --collection-ids="invoices,invoice_items,payments,debts" ^
+  --snapshot-time="2026-11-16T03:00:00.00Z"
+
+# 3. Setelah inspeksi/konfirmasi aman, impor kembali ke (default):
+gcloud firestore import gs://indopack-lestari-dr-temp/pitr-partial --database="(default)"
+```
+
+#### Skenario B: Kerusakan Luas / Restorasi dari Backup Harian Terjadwal
+```bash
+# 1. Lihat lokasi dan daftar backup yang tersedia
+gcloud firestore backups list --location=nam5
+
+# 2. Pulihkan backup ke database tujuan BARU (Firestore selalu me-restore ke database baru)
+gcloud firestore databases restore ^
+  --source-backup="projects/indopack-lestari/locations/LOCATION/backups/BACKUP_ID" ^
+  --destination-database="indopack-recovery"
+
+# 3. Verifikasi data di database `indopack-recovery` (atau ekspor-impor koleksi yang bersih ke `(default)`).
+```
+*(Ganti `LOCATION` sesuai lokasi region/multi-region database `(default)` yang tampil pada `gcloud firestore databases describe --database="(default)"`.)*
+
+### 3. Checklist Verifikasi Pasca-Restorasi
+1. **Hentikan sementara** input transaksi di semua HP admin & operator saat proses *import/cutover* berlangsung.
+2. Buka app sebagai Owner, buka **Akuntansi -> Cek Konsistensi** dan pastikan seluruh pemeriksaan jurnal seimbang (`debit == kredit`) serta `tanggalTutupBuku` sesuai `TUTUP-yyyy-MM-dd` terakhir.
+3. Cocokkan stok fisik beberapa item utama dengan kartu stok (`StockMovementEntity` & `StockBatchEntity`).
+4. Cocokkan mutasi terbaru dari Cloudinary Cloud Backup terenkripsi (AES-256-GCM) jika ada transaksi lokal yang belum sempat terkirim sebelum insiden.
+5. Setelah data terverifikasi lengkap, barulah aktifkan kembali operasional harian staf.

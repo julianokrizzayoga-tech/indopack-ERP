@@ -57,3 +57,24 @@ Semua Cloud Function di repo telah dibatasi:
 2. Masuk ke **Settings** -> **Account** -> **Usage**.
 3. Pastikan notifikasi email aktif saat pemakaian mencapai `80%` dari kredit gratis (25 Credits/bulan).
 4. Nonaktifkan preset `unsigned` setelah rilis app baru terpasang (lihat dokumen `LAPORAN_AGY_KEAMANAN_2026-11.md`).
+
+---
+
+## 5. Biaya & Jadwal Backup Otomatis Terjadwal Firestore + PITR 7 Hari (H14 / P2-14)
+
+Fitur **Backup Terjadwal Harian** dan **Point-in-Time Recovery (PITR) 7 hari** membutuhkan proyek Firebase berstatus **Blaze (Pay-as-you-go)** dan tidak termasuk dalam kuota gratis harian (*free tier*) Firestore.
+
+### Rincian Komponen Biaya
+1. **Penyimpanan PITR (7 Hari Bergulir)**:
+   - Ditagih terpisah berdasarkan ukuran rata-rata harian data versi historis yang disimpan selama 7 hari (umumnya mendekati ukuran database aktif Firestore bila laju perubahan harian sedang).
+   - Untuk database ERP UMKM skala Indopack (< 1 GB), biaya PITR berada di kisaran beberapa ribu hingga puluhan ribu rupiah per bulan.
+2. **Penyimpanan Scheduled Backup (Harian, Retensi 14 Hari)**:
+   - Setiap *snapshot* backup dikenai biaya penyimpanan backup per GB/bulan serta biaya pemulihan per GB saat melakukan `restore` dari backup.
+   - Disarankan menggunakan retensi **14 hari** (`--recurrence=daily --retention=14d`) — cukup aman untuk audit dua minggu tanpa menumpuk biaya penyimpanan jangka panjang, karena arsip jangka panjang juga tersimpan terenkripsi di Cloudinary (`BackupCloud`).
+3. **Biaya Pemulihan / Ekspor PITR Darurat**:
+   - Menjalankan `gcloud firestore export --snapshot-time=...` menghitung **1 operasi read Firestore per dokumen** yang diekspor, plus biaya penyimpanan objek GCS (`Standard`/`Nearline`) bucket sementara — hapus folder ekspor di GCS setelah pemulihan selesai diverifikasi.
+
+### Langkah Pengamanan Biaya Backup
+1. Pastikan **Budget & Alert GCP** pada bagian 2 di atas sudah aktif (`50%`, `80%`, `100%`, `120%`) agar email peringatan langsung terkirim bila ukuran backup/PITR tumbuh tidak wajar.
+2. Gunakan hanya **1 jadwal backup harian** dengan `--retention=14d` (hindari retensi 14 minggu atau backup per jam yang tidak diperlukan).
+3. Prosedur aktivasi lengkap dan langkah *disaster recovery* terdokumentasi di [`docs/HANDOFF.md`](HANDOFF.md).
