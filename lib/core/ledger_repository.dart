@@ -673,13 +673,15 @@ extension LedgerRepository on IndopackRepository {
     final persediaanFifo = db.stockBatches.fold<double>(
         0.0, (s, b) => s + b.qtyTersisa * b.hargaBeliPabrik);
     double piutangData = 0.0;
+    final piutangOperasionalPerInv = <String, double>{};
     for (final inv in db.store.invoices.values) {
       if (inv.statusApproval != 'Disetujui' ||
           inv.statusPesanan.toLowerCase() == 'batal') {
         continue;
       }
+      double sisaInv = 0.0;
       if (inv.tanggalKirim != null) {
-        piutangData += sisaPiutang(inv);
+        sisaInv = sisaPiutang(inv);
       } else {
         final bertahap = kirimanSebagian(inv.id);
         if (bertahap.isNotEmpty) {
@@ -688,10 +690,45 @@ extension LedgerRepository on IndopackRepository {
           final bayar = db.store.payments.values
               .where((p) => p.invoiceId == inv.id)
               .fold<double>(0.0, (s, p) => s + p.jumlah);
-          piutangData += math.max(0.0, nilaiTerkirim - bayar);
+          sisaInv = math.max(0.0, nilaiTerkirim - bayar);
         }
       }
+      piutangData += sisaInv;
+      if (sisaInv.abs() > 0.01) {
+        piutangOperasionalPerInv[inv.id] = sisaInv;
+      }
     }
+    final jurnalAktifIds = {for (final j in jurnal) j.id};
+    final piutangJurnalPerInv = <String, double>{};
+    var piutangTanpaInvoice = 0.0;
+    for (final b in baris) {
+      if (!jurnalAktifIds.contains(b.jurnalId) ||
+          b.akun != Akun.PIUTANG_USAHA) {
+        continue;
+      }
+      final net = b.debit - b.kredit;
+      final pes = b.pesanan;
+      if (pes == null || pes.isEmpty) {
+        piutangTanpaInvoice += net;
+      } else {
+        piutangJurnalPerInv[pes] = (piutangJurnalPerInv[pes] ?? 0.0) + net;
+      }
+    }
+    final piutangIds = <String>{
+      ...piutangOperasionalPerInv.keys,
+      ...piutangJurnalPerInv.keys,
+    }.toList()
+      ..sort();
+    final piutangBeda = <String>[
+      for (final id in piutangIds)
+        if (((piutangJurnalPerInv[id] ?? 0.0) -
+                    (piutangOperasionalPerInv[id] ?? 0.0))
+                .abs() >=
+            1.0)
+          '${db.store.invoices[id]?.nomorInvoice ?? id} jurnal ${(piutangJurnalPerInv[id] ?? 0.0).round()} vs sisa ${(piutangOperasionalPerInv[id] ?? 0.0).round()}',
+      if (piutangTanpaInvoice.abs() >= 1.0)
+        'tanpa invoice ${piutangTanpaInvoice.round()}',
+    ];
     // Penyebab selisih persediaan (audit I1/A4, ide ERPNext Stock and Account Value Comparison): barang yang stoknya
     // tidak sama dengan sisa batch FIFO (stok tanpa batch keluar memakai harga master).
     final sisaBatch = <String, int>{};
@@ -739,7 +776,7 @@ extension LedgerRepository on IndopackRepository {
         'Piutang Usaha vs sisa invoice',
         saldo(Akun.PIUTANG_USAHA),
         piutangData,
-        'Piutang invoice terkirim yang belum lunas',
+        'Piutang invoice terkirim yang belum lunas${(saldo(Akun.PIUTANG_USAHA) - piutangData).abs() < 1.0 || piutangBeda.isEmpty ? '' : ' · selisih: ${piutangBeda.take(5).join('; ')}${piutangBeda.length > 5 ? ' (+${piutangBeda.length - 5})' : ''}'}',
       ),
     ];
 
