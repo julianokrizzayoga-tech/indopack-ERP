@@ -58,6 +58,7 @@ class RekonsiliasiSaldoInfo {
   final double saldoBank;
   final double saldoApp;
   final double selisih;
+  final List<BankMutationEntity> belumCocok;
 
   const RekonsiliasiSaldoInfo({
     required this.rekening,
@@ -65,6 +66,7 @@ class RekonsiliasiSaldoInfo {
     required this.saldoBank,
     required this.saldoApp,
     required this.selisih,
+    this.belumCocok = const [],
   });
 }
 
@@ -117,8 +119,27 @@ extension MutasiBankExtension on IndopackRepository {
     }
     db.bankMutations.addAll(baru);
     await runPersistentBankReconciliation();
+    for (final b in baru) {
+      final terkini = db.bankMutations.where((m) => m.id == b.id).firstOrNull ?? b;
+      try {
+        await syncClient.syncDoc('bank_mutations', terkini.id, _bankMutationMap(terkini));
+      } catch (e) {
+        catatGalat('repo.syncBankMutation', e);
+      }
+    }
     return baru.length;
   }
+
+  Map<String, dynamic> _bankMutationMap(BankMutationEntity m) => {
+        'id': m.id,
+        'tanggal': m.tanggal,
+        'nominal': m.nominal,
+        'keterangan': m.keterangan,
+        'isMatched': m.isMatched,
+        'matchedTransactionId': m.matchedTransactionId,
+        'rekening': m.rekening,
+        'saldo': m.saldo,
+      };
 
   /// Saran kategori: aturan, lalu kategori tersering untuk kata kunci yang sama, lalu tebakan bawaan.
   String? saranKategoriMutasi(BankMutationEntity m) {
@@ -304,6 +325,13 @@ extension MutasiBankExtension on IndopackRepository {
       }
     }
 
+    final belumCocok = db.bankMutations.where((m) {
+      if (m.isMatched) return false;
+      final rek = (m.rekening ?? '').trim().toLowerCase();
+      final rekCocok = rek == target || (rek.isEmpty && (target == 'bank' || target == 'semua'));
+      return rekCocok && normalTanggal(m.tanggal).compareTo(tanggalTerakhir) <= 0;
+    }).toList();
+
     final selisih = (saldoBank - saldoApp).roundToDouble();
     return RekonsiliasiSaldoInfo(
       rekening: rekening,
@@ -311,6 +339,7 @@ extension MutasiBankExtension on IndopackRepository {
       saldoBank: saldoBank,
       saldoApp: saldoApp,
       selisih: selisih,
+      belumCocok: belumCocok,
     );
   }
 
@@ -343,10 +372,16 @@ extension MutasiBankExtension on IndopackRepository {
     if (mIdx < 0) return;
     final tx = db.store.cashflowTransactions[kasId];
     if (tx == null) return;
-    db.bankMutations[mIdx] = db.bankMutations[mIdx].copyWith(
+    final updatedMut = db.bankMutations[mIdx].copyWith(
       isMatched: true,
       matchedTransactionId: kasId,
     );
+    db.bankMutations[mIdx] = updatedMut;
+    try {
+      await syncClient.syncDoc('bank_mutations', updatedMut.id, _bankMutationMap(updatedMut));
+    } catch (e) {
+      catatGalat('repo.syncBankMutation', e);
+    }
     if ((tx.referensiTransaksi ?? '').isEmpty) {
       db.store.cashflowTransactions[kasId] = tx.copyWith(referensiTransaksi: 'MUTASI-$mutasiId');
       try {

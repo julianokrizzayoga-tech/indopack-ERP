@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/core/entities.dart';
+import 'package:gudangku/core/firestore_sync_manager.dart';
 import 'package:gudangku/core/helpers.dart';
 import 'package:gudangku/core/indopack_repository.dart';
 import 'package:gudangku/ui/app.dart';
@@ -168,5 +169,38 @@ void main() {
 
       expect(find.textContaining('Saldo bank Rp 10.000.000 vs saldo app Rp 9.500.000, selisih Rp 500.000'), findsOneWidget);
     });
+  });
+
+  test('J14: cekSaldoRekeningKoran menyertakan daftar mutasi belumCocok dan imporMutasiBank menyinkronkan mutasi', () async {
+    final mockSync = MockSyncService();
+    FirestoreSyncManager.serviceOverride = mockSync;
+    addTearDown(() => FirestoreSyncManager.serviceOverride = null);
+
+    final repo = IndopackRepository(AppDatabase());
+    await repo.recordManualCashflow(CashflowTransactionEntity(
+      id: 'TX-COCOK',
+      tanggal: '2026-11-01',
+      nominal: 10000000,
+      kategori: 'Saldo Awal',
+      tipe: 'MASUK',
+      sumberDana: 'BCA',
+      metodePembayaran: 'Transfer Bank',
+      statusApproval: 'Disetujui',
+    ));
+
+    await repo.imporMutasiBank(const [
+      BarisMutasiBank(tanggal: '2026-11-01', nominal: 10000000, masuk: true, keterangan: 'SETORAN', saldo: 10000000),
+      BarisMutasiBank(tanggal: '2026-11-03', nominal: 500000, masuk: false, keterangan: 'BIAYA ADM BELUM DICATAT', saldo: 9500000),
+    ], rekening: 'BCA');
+
+    final info = repo.cekSaldoRekeningKoran('BCA');
+    expect(info, isNotNull);
+    expect(info!.selisih, -500000.0);
+    expect(info.belumCocok.length, 1);
+    expect(info.belumCocok.single.nominal, 500000);
+    expect(info.belumCocok.single.keterangan, contains('BIAYA ADM BELUM DICATAT'));
+
+    // Mutasi bank yang baru diimpor ikut disinkronkan melalui SyncService / FirestoreSyncManager
+    expect(mockSync.ops.where((o) => o.collection == 'bank_mutations').length, 2);
   });
 }

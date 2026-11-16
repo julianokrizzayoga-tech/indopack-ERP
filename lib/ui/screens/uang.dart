@@ -1314,7 +1314,8 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
                     icon: cocok ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded,
                     soft: cocok ? Soft.ok : Soft.amber,
                     text: 'Saldo bank ${rp(info.saldoBank)} vs saldo app ${rp(info.saldoApp)}, selisih ${rp(info.selisih)}'
-                        '${daftarRek.length > 1 && _rekening == null ? ' (${info.rekening})' : ''}',
+                        '${daftarRek.length > 1 && _rekening == null ? ' (${info.rekening})' : ''}'
+                        '${!cocok && info.belumCocok.isNotEmpty ? ' · ${info.belumCocok.length} mutasi belum cocok' : ''}',
                   );
                 }),
                 gap10,
