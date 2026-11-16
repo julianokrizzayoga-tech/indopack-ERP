@@ -2,12 +2,18 @@
 // Deploy: cd functions && npm install && cd .. && npx -y firebase-tools deploy --only functions --project indopack-lestari
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const { getAuth } = require('firebase-admin/auth');
 const { susunPesan, pesanUntuk, ringkas } = require('./cek');
 const { validasiFile, cekBatasUpload, buatSignature } = require('./tanda_upload');
+const {
+  buatJurnalInvoiceServer,
+  buatJurnalKasServer,
+  prosesJurnalDokumen,
+} = require('./jurnal_server');
 
 initializeApp();
 
@@ -163,5 +169,57 @@ exports.buatAkunStafAdmin = onCall(
     }
     const resetLink = await auth.generatePasswordResetLink(emailBaru);
     return { success: true, baru, uid: user.uid, resetLink };
+  },
+);
+
+async function ambilTanggalTutupBuku(db) {
+  const snap = await db.collection('system').doc('tutup_buku').get();
+  return snap.exists ? snap.data()?.tanggalKunci || null : null;
+}
+
+/**
+ * Trigger Firestore I10: Posting jurnal penjualan & HPP otomatis saat invoice berubah/terkirim.
+ */
+exports.postingJurnalOtomatis = onDocumentWritten(
+  { document: 'invoices/{invoiceId}', region: 'asia-southeast2', maxInstances: 10 },
+  async (event) => {
+    const after = event.data?.after;
+    if (!after || !after.exists) return null;
+    const inv = after.data();
+    if (!inv || inv.statusApproval !== 'Disetujui' || !inv.tanggalKirim) return null;
+
+    const db = getFirestore();
+    const itemsSnap = await db
+      .collection('invoice_items')
+      .where('invoiceId', '==', event.params.invoiceId)
+      .get();
+    const items = itemsSnap.docs.map((d) => d.data());
+    const rencana = buatJurnalInvoiceServer(event.params.invoiceId, inv, items);
+    if (rencana.length === 0) return null;
+
+    const tanggalKunci = await ambilTanggalTutupBuku(db);
+    return prosesJurnalDokumen(db, { rencana, tanggalKunci });
+  },
+);
+
+/**
+ * Trigger Firestore I10: Posting jurnal kas otomatis saat transaksi kas ditulis/disetujui.
+ */
+exports.postingJurnalKasOtomatis = onDocumentWritten(
+  { document: 'cashflow_transactions/{txId}', region: 'asia-southeast2', maxInstances: 10 },
+  async (event) => {
+    const after = event.data?.after;
+    if (!after || !after.exists) return null;
+    const tx = after.data();
+    const rencana = buatJurnalKasServer(event.params.txId, tx);
+    if (rencana.length === 0) return null;
+
+    const db = getFirestore();
+    const tanggalKunci = await ambilTanggalTutupBuku(db);
+    return prosesJurnalDokumen(db, {
+      rencana,
+      tanggalKunci,
+      pembuat: 'server:postingJurnalKasOtomatis',
+    });
   },
 );
