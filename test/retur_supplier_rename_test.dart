@@ -69,4 +69,85 @@ void main() {
     final adaPiutang = r.db.store.hutangPiutangs.values.any((h) => h.tipe == 'PIUTANG');
     expect(adaPiutang, isFalse, reason: 'karena hutang masih cukup, tidak boleh jadi piutang');
   });
+
+  test('J1: ganti nama supplier tetap hubungkan PO, hutang, batch, leadTime, dan getVendorSummary lewat supplierId', () async {
+    final r = IndopackRepository(AppDatabase());
+
+    r.db.store.suppliers['SUP-1'] = const SupplierEntity(
+      id: 'SUP-1',
+      nama: 'PT A',
+    );
+    r.db.store.products['CUP-1'] = const ProductEntity(
+      kodeBarang: 'CUP-1',
+      namaBarang: 'Cup 14oz',
+      hargaBeli: 150,
+      harga: 250,
+      stockQty: 0,
+    );
+
+    // 1. PO diterima dan PO aktif dengan supplierId 'SUP-1'
+    await r.createPurchaseOrder(
+      const PurchaseOrderEntity(
+        id: 'PO-LAMA-0',
+        nomorPO: 'PO/000',
+        supplierId: 'SUP-1',
+        tanggalPesan: '2026-10-01',
+        diterimaTanggal: '2026-10-05',
+        status: 'Diterima',
+        totalHarga: 300000,
+      ),
+      [
+        const PurchaseOrderItemEntity(
+          id: 'POI-0',
+          poId: 'PO-LAMA-0',
+          kodeBarang: 'CUP-1',
+          namaBarang: 'Cup 14oz',
+          qty: 2000,
+          hargaSatuan: 150,
+        ),
+      ],
+    );
+
+    // 2. Pembelian via Excel restock dengan supplierId 'SUP-1'
+    await r.processExcelRestockRows(
+      'beli_pta.xlsx',
+      const [
+        ProductEntity(
+          kodeBarang: 'CUP-1',
+          namaBarang: 'Cup 14oz',
+          hargaBeli: 155,
+          harga: 250,
+          stockQty: 1000,
+        ),
+      ],
+      const [],
+      supplier: 'SUP-1',
+    );
+
+    // Pastikan batch stok menyimpan supplierId canonical 'SUP-1'
+    expect(r.db.stockBatches.single.supplierId, 'SUP-1');
+
+    // 3. Supplier diganti namanya dari 'PT A' menjadi 'PT A Baru'
+    const supplierBaru = SupplierEntity(
+      id: 'SUP-1',
+      nama: 'PT A Baru',
+    );
+    r.db.store.suppliers['SUP-1'] = supplierBaru;
+
+    // 4. getVendorSummary harus tetap menemukan PO dan hutang lama berdasarkan supplierId
+    final summary = await r.getVendorSummary(supplierBaru);
+    expect(summary.pos.length, 1);
+    expect(summary.totalPembelian, 300000);
+    expect(summary.utangBelumLunas, 155000);
+
+    // 5. leadTimeSupplier dan skorSupplier memakai nama baru setelah rename
+    final lead = r.leadTimeSupplier();
+    expect(lead['PT A Baru'], 4.0);
+    expect(r.skorSupplier(supplierBaru).leadTimeHari, 4.0);
+
+    // 6. hutangPembelianTerbuka dan bandingHargaSupplier tetap terhubung ke nama baru
+    expect(r.hutangPembelianTerbuka('PT A Baru', supplierId: 'SUP-1').length, 1);
+    final banding = await r.bandingHargaSupplier('CUP-1');
+    expect(banding.single.supplier, 'PT A Baru');
+  });
 }

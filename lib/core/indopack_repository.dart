@@ -4694,7 +4694,7 @@ class IndopackRepository {
       if (a == null || b == null) continue;
       final hari = b.toDateTimeUtc().difference(a.toDateTimeUtc()).inDays;
       if (hari < 0) continue;
-      // PO dari saran restock menyimpan nama supplier, PO manual menyimpan id: samakan ke nama.
+      // PO dari saran restock menyimpan nama supplier, PO manual menyimpan id: samakan ke nama terkini.
       final supId = idSupplierDari(po.supplierId);
       final nama = db.store.suppliers[supId]?.nama ?? po.supplierId;
       per.putIfAbsent(nama, () => []).add((a, hari));
@@ -6709,6 +6709,7 @@ class IndopackRepository {
     final pos = db.store.purchaseOrders.values
         .where((p) =>
             p.supplierId == supplier.id ||
+            idSupplierDari(p.supplierId) == supplier.id ||
             p.supplierId.toLowerCase() == supplier.nama.toLowerCase())
         .toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -6717,12 +6718,12 @@ class IndopackRepository {
     final utang = db.store.hutangPiutangs.values
         .where((h) =>
             h.tipe == 'HUTANG' &&
+            h.nominal > 0 &&
             h.status == 'Belum Lunas' &&
-            h.pihak.toLowerCase() == supplier.nama.toLowerCase())
-        .fold<double>(
-            0.0,
-            (s, h) =>
-                s + math.max(0.0, h.nominal - _getPaidForHutangPiutang(h.id)));
+            ((h.pihakId != null && h.pihakId == supplier.id) ||
+                idSupplierDari(h.pihakId ?? h.pihak) == supplier.id ||
+                h.pihak.toLowerCase() == supplier.nama.toLowerCase()))
+        .fold<double>(0.0, (s, h) => s + sisaHutangPiutang(h));
     return VendorSummary(
       pos: pos,
       hargaTerakhir: hargaTerakhirPerBarang(

@@ -130,6 +130,7 @@ extension StockRepository on IndopackRepository {
         final saldo = (existing?.stockQty ?? 0) + item.stockQty;
         db.store.products[item.kodeBarang] =
             existing != null ? existing.copyWith(stockQty: saldo) : item;
+        final supId = pembelian != null ? idSupplierDari(pembelian) : null;
         db.stockMovements.add(StockMovementEntity(
           id: db.nextMovementId(),
           tanggal: Formatters.getCurrentDateTimeStr(),
@@ -142,6 +143,7 @@ extension StockRepository on IndopackRepository {
               ? 'Restock otomatis via import excel'
               : 'Barang baru otomatis dibuat via import excel',
           hargaSatuan: cost,
+          supplierId: supId,
         ));
         // Pembelian: ref batch = ref hutang (nama file), supaya selisih faktur bisa menemukan barangnya.
         await recordIncomingStockBatch(
@@ -149,6 +151,7 @@ extension StockRepository on IndopackRepository {
           qty: item.stockQty,
           hppSatuan: cost,
           noPoOrRef: pembelian != null ? fileName : 'Import $fileName',
+          supplierId: supId,
         );
         totalBeli += item.stockQty * cost;
         existing != null ? updated++ : created++;
