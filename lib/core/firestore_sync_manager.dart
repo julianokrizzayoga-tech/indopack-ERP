@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'akuntansi.dart' show normalTanggal;
 import 'auth_manager.dart';
 import 'catat_galat.dart';
 import 'entities.dart';
@@ -167,6 +168,72 @@ class FirestoreSyncManager {
   /// Hook pengujian / DI (I3): arahkan operasi sinkronisasi ke implementasi SyncService lain.
   static SyncService? serviceOverride;
 
+  /// Hook pengujian (I6): override fetch dokumen arsip on-demand.
+  static Future<Map<String, dynamic>?> Function(String collection, String docId)?
+      ambilDokumenOverride;
+
+  /// I6 (P3-6): Batas jendela sinkronisasi real-time untuk koleksi transaksi volume besar (bulan).
+  static int bulanJendelaSinkron = 12;
+
+  static String batasTanggalSinkron([DateTime? acuan]) {
+    final now = acuan ?? DateTime.now();
+    final cutoff = DateTime(now.year, now.month - bulanJendelaSinkron, now.day);
+    final y = cutoff.year.toString().padLeft(4, '0');
+    final m = cutoff.month.toString().padLeft(2, '0');
+    final d = cutoff.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  static bool masukJendelaSinkron(
+    Map<String, dynamic> d, {
+    String fieldTanggal = 'tanggal',
+    DateTime? acuan,
+    Set<String> statusAktif = const {},
+  }) {
+    if (statusAktif.isNotEmpty) {
+      final sp = '${d['statusPesanan'] ?? ''}'.trim();
+      final sa = '${d['statusApproval'] ?? ''}'.trim();
+      final st = '${d['status'] ?? ''}'.trim();
+      if (statusAktif.contains(sp) ||
+          statusAktif.contains(sa) ||
+          statusAktif.contains(st)) {
+        return true;
+      }
+    }
+    final raw = d[fieldTanggal]?.toString() ?? '';
+    if (raw.trim().isEmpty) return true;
+    final tgl = normalTanggal(raw);
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(tgl)) return true;
+    return tgl.compareTo(batasTanggalSinkron(acuan)) >= 0;
+  }
+
+  /// I6: Ambil satu dokumen arsip di luar jendela 12 bulan secara on-demand via `get()`.
+  static Future<Map<String, dynamic>?> ambilDokumen(
+    String collection,
+    String id,
+  ) async {
+    if (ambilDokumenOverride != null) {
+      return ambilDokumenOverride!(collection, id);
+    }
+    final fs = _tryFirestore();
+    if (fs == null) return null;
+    try {
+      final snap = await fs.collection(collection).doc(id).get();
+      if (!snap.exists) return null;
+      return snap.data();
+    } catch (e) {
+      catatGalat('ambilDokumen($collection/$id)', e);
+      return null;
+    }
+  }
+
+  /// I6: Ambil satu invoice arsip (di luar jendela real-time) secara on-demand via `get()`.
+  static Future<InvoiceEntity?> ambilInvoiceLama(String invoiceId) async {
+    final data = await ambilDokumen('invoices', invoiceId);
+    if (data == null) return null;
+    return InvoiceEntity.fromFirestore(invoiceId, data);
+  }
+
   static SyncService? get _override {
     final s = serviceOverride;
     return (s != null && s is! FirestoreSyncService) ? s : null;
@@ -300,6 +367,20 @@ class FirestoreSyncManager {
               }
               final data = change.doc.data();
               if (data == null) continue;
+              if (!masukJendelaSinkron(
+                data,
+                statusAktif: const {
+                  'Draft',
+                  'Menunggu Persetujuan',
+                  'Menunggu DP',
+                  'Proses Produksi',
+                  'Siap Kirim',
+                  'Diproses',
+                  'Belum Lunas',
+                },
+              )) {
+                continue;
+              }
               final local = store.getInvoiceById(change.doc.id);
               store.upsertInvoice(
                 InvoiceEntity.fromFirestore(change.doc.id, data, local: local),
@@ -355,7 +436,7 @@ class FirestoreSyncManager {
           try {
             for (final change in snapshot.docChanges) {
               final data = change.doc.data();
-              if (data == null) continue;
+              if (data == null || !masukJendelaSinkron(data)) continue;
               store.upsertSuratJalan(SuratJalanEntity.fromFirestore(change.doc.id, data));
             }
           } finally {
@@ -371,7 +452,7 @@ class FirestoreSyncManager {
           try {
             for (final change in snapshot.docChanges) {
               final data = change.doc.data();
-              if (data == null) continue;
+              if (data == null || !masukJendelaSinkron(data)) continue;
               store.upsertCashflowTransaction(
                 CashflowTransactionEntity.fromFirestore(change.doc.id, data),
               );
@@ -555,6 +636,9 @@ class FirestoreSyncManager {
             if (change.type == DocumentChangeType.removed) continue;
             final data = change.doc.data();
             if (data == null) continue;
+            if (data['kunci'] != 'TUTUP-BUKU' && !masukJendelaSinkron(data)) {
+              continue;
+            }
             final id = change.doc.id;
             final jurnal = JurnalEntity(
               id: id,
