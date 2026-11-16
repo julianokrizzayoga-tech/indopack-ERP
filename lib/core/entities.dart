@@ -723,6 +723,8 @@ class InvoiceEntity {
   final double ppnPersen;
   /// true: harga baris sudah termasuk PPN; false: PPN ditambahkan di atas harga.
   final bool ppnTermasuk;
+  /// H11 (P2-11): Versi optimistic locking untuk mencegah penulisan usang bersamaan.
+  final int versi;
 
   const InvoiceEntity({
     required this.id,
@@ -755,6 +757,7 @@ class InvoiceEntity {
     int? createdAt,
     this.ppnPersen = 0.0,
     this.ppnTermasuk = false,
+    this.versi = 1,
   }) : createdAt = createdAt ?? 0;
 
   /// PPN di dalam totalAkhir (berlaku untuk harga termasuk maupun belum termasuk PPN).
@@ -801,6 +804,7 @@ class InvoiceEntity {
     int? createdAt,
     double? ppnPersen,
     bool? ppnTermasuk,
+    int? versi,
   }) =>
       InvoiceEntity(
         id: id ?? this.id,
@@ -833,6 +837,7 @@ class InvoiceEntity {
         createdAt: createdAt ?? this.createdAt,
         ppnPersen: ppnPersen ?? this.ppnPersen,
         ppnTermasuk: ppnTermasuk ?? this.ppnTermasuk,
+        versi: versi ?? this.versi,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -866,6 +871,7 @@ class InvoiceEntity {
         'createdAt': createdAt,
         'ppnPersen': ppnPersen,
         'ppnTermasuk': ppnTermasuk,
+        'versi': versi,
       };
 
   factory InvoiceEntity.fromFirestore(String id, Map<String, dynamic> data, {InvoiceEntity? local}) {
@@ -906,6 +912,7 @@ class InvoiceEntity {
       produksiTanpaDp: data['produksiTanpaDp'] as bool? ?? false,
       ppnPersen: (data['ppnPersen'] as num?)?.toDouble() ?? local?.ppnPersen ?? 0.0,
       ppnTermasuk: data['ppnTermasuk'] as bool? ?? local?.ppnTermasuk ?? false,
+      versi: (data['versi'] as num?)?.toInt() ?? local?.versi ?? 1,
     );
   }
 }
@@ -1574,6 +1581,8 @@ class HutangPiutangEntity {
   final String? sumberTipe;
   final String? sumberId;
   final String? invoiceId;
+  /// H11 (P2-11): Versi optimistic locking untuk mencegah penulisan usang bersamaan.
+  final int versi;
 
   const HutangPiutangEntity({
     required this.id,
@@ -1595,6 +1604,7 @@ class HutangPiutangEntity {
     this.sumberTipe,
     this.sumberId,
     this.invoiceId,
+    this.versi = 1,
   }) : createdAt = createdAt ?? 0;
 
   HutangPiutangEntity copyWith({
@@ -1617,6 +1627,7 @@ class HutangPiutangEntity {
     Object? sumberTipe = _sentinel,
     Object? sumberId = _sentinel,
     Object? invoiceId = _sentinel,
+    int? versi,
   }) =>
       HutangPiutangEntity(
         id: id ?? this.id,
@@ -1638,6 +1649,7 @@ class HutangPiutangEntity {
         sumberTipe: identical(sumberTipe, _sentinel) ? this.sumberTipe : sumberTipe as String?,
         sumberId: identical(sumberId, _sentinel) ? this.sumberId : sumberId as String?,
         invoiceId: identical(invoiceId, _sentinel) ? this.invoiceId : invoiceId as String?,
+        versi: versi ?? this.versi,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1660,6 +1672,7 @@ class HutangPiutangEntity {
         if (sumberTipe != null) 'sumberTipe': sumberTipe,
         if (sumberId != null) 'sumberId': sumberId,
         if (invoiceId != null) 'invoiceId': invoiceId,
+        'versi': versi,
       };
 
   factory HutangPiutangEntity.fromFirestore(String id, Map<String, dynamic> data) => HutangPiutangEntity(
@@ -1682,6 +1695,7 @@ class HutangPiutangEntity {
         sumberTipe: data['sumberTipe'] as String?,
         sumberId: data['sumberId'] as String?,
         invoiceId: data['invoiceId'] as String?,
+        versi: (data['versi'] as num?)?.toInt() ?? 1,
       );
 }
 
@@ -2024,6 +2038,8 @@ class PurchaseOrderEntity {
   final String? diterimaTanggal;
   final double ongkir;
   final int createdAt;
+  /// H11 (P2-11): Versi optimistic locking untuk mencegah penulisan usang bersamaan.
+  final int versi;
 
   const PurchaseOrderEntity({
     required this.id,
@@ -2037,6 +2053,7 @@ class PurchaseOrderEntity {
     this.diterimaTanggal,
     this.ongkir = 0.0,
     int? createdAt,
+    this.versi = 1,
   }) : createdAt = createdAt ?? 0;
 
   PurchaseOrderEntity copyWith({
@@ -2051,6 +2068,7 @@ class PurchaseOrderEntity {
     Object? diterimaTanggal = _sentinel,
     double? ongkir,
     int? createdAt,
+    int? versi,
   }) =>
       PurchaseOrderEntity(
         id: id ?? this.id,
@@ -2064,6 +2082,7 @@ class PurchaseOrderEntity {
         diterimaTanggal: identical(diterimaTanggal, _sentinel) ? this.diterimaTanggal : diterimaTanggal as String?,
         ongkir: ongkir ?? this.ongkir,
         createdAt: createdAt ?? this.createdAt,
+        versi: versi ?? this.versi,
       );
 
   Map<String, dynamic> toFirestoreMap(List<PurchaseOrderItemEntity> items) => {
@@ -2078,6 +2097,7 @@ class PurchaseOrderEntity {
         'diterimaTanggal': diterimaTanggal,
         'ongkir': ongkir,
         'createdAt': createdAt,
+        'versi': versi,
         'items': items
             .map((it) => {
                   'id': it.id,
@@ -2102,6 +2122,7 @@ class PurchaseOrderEntity {
         diterimaTanggal: data['diterimaTanggal'] as String?,
         ongkir: (data['ongkir'] as num?)?.toDouble() ?? 0.0,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        versi: (data['versi'] as num?)?.toInt() ?? 1,
       );
 }
 

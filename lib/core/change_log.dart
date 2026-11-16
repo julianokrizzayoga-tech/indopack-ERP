@@ -44,13 +44,16 @@ class ChangeLog {
 
 /// Map biasa yang melapor ke [ChangeLog] setiap kali isinya berubah.
 class TrackedMap<V> extends MapBase<String, V> {
-  TrackedMap(this.table, this.log, {this.lengkapi});
+  TrackedMap(this.table, this.log, {this.lengkapi, this.saatTimpa});
 
   final String table;
   final ChangeLog log;
 
   /// Melengkapi baris buatan HP ini saat disimpan, misalnya siapa pencatatnya. Data dari cloud atau file tidak disentuh.
   final V Function(V)? lengkapi;
+
+  /// Validasi & pembaruan nilai sebelum menimpa baris lokal yang sudah ada (mis. optimistic locking `versi`).
+  final V Function(V lama, V baru)? saatTimpa;
   final Map<String, V> _m = {};
 
   @override
@@ -59,7 +62,10 @@ class TrackedMap<V> extends MapBase<String, V> {
   @override
   void operator []=(String key, V value) {
     final lama = _m[key];
-    final baru = lengkapi == null || log.loading || log.fromRemote() ? value : lengkapi!(value);
+    var baru = lengkapi == null || log.loading || log.fromRemote() ? value : lengkapi!(value);
+    if (lama != null && saatTimpa != null && !log.loading && !log.fromRemote()) {
+      baru = saatTimpa!(lama, baru);
+    }
     _m[key] = baru;
     log.mark(table, key, remove: false);
     log.ubah(table, lama, baru);

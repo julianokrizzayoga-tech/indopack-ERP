@@ -299,6 +299,7 @@ extension InvoiceEntityJson on InvoiceEntity {
         'createdAt': createdAt,
         'ppnPersen': ppnPersen,
         'ppnTermasuk': ppnTermasuk,
+        'versi': versi,
       };
 }
 
@@ -333,6 +334,7 @@ InvoiceEntity invoiceEntityFromJson(Map<String, dynamic> m) => InvoiceEntity(
       createdAt: (m['createdAt'] as num).toInt(),
       ppnPersen: (m['ppnPersen'] as num?)?.toDouble() ?? 0.0,
       ppnTermasuk: m['ppnTermasuk'] as bool? ?? false,
+      versi: (m['versi'] as num?)?.toInt() ?? 1,
     );
 
 extension InvoiceItemEntityJson on InvoiceItemEntity {
@@ -604,6 +606,7 @@ extension HutangPiutangEntityJson on HutangPiutangEntity {
         if (sumberTipe != null) 'sumberTipe': sumberTipe,
         if (sumberId != null) 'sumberId': sumberId,
         if (invoiceId != null) 'invoiceId': invoiceId,
+        'versi': versi,
       };
 }
 
@@ -627,6 +630,7 @@ HutangPiutangEntity hutangPiutangEntityFromJson(Map<String, dynamic> m) => Hutan
       sumberTipe: m['sumberTipe'] as String?,
       sumberId: m['sumberId'] as String?,
       invoiceId: m['invoiceId'] as String?,
+      versi: (m['versi'] as num?)?.toInt() ?? 1,
     );
 
 extension ProductionTaskEntityJson on ProductionTaskEntity {
@@ -762,6 +766,7 @@ extension PurchaseOrderEntityJson on PurchaseOrderEntity {
         'diterimaTanggal': diterimaTanggal,
         'ongkir': ongkir,
         'createdAt': createdAt,
+        'versi': versi,
       };
 }
 
@@ -777,6 +782,7 @@ PurchaseOrderEntity purchaseOrderEntityFromJson(Map<String, dynamic> m) => Purch
       diterimaTanggal: m['diterimaTanggal'] as String?,
       ongkir: (m['ongkir'] as num).toDouble(),
       createdAt: (m['createdAt'] as num).toInt(),
+      versi: (m['versi'] as num?)?.toInt() ?? 1,
     );
 
 extension PurchaseOrderItemEntityJson on PurchaseOrderItemEntity {

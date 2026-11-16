@@ -83,10 +83,17 @@ service cloud.firestore {
         || request.resource.data.get('accOwner', false) == (resource == null ? false : resource.data.get('accOwner', false));
     }
 
+    // H11 (P2-11): Optimistic locking. Dokumen lama tanpa field `versi` tetap boleh di-update agar migrasi berjalan aman;
+    // dokumen yang sudah punya `versi` wajib naik tepat +1 pada update.
+    function versiSah() {
+      return !('versi' in resource.data)
+        || request.resource.data.get('versi', 0) == resource.data.versi + 1;
+    }
+
     match /invoices/{id} {
       allow read: if isStaff();
       allow create: if isStaff() && accOwnerSah();
-      allow update: if isStaff() && approvalSah() && accOwnerSah();
+      allow update: if isStaff() && approvalSah() && accOwnerSah() && versiSah();
       // Staf non-Owner hanya boleh menghapus Draft. Pesanan yang sudah diajukan/disetujui dibatalkan (status Batal), tidak dihapus.
       allow delete: if isOwner() || (isStaff() && resource.data.get('statusApproval', '') == 'Draft');
     }
@@ -160,12 +167,25 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Hutang/Piutang & PO: dilindungi optimistic locking `versi` pada update.
+    match /debts/{id} {
+      allow read, create: if isStaff();
+      allow update: if isStaff() && versiSah();
+      allow delete: if isStaff();
+    }
+
+    match /purchase_orders/{id} {
+      allow read, create: if isStaff();
+      allow update: if isStaff() && versiSah();
+      allow delete: if isStaff();
+    }
+
     // Semua koleksi lain (produk, kas, utang/piutang, peran user, dll.).
     // Koleksi yang punya blok sendiri di atas dikecualikan: aturan Firestore digabung OR,
     // jadi tanpa pengecualian ini blok umum akan membuka semuanya lagi.
     match /{collection}/{document=**} {
       allow read, write: if isStaff()
-        && !(collection in ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan', 'staf', 'system', 'opname_permintaan', 'batas_upload']);
+        && !(collection in ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan', 'staf', 'system', 'opname_permintaan', 'batas_upload', 'debts', 'purchase_orders']);
     }
   }
 }

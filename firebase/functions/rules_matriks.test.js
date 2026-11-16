@@ -6,15 +6,15 @@ const path = require('node:path');
 const rulesPath = path.resolve(__dirname, '../firestore.rules');
 const rulesContent = fs.readFileSync(rulesPath, 'utf8');
 
-test('Matriks Rules - invoices: izin persetujuan, tanda accOwner, dan hak hapus', () => {
-  const invMatch = rulesContent.match(/match\s+\/invoices\/\{id\}\s*\{([\s\S]*?)\n\s{4}\}/);
+test('Matriks Rules - invoices: izin persetujuan, tanda accOwner, versi, dan hak hapus', () => {
+  const invMatch = rulesContent.match(/match\s+\/invoices\/\{id\}\s*\{([\s\S]*?)\r?\n\s{4}\}/);
   assert.ok(invMatch, 'blok match /invoices/{id} harus ditemukan');
   const block = invMatch[1];
 
   // Create: isStaff & accOwnerSah
   assert.match(block, /allow\s+create:\s*if\s+isStaff\(\)\s*&&\s*accOwnerSah\(\);/);
-  // Update: isStaff & approvalSah & accOwnerSah
-  assert.match(block, /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*approvalSah\(\)\s*&&\s*accOwnerSah\(\);/);
+  // Update: isStaff & approvalSah & accOwnerSah & versiSah
+  assert.match(block, /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*approvalSah\(\)\s*&&\s*accOwnerSah\(\)\s*&&\s*versiSah\(\);/);
   // Delete: isOwner atau non-owner hanya Draft
   assert.match(block, /allow\s+delete:\s*if\s+isOwner\(\)\s*\|\|\s*\(isStaff\(\)\s*&&\s*resource\.data\.get\('statusApproval',\s*''\)\s*==\s*'Draft'\);/);
 
@@ -22,6 +22,17 @@ test('Matriks Rules - invoices: izin persetujuan, tanda accOwner, dan hak hapus'
   assert.match(rulesContent, /function\s+accOwnerSah\(\)/);
   // approvalSah memastikan non-owner tidak bisa mengubah Menunggu Persetujuan -> Disetujui
   assert.match(rulesContent, /function\s+approvalSah\(\)/);
+  // versiSah memastikan optimistic locking versi == resource.data.versi + 1
+  assert.match(rulesContent, /function\s+versiSah\(\)/);
+  assert.match(rulesContent, /request\.resource\.data\.get\('versi',\s*0\)\s*==\s*resource\.data\.versi\s*\+\s*1/);
+});
+
+test('Matriks Rules - debts & purchase_orders: optimistic locking versi', () => {
+  for (const col of ['debts', 'purchase_orders']) {
+    const m = rulesContent.match(new RegExp(`match\\s+\\/${col}\\/\\{id\\}\\s*\\{([\\s\\S]*?)\\r?\\n\\s{4}\\}`));
+    assert.ok(m, `blok match /${col}/{id} harus ditemukan`);
+    assert.match(m[1], /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*versiSah\(\);/);
+  }
 });
 
 test('Matriks Rules - cashflow_transactions: approval dan proteksi delete hanya owner', () => {
@@ -74,7 +85,7 @@ test('Matriks Rules - koleksi umum: mengecualikan koleksi spesifik agar tidak te
   assert.ok(generalMatch, 'blok umum /{collection}/{document=**} harus ada');
   const block = generalMatch[1];
 
-  const excluded = ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan', 'staf', 'system', 'opname_permintaan', 'batas_upload'];
+  const excluded = ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan', 'staf', 'system', 'opname_permintaan', 'batas_upload', 'debts', 'purchase_orders'];
   for (const col of excluded) {
     assert.ok(block.includes(`'${col}'`), `koleksi '${col}' harus dikecualikan dari allow write umum`);
   }

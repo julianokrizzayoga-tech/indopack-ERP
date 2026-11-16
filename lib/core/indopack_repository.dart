@@ -651,9 +651,34 @@ class InMemorySyncStore implements LocalSyncStore {
   /// Mencatat setiap perubahan tabel (dipakai LocalDb untuk simpan ke HP & kirim ke Firestore).
   final ChangeLog log;
 
+  static T _periksaDanNaikkanVersi<T>(
+    int lamaVersi,
+    int baruVersi,
+    String tabel,
+    T baru,
+    T Function(int) denganVersi,
+  ) {
+    if (baruVersi < lamaVersi) {
+      throw StateError(
+        'Konflik versi $tabel: versi $baruVersi lebih lama dari versi aktif $lamaVersi (stale write prevented).',
+      );
+    }
+    return baruVersi == lamaVersi ? denganVersi(lamaVersi + 1) : baru;
+  }
+
   late final products = TrackedMap<ProductEntity>('products', log);
   late final customers = TrackedMap<CustomerEntity>('customers', log);
-  late final invoices = TrackedMap<InvoiceEntity>('invoices', log);
+  late final invoices = TrackedMap<InvoiceEntity>(
+    'invoices',
+    log,
+    saatTimpa: (lama, baru) => _periksaDanNaikkanVersi(
+      lama.versi,
+      baru.versi,
+      'invoice ${lama.id}',
+      baru,
+      (v) => baru.copyWith(versi: v),
+    ),
+  );
   late final invoiceItems = TrackedMap<InvoiceItemEntity>('invoiceItems', log);
   /// Hutang ke supplier dan piutang ke customer menyimpan id master. Mitra sablon, kurir, dan lain-lain tetap teks.
   HutangPiutangEntity _lengkapiPihak(HutangPiutangEntity h) {
@@ -674,10 +699,31 @@ class InMemorySyncStore implements LocalSyncStore {
   late final payments = TrackedMap<PaymentEntity>('payments', log, lengkapi: (v) => v.oleh == null ? v.copyWith(oleh: pencatatAktif()) : v);
   late final suratJalans = TrackedMap<SuratJalanEntity>('suratJalans', log, lengkapi: (v) => v.oleh == null ? v.copyWith(oleh: pencatatAktif()) : v);
   late final cashflowTransactions = TrackedMap<CashflowTransactionEntity>('cashflowTransactions', log, lengkapi: (v) => v.oleh == null ? v.copyWith(oleh: pencatatAktif()) : v);
-  late final hutangPiutangs = TrackedMap<HutangPiutangEntity>('hutangPiutangs', log, lengkapi: _lengkapiPihak);
+  late final hutangPiutangs = TrackedMap<HutangPiutangEntity>(
+    'hutangPiutangs',
+    log,
+    lengkapi: _lengkapiPihak,
+    saatTimpa: (lama, baru) => _periksaDanNaikkanVersi(
+      lama.versi,
+      baru.versi,
+      'hutang/piutang ${lama.id}',
+      baru,
+      (v) => baru.copyWith(versi: v),
+    ),
+  );
   late final productionTasks = TrackedMap<ProductionTaskEntity>('productionTasks', log);
   late final suppliers = TrackedMap<SupplierEntity>('suppliers', log);
-  late final purchaseOrders = TrackedMap<PurchaseOrderEntity>('purchaseOrders', log);
+  late final purchaseOrders = TrackedMap<PurchaseOrderEntity>(
+    'purchaseOrders',
+    log,
+    saatTimpa: (lama, baru) => _periksaDanNaikkanVersi(
+      lama.versi,
+      baru.versi,
+      'PO ${lama.id}',
+      baru,
+      (v) => baru.copyWith(versi: v),
+    ),
+  );
   late final purchaseOrderItems = TrackedMap<PurchaseOrderItemEntity>('purchaseOrderItems', log);
   late final returBarangs = TrackedMap<ReturBarangEntity>('returBarangs', log);
   late final jurnals = TrackedMap<JurnalEntity>('jurnals', log);
@@ -740,7 +786,8 @@ class InMemorySyncStore implements LocalSyncStore {
 
   @override
   void upsertInvoice(InvoiceEntity invoice) {
-    invoices[invoice.id] = invoice;
+    final lama = invoices[invoice.id];
+    invoices[invoice.id] = lama == null ? invoice : invoice.copyWith(versi: math.max(lama.versi, invoice.versi));
     _selaraskanSisa(invoice.id);
   }
 
@@ -806,7 +853,8 @@ class InMemorySyncStore implements LocalSyncStore {
 
   @override
   void upsertHutangPiutang(HutangPiutangEntity hp) {
-    hutangPiutangs[hp.id] = hp;
+    final lama = hutangPiutangs[hp.id];
+    hutangPiutangs[hp.id] = lama == null ? hp : hp.copyWith(versi: math.max(lama.versi, hp.versi));
   }
 
   @override
@@ -943,7 +991,8 @@ class InMemorySyncStore implements LocalSyncStore {
     PurchaseOrderEntity po,
     List<PurchaseOrderItemEntity> items,
   ) {
-    purchaseOrders[po.id] = po;
+    final lama = purchaseOrders[po.id];
+    purchaseOrders[po.id] = lama == null ? po : po.copyWith(versi: math.max(lama.versi, po.versi));
     purchaseOrderItems.removeWhere((_, v) => v.poId == po.id);
     for (final it in items) {
       purchaseOrderItems[it.id] = it;
@@ -3227,7 +3276,8 @@ class IndopackRepository {
         db.store.suratJalans.remove(sj.id);
       }
       if (prevInv != null) {
-        db.store.invoices[invoiceId] = prevInv;
+        final curVersi = db.store.invoices[invoiceId]?.versi ?? prevInv.versi;
+        db.store.invoices[invoiceId] = prevInv.copyWith(versi: math.max(curVersi, prevInv.versi));
       }
       if (db.stockMovements.length > prevMovementsLength) {
         db.stockMovements.length = prevMovementsLength;
@@ -3736,11 +3786,12 @@ class IndopackRepository {
         .where((p) => p.invoiceId == invoiceId)
         .toList();
     final totalPaid = allPayments.fold<double>(0.0, (s, p) => s + p.jumlah);
+    final currentInv = db.store.invoices[invoiceId] ?? inv;
     final newRemaining =
-        (inv.totalAkhir - totalPaid).clamp(0.0, double.infinity);
-    final newStatus = statusSetelahBayar(inv.statusPesanan, sisa: newRemaining, dibayar: totalPaid);
+        (currentInv.totalAkhir - totalPaid).clamp(0.0, double.infinity);
+    final newStatus = statusSetelahBayar(currentInv.statusPesanan, sisa: newRemaining, dibayar: totalPaid);
 
-    db.store.invoices[invoiceId] = inv.copyWith(
+    db.store.invoices[invoiceId] = currentInv.copyWith(
       remainingAmount: newRemaining,
       statusPesanan: newStatus,
     );
