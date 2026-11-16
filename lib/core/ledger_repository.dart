@@ -12,7 +12,19 @@ import 'impor_indopack.dart' show ImporIndopack;
 import 'indopack_repository.dart';
 import 'tutup_buku.dart';
 
+class _ArsipRencanaJurnal {
+  _ArsipRencanaJurnal(this.hariIni, this.perSlot);
+  final String hariIni;
+  final Map<String, List<RencanaJurnal>> perSlot;
+}
+
+final Expando<int> _jumlahRencanaTerakhirExp = Expando<int>('jumlahRencanaTerakhir');
+final Expando<_ArsipRencanaJurnal> _cacheRencanaExp =
+    Expando<_ArsipRencanaJurnal>('cacheRencanaJurnal');
+
 extension LedgerRepository on IndopackRepository {
+  int get jumlahRencanaTerakhir => _jumlahRencanaTerakhirExp[this] ?? 0;
+
   Map<String, double> biayaTutupBundling(List<StockMovementEntity> mutasi) {
     final map = <String, double>{};
     for (final m in mutasi) {
@@ -23,13 +35,22 @@ extension LedgerRepository on IndopackRepository {
     return map;
   }
 
-  List<RencanaJurnal> rencanaJurnalSemua(String hariIni) {
+  List<RencanaJurnal> rencanaJurnalSemua(String hariIni) =>
+      [for (final s in _hitungRencanaPerSlot(hariIni).values) ...s];
+
+  Map<String, List<RencanaJurnal>> _hitungRencanaPerSlot(
+    String hariIni, {
+    Set<String>? filterSlot,
+  }) {
+    final seluruh = filterSlot == null;
     final hargaBeli = {
       for (final p in db.store.products.values) p.kodeBarang: p.hargaBeli
     };
     final itemsPerInvoice = <String, List<InvoiceItemEntity>>{};
     for (final it in db.store.invoiceItems.values) {
-      itemsPerInvoice.putIfAbsent(it.invoiceId, () => []).add(it);
+      if (seluruh || filterSlot.contains('INV:${it.invoiceId}')) {
+        itemsPerInvoice.putIfAbsent(it.invoiceId, () => []).add(it);
+      }
     }
     final hpPerId =
         Map<String, HutangPiutangEntity>.from(db.store.hutangPiutangs);
@@ -125,22 +146,36 @@ extension LedgerRepository on IndopackRepository {
       return null;
     }
 
-    final kas = db.store.cashflowTransactions.values.toList();
-    final out = <RencanaJurnal>[];
-    for (final inv in invoices) {
-      out.addAll(jurnalInvoiceAtauPembukaan(
+    final slots = <String, List<RencanaJurnal>>{};
+    final targetInv = seluruh
+        ? invoices
+        : [
+            for (final k in filterSlot.where((k) => k.startsWith('INV:')))
+              ?db.store.invoices[k.substring(4)],
+          ];
+    for (final inv in targetInv) {
+      slots['INV:${inv.id}'] = jurnalInvoiceAtauPembukaan(
+        inv,
+        jurnalInvoice(
           inv,
-          jurnalInvoice(
-            inv,
-            kiriman: kirimanSebagian(inv.id),
-            itemsPerInvoice[inv.id] ?? const [],
-            biayaTutupBundling: tutupBundling[inv.id] ?? 0.0,
-            hargaBeli: (kode) => hargaBeli[kode] ?? 0.0,
-          )));
+          kiriman: kirimanSebagian(inv.id),
+          itemsPerInvoice[inv.id] ?? const [],
+          biayaTutupBundling: tutupBundling[inv.id] ?? 0.0,
+          hargaBeli: (kode) => hargaBeli[kode] ?? 0.0,
+        ),
+      );
     }
-    final kelompokBeban = bacaKategoriBeban(db.store.companyProfile?.kategoriBeban);
-    for (final tx in kas) {
-      out.addAll(jurnalPenyusutan(tx, hariIni));
+
+    final kelompokBeban =
+        bacaKategoriBeban(db.store.companyProfile?.kategoriBeban);
+    final targetKas = seluruh
+        ? db.store.cashflowTransactions.values
+        : [
+            for (final k in filterSlot.where((k) => k.startsWith('KAS:')))
+              ?db.store.cashflowTransactions[k.substring(4)],
+          ];
+    for (final tx in targetKas) {
+      final list = <RencanaJurnal>[...jurnalPenyusutan(tx, hariIni)];
       final hp =
           tx.hutangPiutangId != null ? hpPerId[tx.hutangPiutangId!] : null;
       final pId = tx.invoiceId ??
@@ -149,13 +184,28 @@ extension LedgerRepository on IndopackRepository {
               : null) ??
           (hp != null ? pesananHp(hp) : null);
       final jk = jurnalKas(tx, hp, pId, kelompokBeban);
-      if (jk != null) out.add(jk);
+      if (jk != null) list.add(jk);
+      slots['KAS:${tx.id}'] = list;
     }
-    for (final hp in hpPerId.values) {
+
+    final targetHp = seluruh
+        ? hpPerId.values
+        : [
+            for (final k in filterSlot.where((k) => k.startsWith('HP:')))
+              ?hpPerId[k.substring(3)],
+          ];
+    for (final hp in targetHp) {
       final jh = jurnalHutangPiutang(hp, pesananHp(hp));
-      if (jh != null) out.add(jh);
+      slots['HP:${hp.id}'] = jh != null ? [jh] : const [];
     }
-    for (final p in db.store.payments.values) {
+
+    final targetPay = seluruh
+        ? db.store.payments.values
+        : [
+            for (final k in filterSlot.where((k) => k.startsWith('PAY:')))
+              ?db.store.payments[k.substring(4)],
+          ];
+    for (final p in targetPay) {
       if (p.metode == METODE_KREDIT_RETUR && p.jumlah > 0) {
         final inv = db.store.invoices[p.invoiceId];
         final j = jurnalDua(
@@ -168,49 +218,63 @@ extension LedgerRepository on IndopackRepository {
           p.jumlah,
           p.invoiceId,
         );
-        if (j != null) out.add(j);
-      }
-    }
-    // H8 (P2-8): Pre-indeks kredit retur supplier per ID mutasi O(N)
-    final kreditReturPerMutasi = <int, double>{};
-    for (final hp in hpPerId.values) {
-      if (hp.id.startsWith(prefixHutangReturSupplier)) {
-        final lastDash = hp.id.lastIndexOf('-');
-        if (lastDash >= 0) {
-          final mId = int.tryParse(hp.id.substring(lastDash + 1));
-          if (mId != null) {
-            kreditReturPerMutasi[mId] =
-                (kreditReturPerMutasi[mId] ?? 0.0) - hp.nominal;
-          }
-        }
-      } else if (hp.id.startsWith(prefixPiutangReturSupplier)) {
-        final mId =
-            int.tryParse(hp.id.substring(prefixPiutangReturSupplier.length));
-        if (mId != null) {
-          kreditReturPerMutasi[mId] =
-              (kreditReturPerMutasi[mId] ?? 0.0) + hp.nominal;
-        }
+        slots['PAY:${p.id}'] = j != null ? [j] : const [];
+      } else {
+        slots['PAY:${p.id}'] = const [];
       }
     }
 
-    for (final m in mutasi) {
-      final jm = jurnalMutasiStok(
-          m, pesananMutasi(m), IndopackRepository.kodePerangkat);
-      if (jm != null) out.add(jm);
-      if (m.tipe == 'RETUR_KELUAR' ||
-          (m.tipe == 'KELUAR' &&
-              m.kategoriKeluarManual == 'RETUR_KE_SUPPLIER')) {
-        final totalKredit = kreditReturPerMutasi[m.id] ?? 0.0;
-        if (totalKredit > 0.005) {
-          final modalFifo = (m.qty * m.hargaSatuan).roundToDouble();
-          final selisih = modalFifo - totalKredit;
-          final js = jurnalSelisihReturSupplier(
-              m, selisih, pesananMutasi(m), IndopackRepository.kodePerangkat);
-          if (js != null) out.add(js);
+    if (seluruh || filterSlot.contains('STK')) {
+      // H8 (P2-8): Pre-indeks kredit retur supplier per ID mutasi O(N)
+      final kreditReturPerMutasi = <int, double>{};
+      for (final hp in hpPerId.values) {
+        if (hp.id.startsWith(prefixHutangReturSupplier)) {
+          final lastDash = hp.id.lastIndexOf('-');
+          if (lastDash >= 0) {
+            final mId = int.tryParse(hp.id.substring(lastDash + 1));
+            if (mId != null) {
+              kreditReturPerMutasi[mId] =
+                  (kreditReturPerMutasi[mId] ?? 0.0) - hp.nominal;
+            }
+          }
+        } else if (hp.id.startsWith(prefixPiutangReturSupplier)) {
+          final mId =
+              int.tryParse(hp.id.substring(prefixPiutangReturSupplier.length));
+          if (mId != null) {
+            kreditReturPerMutasi[mId] =
+                (kreditReturPerMutasi[mId] ?? 0.0) + hp.nominal;
+          }
         }
       }
+
+      final stkList = <RencanaJurnal>[];
+      for (final m in mutasi) {
+        final jm = jurnalMutasiStok(
+            m, pesananMutasi(m), IndopackRepository.kodePerangkat);
+        if (jm != null) stkList.add(jm);
+        if (m.tipe == 'RETUR_KELUAR' ||
+            (m.tipe == 'KELUAR' &&
+                m.kategoriKeluarManual == 'RETUR_KE_SUPPLIER')) {
+          final totalKredit = kreditReturPerMutasi[m.id] ?? 0.0;
+          if (totalKredit > 0.005) {
+            final modalFifo = (m.qty * m.hargaSatuan).roundToDouble();
+            final selisih = modalFifo - totalKredit;
+            final js = jurnalSelisihReturSupplier(
+                m, selisih, pesananMutasi(m), IndopackRepository.kodePerangkat);
+            if (js != null) stkList.add(js);
+          }
+        }
+      }
+      slots['STK'] = stkList;
     }
-    return out;
+
+    // Pastikan slot yang entitasnya dihapus tetap tercatat kosong agar cache bersih
+    if (!seluruh) {
+      for (final k in filterSlot) {
+        slots.putIfAbsent(k, () => const []);
+      }
+    }
+    return slots;
   }
 
   Future<Map<String, BiayaPerPcs>> biayaNyataPerBaris(
@@ -243,7 +307,15 @@ extension LedgerRepository on IndopackRepository {
     List<RencanaJurnal>? rencanaOverride,
   ]) async {
     final tgl = hariIni ?? Formatters.getCurrentDateStr();
-    final rencana = rencanaOverride ?? rencanaJurnalSemua(tgl);
+    final List<RencanaJurnal> rencana;
+    if (rencanaOverride != null) {
+      rencana = rencanaOverride;
+    } else {
+      final slotMap = _hitungRencanaPerSlot(tgl);
+      _cacheRencanaExp[this] = _ArsipRencanaJurnal(tgl, slotMap);
+      rencana = [for (final s in slotMap.values) ...s];
+      _jumlahRencanaTerakhirExp[this] = rencana.length;
+    }
     final kunciRencana = rencana.map((r) => r.kunci).toSet();
     final tandaTutup = db.store.jurnals.values
         .where((j) => j.kunci == KUNCI_TUTUP_BUKU)
@@ -279,6 +351,9 @@ extension LedgerRepository on IndopackRepository {
       throw StateError(
           'Posting jurnal dibatalkan: $balikKarenaHilang sumber hilang sekaligus, cek sinkron data dulu');
     }
+    if (rencanaOverride == null) {
+      db.log.bersihkanJurnalDirty();
+    }
     if (baru.isEmpty) return 0;
     for (final j in baru) {
       // P1-4 (temuan LP-5): Assert total debit = total kredit per JurnalBaru sebelum disimpan
@@ -303,6 +378,95 @@ extension LedgerRepository on IndopackRepository {
       }
     }
     return baru.length;
+  }
+
+  /// I4 (P3-4): Posting jurnal inkremental berdasarkan kunci dirty di [ChangeLog].
+  /// Melewati kalkulasi jika tidak ada data relevan yang berubah, atau hanya menghitung ulang
+  /// entitas yang berubah dengan paritas hasil 100% terhadap [postingJurnal] penuh.
+  Future<int> postingJurnalInkremental([String? hariIni]) async {
+    final tgl = hariIni ?? Formatters.getCurrentDateStr();
+    final dirty = db.log.jurnalDirty;
+    final mutasiDirty = db.log.mutasiStokDirty;
+    final cache = _cacheRencanaExp[this];
+
+    if (dirty.isEmpty &&
+        !mutasiDirty &&
+        cache != null &&
+        cache.hariIni == tgl &&
+        db.store.jurnals.isNotEmpty) {
+      _jumlahRencanaTerakhirExp[this] = 0;
+      return 0;
+    }
+
+    const tabelInkremental = <String>{
+      'invoices',
+      'invoiceItems',
+      'cashflowTransactions',
+      'hutangPiutangs',
+      'payments',
+    };
+    final bisaInkremental = cache != null &&
+        !mutasiDirty &&
+        cache.hariIni == tgl &&
+        dirty.keys.every(tabelInkremental.contains);
+
+    if (bisaInkremental) {
+      final filterSlot = <String>{};
+      var lengkap = true;
+      for (final id in dirty['invoices'] ?? const <String>{}) {
+        filterSlot.add('INV:$id');
+        for (final p in db.store.payments.values) {
+          if (p.invoiceId == id) filterSlot.add('PAY:${p.id}');
+        }
+        for (final tx in db.store.cashflowTransactions.values) {
+          if (tx.invoiceId == id) filterSlot.add('KAS:${tx.id}');
+        }
+      }
+      for (final itemId in dirty['invoiceItems'] ?? const <String>{}) {
+        final it = db.store.invoiceItems[itemId];
+        if (it == null) {
+          lengkap = false;
+          break;
+        }
+        filterSlot.add('INV:${it.invoiceId}');
+      }
+      if (lengkap) {
+        for (final id in dirty['cashflowTransactions'] ?? const <String>{}) {
+          filterSlot.add('KAS:$id');
+        }
+        for (final id in dirty['hutangPiutangs'] ?? const <String>{}) {
+          filterSlot.add('HP:$id');
+          for (final tx in db.store.cashflowTransactions.values) {
+            if (tx.hutangPiutangId == id) filterSlot.add('KAS:${tx.id}');
+          }
+        }
+        for (final id in dirty['payments'] ?? const <String>{}) {
+          filterSlot.add('PAY:$id');
+        }
+
+        final delta = _hitungRencanaPerSlot(tgl, filterSlot: filterSlot);
+        for (final entry in delta.entries) {
+          if (entry.value.isEmpty) {
+            cache.perSlot.remove(entry.key);
+          } else {
+            cache.perSlot[entry.key] = entry.value;
+          }
+        }
+        _jumlahRencanaTerakhirExp[this] = delta.length;
+        final gabungan = [for (final s in cache.perSlot.values) ...s];
+        final posted = await postingJurnal(tgl, gabungan);
+        db.log.bersihkanJurnalDirty();
+        return posted;
+      }
+    }
+
+    final penuhSlot = _hitungRencanaPerSlot(tgl);
+    _cacheRencanaExp[this] = _ArsipRencanaJurnal(tgl, penuhSlot);
+    final rencana = [for (final s in penuhSlot.values) ...s];
+    _jumlahRencanaTerakhirExp[this] = rencana.length;
+    final posted = await postingJurnal(tgl, rencana);
+    db.log.bersihkanJurnalDirty();
+    return posted;
   }
 
   /// H7 (P2-7): Migrasi data lama ke field terstruktur sumberTipe, sumberId, invoiceId

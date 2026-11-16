@@ -3,9 +3,24 @@ import 'dart:collection';
 /// Catatan baris yang berubah per tabel, supaya perubahan bisa disimpan ke HP dan dikirim ke Firestore.
 /// Perubahan dari Firestore (`fromRemote`) cukup disimpan ke HP, tidak dikirim balik.
 class ChangeLog {
+  static const _tabelJurnal = <String>{
+    'products',
+    'invoices',
+    'invoiceItems',
+    'payments',
+    'suratJalans',
+    'cashflowTransactions',
+    'hutangPiutangs',
+    'productionTasks',
+    'returBarangs',
+    'companyProfile',
+  };
+
   final Map<String, Set<String>> upsert = {};
   final Map<String, Set<String>> removed = {};
   final Set<String> tablesToSave = {};
+  final Map<String, Set<String>> jurnalDirty = {};
+  bool mutasiStokDirty = false;
 
   /// Dipanggil setiap ada perubahan (mis. untuk menjadwalkan simpan + sinkron).
   void Function()? onChange;
@@ -28,6 +43,9 @@ class ChangeLog {
   void mark(String table, String key, {required bool remove}) {
     if (loading) return;
     tablesToSave.add(table);
+    if (_tabelJurnal.contains(table)) {
+      jurnalDirty.putIfAbsent(table, () => {}).add(key);
+    }
     if (!fromRemote()) {
       (remove ? upsert : removed)[table]?.remove(key);
       (remove ? removed : upsert).putIfAbsent(table, () => {}).add(key);
@@ -38,7 +56,16 @@ class ChangeLog {
   void markTable(String table) {
     if (loading) return;
     tablesToSave.add(table);
+    if (table == 'stockMovements') mutasiStokDirty = true;
+    if (table == 'taskInvoiceRefs') {
+      jurnalDirty.putIfAbsent(table, () => {}).add('*');
+    }
     onChange?.call();
+  }
+
+  void bersihkanJurnalDirty() {
+    jurnalDirty.clear();
+    mutasiStokDirty = false;
   }
 }
 
