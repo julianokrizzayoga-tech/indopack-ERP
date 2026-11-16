@@ -148,4 +148,44 @@ void main() {
     expect(repo.isOrderBesar(20.0, aturan), isFalse);
     expect(repo.isOrderBesar(20.5, aturan), isTrue);
   });
+
+  test('J5: order 50.000 pcs memberi peringatan > 2 hari dan lot 2-3 tetap nol screen setelah lot 1 selesai', () async {
+    const aturan = JadwalAturan(
+      jamScreenBaru: 2.0,
+      jamScreenAda: 1.0,
+      pcsPerJamCup: 1000,
+      jamKerjaPerHari: 8.0,
+    );
+    const task = ProductionTaskEntity(
+      id: 'T-50K',
+      nomorTask: 'PRD-500',
+      kodeBarang: 'CUP-1',
+      namaBarang: 'Cup 14oz',
+      qtyTarget: 50000,
+      deadlineTanggal: '2026-10-30',
+      status: 'Menunggu',
+      logoBaru: true,
+    );
+    await repo.saveProductionTask(task);
+
+    // Peringatan muncul karena 52 jam > 16 jam (2 hari kapasitas)
+    final peringatan = repo.peringatanOrderBesar(task, aturan);
+    expect(peringatan, isNotNull);
+    expect(peringatan, contains('2 hari'));
+
+    final pecahan = await repo.pecahTugasProduksi('T-50K', [20000, 20000, 10000]);
+    expect(pecahan.length, 3);
+
+    // Tandai Lot 1 selesai: Lot 2 dan Lot 3 tidak boleh mendapat jam screen lagi
+    await repo.saveProductionTask(pecahan[0].copyWith(status: 'Selesai'));
+
+    final jam1 = repo.jamTask(repo.db.store.productionTasks['T-50K']!, aturan);
+    final jam2 = repo.jamTask(repo.db.store.productionTasks['T-50K_L2']!, aturan);
+    final jam3 = repo.jamTask(repo.db.store.productionTasks['T-50K_L3']!, aturan);
+
+    expect(jam1, closeTo(22.0, 1e-9)); // 2 jam screen + 20 jam cetak
+    expect(jam2, closeTo(20.0, 1e-9)); // 0 jam screen + 20 jam cetak
+    expect(jam3, closeTo(10.0, 1e-9)); // 0 jam screen + 10 jam cetak
+    expect(jam1 + jam2 + jam3, closeTo(52.0, 1e-9));
+  });
 }

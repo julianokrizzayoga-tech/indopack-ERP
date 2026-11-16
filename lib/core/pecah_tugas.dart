@@ -11,6 +11,15 @@ extension PecahTugas on IndopackRepository {
     return jamPesanan > batas2Hari;
   }
 
+  /// Peringatan jika [task] memakan kapasitas produksi lebih dari 2 hari kerja dan disarankan dipecah per lot.
+  String? peringatanOrderBesar(ProductionTaskEntity task, [JadwalAturan? aturan]) {
+    final a = aturan ?? aturanJadwal(db.store.companyProfile);
+    final jam = jamTask(task, a);
+    if (!isOrderBesar(jam, a)) return null;
+    final batasHari = 2 * a.jamKerjaPerHari;
+    return 'Order besar (${jam.toStringAsFixed(1)} jam > kapasitas 2 hari ${batasHari.toStringAsFixed(1)} jam). Disarankan pecah menjadi beberapa lot.';
+  }
+
   /// Memecah satu tugas produksi menjadi beberapa lot.
   /// [lotQty] adalah daftar target qty untuk tiap pecahan (minimal 2 lot, tiap lot > 0).
   /// Total qty dari seluruh lot harus sama persis dengan sisa target tugas asli (qtyTarget - qtyJadi).

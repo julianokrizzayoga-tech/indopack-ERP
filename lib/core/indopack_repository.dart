@@ -5629,9 +5629,13 @@ class IndopackRepository {
         ? JadwalProduksi.kecepatan(task.namaBarang, a)
         : (bowl ? math.max(1, (a.pcsPerJamBowl * m.pcsPerJam / math.max(1, a.pcsPerJamCup)).round()) : m.pcsPerJam);
     final jam = JadwalProduksi.jamTask(sisa * jalan, task.logoBaru, kecepatan, a);
-    // Sebagian sudah dicetak, atau digabung setelah tugas berdesain sama yang belum selesai: screen sudah terpasang.
+    // Sebagian sudah dicetak, lot lanjutan pecahan, atau digabung setelah tugas berdesain sama yang belum selesai: screen sudah terpasang.
     final pemimpin = task.ikutTugas == null ? null : db.store.productionTasks[task.ikutTugas!];
-    final tanpaScreen = task.qtyJadi > 0 || (pemimpin != null && pemimpin.status.toLowerCase() != 'selesai');
+    final isLotPecahan = pemimpin != null &&
+        (task.id.startsWith('${pemimpin.id}_L') || task.nomorTask.contains('/L'));
+    final tanpaScreen = task.qtyJadi > 0 ||
+        isLotPecahan ||
+        (pemimpin != null && pemimpin.status.toLowerCase() != 'selesai');
     return tanpaScreen ? jam - (task.logoBaru ? a.jamScreenBaru : a.jamScreenAda) : jam;
   }
 
