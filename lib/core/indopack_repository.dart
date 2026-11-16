@@ -5219,9 +5219,16 @@ class IndopackRepository {
   void _catatJasaSablon(ProductionTaskEntity task, int qtyReject) {
     // Dicetak operator sendiri: upahnya masuk slip gaji (borongan), bukan hutang ke mitra sablon. Mencegah biaya ganda.
     if (operatorKaryawan(task.operator)) return;
-    final mitra = db.store.suppliers.values
-        .where((s) => s.tarifSablonPerPcs > 0)
-        .firstOrNull;
+    // I7 (P3-7): Pilih mitra spesifik sesuai task.mitraId jika diisi dan punya tarif; fallback ke mitra bertarif pertama.
+    final mitraKhusus =
+        (task.mitraId != null && task.mitraId!.trim().isNotEmpty)
+            ? db.store.suppliers[task.mitraId!]
+            : null;
+    final mitra = (mitraKhusus != null && mitraKhusus.tarifSablonPerPcs > 0)
+        ? mitraKhusus
+        : db.store.suppliers.values
+            .where((s) => s.tarifSablonPerPcs > 0)
+            .firstOrNull;
     if (mitra == null) return;
     final id = _idJasaSablon(task.id);
     if (db.store.hutangPiutangs.containsKey(id)) return;
@@ -5232,6 +5239,7 @@ class IndopackRepository {
       id: id,
       tipe: 'HUTANG',
       pihak: mitra.nama,
+      pihakId: mitra.id,
       keterangan:
           'Jasa sablon ${task.nomorTask} • ${task.namaBarang} ${Formatters.formatNumber(qty)} pcs x ${Formatters.formatRupiah(mitra.tarifSablonPerPcs)}',
       nominal: qty * mitra.tarifSablonPerPcs,
