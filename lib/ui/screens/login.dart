@@ -1,9 +1,11 @@
 // Login (artboard I-Login). Akun email + kata sandi yang sama dengan app Kotlin; peran ikut akun.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/auth_manager.dart';
 import '../app.dart';
 import '../kit.dart';
+import '../turnstile/turnstile.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -17,10 +19,15 @@ class _LoginScreenState extends State<LoginScreen> {
   final _pass = TextEditingController();
   bool _busy = false, _lihat = false;
   String? _error;
+  String? _turnstileToken;
 
   Future<void> _masuk() async {
     if (_email.text.trim().isEmpty || _pass.text.isEmpty) {
       setState(() => _error = 'Isi email dan kata sandi.');
+      return;
+    }
+    if (kIsWeb && (_turnstileToken == null || _turnstileToken!.isEmpty)) {
+      setState(() => _error = 'Selesaikan verifikasi keamanan Cloudflare terlebih dahulu.');
       return;
     }
     setState(() {
@@ -116,6 +123,12 @@ class _LoginScreenState extends State<LoginScreen> {
               if (_error != null) ...[
                 const SizedBox(height: 14),
                 GkBanner(icon: Icons.error_rounded, soft: Soft.red, text: _error!),
+              ],
+              if (kIsWeb) ...[
+                const SizedBox(height: 14),
+                buildTurnstileWidget(onTokenChanged: (token) {
+                  setState(() => _turnstileToken = token);
+                }),
               ],
               const SizedBox(height: 18),
               GkButton('Masuk', icon: Icons.login_rounded, wide: true, busy: _busy, onTap: _masuk),
