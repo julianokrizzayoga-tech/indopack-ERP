@@ -41,6 +41,7 @@ extension ReturSupplier on IndopackRepository {
     String? supplierId,
     required String alasan,
     String referensiDoc = '',
+    String? poId,
   }) async {
     final supId = (supplierId != null && supplierId.isNotEmpty) ? supplierId : idSupplierDari(supplier);
     final supNama = db.store.suppliers[supId]?.nama ?? supplier.trim();
@@ -97,16 +98,33 @@ extension ReturSupplier on IndopackRepository {
     final baseRef = referensiDoc.trim().isEmpty ? 'retur ${mutasi.qty} pcs $kodeBarang' : referensiDoc.trim();
     final ref = poList.length > 1 ? '$baseRef · PO: ${poList.join(', ')}' : baseRef;
 
-    // Urutan cadangan tetap: h.poId -> PO batch terpakai -> referensiDoc
-    String? poAsalId = poBatchId;
+    // Urutan cadangan tetap: poId parameter -> PO batch terpakai -> referensiDoc
+    String? poAsalId;
+    if (poId != null && poId.trim().isNotEmpty) {
+      final t = poId.trim();
+      final po = db.store.purchaseOrders[t] ??
+          db.store.purchaseOrders.values.where((p) => p.nomorPO == t).firstOrNull;
+      poAsalId = po?.id ?? t;
+    }
+    poAsalId ??= poBatchId;
     if (poAsalId == null && referensiDoc.isNotEmpty) {
       final po = db.store.purchaseOrders[referensiDoc] ??
           db.store.purchaseOrders.values.where((p) => p.nomorPO == referensiDoc).firstOrNull;
       if (po != null) poAsalId = po.id;
     }
 
+    final kandidat = hutangPembelianTerbuka(supplier, supplierId: supId);
+    if (poAsalId != null) {
+      kandidat.sort((a, b) {
+        final aCocok = a.poId == poAsalId ? 0 : 1;
+        final bCocok = b.poId == poAsalId ? 0 : 1;
+        if (aCocok != bCocok) return aCocok - bCocok;
+        return a.tanggal.compareTo(b.tanggal);
+      });
+    }
+
     var sisa = nilai;
-    for (final h in hutangPembelianTerbuka(supplier, supplierId: supId)) {
+    for (final h in kandidat) {
       if (sisa <= 0.5) break;
       final bisa = sisaHutangPiutang(h);
       if (bisa <= 0.5) continue;
@@ -116,7 +134,7 @@ extension ReturSupplier on IndopackRepository {
       final targetPoId = h.poId ?? poAsalId;
 
       // Audit T30 (D4): retur membuat dokumen kredit tertaut PO asal barang, bukan mengubah nominal hutang lama.
-      db.store.hutangPiutangs[kreditId] = HutangPiutangEntity(
+      await saveHutangPiutang(HutangPiutangEntity(
         id: kreditId,
         tipe: 'HUTANG',
         pihak: itemSupNama,
@@ -127,15 +145,15 @@ extension ReturSupplier on IndopackRepository {
         status: 'Lunas',
         poId: targetPoId,
         statusFaktur: h.statusFaktur,
-      );
+      ));
       if (bisa - potong <= 0.5) {
-        db.store.hutangPiutangs[h.id] = h.copyWith(status: 'Lunas');
+        await saveHutangPiutang(h.copyWith(status: 'Lunas'));
       }
       sisa -= potong;
     }
     if (sisa > 0.5) {
       final id = '$prefixPiutangReturSupplier${mutasi.id}';
-      db.store.hutangPiutangs[id] = HutangPiutangEntity(
+      await saveHutangPiutang(HutangPiutangEntity(
         id: id,
         tipe: 'PIUTANG',
         pihak: supNama,
@@ -144,7 +162,7 @@ extension ReturSupplier on IndopackRepository {
         nominal: sisa,
         tanggal: Formatters.getCurrentDateStr(),
         poId: poAsalId,
-      );
+      ));
     }
     return nilai;
   }

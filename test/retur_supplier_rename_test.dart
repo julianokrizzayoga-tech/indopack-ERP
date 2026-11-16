@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gudangku/core/pembelian.dart';
 import 'package:gudangku/core/retur_supplier.dart';
 import 'package:gudangku/main.dart';
 
@@ -149,5 +150,87 @@ void main() {
     expect(r.hutangPembelianTerbuka('PT A Baru', supplierId: 'SUP-1').length, 1);
     final banding = await r.bandingHargaSupplier('CUP-1');
     expect(banding.single.supplier, 'PT A Baru');
+  });
+
+  test('J9: retur ke supplier terhubung ke PO terkait sebagai nota kredit dan jurnal balik', () async {
+    final r = IndopackRepository(AppDatabase());
+    await r.saveProduct(
+      const ProductEntity(kodeBarang: 'BOWL', namaBarang: 'Bowl 500ml', hargaBeli: 10000, stockQty: 0),
+      isNew: true,
+    );
+    await r.saveSupplier(const SupplierEntity(id: 'SUP-1', nama: 'PT Pabrik', terminHari: 30));
+
+    // PO-1 lama Rp 5.000.000 (tidak diretur)
+    const po1 = PurchaseOrderEntity(
+      id: 'PO-1',
+      nomorPO: 'PO/001',
+      supplierId: 'SUP-1',
+      tanggalPesan: '2026-11-01',
+      status: 'Dipesan',
+      totalHarga: 5000000,
+    );
+    const it1 = PurchaseOrderItemEntity(
+      id: 'POI-1',
+      poId: 'PO-1',
+      kodeBarang: 'BOWL',
+      namaBarang: 'Bowl 500ml',
+      qty: 500,
+      hargaSatuan: 10000,
+      subtotal: 5000000,
+    );
+    await r.createPurchaseOrder(po1, [it1]);
+    await terimaPo(r, po: po1, supplier: 'PT Pabrik', baris: const [BarisTerima(it1, 500)], tanggal: '2026-11-01', nomorFaktur: 'FK-1');
+
+    // PO-2 Rp 10.000.000 (akan diretur 200 pcs = Rp 2.000.000)
+    const po2 = PurchaseOrderEntity(
+      id: 'PO-2',
+      nomorPO: 'PO/002',
+      supplierId: 'SUP-1',
+      tanggalPesan: '2026-11-05',
+      status: 'Dipesan',
+      totalHarga: 10000000,
+    );
+    const it2 = PurchaseOrderItemEntity(
+      id: 'POI-2',
+      poId: 'PO-2',
+      kodeBarang: 'BOWL',
+      namaBarang: 'Bowl 500ml',
+      qty: 1000,
+      hargaSatuan: 10000,
+      subtotal: 10000000,
+    );
+    await r.createPurchaseOrder(po2, [it2]);
+    await terimaPo(r, po: po2, supplier: 'PT Pabrik', baris: const [BarisTerima(it2, 1000)], tanggal: '2026-11-05', nomorFaktur: 'FK-2');
+
+    final hPo1 = r.db.store.hutangPiutangs.values.firstWhere((h) => h.poId == 'PO-1' && h.nominal > 0);
+    final hPo2 = r.db.store.hutangPiutangs.values.firstWhere((h) => h.poId == 'PO-2' && h.nominal > 0);
+    expect(r.sisaHutangPiutang(hPo1), 5000000);
+    expect(r.sisaHutangPiutang(hPo2), 10000000);
+
+    final nilaiRetur = await r.returKeSupplier(
+      kodeBarang: 'BOWL',
+      qty: 200,
+      supplier: 'PT Pabrik',
+      supplierId: 'SUP-1',
+      alasan: 'Cacat cetak',
+      poId: 'PO-2',
+    );
+    expect(nilaiRetur, 2000000);
+
+    // PO-2 terpotong menjadi 8.000.000, PO-1 tetap 5.000.000
+    expect(r.sisaHutangPiutang(hPo1), 5000000);
+    expect(r.sisaHutangPiutang(hPo2), 8000000);
+
+    final notaKredit = r.db.store.hutangPiutangs.values.firstWhere((h) => h.id.startsWith(prefixHutangReturSupplier));
+    expect(notaKredit.poId, 'PO-2');
+    expect(notaKredit.nominal, -2000000);
+
+    await r.postingJurnal('2026-11-30');
+    final lap = (await r.laporanJurnal('2026-11-01', '2026-11-30'))!;
+    expect(lap.cek.every((c) => c.cocok), isTrue, reason: 'Semua cek konsistensi harus lolos setelah retur ke supplier');
+    final saldoByAkun = {for (final s in lap.laporan.neracaSaldo) s.akun: s.saldo};
+    expect(-(saldoByAkun[Akun.UTANG_USAHA] ?? 0), closeTo(13000000, 1)); // 5jt + 8jt
+    expect(saldoByAkun[Akun.PERSEDIAAN] ?? 0, closeTo(13000000, 1)); // 5jt + 10jt - 2jt
+    expect(saldoByAkun[Akun.PEMBELIAN_BELUM_DITAGIH] ?? 0, closeTo(0, 1));
   });
 }
