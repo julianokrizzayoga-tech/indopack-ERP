@@ -9,6 +9,7 @@ void main() {
     );
 
     await tester.pumpWidget(widget);
+    expect(token, isNull);
     expect(find.byWidget(widget), findsOneWidget);
     expect(isTurnstileVerified(), isTrue);
   });

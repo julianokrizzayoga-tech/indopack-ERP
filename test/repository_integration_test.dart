@@ -1277,6 +1277,7 @@ void main() {
             qty: 500,
             hargaSatuan: 400.0,
             subtotal: 200000.0,
+            totalModalPerPcs: 200.0,
           ),
         ],
       );

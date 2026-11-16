@@ -9,7 +9,7 @@ import 'package:gudangku/main.dart';
 
 void main() {
   group('JadwalProduksiTest', () {
-    const a = JadwalAturan();
+    const a = JadwalAturan(jamKerjaPerHari: 10);
     LocalDate d(String s) => LocalDate.parse(s);
     JadwalItem item(String id, double jam, LocalDate? deadline) => JadwalItem(id: id, jam: jam, deadline: deadline);
 

@@ -13,8 +13,8 @@ void main() {
     FirestoreSyncManager.disableCloudForTesting = true;
     r = IndopackRepository(AppDatabase());
     await r.saveCompanyProfile(const CompanyProfileEntity(id: 1, hariKirim: 0));
-    await r.saveProduct(const ProductEntity(kodeBarang: 'ADA', namaBarang: 'Cup ada', stockQty: 10000), isNew: true);
-    await r.saveProduct(const ProductEntity(kodeBarang: 'KOSONG', namaBarang: 'Cup kosong', stockQty: 0), isNew: true);
+    await r.saveProduct(const ProductEntity(kodeBarang: 'ADA', namaBarang: 'Cup ada', stockQty: 10000, hargaBeli: 500), isNew: true);
+    await r.saveProduct(const ProductEntity(kodeBarang: 'KOSONG', namaBarang: 'Cup kosong', stockQty: 0, hargaBeli: 500), isNew: true);
   });
 
   test('menunggu.tanpaPo: cup kurang tidak mendahului tugas yang cupnya ada', () {

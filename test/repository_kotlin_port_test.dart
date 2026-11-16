@@ -1118,6 +1118,7 @@ void main() {
   });
 
   test('lb1.tambah_barang: invoice disetujui tanpa bayar tambah barang belum ada tugas catat DP buat tugas semua baris', () async {
+    db.store.products['CUP2'] = const ProductEntity(kodeBarang: 'CUP2', namaBarang: 'Cup 2', stockQty: 5000, hargaBeli: 100, moq: 500);
     db.store.customers['C_NORMAL'] = const CustomerEntity(id: 'C_NORMAL', namaCustomer: 'Toko Normal', alamat: '', bolehTanpaDp: false);
     final inv = invoice('INV-LB1').copyWith(customerId: 'C_NORMAL', statusApproval: 'Disetujui');
     final it1 = item('INV-LB1', 1000).copyWith(id: 'IT1', printSablon: 'Sablon 1 sisi', warnaSablon: 'Hitam');
