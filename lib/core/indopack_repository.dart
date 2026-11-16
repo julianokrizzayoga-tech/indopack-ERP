@@ -5135,11 +5135,18 @@ class IndopackRepository {
         .map((r) => r.invoiceId)
         .firstOrNull;
     final customerId = invId != null ? db.store.invoices[invId]?.customerId : null;
-    final catatan = (customerId != null
-            ? db.store.hppCustomers['$customerId|${task.kodeBarang}']?.catatan
-            : null) ??
-        db.store.productBoms[task.kodeBarang]?.catatan;
-    return BomPillarHelper.parseBahan(catatan);
+    final custCatatan = customerId != null
+        ? db.store.hppCustomers['$customerId|${task.kodeBarang}']?.catatan
+        : null;
+    final custBahan = BomPillarHelper.parseBahan(custCatatan);
+    if (custBahan.isNotEmpty) return custBahan;
+    final prod = db.store.products[task.kodeBarang];
+    if (prod != null && prod.resepBahan.isNotEmpty) {
+      return [
+        for (final r in prod.resepBahan) BahanResep(r.kodeBahan, r.qtyPerPcs),
+      ];
+    }
+    return BomPillarHelper.parseBahan(db.store.productBoms[task.kodeBarang]?.catatan);
   }
 
   String _refPemakaian(ProductionTaskEntity task) =>

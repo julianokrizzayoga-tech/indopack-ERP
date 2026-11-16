@@ -3,6 +3,81 @@
 
 part 'entities_json.g.dart';
 
+class ResepBahan {
+  final String kodeBahan;
+  final String namaBahan;
+  final double qtyPerPcs;
+  final String satuan;
+
+  const ResepBahan({
+    required this.kodeBahan,
+    this.namaBahan = '',
+    required this.qtyPerPcs,
+    this.satuan = 'PCS',
+  });
+
+  ResepBahan copyWith({
+    String? kodeBahan,
+    String? namaBahan,
+    double? qtyPerPcs,
+    String? satuan,
+  }) =>
+      ResepBahan(
+        kodeBahan: kodeBahan ?? this.kodeBahan,
+        namaBahan: namaBahan ?? this.namaBahan,
+        qtyPerPcs: qtyPerPcs ?? this.qtyPerPcs,
+        satuan: satuan ?? this.satuan,
+      );
+
+  Map<String, Object?> toJson() => {
+        'kodeBahan': kodeBahan,
+        'namaBahan': namaBahan,
+        'qtyPerPcs': qtyPerPcs,
+        'satuan': satuan,
+      };
+
+  factory ResepBahan.fromJson(Map<String, dynamic> m) => ResepBahan(
+        kodeBahan: m['kodeBahan'] as String? ?? '',
+        namaBahan: m['namaBahan'] as String? ?? '',
+        qtyPerPcs: (m['qtyPerPcs'] as num?)?.toDouble() ?? 0.0,
+        satuan: m['satuan'] as String? ?? 'PCS',
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ResepBahan &&
+      other.kodeBahan == kodeBahan &&
+      other.namaBahan == namaBahan &&
+      (other.qtyPerPcs - qtyPerPcs).abs() < 1e-9 &&
+      other.satuan == satuan;
+
+  @override
+  int get hashCode => Object.hash(kodeBahan, namaBahan, qtyPerPcs, satuan);
+}
+
+List<ResepBahan> bacaResepDariCatatan(String? catatan) {
+  if (catatan == null || catatan.trim().isEmpty) return const [];
+  var isi = catatan;
+  final idx = isi.indexOf('[BAHAN:');
+  if (idx != -1) {
+    final end = isi.indexOf(']', idx);
+    if (end != -1) {
+      isi = isi.substring(idx + '[BAHAN:'.length, end);
+    }
+  }
+  final out = <ResepBahan>[];
+  for (final raw in isi.split(RegExp(r'[;,\n]'))) {
+    final p = raw.split(RegExp(r'[:=]'));
+    if (p.length != 2) continue;
+    final kode = p[0].trim();
+    final qty = double.tryParse(p[1].trim().replaceAll(',', '.'));
+    if (kode.isNotEmpty && qty != null && qty > 0) {
+      out.add(ResepBahan(kodeBahan: kode, qtyPerPcs: qty));
+    }
+  }
+  return out;
+}
+
 class ProductEntity {
   final String kodeBarang;
   final String namaBarang;
@@ -53,7 +128,11 @@ class ProductEntity {
 
   /// Tanggal terakhir dihitung fisik (yyyy-MM-dd), untuk jadwal opname berkala.
   final String? opnameTerakhir;
+  final List<ResepBahan> resepBahan;
   final int updatedAt;
+
+  List<ResepBahan> resepDenganCadangan(String? catatan) =>
+      resepBahan.isNotEmpty ? resepBahan : bacaResepDariCatatan(catatan);
 
   const ProductEntity({
     required this.kodeBarang,
@@ -94,6 +173,7 @@ class ProductEntity {
     this.stokTersinkron = 0,
     this.isArchived = false,
     this.opnameTerakhir,
+    this.resepBahan = const [],
     int? updatedAt,
   })  : _moq = moq, // ignore: prefer_initializing_formals
         updatedAt = updatedAt ?? 0;
@@ -137,6 +217,7 @@ class ProductEntity {
     int? stokTersinkron,
     bool? isArchived,
     String? opnameTerakhir,
+    List<ResepBahan>? resepBahan,
     int? updatedAt,
   }) {
     return ProductEntity(
@@ -178,6 +259,7 @@ class ProductEntity {
       stokTersinkron: stokTersinkron ?? this.stokTersinkron,
       isArchived: isArchived ?? this.isArchived,
       opnameTerakhir: opnameTerakhir ?? this.opnameTerakhir,
+      resepBahan: resepBahan ?? this.resepBahan,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -219,6 +301,7 @@ class ProductEntity {
         'moq': moq,
         'isArchived': isArchived,
         'opnameTerakhir': opnameTerakhir,
+        if (resepBahan.isNotEmpty) 'resepBahan': resepBahan.map((e) => e.toJson()).toList(),
         'updatedAt': updatedAt,
       };
 
@@ -261,6 +344,11 @@ class ProductEntity {
       moq: (data['moq'] as num?)?.toInt() ?? (kat.toUpperCase() == 'TUTUP' ? 0 : 1000),
       isArchived: data['isArchived'] as bool? ?? false,
       opnameTerakhir: data['opnameTerakhir'] as String?,
+      resepBahan: (data['resepBahan'] as List?)
+              ?.whereType<Map>()
+              .map((e) => ResepBahan.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
       updatedAt: (data['updatedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
     );
   }

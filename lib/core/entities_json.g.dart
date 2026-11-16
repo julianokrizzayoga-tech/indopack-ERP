@@ -41,6 +41,7 @@ extension ProductEntityJson on ProductEntity {
         'stokTersinkron': stokTersinkron,
         'isArchived': isArchived,
         'opnameTerakhir': opnameTerakhir,
+        'resepBahan': resepBahan.map((e) => e.toJson()).toList(),
         'updatedAt': updatedAt,
       };
 }
@@ -84,6 +85,11 @@ ProductEntity productEntityFromJson(Map<String, dynamic> m) => ProductEntity(
       stokTersinkron: (m['stokTersinkron'] as num).toInt(),
       isArchived: m['isArchived'] as bool,
       opnameTerakhir: m['opnameTerakhir'] as String?,
+      resepBahan: (m['resepBahan'] as List?)
+              ?.whereType<Map>()
+              .map((e) => ResepBahan.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
       updatedAt: (m['updatedAt'] as num).toInt(),
     );
 
