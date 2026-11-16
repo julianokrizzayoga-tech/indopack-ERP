@@ -724,18 +724,44 @@ class _JurnalScreenState extends State<JurnalScreen> {
         load: () => gk.repo.laporanJurnal(_p.dariIso, _p.sampaiIso),
         builder: (context, lj) {
           final semua = (lj?.jurnal ?? const <JurnalBaru>[]).where(_dalam).toList()..sort((a, b) => b.jurnal.tanggal.compareTo(a.jurnal.tanggal));
-          final q = _q.toLowerCase();
+          final q = _q.trim().toLowerCase();
+          final terkait = <String>{if (q.isNotEmpty) q};
+          if (q.isNotEmpty) {
+            for (final inv in gk.db.store.invoices.values) {
+              if (inv.nomorInvoice.toLowerCase() == q || inv.id.toLowerCase() == q) {
+                terkait.add(inv.id.toLowerCase());
+                if (inv.nomorInvoice.isNotEmpty) terkait.add(inv.nomorInvoice.toLowerCase());
+              }
+            }
+            for (final po in gk.db.store.purchaseOrders.values) {
+              if (po.nomorPO.toLowerCase() == q || po.id.toLowerCase() == q) {
+                final poIdLower = po.id.toLowerCase();
+                terkait.add(poIdLower);
+                if (po.nomorPO.isNotEmpty) terkait.add(po.nomorPO.toLowerCase());
+                for (final h in gk.db.store.hutangPiutangs.values) {
+                  if (h.poId == po.id) {
+                    terkait.add(h.id.toLowerCase());
+                    if ((h.nomorFaktur ?? '').isNotEmpty) {
+                      terkait.add(h.nomorFaktur!.toLowerCase());
+                    }
+                  }
+                }
+              }
+            }
+          }
           final list = q.isEmpty
               ? semua
               : semua.where((j) {
                   final ref = j.jurnal.referensi.toLowerCase();
                   final ket = j.jurnal.keterangan.toLowerCase();
                   final id = j.jurnal.id.toLowerCase();
+                  final kunci = j.jurnal.kunci.toLowerCase();
+                  bool cocokTeks(String s) => terkait.any((t) => s.contains(t));
                   final diBaris = j.baris.any((b) =>
-                      (b.pesanan ?? '').toLowerCase().contains(q) ||
+                      cocokTeks((b.pesanan ?? '').toLowerCase()) ||
                       b.akun.toLowerCase().contains(q) ||
                       (Akun.NAMA[b.akun] ?? '').toLowerCase().contains(q));
-                  return ref.contains(q) || ket.contains(q) || id.contains(q) || diBaris;
+                  return cocokTeks(ref) || cocokTeks(ket) || cocokTeks(id) || cocokTeks(kunci) || diBaris;
                 }).toList();
           return GkPage(
             title: _besar ? 'Buku besar' : 'Jurnal umum',
