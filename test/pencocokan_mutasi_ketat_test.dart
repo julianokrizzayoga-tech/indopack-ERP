@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/core/entities.dart';
 import 'package:gudangku/core/helpers.dart';
 import 'package:gudangku/core/indopack_repository.dart';
+import 'package:gudangku/core/mutasi_bayar.dart';
 
 void main() {
   group('rekonsiliasi.pencocokanKetat', () {
@@ -112,6 +113,84 @@ void main() {
       final mutasiFinal = repo.db.bankMutations.single;
       expect(mutasiFinal.isMatched, isTrue);
       expect(mutasiFinal.matchedTransactionId, 'CSH-X1');
+    });
+
+    test('J13: toleransi ±3 hari kerja lintas akhir pekan cocok, >3 hari kerja tidak cocok', () async {
+      // Jumat 2026-11-06 vs Selasa 2026-11-10 = 2 hari kerja (Senin, Selasa) -> cocok
+      await repo.recordManualCashflow(CashflowTransactionEntity(
+        id: 'CSH-JUMAT',
+        tanggal: '2026-11-06',
+        nominal: 750000,
+        tipe: 'MASUK',
+        kategori: 'Penjualan',
+        sumberDana: 'BCA',
+        metodePembayaran: 'Transfer Bank',
+        statusApproval: 'Disetujui',
+      ));
+      // Senin 2026-11-02 vs Senin 2026-11-09 = 5 hari kerja -> di luar batas ±3 hari kerja
+      await repo.recordManualCashflow(CashflowTransactionEntity(
+        id: 'CSH-LEWAT',
+        tanggal: '2026-11-02',
+        nominal: 880000,
+        tipe: 'MASUK',
+        kategori: 'Penjualan',
+        sumberDana: 'BCA',
+        metodePembayaran: 'Transfer Bank',
+        statusApproval: 'Disetujui',
+      ));
+
+      await repo.imporMutasiBank(const [
+        BarisMutasiBank(tanggal: '2026-11-10', nominal: 750000, masuk: true, keterangan: 'CR KLIRING WEEKEND'),
+        BarisMutasiBank(tanggal: '2026-11-09', nominal: 880000, masuk: true, keterangan: 'CR TERLALU JAUH'),
+      ], rekening: 'BCA');
+
+      final mCocok = repo.db.bankMutations.firstWhere((m) => m.nominal == 750000);
+      final mJauh = repo.db.bankMutations.firstWhere((m) => m.nominal == 880000);
+      expect(mCocok.isMatched, isTrue);
+      expect(mCocok.matchedTransactionId, 'CSH-JUMAT');
+      expect(mJauh.isMatched, isFalse);
+    });
+
+    test('J13: dua mutasi Rp 2 juta dipasangkan 1-ke-1 ke dua invoice Rp 2 juta tanpa dobel pasang', () async {
+      repo.db.store.customers['C1'] = const CustomerEntity(id: 'C1', namaCustomer: 'Toko Satu', bolehTanpaDp: true);
+      repo.db.store.customers['C2'] = const CustomerEntity(id: 'C2', namaCustomer: 'Toko Dua', bolehTanpaDp: true);
+      repo.db.store.invoices['INV-1'] = const InvoiceEntity(
+        id: 'INV-1',
+        nomorInvoice: 'INV/2611/001',
+        tanggal: '2026-11-05',
+        customerId: 'C1',
+        subtotal: 2000000,
+        totalAkhir: 2000000,
+        remainingAmount: 2000000,
+        statusApproval: 'Disetujui',
+        statusPesanan: 'Dikirim',
+      );
+      repo.db.store.invoices['INV-2'] = const InvoiceEntity(
+        id: 'INV-2',
+        nomorInvoice: 'INV/2611/002',
+        tanggal: '2026-11-06',
+        customerId: 'C2',
+        subtotal: 2000000,
+        totalAkhir: 2000000,
+        remainingAmount: 2000000,
+        statusApproval: 'Disetujui',
+        statusPesanan: 'Dikirim',
+      );
+
+      await repo.imporMutasiBank(const [
+        BarisMutasiBank(tanggal: '2026-11-06', nominal: 2000000, masuk: true, keterangan: 'TRSF MASUK 2JT A'),
+        BarisMutasiBank(tanggal: '2026-11-07', nominal: 2000000, masuk: true, keterangan: 'TRSF MASUK 2JT B'),
+      ], rekening: 'BCA');
+
+      final pasangan = repo.pasangkanMutasiKeInvoice();
+      expect(pasangan.length, 2);
+      expect(pasangan.values.map((i) => i.id).toSet(), {'INV-1', 'INV-2'});
+
+      final terlunas = await repo.lunasiOtomatisDariMutasi();
+      expect(terlunas, 2);
+      expect(repo.db.bankMutations.every((m) => m.isMatched), isTrue);
+      expect(repo.db.store.invoices['INV-1']!.remainingAmount, 0.0);
+      expect(repo.db.store.invoices['INV-2']!.remainingAmount, 0.0);
     });
   });
 }

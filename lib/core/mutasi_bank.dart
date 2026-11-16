@@ -23,6 +23,35 @@ String? kataKunciMutasiBank(String keterangan) {
   return null;
 }
 
+/// Jumlah hari kerja (Senin–Jumat) antara [tglA] dan [tglB].
+int selisihHariKerja(String tglA, String tglB) {
+  final a = DateTime.tryParse(normalTanggal(tglA));
+  final b = DateTime.tryParse(normalTanggal(tglB));
+  if (a == null || b == null) return 9999;
+  final start = a.isBefore(b) ? a : b;
+  final end = a.isBefore(b) ? b : a;
+  var cur = DateTime.utc(start.year, start.month, start.day);
+  final limit = DateTime.utc(end.year, end.month, end.day);
+  var count = 0;
+  while (cur.isBefore(limit)) {
+    cur = cur.add(const Duration(days: 1));
+    if (cur.weekday != DateTime.saturday && cur.weekday != DateTime.sunday) {
+      count++;
+    }
+  }
+  return count;
+}
+
+bool _cocokMutasiDanKas(BankMutationEntity mut, CashflowTransactionEntity tx) {
+  final nearDate = selisihHariKerja(tx.tanggal, mut.tanggal) <= 3;
+  final matchRef = tx.referensiTransaksi != null &&
+      tx.referensiTransaksi!.trim().isNotEmpty &&
+      mut.keterangan.toLowerCase().contains(tx.referensiTransaksi!.toLowerCase());
+  final matchKet = tx.keterangan.trim().isNotEmpty &&
+      mut.keterangan.toLowerCase().contains(tx.keterangan.toLowerCase());
+  return nearDate || matchRef || matchKet;
+}
+
 class RekonsiliasiSaldoInfo {
   final String rekening;
   final String tanggal;
@@ -213,17 +242,7 @@ extension MutasiBankExtension on IndopackRepository {
           if (idMutasiLokal.contains(tx.referensiTransaksi)) continue;
           if (arah != null && tx.tipe != arah) continue;
           if (tx.metodePembayaran.toLowerCase().contains('tunai')) continue;
-          final sameDate = normalTanggal(tx.tanggal) == normalTanggal(mut.tanggal);
-          final matchRef = tx.referensiTransaksi != null &&
-              tx.referensiTransaksi!.trim().isNotEmpty &&
-              mut.keterangan
-                  .toLowerCase()
-                  .contains(tx.referensiTransaksi!.toLowerCase());
-          final matchKet = tx.keterangan.trim().isNotEmpty &&
-              mut.keterangan
-                  .toLowerCase()
-                  .contains(tx.keterangan.toLowerCase());
-          if (sameDate || matchRef || matchKet) {
+          if (_cocokMutasiDanKas(mut, tx)) {
             candidateIndices.add(tIdx);
           }
         }
@@ -314,13 +333,7 @@ extension MutasiBankExtension on IndopackRepository {
       if (idMutasiLokal.contains(tx.referensiTransaksi) && tx.referensiTransaksi != 'MUTASI-${mut.id}') return false;
       if (arah != null && tx.tipe != arah) return false;
       if (tx.metodePembayaran.toLowerCase().contains('tunai')) return false;
-      final sameDate = normalTanggal(tx.tanggal) == normalTanggal(mut.tanggal);
-      final matchRef = tx.referensiTransaksi != null &&
-          tx.referensiTransaksi!.trim().isNotEmpty &&
-          mut.keterangan.toLowerCase().contains(tx.referensiTransaksi!.toLowerCase());
-      final matchKet = tx.keterangan.trim().isNotEmpty &&
-          mut.keterangan.toLowerCase().contains(tx.keterangan.toLowerCase());
-      return sameDate || matchRef || matchKet;
+      return _cocokMutasiDanKas(mut, tx);
     }).toList();
   }
 
