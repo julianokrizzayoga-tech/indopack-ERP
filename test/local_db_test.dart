@@ -70,7 +70,7 @@ void main() {
   });
 
   group('data ditolak server', () {
-    final ditolak = FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
+    final ditolak = FirebaseException(plugin: 'cloud_firestore', code: 'aborted');
 
     Future<LocalDb> buka(AppDatabase db) => LocalDb.open(db, path: dir.path);
 

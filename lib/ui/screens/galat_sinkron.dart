@@ -13,7 +13,7 @@ Future<void> bukaGalatSinkron(BuildContext context) => showGkSheet<void>(
         Text('Data di HP ini mungkin belum sama dengan cloud. Kirim tangkapan layar ini ke pengelola app.', style: tMuted),
         gap14,
         for (final g in daftarGalat.value) ...[
-          Text('${g.sumber}${g.jumlah > 1 ? ' · ${g.jumlah}x' : ''} · ${jam(g.waktu)}', style: tB),
+          Text('${g.sumber}${g.permanen ? ' · ditolak permanen' : ''}${g.jumlah > 1 ? ' · ${g.jumlah}x' : ''} · ${jam(g.waktu)}', style: tB),
           const SizedBox(height: 2),
           Text(g.pesan, style: tSmall),
           gap10,
