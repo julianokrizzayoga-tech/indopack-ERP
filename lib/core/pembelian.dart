@@ -23,6 +23,59 @@ class BarisTerima {
   final bool perbaruiPenawaran;
 }
 
+/// Alokasi ongkir per baris barang memakai metode sisa terbesar (Largest Remainder Method / Hare-Niemeyer),
+/// sehingga jumlah alokasi semua baris tepat sama dengan total ongkir bulat tanpa selisih pembulatan.
+List<double> alokasiOngkirBaris(
+  List<BarisTerima> baris,
+  double ongkir, {
+  bool rataPerPcs = false,
+}) {
+  if (baris.isEmpty || ongkir <= 0) {
+    return List<double>.filled(baris.length, 0.0);
+  }
+  final nilai = baris.fold<double>(0.0, (a, b) => a + (b.baik > 0 ? b.baik * b.item.hargaSatuan : 0.0));
+  final bobot = <double>[
+    for (final b in baris)
+      if (b.baik <= 0)
+        0.0
+      else if (rataPerPcs || nilai <= 0)
+        b.baik.toDouble()
+      else
+        b.baik * b.item.hargaSatuan,
+  ];
+  final totalBobot = bobot.fold<double>(0.0, (a, b) => a + b);
+  if (totalBobot <= 0) {
+    return List<double>.filled(baris.length, 0.0);
+  }
+
+  final totalBulat = ongkir.round();
+  final dasar = List<int>.filled(baris.length, 0);
+  final sisaPecahan = List<double>.filled(baris.length, 0.0);
+  final indeksAktif = <int>[];
+  var terpakai = 0;
+
+  for (var i = 0; i < baris.length; i++) {
+    if (bobot[i] <= 0) continue;
+    final kuota = (totalBulat * bobot[i]) / totalBobot;
+    final lantai = kuota.floor();
+    dasar[i] = lantai;
+    sisaPecahan[i] = kuota - lantai;
+    terpakai += lantai;
+    indeksAktif.add(i);
+  }
+
+  final sisaRupiah = totalBulat - terpakai;
+  indeksAktif.sort((a, b) {
+    final cmp = sisaPecahan[b].compareTo(sisaPecahan[a]);
+    return cmp != 0 ? cmp : a.compareTo(b);
+  });
+  for (var i = 0; i < sisaRupiah && i < indeksAktif.length; i++) {
+    dasar[indeksAktif[i]] += 1;
+  }
+
+  return [for (final x in dasar) x.toDouble()];
+}
+
 /// 1) barang baik masuk stok (catatan "Ref: nomor PO", modal = harga + ongkir pabrik per pcs),
 /// 2) tempo → hutang "Menunggu Faktur" (langsung lengkap bila [nomorFaktur] diisi); tunai → kas keluar,
 /// 3) ongkir pabrik → kas keluar sendiri (dibayar ke ekspedisi, bukan supplier), 4) PO jadi Diterima.
@@ -75,14 +128,8 @@ Future<void> terimaPo(
     throw ArgumentError('Nominal utang harus lebih dari 0');
   }
 
-  // Alokasi ongkir pabrik ke modal per pcs (ERPNext Landed Cost Voucher: Amount vs Rata per pcs)
-  double ongkirPerPcsUntuk(BarisTerima b) {
-    if (ongkir <= 0 || b.baik <= 0) return 0.0;
-    if (ongkirRataPerPcs || nilai <= 0) {
-      return ongkir / totalBaik;
-    }
-    return (b.item.hargaSatuan / nilai) * ongkir;
-  }
+  // H9 (P2-9): Alokasi ongkir pabrik per baris memakai Largest Remainder Method agar jumlah alokasi tepat = ongkir.
+  final alokasiOngkir = alokasiOngkirBaris(baris, ongkir, rataPerPcs: ongkirRataPerPcs);
 
   final productsToCommit = <ProductEntity>[];
   final batchesToCommit = <StockBatchEntity>[];
@@ -99,9 +146,11 @@ Future<void> terimaPo(
 
   var nextMovementId = r.db.nextMovementId();
 
-  for (final b in baris.where((b) => b.baik > 0)) {
+  for (var idx = 0; idx < baris.length; idx++) {
+    final b = baris[idx];
+    if (b.baik <= 0) continue;
     final p = r.db.store.products[b.item.kodeBarang]!;
-    final perPcs = ongkirPerPcsUntuk(b);
+    final perPcs = alokasiOngkir[idx] / b.baik;
     final finalHarga = b.item.hargaSatuan + perPcs;
     final newStock = p.stockQty + b.baik;
     final baru = finalHarga;
