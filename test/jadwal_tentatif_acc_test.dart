@@ -1,6 +1,11 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/core/jadwal_tentatif.dart';
 import 'package:gudangku/main.dart';
+import 'package:gudangku/ui/app.dart';
+import 'package:gudangku/ui/screens/gantt_produksi.dart';
 
 void main() {
   setUp(() {
@@ -83,4 +88,74 @@ void main() {
     final urutan = repo.urutkanAntrean([tentatif.first, pasti]);
     expect(urutan.map((t) => t.id).toList(), ['TSK-PASTI', 'TENTATIF-INV-ACC-0']);
   });
+
+  group('J4: jadwal tentatif pesanan belum DP & GanttProduksiScreen', () {
+    setUpAll(() async {
+      final dir = await Directory.systemTemp.createTemp('gk_j4_gantt_test');
+      await gk.initUntukTes(dir.path);
+    });
+
+    testWidgets('J4: pesanan belum DP masuk cekJadwalPesanan dan tampil pudar berlabel Tentatif di Gantt tanpa menggeser tugas pasti', (tester) async {
+      gk.db.store.invoices.clear();
+      gk.db.store.invoiceItems.clear();
+      gk.db.store.productionTasks.clear();
+      gk.db.store.payments.clear();
+      gk.db.taskInvoiceRefs.clear();
+
+      final hariIni = LocalDate.now();
+      final besok = hariIni.plusDays(1);
+      final deadlineTentatif = isoTanggalDt(DateTime(hariIni.year, hariIni.month, hariIni.day));
+      final deadlinePasti = isoTanggalDt(DateTime(besok.year, besok.month, besok.day));
+
+      gk.db.store.customers['C-DP'] = const CustomerEntity(id: 'C-DP', namaCustomer: 'Cust DP', bolehTanpaDp: false);
+      // Pesanan disetujui belum DP -> menjadi tugas tentatif
+      gk.db.store.invoices['INV-BELUM-DP'] = InvoiceEntity(
+        id: 'INV-BELUM-DP',
+        nomorInvoice: 'INV/DP/01',
+        tanggal: deadlineTentatif,
+        customerId: 'C-DP',
+        statusApproval: 'Disetujui',
+        statusPesanan: 'Diproses',
+        produksiTanpaDp: false,
+        deadlineTanggal: deadlineTentatif,
+        createdAt: 100,
+      );
+      gk.db.store.invoiceItems['IT-DP'] = const InvoiceItemEntity(
+        id: 'IT-DP',
+        invoiceId: 'INV-BELUM-DP',
+        kodeBarang: 'CUP14',
+        namaBarang: 'Cup 14oz Tentatif',
+        qty: 5000,
+        printSablon: '1 Warna',
+      );
+      // Tugas pasti
+      gk.db.store.productionTasks['TSK-1'] = ProductionTaskEntity(
+        id: 'TSK-1',
+        nomorTask: 'SPK-01',
+        kodeBarang: 'CUP16',
+        namaBarang: 'Cup 16oz Pasti',
+        qtyTarget: 2000,
+        deadlineTanggal: deadlinePasti,
+        status: 'Menunggu',
+      );
+
+      final cek = await gk.repo.cekJadwalPesanan([('Cup Baru', 2000)], 'C-DP', deadlinePasti, dari: hariIni);
+      expect(cek.jamPesanan, greaterThan(0));
+      // Tidak menggeser tugas pasti menjadi telat (karena tentatif dijadwalkan di belakang pasti)
+      expect(cek.terdampak.any((t) => t.id == 'TSK-1'), isFalse);
+
+      await tester.pumpWidget(const MaterialApp(home: GanttProduksiScreen()));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.textContaining('Tentatif'), findsWidgets);
+      final materialBar = tester.widgetList<Material>(find.byType(Material)).where((m) {
+        final c = m.color;
+        return c != null && c.a < 0.99 && c.a > 0.1;
+      }).toList();
+      expect(materialBar, isNotEmpty, reason: 'Bar tentatif di Gantt harus berwarna pudar (alpha < 1)');
+    });
+  });
 }
+
+String isoTanggalDt(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

@@ -30,7 +30,7 @@ class GanttProduksiScreen extends StatelessWidget {
         final span = a.jamKerjaPerHari + a.istirahatLama;
         final lebarHari = span * _pxJam;
         Color warna(String label, bool proses, bool tentatif) => tentatif
-            ? const Color(0xFF94A3B8)
+            ? const Color(0xFF94A3B8).withValues(alpha: 0.55)
             : proses
                 ? GK.sky
                 : switch (label) {
@@ -106,7 +106,9 @@ class GanttProduksiScreen extends StatelessWidget {
                                   top: 6,
                                   bottom: 6,
                                   child: Builder(builder: (context) {
-                                    final isTentatif = j.task.id.startsWith('TENTATIF-');
+                                    final isTentatif = j.task.tentatif ||
+                                        j.task.status == 'TENTATIF' ||
+                                        j.task.id.startsWith('TENTATIF-');
                                     return Tooltip(
                                       message: '${isTentatif ? '[Tentatif - Belum DP] ' : ''}${j.task.nomorTask} · ${j.task.namaBarang} × ${angka(j.task.qtyTarget)}',
                                       child: Material(
@@ -126,7 +128,7 @@ class GanttProduksiScreen extends StatelessWidget {
                                           child: s.selesai.difference(s.mulai).inMinutes / 60 * _pxJam < 76 ? null : Padding(
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                                             child: Text(
-                                              '${j.task.namaBarang}\n${angka(j.task.qtyTarget)}${isTentatif ? ' · tentatif' : (j.rencana.dikunci ? ' · kunci' : '')}',
+                                              '${j.task.namaBarang}\n${angka(j.task.qtyTarget)}${isTentatif ? ' (Tentatif)' : (j.rencana.dikunci ? ' · kunci' : '')}',
                                               maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700, height: 1.2),
