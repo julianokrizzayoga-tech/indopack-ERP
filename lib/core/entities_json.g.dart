@@ -667,6 +667,7 @@ extension ProductionTaskEntityJson on ProductionTaskEntity {
         'mesin': mesin,
         'ikutTugas': ikutTugas,
         if (mitraId != null) 'mitraId': mitraId,
+        'tentatif': tentatif,
       };
 }
 
@@ -703,6 +704,7 @@ ProductionTaskEntity productionTaskEntityFromJson(Map<String, dynamic> m) => Pro
       mesin: m['mesin'] as String?,
       ikutTugas: m['ikutTugas'] as String?,
       mitraId: m['mitraId'] as String?,
+      tentatif: m['tentatif'] as bool? ?? false,
     );
 
 extension ProductionTaskInvoiceCrossRefJson on ProductionTaskInvoiceCrossRef {

@@ -5685,8 +5685,12 @@ class IndopackRepository {
       final pB = b.status.toLowerCase() == 'proses' ? 1 : 0;
       if (pA != pB) return pB.compareTo(pA);
       // Tugas tentatif & cek kapasitas tidak pernah mendorong tugas pasti.
-      final tA = a.id.startsWith('CEK-') ? 2 : (a.id.startsWith('TENTATIF-') ? 1 : 0);
-      final tB = b.id.startsWith('CEK-') ? 2 : (b.id.startsWith('TENTATIF-') ? 1 : 0);
+      final tA = a.id.startsWith('CEK-')
+          ? 2
+          : (a.tentatif || a.status == 'TENTATIF' || a.id.startsWith('TENTATIF-') ? 1 : 0);
+      final tB = b.id.startsWith('CEK-')
+          ? 2
+          : (b.tentatif || b.status == 'TENTATIF' || b.id.startsWith('TENTATIF-') ? 1 : 0);
       if (tA != tB) return tA.compareTo(tB);
       // Urgent manual selalu di depan.
       final uA = a.urgency == 'Urgent' ? 1 : 0;

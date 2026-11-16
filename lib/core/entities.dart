@@ -1779,6 +1779,9 @@ class ProductionTaskEntity {
   /// I7 (P3-7): ID mitra sablon (SupplierEntity) yang mengerjakan tugas luar ini; null = mitra default pertama.
   final String? mitraId;
 
+  /// I8 (P3-8): Penanda tugas produksi virtual / tentatif (menunggu DP atau ACC Owner).
+  final bool tentatif;
+
   const ProductionTaskEntity({
     required this.id,
     required this.nomorTask,
@@ -1812,6 +1815,7 @@ class ProductionTaskEntity {
     this.mesin,
     this.ikutTugas,
     this.mitraId,
+    this.tentatif = false,
   }) : createdAt = createdAt ?? 0;
 
   ProductionTaskEntity copyWith({
@@ -1847,6 +1851,7 @@ class ProductionTaskEntity {
     String? mesin,
     Object? ikutTugas = _sentinel,
     Object? mitraId = _sentinel,
+    bool? tentatif,
   }) =>
       ProductionTaskEntity(
         id: id ?? this.id,
@@ -1881,6 +1886,7 @@ class ProductionTaskEntity {
         mesin: mesin ?? this.mesin,
         ikutTugas: identical(ikutTugas, _sentinel) ? this.ikutTugas : ikutTugas as String?,
         mitraId: identical(mitraId, _sentinel) ? this.mitraId : mitraId as String?,
+        tentatif: tentatif ?? this.tentatif,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1916,6 +1922,7 @@ class ProductionTaskEntity {
         'mesin': mesin,
         'ikutTugas': ikutTugas,
         if (mitraId != null) 'mitraId': mitraId,
+        'tentatif': tentatif,
       };
 
   factory ProductionTaskEntity.fromFirestore(String id, Map<String, dynamic> data) => ProductionTaskEntity(
@@ -1951,6 +1958,7 @@ class ProductionTaskEntity {
         mesin: data['mesin'] as String?,
         ikutTugas: data['ikutTugas'] as String?,
         mitraId: data['mitraId'] as String?,
+        tentatif: data['tentatif'] as bool? ?? false,
       );
 }
 
