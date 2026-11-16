@@ -2,6 +2,8 @@
 // Semua metode tetap dapat dipanggil lewat IndopackRepository karena diekspor ulang.
 // ignore_for_file: constant_identifier_names
 
+import 'dart:math' as math;
+
 import 'akuntansi.dart';
 import 'catat_galat.dart';
 import 'entities.dart';
@@ -9,6 +11,7 @@ import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'impor_indopack.dart' show ImporIndopack;
 import 'indopack_repository.dart';
+import 'tutup_buku.dart';
 
 extension LedgerRepository on IndopackRepository {
   Map<String, double> biayaTutupBundling(List<StockMovementEntity> mutasi) {
@@ -421,5 +424,172 @@ extension LedgerRepository on IndopackRepository {
       }
     }
     return count;
+  }
+
+  Future<String?> tanggalTutupBuku() async => tutupSampai;
+
+  String? get tutupSampai {
+    String? maxTgl;
+    for (final j in db.store.jurnals.values) {
+      if (j.kunci == KUNCI_TUTUP_BUKU) {
+        if (maxTgl == null || j.tanggal.compareTo(maxTgl) > 0) {
+          maxTgl = j.tanggal;
+        }
+      }
+    }
+    return maxTgl;
+  }
+
+  void cekPeriode(String tanggal) =>
+      pastikanPeriodeTerbuka(tanggal, tutupSampai);
+
+  Future<void> tutupBuku(String sampai, [String? hariIni]) async {
+    final tgl = hariIni ?? Formatters.getCurrentDateStr();
+    if (sampai.compareTo(tgl) >= 0) {
+      throw ArgumentError('Tutup buku hanya untuk tanggal yang sudah lewat');
+    }
+    final lama = await tanggalTutupBuku();
+    if (lama != null && sampai.compareTo(lama) <= 0) {
+      throw ArgumentError('Buku sudah ditutup sampai $lama');
+    }
+    await postingJurnal(tgl);
+    final tanda = JurnalEntity(
+      id: 'TUTUP-$sampai',
+      kunci: KUNCI_TUTUP_BUKU,
+      versi: 1,
+      tanggal: sampai,
+      referensi: 'Tutup Buku',
+      keterangan: 'Periode sampai $sampai dikunci',
+      dibalikDari: null,
+      sidikJari: '',
+    );
+    db.store.jurnals[tanda.id] = tanda;
+    await FirestoreSyncManager.syncTutupBuku(sampai);
+  }
+
+  Future<LaporanJurnal?> laporanJurnal(String dari, String sampai) async {
+    final jurnal = db.store.jurnals.values
+        .where((j) => j.kunci != KUNCI_TUTUP_BUKU)
+        .toList();
+    if (jurnal.isEmpty) return null;
+    final baris = db.store.jurnalBaris;
+    final perJurnal = <String, List<JurnalBarisEntity>>{};
+    for (final b in baris) {
+      perJurnal.putIfAbsent(b.jurnalId, () => []).add(b);
+    }
+    final semua = {
+      for (final s in saldoPerAkun(jurnal, baris, '9999-12-31')) s.akun: s
+    };
+    double saldo(String akun) => semua[akun]?.saldo ?? 0.0;
+
+    final kasData = db.store.cashflowTransactions.values
+        .where((tx) => jurnalKas(tx, null) != null)
+        .fold<double>(
+            0.0,
+            (s, tx) =>
+                s + (tx.tipe == 'MASUK' ? tx.nominal : -tx.nominal));
+    double utangData = 0.0;
+    for (final hp in db.store.hutangPiutangs.values) {
+      if (hp.tipe == 'HUTANG' &&
+          !PREFIX_KREDIT_CUSTOMER.any((p) => hp.id.startsWith(p))) {
+        utangData += hp.nominal - getPaidForHutangPiutang(hp.id);
+      }
+    }
+    final persediaanFifo = db.stockBatches.fold<double>(
+        0.0, (s, b) => s + b.qtyTersisa * b.hargaBeliPabrik);
+    double piutangData = 0.0;
+    for (final inv in db.store.invoices.values) {
+      if (inv.statusApproval != 'Disetujui' ||
+          inv.statusPesanan.toLowerCase() == 'batal') {
+        continue;
+      }
+      if (inv.tanggalKirim != null) {
+        piutangData += sisaPiutang(inv);
+      } else {
+        final bertahap = kirimanSebagian(inv.id);
+        if (bertahap.isNotEmpty) {
+          final nilaiTerkirim =
+              bertahap.fold<double>(0.0, (s, sj) => s + (sj.nilaiKirim ?? 0.0));
+          final bayar = db.store.payments.values
+              .where((p) => p.invoiceId == inv.id)
+              .fold<double>(0.0, (s, p) => s + p.jumlah);
+          piutangData += math.max(0.0, nilaiTerkirim - bayar);
+        }
+      }
+    }
+    // Penyebab selisih persediaan (audit I1/A4, ide ERPNext Stock and Account Value Comparison): barang yang stoknya
+    // tidak sama dengan sisa batch FIFO (stok tanpa batch keluar memakai harga master).
+    final sisaBatch = <String, int>{};
+    for (final b in db.stockBatches) {
+      sisaBatch[b.kodeBarang] = (sisaBatch[b.kodeBarang] ?? 0) + b.qtyTersisa;
+    }
+    final stokBeda = [
+      for (final p in db.store.products.values)
+        if (!p.isArchived && p.stockQty != (sisaBatch[p.kodeBarang] ?? 0))
+          '${p.kodeBarang} stok ${p.stockQty} vs batch ${sisaBatch[p.kodeBarang] ?? 0}',
+    ];
+
+    final cek = [
+      CekKonsistensi(
+        'Jurnal seimbang (debit = kredit)',
+        semua.values.fold<double>(0.0, (s, a) => s + a.debit),
+        semua.values.fold<double>(0.0, (s, a) => s + a.kredit),
+        'Harus sama persis',
+      ),
+      CekKonsistensi(
+        'Kas & Bank vs Cashflow',
+        saldo(Akun.KAS),
+        kasData,
+        'Transaksi kas yang sah, tanpa pindah dana antar rekening',
+      ),
+      CekKonsistensi(
+        'Utang Usaha vs sisa utang',
+        -saldo(Akun.UTANG_USAHA),
+        utangData,
+        'Utang supplier, jasa sablon, fee & utang manual',
+      ),
+      CekKonsistensi(
+        'Persediaan vs nilai FIFO',
+        saldo(Akun.PERSEDIAAN),
+        persediaanFifo,
+        'Akurat di HP yang menjalankan ERP${stokBeda.isEmpty ? '' : ' · stok ≠ batch: ${stokBeda.take(3).join('; ')}${stokBeda.length > 3 ? ' (+${stokBeda.length - 3})' : ''}'}',
+      ),
+      CekKonsistensi(
+        'Kliring pembelian',
+        -saldo(Akun.PEMBELIAN_BELUM_DITAGIH),
+        0.0,
+        'Barang masuk yang belum ditagih/dibayar supplier',
+      ),
+      CekKonsistensi(
+        'Piutang Usaha vs sisa invoice',
+        saldo(Akun.PIUTANG_USAHA),
+        piutangData,
+        'Piutang invoice terkirim yang belum lunas',
+      ),
+    ];
+
+    return LaporanJurnal(
+      laporan: LaporanKeuangan(
+        dari: dari,
+        sampai: sampai,
+        neracaSaldo: saldoPerAkun(jurnal, baris, sampai),
+        labaRugi: saldoPerAkun(jurnal, baris, sampai, dari),
+      ),
+      saldoAwal: {
+        for (final s in saldoPerAkun(
+          jurnal.where((j) => j.tanggal.compareTo(dari) < 0).toList(),
+          baris,
+          '9999-12-31',
+        ))
+          s.akun: s.saldo
+      },
+      jurnal: jurnal
+          .where((j) =>
+              j.tanggal.compareTo(dari) >= 0 &&
+              j.tanggal.compareTo(sampai) <= 0)
+          .map((j) => JurnalBaru(j, perJurnal[j.id] ?? const []))
+          .toList(),
+      cek: cek,
+    );
   }
 }

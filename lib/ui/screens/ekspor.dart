@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/laporan_excel.dart';
+import '../../core/ledger_repository.dart';
 import '../../core/helpers.dart';
 import '../app.dart';
 import '../format.dart';
