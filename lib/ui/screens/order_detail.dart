@@ -691,6 +691,38 @@ void _opsiPdf(BuildContext context, InvoiceWithDetails d, IndopackRepository r) 
           PdfService.shareInvoicePdf(d, profile: r.getCompanyProfile(), template: InvoiceTemplate.load(localDb: gk.local, profile: r.getCompanyProfile(), utama: gk.rekening.utama));
         },
       ),
+      const Divider(),
+      GkTile(
+        leading: const IconBox(Icons.request_quote_outlined, soft: Soft.red),
+        title: 'Cetak Penawaran (Quotation)',
+        sub: 'Format resmi penawaran harga ke customer (1:1 Odoo)',
+        onTap: () {
+          Navigator.pop(ctx);
+          final qData = QuotationData.fromInvoice(d);
+          final qTpl = QuotationTemplate.load(localDb: gk.local, profile: r.getCompanyProfile(), utama: gk.rekening.utama);
+          PdfService.printQuotationPdf(data: qData, template: qTpl);
+        },
+      ),
+      GkTile(
+        leading: const IconBox(Icons.share_rounded, soft: Soft.red),
+        title: 'Bagikan Penawaran (Quotation)',
+        sub: 'Kirim PDF Penawaran Harga resmi ke customer',
+        onTap: () {
+          Navigator.pop(ctx);
+          final qData = QuotationData.fromInvoice(d);
+          final qTpl = QuotationTemplate.load(localDb: gk.local, profile: r.getCompanyProfile(), utama: gk.rekening.utama);
+          PdfService.shareQuotationPdf(data: qData, template: qTpl);
+        },
+      ),
+      GkTile(
+        leading: const IconBox(Icons.tune_rounded, soft: Soft.gray),
+        title: 'Pengaturan Template Penawaran',
+        sub: 'Ubah S&K, masa berlaku, dan rekening penawaran',
+        onTap: () {
+          Navigator.pop(ctx);
+          _editTemplatePenawaranSheet(context, r);
+        },
+      ),
       if (r.db.store.suratJalans.values.any((s) => s.invoiceId == d.invoice.id)) ...[
         const Divider(),
         GkTile(
@@ -727,6 +759,88 @@ void _opsiPdf(BuildContext context, InvoiceWithDetails d, IndopackRepository r) 
         ),
       ],
     ]),
+  );
+}
+
+void _editTemplatePenawaranSheet(BuildContext context, IndopackRepository r) {
+  final current = QuotationTemplate.load(localDb: gk.local, profile: r.getCompanyProfile(), utama: gk.rekening.utama);
+  final berlakuCtrl = TextEditingController(text: '${current.masaBerlakuHari}');
+  final bankCtrl = TextEditingController(text: current.bankName);
+  final rekCtrl = TextEditingController(text: current.accountNumber);
+  final anCtrl = TextEditingController(text: current.accountHolder);
+  final catatanRekCtrl = TextEditingController(text: current.catatanRekening);
+  final ttdNamaCtrl = TextEditingController(text: current.namaPenandatangan);
+  final ttdJabatanCtrl = TextEditingController(text: current.jabatanPenandatangan);
+  final skList = List<String>.from(current.syaratKetentuan);
+
+  showGkSheet<void>(
+    context,
+    title: 'Template Penawaran (Quotation)',
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Pengaturan format resmi penawaran harga (Quotation) ke customer.', style: tSmall),
+        gap10,
+        Two(
+          GkField(label: 'Masa berlaku (hari)', controller: berlakuCtrl, keyboard: TextInputType.number, white: true),
+          GkField(label: 'Bank tujuan', controller: bankCtrl, white: true),
+        ),
+        gap10,
+        Two(
+          GkField(label: 'Nomor rekening', controller: rekCtrl, white: true),
+          GkField(label: 'Atas nama rekening', controller: anCtrl, white: true),
+        ),
+        gap10,
+        GkField(label: 'Catatan keamanan rekening', controller: catatanRekCtrl, lines: 2, white: true),
+        gap10,
+        Two(
+          GkField(label: 'Nama penandatangan', controller: ttdNamaCtrl, white: true),
+          GkField(label: 'Jabatan penandatangan', controller: ttdJabatanCtrl, white: true),
+        ),
+        const SectionHeader('Syarat & Ketentuan'),
+        for (var i = 0; i < skList.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 20, child: Text('${i + 1}.', style: tB)),
+                Expanded(
+                  child: TextFormField(
+                    initialValue: skList[i],
+                    maxLines: null,
+                    style: const TextStyle(fontSize: 13),
+                    decoration: const InputDecoration(isDense: true, border: OutlineInputBorder()),
+                    onChanged: (v) => skList[i] = v,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        gap10,
+        GkButton('Simpan Template', wide: true, onTap: () async {
+          final updated = QuotationTemplate(
+            companyName: current.companyName,
+            tagline: current.tagline,
+            street: current.street,
+            cityPostal: current.cityPostal,
+            phone: current.phone,
+            instagram: current.instagram,
+            bankName: bankCtrl.text.trim(),
+            accountNumber: rekCtrl.text.trim(),
+            accountHolder: anCtrl.text.trim(),
+            catatanRekening: catatanRekCtrl.text.trim(),
+            masaBerlakuHari: int.tryParse(berlakuCtrl.text) ?? 14,
+            syaratKetentuan: skList.where((s) => s.trim().isNotEmpty).toList(),
+            namaPenandatangan: ttdNamaCtrl.text.trim(),
+            jabatanPenandatangan: ttdJabatanCtrl.text.trim(),
+            kotaTtd: current.kotaTtd,
+          );
+          await QuotationTemplate.save(gk.local, updated);
+          if (ctx.mounted) Navigator.pop(ctx);
+          if (context.mounted) toast(context, 'Template penawaran berhasil disimpan');
+        }),
+      ]);
+    }),
   );
 }
 

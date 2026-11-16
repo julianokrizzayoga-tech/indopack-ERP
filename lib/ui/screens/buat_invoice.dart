@@ -180,10 +180,8 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   Future<double> _hargaAwal(ProductEntity p) async {
     final c = _cust;
     if (c != null) {
-      final khusus = await gk.repo.getCustomerPriceForProduct(c.id, p.kodeBarang);
-      if (khusus != null && khusus > 0) return khusus;
-      final lalu = _kebiasaan?.hargaTerakhir[p.kodeBarang];
-      if (lalu != null && lalu > 0) return lalu;
+      final h = await gk.repo.hargaBawaanCustomer(c.id, p.kodeBarang);
+      if (h > 0) return h;
     }
     return p.hargaJual > 0 ? p.hargaJual : p.harga;
   }

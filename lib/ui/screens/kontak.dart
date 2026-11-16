@@ -9,6 +9,7 @@ import '../../core/entities.dart';
 import '../../core/helpers.dart' show TAHAP_PROSPEK, galeriDesain;
 import '../../core/indopack_repository.dart';
 import '../../core/laporan_excel.dart';
+import '../../core/pdf_service.dart';
 import '../../core/tindak_lanjut.dart';
 import 'tindak_lanjut.dart' show TugasSection;
 import '../app.dart';
@@ -710,6 +711,47 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
             gap10,
             FilterChips<String>(items: [for (final j in const ['Semua', 'Barang', 'Jasa sablon', 'Marketing']) (j, j, null)], value: _f, onChanged: (v) => setState(() => _f = v)),
             gap10,
+            if (_f == 'Marketing' && list.isNotEmpty) ...[
+              GkCard(
+                leaf: true,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    const IconBox(Icons.picture_as_pdf_rounded, soft: Soft.red),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Surat Penunjukan Marketing', style: tB),
+                          Text('${list.length} personel marketing terdaftar · 1 halaman per orang', style: tSmall),
+                        ],
+                      ),
+                    ),
+                    GkButton(
+                      'Cetak Semua',
+                      icon: Icons.print_rounded,
+                      small: true,
+                      kind: BtnKind.tonal,
+                      onTap: () {
+                        final agents = list.map((m) => MarketingAgentData(
+                          id: m.id,
+                          nama: m.nama,
+                          alamat: m.alamat.isEmpty ? 'Padang, Sumatera Barat' : m.alamat,
+                          noHp: m.kontak ?? '-',
+                          wilayah: (m.catatan != null && m.catatan!.trim().isNotEmpty) ? m.catatan! : 'SUMATERA BARAT',
+                        )).toList();
+                        PdfService.printSuratMarketingPdf(
+                          daftarMarketing: agents,
+                          template: SuratMarketingTemplate.load(localDb: gk.local, profile: gk.db.store.companyProfile, utama: gk.rekening.utama),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              gap10,
+            ],
             if (list.isEmpty) const EmptyState(icon: Icons.store_outlined, title: 'Tidak ada supplier', message: 'Tambah supplier dari tombol di bawah.'),
             if (list.isNotEmpty)
               GkList(children: [
@@ -786,6 +828,75 @@ class SupplierDetailScreen extends StatelessWidget {
               if ((s.email ?? '').isNotEmpty) GkTile(leading: const IconBox(Icons.mail_outline_rounded, soft: Soft.gray), title: s.email!),
             ]),
             OrangKontakSection(bacaOrangKontak(s.kontakLain), (l) => gk.repo.saveSupplier(s.copyWith(kontakLain: tulisOrangKontak(l)))),
+            if (s.isMarketing) ...[
+              const SectionHeader('Surat Penunjukan Marketing', trailing: OwnerTag()),
+              GkCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Surat Tugas Resmi Marketing Wilayah', style: tB),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Format resmi penunjukan marketing (wilayah ${s.catatan?.trim().isNotEmpty == true ? s.catatan! : 'Sumatera Barat'}) '
+                      'dengan 4 ruang lingkup tugas, 4 ketentuan pemesanan, dan rekening resmi pembayaran.',
+                      style: tSmall,
+                    ),
+                    gap14,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        GkButton(
+                          'Cetak Surat Penunjukan',
+                          icon: Icons.print_rounded,
+                          small: true,
+                          onTap: () {
+                            final agent = MarketingAgentData(
+                              id: s.id,
+                              nama: s.nama,
+                              alamat: s.alamat.isEmpty ? 'Padang, Sumatera Barat' : s.alamat,
+                              noHp: s.kontak ?? '-',
+                              wilayah: (s.catatan != null && s.catatan!.trim().isNotEmpty) ? s.catatan! : 'SUMATERA BARAT',
+                            );
+                            PdfService.printSuratMarketingPdf(
+                              daftarMarketing: [agent],
+                              template: SuratMarketingTemplate.load(localDb: gk.local, profile: gk.db.store.companyProfile, utama: gk.rekening.utama),
+                            );
+                          },
+                        ),
+                        GkButton(
+                          'Bagikan PDF',
+                          icon: Icons.share_rounded,
+                          kind: BtnKind.outline,
+                          small: true,
+                          onTap: () {
+                            final agent = MarketingAgentData(
+                              id: s.id,
+                              nama: s.nama,
+                              alamat: s.alamat.isEmpty ? 'Padang, Sumatera Barat' : s.alamat,
+                              noHp: s.kontak ?? '-',
+                              wilayah: (s.catatan != null && s.catatan!.trim().isNotEmpty) ? s.catatan! : 'SUMATERA BARAT',
+                            );
+                            PdfService.shareSuratMarketingPdf(
+                              daftarMarketing: [agent],
+                              template: SuratMarketingTemplate.load(localDb: gk.local, profile: gk.db.store.companyProfile, utama: gk.rekening.utama),
+                            );
+                          },
+                        ),
+                        GkButton(
+                          'Ubah Template',
+                          icon: Icons.tune_rounded,
+                          kind: BtnKind.text,
+                          small: true,
+                          onTap: () => _editTemplateMarketingSheet(context),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              gap10,
+            ],
             const SectionHeader('Aturan beli'),
             GkCard(
               child: Column(children: [
@@ -1130,4 +1241,64 @@ class OrangKontakSection extends StatelessWidget {
               ),
           ]),
       ]);
+}
+
+void _editTemplateMarketingSheet(BuildContext context) {
+  final current = SuratMarketingTemplate.load(localDb: gk.local, profile: gk.db.store.companyProfile, utama: gk.rekening.utama);
+  final penandatanganCtrl = TextEditingController(text: current.namaPenandatangan);
+  final jabatanCtrl = TextEditingController(text: current.jabatanPenandatangan);
+  final alamatUsahaCtrl = TextEditingController(text: current.alamatUsaha);
+  final bankCtrl = TextEditingController(text: current.bankName);
+  final rekCtrl = TextEditingController(text: current.accountNumber);
+  final anCtrl = TextEditingController(text: current.accountHolder);
+  final kotaCtrl = TextEditingController(text: current.kotaSurat);
+
+  showGkSheet<void>(
+    context,
+    title: 'Template Surat Marketing',
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Pengaturan format resmi surat penunjukan marketing wilayah.', style: tSmall),
+        gap10,
+        Two(
+          GkField(label: 'Nama penandatangan', controller: penandatanganCtrl, white: true),
+          GkField(label: 'Jabatan penandatangan', controller: jabatanCtrl, white: true),
+        ),
+        gap10,
+        GkField(label: 'Alamat usaha', controller: alamatUsahaCtrl, lines: 2, white: true),
+        gap10,
+        Two(
+          GkField(label: 'Bank rekening resmi', controller: bankCtrl, white: true),
+          GkField(label: 'Nomor rekening resmi', controller: rekCtrl, white: true),
+        ),
+        gap10,
+        Two(
+          GkField(label: 'Atas nama rekening', controller: anCtrl, white: true),
+          GkField(label: 'Kota surat', controller: kotaCtrl, white: true),
+        ),
+        gap10,
+        GkButton('Simpan Template', wide: true, onTap: () async {
+          final updated = SuratMarketingTemplate(
+            companyName: current.companyName,
+            street: current.street,
+            cityPostal: current.cityPostal,
+            phone: current.phone,
+            instagram: current.instagram,
+            namaPenandatangan: penandatanganCtrl.text.trim(),
+            jabatanPenandatangan: jabatanCtrl.text.trim(),
+            alamatUsaha: alamatUsahaCtrl.text.trim(),
+            bankName: bankCtrl.text.trim(),
+            accountNumber: rekCtrl.text.trim(),
+            accountHolder: anCtrl.text.trim(),
+            ruangLingkup: current.ruangLingkup,
+            ketentuan: current.ketentuan,
+            kotaSurat: kotaCtrl.text.trim(),
+          );
+          await SuratMarketingTemplate.save(gk.local, updated);
+          if (ctx.mounted) Navigator.pop(ctx);
+          if (context.mounted) toast(context, 'Template surat marketing berhasil disimpan');
+        }),
+      ]);
+    }),
+  );
 }

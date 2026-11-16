@@ -89,6 +89,37 @@ class _BackupScreenState extends State<BackupScreen> {
     }
   }
 
+  Future<void> _hapusCadangan(BackupItem item) async {
+    final konfirmasi = await confirmDialog(
+      context,
+      title: 'Hapus cadangan?',
+      message: 'Cadangan ${item.tanggal} (${item.ukuranStr}) akan dihapus permanen dari cloud.',
+      yes: 'Hapus',
+      danger: true,
+      icon: Icons.delete_outline_rounded,
+    );
+    if (!konfirmasi) return;
+
+    if (!mounted) return;
+    setState(() => _busy = true);
+    final berhasil = await gk.act<bool>(
+      context,
+      (r) async {
+        await BackupCloud.hapus(item.id);
+        return true;
+      },
+      done: 'Cadangan berhasil dihapus',
+    );
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        if (berhasil == true) {
+          _cadangan.removeWhere((c) => c.id == item.id);
+        }
+      });
+    }
+  }
+
   /// Restock dari Excel (kolom Kode & Qty wajib). Isi supplier bila ini pembelian: totalnya jadi hutang (Kotlin RestockScreen).
   void _imporBarang() {
     final sup = TextEditingController();
@@ -267,11 +298,21 @@ class _BackupScreenState extends State<BackupScreen> {
                     leading: const IconBox(Icons.restore_rounded, soft: Soft.gray),
                     title: _cadangan[i].tanggal,
                     sub: _cadangan[i].ukuranStr,
-                    trailing: GkButton(
-                      'Pulihkan',
-                      kind: BtnKind.text,
-                      small: true,
-                      onTap: _busy ? null : () => _pulihkan(_cadangan[i]),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        GkButton(
+                          'Pulihkan',
+                          kind: BtnKind.text,
+                          small: true,
+                          onTap: _busy ? null : () => _pulihkan(_cadangan[i]),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Colors.grey),
+                          tooltip: 'Hapus cadangan ini',
+                          onPressed: _busy ? null : () => _hapusCadangan(_cadangan[i]),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -326,9 +367,10 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  /// Owner: backup ke cloud dulu, lalu hapus data uji di cloud dan di HP ini. HP lain ikut lewat sinyal reset.
+  /// Owner: hapus data uji di cloud dan di HP ini. HP lain ikut lewat sinyal reset.
+  /// Bawaan tanpa backup (sesuai arahan Owner agar riwayat cadangan bersih dari dummy). Opsi backup tetap tersedia via centang.
   Future<void> _hapusDataUji() async {
-    var kontak = false, barang = false;
+    var kontak = false, barang = false, buatBackup = false;
     final ketik = TextEditingController();
     final lanjut = await showGkSheet<bool>(
       context,
@@ -339,10 +381,16 @@ class _BackupScreenState extends State<BackupScreen> {
             'Dihapus di semua HP: pesanan, pembayaran, kas, hutang-piutang, jurnal, mutasi & batch stok, produksi, '
             'surat jalan, retur, PO, prospek, penawaran supplier, dan log. Nomor invoice/PO mulai lagi dari 1. '
             'Stok semua barang jadi 0; isi stok awal lewat stock opname. '
-            'Tetap: profil usaha, rekening, karyawan, etalase web, akun login. '
-            'Backup otomatis diunggah ke cloud dulu, jadi data uji masih bisa dipulihkan.',
+            'Tetap: profil usaha, rekening, karyawan, etalase web, akun login.\n'
+            'Data uji/dummy dibersihkan langsung tanpa backup agar tidak mengotori riwayat.',
           ),
           gap10,
+          CheckRow(
+            title: 'Cadangkan ke cloud sebelum hapus (opsional)',
+            sub: 'Biarkan tidak dicentang bila data uji tidak perlu disimpan',
+            value: buatBackup,
+            onChanged: (v) => set(() => buatBackup = v),
+          ),
           CheckRow(title: 'Hapus juga customer & supplier', sub: 'Centang bila isinya data uji', value: kontak, onChanged: (v) => set(() => kontak = v)),
           CheckRow(title: 'Hapus juga master barang', sub: 'Biasanya tidak perlu: barang tetap, stoknya jadi 0', value: barang, onChanged: (v) => set(() => barang = v)),
           gap10,
@@ -363,7 +411,7 @@ class _BackupScreenState extends State<BackupScreen> {
     final n = await gk.act<int>(
       context,
       (r) => hapusDataUjiBerurutan(
-        backup: () => BackupCloud.unggah(BackupData.buatZip(gk.local)),
+        backup: buatBackup ? () => BackupCloud.unggah(BackupData.buatZip(gk.local)) : null,
         hapusCloud: () => FirestoreSyncManager.hapusDataUji(kontak: kontak, barang: barang),
         hapusHp: () => gk.db.hapusDataUji(kontak: kontak, barang: barang),
       ),
@@ -371,7 +419,7 @@ class _BackupScreenState extends State<BackupScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (n != null) {
-      toast(context, '$n data uji dihapus. Backup sebelumnya tersimpan di cloud.');
+      toast(context, '$n data uji dihapus.${buatBackup ? ' Backup tersimpan di cloud.' : ' Bersih tanpa backup.'}');
       _muatDaftar();
     }
   }

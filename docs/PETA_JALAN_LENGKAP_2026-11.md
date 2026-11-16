@@ -18,7 +18,7 @@
 | **B6** | P1 (angka penting) | 18 | ✅ SELESAI | `TUGAS_AGY_2026-11-B6.md` |
 | **B7** | P2 (perilaku & utang teknis) | 15 | ✅ SELESAI (15/15) | `TUGAS_AGY_2026-11-B7_P2.md` |
 | **B8** | P3 (skala & jangka panjang) | 10 | ✅ SELESAI (10/10) | `TUGAS_AGY_2026-11-B8_P3.md` |
-| **B9** | Sisa T-tasks (Rencana Nov) | 14 (13 siap + J7 tunggu K9) | ✅ SELESAI (13/13; J7 menunggu K9) | `TUGAS_AGY_2026-11-B9_SISA.md` |
+| **B9** | Sisa T-tasks (Rencana Nov) | 14 (14/14 selesai) | ✅ SELESAI (14/14 termasuk J7) | `TUGAS_AGY_2026-11-B9_SISA.md` |
 | **B10** | Keputusan Owner (K1–K14) | tergantung | ⬜ MENUNGGU OWNER | — |
 | **B-WEB** | Dashboard Admin Web App | desain | ⬜ BELUM ADA PLAN | `TUGAS_AGY_UI_2026-11.md` (partial) |
 
@@ -232,11 +232,11 @@ Laporan: `docs/LAPORAN_AGY_2026-11-B9.md`.
 - **Uji penerimaan:** Widget test: tombol ada dan navigasi ke layar jurnal yang difilter.
 - **Bergantung:** T4 sudah selesai.
 
-#### J7 (T24b, usaha S) — Harga customer satu sumber
-- **Ubah:** Harga customer dari satu tabel/sumber, bukan harga terakhir invoice (LB-18 kebijakan).
-- **File:** `lib/ui/screens/buat_invoice.dart:184-185`, `lib/core/entities.dart`.
-- **Uji penerimaan:** Customer dengan harga tetap → harga di invoice baru = harga tetap, bukan harga promo terakhir.
-- **Bergantung:** — 
+#### J7 (T24b, usaha S) — Harga customer satu sumber (Hierarki Odoo Pricelist) ✅
+- **Ubah:** Hierarki harga customer: Kontrak/Harga Khusus (hppCustomers/specialPrices) prioritas 1, riwayat transaksi terakhir prioritas 2 bila tanpa kontrak, harga master katalog prioritas 3. Harga promo invoice terakhir tidak menimpa kontrak tetap.
+- **File:** `lib/core/indopack_repository.dart` (`hargaBawaanCustomer`), `lib/ui/screens/buat_invoice.dart:180-184`.
+- **Uji penerimaan:** Test `test/harga_customer_tetap_test.dart`: Customer dengan harga tetap → harga di invoice baru = harga tetap, bukan harga promo terakhir.
+- **Status:** Selesai.
 
 #### J8 (T29, temuan P2, usaha S) — Ongkir pabrik dibagi menurut nilai barang + manual
 - **Ubah:** Opsi alokasi ongkir: menurut nilai barang (otomatis) atau manual per baris.

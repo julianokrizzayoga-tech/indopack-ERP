@@ -179,14 +179,17 @@ class BackupHelper {
   }
 }
 
-/// Urutan hapus data uji: backup, hapus di cloud, baru hapus di HP. Langkah yang gagal menghentikan semuanya:
-/// tanpa backup tidak ada yang dihapus, dan HP tidak dikosongkan selama cloud masih berisi (sinkron akan mengisinya lagi).
+/// Urutan hapus data uji: backup (opsional), hapus di cloud, baru hapus di HP. Langkah yang gagal menghentikan semuanya:
+/// bila backup gagal tidak ada yang dihapus, dan HP tidak dikosongkan selama cloud masih berisi (sinkron akan mengisinya lagi).
+/// Bila [backup] null (mis. hapus data uji/dummy tanpa disimpan), langkah backup langsung dilewati.
 Future<int> hapusDataUjiBerurutan({
-  required Future<void> Function() backup,
+  Future<void> Function()? backup,
   required Future<int> Function() hapusCloud,
   required void Function() hapusHp,
 }) async {
-  await backup();
+  if (backup != null) {
+    await backup();
+  }
   final n = await hapusCloud();
   hapusHp();
   return n;
@@ -298,6 +301,11 @@ class BackupCloud {
     }
     final key = await kunci();
     return BackupEncryption.decrypt(resp.bodyBytes, key);
+  }
+
+  /// Hapus riwayat cadangan dari Firestore.
+  static Future<void> hapus(String docId) async {
+    await _firestore.collection('backup').doc(docId).delete();
   }
 }
 

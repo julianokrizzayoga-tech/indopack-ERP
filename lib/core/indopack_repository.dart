@@ -1882,6 +1882,28 @@ class IndopackRepository {
     return hasil.values.toList();
   }
 
+  /// J7: Menghitung harga bawaan untuk customer & barang sesuai hierarki pricelist:
+  /// 1. Kontrak / Harga Khusus Customer (HPP Customer / Special Price) - diprioritaskan agar tidak tertimpa promo
+  /// 2. Transaksi Terakhir (kebiasaan customer) bila tidak ada harga kontrak
+  /// 3. Harga Master Produk (hargaJual atau harga)
+  Future<double> hargaBawaanCustomer(String customerId, String kodeBarang) async {
+    // 1. Cek harga khusus / kontrak customer
+    final khusus = await getCustomerPriceForProduct(customerId, kodeBarang);
+    if (khusus != null && khusus > 0) return khusus;
+
+    // 2. Cek harga transaksi terakhir
+    final kebiasaan = await kebiasaanCustomer(customerId);
+    final terakhir = kebiasaan.hargaTerakhir[kodeBarang];
+    if (terakhir != null && terakhir > 0) return terakhir;
+
+    // 3. Harga master barang
+    final p = db.store.products[kodeBarang];
+    if (p != null) {
+      return p.hargaJual > 0 ? p.hargaJual : p.harga;
+    }
+    return 0.0;
+  }
+
   Future<KebiasaanCustomer> kebiasaanCustomer(String customerId) async {
     final invs = db.store.invoices.values
         .where((i) =>

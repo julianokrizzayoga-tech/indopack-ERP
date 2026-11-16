@@ -11,6 +11,8 @@ import 'indopack_repository.dart';
 import 'local_db.dart';
 import 'payment_methods.dart';
 import 'kemas.dart';
+import 'pdf_surat_service.dart';
+export 'pdf_surat_service.dart';
 
 /// InvoiceTemplate
 /// Port dari InvoiceTemplateSettings.kt
@@ -1309,6 +1311,59 @@ class PdfService {
       profile: profile,
     );
     await Printing.layoutPdf(onLayout: (_) => bytes);
+  }
+
+  // ---------------------------------------------------------------------------
+  // PENAWARAN HARGA (QUOTATION) & SURAT PENUNJUKAN MARKETING
+  // ---------------------------------------------------------------------------
+  static Future<Uint8List> generateQuotationPdfBytes({
+    required QuotationData data,
+    QuotationTemplate? template,
+    Uint8List? logo,
+  }) =>
+      PdfSuratGenerator.generateQuotationPdfBytes(data: data, template: template, logo: logo);
+
+  static Future<void> printQuotationPdf({
+    required QuotationData data,
+    QuotationTemplate? template,
+    Uint8List? logo,
+  }) async {
+    final bytes = await generateQuotationPdfBytes(data: data, template: template, logo: logo);
+    await Printing.layoutPdf(onLayout: (_) => bytes);
+  }
+
+  static Future<void> shareQuotationPdf({
+    required QuotationData data,
+    QuotationTemplate? template,
+    Uint8List? logo,
+  }) async {
+    final bytes = await generateQuotationPdfBytes(data: data, template: template, logo: logo);
+    await Printing.sharePdf(bytes: bytes, filename: 'Quotation_${data.nomorQuotation.replaceAll('/', '_')}.pdf');
+  }
+
+  static Future<Uint8List> generateSuratMarketingPdfBytes({
+    required List<MarketingAgentData> daftarMarketing,
+    SuratMarketingTemplate? template,
+    Uint8List? logo,
+  }) =>
+      PdfSuratGenerator.generateSuratMarketingPdfBytes(daftarMarketing: daftarMarketing, template: template, logo: logo);
+
+  static Future<void> printSuratMarketingPdf({
+    required List<MarketingAgentData> daftarMarketing,
+    SuratMarketingTemplate? template,
+    Uint8List? logo,
+  }) async {
+    final bytes = await generateSuratMarketingPdfBytes(daftarMarketing: daftarMarketing, template: template, logo: logo);
+    await Printing.layoutPdf(onLayout: (_) => bytes);
+  }
+
+  static Future<void> shareSuratMarketingPdf({
+    required List<MarketingAgentData> daftarMarketing,
+    SuratMarketingTemplate? template,
+    Uint8List? logo,
+  }) async {
+    final bytes = await generateSuratMarketingPdfBytes(daftarMarketing: daftarMarketing, template: template, logo: logo);
+    await Printing.sharePdf(bytes: bytes, filename: 'Surat_Penunjukan_Marketing.pdf');
   }
 
   // ---------------------------------------------------------------------------

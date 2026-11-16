@@ -124,14 +124,16 @@ void main() {
   });
 
   group('hapus data uji berurutan', () {
-    Future<List<String>> jalankan({bool backupGagal = false, bool cloudGagal = false}) async {
+    Future<List<String>> jalankan({bool backupGagal = false, bool cloudGagal = false, bool sertakanBackup = true}) async {
       final langkah = <String>[];
       try {
         await hapusDataUjiBerurutan(
-          backup: () async {
-            if (backupGagal) throw Exception('offline');
-            langkah.add('backup');
-          },
+          backup: sertakanBackup
+              ? () async {
+                  if (backupGagal) throw Exception('offline');
+                  langkah.add('backup');
+                }
+              : null,
           hapusCloud: () async {
             if (cloudGagal) throw Exception('timeout');
             langkah.add('cloud');
@@ -147,6 +149,10 @@ void main() {
 
     test('semua berhasil: backup, cloud, lalu HP', () async {
       expect(await jalankan(), ['backup', 'cloud', 'hp']);
+    });
+
+    test('tanpa backup: langsung cloud lalu HP (data dummy)', () async {
+      expect(await jalankan(sertakanBackup: false), ['cloud', 'hp']);
     });
 
     test('backup gagal: tidak ada yang dihapus', () async {
