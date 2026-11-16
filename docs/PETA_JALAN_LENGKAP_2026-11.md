@@ -18,7 +18,7 @@
 | **B6** | P1 (angka penting) | 18 | ✅ SELESAI | `TUGAS_AGY_2026-11-B6.md` |
 | **B7** | P2 (perilaku & utang teknis) | 15 | ✅ SELESAI (15/15) | `TUGAS_AGY_2026-11-B7_P2.md` |
 | **B8** | P3 (skala & jangka panjang) | 10 | ✅ SELESAI (10/10) | `TUGAS_AGY_2026-11-B8_P3.md` |
-| **B9** | Sisa T-tasks (Rencana Nov) | ~14 | 📋 ADA PLAN (`K9` tunggu owner) | `TUGAS_AGY_2026-11-B9_SISA.md` |
+| **B9** | Sisa T-tasks (Rencana Nov) | 14 (13 siap + J7 tunggu K9) | ✅ SELESAI (13/13; J7 menunggu K9) | `TUGAS_AGY_2026-11-B9_SISA.md` |
 | **B10** | Keputusan Owner (K1–K14) | tergantung | ⬜ MENUNGGU OWNER | — |
 | **B-WEB** | Dashboard Admin Web App | desain | ⬜ BELUM ADA PLAN | `TUGAS_AGY_UI_2026-11.md` (partial) |
 
@@ -167,10 +167,27 @@ Sama dengan aturan kerja global, ditambah:
 
 ---
 
-## BATCH 9 — Sisa Tugas Rencana Implementasi November (T-tasks)
+## BATCH 9 — Sisa Tugas Rencana Implementasi November (✅ SELESAI 13/13; J7 menunggu K9)
 
-> **PLAN BARU — belum pernah ditulis sebelumnya**
-> Sumber: `docs/RENCANA_IMPLEMENTASI_2026-11.md` bagian "Belum dikerjakan"
+> Plan lengkap: `docs/TUGAS_AGY_2026-11-B9_SISA.md`
+> Laporan: `docs/LAPORAN_AGY_2026-11-B9.md`
+
+| Kode | Sumber | Ringkasan | Status |
+|---|---|---|---|
+| J1 | T10 | Supplier ditautkan lewat ID saat ganti nama | ✅ `fad917e` |
+| J2 | T11 | Jembatan rekonsiliasi laba Master List vs Laba Rugi jurnal + Excel sheet | ✅ `bb1ec76` |
+| J3 | T13 | Perbandingan harga bersih supplier + perkiraan tanggal datang vs butuh | ✅ `4343613` |
+| J4 | T17 | Bar tentatif pudar pesanan belum DP di Gantt tanpa geser pasti | ✅ `5d6a9a7` |
+| J5 | T18a/b | Screen hanya di Lot 1 pecahan & peringatan order > 2 hari kapasitas | ✅ `fa16142` |
+| J6 | T25 | Tombol `"Lihat jurnal"` detail invoice, PO & kas ke jurnal terfilter | ✅ `931a9a2` |
+| J7 | T24b | Harga customer satu sumber | ⬜ MENUNGGU K9 |
+| J8 | T29 | Ongkir pabrik proporsional nilai + opsi manual per baris | ✅ `2381890` |
+| J9 | T30 | Retur supplier tertaut PO sebagai nota kredit & jurnal balik | ✅ `547fdfa` |
+| J10 | T33 | Field terstruktur `List<ResepBahan>` pada `ProductEntity` | ✅ `52fbaee` |
+| J11 | Sisa T9 | Koreksi HPP Master List batch terjual saat selisih faktur supplier | ✅ `55d2ddf` |
+| J12 | Sisa T14 | Cek konsistensi `Piutang Usaha vs sisa invoice` + daftar selisih | ✅ `9597022` |
+| J13 | R3 | Pencocokan mutasi bank ±3 hari kerja & 1-ke-1 tanpa dobel pasang | ✅ `1d96a62` |
+| J14 | R4/R6 | Cek saldo rekening koran + daftar `belumCocok` + sinkron mutasi | ✅ `fcb4cd8` |
 
 ### Aturan Kerja Batch 9
 
