@@ -13,10 +13,10 @@ test('Matriks Rules - invoices: izin persetujuan, tanda accOwner, versi, dan hak
 
   // Create: isStaff & accOwnerSah
   assert.match(block, /allow\s+create:\s*if\s+isStaff\(\)\s*&&\s*accOwnerSah\(\);/);
-  // Update: isStaff & approvalSah & accOwnerSah & versiSah
-  assert.match(block, /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*approvalSah\(\)\s*&&\s*accOwnerSah\(\)\s*&&\s*versiSah\(\);/);
-  // Delete: isOwner atau non-owner hanya Draft
-  assert.match(block, /allow\s+delete:\s*if\s+isOwner\(\)\s*\|\|\s*\(isStaff\(\)\s*&&\s*resource\.data\.get\('statusApproval',\s*''\)\s*==\s*'Draft'\);/);
+  // Update: isStaff & approvalSah & accOwnerSah & versiSah & dokumenPeriodeTerbuka
+  assert.match(block, /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*approvalSah\(\)\s*&&\s*accOwnerSah\(\)\s*&&\s*versiSah\(\)\s*&&\s*dokumenPeriodeTerbuka\(\);/);
+  // Delete: isOwner atau non-owner hanya Draft, pada periode terbuka
+  assert.match(block, /allow\s+delete:\s*if\s+\(isOwner\(\)\s*\|\|\s*\(isStaff\(\)\s*&&\s*resource\.data\.get\('statusApproval',\s*''\)\s*==\s*'Draft'\)\)\s*&&\s*periodeTerbuka\(resource\.data\.get\('tanggal',\s*''\)\);/);
 
   // accOwnerSah memastikan non-owner tidak bisa memalsukan accOwner
   assert.match(rulesContent, /function\s+accOwnerSah\(\)/);
@@ -25,6 +25,10 @@ test('Matriks Rules - invoices: izin persetujuan, tanda accOwner, versi, dan hak
   // versiSah memastikan optimistic locking versi == resource.data.versi + 1
   assert.match(rulesContent, /function\s+versiSah\(\)/);
   assert.match(rulesContent, /request\.resource\.data\.get\('versi',\s*0\)\s*==\s*resource\.data\.versi\s*\+\s*1/);
+  // H12 (P2-12): helper penguncian periode tutup buku
+  assert.match(rulesContent, /function\s+tanggalKunciTutupBuku\(\)/);
+  assert.match(rulesContent, /function\s+periodeTerbuka\(tgl\)/);
+  assert.match(rulesContent, /function\s+dokumenPeriodeTerbuka\(\)/);
 });
 
 test('Matriks Rules - debts & purchase_orders: optimistic locking versi', () => {
@@ -35,14 +39,14 @@ test('Matriks Rules - debts & purchase_orders: optimistic locking versi', () => 
   }
 });
 
-test('Matriks Rules - cashflow_transactions: approval dan proteksi delete hanya owner', () => {
-  const cfMatch = rulesContent.match(/match\s+\/cashflow_transactions\/\{id\}\s*\{([\s\S]*?)\n\s{4}\}/);
+test('Matriks Rules - cashflow_transactions: approval, kunci periode, dan proteksi delete hanya owner', () => {
+  const cfMatch = rulesContent.match(/match\s+\/cashflow_transactions\/\{id\}\s*\{([\s\S]*?)\r?\n\s{4}\}/);
   assert.ok(cfMatch, 'blok match /cashflow_transactions/{id} harus ditemukan');
   const block = cfMatch[1];
 
   assert.match(block, /allow\s+read,\s*create:\s*if\s+isStaff\(\);/);
-  assert.match(block, /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*approvalSah\(\);/);
-  assert.match(block, /allow\s+delete:\s*if\s+isOwner\(\);/, 'hanya owner yang boleh menghapus transaksi kas');
+  assert.match(block, /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*approvalSah\(\)\s*&&\s*dokumenPeriodeTerbuka\(\);/);
+  assert.match(block, /allow\s+delete:\s*if\s+isOwner\(\)\s*&&\s*periodeTerbuka\(resource\.data\.get\('tanggal',\s*''\)\);/, 'hanya owner dan periode terbuka yang boleh menghapus transaksi kas');
 });
 
 test('Matriks Rules - jurnal: tidak boleh diubah/dihapus sembarangan, tutup buku hanya owner', () => {
@@ -56,13 +60,14 @@ test('Matriks Rules - jurnal: tidak boleh diubah/dihapus sembarangan, tutup buku
   assert.match(block, /allow\s+delete:\s*if\s+resetTerbuka\(\);/, 'jurnal hanya boleh dihapus saat resetTerbuka');
 });
 
-test('Matriks Rules - system: kunci backup & meta hanya owner, nomor seq hanya naik', () => {
-  const sysMatch = rulesContent.match(/match\s+\/system\/\{doc\}\s*\{([\s\S]*?)\n\s{4}\}/);
+test('Matriks Rules - system: kunci backup, meta & tutup_buku hanya owner, nomor seq hanya naik', () => {
+  const sysMatch = rulesContent.match(/match\s+\/system\/\{doc\}\s*\{([\s\S]*?)\r?\n\s{4}\}/);
   assert.ok(sysMatch, 'blok match /system/{doc} harus ditemukan');
   const block = sysMatch[1];
 
   assert.match(block, /allow\s+read:\s*if\s+isStaff\(\)\s*&&\s*\(doc\s*!=\s*'kunci_backup'\s*\|\|\s*isOwner\(\)\);/);
   assert.match(block, /doc\s*!=\s*'meta'\s*\|\|\s*isOwner\(\)/);
+  assert.match(block, /doc\s*!=\s*'tutup_buku'\s*\|\|\s*isOwner\(\)/);
   assert.match(block, /doc\s*!=\s*'kunci_backup'\s*\|\|\s*isOwner\(\)/);
   assert.match(block, /request\.resource\.data\.get\('seq',\s*0\)\s*>\s*resource\.data\.get\('seq',\s*0\)/);
   assert.match(block, /allow\s+delete:\s*if\s+resetTerbuka\(\);/);

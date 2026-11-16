@@ -1145,6 +1145,24 @@ class FirestoreSyncManager {
     }
   }
 
+  /// H12 (P2-12): Sinkronkan tanggal kunci tutup buku ke `system/tutup_buku` untuk penguncian di server rules.
+  static Future<void> syncTutupBuku(String tanggalKunci) async {
+    final data = <String, dynamic>{
+      'tanggalKunci': tanggalKunci,
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+      'oleh': FirebaseAuthManager.getCurrentUserEmail(),
+    };
+    onSyncWrite?.call('system', 'tutup_buku', data);
+    if (isApplyingRemoteChanges) return;
+    final fs = _tryFirestore();
+    if (fs == null) return;
+    try {
+      await fs.collection('system').doc('tutup_buku').set(data, SetOptions(merge: true));
+    } catch (e) {
+      catatGalat('syncTutupBuku', e);
+    }
+  }
+
   static Future<void> syncProspek(ProspekEntity p) async {
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();

@@ -90,18 +90,36 @@ service cloud.firestore {
         || request.resource.data.get('versi', 0) == resource.data.versi + 1;
     }
 
+    // H12 (P2-12): Penguncian periode tutup buku berdasarkan `system/tutup_buku`.
+    // Dokumen transaksi pada periode yang tanggalnya <= tanggalKunci ditolak untuk diubah/dihapus.
+    function tanggalKunciTutupBuku() {
+      return exists(/databases/$(database)/documents/system/tutup_buku)
+        ? get(/databases/$(database)/documents/system/tutup_buku).data.get('tanggalKunci', '')
+        : '';
+    }
+
+    function periodeTerbuka(tgl) {
+      let kunci = tanggalKunciTutupBuku();
+      return kunci == '' || !(tgl is string) || tgl == '' || tgl > kunci;
+    }
+
+    function dokumenPeriodeTerbuka() {
+      return periodeTerbuka(resource.data.get('tanggal', ''))
+        && periodeTerbuka(request.resource.data.get('tanggal', ''));
+    }
+
     match /invoices/{id} {
       allow read: if isStaff();
       allow create: if isStaff() && accOwnerSah();
-      allow update: if isStaff() && approvalSah() && accOwnerSah() && versiSah();
+      allow update: if isStaff() && approvalSah() && accOwnerSah() && versiSah() && dokumenPeriodeTerbuka();
       // Staf non-Owner hanya boleh menghapus Draft. Pesanan yang sudah diajukan/disetujui dibatalkan (status Batal), tidak dihapus.
-      allow delete: if isOwner() || (isStaff() && resource.data.get('statusApproval', '') == 'Draft');
+      allow delete: if (isOwner() || (isStaff() && resource.data.get('statusApproval', '') == 'Draft')) && periodeTerbuka(resource.data.get('tanggal', ''));
     }
 
     match /cashflow_transactions/{id} {
       allow read, create: if isStaff();
-      allow update: if isStaff() && approvalSah();
-      allow delete: if isOwner();
+      allow update: if isStaff() && approvalSah() && dokumenPeriodeTerbuka();
+      allow delete: if isOwner() && periodeTerbuka(resource.data.get('tanggal', ''));
     }
 
     match /customers/{id} {
@@ -153,10 +171,12 @@ service cloud.firestore {
       allow create: if isStaff()
         && (doc != 'kunci_backup' || isOwner())
         && (doc != 'meta' || isOwner())
+        && (doc != 'tutup_buku' || isOwner())
         && (!doc.matches('nomor_.*') || (request.resource.data.get('seq', 0) is int && request.resource.data.get('seq', 0) >= 1));
       allow update: if isStaff()
         && (doc != 'kunci_backup' || isOwner())
         && (doc != 'meta' || isOwner())
+        && (doc != 'tutup_buku' || isOwner())
         && (!doc.matches('nomor_.*') || request.resource.data.get('seq', 0) > resource.data.get('seq', 0));
       allow delete: if resetTerbuka();
     }

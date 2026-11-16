@@ -4973,6 +4973,7 @@ class IndopackRepository {
       sidikJari: '',
     );
     db.store.jurnals[tanda.id] = tanda;
+    await FirestoreSyncManager.syncTutupBuku(sampai);
   }
 
   Future<LaporanJurnal?> laporanJurnal(String dari, String sampai) async {
