@@ -9,6 +9,7 @@ import 'entities.dart';
 import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'indopack_repository.dart';
+import 'jadwal_produksi.dart' show LocalDate;
 
 extension StockRepository on IndopackRepository {
   Future<void> recordManualStockMovement({
@@ -517,5 +518,219 @@ extension StockRepository on IndopackRepository {
       }
     }
     await pastikanStokCukup(diminta, kecuali: invoiceId);
+  }
+
+  Future<void> performStockOpname(
+    String kodeBarang,
+    int stokFisik, [
+    String? catatan,
+  ]) async {
+    final prod = db.store.products[kodeBarang];
+    if (prod == null) throw ArgumentError('Barang tidak ditemukan!');
+    final selisih = stokFisik - prod.stockQty;
+    if (selisih == 0) return;
+
+    db.store.products[kodeBarang] = prod.copyWith(stockQty: stokFisik);
+    final double nilaiPerPcs;
+    if (selisih < 0) {
+      nilaiPerPcs = await consumeStockFifo(kodeBarang, -selisih);
+    } else {
+      await recordIncomingStockBatch(
+        kodeBarang: kodeBarang,
+        qty: selisih,
+        hppSatuan: prod.hargaBeli,
+        noPoOrRef: 'OPNAME',
+      );
+      nilaiPerPcs = prod.hargaBeli;
+    }
+
+    final pemakaian = prod.kategori.toLowerCase().contains('bahan') && selisih < 0;
+    db.stockMovements.add(StockMovementEntity(
+      id: db.nextMovementId(),
+      tanggal: Formatters.getCurrentDateTimeStr(),
+      kodeBarang: kodeBarang,
+      tipe: pemakaian ? 'KELUAR' : 'OPNAME',
+      qty: selisih.abs(),
+      referensi: pemakaian
+          ? 'Pemakaian produksi (opname)'
+          : 'Stok Opname Gudang (Selisih: $selisih)',
+      saldoSetelah: stokFisik,
+      catatan: catatan ?? 'Penyesuaian stok sistem ke fisik',
+      kategoriKeluarManual: pemakaian ? KELUAR_PEMAKAIAN_PRODUKSI : null,
+      hargaSatuan: nilaiPerPcs,
+    ));
+    logActivity(
+      tipe: 'OPNAME',
+      judul: 'Stok Opname: $kodeBarang',
+      deskripsi:
+          'Sistem: ${prod.stockQty} -> Fisik: $stokFisik (Selisih: $selisih)',
+      refId: kodeBarang,
+    );
+    await syncProductByKodeSafely(kodeBarang);
+  }
+
+  Future<void> catatPemakaianBahan(
+    String kodeBarang,
+    int qty,
+    String? catatan,
+  ) async {
+    if (qty <= 0) throw ArgumentError('Jumlah pemakaian harus lebih dari 0');
+    final prod = db.store.products[kodeBarang];
+    if (prod == null) throw ArgumentError('Barang tidak ditemukan');
+    if (!prod.kategori.toLowerCase().contains('bahan')) {
+      throw ArgumentError('${prod.namaBarang} bukan bahan produksi');
+    }
+    final sisa = prod.stockQty - qty;
+    db.store.products[kodeBarang] = prod.copyWith(stockQty: sisa);
+    final fifo = await consumeStockFifo(kodeBarang, qty);
+    final modal = fifo > 0.0 ? fifo : prod.hargaBeli;
+    db.stockMovements.add(StockMovementEntity(
+      id: db.nextMovementId(),
+      tanggal: Formatters.getCurrentDateTimeStr(),
+      kodeBarang: kodeBarang,
+      tipe: 'KELUAR',
+      qty: qty,
+      referensi: 'Pemakaian produksi',
+      saldoSetelah: sisa,
+      catatan: (catatan != null && catatan.trim().isNotEmpty) ? catatan : null,
+      kategoriKeluarManual: KELUAR_PEMAKAIAN_PRODUKSI,
+      hargaSatuan: modal,
+    ));
+    await syncProductByKodeSafely(kodeBarang);
+  }
+
+  Future<List<SelisihPembelian>> cocokPembelian() async {
+    final batas =
+        DateTime.now().millisecondsSinceEpoch - 90 * 24 * 60 * 60 * 1000;
+    final masuk = db.stockMovements.where((m) => m.tipe == 'MASUK').toList();
+    final utangPerPo = <String, List<HutangPiutangEntity>>{};
+    for (final hp in db.store.hutangPiutangs.values) {
+      if (hp.poId != null) {
+        utangPerPo.putIfAbsent(hp.poId!, () => []).add(hp);
+      }
+    }
+    final out = <SelisihPembelian>[];
+    for (final po in db.store.purchaseOrders.values) {
+      if (po.status != 'Diterima' || po.createdAt < batas) continue;
+      final items = db.store.purchaseOrderItems.values
+          .where((i) => i.poId == po.id)
+          .toList();
+      final terima = masuk
+          .where((m) => m.catatan?.contains('Ref: ${po.nomorPO}') == true)
+          .toList();
+      final qtyTerima = items.fold<int>(
+        0,
+        (acc, i) =>
+            acc +
+            terima
+                .where((m) => m.kodeBarang == i.kodeBarang)
+                .fold<int>(0, (s, m) => s + m.qty),
+      );
+      final ongkirPerPcs = qtyTerima > 0 ? po.ongkir / qtyTerima : 0.0;
+      final masalah = <String>[];
+      for (final i in items) {
+        final t = terima.where((m) => m.kodeBarang == i.kodeBarang).toList();
+        final q = t.fold<int>(0, (s, m) => s + m.qty);
+        if (q != i.qty) {
+          masalah.add(
+              '${i.namaBarang}: dipesan ${Formatters.formatNumber(i.qty)}, diterima ${Formatters.formatNumber(q)}');
+        }
+        if (q > 0 && i.hargaSatuan > 0.0) {
+          final hargaTerima =
+              t.fold<double>(0.0, (s, m) => s + m.qty * m.hargaSatuan) / q -
+                  ongkirPerPcs;
+          if ((hargaTerima - i.hargaSatuan).abs() >
+              math.max(0.5, i.hargaSatuan * 0.01)) {
+            masalah.add(
+                '${i.namaBarang}: harga PO ${Formatters.formatRupiah(i.hargaSatuan)}, dicatat ${Formatters.formatRupiah(hargaTerima)}');
+          }
+        }
+      }
+      final nilaiTerima = items.fold<double>(
+        0.0,
+        (acc, i) =>
+            acc +
+            terima
+                    .where((m) => m.kodeBarang == i.kodeBarang)
+                    .fold<int>(0, (s, m) => s + m.qty) *
+                i.hargaSatuan,
+      );
+      final faktur = (utangPerPo[po.id] ?? const [])
+          .where((h) => h.statusFaktur == 'TERBIT')
+          .fold<double>(0.0, (s, h) => s + h.nominal);
+      if (faktur > 0.0 &&
+          (faktur - nilaiTerima).abs() > math.max(1000.0, nilaiTerima * 0.01)) {
+        masalah.add(
+            'Faktur ${Formatters.formatRupiah(faktur)}, nilai barang diterima ${Formatters.formatRupiah(nilaiTerima)} (selisih ${Formatters.formatRupiah(faktur - nilaiTerima)})');
+      }
+      if (masalah.isNotEmpty) {
+        out.add(SelisihPembelian(
+          poId: po.id,
+          nomorPO: po.nomorPO,
+          supplier: db.store.suppliers[po.supplierId]?.nama ?? po.supplierId,
+          masalah: masalah,
+        ));
+      }
+    }
+    return out;
+  }
+
+  Future<List<StokLambat>> stokLambatLaku(
+    int hari, [
+    String? hariIni,
+  ]) async {
+    final acuan =
+        LocalDate.parse(normalTanggal(hariIni ?? Formatters.getCurrentDateStr()));
+    final terakhirKeluar = <String, String>{};
+    for (final m in db.stockMovements.where((m) => m.tipe == 'KELUAR')) {
+      final tgl = normalTanggal(m.tanggal);
+      final cur = terakhirKeluar[m.kodeBarang];
+      if (cur == null || tgl.compareTo(cur) > 0) {
+        terakhirKeluar[m.kodeBarang] = tgl;
+      }
+    }
+    final out = <StokLambat>[];
+    for (final p in db.store.products.values) {
+      if (p.isArchived || p.stockQty <= 0) continue;
+      int? diam;
+      final lastStr = terakhirKeluar[p.kodeBarang];
+      if (lastStr != null) {
+        try {
+          final lastDt = LocalDate.parse(lastStr).toDateTime();
+          diam = acuan.toDateTime().difference(lastDt).inDays;
+        } catch (_) {
+          // Tanggal rusak dilewati: hanya memengaruhi statistik, bukan data.
+        }
+      }
+      if (diam != null && diam < hari) continue;
+      out.add(StokLambat(
+        kodeBarang: p.kodeBarang,
+        namaBarang: p.namaBarang,
+        stok: p.stockQty,
+        nilai: p.stockQty * p.hargaBeli,
+        hariDiam: diam,
+      ));
+    }
+    out.sort((a, b) => b.nilai.compareTo(a.nilai));
+    return out;
+  }
+
+  Future<int> terapkanSesiOpname(
+    Map<String, int> hitungan,
+    String catatan,
+  ) async {
+    int berubah = 0;
+    for (final entry in hitungan.entries) {
+      final p = db.store.products[entry.key];
+      if (p == null || p.stockQty == entry.value) continue;
+      await performStockOpname(entry.key, entry.value, catatan);
+      berubah++;
+    }
+    logActivity(
+      tipe: 'OPNAME_SESI',
+      judul: 'Sesi Stok Opname',
+      deskripsi: '${hitungan.length} barang dihitung, $berubah disesuaikan',
+    );
+    return berubah;
   }
 }
