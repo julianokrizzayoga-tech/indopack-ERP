@@ -615,6 +615,18 @@ extension LedgerRepository on IndopackRepository {
     if (lama != null && sampai.compareTo(lama) <= 0) {
       throw ArgumentError('Buku sudah ditutup sampai $lama');
     }
+    // I9 (P3-9): Tolak tutup buku jika masih ada mutasi bank periode tersebut yang belum dicocokkan.
+    final batasNorm = normalTanggal(sampai);
+    final belumCocok = db.bankMutations.where((m) {
+      if (m.isMatched) return false;
+      final mt = normalTanggal(m.tanggal);
+      return mt.isNotEmpty && mt.compareTo(batasNorm) <= 0;
+    }).toList();
+    if (belumCocok.isNotEmpty) {
+      throw StateError(
+        'Masih ada ${belumCocok.length} mutasi bank periode s/d $sampai yang belum dicocokkan.',
+      );
+    }
     await postingJurnal(tgl);
     final tanda = JurnalEntity(
       id: 'TUTUP-$sampai',
