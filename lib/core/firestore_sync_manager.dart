@@ -11,6 +11,8 @@ import 'auth_manager.dart';
 import 'catat_galat.dart';
 import 'entities.dart';
 import 'opname.dart';
+import 'sync_service.dart';
+export 'sync_service.dart';
 import 'tindak_lanjut.dart';
 
 /// Stok gabungan: nilai cloud + perubahan lokal yang belum terkirim
@@ -162,6 +164,14 @@ class FirestoreSyncManager {
   /// Hook pengujian: override penomoran transaksi.
   static Future<int?> Function(String kunci, int minimal)? penomoranOverride;
 
+  /// Hook pengujian / DI (I3): arahkan operasi sinkronisasi ke implementasi SyncService lain.
+  static SyncService? serviceOverride;
+
+  static SyncService? get _override {
+    final s = serviceOverride;
+    return (s != null && s is! FirestoreSyncService) ? s : null;
+  }
+
   static FirebaseFirestore? _tryFirestore() {
     if (disableCloudForTesting) return null;
     try {
@@ -188,6 +198,7 @@ class FirestoreSyncManager {
         return null;
       }
     }
+    if (_override case final s?) return s.ambilUrutanNomor(kunci, minimal);
     final fs = _tryFirestore();
     if (fs == null) return null;
     try {
@@ -809,6 +820,7 @@ class FirestoreSyncManager {
   /// Stok dikirim sebagai selisih sejak sync terakhir lewat `FieldValue.increment` atomik, bukan angka akhir.
   static Future<void> syncProduct(ProductEntity product, int deltaStok) async {
     onSyncWrite?.call('products', product.kodeBarang, product.toFirestoreMap());
+    if (_override case final s?) return s.syncProduct(product, deltaStok);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -822,6 +834,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncInvoice(InvoiceEntity invoice) async {
+    if (_override case final s?) return s.syncInvoice(invoice);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -836,6 +849,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncInvoiceItem(InvoiceItemEntity item) async {
+    if (_override case final s?) return s.syncInvoiceItem(item);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -850,6 +864,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncPayment(PaymentEntity payment) async {
+    if (_override case final s?) return s.syncPayment(payment);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -864,6 +879,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncSuratJalan(SuratJalanEntity sj) async {
+    if (_override case final s?) return s.syncSuratJalan(sj);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -878,6 +894,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncCashflowTransaction(CashflowTransactionEntity tx) async {
+    if (_override case final s?) return s.syncCashflowTransaction(tx);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -920,6 +937,17 @@ class FirestoreSyncManager {
       onSyncWrite?.call('purchase_orders', po.id, po.toFirestoreMap(poItems));
     }
 
+    if (_override case final s?) {
+      return s.commitBatch(
+        products: products,
+        batches: batches,
+        hutang: hutang,
+        cashflowBeli: cashflowBeli,
+        cashflowOngkir: cashflowOngkir,
+        po: po,
+        poItems: poItems,
+      );
+    }
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -973,6 +1001,15 @@ class FirestoreSyncManager {
       onSyncWrite?.call('debts', hutangPiutang.id, hutangPiutang.toFirestoreMap());
     }
 
+    if (_override case final s?) {
+      return s.commitPaymentBatch(
+        payment: payment,
+        cashflow: cashflow,
+        invoice: invoice,
+        hutangPiutang: hutangPiutang,
+        hutangLebihBayar: hutangLebihBayar,
+      );
+    }
     if (isApplyingRemoteChanges) return false;
     final fs = _tryFirestore();
     if (fs == null) return false;
@@ -1000,6 +1037,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncCustomer(CustomerEntity customer) async {
+    if (_override case final s?) return s.syncCustomer(customer);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1014,6 +1052,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> deleteProductFromCloud(String kodeBarang) async {
+    if (_override case final s?) return s.deleteProductFromCloud(kodeBarang);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1024,6 +1063,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> deleteInvoiceFromCloud(String invoiceId) async {
+    if (_override case final s?) return s.deleteInvoiceFromCloud(invoiceId);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1041,6 +1081,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> deleteDocFromCloud(String collection, String id) async {
+    if (_override case final s?) return s.deleteDocFromCloud(collection, id);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1051,6 +1092,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> deleteCustomerFromCloud(String customerId) async {
+    if (_override case final s?) return s.deleteCustomerFromCloud(customerId);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1062,6 +1104,7 @@ class FirestoreSyncManager {
 
   static Future<void> syncHutangPiutang(HutangPiutangEntity item) async {
     onSyncWrite?.call('debts', item.id, item.toFirestoreMap());
+    if (_override case final s?) return s.syncHutangPiutang(item);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1076,6 +1119,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> deleteHutangPiutangFromCloud(String id) async {
+    if (_override case final s?) return s.deleteHutangPiutangFromCloud(id);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1086,6 +1130,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncSupplier(SupplierEntity supplier) async {
+    if (_override case final s?) return s.syncSupplier(supplier);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1100,6 +1145,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> deleteSupplierFromCloud(String id) async {
+    if (_override case final s?) return s.deleteSupplierFromCloud(id);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1110,6 +1156,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncProductionTask(ProductionTaskEntity task) async {
+    if (_override case final s?) return s.syncProductionTask(task);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1124,6 +1171,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> deleteProductionTaskFromCloud(String id) async {
+    if (_override case final s?) return s.deleteProductionTaskFromCloud(id);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1136,6 +1184,7 @@ class FirestoreSyncManager {
   /// Jurnal hanya dibuat (create-only), tidak pernah ditimpa atau dihapus (sesuai `firestore.rules`).
   /// Log aktivitas: hanya ditambah (aturan Firestore menolak ubah/hapus).
   static Future<void> syncActivityLog(ActivityLogEntity log) async {
+    if (_override case final s?) return s.syncActivityLog(log);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1153,6 +1202,7 @@ class FirestoreSyncManager {
 
   /// Tulis satu dokumen apa adanya (data yang hanya ditambah atau ditimpa utuh).
   static Future<void> syncDoc(String koleksi, String id, Map<String, dynamic> data) async {
+    if (_override case final s?) return s.syncDoc(koleksi, id, data);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1169,6 +1219,7 @@ class FirestoreSyncManager {
   /// `FieldValue.increment`, supaya pemakaian dari beberapa HP tidak saling menimpa.
   static Future<void> syncBatch(StockBatchEntity b, int? delta) async {
     onSyncWrite?.call('stock_batches', b.id, b.toFirestoreMap());
+    if (_override case final s?) return s.syncBatch(b, delta);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1181,6 +1232,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncJurnal(JurnalEntity jurnal, List<JurnalBarisEntity> baris) async {
+    if (_override case final s?) return s.syncJurnal(jurnal, baris);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1202,6 +1254,7 @@ class FirestoreSyncManager {
       'oleh': FirebaseAuthManager.getCurrentUserEmail(),
     };
     onSyncWrite?.call('system', 'tutup_buku', data);
+    if (_override case final s?) return s.syncTutupBuku(tanggalKunci);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1213,6 +1266,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncProspek(ProspekEntity p) async {
+    if (_override case final s?) return s.syncProspek(p);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1224,6 +1278,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> deleteProspekFromCloud(String id) async {
+    if (_override case final s?) return s.deleteProspekFromCloud(id);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1234,6 +1289,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncKaryawan(KaryawanEntity k) async {
+    if (_override case final s?) return s.syncKaryawan(k);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1245,6 +1301,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncHppCustomer(HppCustomerEntity h) async {
+    if (_override case final s?) return s.syncHppCustomer(h);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1256,6 +1313,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> deleteHppCustomerFromCloud(String id) async {
+    if (_override case final s?) return s.deleteHppCustomerFromCloud(id);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1266,6 +1324,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncHppStandar(ProductBomEntity b) async {
+    if (_override case final s?) return s.syncHppStandar(b);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1277,6 +1336,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> deleteHppStandarFromCloud(String kodeBarang) async {
+    if (_override case final s?) return s.deleteHppStandarFromCloud(kodeBarang);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1287,6 +1347,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> syncReturBarang(ReturBarangEntity retur) async {
+    if (_override case final s?) return s.syncReturBarang(retur);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1301,6 +1362,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> deleteReturBarangFromCloud(String id) async {
+    if (_override case final s?) return s.deleteReturBarangFromCloud(id);
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1314,6 +1376,7 @@ class FirestoreSyncManager {
     PurchaseOrderEntity po,
     List<PurchaseOrderItemEntity> items,
   ) async {
+    if (_override case final s?) return s.syncPurchaseOrder(po, items);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1346,6 +1409,7 @@ class FirestoreSyncManager {
   /// Kirim hanya field profil yang berubah (HP dengan data basi tidak menimpa field lain), dan gabung per baris
   /// untuk daftar (mesin, kendaraan, kemasan, aturan ekspedisi, riwayat berhenti) di dalam transaksi.
   static Future<void> syncCompanyProfile(CompanyProfileEntity profile) async {
+    if (_override case final s?) return s.syncCompanyProfile(profile);
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1661,4 +1725,184 @@ class FirestoreSyncManager {
     }
     return n;
   }
+}
+
+/// Implementasi produksi [SyncService] yang meneruskan operasi sinkronisasi ke Cloud Firestore.
+class FirestoreSyncService implements SyncService {
+  const FirestoreSyncService();
+
+  @override
+  Future<int?> ambilUrutanNomor(String kunci, int minimal) =>
+      FirestoreSyncManager.ambilUrutanNomor(kunci, minimal);
+
+  @override
+  Future<void> syncProduct(ProductEntity product, int deltaStok) =>
+      FirestoreSyncManager.syncProduct(product, deltaStok);
+
+  @override
+  Future<void> syncInvoice(InvoiceEntity invoice) =>
+      FirestoreSyncManager.syncInvoice(invoice);
+
+  @override
+  Future<void> syncInvoiceItem(InvoiceItemEntity item) =>
+      FirestoreSyncManager.syncInvoiceItem(item);
+
+  @override
+  Future<void> syncPayment(PaymentEntity payment) =>
+      FirestoreSyncManager.syncPayment(payment);
+
+  @override
+  Future<void> syncSuratJalan(SuratJalanEntity sj) =>
+      FirestoreSyncManager.syncSuratJalan(sj);
+
+  @override
+  Future<void> syncCashflowTransaction(CashflowTransactionEntity tx) =>
+      FirestoreSyncManager.syncCashflowTransaction(tx);
+
+  @override
+  Future<void> syncCustomer(CustomerEntity customer) =>
+      FirestoreSyncManager.syncCustomer(customer);
+
+  @override
+  Future<void> syncHutangPiutang(HutangPiutangEntity item) =>
+      FirestoreSyncManager.syncHutangPiutang(item);
+
+  @override
+  Future<void> syncSupplier(SupplierEntity supplier) =>
+      FirestoreSyncManager.syncSupplier(supplier);
+
+  @override
+  Future<void> syncProductionTask(ProductionTaskEntity task) =>
+      FirestoreSyncManager.syncProductionTask(task);
+
+  @override
+  Future<void> syncActivityLog(ActivityLogEntity log) =>
+      FirestoreSyncManager.syncActivityLog(log);
+
+  @override
+  Future<void> syncDoc(String koleksi, String id, Map<String, dynamic> data) =>
+      FirestoreSyncManager.syncDoc(koleksi, id, data);
+
+  @override
+  Future<void> syncBatch(StockBatchEntity b, int? delta) =>
+      FirestoreSyncManager.syncBatch(b, delta);
+
+  @override
+  Future<void> syncJurnal(JurnalEntity jurnal, List<JurnalBarisEntity> baris) =>
+      FirestoreSyncManager.syncJurnal(jurnal, baris);
+
+  @override
+  Future<void> syncTutupBuku(String tanggalKunci) =>
+      FirestoreSyncManager.syncTutupBuku(tanggalKunci);
+
+  @override
+  Future<void> syncProspek(ProspekEntity p) =>
+      FirestoreSyncManager.syncProspek(p);
+
+  @override
+  Future<void> syncKaryawan(KaryawanEntity k) =>
+      FirestoreSyncManager.syncKaryawan(k);
+
+  @override
+  Future<void> syncHppCustomer(HppCustomerEntity h) =>
+      FirestoreSyncManager.syncHppCustomer(h);
+
+  @override
+  Future<void> syncHppStandar(ProductBomEntity b) =>
+      FirestoreSyncManager.syncHppStandar(b);
+
+  @override
+  Future<void> syncReturBarang(ReturBarangEntity retur) =>
+      FirestoreSyncManager.syncReturBarang(retur);
+
+  @override
+  Future<void> syncPurchaseOrder(
+    PurchaseOrderEntity po,
+    List<PurchaseOrderItemEntity> items,
+  ) =>
+      FirestoreSyncManager.syncPurchaseOrder(po, items);
+
+  @override
+  Future<void> syncCompanyProfile(CompanyProfileEntity profile) =>
+      FirestoreSyncManager.syncCompanyProfile(profile);
+
+  @override
+  Future<void> commitBatch({
+    List<ProductEntity> products = const [],
+    List<StockBatchEntity> batches = const [],
+    HutangPiutangEntity? hutang,
+    CashflowTransactionEntity? cashflowBeli,
+    CashflowTransactionEntity? cashflowOngkir,
+    PurchaseOrderEntity? po,
+    List<PurchaseOrderItemEntity> poItems = const [],
+  }) =>
+      FirestoreSyncManager.commitBatch(
+        products: products,
+        batches: batches,
+        hutang: hutang,
+        cashflowBeli: cashflowBeli,
+        cashflowOngkir: cashflowOngkir,
+        po: po,
+        poItems: poItems,
+      );
+
+  @override
+  Future<bool> commitPaymentBatch({
+    PaymentEntity? payment,
+    required CashflowTransactionEntity cashflow,
+    InvoiceEntity? invoice,
+    HutangPiutangEntity? hutangPiutang,
+    HutangPiutangEntity? hutangLebihBayar,
+  }) =>
+      FirestoreSyncManager.commitPaymentBatch(
+        payment: payment,
+        cashflow: cashflow,
+        invoice: invoice,
+        hutangPiutang: hutangPiutang,
+        hutangLebihBayar: hutangLebihBayar,
+      );
+
+  @override
+  Future<void> deleteDocFromCloud(String collection, String id) =>
+      FirestoreSyncManager.deleteDocFromCloud(collection, id);
+
+  @override
+  Future<void> deleteProductFromCloud(String kodeBarang) =>
+      FirestoreSyncManager.deleteProductFromCloud(kodeBarang);
+
+  @override
+  Future<void> deleteInvoiceFromCloud(String invoiceId) =>
+      FirestoreSyncManager.deleteInvoiceFromCloud(invoiceId);
+
+  @override
+  Future<void> deleteCustomerFromCloud(String customerId) =>
+      FirestoreSyncManager.deleteCustomerFromCloud(customerId);
+
+  @override
+  Future<void> deleteHutangPiutangFromCloud(String id) =>
+      FirestoreSyncManager.deleteHutangPiutangFromCloud(id);
+
+  @override
+  Future<void> deleteSupplierFromCloud(String id) =>
+      FirestoreSyncManager.deleteSupplierFromCloud(id);
+
+  @override
+  Future<void> deleteProductionTaskFromCloud(String id) =>
+      FirestoreSyncManager.deleteProductionTaskFromCloud(id);
+
+  @override
+  Future<void> deleteProspekFromCloud(String id) =>
+      FirestoreSyncManager.deleteProspekFromCloud(id);
+
+  @override
+  Future<void> deleteHppCustomerFromCloud(String id) =>
+      FirestoreSyncManager.deleteHppCustomerFromCloud(id);
+
+  @override
+  Future<void> deleteHppStandarFromCloud(String kodeBarang) =>
+      FirestoreSyncManager.deleteHppStandarFromCloud(kodeBarang);
+
+  @override
+  Future<void> deleteReturBarangFromCloud(String id) =>
+      FirestoreSyncManager.deleteReturBarangFromCloud(id);
 }

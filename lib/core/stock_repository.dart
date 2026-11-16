@@ -6,7 +6,6 @@ import 'dart:math' as math;
 
 import 'akuntansi.dart' show normalTanggal;
 import 'entities.dart';
-import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'indopack_repository.dart';
 import 'jadwal_produksi.dart' show LocalDate;
@@ -267,7 +266,7 @@ extension StockRepository on IndopackRepository {
     final lama = b.tersisaTersinkron;
     if (lama == b.qtyTersisa) return;
     db.stockBatches[i] = b.copyWith(tersisaTersinkron: b.qtyTersisa);
-    await FirestoreSyncManager.syncBatch(
+    await syncClient.syncBatch(
         db.stockBatches[i], lama == null ? null : b.qtyTersisa - lama);
   }
 

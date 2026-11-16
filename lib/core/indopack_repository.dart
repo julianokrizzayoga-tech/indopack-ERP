@@ -29,6 +29,7 @@ import 'ledger_repository.dart';
 export 'ledger_repository.dart';
 import 'stock_repository.dart';
 export 'stock_repository.dart';
+export 'sync_service.dart';
 import 'selisih_faktur.dart';
 import 'status_pesanan.dart';
 import 'tindak_lanjut.dart';
@@ -1104,14 +1105,19 @@ class AppDatabase {
 
 class IndopackRepository {
   final AppDatabase db;
+  final SyncService? sync;
   static int _seq = 100;
   static int _nextSeq() => _seq++;
   static int nextSeq() => _nextSeq();
 
+  SyncService get syncClient =>
+      sync ?? FirestoreSyncManager.serviceOverride ?? const FirestoreSyncService();
+
   String hitungJatuhTempo(String tanggal, int days) => _addDays(tanggal, days);
   double getPaidForHutangPiutang(String hpId) => _getPaidForHutangPiutang(hpId);
 
-  IndopackRepository([AppDatabase? database]) : db = database ?? AppDatabase() {
+  IndopackRepository([AppDatabase? database, this.sync])
+      : db = database ?? AppDatabase() {
     db.log.onUbah = _lacakPerubahan;
   }
 

@@ -7,7 +7,6 @@ import 'dart:math' as math;
 import 'akuntansi.dart';
 import 'catat_galat.dart';
 import 'entities.dart';
-import 'firestore_sync_manager.dart';
 import 'helpers.dart';
 import 'impor_indopack.dart' show ImporIndopack;
 import 'indopack_repository.dart';
@@ -298,7 +297,7 @@ extension LedgerRepository on IndopackRepository {
       db.store.jurnals[j.jurnal.id] = j.jurnal;
       db.store.jurnalBaris.addAll(j.baris);
       try {
-        await FirestoreSyncManager.syncJurnal(j.jurnal, j.baris);
+        await syncClient.syncJurnal(j.jurnal, j.baris);
       } catch (e) {
         catatGalat('repo.syncJurnal', e);
       }
@@ -464,7 +463,7 @@ extension LedgerRepository on IndopackRepository {
       sidikJari: '',
     );
     db.store.jurnals[tanda.id] = tanda;
-    await FirestoreSyncManager.syncTutupBuku(sampai);
+    await syncClient.syncTutupBuku(sampai);
   }
 
   Future<LaporanJurnal?> laporanJurnal(String dari, String sampai) async {
