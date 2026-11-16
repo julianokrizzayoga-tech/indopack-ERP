@@ -1186,6 +1186,21 @@ class LaporanExcel {
       _baris(t, r, [('Grand Total', rLabel), (gQ, rQty), (gO, rUang)]);
       t.autosize(3);
     }
+
+    // SHEET 7: REKONSILIASI LABA (MASTER LIST VS LABA RUGI JURNAL)
+    {
+      final rek = await repo.rekonsiliasiLaba(dari, sampai);
+      final t = _Tabel(_sheetBaru(wb, 'Rekonsiliasi Laba'))..judul(2);
+      banner(t, 2, 'REKONSILIASI LABA MASTER LIST VS LABA RUGI JURNAL ($periode)', 2);
+      _baris(t, 3, [('Komponen Penyesuaian', hdr), ('Nilai (Rp)', hdr)]);
+      _baris(t, 4, [('1. Laba Kotor Master List', _teks), (rek.labaMasterList, _uang)]);
+      _baris(t, 5, [('2. Koreksi Biaya Nyata (HPP, Sablon, Ongkir, Fee)', _teks), (rek.koreksiBiayaNyata, _uang)]);
+      _baris(t, 6, [('3. Koreksi Waktu Pengakuan, Diskon & PPN', _teks), (rek.koreksiWaktuDanDiskon, _uang)]);
+      _baris(t, 7, [('4. Selisih Faktur Supplier, Kerugian & Beban Operasional', _teks), (rek.selisihFakturDanLain, _uang)]);
+      _baris(t, 8, [('5. Laba Bersih (Laba Rugi Jurnal)', rLabel), (rek.labaRugiJurnal, rUang)]);
+      _baris(t, 9, [('6. Selisih Akhir Rekonsiliasi', _teks), (rek.selisihAkhir, _uang)]);
+      t.autosize(2);
+    }
   }
 
   // MODUL 6: Restock Barang Masuk
