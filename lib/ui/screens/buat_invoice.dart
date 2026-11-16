@@ -168,6 +168,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
       } else if (terakhir != null) {
         _termin = terminDari(terakhir.paymentTerms);
       }
+      if (_termin != Termin.dp && _termin != Termin.lunas) _tanpaDp = true;
       _marketing = c.marketing ?? terakhir?.marketing;
     });
     for (final b in _baris) {
@@ -323,10 +324,11 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         ...gk.setelan.catatan.where(_catatan.contains),
         if (_catatanKhusus.text.trim().isNotEmpty) _catatanKhusus.text.trim(),
       ].join('\n');
+      final tglInv = Formatters.getCurrentDateStr();
       final inv = InvoiceEntity(
         id: invoiceId,
         nomorInvoice: nomor,
-        tanggal: Formatters.getCurrentDateStr(),
+        tanggal: tglInv,
         customerId: c.id,
         subtotal: _subtotal,
         ppnPersen: _tarifPpn,
@@ -340,6 +342,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
         desainPath: _desain,
         alamatKirim: (_alamat == null || _alamat == c.alamat.trim()) ? null : _alamat,
         paymentTerms: _termin.kode,
+        dueDate: r.hitungDueDateTermin(tglInv, _termin.kode, customer: c),
         marketing: _marketing,
         produksiTanpaDp: _tanpaDp && _cust?.bolehTanpaDp != true,
         createdAt: DateTime.now().millisecondsSinceEpoch,
@@ -716,8 +719,11 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
           KV('DP sebelum produksi', _dp > 0 ? '${rp(_dp)} · ${_total > 0 ? (_dp / _total * 100).round() : 0}%' : 'Belum diisi'),
           KV('Pelunasan saat terima', rp(_total - _dp)),
           Align(alignment: Alignment.centerRight, child: GkButton(_dp > 0 ? 'Ubah DP' : 'Isi nominal DP', kind: BtnKind.text, onTap: _ubahDp)),
-        ] else
+        ] else ...[
           KV(_termin == Termin.lunas ? 'Dibayar di depan' : 'Ditagih setelah kirim', rp(_total)),
+          if (gk.repo.hitungDueDateTermin(Formatters.getCurrentDateStr(), _termin.kode, customer: _cust) case final jt?)
+            KV('Jatuh tempo bayar', tglHari(DateTime.fromMillisecondsSinceEpoch(jt))),
+        ],
         GkTile(
           title: 'Deadline',
           sub: 'Otomatis +$_deadlineBawaanHari hari kerja, ketuk untuk ubah',

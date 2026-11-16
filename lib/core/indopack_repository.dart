@@ -2574,15 +2574,50 @@ class IndopackRepository {
     }
   }
 
+  /// H15 (P2-15): Hitung timestamp jatuh tempo berdasarkan tanggal transaksi + termin hari kerja.
+  int? hitungDueDateTermin(
+    String tanggal,
+    String paymentTerms, {
+    CustomerEntity? customer,
+  }) {
+    final hari = switch (paymentTerms) {
+      'CASH' || 'DP_COD' || 'lunas' || 'dp' || 'dp30' || 'dp50' => 0,
+      'TEMPO_7' || 'tempo7' => 7,
+      'TEMPO_14' || 'tempo14' => 14,
+      'TEMPO_30' || 'tempo30' => 30,
+      final s when s.startsWith('TEMPO_') => int.tryParse(s.substring(6)) ?? 0,
+      final s when s.startsWith('tempo') => int.tryParse(s.substring(5)) ?? 0,
+      _ => customer?.terminHari ?? 0,
+    };
+    if (hari <= 0) return null;
+    final dt = DateTime.tryParse(normalTanggal(tanggal));
+    if (dt == null) return null;
+    return JadwalProduksi.majuHariKerja(dt, hari, aturanJadwal(db.store.companyProfile)).millisecondsSinceEpoch;
+  }
+
+  ({String paymentTerms, int? dueDate}) _terapkanTerminBawaan(InvoiceEntity invoice) {
+    final cust = db.store.customers[invoice.customerId];
+    final effectiveTerms = ((invoice.paymentTerms == 'CASH' || invoice.paymentTerms == 'DP_COD') &&
+            cust?.kodeTerminDefault != null &&
+            cust!.terminHari > 0)
+        ? cust.kodeTerminDefault!
+        : invoice.paymentTerms;
+    final autoDueDate = invoice.dueDate ?? hitungDueDateTermin(invoice.tanggal, effectiveTerms, customer: cust);
+    return (paymentTerms: effectiveTerms, dueDate: autoDueDate);
+  }
+
   Future<void> saveDraftInvoice(
     InvoiceEntity invoice,
     List<InvoiceItemEntity> items,
   ) async {
     _validateMoq(items);
+    final termin = _terapkanTerminBawaan(invoice);
     db.store.invoices[invoice.id] = invoice.copyWith(
       statusApproval: 'Draft',
       statusPesanan: 'Draft',
       remainingAmount: invoice.totalAkhir,
+      paymentTerms: termin.paymentTerms,
+      dueDate: termin.dueDate,
     );
     for (final it in items) {
       db.store.invoiceItems[it.id] = it;
@@ -2737,10 +2772,13 @@ class IndopackRepository {
       dibayar: dpDiterima,
     );
 
+    final termin = _terapkanTerminBawaan(invoice);
     final invoiceToSave = invoice.copyWith(
       statusApproval: approvalStatus,
       remainingAmount: calculatedRemaining,
       statusPesanan: initialStatusPesanan,
+      paymentTerms: termin.paymentTerms,
+      dueDate: termin.dueDate,
     );
     db.store.invoices[invoice.id] = invoiceToSave;
     for (final it in enrichedItems) {

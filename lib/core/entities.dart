@@ -584,12 +584,46 @@ class CustomerEntity {
     this.batasKredit = 0.0,
     int? createdAt,
     this.jenisUsaha,
-    this.terminDefault,
+    String? terminDefault,
+    int? terminHari,
     this.marketing,
     this.email,
     this.npwp,
     this.kontakLain,
-  }) : createdAt = createdAt ?? 0;
+  })  : createdAt = createdAt ?? 0,
+        terminDefault = terminDefault ??
+            (terminHari != null && terminHari > 0
+                ? (terminHari == 7
+                    ? 'tempo7'
+                    : terminHari == 14
+                        ? 'tempo14'
+                        : terminHari == 30
+                            ? 'tempo30'
+                            : 'tempo$terminHari')
+                : null);
+
+  /// H15 (P2-15): Termin pembayaran default customer dalam hari (0 jika DP/tunai di depan).
+  int get terminHari => switch (terminDefault) {
+        'tempo7' || 'TEMPO_7' => 7,
+        'tempo14' || 'TEMPO_14' => 14,
+        'tempo30' || 'TEMPO_30' => 30,
+        final s? when s.startsWith('tempo') => int.tryParse(s.substring(5)) ?? 0,
+        final s? when s.startsWith('TEMPO_') => int.tryParse(s.substring(6)) ?? 0,
+        _ => 0,
+      };
+
+  /// Alias Inggris sesuai spesifikasi P2-15 untuk termin pembayaran default (dalam hari).
+  int get defaultPaymentTermDays => terminHari;
+
+  /// Kode termin standar untuk entity [InvoiceEntity.paymentTerms].
+  String? get kodeTerminDefault => switch (terminDefault) {
+        'lunas' || 'CASH' => 'CASH',
+        'dp' || 'dp30' || 'dp50' || 'DP_COD' => 'DP_COD',
+        'tempo7' || 'TEMPO_7' => 'TEMPO_7',
+        'tempo14' || 'TEMPO_14' => 'TEMPO_14',
+        'tempo30' || 'TEMPO_30' => 'TEMPO_30',
+        _ => terminHari > 0 ? 'TEMPO_$terminHari' : null,
+      };
 
   List<String> semuaAlamat() {
     final extra = (alamatLain ?? '').split('\n');
