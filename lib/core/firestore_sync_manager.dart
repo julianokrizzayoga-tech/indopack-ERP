@@ -950,6 +950,55 @@ class FirestoreSyncManager {
     }
   }
 
+  /// H13 (P2-13): Tulis pembayaran (payment, cashflow, invoice, dan/atau hutangPiutang) secara atomik dalam satu WriteBatch.
+  /// Mengembalikan `true` jika batch benar-benar dikirim ke server Firestore.
+  static Future<bool> commitPaymentBatch({
+    PaymentEntity? payment,
+    required CashflowTransactionEntity cashflow,
+    InvoiceEntity? invoice,
+    HutangPiutangEntity? hutangPiutang,
+    HutangPiutangEntity? hutangLebihBayar,
+  }) async {
+    if (payment != null) {
+      onSyncWrite?.call('payments', payment.id, payment.toFirestoreMap());
+    }
+    if (hutangLebihBayar != null) {
+      onSyncWrite?.call('debts', hutangLebihBayar.id, hutangLebihBayar.toFirestoreMap());
+    }
+    onSyncWrite?.call('cashflow_transactions', cashflow.id, cashflow.toFirestoreMap());
+    if (invoice != null) {
+      onSyncWrite?.call('invoices', invoice.id, invoice.toFirestoreMap());
+    }
+    if (hutangPiutang != null) {
+      onSyncWrite?.call('debts', hutangPiutang.id, hutangPiutang.toFirestoreMap());
+    }
+
+    if (isApplyingRemoteChanges) return false;
+    final fs = _tryFirestore();
+    if (fs == null) return false;
+    try {
+      final b = fs.batch();
+      if (payment != null) {
+        b.set(fs.collection('payments').doc(payment.id), payment.toFirestoreMap(), SetOptions(merge: true));
+      }
+      if (hutangLebihBayar != null) {
+        b.set(fs.collection('debts').doc(hutangLebihBayar.id), hutangLebihBayar.toFirestoreMap(), SetOptions(merge: true));
+      }
+      b.set(fs.collection('cashflow_transactions').doc(cashflow.id), cashflow.toFirestoreMap(), SetOptions(merge: true));
+      if (invoice != null) {
+        b.set(fs.collection('invoices').doc(invoice.id), invoice.toFirestoreMap(), SetOptions(merge: true));
+      }
+      if (hutangPiutang != null) {
+        b.set(fs.collection('debts').doc(hutangPiutang.id), hutangPiutang.toFirestoreMap(), SetOptions(merge: true));
+      }
+      await b.commit();
+      return true;
+    } catch (e) {
+      catatGalat('commitPaymentBatch', e);
+      rethrow;
+    }
+  }
+
   static Future<void> syncCustomer(CustomerEntity customer) async {
     if (isApplyingRemoteChanges) return;
     final fs = _tryFirestore();

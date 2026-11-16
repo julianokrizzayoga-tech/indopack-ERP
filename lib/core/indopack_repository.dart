@@ -3734,6 +3734,7 @@ class IndopackRepository {
 
     final dipakaiTagihan = math.min(jumlah, math.max(0.0, sisa));
     final kelebihan = jumlah - dipakaiTagihan;
+    final oleh = pencatatAktif();
     final payment = PaymentEntity(
       id: payId,
       invoiceId: invoiceId,
@@ -3742,24 +3743,20 @@ class IndopackRepository {
       metode: metode,
       catatan: catatan,
       buktiPath: buktiPath,
+      oleh: oleh,
     );
-    if (dipakaiTagihan > 0.0) {
-      db.store.payments[payment.id] = payment;
-    }
-    if (kelebihan > 0.5) {
-      final hp = HutangPiutangEntity(
-        id: 'HTG-LEBIH-${payment.id}',
-        tipe: 'HUTANG',
-        pihakId: inv.customerId,
-        pihak: db.store.customers[inv.customerId]?.namaCustomer ?? 'Customer',
-        keterangan:
-            'Kelebihan bayar ${inv.nomorInvoice} (refund atau potong ke pesanan berikutnya)',
-        nominal: kelebihan,
-        tanggal: tanggal,
-      );
-      db.store.hutangPiutangs[hp.id] = hp;
-    }
-    await _mulaiProduksiJikaSiap(invoiceId);
+    final hp = kelebihan > 0.5
+        ? HutangPiutangEntity(
+            id: 'HTG-LEBIH-${payment.id}',
+            tipe: 'HUTANG',
+            pihakId: inv.customerId,
+            pihak: db.store.customers[inv.customerId]?.namaCustomer ?? 'Customer',
+            keterangan:
+                'Kelebihan bayar ${inv.nomorInvoice} (refund atau potong ke pesanan berikutnya)',
+            nominal: kelebihan,
+            tanggal: tanggal,
+          )
+        : null;
 
     final cshId = (requestId != null && requestId.trim().isNotEmpty)
         ? 'CSH-$invoiceId-${requestId.trim()}'
@@ -3778,14 +3775,35 @@ class IndopackRepository {
       invoiceId: invoiceId,
       statusApproval: 'Disetujui',
       referensiTransaksi: inv.nomorInvoice,
+      oleh: oleh,
     );
-    db.store.cashflowTransactions[cashflow.id] = cashflow;
+
+    final totalPaid = sudahBayar.fold<double>(0.0, (s, p) => s + p.jumlah) + dipakaiTagihan;
+    final preRemaining = (inv.totalAkhir - totalPaid).clamp(0.0, double.infinity);
+    final preStatus = statusSetelahBayar(inv.statusPesanan, sisa: preRemaining, dibayar: totalPaid);
+    final invoiceForBatch = inv.copyWith(
+      remainingAmount: preRemaining,
+      statusPesanan: preStatus,
+      versi: inv.versi + 1,
+    );
+
+    // H13 (P2-13): Tulis payment, kas, invoice, dan hutang lebih bayar secara atomik sebelum mengubah state lokal.
+    final committedToCloud = await FirestoreSyncManager.commitPaymentBatch(
+      payment: dipakaiTagihan > 0.0 ? payment : null,
+      cashflow: cashflow,
+      invoice: invoiceForBatch,
+      hutangLebihBayar: hp,
+    );
+
+    if (dipakaiTagihan > 0.0) {
+      db.store.payments[payment.id] = payment;
+    }
+    if (hp != null) {
+      db.store.hutangPiutangs[hp.id] = hp;
+    }
+    await _mulaiProduksiJikaSiap(invoiceId);
     db.store.cashflowTransactions[cashflow.id] = cashflow;
 
-    final allPayments = db.store.payments.values
-        .where((p) => p.invoiceId == invoiceId)
-        .toList();
-    final totalPaid = allPayments.fold<double>(0.0, (s, p) => s + p.jumlah);
     final currentInv = db.store.invoices[invoiceId] ?? inv;
     final newRemaining =
         (currentInv.totalAkhir - totalPaid).clamp(0.0, double.infinity);
@@ -3795,6 +3813,14 @@ class IndopackRepository {
       remainingAmount: newRemaining,
       statusPesanan: newStatus,
     );
+    if (committedToCloud) {
+      db.log.upsert['payments']?.remove(payment.id);
+      db.log.upsert['cashflowTransactions']?.remove(cashflow.id);
+      if (hp != null) db.log.upsert['hutangPiutangs']?.remove(hp.id);
+      if (newStatus == invoiceForBatch.statusPesanan) {
+        db.log.upsert['invoices']?.remove(invoiceId);
+      }
+    }
     _catatFeeMarketing(invoiceId);
 
     final remainingOverdue = getCustomerOverdueInvoices(inv.customerId);
@@ -6015,11 +6041,21 @@ class IndopackRepository {
       referensiTransaksi: item.keterangan,
       hutangPiutangId: id,
       buktiPath: buktiPath,
+      oleh: pencatatAktif(),
+    );
+    final newStatus = (sisa - jumlah <= 0.5) ? 'Lunas' : 'Belum Lunas';
+
+    // H13 (P2-13): Tulis mutasi kas & pembaruan status hutang/piutang dalam satu WriteBatch atomik.
+    final committedToCloud = await FirestoreSyncManager.commitPaymentBatch(
+      cashflow: cashflow,
+      hutangPiutang: item.copyWith(status: newStatus, versi: item.versi + 1),
     );
     db.store.cashflowTransactions[cashflow.id] = cashflow;
-
-    final newStatus = (sisa - jumlah <= 0.5) ? 'Lunas' : 'Belum Lunas';
     db.store.hutangPiutangs[id] = item.copyWith(status: newStatus);
+    if (committedToCloud) {
+      db.log.upsert['cashflowTransactions']?.remove(cashflow.id);
+      db.log.upsert['hutangPiutangs']?.remove(id);
+    }
   }
 
   Future<void> setHutangPiutangLunas(String id, bool isLunas) async {
