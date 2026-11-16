@@ -17,8 +17,8 @@
 | **B5** | P0 (keamanan & data) | 10 | ✅ SELESAI | `TUGAS_AGY_2026-11-B5.md` |
 | **B6** | P1 (angka penting) | 18 | ✅ SELESAI | `TUGAS_AGY_2026-11-B6.md` |
 | **B7** | P2 (perilaku & utang teknis) | 15 | ✅ SELESAI (15/15) | `TUGAS_AGY_2026-11-B7_P2.md` |
-| **B8** | P3 (skala & jangka panjang) | 10 | ⬜ BELUM ADA PLAN | — |
-| **B9** | Sisa T-tasks (Rencana Nov) | ~14 | ⬜ BELUM ADA PLAN | — |
+| **B8** | P3 (skala & jangka panjang) | 10 | ✅ SELESAI (10/10) | `TUGAS_AGY_2026-11-B8_P3.md` |
+| **B9** | Sisa T-tasks (Rencana Nov) | ~14 | 📋 ADA PLAN (`K9` tunggu owner) | `TUGAS_AGY_2026-11-B9_SISA.md` |
 | **B10** | Keputusan Owner (K1–K14) | tergantung | ⬜ MENUNGGU OWNER | — |
 | **B-WEB** | Dashboard Admin Web App | desain | ⬜ BELUM ADA PLAN | `TUGAS_AGY_UI_2026-11.md` (partial) |
 
@@ -86,10 +86,23 @@
 
 ---
 
-## BATCH 8 — P3: Skala & Perawatan Jangka Panjang
+## BATCH 8 — P3: Skala & Perawatan Jangka Panjang (✅ SELESAI 10/10)
 
-> **PLAN BARU — belum pernah ditulis sebelumnya**
-> Sumber: `RISET_PETA_MODUL_ERP_2026-11.md` bagian 5 tabel P3
+> Plan lengkap: `docs/TUGAS_AGY_2026-11-B8_P3.md`
+> Laporan: `docs/LAPORAN_AGY_2026-11-B8.md`
+
+| # | ID | Ringkasan | Status |
+|---|---|---|---|
+| I1 | P3-1 | Pecah `LedgerRepository` (`lib/core/ledger_repository.dart`) | ✅ `94455d5`, `a8a2d13`, `4521ddf` |
+| I2 | P3-2 | Pecah `StockRepository` (`lib/core/stock_repository.dart`) | ✅ `bbbef93`, `65d89c6`, `cd552f9` |
+| I3 | P3-3 | Abstraksi `SyncService` & `MockSyncService` | ✅ `52aac8b` |
+| I4 | P3-4 | `postingJurnalInkremental` berbasis `ChangeLog` dirty key | ✅ `ddd6154` |
+| I5 | P3-5 | `typedef Rupiah = int` & integrasi `bulatAkun` | ✅ `91eccd7` |
+| I6 | P3-6 | Filter listener real-time 12 bulan & `ambilDokumen` arsip | ✅ `475a4b3` |
+| I7 | P3-7 | Pilih mitra sablon spesifik via `ProductionTaskEntity.mitraId` | ✅ `be5f3bc` |
+| I8 | P3-8 | Invoice `Menunggu Persetujuan` di `JadwalTentatif` & flag `tentatif` | ✅ `a92f7d7` |
+| I9 | P3-9 | Tolak `tutupBuku` bila ada mutasi bank belum cocok | ✅ `7fe1d76` |
+| I10 | P3-10 | Cloud Function `postingJurnalOtomatis` & tes server | ✅ `321bf31` |
 
 ### Aturan Kerja Batch 8
 
