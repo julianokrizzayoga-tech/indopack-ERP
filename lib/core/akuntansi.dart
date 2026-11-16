@@ -4,6 +4,8 @@
 // analitik biaya per pesanan, dan penyusutan garis lurus bulanan.
 import 'entities.dart';
 import 'jadwal_produksi.dart';
+import 'rupiah.dart';
+export 'rupiah.dart';
 
 const String kategoriTransferInternal = 'Transfer Internal';
 const String kategoriSaldoAwal = 'Saldo Awal';
@@ -128,7 +130,7 @@ class RencanaJurnal {
       );
 }
 
-double bulatAkun(double v) => (v * 100).round() / 100.0;
+double bulatAkun(double v) => keRupiah(v).toDouble();
 
 String _takeStr(String s, int maxLen) =>
     s.length <= maxLen ? s : s.substring(0, maxLen);
