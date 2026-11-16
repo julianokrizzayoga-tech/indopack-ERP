@@ -90,8 +90,11 @@ extension SelisihFaktur on IndopackRepository {
         final pakai = bacaAsalBatch(it.asalBatch, label);
         if (pakai.total <= 0 || it.qty <= 0) continue;
         pcsKeInvoice += pakai.total;
+        final dasarHpp = it.hppFifoPerPcs > 0
+            ? it.hppFifoPerPcs
+            : (it.modalCup > 0 ? it.modalCup : b.hargaBeliPabrik);
         db.store.invoiceItems[it.id] = it.copyWith(
-          hppFifoPerPcs: it.hppFifoPerPcs + perPcs * pakai.total / it.qty,
+          hppFifoPerPcs: math.max(0.0, dasarHpp + perPcs * pakai.total / it.qty),
         );
         for (final k in pakai.perKiriman.entries) {
           final sjId = 'SJ-${it.invoiceId}-K${k.key}';

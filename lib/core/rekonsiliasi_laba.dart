@@ -88,7 +88,8 @@ extension RekonsiliasiLabaExtension on IndopackRepository {
         final b = boms[itm.kodeBarang];
         final n = nyata[itm.id];
         final pt = produkTutup(itm);
-        final cup = n?.cup ??
+        final nyataCup = n?.cup ?? (itm.hppFifoPerPcs > 0 ? itm.hppFifoPerPcs : null);
+        final cup = nyataCup ??
             (itm.modalCup > 0
                 ? itm.modalCup
                 : (b?.modalCup ?? (p?.hargaBeli ?? 0)));
@@ -108,13 +109,13 @@ extension RekonsiliasiLabaExtension on IndopackRepository {
 
         double beda(double? nyataV, double taksiran) =>
             nyataV == null ? 0.0 : nyataV - taksiran;
-        final koreksiNyata = n == null
-            ? 0.0
-            : beda(n.cup, itm.modalCup) +
-                beda(n.tutup, itm.modalTutup) +
-                beda(n.sablon, itm.modalSablon) +
-                beda(n.marketing, itm.feeMarketing) +
-                beda(n.ongkir, itm.ongkirKirim);
+        final koreksiNyata = beda(nyataCup, itm.modalCup) +
+            (n == null
+                ? 0.0
+                : beda(n.tutup, itm.modalTutup) +
+                    beda(n.sablon, itm.modalSablon) +
+                    beda(n.marketing, itm.feeMarketing) +
+                    beda(n.ongkir, itm.ongkirKirim));
         final hppPcs = itm.totalModalPerPcs > 0
             ? itm.totalModalPerPcs + koreksiNyata + diskonInvoice
             : math.max(0.0, cup + tt + sab + mkt + ong + dis);

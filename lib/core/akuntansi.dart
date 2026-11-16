@@ -789,7 +789,7 @@ Map<String, BiayaPerPcs> biayaPerBaris(
   final pasangan = pasanganTutup(items);
   final tutupTerpasang = pasangan.values.map((e) => e.id).toSet();
   final cups = items
-      .where((it) => !tutupTerpasang.contains(it.id) && it.itemType != 'TUTUP')
+      .where((it) => !tutupTerpasang.contains(it.id))
       .toList();
   final totalQty = cups.fold<int>(0, (s, c) => s + c.qty).toDouble();
   final totalTutupBundling =

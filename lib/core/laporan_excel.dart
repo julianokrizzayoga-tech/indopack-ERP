@@ -775,7 +775,8 @@ class LaporanExcel {
     ({double cup, double tutup, double sablon, double marketing, double ongkir, double diskon, double hpp}) modal(InvoiceItemEntity itm, List<InvoiceItemEntity> items,
         [double rasioDiskonInvoice = 0]) {
       final p = produk[itm.kodeBarang], b = boms[itm.kodeBarang], n = nyata[itm.id], pt = produkTutup(itm, items);
-      final cup = n?.cup ?? (itm.modalCup > 0 ? itm.modalCup : (b?.modalCup ?? (p?.hargaBeli ?? 0)));
+      final nyataCup = n?.cup ?? (itm.hppFifoPerPcs > 0 ? itm.hppFifoPerPcs : null);
+      final cup = nyataCup ?? (itm.modalCup > 0 ? itm.modalCup : (b?.modalCup ?? (p?.hargaBeli ?? 0)));
       // Baris bersnapshot: modal tutupnya pasti (0 = tanpa tutup), jangan jatuh ke tutup di HPP standar.
       final tt = n?.tutup ?? (itm.modalTutup > 0 || itm.totalModalPerPcs > 0 ? itm.modalTutup : (b?.modalTutup ?? (pt?.hargaBeli ?? 0)));
       final sab = n?.sablon ?? (itm.modalSablon > 0 ? itm.modalSablon : (b?.modalSablon ?? 0));
@@ -787,10 +788,11 @@ class LaporanExcel {
       // Modal tersimpan = taksiran saat invoice dibuat. Komponen yang sudah punya biaya nyata (FIFO, jasa sablon,
       // fee, ongkir dari jurnal) menggantikan taksirannya, supaya kolom O-S dan Total Modal (U) memakai angka yang sama.
       double beda(double? nyataV, double taksiran) => nyataV == null ? 0.0 : nyataV - taksiran;
-      final koreksiNyata = n == null
-          ? 0.0
-          : beda(n.cup, itm.modalCup) + beda(n.tutup, itm.modalTutup) + beda(n.sablon, itm.modalSablon) +
-              beda(n.marketing, itm.feeMarketing) + beda(n.ongkir, itm.ongkirKirim);
+      final koreksiNyata = beda(nyataCup, itm.modalCup) +
+          (n == null
+              ? 0.0
+              : beda(n.tutup, itm.modalTutup) + beda(n.sablon, itm.modalSablon) +
+                  beda(n.marketing, itm.feeMarketing) + beda(n.ongkir, itm.ongkirKirim));
       final hpp = itm.totalModalPerPcs > 0
           ? itm.totalModalPerPcs + koreksiNyata + diskonInvoice
           : math.max(0.0, cup + tt + sab + mkt + ong + dis);
