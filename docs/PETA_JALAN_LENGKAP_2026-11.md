@@ -16,7 +16,7 @@
 | **B4-Fix** | Perbaikan B4 | 5 | ✅ SELESAI | `TUGAS_AGY_2026-11-PERBAIKAN_B4.md` |
 | **B5** | P0 (keamanan & data) | 10 | ✅ SELESAI | `TUGAS_AGY_2026-11-B5.md` |
 | **B6** | P1 (angka penting) | 18 | ✅ SELESAI | `TUGAS_AGY_2026-11-B6.md` |
-| **B7** | P2 (perilaku & utang teknis) | 15 | 🔄 SEDANG (H1 ✅, H2 sedang) | `TUGAS_AGY_2026-11-B7_P2.md` |
+| **B7** | P2 (perilaku & utang teknis) | 15 | ✅ SELESAI (15/15) | `TUGAS_AGY_2026-11-B7_P2.md` |
 | **B8** | P3 (skala & jangka panjang) | 10 | ⬜ BELUM ADA PLAN | — |
 | **B9** | Sisa T-tasks (Rencana Nov) | ~14 | ⬜ BELUM ADA PLAN | — |
 | **B10** | Keputusan Owner (K1–K14) | tergantung | ⬜ MENUNGGU OWNER | — |
@@ -61,7 +61,7 @@
 
 ---
 
-## BATCH 7 — P2: Perilaku Tidak Konsisten & Utang Teknis (SEDANG DIKERJAKAN)
+## BATCH 7 — P2: Perilaku Tidak Konsisten & Utang Teknis (✅ SELESAI 15/15)
 
 > Plan lengkap: `docs/TUGAS_AGY_2026-11-B7_P2.md`
 > Laporan: `docs/LAPORAN_AGY_2026-11-B7.md`
@@ -69,20 +69,20 @@
 | # | ID | Temuan | Ubah Apa | Status |
 |---|---|---|---|---|
 | H1 | P2-1 | LB-3 | `approveInvoice` cek ulang stok sebelum ACC | ✅ `6d1d418` |
-| H2 | P2-2 | LB-10 | Penyeragaman alur DP vs bayar biasa | 🔄 SEDANG |
-| H3 | P2-3 | LB-11 | Modal ≤ 0 → alasan ACC "modal belum diisi" | ⬜ |
-| H4 | P2-4 | LB-12 | Fallback kapasitas 7 jam/hari | ⬜ |
-| H5 | P2-5 | LB-13 | `tambahBarangPesanan` panggil `pastikanStokCukup` di repo | ⬜ |
-| H6 | P2-6 | I1-stok | FIFO eksplisit defisit, tanpa-batch hanya impor | ⬜ |
-| H7 | P2-7 | LP-5 | Field terstruktur `sumberTipe`/`sumberId`/`invoiceId` | ⬜ |
-| H8 | P2-8 | LP-5 | Indeks `taskInvoiceRefs` per posting O(N) | ⬜ |
-| H9 | P2-9 | LP-2 | Largest Remainder Method alokasi ongkir | ⬜ |
-| H10 | P2-10 | LP-6 | Galat permanen tidak masuk antrean coba-ulang | ⬜ |
-| H11 | P2-11 | I1-sinkron | Optimistic locking `versi` di Invoice/HP/PO | ⬜ |
-| H12 | P2-12 | KP | Kunci periode tutup buku di server rules | ⬜ |
-| H13 | P2-13 | LP-3 | Pembayaran atomik `WriteBatch` | ⬜ |
-| H14 | P2-14 | Data/Ops | Dokumentasi backup & PITR Firestore | ⬜ |
-| H15 | P2-15 | C2 | Termin customer → `dueDate` invoice otomatis | ⬜ |
+| H2 | P2-2 | LB-10 | Penyeragaman alur DP vs bayar biasa | ✅ `c7fe92a` |
+| H3 | P2-3 | LB-11 | Modal ≤ 0 → alasan ACC "modal belum diisi" | ✅ `e5b3eac` |
+| H4 | P2-4 | LB-12 | Fallback kapasitas 7 jam/hari | ✅ `ba98905` |
+| H5 | P2-5 | LB-13 | `tambahBarangPesanan` panggil `pastikanStokCukup` di repo | ✅ `b663fd8` |
+| H6 | P2-6 | I1-stok | FIFO eksplisit defisit, tanpa-batch hanya impor | ✅ `7b7e6bc` |
+| H7 | P2-7 | LP-5 | Field terstruktur `sumberTipe`/`sumberId`/`invoiceId` | ✅ `a5bca91` |
+| H8 | P2-8 | LP-5 | Indeks `taskInvoiceRefs` per posting O(N) | ✅ `b35404a` |
+| H9 | P2-9 | LP-2 | Largest Remainder Method alokasi ongkir | ✅ `5ad50da` |
+| H10 | P2-10 | LP-6 | Galat permanen tidak masuk antrean coba-ulang | ✅ `690e00b` |
+| H11 | P2-11 | I1-sinkron | Optimistic locking `versi` di Invoice/HP/PO | ✅ `3f4e632` |
+| H12 | P2-12 | KP | Kunci periode tutup buku di server rules | ✅ `5f52e86` |
+| H13 | P2-13 | LP-3 | Pembayaran atomik `WriteBatch` | ✅ `d28c822` |
+| H14 | P2-14 | Data/Ops | Dokumentasi backup & PITR Firestore | ✅ `298d97e` |
+| H15 | P2-15 | C2 | Termin customer → `dueDate` invoice otomatis | ✅ `c056f3a` |
 
 ---
 
@@ -345,14 +345,14 @@ Laporan: `docs/LAPORAN_AGY_2026-11-B9.md`.
 ## URUTAN EKSEKUSI YANG DISARANKAN
 
 ```
-B7 (P2, sedang) ──→ B8 (P3, arsitektur) ──→ B9 (sisa T-tasks)
+B7 (P2, ✅ selesai) ──→ B8 (P3, arsitektur) ──→ B9 (sisa T-tasks)
                                                     │
                                               B10 (keputusan owner, paralel)
                                                     │
                                                B-WEB (dashboard web, terakhir)
 ```
 
-1. **Selesaikan B7** (H2–H15): fokus penyeragaman perilaku dan utang teknis berisiko.
+1. **Selesaikan B7** (H1–H15): ✅ **SELESAI** — lihat [`docs/LAPORAN_AGY_2026-11-B7.md`](LAPORAN_AGY_2026-11-B7.md).
 2. **B8** (I1–I10): pecah god object, posting inkremental, Rupiah int — fondasi arsitektur sebelum tambah fitur.
 3. **B9** (J1–J14): fitur-fitur sisa yang belum dikerjakan dari rencana November.
 4. **B10**: tugas yang menunggu keputusan owner — bisa dikerjakan paralel saat B9 kalau owner sudah menjawab.
@@ -363,7 +363,7 @@ B7 (P2, sedang) ──→ B8 (P3, arsitektur) ──→ B9 (sisa T-tasks)
 ## DAFTAR TUGAS YANG SUDAH SELESAI (Referensi)
 
 <details>
-<summary>Klik untuk melihat semua tugas selesai (B1–B6 + B7-H1)</summary>
+<summary>Klik untuk melihat semua tugas selesai (B1–B7)</summary>
 
 ### B1 (10 tugas) — Selesai
 T1, T2, T4, T5, T6, T7, T8, T15, T16, T20
@@ -412,7 +412,7 @@ G16: bedakan permission-denied dari offline
 G17: test matriks rules owner/admin/operator
 G18: nett profit satu sumber biaya operasional
 
-### B7-H1 — Selesai
-H1: approveInvoice cek ulang stok
+### B7 (P2, H1–H15) — ✅ Selesai
+Seluruh 15 tugas B7 (H1 s/d H15) selesai & diverifikasi; rincian di `docs/LAPORAN_AGY_2026-11-B7.md`.
 
 </details>
