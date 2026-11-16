@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/backup_service.dart';
 import '../../core/excel_service.dart';
 import '../../core/firestore_sync_manager.dart';
+import '../../core/stock_repository.dart';
 import '../app.dart';
 import '../kit.dart';
 import '../nav.dart';
