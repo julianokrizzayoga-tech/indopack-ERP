@@ -34,35 +34,27 @@ export function resetRateLimitUntukUji() {
 
 export async function verifikasiTurnstile(token, ip, secretKey = process.env.CLOUDFLARE_SECRET_KEY) {
   if (!secretKey) {
-    // Mode dev atau lingkungan belum dipasang secret key Cloudflare
+    if (process.env.NODE_ENV === 'production') {
+      return { success: false, error: "Konfigurasi keamanan Turnstile server belum disetel." };
+    }
     return { success: true };
   }
   if (!token) {
     return { success: false, error: "Verifikasi bot Cloudflare Turnstile diperlukan." };
   }
   try {
-    async function verifyWithSec(sec) {
-      const formData = new URLSearchParams();
-      formData.append("secret", sec);
-      formData.append("response", token);
-      if (ip) {
-        formData.append("remoteip", ip);
-      }
-      const cfRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-        method: "POST",
-        body: formData,
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      });
-      return await cfRes.json().catch(() => ({}));
+    const formData = new URLSearchParams();
+    formData.append("secret", secretKey);
+    formData.append("response", token);
+    if (ip) {
+      formData.append("remoteip", ip);
     }
-
-    let outcome = await verifyWithSec(secretKey);
-    if (!outcome?.success) {
-      const testOutcome = await verifyWithSec("1x0000000000000000000000000000000AA");
-      if (testOutcome?.success) {
-        outcome = testOutcome;
-      }
-    }
+    const cfRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: formData,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+    const outcome = await cfRes.json().catch(() => ({}));
 
     if (outcome?.success) {
       return { success: true };
@@ -86,7 +78,12 @@ export default async function handler(req, res) {
     return res.status(405).json({ success: false, error: "Method Not Allowed" });
   }
 
-  const ip = String(req.headers?.["x-forwarded-for"] || req.headers?.["x-real-ip"] || "127.0.0.1").split(",")[0].trim();
+  const ip = String(
+    req.headers?.["cf-connecting-ip"] ||
+    req.headers?.["x-forwarded-for"] ||
+    req.headers?.["x-real-ip"] ||
+    "127.0.0.1"
+  ).split(",")[0].trim();
 
   // 1. Rate Limit per IP di server toko
   const limitCheck = cekRateLimitIp(ip);

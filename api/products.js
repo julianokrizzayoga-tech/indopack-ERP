@@ -17,38 +17,7 @@ const DEFAULT_SIZE_IMAGES = {
   "22 oz": "/assets/cup_22oz.jpeg",
 };
 
-const INITIAL_DEFAULT_PRODUCTS = [
-  {
-    id: "CUP-16-PP-OVAL",
-    kodeBarang: "CUP-16-PP-OVAL",
-    name: "Cup PP 16oz Oval Terlaris",
-    nama: "Cup PP 16oz Oval Terlaris",
-    size: "16 oz",
-    ukuran: "16 oz",
-    sizes: ["8 oz", "12 oz", "14 oz", "16 oz", "18 oz", "22 oz"],
-    material: "PP Bening",
-    materials: ["PP Bening", "PP Dof", "PET Kristal", "Paper Cup"],
-    price: 750,
-    harga: 750,
-    moq: "MOQ 1.000 pcs",
-    tag: "Baru",
-    desc: "Cup berkualitas tinggi food grade untuk cafe & UMKM.",
-    lids: ["Dome Lid 95mm (Cembung)", "Flat Lid 95mm (Datar)", "Strawless Lid (Kopi Panas/Cold Foam)"],
-    straws: [],
-    img: "/assets/cup_16oz.jpeg",
-    fotoUrl: "/assets/cup_16oz.jpeg",
-    img2: "/assets/cup2.jpeg",
-    fotoUrl2: "/assets/cup2.jpeg",
-    img3: "/assets/cup3.jpeg",
-    fotoUrl3: "/assets/cup3.jpeg",
-    images: ["/assets/cup_16oz.jpeg", "/assets/cup2.jpeg", "/assets/cup3.jpeg"],
-    sizeImages: DEFAULT_SIZE_IMAGES,
-    lidImg: "",
-    lidFotoUrl: "",
-    active: true,
-    aktif: true,
-  },
-];
+const INITIAL_DEFAULT_PRODUCTS = [];
 
 const isDummyProduct = (p) => {
   if (!p) return true;

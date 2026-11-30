@@ -1,6 +1,6 @@
 import { urlKecil } from "../utils/gambar";
 import { useState, useMemo, useEffect, useRef } from "react";
-import { getLiveProducts, syncAllProducts } from "../utils/api";
+import { getLiveProducts, ensureCleanLocalCache } from "../utils/api";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { defaultInitialProducts, sizePresetImages } from "./AdminDashboard";
 import {
@@ -183,51 +183,24 @@ export default function CatalogPage() {
   const [selectedDetailCup, setSelectedDetailCup] = useState(null);
 
   useEffect(() => {
+    ensureCleanLocalCache();
     async function loadData() {
       try {
-        let apiProducts = [];
-
-        // 1. Cek dari API backend / Cloud Firestore
-        try {
-          const res = await getLiveProducts();
-          if (res && res.success && Array.isArray(res.data)) {
-            const realFromApi = res.data.filter((p) => p && p.active !== false && !isDummyProduct(p));
-            if (realFromApi.length > 0) {
-              apiProducts = realFromApi;
-            }
-          }
-        } catch (apiErr) {
-          console.warn("API load error:", apiErr);
-        }
-
-        // 2. Cek produk tersimpan dari Admin Dashboard (Local Storage)
-        let localProducts = [];
-        const local = localStorage.getItem("indopack_custom_products");
-        if (local) {
+        let currentProducts = defaultInitialProducts;
+        const res = await getLiveProducts();
+        if (res && res.success && Array.isArray(res.data)) {
+          currentProducts = res.data.filter(
+            (p) =>
+              p &&
+              p.active !== false &&
+              p.tampil_di_etalase !== false &&
+              p.tampilDiEtalase !== false &&
+              !isDummyProduct(p)
+          );
+          setLiveCups(currentProducts);
           try {
-            const parsed = JSON.parse(local);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              localProducts = parsed.filter((p) => p && p.active !== false && !isDummyProduct(p));
-            }
-          } catch (e) {
-            console.warn("Storage parse error:", e);
-          }
-        }
-
-        const apiIds = new Set(apiProducts.map((p) => String(p.id)));
-        const localOnly = localProducts.filter((p) => !apiIds.has(String(p.id)));
-        const currentProducts =
-          apiProducts.length > 0 || localProducts.length > 0
-            ? [...localOnly, ...apiProducts]
-            : defaultInitialProducts;
-
-        setLiveCups(currentProducts);
-        try {
-          localStorage.setItem("indopack_custom_products", JSON.stringify(currentProducts));
-        } catch (_) {}
-
-        if (localOnly.length > 0 || apiProducts.length === 0) {
-          syncAllProducts(currentProducts).catch(() => {});
+            localStorage.setItem("indopack_custom_products", JSON.stringify(currentProducts));
+          } catch (_) {}
         }
 
         // Jika URL memiliki parameter ?product=... atau ?id=..., langsung buka detail cup tersebut

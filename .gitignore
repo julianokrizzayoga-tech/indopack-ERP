@@ -10,3 +10,6 @@ dist
 
 # Build app Flutter web (dari C:/src/gudangku_flutter: flutter build web --base-href /app/)
 public/app/
+
+# Build Flutter Web admin panel (dari C:/src/gudangku_flutter: flutter build web)
+public/admin/

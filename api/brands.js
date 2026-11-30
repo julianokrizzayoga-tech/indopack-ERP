@@ -8,24 +8,7 @@ const TMP_BRANDS_FILE = path.join("/tmp", "indopack_brands.json");
 const FIRESTORE_DOC_URL =
   "https://firestore.googleapis.com/v1/projects/indopack-lestari/databases/(default)/documents/storefront/brands";
 
-const INITIAL_DEFAULT_BRANDS = [
-  {
-    id: "brand-ipl-partner-1",
-    name: "IndoPack Partner",
-    type: "Coffee Shop & Beverage",
-    city: "Jakarta",
-    logo: "/assets/logo_mitra_ipl.png",
-    active: true,
-  },
-  {
-    id: "brand-ipl-partner-2",
-    name: "IndoPack Lestari",
-    type: "Trusted Packaging Partner",
-    city: "Indonesia",
-    logo: "/assets/logo_ipl.png",
-    active: true,
-  },
-];
+const INITIAL_DEFAULT_BRANDS = [];
 
 const DUMMY_BRAND_NAMES = [
   "Kopi Kenangan Senja",

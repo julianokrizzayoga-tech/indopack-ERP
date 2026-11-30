@@ -1,6 +1,6 @@
 import { unggahDataUrl, urlKecil } from "../utils/gambar";
 import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Package,
   Plus,
@@ -21,13 +21,34 @@ import {
   ShoppingCart,
   Wrench,
   ExternalLink,
+  Wallet,
+  Truck,
+  Building2,
+  BarChart3,
+  Settings,
+  Sun,
+  Moon,
+  Menu
 } from "lucide-react";
 import AdminLogin from "./AdminLogin";
 import AdminOverviewTab from "./admin/AdminOverviewTab";
 import AdminOrdersTab from "./admin/AdminOrdersTab";
+import CreateInvoiceDrawer from "./admin/CreateInvoiceDrawer";
 import AdminScheduleTab from "./admin/AdminScheduleTab";
 import AdminStockTab from "./admin/AdminStockTab";
-import { getLiveProducts, saveLiveProduct, syncAllProducts, getLiveBrands, syncAllBrands, saveLiveBrand, deleteLiveProduct, getAdminIdToken } from "../utils/api";
+import AdminCashflowTab from "./admin/AdminCashflowTab";
+import AdminSuratJalanTab from "./admin/AdminSuratJalanTab";
+import AdminBomManager from "./admin/AdminBomManager";
+import AdminApprovalsTab from "./admin/AdminApprovalsTab";
+import AdminFollowUpTab from "./admin/AdminFollowUpTab";
+import AdminRemnantTab from "./admin/AdminRemnantTab";
+import AdminCustomersTab from "./admin/AdminCustomersTab";
+import AdminReportsTab from "./admin/AdminReportsTab";
+import AdminSettingsTab from "./admin/AdminSettingsTab";
+import AdminAssistantDrawer from "./admin/AdminAssistantDrawer";
+import TopNavbar, { NAV_MENUS, LAINNYA_GROUPS } from "./shared/TopNavbar";
+import { getLiveProducts, saveLiveProduct, syncAllProducts, getLiveBrands, syncAllBrands, saveLiveBrand, deleteLiveProduct, getAdminIdToken, fetchStoreApi, resolveFirestoreUserRole, ensureCleanLocalCache } from "../utils/api";
+import { startVpsRealtime } from "../utils/vpsRealtime";
 
 // Preset foto default resmi siap pakai (dari assets IndoPack)
 export const presetImages = {
@@ -46,38 +67,8 @@ export const sizePresetImages = {
   "22 oz": "/assets/cup_22oz.jpeg",
 };
 
-// Database barang cup gudang IndoPack (Katalog Multi-SKU Puluhan Cup)
-const cupGudangOptions = [
-  // PP Oval Bening
-  { id: "CUP-12-PP-OVAL", name: "Cup PP 12oz Oval Kopi", size: "12 oz", material: "PP Bening", price: 650, moq: "MOQ 1.000 pcs", defaultLids: ["Flat Lid 95mm", "Dome Lid 95mm"], preset: "bening", category: "PP Bening" },
-  { id: "CUP-14-PP-OVAL", name: "Cup PP 14oz Oval Sedang", size: "14 oz", material: "PP Bening", price: 700, moq: "MOQ 1.000 pcs", defaultLids: ["Flat Lid 95mm", "Dome Lid 95mm"], preset: "bening", category: "PP Bening" },
-  { id: "CUP-16-PP-OVAL", name: "Cup PP 16oz Oval Terlaris", size: "16 oz", material: "PP Bening", price: 750, moq: "MOQ 1.000 pcs", defaultLids: ["Dome Lid 95mm", "Flat Lid 95mm"], preset: "bening", category: "PP Bening" },
-  { id: "CUP-18-PP-OVAL", name: "Cup PP 18oz Oval Medium-Large", size: "18 oz", material: "PP Bening", price: 800, moq: "MOQ 1.000 pcs", defaultLids: ["Dome Lid 95mm", "Flat Lid 95mm"], preset: "bening", category: "PP Bening" },
-  { id: "CUP-22-PP-OVAL", name: "Cup PP 22oz Oval Jumbo", size: "22 oz", material: "PP Bening", price: 880, moq: "MOQ 1.000 pcs", defaultLids: ["Dome Lid 95mm", "Flat Lid 95mm"], preset: "bening", category: "PP Bening" },
-
-  // PP Datar Bening
-  { id: "CUP-12-PP-FLAT", name: "Cup PP 12oz Datar Standar", size: "12 oz", material: "PP Bening", price: 620, moq: "MOQ 1.000 pcs", defaultLids: ["Flat Lid 95mm"], preset: "bening", category: "PP Bening" },
-  { id: "CUP-14-PP-FLAT", name: "Cup PP 14oz Datar Standar", size: "14 oz", material: "PP Bening", price: 670, moq: "MOQ 1.000 pcs", defaultLids: ["Flat Lid 95mm"], preset: "bening", category: "PP Bening" },
-  { id: "CUP-16-PP-FLAT", name: "Cup PP 16oz Datar Cafe", size: "16 oz", material: "PP Bening", price: 720, moq: "MOQ 1.000 pcs", defaultLids: ["Flat Lid 95mm", "Dome Lid 95mm"], preset: "bening", category: "PP Bening" },
-
-  // PP Dof Frosted Matte
-  { id: "CUP-16-DOF", name: "Cup PP Dof 16oz Matte Frosted", size: "16 oz", material: "PP Dof", price: 850, moq: "MOQ 500 pcs", defaultLids: ["Dome Lid 95mm", "Flat Lid 95mm", "Strawless Lid 95mm"], preset: "dof", category: "PP Dof" },
-  { id: "CUP-22-DOF", name: "Cup PP Dof 22oz Matte Frosted", size: "22 oz", material: "PP Dof", price: 950, moq: "MOQ 500 pcs", defaultLids: ["Dome Lid 95mm", "Flat Lid 95mm", "Strawless Lid 95mm"], preset: "dof", category: "PP Dof" },
-
-  // PET Kristal
-  { id: "CUP-12-PET", name: "Cup PET 12oz Bening Kristal", size: "12 oz", material: "PET Kristal", price: 850, moq: "MOQ 1.000 pcs", defaultLids: ["Flat Lid 95mm", "Strawless Lid 95mm"], preset: "bening", category: "PET" },
-  { id: "CUP-16-PET", name: "Cup PET 16oz Bening Kristal", size: "16 oz", material: "PET Kristal", price: 950, moq: "MOQ 1.000 pcs", defaultLids: ["Flat Lid 95mm", "Strawless Lid 95mm"], preset: "bening", category: "PET" },
-  { id: "CUP-22-PET", name: "Cup PET 22oz Jumbo Cold Cup", size: "22 oz", material: "PET Kristal", price: 1050, moq: "MOQ 1.000 pcs", defaultLids: ["Flat Lid 95mm", "Strawless Lid 95mm"], preset: "bening", category: "PET" },
-
-  // Paper Cup Hot / Cold
-  { id: "CUP-08-PAPER", name: "Paper Cup 8oz Hot Coffee", size: "8 oz", material: "Paper Cup", price: 700, moq: "MOQ 1.000 pcs", defaultLids: ["Strawless Lid 95mm"], preset: "paper", category: "Paper Cup" },
-  { id: "CUP-12-PAPER", name: "Paper Cup 12oz Hot/Cold", size: "12 oz", material: "Paper Cup", price: 850, moq: "MOQ 1.000 pcs", defaultLids: ["Flat Lid 95mm", "Strawless Lid 95mm"], preset: "paper", category: "Paper Cup" },
-  { id: "CUP-16-PAPER", name: "Paper Cup 16oz Double Wall", size: "16 oz", material: "Paper Cup", price: 980, moq: "MOQ 1.000 pcs", defaultLids: ["Strawless Lid 95mm"], preset: "paper", category: "Paper Cup" },
-
-  // Cup Injeksi Tebal
-  { id: "CUP-500-INJEKSI", name: "Cup Injeksi 500ml Tebal Hard Cup", size: "16 oz", material: "Injeksi Hard Cup", price: 1350, moq: "MOQ 500 pcs", defaultLids: ["Flat Lid 95mm"], preset: "dof", category: "Injeksi" },
-  { id: "CUP-700-INJEKSI", name: "Cup Injeksi 700ml Tebal Hard Cup", size: "22 oz", material: "Injeksi Hard Cup", price: 1550, moq: "MOQ 500 pcs", defaultLids: ["Flat Lid 95mm"], preset: "dof", category: "Injeksi" },
-];
+// Database barang cup gudang IndoPack (Katalog Bersih - Diisi Mandiri oleh Admin/Owner)
+const cupGudangOptions = [];
 
 const availableLids = [
   { id: "lid-dome", name: "Dome Lid 95mm (Cembung)", tag: "Populer" },
@@ -93,62 +84,70 @@ const availableStraws = [
 
 const STORAGE_KEY = "indopack_custom_products";
 
-// Produk resmi awal IndoPack (otomatis tersinkron ke Cloud Firestore, Web, & Flutter App)
-export const defaultInitialProducts = [
-  {
-    id: "CUP-16-PP-OVAL",
-    kodeBarang: "CUP-16-PP-OVAL",
-    name: "Cup PP 16oz Oval Terlaris",
-    nama: "Cup PP 16oz Oval Terlaris",
-    size: "16 oz",
-    ukuran: "16 oz",
-    sizes: ["8 oz", "12 oz", "14 oz", "16 oz", "18 oz", "22 oz"],
-    material: "PP Bening",
-    materials: ["PP Bening", "PP Dof", "PET Kristal", "Paper Cup"],
-    price: 750,
-    harga: 750,
-    moq: "MOQ 1.000 pcs",
-    tag: "Baru",
-    desc: "Cup berkualitas tinggi food grade untuk cafe & UMKM.",
-    lids: ["Dome Lid 95mm (Cembung)", "Flat Lid 95mm (Datar)", "Strawless Lid (Kopi Panas/Cold Foam)"],
-    straws: ["Sedotan Plastik Higienis", "Sedotan Kertas Eco-Friendly"],
-    img: "/assets/cup_16oz.jpeg",
-    fotoUrl: "/assets/cup_16oz.jpeg",
-    img2: "/assets/cup2.jpeg",
-    fotoUrl2: "/assets/cup2.jpeg",
-    img3: "/assets/cup3.jpeg",
-    fotoUrl3: "/assets/cup3.jpeg",
-    images: ["/assets/cup_16oz.jpeg", "/assets/cup2.jpeg", "/assets/cup3.jpeg"],
-    sizeImages: { ...sizePresetImages },
-    lidImg: "",
-    lidFotoUrl: "",
-    active: true,
-    aktif: true,
-  },
-];
+// Instalasi bersih: 0 produk dummy & 0 brand dummy (diinput langsung oleh Admin/Owner atau disinkron dari server)
+export const defaultInitialProducts = [];
 
 const BRANDS_STORAGE_KEY = "indopack_custom_brands";
 
-export const defaultInitialBrands = [
-  {
-    id: "brand-ipl-partner-1",
-    name: "IndoPack Partner",
-    type: "Coffee Shop & Beverage",
-    city: "Jakarta",
-    logo: "/assets/logo_mitra_ipl.png",
-    active: true,
-  },
-  {
-    id: "brand-ipl-partner-2",
-    name: "IndoPack Lestari",
-    type: "Trusted Packaging Partner",
-    city: "Indonesia",
-    logo: "/assets/logo_ipl.png",
-    active: true,
-  },
-];
+export const defaultInitialBrands = [];
+
+const ROUTE_CONFIG = {
+  "/admin": { tab: "ringkasan", standalone: null, title: "Ringkasan Pabrik & Kesehatan Operasional", desc: "Ringkasan eksekutif penjualan, arus kas, produksi rotary & kesiapan stok pabrik.", showInvoiceCta: true },
+  "/login": { tab: "ringkasan", standalone: null, title: "Ringkasan Pabrik & Kesehatan Operasional", desc: "Ringkasan eksekutif penjualan, arus kas, produksi rotary & kesiapan stok pabrik.", showInvoiceCta: true },
+  "/penjualan": { tab: "penjualan", ordersSubTab: "INVOICE", standalone: null, title: "Penjualan & Invoice Detail Manager", desc: "Kelola invoice B2B, bundling Body + Tutup, approval tanpa DP, dan pelunasan 3 slot.", showInvoiceCta: true },
+  "/produksi": { tab: "produksi", standalone: null, title: "Produksi & Work Order Sablon", desc: "Antrean cetak mesin Rotary, kontrol QC/Reject & stok sisa sablon.", showInvoiceCta: false },
+  "/stok": { tab: "gudang", stockSubTab: "MASTER", standalone: null, title: "Gudang & Stok", desc: "Matriks stok multi-gudang, valuasi batch FIFO, dimensi dus & Blind Receiving PO.", showInvoiceCta: false },
+  "/gudang": { tab: "gudang", stockSubTab: "MASTER", standalone: null, title: "Gudang & Stok", desc: "Matriks stok multi-gudang, valuasi batch FIFO, dimensi dus & Blind Receiving PO.", showInvoiceCta: false },
+  "/surat-jalan": { tab: "surat_jalan", standalone: "surat-jalan", title: "Surat Jalan & Tanda Terima Pengiriman", desc: "Penerbitan Surat Jalan pengiriman, resi ekspedisi & konfirmasi POD.", showInvoiceCta: false },
+  "/cashflow": { tab: "keuangan", cashSubTab: "ARUS_KAS", standalone: null, title: "Cashflow & Buku Kas", desc: "Mutasi rekening resmi, pemasukan/pengeluaran, kategori otomatis & rekonsiliasi 2-sisi.", showInvoiceCta: false },
+  "/cashflow/piutang": { tab: "keuangan", cashSubTab: "PIUTANG", standalone: null, title: "Rincian Piutang (Customer & Piutang Awal)", desc: "Gabungan Piutang Invoice Customer & Piutang Saldo Awal / Luar dengan filter status dan pelunasan otomatis ke Buku Kas.", showInvoiceCta: false },
+  "/cashflow/hutang": { tab: "keuangan", cashSubTab: "HUTANG", standalone: null, title: "Hutang Supplier & 3-Way Matching", desc: "Pencocokan penerimaan barang (2150 GRNI) dengan tagihan resmi supplier dan pelunasan hutang.", showInvoiceCta: false },
+  "/laporan": { tab: "pelanggan_laporan", pelangganSubTab: "LAPORAN", standalone: "laporan", title: "Pusat Laporan & Pembukuan", desc: "Laporan laba rugi akrual & FIFO, neraca & coretax.", showInvoiceCta: true },
+  "/customer": { tab: "pelanggan_laporan", pelangganSubTab: "PELANGGAN", standalone: "customer", title: "Master Customer & Repeat Order", desc: "Direktori klien B2B, plafon piutang, histori pembelian & repeat order 1-klik.", showInvoiceCta: true },
+  "/supplier": { tab: "gudang", stockSubTab: "SUPPLIER_PO", standalone: "supplier", title: "Master Supplier & Vendor", desc: "Direktori supplier bahan baku/cup polos, syarat pembayaran, rekening bank & riwayat PO.", showInvoiceCta: false },
+  "/prospek": { tab: "pelanggan_laporan", pelangganSubTab: "PELANGGAN", standalone: "prospek", title: "Prospek & Surat Penawaran Marketing", desc: "Buat penawaran harga resmi PDF/WA & kelola prospek calon mitra PT IndoPack Lestari.", showInvoiceCta: false },
+  "/bom-hpp": { tab: "bom_hpp", standalone: "bom-hpp", title: "Master BOM & Kalkulator HPP Cup", desc: "Susunan komposisi biaya bahan baku per 1.000 pcs & kalkulator HPP otomatis.", showInvoiceCta: false },
+  "/piutang": { tab: "penjualan", ordersSubTab: "AGING", standalone: "piutang", title: "Umur Piutang & Penagihan", desc: "Pantau aging piutang customer jatuh tempo dan lakukan penagihan cepat.", showInvoiceCta: true },
+  "/rekening": { tab: "pengaturan", pengaturanSubTab: "UMUM", settingsSubTab: "REKENING", standalone: "rekening", title: "Rekening Bank & Dompet Kas Resmi", desc: "Kelola rekening bank resmi PT IndoPack Lestari, logo bank & Rekening Utama.", showInvoiceCta: false },
+  "/gaji": { tab: "keuangan", cashSubTab: "GAJI", standalone: "gaji", title: "Gaji Karyawan", desc: "Perhitungan gaji pokok, bonus sablon, kasbon & slip gaji langsung ke Arus Kas.", showInvoiceCta: false },
+  "/opname": { tab: "gudang", stockSubTab: "OPNAME", standalone: "opname", title: "Stok Opname Fisik Gudang", desc: "Audit stok fisik gudang, rekonsiliasi selisih dus & penyesuaian layer FIFO.", showInvoiceCta: false },
+  "/tutup-buku": { tab: "keuangan", cashSubTab: "JURNAL", standalone: "tutup-buku", title: "Jurnal & Tutup Buku Periodik", desc: "Jurnal penutup & penguncian periode pembukuan (khusus Owner).", showInvoiceCta: false, ownerOnly: true },
+  "/etalase-mitra": { tab: "pengaturan", pengaturanSubTab: "ETALASE", standalone: "etalase-mitra", title: "Etalase Web & Logo Mitra", desc: "Atur produk cup & logo mitra yang tayang di Storefront publik.", showInvoiceCta: false },
+  "/log-aktivitas": { tab: "pengaturan", pengaturanSubTab: "UMUM", settingsSubTab: "LOG", standalone: "log-aktivitas", title: "Log Aktivitas & Jejak Audit", desc: "Riwayat aktivitas pengguna, login, reset password & perubahan sistem.", showInvoiceCta: false },
+  "/staf-rbac": { tab: "pengaturan", pengaturanSubTab: "UMUM", settingsSubTab: "RBAC", standalone: "staf-rbac", title: "Staf & Hak Akses (RBAC 3-Zona)", desc: "Manajemen akun Admin & Operator (khusus Owner) serta proteksi antar-Owner.", showInvoiceCta: false },
+  "/impor-pembukaan": { tab: "pengaturan", pengaturanSubTab: "UMUM", settingsSubTab: "BACKUP", standalone: "impor-pembukaan", title: "Impor Pembukaan Excel & Backup", desc: "Upload 1-per-1 file Stok & Pembukuan Excel perusahaan (khusus Owner).", showInvoiceCta: false, ownerOnly: true },
+  "/profil-wa": { tab: "pengaturan", pengaturanSubTab: "UMUM", settingsSubTab: "PROFIL_WA", standalone: "profil-wa", title: "Profil Usaha, Mesin Rotary & Template WA", desc: "Identitas usaha, mesin produksi Rotary (1 default + dinamis), keamanan akun & template WhatsApp resmi.", showInvoiceCta: false },
+  "/persetujuan": { tab: "persetujuan", standalone: "persetujuan", title: "Antrean Persetujuan Owner", desc: "ACC pesanan Tanpa DP, diskon khusus, dan transaksi kas yang menunggu persetujuan Owner.", showInvoiceCta: false, ownerOnly: true },
+  "/tindak-lanjut": { tab: "tindak_lanjut", standalone: "tindak-lanjut", title: "Tindak Lanjut & Antrean Tagih", desc: "Prioritas penagihan piutang jatuh tempo dan follow-up WhatsApp 1-klik ke customer.", showInvoiceCta: false },
+  "/sisa-sablon": { tab: "sisa_sablon", standalone: "sisa-sablon", title: "Rekap Stok Sisa Sablon", desc: "Pantau surplus cup hasil cetak sablon untuk cadangan repeat order dan pengganti QC.", showInvoiceCta: false },
+};
+
+const TAB_TO_DEFAULT_PATH = {
+  ringkasan: "/admin",
+  penjualan: "/penjualan",
+  pesanan: "/penjualan",
+  produksi: "/produksi",
+  jadwal: "/produksi",
+  gudang: "/gudang",
+  stok: "/stok",
+  surat_jalan: "/surat-jalan",
+  bom_hpp: "/bom-hpp",
+  persetujuan: "/persetujuan",
+  tindak_lanjut: "/tindak-lanjut",
+  sisa_sablon: "/sisa-sablon",
+  keuangan: "/cashflow",
+  cashflow: "/cashflow",
+  pelanggan_laporan: "/laporan",
+  pelanggan: "/customer",
+  laporan: "/laporan",
+  pengaturan: "/staf-rbac",
+  produk: "/etalase-mitra",
+  portofolio: "/etalase-mitra",
+};
 
 export default function AdminDashboard() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const brandFileInputRef = useRef(null);
   const productFileInputRef = useRef(null);
   const productFile2Ref = useRef(null);
@@ -157,7 +156,7 @@ export default function AdminDashboard() {
 
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     try {
-      const sess = sessionStorage.getItem("indopack_admin_session") || localStorage.getItem("indopack_admin_session");
+      const sess = sessionStorage.getItem("indopack_admin_session");
       if (sess) {
         const parsed = JSON.parse(sess);
         if (parsed.loggedIn && parsed.expiresAt > Date.now()) {
@@ -169,82 +168,46 @@ export default function AdminDashboard() {
   });
 
   const [products, setProducts] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          // Bersihkan data dummy, pertahankan hanya produk asli yang diinput user
-          const realOnly = parsed.filter(
+    ensureCleanLocalCache();
+    return defaultInitialProducts;
+  });
+
+  // Sinkronisasi otomatis satu arah dari server SSOT ke Admin Dashboard (0 resurrect data dummy lama)
+  useEffect(() => {
+    ensureCleanLocalCache();
+    async function syncAdmin() {
+      try {
+        const res = await getLiveProducts(true);
+        if (res && res.success && Array.isArray(res.data)) {
+          const apiReal = res.data.filter(
             (p) => p && p.id !== 1 && p.id !== 2 && p.id !== 3 && p.isDummy !== true &&
               !(typeof p.id === 'string' && (p.id.startsWith('dummy-') || p.id.startsWith('prod-pp-') || p.id.startsWith('prod-pet-') || p.id.startsWith('prod-paper-')))
           );
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(realOnly));
-            if (realOnly.length > 0) return realOnly;
-          }
-        }
-      } catch (e) {
-        console.warn("Could not parse local products:", e);
-      }
-      return defaultInitialProducts;
-    });
-
-  // Sinkronisasi otomatis produk Admin dengan backend API Vercel
-  useEffect(() => {
-    async function syncAdmin() {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        let currentReal = [];
-        if (saved) {
+          setProducts(apiReal);
           try {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed)) {
-              currentReal = parsed.filter(
-                (p) => p && p.id !== 1 && p.id !== 2 && p.id !== 3 && p.isDummy !== true &&
-                  !(typeof p.id === 'string' && (p.id.startsWith('dummy-') || p.id.startsWith('prod-pp-') || p.id.startsWith('prod-pet-') || p.id.startsWith('prod-paper-')))
-              );
-            }
-          } catch (e) {}
-        }
-        
-        // Server = sumber data. Salinan di browser hanya dikirim bila server masih kosong, supaya
-        // produk yang sudah dihapus dari HP/browser lain tidak muncul lagi.
-        const res = await getLiveProducts(true);
-        const serverAda = res && res.success && Array.isArray(res.data) && res.data.length > 0;
-        if (!serverAda && currentReal.length > 0) {
-          await syncAllProducts(currentReal);
-        } else {
-          if (serverAda) {
-            const apiReal = res.data.filter(
-              (p) => p && p.id !== 1 && p.id !== 2 && p.id !== 3 && p.isDummy !== true &&
-                !(typeof p.id === 'string' && (p.id.startsWith('dummy-') || p.id.startsWith('prod-pp-') || p.id.startsWith('prod-pet-') || p.id.startsWith('prod-paper-')))
-            );
-            if (apiReal.length > 0) {
-              setProducts(apiReal);
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(apiReal));
-            }
-          }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(apiReal));
+          } catch {}
         }
 
-        // Simpan & sinkron data logo brand klien ke API backend agar tampil di HP & semua browser
-        const savedB = localStorage.getItem(BRANDS_STORAGE_KEY);
-        let currentB = [];
-        if (savedB) {
+        const dummyNames = [
+          "Kopi Kenangan Senja",
+          "Boba Time Official",
+          "Roastery Nusantara",
+          "Warung Kopi Ojo Lali",
+          "Es Teh Nirmala",
+          "Kedai Susu Murni",
+          "Teman Nongkrong",
+          "Daily Matcha Bar"
+        ];
+        const brandRes = await getLiveBrands(true);
+        if (brandRes && brandRes.success && Array.isArray(brandRes.data)) {
+          const cleanBrands = brandRes.data.filter(
+            (b) => b && !dummyNames.includes(b.name) && !String(b.id).match(/^b[1-8]$/)
+          );
+          setBrands(cleanBrands);
           try {
-            const parsedB = JSON.parse(savedB);
-            if (Array.isArray(parsedB)) {
-              currentB = parsedB.filter((b) => b && b.active !== false);
-            }
-          } catch (e) {}
-        }
-        if (currentB.length > 0) {
-          await syncAllBrands(currentB);
-        } else {
-          const brandRes = await getLiveBrands(true);
-          if (brandRes && brandRes.success && Array.isArray(brandRes.data) && brandRes.data.length > 0) {
-            setBrands(brandRes.data);
-            localStorage.setItem(BRANDS_STORAGE_KEY, JSON.stringify(brandRes.data));
-          }
+            localStorage.setItem(BRANDS_STORAGE_KEY, JSON.stringify(cleanBrands));
+          } catch {}
         }
       } catch (err) {
         console.warn("Sync error in admin:", err);
@@ -314,10 +277,10 @@ export default function AdminDashboard() {
       return;
     }
     try {
-      const sess = JSON.parse(localStorage.getItem("indopack_admin_session") || "{}");
+      const sess = JSON.parse(sessionStorage.getItem("indopack_admin_session") || "{}");
       const baru = { ...sess, idToken: hasil.idToken, refreshToken: hasil.refreshToken, tokenExpiresAt: Date.now() + 3600 * 1000 };
       sessionStorage.setItem("indopack_admin_session", JSON.stringify(baru));
-      localStorage.setItem("indopack_admin_session", JSON.stringify(baru));
+      localStorage.removeItem("indopack_admin_session");
     } catch (e) {}
     setShowPasswordModal(false);
     setNewPassword("");
@@ -327,55 +290,141 @@ export default function AdminDashboard() {
   };
 
   // Form State untuk Tambah Produk
-  const [selectedCupCode, setSelectedCupCode] = useState(cupGudangOptions[0].id);
-  const [productName, setProductName] = useState(cupGudangOptions[0].name);
-  const [productPrice, setProductPrice] = useState(cupGudangOptions[0].price);
+  const [selectedCupCode, setSelectedCupCode] = useState(cupGudangOptions[0]?.id || "");
+  const [productName, setProductName] = useState(cupGudangOptions[0]?.name || "");
+  const [productPrice, setProductPrice] = useState(cupGudangOptions[0]?.price || 0);
   const [productMoq, setProductMoq] = useState("MOQ 1.000 pcs");
   const [productTag, setProductTag] = useState("Baru");
   const [productDesc, setProductDesc] = useState("Cup berkualitas tinggi food grade untuk cafe & UMKM.");
-  const [selectedLids, setSelectedLids] = useState(cupGudangOptions[0].defaultLids);
+  const [selectedLids, setSelectedLids] = useState(cupGudangOptions[0]?.defaultLids || []);
   const [selectedStraws, setSelectedStraws] = useState(["Sedotan Plastik Higienis"]);
-  const [photoPreview, setPhotoPreview] = useState(sizePresetImages[cupGudangOptions[0].size] || presetImages[cupGudangOptions[0].preset]);
+  const [photoPreview, setPhotoPreview] = useState("");
   const [photoPreview2, setPhotoPreview2] = useState("");
   const [photoPreview3, setPhotoPreview3] = useState("");
   const [lidPhotoPreview, setLidPhotoPreview] = useState("");
   const [sizeImages, setSizeImages] = useState(() => ({ ...sizePresetImages }));
-  const [editingSizeKey, setEditingSizeKey] = useState(cupGudangOptions[0].size);
+  const [editingSizeKey, setEditingSizeKey] = useState(cupGudangOptions[0]?.size || "16 oz");
   const sizeFileInputRef = useRef(null);
   const [cupSearchQuery, setCupSearchQuery] = useState("");
   const [cupCategoryFilter, setCupCategoryFilter] = useState("Semua");
   const [activeTab, setActiveTab] = useState("ringkasan");
+  const [ordersRefreshKey, setOrdersRefreshKey] = useState(0);
+  const [pelangganSubTab, setPelangganSubTab] = useState("PELANGGAN"); // PELANGGAN | LAPORAN
+  const [pengaturanSubTab, setPengaturanSubTab] = useState("UMUM"); // UMUM | ETALASE | MITRA | AUDIT
+  const [ordersSubTab, setOrdersSubTab] = useState("INVOICE");
+  const [stockSubTab, setStockSubTab] = useState("MASTER");
+  const [cashSubTab, setCashSubTab] = useState("ARUS_KAS");
+  const [settingsSubTab, setSettingsSubTab] = useState("PROFIL");
+  const [openWizardTrigger, setOpenWizardTrigger] = useState(0);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [userMeta, setUserMeta] = useState(() => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem("indopack_admin_session") || "{}");
+      return { email: s.email || "", role: s.role || "Admin" };
+    } catch {
+      return { email: "", role: "Admin" };
+    }
+  });
+
+  const normUserRole = String(userMeta.role || "").trim().toLowerCase();
+  const isOwner = normUserRole === "owner" || normUserRole === "super admin" || normUserRole === "superadmin";
+  const isOperator = normUserRole === "operator";
+  const currentPath = String(location.pathname || "/admin").replace(/\/+$/, "") || "/admin";
+  const activeRouteMeta = ROUTE_CONFIG[currentPath] || ROUTE_CONFIG["/admin"];
+
+  useEffect(() => {
+    document.documentElement.classList.remove("dark");
+    localStorage.setItem("indopack_theme", "light");
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    (async () => {
+      try {
+        const s = JSON.parse(sessionStorage.getItem("indopack_admin_session") || "{}");
+        const roleInfo = await resolveFirestoreUserRole(s.email, s.idToken);
+        if (active && roleInfo?.email) {
+          setUserMeta({ email: roleInfo.email, role: roleInfo.role });
+          sessionStorage.setItem(
+            "indopack_admin_session",
+            JSON.stringify({ ...s, email: roleInfo.email, role: roleInfo.role, roleSource: roleInfo.source })
+          );
+        }
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    return startVpsRealtime();
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    const meta = ROUTE_CONFIG[currentPath];
+    if (!meta) return;
+    if (isOperator && currentPath !== "/produksi" && currentPath !== "/surat-jalan") {
+      navigate("/produksi", { replace: true });
+      return;
+    }
+    setActiveTab(meta.tab);
+    if (meta.ordersSubTab) setOrdersSubTab(meta.ordersSubTab);
+    if (meta.stockSubTab) setStockSubTab(meta.stockSubTab);
+    if (meta.cashSubTab) setCashSubTab(meta.cashSubTab);
+    if (meta.pelangganSubTab) setPelangganSubTab(meta.pelangganSubTab);
+    if (meta.pengaturanSubTab) setPengaturanSubTab(meta.pengaturanSubTab);
+    if (meta.settingsSubTab) setSettingsSubTab(meta.settingsSubTab);
+  }, [currentPath, isOperator, navigate]);
+
+  useEffect(() => {
+    if (activeTab === "pengaturan" && pengaturanSubTab === "AUDIT") {
+      fetchStoreApi("/logs").then((res) => {
+        if (res?.success) setAuditLogs(res.data || []);
+      }).catch(() => {});
+    }
+  }, [activeTab, pengaturanSubTab]);
+
+  const switchTab = (tabId, explicitPath) => {
+    const targetPath =
+      explicitPath ||
+      (String(tabId || "").startsWith("/") ? tabId : TAB_TO_DEFAULT_PATH[tabId]);
+    if (targetPath && ROUTE_CONFIG[targetPath]) {
+      if (targetPath !== currentPath) {
+        navigate(targetPath);
+      } else {
+        const meta = ROUTE_CONFIG[targetPath];
+        setActiveTab(meta.tab);
+      }
+      return;
+    }
+    const map = {
+      pesanan: "penjualan",
+      jadwal: "produksi",
+      cashflow: "keuangan",
+      pelanggan: "pelanggan_laporan",
+      laporan: "pelanggan_laporan",
+      produk: "pengaturan",
+      portofolio: "pengaturan",
+    };
+    const next = map[tabId] || tabId;
+    if (tabId === "laporan") setPelangganSubTab("LAPORAN");
+    if (tabId === "pelanggan") setPelangganSubTab("PELANGGAN");
+    if (tabId === "produk") setPengaturanSubTab("ETALASE");
+    if (tabId === "portofolio") setPengaturanSubTab("MITRA");
+    setActiveTab(next);
+  };
   const [showNewOrderModal, setShowNewOrderModal] = useState(false);
 
-  // State Logo Brand Mitra / Klien
-  const [brands, setBrands] = useState(() => {
-    try {
-      const saved = localStorage.getItem(BRANDS_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          const dummyNames = [
-            "Kopi Kenangan Senja",
-            "Boba Time Official",
-            "Roastery Nusantara",
-            "Warung Kopi Ojo Lali",
-            "Es Teh Nirmala",
-            "Kedai Susu Murni",
-            "Teman Nongkrong",
-            "Daily Matcha Bar"
-          ];
-          const realOnly = parsed.filter(
-            (b) => b && !dummyNames.includes(b.name) && !String(b.id).match(/^b[1-8]$/)
-          );
-          localStorage.setItem(BRANDS_STORAGE_KEY, JSON.stringify(realOnly));
-          if (realOnly.length > 0) return realOnly;
-        }
-      }
-    } catch (e) {
-      console.warn("Could not parse local brands:", e);
-    }
-    return defaultInitialBrands;
-  });
+  // State Logo Brand Mitra / Klien (0 dummy bawaan; diisi dari server SSOT)
+  const [brands, setBrands] = useState(defaultInitialBrands);
 
   const [showAddBrandModal, setShowAddBrandModal] = useState(false);
   const [brandToDelete, setBrandToDelete] = useState(null);
@@ -753,6 +802,8 @@ export default function AdminDashboard() {
       sizeImages: finalSizeImages,
       lidImg: lidPhotoPreview || "",
       active: true,
+      tampilDiEtalase: true,
+      tampil_di_etalase: true,
     };
 
     const updated = [newProd, ...products.filter(p => p.id !== newProd.id)];
@@ -768,9 +819,14 @@ export default function AdminDashboard() {
   };
 
   const toggleProductActive = (id) => {
-    const updated = products.map((p) => (p.id === id ? { ...p, active: !p.active } : p));
+    const updated = products.map((p) => {
+      if (p.id !== id) return p;
+      const nextActive = !(p.active !== false && p.tampilDiEtalase !== false && p.tampil_di_etalase !== false);
+      return { ...p, active: nextActive, tampilDiEtalase: nextActive, tampil_di_etalase: nextActive };
+    });
     saveToStorage(updated);
-    showToast("Status produk diperbarui.");
+    syncAllProducts(updated).catch(() => {});
+    showToast("Status tayang produk di Storefront diperbarui.");
   };
 
   if (!isAuthenticated) {
@@ -778,246 +834,339 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans pb-20">
+    <div className="indopack-admin-shell min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-[#F8F9FA] text-[#111827] font-sans">
       {/* Toast Notification */}
       {notification && (
-        <div className="fixed top-6 right-6 z-50 bg-slate-900 text-white text-sm font-semibold px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 animate-bounce">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+        <div className="fixed top-20 right-6 z-50 bg-[#111827] text-white text-[13px] font-semibold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{notification}</span>
         </div>
       )}
 
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 h-16 sm:h-20 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              to="/katalog"
-              className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-500 hover:text-red-700 transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" /> Lihat Toko
-            </Link>
-            <span className="text-slate-300">|</span>
+      {/* Clean Crisp White Bento TopNavbar (7 Menu Utama + Lainnya Dropdown) */}
+      <TopNavbar
+        activeTab={activeTab}
+        activeRoute={currentPath}
+        onSelectTab={switchTab}
+        onSelectRoute={(path, id) => switchTab(id, path)}
+        onOpenSearch={() => { setCommandQuery(""); setShowCommandPalette(true); }}
+        onOpenAssistant={() => setIsAssistantOpen(true)}
+        onLogout={handleLogout}
+        userEmail={userMeta.email}
+        userRole={userMeta.role}
+      />
+
+      {/* Command Palette (⌘K) */}
+      {showCommandPalette && (
+        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-start justify-center pt-20 p-4">
+          <div className="fixed inset-0" onClick={() => setShowCommandPalette(false)} />
+          <div className="relative z-10 bento-card w-full max-w-lg p-4 space-y-3">
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <h1 className="font-display font-extrabold text-base sm:text-lg text-slate-900">
-                Dashboard Etalase IndoPack
-              </h1>
+              <input
+                autoFocus
+                className="bento-input"
+                placeholder="Lompat ke modul (Penjualan, Cashflow, Customer, Supplier, Rekening...)"
+                value={commandQuery}
+                onChange={(e) => setCommandQuery(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowCommandPalette(false)}
+                className="btn-secondary py-2 px-3 text-xs"
+              >
+                Esc
+              </button>
+            </div>
+            <div className="divide-y divide-[#E5E7EB] max-h-64 overflow-y-auto">
+              {[
+                ...NAV_MENUS,
+                ...LAINNYA_GROUPS.flatMap((g) =>
+                  g.items
+                    .filter((item) => !item.ownerOnly || isOwner)
+                    .map((item) => ({ id: item.id, path: item.path, label: `${g.group} › ${item.label}` }))
+                ),
+              ]
+                .filter((m) => m.label.toLowerCase().includes(commandQuery.trim().toLowerCase()))
+                .map((m) => (
+                  <button
+                    key={`${m.path || m.id}-${m.label}`}
+                    type="button"
+                    onClick={() => { switchTab(m.id, m.path); setShowCommandPalette(false); }}
+                    className="w-full text-left px-3 py-2.5 text-[13px] font-semibold text-[#111827] hover:bg-[#F3F4F6] focus:bg-[#F3F4F6] dark:text-slate-100 dark:hover:bg-[#1E2536] dark:focus:bg-[#1E2536] dark:hover:text-white rounded-lg cursor-pointer transition-colors"
+                  >
+                    {m.label}
+                  </button>
+                ))}
             </div>
           </div>
-
-          <div className="flex items-center gap-2 sm:gap-3">
-            <a
-              href="/admin/"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Buka Aplikasi ERP Akuntansi & Pabrik (Flutter Web)"
-              className="cursor-pointer flex items-center gap-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 border border-slate-700 px-3.5 py-2 rounded-full transition-colors shadow-sm"
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-rose-400" />
-              <span className="hidden lg:inline">ERP Gudangku (Flutter)</span>
-            </a>
-
-            {activeTab === "produk" ? (
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="cursor-pointer flex items-center gap-1.5 rounded-full bg-red-700 hover:bg-red-800 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-5 py-2 sm:py-2.5 transition-colors shadow-sm"
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">Tambah Produk Cup</span>
-                <span className="sm:hidden">Tambah Cup</span>
-              </button>
-            ) : activeTab === "portofolio" ? (
-              <button
-                onClick={() => setShowAddBrandModal(true)}
-                className="cursor-pointer flex items-center gap-1.5 rounded-full bg-red-700 hover:bg-red-800 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-5 py-2 sm:py-2.5 transition-colors shadow-sm"
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">Tambah Logo Mitra</span>
-                <span className="sm:hidden">+ Logo</span>
-              </button>
-            ) : (
-              <button
-                onClick={() => setShowNewOrderModal(true)}
-                className="cursor-pointer flex items-center gap-1.5 rounded-full bg-red-700 hover:bg-red-800 text-white text-xs sm:text-sm font-bold px-3.5 sm:px-5 py-2 sm:py-2.5 transition-colors shadow-sm"
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">Pesanan Baru</span>
-                <span className="sm:hidden">+ Pesanan</span>
-              </button>
-            )}
-
-            <button
-              onClick={() => setShowPasswordModal(true)}
-              title="Ganti Password / PIN Admin"
-              className="cursor-pointer flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 px-3 py-2 rounded-full transition-colors"
-            >
-              <KeyRound className="w-3.5 h-3.5 text-slate-500" />
-              <span className="hidden md:inline">Ganti PIN</span>
-            </button>
-
-            <button
-              onClick={handleLogout}
-              title="Keluar dari Panel Admin"
-              className="cursor-pointer flex items-center gap-1.5 text-xs font-bold text-red-700 hover:text-white hover:bg-red-700 border border-red-200 px-3 py-2 rounded-full transition-colors"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Keluar</span>
-            </button>
-          </div>
         </div>
-      </header>
+      )}
 
       {/* Main Content */}
-      <main className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 pt-6 sm:pt-8">
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab("ringkasan")}
-            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
-              activeTab === "ringkasan"
-                ? "bg-red-700 text-white shadow-sm"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-            }`}
-          >
-            <LayoutDashboard className="w-4 h-4" />
-            <span>Ringkasan Pabrik</span>
-          </button>
+      <main className="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 py-5 pb-20 space-y-5 min-w-0">
+        {/* Frameless Stitch Page Header Strip */}
+        <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+          <div className="min-w-0">
+            <h1 className="text-[20px] leading-7 tracking-[-0.3px] font-bold text-[#111827] break-words">
+              {activeRouteMeta?.title || "ERP PT IndoPack Lestari"}
+            </h1>
+            <p className="mt-0.5 text-xs text-[#4B5563]">
+              {activeRouteMeta?.desc || "Sistem Operasional & Pembukuan PT IndoPack Lestari"}
+            </p>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("pesanan")}
-            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
-              activeTab === "pesanan"
-                ? "bg-red-700 text-white shadow-sm"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-            }`}
-          >
-            <ShoppingCart className="w-4 h-4" />
-            <span>Pesanan &amp; Invoice</span>
-          </button>
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            {activeTab === "gudang" && (
+              <div id="gudang-header-actions" className="flex items-center gap-2 flex-wrap" />
+            )}
+            <Link to="/" className="btn-secondary">
+              <ArrowLeft size={14} /> Lihat Storefront
+            </Link>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("jadwal")}
-            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
-              activeTab === "jadwal"
-                ? "bg-red-700 text-white shadow-sm"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-            }`}
-          >
-            <Wrench className="w-4 h-4" />
-            <span>Jadwal Mesin Sablon</span>
-          </button>
+            {activeTab === "pengaturan" && pengaturanSubTab === "ETALASE" ? (
+              <button onClick={() => setShowAddModal(true)} className="btn-brand">
+                <Plus className="w-4 h-4" /> Tambah Produk Cup
+              </button>
+            ) : activeTab === "pengaturan" && pengaturanSubTab === "MITRA" ? (
+              <button onClick={() => setShowAddBrandModal(true)} className="btn-brand">
+                <Plus className="w-4 h-4" /> Tambah Logo Mitra
+              </button>
+            ) : activeRouteMeta?.showInvoiceCta ? (
+              <button onClick={() => setShowNewOrderModal(true)} className="btn-brand">
+                <Plus className="w-4 h-4" /> Buat Invoice
+              </button>
+            ) : null}
+          </div>
+        </section>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("stok")}
-            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
-              activeTab === "stok"
-                ? "bg-red-700 text-white shadow-sm"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-            }`}
-          >
-            <Package className="w-4 h-4" />
-            <span>Stok Gudang</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("produk")}
-            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
-              activeTab === "produk"
-                ? "bg-red-700 text-white shadow-sm"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-            }`}
-          >
-            <Layers className="w-4 h-4" />
-            <span>Katalog Etalase ({products.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("portofolio")}
-            className={`cursor-pointer px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${
-              activeTab === "portofolio"
-                ? "bg-red-700 text-white shadow-sm"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-            }`}
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>Logo Mitra ({brands.length})</span>
-          </button>
-        </div>
-
-        {/* Tab 1: Ringkasan Dashboard */}
+        {activeRouteMeta?.ownerOnly && !isOwner ? (
+          <div className="bento-card p-8 text-center space-y-3 border border-[#FECDD3] bg-[#FDF2F4]/50">
+            <div className="w-12 h-12 rounded-2xl bg-[#FDF2F4] text-[#8E0E24] flex items-center justify-center mx-auto">
+              <ShieldCheck size={22} />
+            </div>
+            <h2 className="text-base font-extrabold text-[#111827]">Akses Dibatasi (Khusus Owner)</h2>
+            <p className="text-xs text-[#4B5563] max-w-md mx-auto">
+              Halaman <strong>{activeRouteMeta.title}</strong> hanya dapat diakses oleh role <strong>Owner</strong> PT IndoPack Lestari (HTTP 403 Policy).
+            </p>
+            <button type="button" onClick={() => switchTab("ringkasan", "/admin")} className="btn-secondary text-xs mx-auto">
+              Kembali ke Overview
+            </button>
+          </div>
+        ) : (
+          <>
+        {/* 1. Ringkasan */}
         {activeTab === "ringkasan" && (
           <AdminOverviewTab
-            onSwitchTab={setActiveTab}
+            onSwitchTab={switchTab}
             onOpenNewOrder={() => setShowNewOrderModal(true)}
           />
         )}
 
-        {/* Tab 2: Pesanan & Invoice */}
-        {activeTab === "pesanan" && (
+        {/* 2. Penjualan & Umur Piutang */}
+        {activeTab === "penjualan" && (
           <AdminOrdersTab
-            onOpenNewOrder={() => setShowNewOrderModal(true)}
+            userRole={userMeta.role}
+            refreshKey={ordersRefreshKey}
+            initialSubTab={ordersSubTab}
+            standaloneMode={activeRouteMeta?.standalone === "piutang"}
           />
         )}
 
-        {/* Tab 3: Jadwal Mesin Sablon */}
-        {activeTab === "jadwal" && (
-          <AdminScheduleTab />
+        {/* 3. Produksi */}
+        {activeTab === "produksi" && <AdminScheduleTab userRole={userMeta.role} userEmail={userMeta.email} />}
+
+        {/* 4. Gudang, Master Supplier & Stok Opname */}
+        {activeTab === "gudang" && (
+          <AdminStockTab
+            userRole={userMeta.role}
+            initialSubTab={stockSubTab}
+            standaloneMode={activeRouteMeta?.standalone === "supplier" || activeRouteMeta?.standalone === "opname"}
+            onOpenImportWizard={() => switchTab("pengaturan", "/impor-pembukaan")}
+          />
         )}
 
-        {/* Tab 4: Stok Gudang */}
-        {activeTab === "stok" && (
-          <AdminStockTab />
+        {/* 5. Surat Jalan */}
+        {activeTab === "surat_jalan" && <AdminSuratJalanTab userRole={userMeta.role} />}
+
+        {/* 6. Cashflow, Gaji & Tutup Buku */}
+        {activeTab === "keuangan" && (
+          <AdminCashflowTab
+            userRole={userMeta.role}
+            initialSubTab={cashSubTab}
+            standaloneMode={activeRouteMeta?.standalone === "gaji" || activeRouteMeta?.standalone === "tutup-buku"}
+            onOpenRekening={() => switchTab("pengaturan", "/rekening")}
+            onOpenImportWizard={() => switchTab("pengaturan", "/impor-pembukaan")}
+            onOpenInvoice={() => switchTab("penjualan", "/penjualan")}
+          />
         )}
 
-        {/* Tab 1: Product Grid */}
-        {activeTab === "produk" && (
+        {/* 6B. Master BOM & Kalkulator HPP */}
+        {activeTab === "bom_hpp" && <AdminBomManager />}
+
+        {/* 6C. Halaman Mandiri Baru: Persetujuan Owner, Tindak Lanjut & Sisa Sablon */}
+        {activeTab === "persetujuan" && <AdminApprovalsTab userRole={userMeta.role} />}
+        {activeTab === "tindak_lanjut" && <AdminFollowUpTab onNavigate={(path) => navigate(path)} />}
+        {activeTab === "sisa_sablon" && <AdminRemnantTab />}
+
+        {/* 7. Customer, Prospek & Laporan */}
+        {activeTab === "pelanggan_laporan" && (
+          <div className="space-y-4">
+            {!activeRouteMeta?.standalone && (
+              <div className="inline-flex items-center gap-1.5 bg-white p-1.5 rounded-full border border-[#E5E7EB]">
+                <button
+                  type="button"
+                  onClick={() => switchTab("customer", "/customer")}
+                  className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer whitespace-nowrap ${
+                    pelangganSubTab === "PELANGGAN" ? "bg-[#8E0E24] text-white" : "text-[#6B7280] hover:text-[#111827]"
+                  }`}
+                >
+                  Master Pelanggan &amp; Harga Khusus
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchTab("laporan", "/laporan")}
+                  className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer whitespace-nowrap ${
+                    pelangganSubTab === "LAPORAN" ? "bg-[#8E0E24] text-white" : "text-[#6B7280] hover:text-[#111827]"
+                  }`}
+                >
+                  Laporan Laba, Margin &amp; Neraca
+                </button>
+              </div>
+            )}
+            {activeRouteMeta?.standalone === "prospek" ? (
+              <AdminCustomersTab initialProspekMode standaloneMode />
+            ) : activeRouteMeta?.standalone === "customer" ? (
+              <AdminCustomersTab standaloneMode />
+            ) : activeRouteMeta?.standalone === "laporan" || pelangganSubTab === "LAPORAN" ? (
+              <AdminReportsTab />
+            ) : (
+              <AdminCustomersTab />
+            )}
+          </div>
+        )}
+
+        {/* 8. Pengaturan Standalone & Etalase/Logo Mitra */}
+        {activeTab === "pengaturan" && (
+          <div className="space-y-4">
+            {activeRouteMeta?.standalone === "etalase-mitra" && (
+              <div className="inline-flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-full border border-[#E5E7EB]">
+                {[
+                  { id: "ETALASE", label: `Etalase Web (${products.length})` },
+                  { id: "MITRA", label: `Logo Mitra (${brands.length})` },
+                ].map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setPengaturanSubTab(s.id)}
+                    className={`px-3.5 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer whitespace-nowrap ${
+                      pengaturanSubTab === s.id ? "bg-[#8E0E24] text-white" : "text-[#6B7280] hover:text-[#111827]"
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {pengaturanSubTab === "UMUM" && (
+              <AdminSettingsTab
+                onOpenPasswordModal={() => setShowPasswordModal(true)}
+                productsCount={products.length}
+                brandsCount={brands.length}
+                openWizardSignal={openWizardTrigger}
+                initialSubTab={settingsSubTab}
+                standaloneMode={Boolean(activeRouteMeta?.standalone)}
+                userRole={userMeta.role}
+              />
+            )}
+
+            {pengaturanSubTab === "AUDIT" && (
+              <div className="bento-card p-5 space-y-4">
+                <div>
+                  <h3 className="text-base font-extrabold text-[#111827]">Audit Log Aktivitas (Khusus Owner)</h3>
+                  <p className="text-xs text-[#6B7280]">Jejak persetujuan tanpa DP, otorisasi pembayaran, kunci periode, dan perubahan data</p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[13px]">
+                    <thead>
+                      <tr className="bg-[#F3F4F6] text-[#6B7280] text-[11px] uppercase tracking-wider">
+                        <th className="py-2.5 px-3 rounded-l-xl">Waktu</th>
+                        <th className="py-2.5 px-3">Pelaku</th>
+                        <th className="py-2.5 px-3">Aksi</th>
+                        <th className="py-2.5 px-3 rounded-r-xl">Rincian</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {auditLogs.length === 0 ? (
+                        <tr><td colSpan={4} className="py-8 text-center text-xs text-[#6B7280]">Belum ada catatan audit log.</td></tr>
+                      ) : (
+                        auditLogs.slice(0, 80).map((log, idx) => (
+                          <tr key={log.id || idx} className="hover:bg-[#F8F9FA]">
+                            <td className="py-2.5 px-3 num-mono text-xs text-[#6B7280]">
+                              {String(log.timestamp || log.createdAt || "-").slice(0, 19).replace("T", " ")}
+                            </td>
+                            <td className="py-2.5 px-3 text-xs font-semibold text-[#111827] whitespace-nowrap">{log.user || "Sistem"}</td>
+                            <td className="py-2.5 px-3">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#111827] text-[11px] font-bold whitespace-nowrap">
+                                {log.action || "-"}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-xs text-[#111827]">{log.details || log.message || "-"}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Sub-tab Etalase Web (di dalam Pengaturan) */}
+        {activeTab === "pengaturan" && pengaturanSubTab === "ETALASE" && (
           products.length === 0 ? (
-            <div className="bg-white rounded-3xl p-10 sm:p-14 border border-dashed border-slate-300 text-center flex flex-col items-center">
-              <div className="w-16 h-16 rounded-full bg-red-50 text-red-700 flex items-center justify-center mb-4">
+            <div className="bento-card p-10 sm:p-14 border-dashed text-center flex flex-col items-center">
+              <div className="w-16 h-16 rounded-[16px] bg-[#FDF2F4] text-[#8E0E24] flex items-center justify-center mb-4">
                 <Package className="w-8 h-8" />
               </div>
-              <h3 className="font-bold text-lg text-slate-800">Belum Ada Produk di Etalase</h3>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mb-6">
+              <h3 className="font-bold text-lg text-[#111827]">Belum Ada Produk di Etalase</h3>
+              <p className="text-xs sm:text-sm text-[#6B7280] mt-1 max-w-md mb-6">
                 Semua data dummy telah dibersihkan. Klik tombol di bawah untuk memasukkan produk cup baru ke etalase online Anda.
               </p>
               <button
                 type="button"
                 onClick={() => setShowAddModal(true)}
-                className="cursor-pointer inline-flex items-center gap-2 px-6 py-3 rounded-full bg-red-700 hover:bg-red-800 text-white font-bold text-xs sm:text-sm shadow-md transition-colors"
+                className="btn-brand px-6 py-3 text-xs sm:text-sm"
               >
                 <Plus className="w-4 h-4" /> Tambah Produk Cup Baru
               </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {products.map((p) => (
+              {products.map((p) => {
+                const isDisplayed = p.active !== false && p.tampilDiEtalase !== false && p.tampil_di_etalase !== false;
+                return (
                 <div
                   key={p.id}
-                  className={`rounded-3xl border bg-white overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col justify-between ${
-                    p.active ? "border-slate-200" : "border-slate-200 opacity-60 bg-slate-50"
+                  className={`bento-card overflow-hidden flex flex-col justify-between ${
+                    isDisplayed ? "" : "opacity-60 bg-[#F8F9FA]"
                   }`}
                 >
                   <div>
                     {/* Photo Preview Auto-fit */}
-                    <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                    <div className="relative aspect-[4/3] bg-[#F5F6F8] overflow-hidden">
                       <img
                         src={urlKecil(p.img, 600)}
                         alt={p.name}
                         className="w-full h-full object-cover"
                       />
                       {p.tag && (
-                        <span className="absolute top-3 left-3 rounded-full bg-red-700 text-white text-xs font-bold px-3 py-1 shadow">
+                        <span className="absolute top-3 left-3 rounded-full bg-[#8E0E24] text-white text-xs font-bold px-3 py-1 shadow">
                           {p.tag}
                         </span>
                       )}
-                      <span className="absolute top-3 right-3 rounded-full bg-black/60 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1">
+                      <span className="absolute top-3 right-3 rounded-full bg-[#111827]/75 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 whitespace-nowrap">
                         {p.size} · {p.material}
                       </span>
                     </div>
@@ -1025,32 +1174,32 @@ export default function AdminDashboard() {
                     {/* Details */}
                     <div className="p-5 sm:p-6">
                       <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="font-bold text-lg text-slate-900 leading-snug line-clamp-1">{p.name}</h3>
+                        <h3 className="font-bold text-lg text-[#111827] leading-snug line-clamp-1">{p.name}</h3>
                       </div>
-                      <p className="text-xs text-slate-500 mt-1 line-clamp-2">{p.desc}</p>
+                      <p className="text-xs text-[#6B7280] mt-1 line-clamp-2">{p.desc}</p>
                       
-                      <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-100">
-                        <span className="text-xs font-semibold text-slate-500">{p.moq}</span>
-                        <span className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-full">Katalog Aktif</span>
+                      <div className="flex items-center justify-between mt-3 pt-3 border-t border-[#E5E7EB]">
+                        <span className="text-xs font-semibold text-[#6B7280] tabular-nums">{p.moq}</span>
+                        <span className="text-xs font-bold text-[#8E0E24] bg-[#FDF2F4] border border-[#8E0E24]/20 px-2.5 py-0.5 rounded-full whitespace-nowrap">Katalog Aktif</span>
                       </div>
 
                       {/* Pasangan Tutup Terhubung */}
                       <div className="mt-3 pt-2">
-                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5 flex items-center gap-1">
-                          <Layers className="w-3 h-3 text-red-700" /> Pasangan Tutup Terpilih:
+                        <span className="text-[11px] font-bold text-[#6B7280] uppercase tracking-wider block mb-1.5 flex items-center gap-1">
+                          <Layers className="w-3 h-3 text-[#8E0E24]" /> Pasangan Tutup Terpilih:
                         </span>
                         <div className="flex flex-wrap gap-1">
                           {p.lids && p.lids.length > 0 ? (
                             p.lids.map((lid, idx) => (
                               <span
                                 key={idx}
-                                className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#0D8A4E] border border-[#A7F3D0]"
                               >
                                 {lid}
                               </span>
                             ))
                           ) : (
-                            <span className="text-xs text-slate-400 italic">Tanpa tutup</span>
+                            <span className="text-xs text-[#6B7280] italic">Tanpa tutup</span>
                           )}
                         </div>
                       </div>
@@ -1062,20 +1211,20 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => toggleProductActive(p.id)}
-                      className={`cursor-pointer text-xs font-bold px-3 py-1.5 rounded-full border transition-colors ${
-                        p.active
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                          : "bg-slate-100 text-slate-500 border-slate-200"
+                      className={`cursor-pointer inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-full border transition-colors whitespace-nowrap ${
+                        p.active !== false && p.tampilDiEtalase !== false && p.tampil_di_etalase !== false
+                          ? "bg-[#ECFDF3] text-[#0D8A4E] border-[#A7F3D0]"
+                          : "bg-[#F3F4F6] text-[#6B7280] border-[#E5E7EB]"
                       }`}
                     >
-                      {p.active ? "✓ Tampil di Web" : "✕ Disembunyikan"}
+                      {p.active !== false && p.tampilDiEtalase !== false && p.tampil_di_etalase !== false ? <><Check className="w-3.5 h-3.5" /> Tampil di Web</> : <><X className="w-3.5 h-3.5" /> Disembunyikan</>}
                     </button>
 
                     {/* Opsi HAPUS PRODUK */}
                     <button
                       type="button"
                       onClick={() => setProductToDelete(p)}
-                      className="cursor-pointer text-xs font-bold text-red-600 hover:text-white hover:bg-red-600 border border-red-200 px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-colors"
+                      className="cursor-pointer text-xs font-bold text-[#8E0E24] hover:text-white hover:bg-[#8E0E24] border border-[#8E0E24]/25 px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-colors whitespace-nowrap"
                       title="Hapus produk ini dari toko"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1083,31 +1232,32 @@ export default function AdminDashboard() {
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )
         )}
 
-        {/* Tab 2: Logo Brand Mitra & Klien Management */}
-        {activeTab === "portofolio" && (
+        {/* Sub-tab Logo Brand Mitra (di dalam Pengaturan) */}
+        {activeTab === "pengaturan" && pengaturanSubTab === "MITRA" && (
           <div className="space-y-8">
             {/* Header info */}
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200">
+            <div className="bento-card p-6 sm:p-8">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                 <div>
-                  <h3 className="text-xl font-bold text-slate-900">Logo Brand Mitra &amp; Klien Terpercaya</h3>
-                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    Kelola logo brand cafe dan UMKM yang ditampilkan di deretan logo mitra pada halaman utama (<span className="underline">/#testimoni</span>).
+                  <h3 className="text-xl font-bold text-[#111827]">Logo Brand Mitra &amp; Klien Terpercaya</h3>
+                  <p className="text-xs sm:text-sm text-[#6B7280] mt-1">
+                    Kelola logo brand cafe dan UMKM yang ditampilkan di deretan logo mitra pada halaman utama (<span className="underline">/#klien</span>).
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> {brands.filter((b) => b.active).length} Logo Live di Web
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#ECFDF3] text-[#0D8A4E] text-xs font-bold border border-[#A7F3D0] whitespace-nowrap">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> {brands.filter((b) => b.active).length} Logo Aktif
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowAddBrandModal(true)}
-                    className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-red-700 hover:bg-red-800 text-white font-bold text-xs shadow-sm transition-colors"
+                    className="btn-brand text-xs"
                   >
                     <Plus className="w-3.5 h-3.5" /> Tambah Logo Klien
                   </button>
@@ -1116,20 +1266,20 @@ export default function AdminDashboard() {
 
               {/* Grid Logo Brand Mitra */}
               {brands.length === 0 ? (
-                <div className="py-12 sm:py-16 text-center flex flex-col items-center bg-slate-50 rounded-2xl border border-dashed border-slate-300">
-                  <div className="w-14 h-14 rounded-full bg-red-50 text-red-700 flex items-center justify-center mb-3">
+                <div className="py-12 sm:py-16 text-center flex flex-col items-center bg-[#F8F9FA] rounded-[16px] border border-dashed border-[#E5E7EB]">
+                  <div className="w-14 h-14 rounded-full bg-[#FDF2F4] text-[#8E0E24] flex items-center justify-center mb-3">
                     <Sparkles className="w-6 h-6" />
                   </div>
-                  <h4 className="font-bold text-base text-slate-800">Belum Ada Logo Mitra Terdaftar</h4>
-                  <p className="text-xs text-slate-500 mt-1 max-w-sm mb-5">
+                  <h4 className="font-bold text-base text-[#111827]">Belum Ada Logo Mitra Terdaftar</h4>
+                  <p className="text-xs text-[#6B7280] mt-1 max-w-sm mb-5">
                     Semua data dummy telah dibersihkan. Unggah logo mitra atau klien cafe Anda sekarang untuk ditampilkan di web.
                   </p>
                   <button
                     type="button"
                     onClick={() => setShowAddBrandModal(true)}
-                    className="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-700 hover:bg-red-800 text-white font-bold text-xs shadow-sm transition-colors"
+                    className="btn-brand px-5 py-2.5 text-xs"
                   >
-                    <Plus className="w-4 h-4" /> + Tambah Logo Klien Pertama
+                    <Plus className="w-4 h-4" /> Tambah Logo Klien Pertama
                   </button>
                 </div>
               ) : (
@@ -1137,8 +1287,8 @@ export default function AdminDashboard() {
                   {brands.map((b) => (
                     <div
                       key={b.id}
-                      className={`rounded-2xl border bg-white p-5 flex flex-col justify-between transition-all ${
-                        b.active ? "border-slate-200 shadow-sm" : "border-slate-200 opacity-50 bg-slate-50"
+                      className={`bento-card p-5 flex flex-col justify-between transition-all ${
+                        b.active ? "" : "opacity-50 bg-[#F8F9FA]"
                       }`}
                     >
                       <div className="flex flex-col items-center text-center">
@@ -1147,23 +1297,23 @@ export default function AdminDashboard() {
                           {b.logo ? (
                             <img src={b.logo} alt={b.name} className="max-h-full max-w-full object-contain mix-blend-multiply" />
                           ) : (
-                            <div className="w-14 h-14 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-black text-xl">
+                            <div className="w-14 h-14 rounded-full bg-[#FDF2F4] text-[#8E0E24] flex items-center justify-center font-bold text-xl">
                               {b.name.charAt(0)}
                             </div>
                           )}
                         </div>
-                        <h4 className="font-bold text-sm text-slate-900 line-clamp-1">{b.name}</h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5">{b.type} · {b.city}</p>
+                        <h4 className="font-bold text-sm text-[#111827] line-clamp-1">{b.name}</h4>
+                        <p className="text-[11px] text-[#6B7280] mt-0.5">{b.type} · {b.city}</p>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                      <div className="mt-4 pt-3 border-t border-[#E5E7EB] flex items-center justify-between text-xs">
                         <button
                           type="button"
                           onClick={() => toggleBrandActive(b.id)}
-                          className={`cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors ${
+                          className={`cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors whitespace-nowrap ${
                             b.active
-                              ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                              : "bg-slate-200 text-slate-600 hover:bg-slate-300"
+                              ? "bg-[#ECFDF3] text-[#0D8A4E] hover:bg-[#D1FAE5]"
+                              : "bg-[#F3F4F6] text-[#6B7280] hover:bg-[#E5E7EB]"
                           }`}
                         >
                           <Check className="w-3 h-3" />
@@ -1173,7 +1323,7 @@ export default function AdminDashboard() {
                         <button
                           type="button"
                           onClick={() => setBrandToDelete(b)}
-                          className="cursor-pointer text-[11px] font-bold text-red-600 hover:text-white hover:bg-red-600 border border-red-200 px-2.5 py-1 rounded-full flex items-center gap-1 transition-colors"
+                          className="cursor-pointer text-[11px] font-bold text-[#8E0E24] hover:text-white hover:bg-[#8E0E24] border border-[#8E0E24]/25 px-2.5 py-1 rounded-full flex items-center gap-1 transition-colors whitespace-nowrap"
                         >
                           <Trash2 className="w-3 h-3" />
                           <span>Hapus</span>
@@ -1186,25 +1336,27 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+          </>
+        )}
       </main>
 
       {/* MODAL TAMBAH LOGO BRAND KLIEN */}
       {showAddBrandModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 sm:p-8">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111827]/50 backdrop-blur-sm animate-fade-in">
+          <div className="relative w-full max-w-md bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_8px_24px_rgba(17,24,39,0.08)] p-6 sm:p-8">
+            <div className="flex items-center justify-between pb-4 border-b border-[#E5E7EB]">
               <div>
-                <h3 className="text-lg font-extrabold text-slate-900">
+                <h3 className="text-lg font-extrabold text-[#111827]">
                   Tambah Logo Mitra / Klien
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-[#6B7280] mt-0.5">
                   Input logo brand customer yang akan tampil di deretan mitra web.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAddBrandModal(false)}
-                className="cursor-pointer p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+                className="cursor-pointer p-2 rounded-full hover:bg-[#F3F4F6] text-[#6B7280] hover:text-[#111827] transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1212,7 +1364,7 @@ export default function AdminDashboard() {
 
             <form onSubmit={handleAddBrand} className="mt-5 flex flex-col gap-4">
               <div>
-                <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-1">
+                <label className="text-xs font-bold text-[#111827] uppercase tracking-wider block mb-1">
                   Nama Brand Klien *
                 </label>
                 <input
@@ -1220,14 +1372,14 @@ export default function AdminDashboard() {
                   required
                   value={brandName}
                   onChange={(e) => setBrandName(e.target.value)}
-                  placeholder="Contoh: Janji Jiwa, Kopi Kenangan"
-                  className="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500"
+                  placeholder="Contoh: Brand Cafe Nusantara, Kedai Kopi Lokal"
+                  className="bento-input"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-[#111827] uppercase tracking-wider block mb-1">
                     Jenis Usaha
                   </label>
                   <input
@@ -1235,11 +1387,11 @@ export default function AdminDashboard() {
                     value={brandType}
                     onChange={(e) => setBrandType(e.target.value)}
                     placeholder="Contoh: Coffee Shop"
-                    className="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500"
+                    className="bento-input"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-1">
+                  <label className="text-xs font-bold text-[#111827] uppercase tracking-wider block mb-1">
                     Kota Klien
                   </label>
                   <input
@@ -1247,22 +1399,22 @@ export default function AdminDashboard() {
                     value={brandCity}
                     onChange={(e) => setBrandCity(e.target.value)}
                     placeholder="Contoh: Jakarta"
-                    className="w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500"
+                    className="bento-input"
                   />
                 </div>
               </div>
 
               {/* Upload Logo Preview & Input */}
               <div>
-                <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-bold text-[#111827] uppercase tracking-wider block mb-1.5">
                   Logo Brand Klien
                 </label>
-                <div className="flex items-center gap-4 p-3 rounded-2xl bg-slate-50 border border-slate-200 mb-2">
-                  <div className="w-16 h-16 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-2 shrink-0 overflow-hidden">
+                <div className="flex items-center gap-4 p-3 rounded-[16px] bg-[#F8F9FA] border border-[#E5E7EB] mb-2">
+                  <div className="w-16 h-16 rounded-xl bg-white border border-[#E5E7EB] flex items-center justify-center p-2 shrink-0 overflow-hidden">
                     {brandLogoPreview ? (
                       <img src={brandLogoPreview} alt="Preview Logo" className="max-h-full max-w-full object-contain" />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 font-bold text-xs">
+                      <div className="w-10 h-10 rounded-full bg-[#F3F4F6] flex items-center justify-center text-[#6B7280] font-bold text-xs">
                         Logo
                       </div>
                     )}
@@ -1271,9 +1423,9 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => brandFileInputRef.current?.click()}
-                      className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 hover:border-red-500 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 transition-colors shadow-sm w-full"
+                      className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-full border border-[#E5E7EB] hover:border-[#8E0E24] bg-white px-3.5 py-2.5 text-xs font-bold text-[#111827] transition-colors shadow-sm w-full"
                     >
-                      <Upload className="w-4 h-4 text-red-700" />
+                      <Upload className="w-4 h-4 text-[#8E0E24]" />
                       <span>{brandLogoPreview ? "Ganti File Logo" : "Pilih File Logo (Dari HP / Laptop)"}</span>
                     </button>
                     <input
@@ -1287,7 +1439,7 @@ export default function AdminDashboard() {
                       <button
                         type="button"
                         onClick={() => setBrandLogoPreview("")}
-                        className="text-[11px] text-red-600 hover:text-red-700 font-semibold text-center cursor-pointer"
+                        className="text-[11px] text-[#8E0E24] hover:underline font-semibold text-center cursor-pointer"
                       >
                         Hapus Logo Terpilih
                       </button>
@@ -1300,7 +1452,7 @@ export default function AdminDashboard() {
                     value={brandLogoPreview.startsWith("data:") ? "" : brandLogoPreview}
                     onChange={(e) => setBrandLogoPreview(e.target.value)}
                     placeholder="Atau tempel Link / URL Gambar Logo (Opsional)"
-                    className="w-full text-xs px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500 text-slate-600 placeholder:text-slate-400"
+                    className="bento-input text-xs"
                   />
                 </div>
               </div>
@@ -1309,13 +1461,13 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   onClick={() => setShowAddBrandModal(false)}
-                  className="cursor-pointer flex-1 py-2.5 rounded-full border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-100 transition-colors"
+                  className="btn-secondary flex-1 py-2.5 text-xs"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="cursor-pointer flex-1 py-2.5 rounded-full bg-red-700 hover:bg-red-800 text-white font-bold text-xs shadow-md transition-colors"
+                  className="btn-brand flex-1 py-2.5 text-xs"
                 >
                   Simpan &amp; Tayangkan Logo
                 </button>
@@ -1327,27 +1479,27 @@ export default function AdminDashboard() {
 
       {/* MODAL HAPUS LOGO BRAND */}
       {brandToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="relative w-full max-w-sm bg-white rounded-3xl shadow-2xl p-6 text-center flex flex-col items-center">
-            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-700 flex items-center justify-center mb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111827]/50 backdrop-blur-sm animate-fade-in">
+          <div className="relative w-full max-w-sm bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_8px_24px_rgba(17,24,39,0.08)] p-6 text-center flex flex-col items-center">
+            <div className="w-12 h-12 rounded-[16px] bg-[#FDF2F4] text-[#8E0E24] flex items-center justify-center mb-3">
               <AlertTriangle className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-extrabold text-slate-900 mb-1">Hapus Logo Mitra?</h3>
-            <p className="text-slate-500 text-xs mb-5">
-              Logo brand <span className="font-bold text-slate-800">"{brandToDelete.name}"</span> akan dihapus dari deretan mitra web.
+            <h3 className="text-lg font-extrabold text-[#111827] mb-1">Hapus Logo Mitra?</h3>
+            <p className="text-[#6B7280] text-xs mb-5">
+              Logo brand <span className="font-bold text-[#111827]">"{brandToDelete.name}"</span> akan dihapus dari deretan mitra web.
             </p>
             <div className="flex items-center gap-3 w-full">
               <button
                 type="button"
                 onClick={() => setBrandToDelete(null)}
-                className="cursor-pointer flex-1 py-2.5 rounded-full border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-100 transition-colors"
+                className="btn-secondary flex-1 py-2.5 text-xs"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={() => handleDeleteBrand(brandToDelete.id)}
-                className="cursor-pointer flex-1 py-2.5 rounded-full bg-red-700 hover:bg-red-800 text-white font-bold text-xs shadow-md transition-colors"
+                className="btn-brand flex-1 py-2.5 text-xs"
               >
                 Ya, Hapus
               </button>
@@ -1358,27 +1510,27 @@ export default function AdminDashboard() {
 
       {/* MODAL HAPUS PRODUK */}
       {productToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 sm:p-8 text-center flex flex-col items-center">
-            <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-700 flex items-center justify-center mb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111827]/50 backdrop-blur-sm animate-fade-in">
+          <div className="relative w-full max-w-md bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_8px_24px_rgba(17,24,39,0.08)] p-6 sm:p-8 text-center flex flex-col items-center">
+            <div className="w-14 h-14 rounded-[16px] bg-[#FDF2F4] text-[#8E0E24] flex items-center justify-center mb-4">
               <AlertTriangle className="w-8 h-8" />
             </div>
-            <h3 className="text-xl font-extrabold text-slate-900 mb-2">Hapus Produk dari Toko?</h3>
-            <p className="text-slate-500 text-sm mb-6 leading-relaxed">
-              Produk <span className="font-bold text-slate-800">"{productToDelete.name}"</span> akan dihapus dari etalase toko online pembeli.
+            <h3 className="text-xl font-extrabold text-[#111827] mb-2">Hapus Produk dari Toko?</h3>
+            <p className="text-[#6B7280] text-sm mb-6 leading-relaxed">
+              Produk <span className="font-bold text-[#111827]">"{productToDelete.name}"</span> akan dihapus dari etalase toko online pembeli.
             </p>
             <div className="flex items-center gap-3 w-full">
               <button
                 type="button"
                 onClick={() => setProductToDelete(null)}
-                className="cursor-pointer flex-1 rounded-full border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold py-3 text-sm transition-colors"
+                className="btn-secondary flex-1 py-3 text-sm"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={confirmDelete}
-                className="cursor-pointer flex-1 rounded-full bg-red-700 hover:bg-red-800 text-white font-bold py-3 text-sm transition-colors shadow-md flex items-center justify-center gap-1.5"
+                className="btn-brand flex-1 py-3 text-sm"
               >
                 <Trash2 className="w-4 h-4" /> Ya, Hapus
               </button>
@@ -1387,133 +1539,49 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* MODAL PESANAN BARU CEPAT */}
-      {showNewOrderModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 my-8 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <div>
-                <h3 className="text-xl font-black text-slate-900">Input Pesanan Sablon Baru</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Catat order pelanggan dan masukkan ke antrean cetak pabrik</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowNewOrderModal(false)}
-                className="cursor-pointer p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700"
-              >
-                ✕
-              </button>
-            </div>
+      {/* SLIDE-OVER DRAWER BUAT INVOICE TUNGGAL (LAYAR #07 / #11) */}
+      <CreateInvoiceDrawer
+        open={showNewOrderModal}
+        initialProducts={products}
+        onClose={() => setShowNewOrderModal(false)}
+        onCreated={(_inv, isDraft, meta) => {
+          setOrdersRefreshKey((k) => k + 1);
+          if (meta?.dpWarning) {
+            showToast(meta.dpWarning, "error");
+          } else {
+            showToast(isDraft ? "Draft invoice berhasil disimpan." : "Invoice berhasil dibuat!");
+          }
+          switchTab("penjualan");
+        }}
+      />
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                showToast("Pesanan berhasil dibuat & masuk antrean produksi!");
-                setShowNewOrderModal(false);
-                setActiveTab("pesanan");
-              }}
-              className="mt-6 space-y-4 text-xs sm:text-sm"
-            >
-              <div>
-                <label className="block font-bold text-slate-800 mb-1">Nama Brand / Pelanggan *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Contoh: Kopi Janji Jiwa Bintaro"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-800 mb-1">Nomor WhatsApp Pelanggan *</label>
-                <input
-                  type="tel"
-                  required
-                  placeholder="081234567890"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-800 mb-1">Ukuran &amp; Jenis Cup *</label>
-                  <select className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold bg-white cursor-pointer">
-                    <option>Cup PP 16oz Oval (8gr)</option>
-                    <option>Cup PP 14oz Oval</option>
-                    <option>Cup PP 22oz Jumbo</option>
-                    <option>Paper Cup 12oz Hot Double Wall</option>
-                    <option>Paper Cup 8oz Hot</option>
-                    <option>Cup PP Dof 16oz Frosted</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-800 mb-1">Jumlah (pcs) *</label>
-                  <input
-                    type="number"
-                    min="1000"
-                    step="500"
-                    defaultValue="5000"
-                    required
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-800 mb-1">Warna Sablon *</label>
-                  <select className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold bg-white cursor-pointer">
-                    <option>1 Warna (Hitam)</option>
-                    <option>1 Warna (Putih)</option>
-                    <option>1 Warna (Coklat / Warna Lain)</option>
-                    <option>2 Warna (Multi-Color)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-800 mb-1">Alokasi Mesin</label>
-                  <select className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:border-red-700 font-semibold bg-white cursor-pointer">
-                    <option>Mesin 1 (Semi-Auto PP)</option>
-                    <option>Mesin 2 (Sablon 2 Warna)</option>
-                    <option>Mesin 3 (Paper Cup Rotary)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowNewOrderModal(false)}
-                  className="cursor-pointer px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 transition"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="cursor-pointer px-5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold transition shadow-sm"
-                >
-                  Simpan &amp; Terbitkan Invoice
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* SLIDE-OVER DRAWER ASISTEN ADMIN AI (LAYAR #42) */}
+      <AdminAssistantDrawer
+        isOpen={isAssistantOpen}
+        onClose={() => setIsAssistantOpen(false)}
+        userRole={userMeta.role}
+        userEmail={userMeta.email || ""}
+        onNavigateTab={switchTab}
+        orders={[]}
+        stockItems={products}
+      />
 
       {/* MODAL TAMBAH PRODUK (DENGAN SMART MATCHING & AUTO-FIT) */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl p-6 sm:p-8 my-8 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111827]/50 backdrop-blur-sm overflow-y-auto">
+          <div className="relative w-full max-w-2xl bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_8px_24px_rgba(17,24,39,0.08)] p-6 sm:p-8 my-8 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-[#E5E7EB]">
               <div>
-                <h3 className="text-xl sm:text-2xl font-black text-slate-900">Tambah Produk Cup Baru</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Otomatis sinkron dengan pasangan tutup &amp; foto auto-fit</p>
+                <h3 className="text-xl sm:text-2xl font-bold text-[#111827]">Tambah Produk Cup Baru</h3>
+                <p className="text-xs text-[#6B7280] mt-0.5">Otomatis sinkron dengan pasangan tutup &amp; foto auto-fit</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="cursor-pointer p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+                className="cursor-pointer p-2 rounded-full hover:bg-[#F3F4F6] text-[#6B7280] hover:text-[#111827]"
+                aria-label="Tutup"
               >
-                ✕
+                <X className="w-5 h-5" />
               </button>
             </div>
 
@@ -1521,97 +1589,105 @@ export default function AdminDashboard() {
               {/* 1. Pilih Cup dari Gudang (Mendukung Puluhan SKU dengan Filter & Search) */}
               <div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                  <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                  <label className="text-xs font-bold text-[#111827] uppercase tracking-wider block">
                     1. Pilih Jenis Cup dari Gudang
                   </label>
-                  <span className="text-[11px] font-semibold text-slate-500">
+                  <span className="text-[11px] font-semibold text-[#6B7280] tabular-nums">
                     {cupGudangOptions.length} SKU Master Tersedia
                   </span>
                 </div>
 
-                {/* Filter Kategori & Search Bar */}
-                <div className="flex flex-col gap-2 mb-3">
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-                    {["Semua", "PP Bening", "PP Dof", "PET", "Paper Cup", "Injeksi"].map((kat) => (
-                      <button
-                        key={kat}
-                        type="button"
-                        onClick={() => setCupCategoryFilter(kat)}
-                        className={`px-3 py-1.5 rounded-full font-bold whitespace-nowrap transition-colors ${
-                          cupCategoryFilter === kat
-                            ? "bg-red-700 text-white shadow-sm"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                        }`}
-                      >
-                        {kat}
-                      </button>
-                    ))}
+                {cupGudangOptions.length === 0 ? (
+                  <div className="p-4 rounded-[16px] border border-dashed border-[#D1D5DB] bg-[#F9FAFB] text-center text-xs text-[#6B7280]">
+                    Katalog master cup kosong. Anda dapat langsung menginput nama cup, ukuran, dan harga secara mandiri di bawah ini.
                   </div>
-                  <input
-                    type="text"
-                    value={cupSearchQuery}
-                    onChange={(e) => setCupSearchQuery(e.target.value)}
-                    placeholder="Cari nama cup, ukuran (mis. 16oz, oval, pet)..."
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500"
-                  />
-                </div>
+                ) : (
+                  <>
+                    {/* Filter Kategori & Search Bar */}
+                    <div className="flex flex-col gap-2 mb-3">
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+                        {["Semua", "PP Bening", "PP Dof", "PET", "Paper Cup", "Injeksi"].map((kat) => (
+                          <button
+                            key={kat}
+                            type="button"
+                            onClick={() => setCupCategoryFilter(kat)}
+                            className={`px-3 py-1.5 rounded-full font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                              cupCategoryFilter === kat
+                                ? "bg-[#8E0E24] text-white shadow-sm"
+                                : "bg-[#F3F4F6] text-[#6B7280] hover:bg-[#E5E7EB]"
+                            }`}
+                          >
+                            {kat}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        value={cupSearchQuery}
+                        onChange={(e) => setCupSearchQuery(e.target.value)}
+                        placeholder="Cari nama cup, ukuran (mis. 16oz, oval, pet)..."
+                        className="bento-input text-xs"
+                      />
+                    </div>
 
-                {/* Grid Cup dengan Scrollable Container untuk Skalabilitas */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
-                  {cupGudangOptions
-                    .filter((cup) => {
-                      if (cupCategoryFilter !== "Semua" && cup.category !== cupCategoryFilter) return false;
-                      if (cupSearchQuery) {
-                        const q = cupSearchQuery.toLowerCase();
-                        return (
-                          cup.name.toLowerCase().includes(q) ||
-                          cup.size.toLowerCase().includes(q) ||
-                          cup.material.toLowerCase().includes(q)
-                        );
-                      }
-                      return true;
-                    })
-                    .map((cup) => (
-                      <button
-                        key={cup.id}
-                        type="button"
-                        onClick={() => handleCupChange(cup.id)}
-                        className={`cursor-pointer p-3 rounded-2xl border text-left flex items-start justify-between transition-all ${
-                          selectedCupCode === cup.id
-                            ? "border-red-600 bg-red-50/50 ring-2 ring-red-200"
-                            : "border-slate-200 bg-white hover:border-slate-300"
-                        }`}
-                      >
-                        <div>
-                          <p className="font-bold text-xs text-slate-900 leading-tight">{cup.name}</p>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            {cup.size} · {cup.material} · {cup.moq}
-                          </p>
-                        </div>
-                        {selectedCupCode === cup.id && (
-                          <Check className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
-                        )}
-                      </button>
-                    ))}
-                </div>
+                    {/* Grid Cup dengan Scrollable Container untuk Skalabilitas */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+                      {cupGudangOptions
+                        .filter((cup) => {
+                          if (cupCategoryFilter !== "Semua" && cup.category !== cupCategoryFilter) return false;
+                          if (cupSearchQuery) {
+                            const q = cupSearchQuery.toLowerCase();
+                            return (
+                              cup.name.toLowerCase().includes(q) ||
+                              cup.size.toLowerCase().includes(q) ||
+                              cup.material.toLowerCase().includes(q)
+                            );
+                          }
+                          return true;
+                        })
+                        .map((cup) => (
+                          <button
+                            key={cup.id}
+                            type="button"
+                            onClick={() => handleCupChange(cup.id)}
+                            className={`cursor-pointer p-3 rounded-[16px] border text-left flex items-start justify-between transition-all ${
+                              selectedCupCode === cup.id
+                                ? "border-[#8E0E24] bg-[#FDF2F4] ring-2 ring-[#8E0E24]/20"
+                                : "border-[#E5E7EB] bg-white hover:border-[#D1D5DB]"
+                            }`}
+                          >
+                            <div>
+                              <p className="font-bold text-xs text-[#111827] leading-tight">{cup.name}</p>
+                              <p className="text-[11px] text-[#6B7280] mt-0.5">
+                                {cup.size} · {cup.material} · {cup.moq}
+                              </p>
+                            </div>
+                            {selectedCupCode === cup.id && (
+                              <Check className="w-4 h-4 text-[#8E0E24] shrink-0 mt-0.5" />
+                            )}
+                          </button>
+                        ))}
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* 2. Upload / Preview Foto Produk (2-3 Foto) & Foto Tutup Cup */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                  <label className="text-xs font-bold text-[#111827] uppercase tracking-wider block">
                     2. Foto Produk (Mendukung 2-3 Foto) &amp; Foto Tutup Cup
                   </label>
-                  <span className="text-[11px] font-semibold text-slate-500">Auto-Fit 4:3 Sesuai Template</span>
+                  <span className="text-[11px] font-semibold text-[#6B7280]">Auto-Fit 4:3 Sesuai Template</span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-2xl border border-slate-200 bg-slate-50">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-[16px] border border-[#E5E7EB] bg-[#F8F9FA]">
                   {/* Slot 1: Foto Utama */}
                   <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-bold text-slate-700">Foto 1 (Utama) *</span>
+                    <span className="text-[11px] font-bold text-[#111827]">Foto 1 (Utama) *</span>
                     <div 
                       onClick={() => productFileInputRef.current?.click()}
-                      className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-white border-2 border-dashed border-red-300 hover:border-red-600 cursor-pointer shadow-xs group"
+                      className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-white border-2 border-dashed border-[#8E0E24]/40 hover:border-[#8E0E24] cursor-pointer group"
                     >
                       <img src={photoPreview} alt="Foto 1" className="w-full h-full object-cover" />
                       <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
@@ -1621,7 +1697,7 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => productFileInputRef.current?.click()}
-                      className="cursor-pointer text-[11px] font-bold text-red-700 border border-red-200 bg-white hover:bg-red-50 py-1.5 px-2 rounded-lg text-center"
+                      className="cursor-pointer text-[11px] font-bold text-[#8E0E24] border border-[#8E0E24]/25 bg-white hover:bg-[#FDF2F4] py-1.5 px-2 rounded-lg text-center"
                     >
                       Upload Foto 1
                     </button>
@@ -1636,10 +1712,10 @@ export default function AdminDashboard() {
 
                   {/* Slot 2: Foto 2 */}
                   <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-bold text-slate-700">Foto 2 (Opsional)</span>
+                    <span className="text-[11px] font-bold text-[#111827]">Foto 2 (Opsional)</span>
                     <div 
                       onClick={() => productFile2Ref.current?.click()}
-                      className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-white border-2 border-dashed border-slate-200 hover:border-red-400 cursor-pointer shadow-xs group flex items-center justify-center"
+                      className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-white border-2 border-dashed border-[#E5E7EB] hover:border-[#8E0E24]/60 cursor-pointer group flex items-center justify-center"
                     >
                       {photoPreview2 ? (
                         <>
@@ -1649,8 +1725,8 @@ export default function AdminDashboard() {
                           </div>
                         </>
                       ) : (
-                        <div className="text-center p-2 text-slate-400">
-                          <Plus className="w-5 h-5 mx-auto mb-1 text-slate-400" />
+                        <div className="text-center p-2 text-[#6B7280]">
+                          <Plus className="w-5 h-5 mx-auto mb-1 text-[#6B7280]" />
                           <span className="text-[10px] block">Tambah Foto 2</span>
                         </div>
                       )}
@@ -1658,7 +1734,7 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => productFile2Ref.current?.click()}
-                      className="cursor-pointer text-[11px] font-bold text-slate-700 border border-slate-200 bg-white hover:bg-slate-50 py-1.5 px-2 rounded-lg text-center"
+                      className="cursor-pointer text-[11px] font-bold text-[#111827] border border-[#E5E7EB] bg-white hover:bg-[#F3F4F6] py-1.5 px-2 rounded-lg text-center"
                     >
                       {photoPreview2 ? "Ganti Foto 2" : "Upload Foto 2"}
                     </button>
@@ -1673,10 +1749,10 @@ export default function AdminDashboard() {
 
                   {/* Slot 3: Foto 3 */}
                   <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-bold text-slate-700">Foto 3 (Opsional)</span>
+                    <span className="text-[11px] font-bold text-[#111827]">Foto 3 (Opsional)</span>
                     <div 
                       onClick={() => productFile3Ref.current?.click()}
-                      className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-white border-2 border-dashed border-slate-200 hover:border-red-400 cursor-pointer shadow-xs group flex items-center justify-center"
+                      className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-white border-2 border-dashed border-[#E5E7EB] hover:border-[#8E0E24]/60 cursor-pointer group flex items-center justify-center"
                     >
                       {photoPreview3 ? (
                         <>
@@ -1686,8 +1762,8 @@ export default function AdminDashboard() {
                           </div>
                         </>
                       ) : (
-                        <div className="text-center p-2 text-slate-400">
-                          <Plus className="w-5 h-5 mx-auto mb-1 text-slate-400" />
+                        <div className="text-center p-2 text-[#6B7280]">
+                          <Plus className="w-5 h-5 mx-auto mb-1 text-[#6B7280]" />
                           <span className="text-[10px] block">Tambah Foto 3</span>
                         </div>
                       )}
@@ -1695,7 +1771,7 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => productFile3Ref.current?.click()}
-                      className="cursor-pointer text-[11px] font-bold text-slate-700 border border-slate-200 bg-white hover:bg-slate-50 py-1.5 px-2 rounded-lg text-center"
+                      className="cursor-pointer text-[11px] font-bold text-[#111827] border border-[#E5E7EB] bg-white hover:bg-[#F3F4F6] py-1.5 px-2 rounded-lg text-center"
                     >
                       {photoPreview3 ? "Ganti Foto 3" : "Upload Foto 3"}
                     </button>
@@ -1710,10 +1786,10 @@ export default function AdminDashboard() {
 
                   {/* Slot 4: Foto Tutup Cup (Lid) */}
                   <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-bold text-red-700">Foto Tutup Cup *</span>
+                    <span className="text-[11px] font-bold text-[#8E0E24]">Foto Tutup Cup *</span>
                     <div 
                       onClick={() => lidFileInputRef.current?.click()}
-                      className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-white border-2 border-dashed border-emerald-300 hover:border-emerald-600 cursor-pointer shadow-xs group flex items-center justify-center"
+                      className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-white border-2 border-dashed border-[#0D8A4E]/40 hover:border-[#0D8A4E] cursor-pointer group flex items-center justify-center"
                     >
                       {lidPhotoPreview ? (
                         <>
@@ -1723,7 +1799,7 @@ export default function AdminDashboard() {
                           </div>
                         </>
                       ) : (
-                        <div className="text-center p-2 text-emerald-700 w-full h-full relative flex items-center justify-center">
+                        <div className="text-center p-2 text-[#0D8A4E] w-full h-full relative flex items-center justify-center">
                           <img src="/assets/lid_flat.jpeg" alt="Preset Tutup" className="w-full h-full object-cover absolute inset-0 opacity-80" />
                           <div className="relative z-10 bg-white/80 backdrop-blur-xs px-2 py-1 rounded-md text-[10px] font-bold">
                             Default Datar
@@ -1734,7 +1810,7 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => lidFileInputRef.current?.click()}
-                      className="cursor-pointer text-[11px] font-bold text-emerald-800 border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 py-1.5 px-2 rounded-lg text-center"
+                      className="cursor-pointer text-[11px] font-bold text-[#0D8A4E] border border-[#A7F3D0] bg-[#ECFDF3] hover:bg-[#D1FAE5] py-1.5 px-2 rounded-lg text-center"
                     >
                       {lidPhotoPreview ? "Ganti Foto Tutup" : "Upload Foto Tutup"}
                     </button>
@@ -1749,12 +1825,12 @@ export default function AdminDashboard() {
                 </div>
 
                 {/* Slot Foto Spesifik per Ukuran Cup (12 oz - 22 oz) */}
-                <div className="mt-3 p-3.5 rounded-2xl border border-slate-200 bg-white">
+                <div className="mt-3 p-3.5 rounded-[16px] border border-[#E5E7EB] bg-white">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                    <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider">
+                    <span className="text-[11px] font-bold text-[#111827] uppercase tracking-wider">
                       Foto per Ukuran Cup (Otomatis Tampil Saat Customer Ganti Ukuran)
                     </span>
-                    <span className="text-[10px] font-semibold text-red-700 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
+                    <span className="text-[10px] font-semibold text-[#8E0E24] bg-[#FDF2F4] px-2 py-0.5 rounded-full border border-[#8E0E24]/20 whitespace-nowrap">
                       Klik Ukuran untuk Ganti Foto
                     </span>
                   </div>
@@ -1771,13 +1847,13 @@ export default function AdminDashboard() {
                           }}
                           className={`cursor-pointer rounded-xl border p-1.5 flex flex-col items-center gap-1 transition-all ${
                             isCurrentSize
-                              ? "border-red-700 bg-red-50/40 ring-1 ring-red-200"
-                              : "border-slate-200 hover:border-red-300"
+                              ? "border-[#8E0E24] bg-[#FDF2F4] ring-1 ring-[#8E0E24]/30"
+                              : "border-[#E5E7EB] hover:border-[#8E0E24]/40"
                           }`}
                         >
-                          <div className="relative aspect-[4/3] w-full rounded-lg overflow-hidden bg-slate-100">
+                          <div className="relative aspect-[4/3] w-full rounded-lg overflow-hidden bg-[#F5F6F8]">
                             <img src={szImg} alt={`Ukuran ${sz}`} className="w-full h-full object-cover" />
-                            <span className="absolute top-1 left-1 bg-black/70 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+                            <span className="absolute top-1 left-1 bg-[#111827]/75 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
                               {sz}
                             </span>
                           </div>
@@ -1788,7 +1864,7 @@ export default function AdminDashboard() {
                               setEditingSizeKey(sz);
                               sizeFileInputRef.current?.click();
                             }}
-                            className="cursor-pointer w-full text-[10px] font-bold text-red-700 hover:underline text-center py-0.5"
+                            className="cursor-pointer w-full text-[10px] font-bold text-[#8E0E24] hover:underline text-center py-0.5"
                           >
                             Ganti {sz}
                           </button>
@@ -1809,15 +1885,15 @@ export default function AdminDashboard() {
               {/* 3. Smart Matching: Pasangan Tutup Otomatis */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-red-700" />
+                  <label className="text-xs font-bold text-[#111827] uppercase tracking-wider flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#8E0E24]" />
                     3. Setup Pasangan Tutup yang Cocok
                   </label>
-                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                  <span className="text-[11px] font-semibold text-[#0D8A4E] bg-[#ECFDF3] px-2 py-0.5 rounded-full border border-[#A7F3D0] whitespace-nowrap">
                     Smart Match 95mm
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mb-3">
+                <p className="text-xs text-[#6B7280] mb-3">
                   Pilih tutup yang ingin di-bundling/dijual bareng cup ini. Pembeli bisa memilih di web toko:
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1828,17 +1904,17 @@ export default function AdminDashboard() {
                         key={lid.id}
                         type="button"
                         onClick={() => toggleLid(lid.name)}
-                        className={`cursor-pointer p-3 rounded-2xl border text-left transition-all ${
+                        className={`cursor-pointer p-3 rounded-[16px] border text-left transition-all ${
                           isSelected
-                            ? "border-emerald-600 bg-emerald-50/40 ring-1 ring-emerald-300"
-                            : "border-slate-200 bg-white hover:border-slate-300 text-slate-600"
+                            ? "border-[#0D8A4E] bg-[#ECFDF3] ring-1 ring-[#0D8A4E]/30"
+                            : "border-[#E5E7EB] bg-white hover:border-[#D1D5DB] text-[#6B7280]"
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold text-slate-400">{lid.tag}</span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-emerald-700" />}
+                          <span className="text-[10px] font-bold text-[#6B7280]">{lid.tag}</span>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-[#0D8A4E]" />}
                         </div>
-                        <p className="text-xs font-bold text-slate-900 mt-1 leading-snug">{lid.name}</p>
+                        <p className="text-xs font-bold text-[#111827] mt-1 leading-snug">{lid.name}</p>
                       </button>
                     );
                   })}
@@ -1848,41 +1924,41 @@ export default function AdminDashboard() {
               {/* 5. Detail Harga, Tag & Deskripsi */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-1.5">
+                  <label className="text-xs font-bold text-[#111827] uppercase tracking-wider block mb-1.5">
                     Harga Jual per Pcs (Rp)
                   </label>
                   <input
                     type="number"
                     value={productPrice}
                     onChange={(e) => setProductPrice(e.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-red-300"
+                    className="bento-input tabular-nums text-sm font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block mb-1.5">
+                  <label className="text-xs font-bold text-[#111827] uppercase tracking-wider block mb-1.5">
                     Minimal Order (MOQ)
                   </label>
                   <input
                     type="text"
                     value={productMoq}
                     onChange={(e) => setProductMoq(e.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-red-300"
+                    className="bento-input text-sm font-semibold"
                   />
                 </div>
               </div>
 
               {/* Submit Buttons */}
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+              <div className="pt-4 border-t border-[#E5E7EB] flex items-center justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="cursor-pointer px-5 py-2.5 rounded-full border border-slate-200 text-slate-600 font-semibold text-sm hover:bg-slate-50"
+                  className="btn-secondary px-5 py-2.5 text-sm"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="cursor-pointer px-7 py-2.5 rounded-full bg-red-700 hover:bg-red-800 text-white font-bold text-sm shadow-md transition-colors"
+                  className="btn-brand px-7 py-2.5 text-sm"
                 >
                   Simpan &amp; Tayangkan di Toko
                 </button>
@@ -1894,33 +1970,34 @@ export default function AdminDashboard() {
 
       {/* MODAL GANTI PASSWORD ADMIN */}
       {showPasswordModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 sm:p-8">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111827]/50 backdrop-blur-sm animate-fade-in">
+          <div className="relative w-full max-w-md bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_8px_24px_rgba(17,24,39,0.08)] p-6 sm:p-8">
+            <div className="flex items-center justify-between pb-4 border-b border-[#E5E7EB]">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-red-50 text-red-700">
+                <div className="p-2 rounded-xl bg-[#FDF2F4] text-[#8E0E24]">
                   <KeyRound className="w-5 h-5" />
                 </div>
-                <h3 className="text-lg font-bold text-slate-900">Ubah Password Admin</h3>
+                <h3 className="text-lg font-bold text-[#111827]">Ubah Password Admin</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPasswordModal(false)}
-                className="cursor-pointer text-slate-400 hover:text-slate-600 p-1"
+                className="cursor-pointer text-[#6B7280] hover:text-[#111827] p-1"
+                aria-label="Tutup"
               >
-                ✕
+                <X className="w-5 h-5" />
               </button>
             </div>
 
             {passwordError && (
-              <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+              <div className="mt-4 p-3 rounded-xl bg-[#FDF2F4] border border-[#8E0E24]/25 text-[#8E0E24] text-xs font-medium">
                 {passwordError}
               </div>
             )}
 
             <form onSubmit={handleChangePassword} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1.5">
                   Password Baru
                 </label>
                 <input
@@ -1929,12 +2006,12 @@ export default function AdminDashboard() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimal 6 karakter"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm outline-none focus:ring-2 focus:ring-red-400"
+                  className="bento-input text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider mb-1.5">
                   Konfirmasi Password Baru
                 </label>
                 <input
@@ -1943,7 +2020,7 @@ export default function AdminDashboard() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Ulangi password baru"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm outline-none focus:ring-2 focus:ring-red-400"
+                  className="bento-input text-sm"
                 />
               </div>
 
@@ -1951,13 +2028,13 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   onClick={() => setShowPasswordModal(false)}
-                  className="cursor-pointer px-4 py-2 rounded-full border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  className="btn-secondary px-4 py-2 text-xs"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="cursor-pointer px-5 py-2 rounded-full bg-red-700 hover:bg-red-800 text-white text-xs font-bold transition-colors shadow-sm"
+                  className="btn-brand px-5 py-2 text-xs"
                 >
                   Simpan Password
                 </button>

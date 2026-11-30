@@ -18,15 +18,17 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, error: 'Turnstile token missing' });
     }
 
-    // Use environment secret key if set, or production Cloudflare Turnstile Secret Key
-    const secretKey = process.env.CLOUDFLARE_SECRET_KEY || '1x0000000000000000000000000000000AA';
+    const secretKey = process.env.CLOUDFLARE_SECRET_KEY;
+    if (!secretKey) {
+      return res.status(503).json({ success: false, error: 'Konfigurasi keamanan Turnstile server belum disetel.' });
+    }
 
     // Helper untuk memverifikasi token ke Cloudflare siteverify
     async function verifyWithSecret(sec) {
       const formData = new URLSearchParams();
       formData.append('secret', sec);
       formData.append('response', token);
-      const ip = req.headers['x-forwarded-for'] || req.headers['x-real-ip'];
+      const ip = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.headers['x-real-ip'];
       if (ip) {
         formData.append('remoteip', String(ip).split(',')[0].trim());
       }
@@ -41,15 +43,7 @@ export default async function handler(req, res) {
       return await cfRes.json().catch(() => ({}));
     }
 
-    let outcome = await verifyWithSecret(secretKey);
-
-    // Jika gagal dengan secret production (misal saat diuji di domain *.vercel.app dengan test sitekey), coba test secret
-    if (!outcome?.success) {
-      const testOutcome = await verifyWithSecret('1x0000000000000000000000000000000AA');
-      if (testOutcome?.success) {
-        outcome = testOutcome;
-      }
-    }
+    const outcome = await verifyWithSecret(secretKey);
 
     if (outcome?.success) {
       return res.status(200).json({ success: true, message: 'Cloudflare Turnstile verified' });

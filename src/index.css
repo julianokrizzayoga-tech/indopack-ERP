@@ -1,14 +1,61 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --build-rev: "20261125-0645";
+  --bg-canvas: #F5F6F8;
+  --bg-card: #FFFFFF;
+  --bg-secondary: #F2F4F7;
+  --border-subtle: #E5E7EB;
+  --brand-crimson: #8E0E24;
+  --brand-crimson-hover: #760B1E;
+  --text-primary: #111827;
+  --text-secondary: #6B7280;
+}
+
+.bg-arch-grid {
+  background-color: #F5F6F8;
+  background-image:
+    linear-gradient(to right, rgba(17, 24, 39, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 24, 39, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@layer components {
+  .bento-card {
+    @apply bg-white rounded-[16px] border border-[#E5E7EB] shadow-[0_1px_3px_rgba(17,24,39,0.04)] min-w-0;
+  }
+
+  .bento-input {
+    @apply w-full px-3.5 py-2 bg-[#F2F4F7] border border-[#E5E7EB] rounded-xl text-[13px] font-medium text-[#111827] placeholder-[#6B7280] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#8E0E24]/20 focus:border-[#8E0E24] transition-colors;
+  }
+
+  .btn-brand {
+    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#8E0E24] hover:bg-[#760B1E] text-white text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F2F4F7] hover:bg-[#E5E7EB] text-[#111827] border border-[#E5E7EB] text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50;
+  }
+}
+
+.num-mono {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 html {
   overflow-x: hidden;
+  max-width: 100%;
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
   box-sizing: border-box;
+  background-color: #F5F6F8;
+  color: #111827;
 }
 
 *, *:before, *:after {
@@ -17,20 +64,354 @@ html {
 
 body {
   overflow-x: hidden;
+  max-width: 100%;
   width: 100%;
   min-height: 100%;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  background-color: #F5F6F8;
+  color: #111827;
   margin: 0;
   padding: 0;
 }
 
 #root {
   overflow-x: hidden;
+  max-width: 100%;
   width: 100%;
   min-height: 100%;
 }
 
 .font-display,
 .font-sans {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: #CBD5E1;
+  border-radius: 9999px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background-color: #94A3B8;
+}
+
+.scrollbar-thin::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* ============================================================================
+   DARK MODE ENTERPRISE — CHARCOAL SLATE + DEEP CRIMSON (WCAG AA+)
+   Terskop khusus ke .indopack-admin-shell sehingga Form Login lama (#04)
+   dan dokumen @media print (PDF/Excel) tetap 100% Mode Terang bersih.
+   ============================================================================ */
+html.dark .indopack-admin-shell {
+  --bg-canvas: #0B0E14;
+  --bg-card: #131722;
+  --bg-secondary: #1A202E;
+  --border-subtle: #262D3D;
+  --text-primary: #F3F4F6;
+  --text-secondary: #9CA3AF;
+  background-color: #0B0E14 !important;
+  color: #F3F4F6 !important;
+}
+
+html.dark .indopack-admin-shell header,
+html.dark .indopack-admin-shell .bento-card,
+html.dark .indopack-admin-shell .bg-white {
+  background-color: #131722 !important;
+  border-color: #262D3D !important;
+  color: #F3F4F6;
+}
+
+html.dark .indopack-admin-shell .bg-\[\#F8F9FA\],
+html.dark .indopack-admin-shell .bg-\[\#F5F6F8\],
+html.dark .indopack-admin-shell .bg-\[\#F9FAFB\],
+html.dark .indopack-admin-shell .bg-\[\#F2F4F7\],
+html.dark .indopack-admin-shell .bg-\[\#F3F4F6\] {
+  background-color: #1A202E !important;
+}
+
+html.dark .indopack-admin-shell .bento-input,
+html.dark .indopack-admin-shell input:not([type="checkbox"]):not([type="radio"]):not([data-naked-input="true"]):not(.bg-transparent),
+html.dark .indopack-admin-shell select,
+html.dark .indopack-admin-shell textarea {
+  background-color: #131722 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #F1F5F9 !important;
+  color-scheme: dark;
+}
+
+html.dark .indopack-admin-shell input[data-naked-input="true"],
+html.dark .indopack-admin-shell input.bg-transparent {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  color: #F1F5F9 !important;
+}
+
+html.dark .indopack-admin-shell select option,
+html.dark .indopack-admin-shell select optgroup {
+  background-color: #131722 !important;
+  color: #F1F5F9 !important;
+}
+
+html.dark .indopack-admin-shell .bento-input:focus,
+html.dark .indopack-admin-shell input:not([type="checkbox"]):not([type="radio"]):not([data-naked-input="true"]):not(.bg-transparent):focus,
+html.dark .indopack-admin-shell select:focus,
+html.dark .indopack-admin-shell textarea:focus,
+html.dark .indopack-admin-shell .focus\:bg-white:focus,
+html.dark .indopack-admin-shell .focus\:bg-\[\#F3F4F6\]:focus {
+  background-color: #131722 !important;
+  border-color: #8E0E24 !important;
+  color: #F8FAFC !important;
+}
+
+html.dark .indopack-admin-shell .bento-input::placeholder,
+html.dark .indopack-admin-shell input::placeholder,
+html.dark .indopack-admin-shell textarea::placeholder {
+  color: #94A3B8 !important;
+}
+
+html.dark .indopack-admin-shell .btn-secondary {
+  background-color: #1A202E !important;
+  border-color: #262D3D !important;
+  color: #F1F5F9 !important;
+}
+
+html.dark .indopack-admin-shell .btn-secondary:hover {
+  background-color: #1E2536 !important;
+  color: #FFFFFF !important;
+}
+
+/* Sapu bersih seluruh permukaan terang Tailwind & hover state agar ZERO white-on-white */
+html.dark .indopack-admin-shell .bg-gray-50,
+html.dark .indopack-admin-shell .bg-gray-100,
+html.dark .indopack-admin-shell .bg-slate-50,
+html.dark .indopack-admin-shell .bg-slate-100,
+html.dark .indopack-admin-shell .bg-zinc-100 {
+  background-color: #1A202E !important;
+}
+
+html.dark .indopack-admin-shell .border-gray-200,
+html.dark .indopack-admin-shell .border-slate-200 {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark .indopack-admin-shell .text-gray-900,
+html.dark .indopack-admin-shell .text-gray-800,
+html.dark .indopack-admin-shell .text-gray-700,
+html.dark .indopack-admin-shell .text-slate-900,
+html.dark .indopack-admin-shell .text-slate-800,
+html.dark .indopack-admin-shell .text-slate-700 {
+  color: #F1F5F9 !important;
+}
+
+html.dark .indopack-admin-shell .text-gray-600,
+html.dark .indopack-admin-shell .text-gray-500,
+html.dark .indopack-admin-shell .text-slate-600,
+html.dark .indopack-admin-shell .text-slate-500,
+html.dark .indopack-admin-shell .text-slate-400 {
+  color: #94A3B8 !important;
+}
+
+html.dark .indopack-admin-shell .hover\:bg-white:hover,
+html.dark .indopack-admin-shell .hover\:bg-white\/60:hover,
+html.dark .indopack-admin-shell .hover\:bg-gray-50:hover,
+html.dark .indopack-admin-shell .hover\:bg-gray-100:hover,
+html.dark .indopack-admin-shell .hover\:bg-slate-50:hover,
+html.dark .indopack-admin-shell .hover\:bg-slate-100:hover,
+html.dark .indopack-admin-shell .hover\:bg-slate-300:hover,
+html.dark .indopack-admin-shell .hover\:bg-zinc-100:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#F8F9FA\]:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#F5F6F8\]:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#F5F6F8\]\/50:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#F5F6F8\]\/60:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#F5F6F8\]\/70:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#F9FAFB\]:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#F2F4F7\]:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#F2F4F7\]\/50:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#F3F4F6\]:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#E5E7EB\]:hover {
+  background-color: #1E2536 !important;
+  color: #F8FAFC !important;
+}
+
+html.dark .indopack-admin-shell .hover\:bg-\[\#FDF2F4\]:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#FDF2F4\]\/35:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#FDF2F4\]\/50:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#FDF2F4\]\/60:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#FCE7EB\]:hover,
+html.dark .indopack-admin-shell .hover\:bg-rose-50:hover,
+html.dark .indopack-admin-shell .hover\:bg-red-50:hover {
+  background-color: rgba(142, 14, 36, 0.28) !important;
+  color: #FDA4AF !important;
+}
+
+html.dark .indopack-admin-shell .hover\:bg-\[\#ECFDF3\]:hover,
+html.dark .indopack-admin-shell .hover\:bg-\[\#D1FAE5\]:hover,
+html.dark .indopack-admin-shell .hover\:bg-emerald-50:hover {
+  background-color: #0D281E !important;
+  color: #34D399 !important;
+}
+
+html.dark .indopack-admin-shell .hover\:bg-amber-50:hover,
+html.dark .indopack-admin-shell .hover\:bg-blue-50:hover {
+  background-color: #1E2536 !important;
+  color: #F8FAFC !important;
+}
+
+html.dark .indopack-admin-shell .hover\:text-\[\#111827\]:hover,
+html.dark .indopack-admin-shell .hover\:text-gray-900:hover,
+html.dark .indopack-admin-shell .hover\:text-slate-900:hover {
+  color: #FFFFFF !important;
+}
+
+html.dark .indopack-admin-shell .bg-rose-50,
+html.dark .indopack-admin-shell .bg-rose-50\/30 {
+  background-color: rgba(142, 14, 36, 0.22) !important;
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
+
+html.dark .indopack-admin-shell .text-rose-700 {
+  color: #FDA4AF !important;
+}
+
+html.dark .indopack-admin-shell .bg-emerald-50,
+html.dark .indopack-admin-shell .bg-emerald-50\/30,
+html.dark .indopack-admin-shell .bg-emerald-50\/40 {
+  background-color: #0D281E !important;
+  border-color: #164E38 !important;
+}
+
+html.dark .indopack-admin-shell .text-emerald-700,
+html.dark .indopack-admin-shell .text-emerald-800 {
+  color: #34D399 !important;
+}
+
+html.dark .indopack-admin-shell .bg-amber-50,
+html.dark .indopack-admin-shell .bg-amber-50\/50 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+
+html.dark .indopack-admin-shell .text-amber-700,
+html.dark .indopack-admin-shell .text-amber-800 {
+  color: #FBBF24 !important;
+}
+
+html.dark .indopack-admin-shell .border-\[\#E5E7EB\],
+html.dark .indopack-admin-shell .divide-\[\#E5E7EB\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #262D3D !important;
+}
+
+html.dark .indopack-admin-shell .text-\[\#111827\],
+html.dark .indopack-admin-shell .text-\[\#374151\],
+html.dark .indopack-admin-shell .text-\[\#4B5563\] {
+  color: #F3F4F6 !important;
+}
+
+html.dark .indopack-admin-shell .text-\[\#6B7280\],
+html.dark .indopack-admin-shell .text-\[\#9CA3AF\] {
+  color: #9CA3AF !important;
+}
+
+html.dark .indopack-admin-shell .text-\[\#8E0E24\] {
+  color: #FB7185 !important;
+}
+
+html.dark .indopack-admin-shell .bg-\[\#FDF2F4\],
+html.dark .indopack-admin-shell .bg-\[\#FDF2F4\]\/60,
+html.dark .indopack-admin-shell .bg-\[\#FDF2F4\]\/40,
+html.dark .indopack-admin-shell .bg-\[\#FDF2F4\]\/30 {
+  background-color: rgba(142, 14, 36, 0.24) !important;
+  border-color: #8E0E24 !important;
+  color: #FDA4AF !important;
+}
+
+html.dark .indopack-admin-shell .bg-\[\#ECFDF3\],
+html.dark .indopack-admin-shell .bg-\[\#ECFDF3\]\/70,
+html.dark .indopack-admin-shell .bg-\[\#ECFDF5\] {
+  background-color: #0D281E !important;
+  border-color: #164E38 !important;
+  color: #34D399 !important;
+}
+
+html.dark .indopack-admin-shell .text-\[\#0C844B\],
+html.dark .indopack-admin-shell .text-\[\#0D8A4E\] {
+  color: #34D399 !important;
+}
+
+/* Hover baris seluruh tabel di Mode Gelap: slate gelap lembut, tidak pernah putih silau */
+html.dark .indopack-admin-shell tbody tr:hover {
+  background-color: #1E2536 !important;
+}
+
+html.dark .indopack-admin-shell .bg-\[\#FEF3C7\],
+html.dark .indopack-admin-shell .bg-\[\#FEF3C7\]\/60 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+  color: #FBBF24 !important;
+}
+
+html.dark .indopack-admin-shell .text-\[\#B45309\],
+html.dark .indopack-admin-shell .text-\[\#92400E\] {
+  color: #FBBF24 !important;
+}
+
+html.dark .indopack-admin-shell .bg-\[\#EFF6FF\] {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+  color: #60A5FA !important;
+}
+
+html.dark .indopack-admin-shell .text-\[\#1D4ED8\] {
+  color: #60A5FA !important;
+}
+
+/* Proteksi Bingkai Logo Bank, QRIS & Ekspedisi: wajib tetap putih bersih #FFFFFF */
+html.dark .indopack-admin-shell .brand-logo-frame {
+  background-color: #FFFFFF !important;
+  border-color: #374151 !important;
+}
+
+/* Proteksi Grafik SVG (hanya chart-svg agar ikon Lucide seperti <Download> tetap menggunakan currentColor utuh) */
+html.dark .indopack-admin-shell .chart-svg text {
+  fill: #9CA3AF;
+}
+
+html.dark .indopack-admin-shell .chart-svg line.chart-grid-line {
+  stroke: #262D3D;
+}
+
+/* Proteksi Cetak PDF: selalu latar putih & teks hitam */
+@media print {
+  html.dark,
+  html.dark body,
+  html.dark .indopack-admin-shell,
+  html.dark .indopack-admin-shell .bento-card {
+    background-color: #FFFFFF !important;
+    color: #111827 !important;
+    border-color: #E5E7EB !important;
+  }
 }

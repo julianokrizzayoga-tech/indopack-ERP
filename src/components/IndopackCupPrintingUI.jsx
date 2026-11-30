@@ -1,6 +1,6 @@
 import { urlKecil } from "../utils/gambar";
 import { useState, useEffect } from "react";
-import { getLiveBrands, getLiveProducts, syncAllBrands, syncAllProducts } from "../utils/api";
+import { getLiveBrands, getLiveProducts, ensureCleanLocalCache } from "../utils/api";
 import { Link } from "react-router-dom";
 import { defaultInitialProducts, defaultInitialBrands, sizePresetImages } from "./AdminDashboard";
 import {
@@ -290,46 +290,13 @@ function BrandLogoTile({ b }) {
 export default function IndopackCupPrintingUI() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [liveBrands, setLiveBrands] = useState(() => {
-    try {
-      const saved = localStorage.getItem("indopack_custom_brands");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          const dummyNames = [
-            "Kopi Kenangan Senja",
-            "Boba Time Official",
-            "Roastery Nusantara",
-            "Warung Kopi Ojo Lali",
-            "Es Teh Nirmala",
-            "Kedai Susu Murni",
-            "Teman Nongkrong",
-            "Daily Matcha Bar"
-          ];
-          const filtered = parsed.filter(
-            (b) => b && b.active !== false && !dummyNames.includes(b.name) && !String(b.id).match(/^b[1-8]$/)
-          );
-          if (filtered.length > 0) return filtered;
-        }
-      }
-    } catch (e) {}
+    ensureCleanLocalCache();
     return defaultInitialBrands;
   });
 
-  const [liveProducts, setLiveProducts] = useState(() => {
-    try {
-      const saved = localStorage.getItem("indopack_custom_products");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const realOnly = parsed.filter((p) => p && p.active !== false && !isDummyProduct(p));
-          if (realOnly.length > 0) return realOnly;
-        }
-      }
-    } catch (e) {}
-    return defaultInitialProducts;
-  });
+  const [liveProducts, setLiveProducts] = useState(defaultInitialProducts);
 
-  // Sinkronisasi otomatis dua arah (LocalStorage Laptop <-> Cloud Firestore API <-> HP)
+  // Sinkronisasi otomatis satu arah dari server SSOT ke Storefront (0 dummy, 0 pushback stale localStorage)
   useEffect(() => {
     const dummyNames = [
       "Kopi Kenangan Senja",
@@ -343,79 +310,38 @@ export default function IndopackCupPrintingUI() {
     ];
 
     async function loadAndSyncAll() {
-      // 1. Sinkronisasi Brands (Logo Customer)
+      // 1. Sinkronisasi Brands (Logo Customer) langsung dari server
       try {
-        let localBrands = [];
-        try {
-          const savedB = localStorage.getItem("indopack_custom_brands");
-          if (savedB) {
-            const parsedB = JSON.parse(savedB);
-            if (Array.isArray(parsedB)) {
-              localBrands = parsedB.filter(
-                (b) => b && b.active !== false && !dummyNames.includes(b.name) && !String(b.id).match(/^b[1-8]$/)
-              );
-            }
-          }
-        } catch (_) {}
-
         const res = await getLiveBrands();
-        const apiBrands =
-          res && res.success && Array.isArray(res.data)
-            ? res.data.filter((b) => b && b.active !== false && !dummyNames.includes(b.name) && !String(b.id).match(/^b[1-8]$/))
-            : [];
-
-        const apiIds = new Set(apiBrands.map((b) => String(b.id)));
-        const localOnly = localBrands.filter((b) => !apiIds.has(String(b.id)));
-        const mergedBrands =
-          apiBrands.length > 0 || localBrands.length > 0
-            ? [...localOnly, ...apiBrands]
-            : defaultInitialBrands;
-
-        setLiveBrands(mergedBrands);
-        try {
-          localStorage.setItem("indopack_custom_brands", JSON.stringify(mergedBrands));
-        } catch (_) {}
-
-        if (localOnly.length > 0 || apiBrands.length === 0) {
-          syncAllBrands(mergedBrands).catch(() => {});
+        if (res && res.success && Array.isArray(res.data)) {
+          const apiBrands = res.data.filter(
+            (b) => b && b.active !== false && !dummyNames.includes(b.name) && !String(b.id).match(/^b[1-8]$/)
+          );
+          setLiveBrands(apiBrands);
+          try {
+            localStorage.setItem("indopack_custom_brands", JSON.stringify(apiBrands));
+          } catch (_) {}
         }
       } catch (err) {
         console.warn("Could not load live brands:", err);
       }
 
-      // 2. Sinkronisasi Products (Katalog Cup)
+      // 2. Sinkronisasi Products (Katalog Cup) langsung dari server
       try {
-        let localProds = [];
-        try {
-          const savedP = localStorage.getItem("indopack_custom_products");
-          if (savedP) {
-            const parsedP = JSON.parse(savedP);
-            if (Array.isArray(parsedP)) {
-              localProds = parsedP.filter((p) => p && p.active !== false && !isDummyProduct(p));
-            }
-          }
-        } catch (_) {}
-
         const prodRes = await getLiveProducts();
-        const apiProds =
-          prodRes && prodRes.success && Array.isArray(prodRes.data)
-            ? prodRes.data.filter((p) => p && p.active !== false && !isDummyProduct(p))
-            : [];
-
-        const apiProdIds = new Set(apiProds.map((p) => String(p.id)));
-        const localOnlyProds = localProds.filter((p) => !apiProdIds.has(String(p.id)));
-        const mergedProds =
-          apiProds.length > 0 || localProds.length > 0
-            ? [...localOnlyProds, ...apiProds]
-            : defaultInitialProducts;
-
-        setLiveProducts(mergedProds);
-        try {
-          localStorage.setItem("indopack_custom_products", JSON.stringify(mergedProds));
-        } catch (_) {}
-
-        if (localOnlyProds.length > 0 || apiProds.length === 0) {
-          syncAllProducts(mergedProds).catch(() => {});
+        if (prodRes && prodRes.success && Array.isArray(prodRes.data)) {
+          const apiProds = prodRes.data.filter(
+            (p) =>
+              p &&
+              p.active !== false &&
+              p.tampil_di_etalase !== false &&
+              p.tampilDiEtalase !== false &&
+              !isDummyProduct(p)
+          );
+          setLiveProducts(apiProds);
+          try {
+            localStorage.setItem("indopack_custom_products", JSON.stringify(apiProds));
+          } catch (_) {}
         }
       } catch (err) {
         console.warn("Could not load live products:", err);
@@ -487,7 +413,7 @@ export default function IndopackCupPrintingUI() {
           <nav className="hidden xl:flex items-center gap-8 text-sm sm:text-base font-semibold">
             <Link to="/katalog" className="hover:text-red-700 transition-colors">Katalog Cup</Link>
             <a href="#cara-pesan" className="hover:text-red-700 transition-colors">Cara Pesan</a>
-            <a href="#testimoni" className="hover:text-red-700 transition-colors">Klien Kami</a>
+            <a href="#klien" className="hover:text-red-700 transition-colors">Klien Kami</a>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -505,7 +431,7 @@ export default function IndopackCupPrintingUI() {
           <div className="xl:hidden border-t border-slate-100 px-5 py-4 flex flex-col gap-3 text-base font-semibold bg-white shadow-lg animate-fade-in">
             <Link to="/katalog" className="py-2 hover:text-red-700 transition-colors" onClick={() => setMenuOpen(false)}>Katalog Cup</Link>
             <a href="#cara-pesan" className="py-2 hover:text-red-700 transition-colors" onClick={() => setMenuOpen(false)}>Cara Pesan</a>
-            <a href="#testimoni" className="py-2 hover:text-red-700 transition-colors" onClick={() => setMenuOpen(false)}>Klien Kami</a>
+            <a href="#klien" className="py-2 hover:text-red-700 transition-colors" onClick={() => setMenuOpen(false)}>Klien Kami</a>
             <Link to="/kontak" className="py-2 hover:text-red-700 transition-colors" onClick={() => setMenuOpen(false)}>Hubungi Kami</Link>
             <Link
               to="/pesan"
@@ -537,11 +463,11 @@ export default function IndopackCupPrintingUI() {
             <span className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold tracking-wide bg-red-50 text-red-700 rounded-full px-3 sm:px-4 py-1.5 sm:py-2 mb-4 sm:mb-6">
               <Leaf className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Cup Printing Custom, Ramah Lingkungan
             </span>
-            <h1 className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold leading-[1.15] text-slate-900">
-              Cetak Cup Brandingmu Sendiri, <span className="text-red-700">Mulai 1.000 pcs</span>
+            <h1 className="font-display text-[36px] sm:text-[46px] lg:text-[52px] font-extrabold leading-[1.12] text-[#111827] tracking-tight">
+              Cetak Cup Brandingmu Sendiri, <span className="text-[#B5231E]">Mulai 1.000 pcs</span>
             </h1>
-            <p className="mt-4 sm:mt-6 text-slate-500 text-sm sm:text-base md:text-lg max-w-xl leading-relaxed">
-              IndoPack Lestari mencetak paper cup & PP cup custom untuk cafe, brand minuman, dan UMKM — full color, food grade BPOM, kirim ke seluruh Indonesia.
+            <p className="mt-4 sm:mt-6 text-[#6B7280] text-sm sm:text-base md:text-lg max-w-xl leading-relaxed">
+              IndoPack Lestari mencetak paper cup &amp; PP cup custom untuk cafe, brand minuman, dan UMKM — full color, food grade BPOM, kapasitas produksi 12 Juta pcs / bulan, kirim ke seluruh Indonesia.
             </p>
             <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
               <Link
@@ -557,9 +483,10 @@ export default function IndopackCupPrintingUI() {
                 Lihat Katalog
               </Link>
             </div>
-            <div className="mt-8 sm:mt-10 flex flex-wrap items-center gap-4 sm:gap-8 text-xs sm:text-sm text-slate-500">
-              <span className="flex items-center gap-1.5 sm:gap-2"><ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5 text-red-700" /> Food grade &amp; BPOM</span>
-              <span className="flex items-center gap-1.5 sm:gap-2"><Truck className="h-4 w-4 sm:h-5 sm:w-5 text-red-700" /> Kirim seluruh Indonesia</span>
+            <div className="mt-8 sm:mt-10 flex flex-wrap items-center gap-4 sm:gap-8 text-xs sm:text-sm text-[#6B7280] font-medium">
+              <span className="flex items-center gap-1.5 sm:gap-2 whitespace-nowrap"><ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5 text-[#B5231E]" /> Food grade &amp; BPOM</span>
+              <span className="flex items-center gap-1.5 sm:gap-2 whitespace-nowrap"><Printer className="h-4 w-4 sm:h-5 sm:w-5 text-[#B5231E]" /> 12 Juta pcs / bulan</span>
+              <span className="flex items-center gap-1.5 sm:gap-2 whitespace-nowrap"><Truck className="h-4 w-4 sm:h-5 sm:w-5 text-[#B5231E]" /> Kirim seluruh Indonesia</span>
             </div>
           </div>
 
@@ -665,19 +592,18 @@ export default function IndopackCupPrintingUI() {
         </div>
       </section>
 
-      {/* Brand Logos Klien & Mitra - Seamless FlexyCup Style */}
-      <section id="testimoni" className="py-12 sm:py-16 bg-white">
+      {/* Brand Logos Klien & Mitra Resmi */}
+      <section id="klien" className="py-12 sm:py-16 bg-white">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
           <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12">
             <p className="text-xs sm:text-sm font-extrabold tracking-widest uppercase text-slate-400 mb-2">
-              TRUSTED BY THE BEST
+              MITRA RESMI INDOPACK
             </p>
             <h2 className="font-display font-black text-xl sm:text-3xl text-slate-900 leading-tight">
-              Dipercaya 100+ Cafe &amp; Brand Minuman Nusantara
+              Dipercaya Berbagai Cafe &amp; Brand Minuman Nusantara
             </h2>
           </div>
 
-          {/* Clean Logos without containers, blending directly into UI */}
           {liveBrands.length > 0 ? (
             <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-14 md:gap-20">
               {liveBrands.map((b) => (
@@ -687,7 +613,7 @@ export default function IndopackCupPrintingUI() {
           ) : (
             <div className="text-center py-6">
               <p className="text-slate-400 text-xs sm:text-sm font-medium">
-                Logo brand dan mitra terpercaya IndoPack Lestari sedang dipersiapkan.
+                Belum ada logo mitra terdaftar — tambahkan melalui menu Kelola Logo Mitra pada Web Admin.
               </p>
             </div>
           )}
