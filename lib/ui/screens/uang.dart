@@ -28,6 +28,7 @@ import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 import '../widgets/indopack_bento_kit.dart';
+import '../widgets/interactive_bank_wallet_stack.dart';
 import 'aturan_mutasi.dart';
 import 'ekspor.dart' show bagikanXlsx, pilihPeriodeEkspor;
 import 'order_sheets.dart' show pilihTanggal;
@@ -128,6 +129,20 @@ class _CashflowScreenState extends State<CashflowScreen> {
           ],
           bottom: StickyBar(children: [GkButton('Catat kas', icon: Icons.add_rounded, wide: true, onTap: () => catatKasSheet(context))]),
           children: [
+            Builder(builder: (context) {
+              final rekAktif = gk.rekening.all.where((m) => m.aktif).toList();
+              final byId = <String, double>{
+                for (final m in rekAktif) m.id: saldo[m.nama] ?? 0.0,
+              };
+              return Interactive3DBankCardStack(
+                totalSaldo: total,
+                rekeningAktif: rekAktif,
+                rekeningUtama: gk.rekening.utama ?? rekAktif.firstOrNull,
+                saldoPerRekening: byId,
+                onCatatKas: (m) => catatKasSheet(context, rekeningAwal: m),
+              );
+            }),
+            gap14,
             IndoPackHeroCutoutCard(
               title: 'Saldo Semua Rekening',
               heroValue: rp(total),
@@ -605,7 +620,7 @@ class _LampiranKasSectionState extends State<_LampiranKasSection> {
 const _katMasuk = ['Penjualan tunai lain', 'Jual scrap', 'Bunga bank', 'Pendapatan lain'];
 
 /// Isian awal ([masukAwal], [jumlahAwal], ...) dipakai Rekonsiliasi untuk mencatat mutasi bank yang belum ada di buku kas.
-Future<void> catatKasSheet(BuildContext context, {bool masukAwal = false, double? jumlahAwal, String? tanggalAwal, String? keteranganAwal, String? kategoriAwal, bool rekeningBank = false}) {
+Future<void> catatKasSheet(BuildContext context, {bool masukAwal = false, double? jumlahAwal, String? tanggalAwal, String? keteranganAwal, String? kategoriAwal, bool rekeningBank = false, PaymentMethod? rekeningAwal}) {
   var masuk = masukAwal;
   // Kategori keluar dari Pengaturan → Kategori beban (tersinkron); masuk bawaan; + yang pernah dipakai.
   List<String> kategori(bool m) => daftarKategoriKas(m);
@@ -614,9 +629,10 @@ Future<void> catatKasSheet(BuildContext context, {bool masukAwal = false, double
   final jumlah = TextEditingController(text: jumlahAwal == null ? '' : angka(jumlahAwal.round())), ket = TextEditingController(text: keteranganAwal);
   final katLain = TextEditingController(text: kategoriAwal != null && !daftarAwal.contains(kategoriAwal) ? kategoriAwal : null);
   final rekening = gk.rekening.all.where((m) => m.aktif).toList();
-  PaymentMethod? rek = rekeningBank
-      ? (gk.rekening.utama ?? rekening.where((m) => !m.tunai).firstOrNull)
-      : (rekening.where((m) => m.tunai).firstOrNull ?? (rekening.isEmpty ? null : rekening.first));
+  PaymentMethod? rek = rekeningAwal ??
+      (rekeningBank
+          ? (gk.rekening.utama ?? rekening.where((m) => !m.tunai).firstOrNull)
+          : (rekening.where((m) => m.tunai).firstOrNull ?? (rekening.isEmpty ? null : rekening.first)));
   var tanggal = tanggalAwal ?? Formatters.getCurrentDateStr();
   String? foto;
   return showGkSheet<void>(

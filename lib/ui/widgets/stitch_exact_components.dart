@@ -218,114 +218,223 @@ class FloatingDynamicIslandNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
-    const inactiveCol = Color(0xFFCBD5E1);
+    final hasCenterAdd = onAdd != null && items.length >= 4;
+    final slotCount = hasCenterAdd ? items.length + 1 : items.length;
+    final activeSlot = hasCenterAdd ? (index >= 2 ? index + 1 : index) : index;
 
-    Widget buildTab(int i) {
-      final it = items[i];
-      final on = i == index;
+    Widget buildSlot(int slot) {
+      if (hasCenterAdd && slot == 2) {
+        return Expanded(
+          child: Semantics(
+            button: true,
+            label: 'Buat baru',
+            child: Tooltip(
+              message: 'Buat baru',
+              child: BentoTapScale(
+                onTap: onAdd,
+                child: Center(
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+                    ),
+                    child: const Icon(Icons.add_rounded, size: 22, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      final itemIndex = hasCenterAdd && slot > 2 ? slot - 1 : slot;
+      final it = items[itemIndex];
+      final on = itemIndex == index;
+
       return Expanded(
         child: Semantics(
           selected: on,
           button: true,
           label: it.badge > 0 ? '${it.label}, ${it.badge}' : it.label,
           excludeSemantics: true,
-          child: BentoTapScale(
-            onTap: () => onTap(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              decoration: BoxDecoration(
-                color: on ? StitchTokens.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Stack(clipBehavior: Clip.none, children: [
-                  Icon(on ? it.iconOn : it.icon, size: 20, color: on ? Colors.white : inactiveCol),
-                  if (it.badge > 0)
-                    Positioned(
-                      top: -5,
-                      right: -10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        constraints: const BoxConstraints(minWidth: 16),
-                        decoration: BoxDecoration(color: StitchTokens.primary, borderRadius: BorderRadius.circular(99)),
-                        child: Text(
-                          it.badge > 99 ? '99+' : '${it.badge}',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, height: 1.4),
-                        ),
-                      ),
-                    ),
-                ]),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Text(
-                      it.label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                        color: on ? Colors.white : inactiveCol,
-                      ),
+          child: Tooltip(
+            message: it.label,
+            child: BentoTapScale(
+              onTap: () => onTap(itemIndex),
+              child: SizedBox(
+                height: 60,
+                child: Center(
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 160),
+                    opacity: on ? 0.0 : 1.0,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Icon(it.icon, size: 22, color: const Color(0xFFCBD5E1)),
+                        if (it.badge > 0)
+                          Positioned(
+                            top: -5,
+                            right: -9,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5),
+                              constraints: const BoxConstraints(minWidth: 16),
+                              decoration: BoxDecoration(color: StitchTokens.primary, borderRadius: BorderRadius.circular(99)),
+                              child: Text(
+                                it.badge > 99 ? '99+' : '${it.badge}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, height: 1.4),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
-              ]),
+              ),
             ),
           ),
         ),
       );
     }
 
-    final hasCenterAdd = onAdd != null;
+    final activeItem = items[index.clamp(0, items.length - 1)];
+
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, bottom + 12),
-      child: Container(
-        height: 64,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: StitchTokens.navIsland,
-          borderRadius: BorderRadius.circular(33),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1),
-          boxShadow: const [BoxShadow(color: Color(0x380F172A), offset: Offset(0, 10), blurRadius: 24)],
-        ),
-        child: Row(children: [
-          if (hasCenterAdd) ...[
-            buildTab(0),
-            buildTab(1),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Semantics(
-                button: true,
-                label: 'Buat baru',
-                child: Material(
-                  color: StitchTokens.primary,
-                  shape: const CircleBorder(),
-                  elevation: 2,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onAdd,
-                    child: const SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: Icon(Icons.add_rounded, size: 24, color: Colors.white),
+      padding: EdgeInsets.fromLTRB(18, 18, 18, bottom + 16),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final slotW = slotCount > 0 ? w / slotCount : w;
+          final targetCenterX = slotW * (activeSlot + 0.5);
+
+          return TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: targetCenterX, end: targetCenterX),
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            builder: (context, notchCenterX, _) {
+              return SizedBox(
+                height: 60,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _LiquidNotchCapsulePainter(centerX: notchCenterX),
+                      ),
                     ),
-                  ),
+                    Row(children: [for (var s = 0; s < slotCount; s++) buildSlot(s)]),
+                    Positioned(
+                      left: notchCenterX - 24,
+                      top: -14,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: StitchTokens.primary,
+                            shape: BoxShape.circle,
+                            boxShadow: const [
+                              BoxShadow(color: Color(0x619B0B24), blurRadius: 16, offset: Offset(0, 6)),
+                            ],
+                          ),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.center,
+                            children: [
+                              Icon(activeItem.iconOn, size: 22, color: Colors.white),
+                              if (activeItem.badge > 0)
+                                Positioned(
+                                  top: -3,
+                                  right: -3,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                                    constraints: const BoxConstraints(minWidth: 16),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(color: StitchTokens.primary, width: 1.2),
+                                    ),
+                                    child: Text(
+                                      activeItem.badge > 99 ? '99+' : '${activeItem.badge}',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(color: StitchTokens.primary, fontSize: 9.5, fontWeight: FontWeight.w800, height: 1.35),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ),
-            buildTab(2),
-            buildTab(3),
-          ] else
-            for (var i = 0; i < items.length; i++) buildTab(i),
-        ]),
+              );
+            },
+          );
+        },
       ),
     );
   }
+}
+
+class _LiquidNotchCapsulePainter extends CustomPainter {
+  const _LiquidNotchCapsulePainter({required this.centerX});
+  final double centerX;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    const r = 30.0;
+    const notchHalfW = 33.0;
+    const notchDepth = 24.0;
+    final cx = centerX.clamp(r + notchHalfW + 4, w - r - notchHalfW - 4);
+
+    final path = Path()
+      ..moveTo(r, 0)
+      ..lineTo(cx - notchHalfW, 0)
+      ..cubicTo(
+        cx - notchHalfW * 0.58,
+        0,
+        cx - notchHalfW * 0.45,
+        notchDepth,
+        cx,
+        notchDepth,
+      )
+      ..cubicTo(
+        cx + notchHalfW * 0.45,
+        notchDepth,
+        cx + notchHalfW * 0.58,
+        0,
+        cx + notchHalfW,
+        0,
+      )
+      ..lineTo(w - r, 0)
+      ..arcToPoint(Offset(w, r), radius: const Radius.circular(r))
+      ..lineTo(w, h - r)
+      ..arcToPoint(Offset(w - r, h), radius: const Radius.circular(r))
+      ..lineTo(r, h)
+      ..arcToPoint(Offset(0, h - r), radius: const Radius.circular(r))
+      ..lineTo(0, r)
+      ..arcToPoint(const Offset(r, 0), radius: const Radius.circular(r))
+      ..close();
+
+    canvas.drawShadow(path, const Color(0x3D0F172A), 14, false);
+    canvas.drawPath(path, Paint()..color = const Color(0xFF141518));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.08)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiquidNotchCapsulePainter oldDelegate) => oldDelegate.centerX != centerX;
 }
 
 // ───────────────────────── 1b. Live Factory & Delivery Activity Pill ─────────────────────────

@@ -15,8 +15,10 @@ import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 import '../widgets/bento_effects.dart';
+import '../widgets/interactive_bank_wallet_stack.dart';
 import '../widgets/stitch_exact_components.dart';
 import 'galat_sinkron.dart';
+import 'uang.dart' show catatKasSheet;
 
 /// Pilihan rentang waktu Command Center.
 enum Rentang { hari, kemarin, minggu, bulan, tahun, semua, pilih }
@@ -184,12 +186,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           if (owner) ...[
                             const SizedBox(height: 12),
-                            StackedBankWalletDeck(
+                            Interactive3DBankCardStack(
                               totalSaldo: d.saldo,
                               rekeningAktif: rekAktif,
                               rekeningUtama: rekUtama,
                               saldoPerRekening: d.saldoRekening,
-                              growthPct: growth,
+                              onCatatKas: (rek) => catatKasSheet(context, rekeningAwal: rek),
                             ),
                             const SizedBox(height: 12),
                             TallCashflowBarChartCard(
