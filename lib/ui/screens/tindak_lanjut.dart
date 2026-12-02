@@ -9,6 +9,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 import '../../core/template_chat.dart';
 import 'kontak.dart' show bukaWa;
 import 'order_sheets.dart' show pilihTanggal;
@@ -37,6 +38,20 @@ class _TindakLanjutScreenState extends State<TindakLanjutScreen> {
           subtitle: 'Tagihan dan tugas yang perlu dikerjakan',
           back: true,
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Tindak Lanjut & Tagihan',
+              heroValue: gk.isOperator ? '${tugas.length} Tugas' : rpRingkas(antrean.fold(0.0, (a, x) => a + x.sisa)),
+              subtitle: gk.isOperator
+                  ? '${tugas.length} tugas operasional terbuka'
+                  : '${antrean.length} tagihan jatuh tempo · ${tugas.length} tugas terbuka',
+              trendLabel: antrean.any((x) => x.info.eskalasi) ? 'Perlu Eskalasi' : 'Terkendali',
+              metrics: [
+                (label: 'Tagihan', value: '${antrean.length}'),
+                (label: 'Eskalasi', value: '${antrean.where((x) => x.info.eskalasi).length}'),
+                (label: 'Tugas', value: '${tugas.length}'),
+              ],
+            ),
+            gap14,
             if (!gk.isOperator) ...[
               SegmentedTabs<_Tab>(
                 items: [(_Tab.tagih, 'Penagihan · ${antrean.length}'), (_Tab.tugas, 'Tugas · ${tugas.length}')],

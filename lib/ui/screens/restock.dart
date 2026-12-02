@@ -21,6 +21,7 @@ import '../kit.dart';
 import '../nav.dart';
 import '../ocr.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 import 'order_sheets.dart' show pilihTanggal;
 
 SupplierEntity? _supplier(String idAtauNama) =>
@@ -116,6 +117,18 @@ class _RestockScreenState extends State<RestockScreen> {
           ],
           bottom: StickyBar(children: [GkButton('PO baru', icon: Icons.add_rounded, wide: true, onTap: () => go(context, const POBaruScreen()))]),
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Pengadaan & PO Supplier',
+              heroValue: '${semua.where((p) => cocok(p, _FilterPo.aktif)).length} PO Aktif',
+              subtitle: '$menungguFaktur menunggu faktur · ${semua.where((p) => cocok(p, _FilterPo.selesai)).length} selesai',
+              trendLabel: menungguFaktur > 0 ? '$menungguFaktur Faktur' : 'Terkendali',
+              metrics: [
+                (label: 'Aktif', value: '${semua.where((p) => cocok(p, _FilterPo.aktif)).length}'),
+                (label: 'Deal', value: '${semua.where((p) => cocok(p, _FilterPo.dikirim)).length}'),
+                (label: 'Selesai', value: '${semua.where((p) => cocok(p, _FilterPo.selesai)).length}'),
+              ],
+            ),
+            gap14,
             FilterChips<_FilterPo>(
               items: [
                 for (final (f, l) in const [(_FilterPo.aktif, 'Aktif'), (_FilterPo.dikirim, 'Deal supplier'), (_FilterPo.faktur, 'Menunggu faktur'), (_FilterPo.selesai, 'Selesai')])
@@ -1559,6 +1572,18 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
         GkButton('Simpan · ${rp(_nilai)}', icon: Icons.check_rounded, wide: true, busy: _busy, onTap: _baris.isEmpty ? null : _simpan),
       ]),
       children: [
+        IndoPackHeroCutoutCard(
+          title: 'Barang Masuk Non-PO',
+          heroValue: rp(_nilai),
+          subtitle: '${_baris.length} SKU dipilih · ${_baris.fold(0, (a, b) => a + b.pcs)} pcs total',
+          trendLabel: 'FIFO Aktif',
+          metrics: [
+            (label: 'SKU', value: '${_baris.length}'),
+            (label: 'Total Pcs', value: angka(_baris.fold(0, (a, b) => a + b.pcs))),
+            (label: 'Bayar', value: _bayar),
+          ],
+        ),
+        gap14,
         const Note('Untuk barang yang datang tanpa PO: sampel, retur pengganti dari supplier, konsinyasi, atau beli langsung. Barang dari PO diterima lewat PO-nya.'),
         const SectionHeader('Barang'),
         for (final b in _baris) ...[
@@ -1741,6 +1766,18 @@ class _RiwayatRestockScreenState extends State<RiwayatRestockScreen> {
           subtitle: '${list.length} kedatangan · ${angka(list.fold(0, (a, p) => a + p.totalQty))} pcs',
           back: true,
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Riwayat Barang Masuk',
+              heroValue: '${angka(list.fold(0, (a, p) => a + p.totalQty))} pcs',
+              subtitle: '${list.length} kedatangan barang · Filter $_periode',
+              trendLabel: _periode,
+              metrics: [
+                (label: 'Kedatangan', value: '${list.length}'),
+                (label: 'Total Pcs', value: angka(list.fold(0, (a, p) => a + p.totalQty))),
+                (label: 'Dengan Foto', value: '${list.where((p) => p.foto != null).length}'),
+              ],
+            ),
+            gap14,
             GkSearch(hint: 'Cari supplier, barang, atau no. referensi', onChanged: (v) => setState(() => _q = v)),
             gap10,
             Wrap(spacing: 6, children: [

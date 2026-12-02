@@ -8,6 +8,7 @@ import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 
 class ImporIndopackScreen extends StatefulWidget {
   const ImporIndopackScreen({super.key, this.data, this.owner});
@@ -124,7 +125,21 @@ class _ImporIndopackScreenState extends State<ImporIndopackScreen> {
                   GkButton('Simpan impor', icon: Icons.check_rounded, wide: true, busy: _busy, onTap: masalahPilihan(_d!, _p!, _kodeAda).isEmpty ? _simpan : null),
                 ])
               : null,
-          children: isi,
+          children: [
+            IndoPackHeroCutoutCard(
+              title: 'Impor Pembukaan IndoPack',
+              heroValue: _d == null ? 'Pilih 2 File' : '${_d!.invoice.length + _d!.hutang.length} Baris',
+              subtitle: 'Pembukuan & Stock Cup Excel · Saldo awal, stok, piutang, hutang',
+              trendLabel: _d != null ? 'Siap Simpan' : (_owner ? 'Akses Owner' : 'Hanya Owner'),
+              metrics: [
+                (label: 'Invoice', value: '${_d?.invoice.length ?? 0}'),
+                (label: 'Hutang', value: '${_d?.hutang.length ?? 0}'),
+                (label: 'Barang', value: '${_d?.barang.length ?? 0}'),
+              ],
+            ),
+            gap14,
+            ...isi,
+          ],
         );
       });
 

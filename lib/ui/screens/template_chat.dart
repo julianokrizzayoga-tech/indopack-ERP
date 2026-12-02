@@ -5,6 +5,7 @@ import '../../core/template_chat.dart';
 import '../app.dart';
 import '../kit.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 
 class TemplateChatScreen extends StatelessWidget {
   const TemplateChatScreen({super.key});
@@ -17,6 +18,18 @@ class TemplateChatScreen extends StatelessWidget {
           subtitle: 'Teks WhatsApp ke customer dan supplier',
           back: true,
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Template WhatsApp & PDF',
+              heroValue: '${daftarTemplateChat.length} Template',
+              subtitle: '${tersimpan.length} sudah dikustomisasi · Teks pesan otomatis',
+              trendLabel: tersimpan.isNotEmpty ? 'Custom Aktif' : 'Bawaan',
+              metrics: [
+                (label: 'Total', value: '${daftarTemplateChat.length}'),
+                (label: 'Custom', value: '${tersimpan.length}'),
+                (label: 'Bawaan', value: '${daftarTemplateChat.length - tersimpan.length}'),
+              ],
+            ),
+            gap14,
             GkList(children: [
               for (final t in daftarTemplateChat)
                 GkTile(

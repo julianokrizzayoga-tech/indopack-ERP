@@ -14,6 +14,7 @@ import '../data.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../ocr.dart';
+import '../widgets/indopack_bento_kit.dart';
 
 const _labelBayar = ['DP', 'Pembayaran 2', 'Pelunasan'];
 
@@ -370,6 +371,18 @@ Future<void> returSheet(BuildContext context, InvoiceWithDetails d) {
       final total = jual + rusak;
       final nilai = total * item.hargaSatuan * (1 - d.invoice.diskonPersen / 100);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        IndoPackHeroCutoutCard(
+          title: 'Retur Customer · ${d.invoice.nomorInvoice}',
+          heroValue: total > 0 ? '−${rp(nilai)}' : 'Rp 0',
+          subtitle: '${item.namaBarang} · Credit Note / Potong Piutang',
+          trendLabel: 'RMA Aktif',
+          metrics: [
+            (label: 'Terkirim', value: '${angka(item.qty)} pcs'),
+            (label: 'Layak Jual', value: angka(jual)),
+            (label: 'Rusak', value: angka(rusak)),
+          ],
+        ),
+        const SizedBox(height: 12),
         if (d.items.length > 1) ...[
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final it in d.items) ChoiceTag(it.namaBarang, selected: it.id == item.id, onTap: () => set(() => item = it)),

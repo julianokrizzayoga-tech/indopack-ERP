@@ -18,6 +18,7 @@ import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 import '../widgets/stitch_exact_components.dart';
+import '../widgets/indopack_bento_kit.dart';
 import 'galat_sinkron.dart';
 
 const _poinQc = ['Warna sesuai pesanan', 'Posisi & ukuran logo sesuai desain', 'Cetakan tidak luntur / belang', 'Jumlah sesuai target'];
@@ -1814,6 +1815,18 @@ class SisaSablonScreen extends StatelessWidget {
             subtitle: 'Cup lebih per customer · ${angka(total)} pcs',
             back: true,
             children: [
+              IndoPackHeroCutoutCard(
+                title: 'Sisa Sablon (Remnant)',
+                heroValue: '${angka(total)} pcs',
+                subtitle: '${list.length} customer memiliki cup lebih siap pakai ulang',
+                trendLabel: list.isEmpty ? 'Kosong' : '${list.length} Mitra',
+                metrics: [
+                  (label: 'Total Pcs', value: angka(total)),
+                  (label: 'Mitra', value: '${list.length}'),
+                  (label: 'Item', value: '${list.fold(0, (a, x) => a + x.$2.length)}'),
+                ],
+              ),
+              gap14,
               const GkBanner(
                 icon: Icons.lightbulb_outline_rounded,
                 soft: Soft.sky,

@@ -12,6 +12,7 @@ import '../data.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 import 'uang.dart' show nomorWa;
 
 const _standar = '';
@@ -66,6 +67,18 @@ class _HppCustomerScreenState extends State<HppCustomerScreen> {
             back: true,
             bottom: StickyBar(children: [GkButton('Tambah barang', icon: Icons.add_rounded, wide: true, onTap: () => _tambah(context, kode))]),
             children: [
+              IndoPackHeroCutoutCard(
+                title: 'Kalkulator HPP & Margin',
+                heroValue: '${kode.length} Resep',
+                subtitle: _namaPilihan(),
+                trendLabel: _pilihan == _standar ? 'Resep Standar' : 'Resep Khusus',
+                metrics: [
+                  (label: 'SKU', value: '${kode.length}'),
+                  (label: 'Customer', value: '${adaResep.length}'),
+                  (label: 'Mode', value: _pilihan == _standar ? 'Standar' : 'Khusus'),
+                ],
+              ),
+              gap14,
               GkButton('Customer: ${_namaPilihan()}', kind: BtnKind.outline, icon: Icons.person_search_rounded, wide: true, onTap: () async {
                 final c = gk.db.store.customers.values.toList()..sort((a, b) => (adaResep.contains(b.id) ? 1 : 0).compareTo(adaResep.contains(a.id) ? 1 : 0));
                 final p = await pilihDariDaftar(context, 'Pilih customer', [

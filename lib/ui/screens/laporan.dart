@@ -197,6 +197,18 @@ class PpnScreen extends StatelessWidget {
       subtitle: (gk.db.store.companyProfile?.pkp ?? false) ? 'PKP aktif' : 'PKP belum aktif',
       back: true,
       children: [
+        IndoPackHeroCutoutCard(
+          title: 'Rekap PPN Bulanan',
+          heroValue: '${rekap.length} Bulan',
+          subtitle: (gk.db.store.companyProfile?.pkp ?? false) ? 'Status PKP Aktif · Keluaran vs Masukan' : 'Status PKP Belum Aktif',
+          trendLabel: (gk.db.store.companyProfile?.pkp ?? false) ? 'PKP Aktif' : 'Non-PKP',
+          metrics: [
+            (label: 'Keluaran', value: rekap.isEmpty ? 'Rp 0' : rpRingkas(rekap.first.$2.keluaran)),
+            (label: 'Masukan', value: rekap.isEmpty ? 'Rp 0' : rpRingkas(rekap.first.$2.masukan)),
+            (label: 'Periode', value: '${rekap.length} bln'),
+          ],
+        ),
+        gap14,
         const Note('Keluaran dari invoice yang sudah dikirim, masukan dari faktur pembelian. Lapor dan setor lewat e-Faktur/DJP; app ini bukan faktur pajak. Catat setoran di Kas dengan kategori "Setor PPN".'),
         gap10,
         if (rekap.isEmpty) GkCard(child: Text('Belum ada transaksi ber-PPN.', style: tMuted)),
@@ -1210,6 +1222,18 @@ class StokLambatScreen extends StatelessWidget {
           subtitle: 'Tidak keluar > 30 hari · ${list.length} produk',
           back: true,
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Stok Lambat Laku (>30 Hari)',
+              heroValue: '${list.length} SKU',
+              subtitle: list.isEmpty ? 'Seluruh stok aktif bergerak normal' : '${list.length} produk tidak ada pergerakan keluar >30 hari',
+              trendLabel: list.isEmpty ? 'Sehat' : 'Perlu Promo',
+              metrics: [
+                (label: 'SKU Diam', value: '${list.length}'),
+                (label: 'Total Pcs', value: angka(list.fold(0, (a, p) => a + p.stockQty))),
+                (label: 'Batas', value: '>30 hari'),
+              ],
+            ),
+            gap14,
             if (list.isEmpty) const EmptyState(icon: Icons.check_circle_outline_rounded, title: 'Semua stok bergerak', message: 'Tidak ada produk yang diam lebih dari 30 hari.'),
             if (list.isNotEmpty)
               GkList(children: [
@@ -1278,6 +1302,18 @@ class KunciPeriodeScreen extends StatelessWidget {
             ),
           ]),
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Tutup Buku · ${p.label}',
+              heroValue: sudah ? 'Sudah Dikunci' : 'Belum Dikunci',
+              subtitle: 'Periode $rentang',
+              trendLabel: seimbang && menunggu == 0 ? 'Siap Kunci' : 'Cek Syarat',
+              metrics: [
+                (label: 'Approval', value: menunggu == 0 ? 'OK' : '$menunggu'),
+                (label: 'Faktur', value: faktur == 0 ? 'OK' : '$faktur'),
+                (label: 'Neraca', value: seimbang ? 'Seimbang' : 'Belum'),
+              ],
+            ),
+            gap14,
             GkCard(
               child: Column(children: [
                 _Cek(menunggu == 0 ? _C.ok : _C.gagal, menunggu == 0 ? 'Semua invoice sudah diputuskan' : '$menunggu invoice menunggu persetujuan'),

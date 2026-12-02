@@ -9,6 +9,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 
 class GanttProduksiScreen extends StatelessWidget {
   const GanttProduksiScreen({super.key});
@@ -43,6 +44,18 @@ class GanttProduksiScreen extends StatelessWidget {
           subtitle: '${hari.length} hari kerja · ketuk tugas untuk kunci slot atau urgent',
           back: true,
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Kapasitas Mesin & Lead Time',
+              heroValue: '${lajur.length} Mesin',
+              subtitle: '${hari.length} hari kerja · ${h.tugas.length} tugas terjadwal',
+              trendLabel: h.tugas.any((t) => t.rencana.telat) ? 'Ada Telat' : 'On Schedule',
+              metrics: [
+                (label: 'Mesin', value: '${lajur.length}'),
+                (label: 'Terjadwal', value: '${h.tugas.length}'),
+                (label: 'Telat', value: '${h.tugas.where((t) => t.rencana.telat).length}'),
+              ],
+            ),
+            gap14,
             Wrap(spacing: 12, runSpacing: 6, children: [
               for (final (l, c) in [
                 ('Dikerjakan', GK.sky),

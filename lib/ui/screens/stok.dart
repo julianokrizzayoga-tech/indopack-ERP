@@ -18,6 +18,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 import '../../core/ongkir.dart' show Kemasan;
 import 'kemasan_sheet.dart';
 import 'opname_acc.dart';
@@ -1818,6 +1819,18 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
         GkButton('Simpan', icon: Icons.check_rounded, wide: true, busy: _busy, onTap: _simpan),
       ]),
       children: [
+        IndoPackHeroCutoutCard(
+          title: baru ? 'Draft Master SKU' : p!.kodeBarang,
+          heroValue: m == null ? '—' : '${m >= 0 ? '+' : ''}${m.toStringAsFixed(1)}% Margin',
+          subtitle: 'HPP ${rp(beli)}/pcs · Jual ${rp(jual)}/pcs',
+          trendLabel: _namaKategori[_kat] ?? _kat,
+          metrics: [
+            (label: 'HPP', value: rpRingkas(beli)),
+            (label: 'Harga Jual', value: rpRingkas(jual)),
+            (label: 'Margin', value: m == null ? '—' : '${m.toStringAsFixed(1)}%'),
+          ],
+        ),
+        gap14,
         GkCard(
           child: Column(children: [
             GkField(
@@ -2475,6 +2488,18 @@ class KelengkapanBarangScreen extends StatelessWidget {
           subtitle: total == 0 ? 'Semua lengkap' : '$total barang perlu dilengkapi',
           back: true,
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Kelengkapan Data SKU',
+              heroValue: total == 0 ? '100% Lengkap' : '$total SKU',
+              subtitle: total == 0 ? 'Semua spesifikasi & kemasan lengkap' : '$total barang perlu dilengkapi untuk HPP & berat kirim',
+              trendLabel: total == 0 ? 'Aman' : '${m.length} Kategori',
+              metrics: [
+                (label: 'Perlu Isi', value: '$total'),
+                (label: 'Kategori', value: '${m.length}'),
+                (label: 'Status', value: total == 0 ? 'Lengkap' : 'Cek'),
+              ],
+            ),
+            gap14,
             const Note('Data yang kosong membuat HPP, saran restock, cek area cetak, berat kirim, dan spesifikasi di web memakai angka bawaan. '
                 'Barang dikelompokkan per model (beda warna saja): isi sekali untuk semua SKU-nya.'),
             gap10,

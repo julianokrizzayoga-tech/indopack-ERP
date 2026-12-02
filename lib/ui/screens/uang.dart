@@ -1400,6 +1400,18 @@ class ModalDividenScreen extends StatelessWidget {
             ]),
           ]),
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Modal & Dividen Owner',
+              heroValue: rp(setor - dividen),
+              subtitle: 'Selisih bersih modal disetor & dividen (di luar laba rugi)',
+              trendLabel: '${tx.length} Transaksi',
+              metrics: [
+                (label: 'Setoran', value: rpRingkas(setor)),
+                (label: 'Dividen', value: rpRingkas(dividen)),
+                (label: 'Transaksi', value: '${tx.length}'),
+              ],
+            ),
+            gap14,
             Two(
               StatCard(icon: Icons.south_west_rounded, soft: Soft.ok, value: rpRingkas(setor), label: 'Total setoran modal'),
               StatCard(icon: Icons.north_east_rounded, soft: Soft.red, value: rpRingkas(dividen), label: 'Dividen / pengembalian'),
@@ -1633,6 +1645,18 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
                 ])
               : null,
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Rekonsiliasi Bank',
+              heroValue: '${belum.length} Belum Catat',
+              subtitle: '${_rekening ?? 'Semua rekening'} · ${m.length} mutasi rekening koran',
+              trendLabel: cek.isNotEmpty ? '${cek.length} Perlu Cek' : '${sudah.length} Cocok',
+              metrics: [
+                (label: 'Belum Catat', value: '${belum.length}'),
+                (label: 'Perlu Cek', value: '${cek.length}'),
+                (label: 'Cocok', value: '${sudah.length}'),
+              ],
+            ),
+            gap14,
             if (semua.isEmpty) ...[
               const GkBanner(
                 icon: Icons.info_outline_rounded,

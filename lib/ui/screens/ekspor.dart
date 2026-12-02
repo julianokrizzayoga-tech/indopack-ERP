@@ -12,6 +12,7 @@ import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 import 'order_sheets.dart' show pilihTanggal;
 
 const _mimeXlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -128,6 +129,18 @@ class _EksporScreenState extends State<EksporScreen> {
             ]),
           ]),
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Pusat Ekspor Excel',
+              heroValue: '8 Laporan',
+              subtitle: 'Periode ${tglDari(_dari)} – ${tglDari(_sampai)}',
+              trendLabel: terkunci ? 'Periode Dikunci' : 'Siap Ekspor',
+              metrics: [
+                (label: 'Format', value: '.XLSX'),
+                (label: 'Status', value: terkunci ? 'Dikunci' : 'Terbuka'),
+                (label: 'Modul', value: '8'),
+              ],
+            ),
+            gap14,
             const SectionHeader('Periode'),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final p in const ['Tutup buku (tgl 5)', 'Bulan Ini', '7 Hari Terakhir', 'Bulan Lalu', 'Semua'])
