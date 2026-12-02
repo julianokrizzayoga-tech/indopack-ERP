@@ -254,7 +254,9 @@ Future<void> _tarifSheet(BuildContext context,
       final bayarDiTujuan = kini?.kasOngkirId == 'CUSTOMER';
       final pickup = kini != null && IndopackRepository.diambilSendiri(kini);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${koliKini().length} koli · berat ditagih ${tagihTotal(koliKini(), aturanKini())} kg (÷${aturanKini().pembagi})', style: tB),
+        _volumetrikDuelCard(koliKini(), aturanKini()),
+        gap10,
+        Text('${koliKini().length} koli · berat ditagih ${tagihTotal(koliKini(), aturanKini())} kg (÷${aturanKini().pembagi})', style: tSmall),
         if (sj != null) ...[
           gap10,
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -301,30 +303,95 @@ Future<void> _tarifSheet(BuildContext context,
         ]),
         if (pilihan.isNotEmpty) ...[
           gap10,
-          GkList(children: [
-            for (final p in pilihan)
-              GkTile(
-                leading: IconBox(p.label.contains('Rekomendasi') ? Icons.star_rounded : Icons.local_shipping_outlined,
-                    soft: p.label.contains('Rekomendasi') ? Soft.ok : Soft.sky),
-                title: '${p.tarif.kurir} ${p.tarif.layanan}',
-                sub: [
-                  if (p.label.isNotEmpty) p.label.join(' · '),
-                  if (p.tarif.estimasi.isNotEmpty) p.tarif.estimasi,
-                  if (p.kinerja != null) kinerjaTeks(p.kinerja!) else 'belum ada riwayat',
-                  if (sj != null) 'ketuk untuk pakai',
-                ].join('\n'),
-                trailing: Text(rp(p.tarif.harga), style: tB),
-                onTap: sj == null
-                    ? null
-                    : () => ubah(() {
-                          ekspedisi.text = p.tarif.kurir;
-                          layanan.text = p.tarif.layanan;
-                          ongkir.text = angka(p.tarif.harga.round());
-                          estimasiHari = hariMaks(p.tarif.estimasi);
-                          dipilih = p.tarif;
-                        }),
-              ),
-          ]),
+          for (final p in pilihan) ...[
+            () {
+              final best = p.label.contains('Rekomendasi');
+              final selected = dipilih?.kurir == p.tarif.kurir && dipilih?.layanan == p.tarif.layanan;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: GK.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: (best || selected) ? const Color(0xFF065F46) : const Color(0xFFD5DCE4),
+                    width: (best || selected) ? 1.8 : 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: best ? const Color(0x1F0D8A4E) : const Color(0x0D0F172A),
+                      blurRadius: 14,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: sj == null
+                      ? null
+                      : () => ubah(() {
+                            ekspedisi.text = p.tarif.kurir;
+                            layanan.text = p.tarif.layanan;
+                            ongkir.text = angka(p.tarif.harga.round());
+                            estimasiHari = hariMaks(p.tarif.estimasi);
+                            dipilih = p.tarif;
+                          }),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: best
+                                ? const [Color(0xFFD1FAE5), Color(0xFFECFDF3)]
+                                : const [Color(0xFFF3F5F8), Color(0xFFFFFFFF)],
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            IconBox(
+                              best ? Icons.star_rounded : Icons.local_shipping_outlined,
+                              soft: best ? Soft.ok : Soft.sky,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('${p.tarif.kurir} ${p.tarif.layanan}', style: tB),
+                                  if (p.label.isNotEmpty)
+                                    Text(
+                                      p.label.join(' · '),
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: best ? const Color(0xFF065F46) : GK.muted),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Text(rp(p.tarif.harga), style: tB),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: double.infinity,
+                        color: const Color(0xFFF3F5F8),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        child: Text(
+                          [
+                            if (p.tarif.estimasi.isNotEmpty) p.tarif.estimasi,
+                            if (p.kinerja != null) kinerjaTeks(p.kinerja!) else 'belum ada riwayat',
+                            if (sj != null) 'ketuk untuk pakai',
+                          ].join(' · '),
+                          style: tSmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }(),
+          ],
         ] else if (online != null) ...[
           gap10,
           Text('Tidak ada ekspedisi online untuk rute ini. Tambahkan tarif manual.', style: tSmall),
@@ -582,4 +649,180 @@ Future<void> _tarifSheet(BuildContext context,
       ]);
     }),
   );
+}
+
+Widget _volumetrikDuelCard(List<KoliKirim> koli, AturanEkspedisi aturan) {
+  final first = koli.isEmpty ? null : koli.first;
+  final p = first?.p.round() ?? 0;
+  final l = first?.l.round() ?? 0;
+  final t = first?.t.round() ?? 0;
+  final totalVolCm3 = koli.fold(0.0, (a, k) => a + volumeKoli(k));
+  final totalM3 = totalVolCm3 / 1e6;
+  final beratAktual = koli.fold(0.0, (a, k) => a + k.kg);
+  final daratKg = totalVolCm3 / 4000.0;
+  final udaraKg = totalVolCm3 / 6000.0;
+  final selisihKg = daratKg - udaraKg;
+
+  return Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: GK.surface,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFFD5DCE4)),
+      boxShadow: const [BoxShadow(color: Color(0x0D0F172A), blurRadius: 14, offset: Offset(0, 4))],
+    ),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F5F8),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFD5DCE4)),
+              ),
+              child: CustomPaint(painter: _IsometricBoxPainter()),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                children: [
+                  Row(children: [
+                    Expanded(child: _dimPill('Panjang', '$p cm')),
+                    const SizedBox(width: 6),
+                    Expanded(child: _dimPill('Lebar', '$l cm')),
+                  ]),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Expanded(child: _dimPill('Tinggi', '$t cm')),
+                    const SizedBox(width: 6),
+                    Expanded(child: _dimPill('${koli.length} Dus', '${totalM3.toStringAsFixed(2)} m³', accent: true)),
+                  ]),
+                ],
+              ),
+            ),
+          ],
+        ),
+        gap10,
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDF2F4),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFF9B0B24), width: 1.5),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Kargo Darat (/4.000)', style: TextStyle(fontSize: 11, color: Color(0xFF52525B))),
+                        const SizedBox(height: 2),
+                        Text('${desimal(daratKg)} kg', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF9B0B24))),
+                        Text('Berat Aktual: ${desimal(beratAktual)} kg', style: const TextStyle(fontSize: 11, color: Color(0xFF52525B))),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0x4D2563EB)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Text('Kargo Udara (/6.000)', style: TextStyle(fontSize: 11, color: Color(0xFF52525B))),
+                        const SizedBox(height: 2),
+                        Text('${desimal(udaraKg)} kg', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF2563EB))),
+                        Text('Selisih -${desimal(selisihKg)} kg', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xFF18181B),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: const Text('VS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _dimPill(String label, String value, {bool accent = false}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: accent ? const Color(0xFFFDF2F4) : const Color(0xFFF3F5F8),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(fontSize: 10.5, color: accent ? const Color(0xFF9B0B24) : const Color(0xFF52525B))),
+          Text(value, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: accent ? const Color(0xFF9B0B24) : const Color(0xFF18181B))),
+        ],
+      ),
+    );
+
+class _IsometricBoxPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final top = Path()
+      ..moveTo(w * 0.50, h * 0.14)
+      ..lineTo(w * 0.86, h * 0.32)
+      ..lineTo(w * 0.50, h * 0.50)
+      ..lineTo(w * 0.14, h * 0.32)
+      ..close();
+    final left = Path()
+      ..moveTo(w * 0.14, h * 0.32)
+      ..lineTo(w * 0.50, h * 0.50)
+      ..lineTo(w * 0.50, h * 0.82)
+      ..lineTo(w * 0.14, h * 0.64)
+      ..close();
+    final right = Path()
+      ..moveTo(w * 0.86, h * 0.32)
+      ..lineTo(w * 0.50, h * 0.50)
+      ..lineTo(w * 0.50, h * 0.82)
+      ..lineTo(w * 0.86, h * 0.64)
+      ..close();
+
+    final stroke = Paint()
+      ..color = const Color(0xFF2563EB)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.drawPath(top, Paint()..color = const Color(0xFFDBEAFE));
+    canvas.drawPath(left, Paint()..color = const Color(0xFFEFF6FF));
+    canvas.drawPath(right, Paint()..color = const Color(0xFFBFDBFE));
+    canvas.drawPath(top, stroke);
+    canvas.drawPath(left, stroke);
+    canvas.drawPath(right, stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
