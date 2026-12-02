@@ -8,6 +8,7 @@ import 'screens/dashboard.dart';
 import 'screens/lainnya.dart';
 import 'screens/login.dart';
 import 'widgets.dart';
+import 'widgets/stitch_exact_components.dart';
 
 class Gate extends StatelessWidget {
   const Gate({super.key});
@@ -108,7 +109,7 @@ class _HomeShellState extends State<HomeShell> {
       backgroundColor: GK.ground,
       body: IndexedStack(index: tab, children: pages),
       extendBody: true,
-      bottomNavigationBar: NotchedBottomBar(
+      bottomNavigationBar: FloatingDynamicIslandNav(
         index: tab,
         onTap: (i) => setState(() => _tab = i),
         onAdd: operator ? null : () => showQuickAdd(context),

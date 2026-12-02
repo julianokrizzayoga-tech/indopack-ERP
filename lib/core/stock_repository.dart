@@ -434,26 +434,36 @@ extension StockRepository on IndopackRepository {
         throw ArgumentError(
             'Barang dengan kode ${it.kodeBarang} tidak ditemukan di master!');
       }
-      final newStock = prod.stockQty - it.qty;
-      db.store.products[it.kodeBarang] = prod.copyWith(stockQty: newStock);
-      final fifo = await ambilStokFifo(it.kodeBarang, it.qty);
-      db.store.invoiceItems[it.id] =
-          it.copyWith(hppFifoPerPcs: fifo.hpp, asalBatch: fifo.asal);
+      final sudahKeluar = db.stockMovements
+          .where((m) =>
+              m.invoiceId == invoice.id &&
+              m.kodeBarang == it.kodeBarang &&
+              m.tipe == 'KELUAR')
+          .fold<int>(0, (s, m) => s + m.qty);
+      final sisaPerluKeluar = it.qty - sudahKeluar;
 
-      db.stockMovements.add(StockMovementEntity(
-        id: db.nextMovementId(),
-        tanggal: nowStr,
-        kodeBarang: it.kodeBarang,
-        tipe: 'KELUAR',
-        qty: it.qty,
-        referensi: 'Invoice ${invoice.nomorInvoice}',
-        saldoSetelah: newStock,
-        catatan: newStock < 0
-            ? 'MINUS! Make-to-Order dipicu untuk menutupi defisit'
-            : 'Penjualan Invoice (FIFO)',
-        invoiceId: invoice.id,
-        hargaSatuan: it.hargaSatuan,
-      ));
+      if (sisaPerluKeluar > 0) {
+        final newStock = prod.stockQty - sisaPerluKeluar;
+        db.store.products[it.kodeBarang] = prod.copyWith(stockQty: newStock);
+        final fifo = await ambilStokFifo(it.kodeBarang, sisaPerluKeluar);
+        db.store.invoiceItems[it.id] =
+            it.copyWith(hppFifoPerPcs: fifo.hpp, asalBatch: fifo.asal);
+
+        db.stockMovements.add(StockMovementEntity(
+          id: db.nextMovementId(),
+          tanggal: nowStr,
+          kodeBarang: it.kodeBarang,
+          tipe: 'KELUAR',
+          qty: sisaPerluKeluar,
+          referensi: 'Invoice ${invoice.nomorInvoice}',
+          saldoSetelah: newStock,
+          catatan: newStock < 0
+              ? 'MINUS! Make-to-Order dipicu untuk menutupi defisit'
+              : 'Penjualan Invoice (FIFO)',
+          invoiceId: invoice.id,
+          hargaSatuan: it.hargaSatuan,
+        ));
+      }
 
       final lidColor = it.warnaTutup?.trim() ?? '-';
       if (lidColor.isEmpty || lidColor == '-' || it.qtyTutup <= 0) continue;
@@ -463,27 +473,37 @@ extension StockRepository on IndopackRepository {
           await resolveMatchingLid(prod, lidColor);
       if (lidProduct == null) continue;
       final curLid = db.store.products[lidProduct.kodeBarang]!;
-      final newLidStock = curLid.stockQty - it.qtyTutup;
-      db.store.products[lidProduct.kodeBarang] =
-          curLid.copyWith(stockQty: newLidStock);
-      final fifoTutup = await ambilStokFifo(lidProduct.kodeBarang, it.qtyTutup);
-      final baris = db.store.invoiceItems[it.id]!;
-      db.store.invoiceItems[it.id] = baris.copyWith(
-          asalBatch:
-              '${baris.asalBatch} | Tutup ${lidProduct.kodeBarang}: ${fifoTutup.asal}');
+      final sudahLidKeluar = db.stockMovements
+          .where((m) =>
+              m.invoiceId == invoice.id &&
+              m.kodeBarang == lidProduct.kodeBarang &&
+              m.tipe == 'KELUAR')
+          .fold<int>(0, (s, m) => s + m.qty);
+      final sisaLidKeluar = it.qtyTutup - sudahLidKeluar;
 
-      db.stockMovements.add(StockMovementEntity(
-        id: db.nextMovementId(),
-        tanggal: nowStr,
-        kodeBarang: lidProduct.kodeBarang,
-        tipe: 'KELUAR',
-        qty: it.qtyTutup,
-        referensi: 'Invoice ${invoice.nomorInvoice} $REF_TUTUP_BUNDLING',
-        saldoSetelah: newLidStock,
-        catatan: 'Penjualan Bundling Tutup (${it.qtyTutup} pcs)',
-        invoiceId: invoice.id,
-        hargaSatuan: curLid.hargaBeli,
-      ));
+      if (sisaLidKeluar > 0) {
+        final newLidStock = curLid.stockQty - sisaLidKeluar;
+        db.store.products[lidProduct.kodeBarang] =
+            curLid.copyWith(stockQty: newLidStock);
+        final fifoTutup = await ambilStokFifo(lidProduct.kodeBarang, sisaLidKeluar);
+        final baris = db.store.invoiceItems[it.id]!;
+        db.store.invoiceItems[it.id] = baris.copyWith(
+            asalBatch:
+                '${baris.asalBatch} | Tutup ${lidProduct.kodeBarang}: ${fifoTutup.asal}');
+
+        db.stockMovements.add(StockMovementEntity(
+          id: db.nextMovementId(),
+          tanggal: nowStr,
+          kodeBarang: lidProduct.kodeBarang,
+          tipe: 'KELUAR',
+          qty: sisaLidKeluar,
+          referensi: 'Invoice ${invoice.nomorInvoice} $REF_TUTUP_BUNDLING',
+          saldoSetelah: newLidStock,
+          catatan: 'Penjualan Bundling Tutup ($sisaLidKeluar pcs)',
+          invoiceId: invoice.id,
+          hargaSatuan: curLid.hargaBeli,
+        ));
+      }
     }
   }
 

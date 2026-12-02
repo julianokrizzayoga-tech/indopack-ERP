@@ -1,4 +1,8 @@
 // Rekonsiliasi mutasi bank dan cek saldo rekening koran.
+import 'dart:convert';
+
+import 'package:cryptography/dart.dart';
+
 import 'akuntansi.dart' show normalTanggal;
 import 'aturan_mutasi.dart';
 import 'catat_galat.dart';
@@ -79,7 +83,7 @@ extension MutasiBankExtension on IndopackRepository {
     await runPersistentBankReconciliation();
   }
 
-  Future<int> imporMutasiBank(List<BarisMutasiBank> baris, {String? rekening}) async {
+  Future<int> imporMutasiBank(List<BarisMutasiBank> baris, {String? rekening, String? rekeningId}) async {
     String kunci(String tgl, double nominal, String ket, String? rek) => '${normalTanggal(tgl)}|${nominal.round()}|$ket|${rek ?? ''}';
     // Dihitung per kemunculan, bukan himpunan: dua transaksi sah yang sama persis di satu hari (mis. dua QRIS
     // Rp 50.000) tetap masuk dua-duanya, sedangkan impor ulang file yang sama tidak menambah apa pun.
@@ -90,12 +94,47 @@ extension MutasiBankExtension on IndopackRepository {
     }
     final waktu = DateTime.now().millisecondsSinceEpoch;
     final baru = <BankMutationEntity>[];
+    final denganReferensi = {
+      for (final m in db.bankMutations)
+        if (m.id.startsWith('BM-BCA-') || m.id.startsWith('BM-REK-')) m.id: m,
+    };
     final diFile = <String, int>{};
     for (int i = 0; i < baris.length; i++) {
       final b = baris[i];
       final ket =
           '${b.masuk ? PREFIX_MUTASI_MASUK : PREFIX_MUTASI_KELUAR}${b.keterangan}';
       final key = kunci(b.tanggal, b.nominal, ket, rekening);
+      final ref = b.referensiBank?.trim();
+      if (pembayaranStaging != null && b.masuk &&
+          rekening != null && rekening.trim().isNotEmpty &&
+          ref != null && ref.isNotEmpty && ref != '-') {
+        final rekTerdaftar = pembayaranStaging!.cariRekening(rekeningId ?? rekening);
+        final idRekening = (rekeningId != null && rekeningId.trim().isNotEmpty)
+            ? rekeningId.trim()
+            : rekTerdaftar?.id;
+        final nama = rekening.trim().toLowerCase();
+        final lamaBca = idRekening == 'bca_default' ||
+            (idRekening == null && nama.contains('bca'));
+        final identitas = lamaBca ? ref : jsonEncode([idRekening ?? nama, ref]);
+        final hash = const DartSha256().hashSync(utf8.encode(identitas));
+        final prefix = lamaBca ? 'BM-BCA-' : 'BM-REK-';
+        final id = '$prefix${base64UrlEncode(hash.bytes).replaceAll('=', '')}';
+        final lama = denganReferensi[id];
+        if (lama != null) {
+          if (normalTanggal(lama.tanggal) != normalTanggal(b.tanggal) ||
+              lama.nominal != b.nominal) {
+            throw StateError('Referensi pada rekening yang sama memiliki tanggal atau nominal berbeda.');
+          }
+          continue;
+        }
+        final mutasi = BankMutationEntity(
+          id: id, tanggal: b.tanggal, nominal: b.nominal, keterangan: ket,
+          rekening: rekening, saldo: b.saldo,
+        );
+        denganReferensi[id] = mutasi;
+        baru.add(mutasi);
+        continue;
+      }
       final ke = diFile[key] = (diFile[key] ?? 0) + 1;
       if (ke <= (sudahAda[key] ?? 0)) {
         if (b.saldo != null) {
@@ -175,6 +214,9 @@ extension MutasiBankExtension on IndopackRepository {
   /// Catat banyak mutasi sekaligus ke buku kas (kategori + keterangan dari admin). Ditautkan ke mutasinya
   /// lewat referensi `MUTASI-<id>` sehingga tidak tercatat dua kali.
   Future<int> catatMutasiKeKas(List<({String mutasiId, String kategori, String keterangan})> pilihan, {String? rekeningBawaan}) async {
+    if (pembayaranStaging != null) {
+      throw StateError('Staging mendukung mutasi masuk bank yang dicocokkan ke invoice.');
+    }
     // Semua baris dicek dulu (audit R5): dulu baris di periode tutup buku membuat pencatatan berhenti di tengah.
     final ditolak = <String>[];
     for (final p in pilihan) {

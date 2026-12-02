@@ -762,12 +762,15 @@ class CustomerEntity {
   Map<String, dynamic> toFirestoreMap() => {
         'id': id,
         'namaCustomer': namaCustomer,
+        'name': namaCustomer,
         'namaBisnis': namaBisnis,
         'phone': phone,
         'alamat': alamat,
         'lokasi': lokasi,
         'alamatLain': alamatLain,
         'bolehTanpaDp': bolehTanpaDp,
+        'batasKredit': batasKredit,
+        'limitKredit': batasKredit,
         'createdAt': createdAt,
         'jenisUsaha': jenisUsaha,
         'terminDefault': terminDefault,
@@ -779,13 +782,14 @@ class CustomerEntity {
 
   factory CustomerEntity.fromFirestore(String id, Map<String, dynamic> data) => CustomerEntity(
         id: id,
-        namaCustomer: data['namaCustomer'] as String? ?? '',
+        namaCustomer: (data['namaCustomer'] ?? data['name'] ?? '') as String,
         namaBisnis: data['namaBisnis'] as String?,
         phone: data['phone'] as String?,
         alamat: data['alamat'] as String? ?? '',
         lokasi: data['lokasi'] as String?,
         alamatLain: data['alamatLain'] as String?,
         bolehTanpaDp: data['bolehTanpaDp'] as bool? ?? false,
+        batasKredit: ((data['batasKredit'] ?? data['limitKredit']) as num?)?.toDouble() ?? 0.0,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
         jenisUsaha: data['jenisUsaha'] as String?,
         terminDefault: data['terminDefault'] as String?,
@@ -994,21 +998,36 @@ class InvoiceEntity {
         'ppnPersen': ppnPersen,
         'ppnTermasuk': ppnTermasuk,
         'versi': versi,
+        'stockDeducted': tanggalKirim != null ||
+            statusPesanan == 'Dikirim' ||
+            statusPesanan == 'Selesai' ||
+            (catatan?.contains('[VPS_STOCK_DEDUCTED]') ?? false),
+        'woStockDeducted': tanggalKirim != null ||
+            statusPesanan == 'Dikirim' ||
+            statusPesanan == 'Selesai' ||
+            (catatan?.contains('[VPS_STOCK_DEDUCTED]') ?? false),
       };
 
   factory InvoiceEntity.fromFirestore(String id, Map<String, dynamic> data, {InvoiceEntity? local}) {
+    final vpsDeducted = data['stockDeducted'] == true ||
+        data['woStockDeducted'] == true ||
+        (data['deductedItemKeys'] is List && (data['deductedItemKeys'] as List).isNotEmpty);
+    var rawCatatan = data['catatan'] as String?;
+    if (vpsDeducted && !(rawCatatan?.contains('[VPS_STOCK_DEDUCTED]') ?? false)) {
+      rawCatatan = [if (rawCatatan != null && rawCatatan.trim().isNotEmpty) rawCatatan.trim(), '[VPS_STOCK_DEDUCTED]'].join(' ');
+    }
     final base = InvoiceEntity(
       id: id,
-      nomorInvoice: data['nomorInvoice'] as String? ?? '',
-      tanggal: data['tanggal'] as String? ?? '',
-      customerId: data['customerId'] as String? ?? '',
+      nomorInvoice: (data['nomorInvoice'] ?? data['invoiceNumber'] ?? '') as String,
+      tanggal: (data['tanggal'] ?? data['date'] ?? '') as String,
+      customerId: (data['customerId'] ?? '') as String,
       subtotal: (data['subtotal'] as num?)?.toDouble() ?? 0.0,
       diskonPersen: (data['diskonPersen'] as num?)?.toDouble() ?? 0.0,
       diskonNominal: (data['diskonNominal'] as num?)?.toDouble() ?? 0.0,
-      downPayment: (data['downPayment'] as num?)?.toDouble() ?? 0.0,
-      totalAkhir: (data['totalAkhir'] as num?)?.toDouble() ?? 0.0,
+      downPayment: ((data['downPayment'] ?? data['dpAmount']) as num?)?.toDouble() ?? 0.0,
+      totalAkhir: ((data['totalAkhir'] ?? data['total']) as num?)?.toDouble() ?? 0.0,
       statusPesanan: data['statusPesanan'] as String? ?? 'Diproses',
-      catatan: data['catatan'] as String?,
+      catatan: rawCatatan,
       deadlineTanggal: data['deadlineTanggal'] as String?,
       jamDibutuhkan: data['jamDibutuhkan'] as String? ?? '17:00',
       invoicePdfPath: data['invoicePdfPath'] as String?,
@@ -1290,7 +1309,7 @@ class PaymentEntity {
         jumlah: (data['jumlah'] as num?)?.toDouble() ?? 0.0,
         metode: data['metode'] as String? ?? 'Transfer Bank BCA',
         catatan: data['catatan'] as String?,
-        buktiPath: data['buktiPath'] as String?,
+        buktiPath: data['buktiPath'] as String? ?? data['buktiTransferUrl'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
         oleh: data['oleh'] as String?,
       );
@@ -1341,6 +1360,9 @@ class SuratJalanEntity {
   /// Berat ditagih menurut resi ekspedisi (kg), untuk cek akurasi data kemasan.
   final double? beratResi;
 
+  /// Nomor polisi / plat nomor kendaraan armada pengiriman.
+  final String? platNomor;
+
   const SuratJalanEntity({
     required this.id,
     required this.nomorSuratJalan,
@@ -1370,6 +1392,7 @@ class SuratJalanEntity {
     this.biteshipOrderId,
     this.kemasanKirim,
     this.beratResi,
+    this.platNomor,
   }) : createdAt = createdAt ?? 0;
 
   SuratJalanEntity copyWith({
@@ -1401,6 +1424,7 @@ class SuratJalanEntity {
     String? biteshipOrderId,
     String? kemasanKirim,
     double? beratResi,
+    Object? platNomor = _sentinel,
   }) =>
       SuratJalanEntity(
         id: id ?? this.id,
@@ -1431,6 +1455,7 @@ class SuratJalanEntity {
         biteshipOrderId: biteshipOrderId ?? this.biteshipOrderId,
         kemasanKirim: kemasanKirim ?? this.kemasanKirim,
         beratResi: beratResi ?? this.beratResi,
+        platNomor: identical(platNomor, _sentinel) ? this.platNomor : platNomor as String?,
       );
 
   Map<String, dynamic> toFirestoreMap() => {
@@ -1463,17 +1488,25 @@ class SuratJalanEntity {
         'biteshipOrderId': biteshipOrderId,
         'kemasanKirim': kemasanKirim,
         'beratResi': beratResi,
+        'stockDeducted': true,
+        if (platNomor != null) 'platNomor': platNomor,
       };
 
-  factory SuratJalanEntity.fromFirestore(String id, Map<String, dynamic> data) => SuratJalanEntity(
-        id: id,
-        nomorSuratJalan: data['nomorSuratJalan'] as String? ?? '',
-        invoiceId: data['invoiceId'] as String? ?? '',
-        tanggal: data['tanggal'] as String? ?? '',
-        jamDatang: data['jamDatang'] as String?,
-        jamKeluar: data['jamKeluar'] as String?,
-        namaKurir: data['namaKurir'] as String?,
-        catatan: data['catatan'] as String? ?? 'CLOSED',
+  factory SuratJalanEntity.fromFirestore(String id, Map<String, dynamic> data) {
+    final batchLot = (data['batchLot'] ?? data['lotBahan'] ?? '').toString().trim();
+    var cat = data['catatan'] as String? ?? 'CLOSED';
+    if (batchLot.isNotEmpty && !cat.contains(batchLot)) {
+      cat = cat == 'CLOSED' ? 'Batch: $batchLot' : '$cat · Batch: $batchLot';
+    }
+    return SuratJalanEntity(
+      id: id,
+      nomorSuratJalan: (data['nomorSuratJalan'] ?? data['noSj'] ?? '') as String,
+      invoiceId: data['invoiceId'] as String? ?? '',
+      tanggal: data['tanggal'] as String? ?? '',
+      jamDatang: data['jamDatang'] as String?,
+      jamKeluar: data['jamKeluar'] as String?,
+      namaKurir: (data['namaKurir'] ?? data['kurir']) as String?,
+      catatan: cat,
         namaPenerima: data['namaPenerima'] as String?,
         namaKepalaGudang: data['namaKepalaGudang'] as String? ?? 'Kepala Gudang Indopack',
         status: data['status'] as String? ?? 'TERKIRIM',
@@ -1492,9 +1525,11 @@ class SuratJalanEntity {
         biteshipOrderId: data['biteshipOrderId'] as String?,
         kemasanKirim: data['kemasanKirim'] as String?,
         beratResi: (data['beratResi'] as num?)?.toDouble(),
+        platNomor: data['platNomor'] as String?,
         createdAt: (data['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
         oleh: data['oleh'] as String?,
       );
+  }
 }
 
 class ExpenseEntity {
@@ -1652,7 +1687,7 @@ class CashflowTransactionEntity {
         metodePembayaran: data['metodePembayaran'] as String? ?? 'Transfer Bank',
         sumberDana: data['sumberDana'] as String?,
         keterangan: data['keterangan'] as String? ?? '',
-        buktiPath: data['buktiPath'] as String?,
+        buktiPath: data['buktiPath'] as String? ?? data['buktiTransferUrl'] as String?,
         invoiceId: data['invoiceId'] as String?,
         statusApproval: data['statusApproval'] as String? ?? 'Disetujui',
         alasanPenolakan: data['alasanPenolakan'] as String?,
@@ -2013,18 +2048,31 @@ class ProductionTaskEntity {
         'tentatif': tentatif,
       };
 
-  factory ProductionTaskEntity.fromFirestore(String id, Map<String, dynamic> data) => ProductionTaskEntity(
-        id: id,
-        nomorTask: data['nomorTask'] as String? ?? '',
-        kodeBarang: data['kodeBarang'] as String? ?? '',
-        namaBarang: data['namaBarang'] as String? ?? '',
-        qtyTarget: (data['qtyTarget'] as num?)?.toInt() ?? 0,
-        deadlineTanggal: data['deadlineTanggal'] as String? ?? '',
-        deadlineJam: data['deadlineJam'] as String? ?? '17:00',
-        urgency: data['urgency'] as String? ?? 'Sedang',
-        isAutoMTO: data['isAutoMTO'] as bool? ?? false,
-        status: data['status'] as String? ?? 'Menunggu',
-        catatan: data['catatan'] as String?,
+  factory ProductionTaskEntity.fromFirestore(String id, Map<String, dynamic> data) {
+    final batchLot = (data['batchLot'] ?? data['lotBahan'] ?? '').toString().trim();
+    var cat = data['catatan'] as String?;
+    if (batchLot.isNotEmpty && !(cat?.contains(batchLot) ?? false)) {
+      cat = [if (cat != null && cat.trim().isNotEmpty) cat.trim(), 'Lot: $batchLot'].join(' · ');
+    }
+    final rawStatus = (data['status'] as String? ?? 'Menunggu').trim();
+    final normStatus = switch (rawStatus.toUpperCase()) {
+      'SELESAI' => 'Selesai',
+      'PROSES' || 'BERJALAN' => 'Berjalan',
+      'ANTRIAN' || 'MENUNGGU' => 'Menunggu',
+      _ => rawStatus,
+    };
+    return ProductionTaskEntity(
+      id: id,
+      nomorTask: (data['nomorTask'] ?? data['noWo'] ?? id) as String,
+      kodeBarang: (data['kodeBarang'] ?? data['sku'] ?? '') as String,
+      namaBarang: (data['namaBarang'] ?? data['produk'] ?? '') as String,
+      qtyTarget: ((data['qtyTarget'] ?? data['qtyRencana'] ?? data['qty']) as num?)?.toInt() ?? 0,
+      deadlineTanggal: (data['deadlineTanggal'] ?? data['tanggal'] ?? '') as String,
+      deadlineJam: data['deadlineJam'] as String? ?? '17:00',
+      urgency: data['urgency'] as String? ?? 'Sedang',
+      isAutoMTO: data['isAutoMTO'] as bool? ?? false,
+      status: normStatus,
+      catatan: cat,
         operator: data['operator'] as String?,
         selesaiTimestamp: (data['selesaiTimestamp'] as num?)?.toInt(),
         alasanKendala: data['alasanKendala'] as String?,
@@ -2048,6 +2096,7 @@ class ProductionTaskEntity {
         mitraId: data['mitraId'] as String?,
         tentatif: data['tentatif'] as bool? ?? false,
       );
+  }
 }
 
 class ProductionTaskInvoiceCrossRef {
@@ -2132,7 +2181,9 @@ class SupplierEntity {
   Map<String, dynamic> toFirestoreMap() => {
         'id': id,
         'nama': nama,
+        'name': nama,
         'kontak': kontak,
+        'phone': kontak,
         'alamat': alamat,
         'pic': pic,
         'npwp': npwp,
@@ -2148,8 +2199,8 @@ class SupplierEntity {
 
   factory SupplierEntity.fromFirestore(String id, Map<String, dynamic> data) => SupplierEntity(
         id: id,
-        nama: data['nama'] as String? ?? '',
-        kontak: data['kontak'] as String?,
+        nama: (data['nama'] ?? data['name'] ?? '') as String,
+        kontak: (data['kontak'] ?? data['phone']) as String?,
         alamat: data['alamat'] as String? ?? '',
         pic: data['pic'] as String?,
         npwp: data['npwp'] as String?,
@@ -2392,9 +2443,9 @@ class CompanyProfileEntity {
     this.alamat = 'Jln Edelweis Blok KA No. 27 Bumi Indah Tahap 5, Sukamantri, Pasarkemis, Tangerang 15560',
     this.telepon = '+62 812-8888-0000',
     this.email = 'order@indopacklestari.com',
-    this.namaBank = 'BANK BCA',
-    this.atasNama = 'ANDRIANSYAH',
-    this.nomorRekening = '0450940534',
+    this.namaBank = '',
+    this.atasNama = '',
+    this.nomorRekening = '',
     this.thresholdPiutangHari = 7,
     this.thresholdApprovalNominal = 1000000.0,
     this.thresholdApprovalDiskonPersen = 15.0,
@@ -2568,9 +2619,9 @@ class CompanyProfileEntity {
         alamat: data['alamat'] as String? ?? '',
         telepon: data['telepon'] as String? ?? '',
         email: data['email'] as String? ?? '',
-        namaBank: data['namaBank'] as String? ?? 'BANK BCA',
-        atasNama: data['atasNama'] as String? ?? 'ANDRIANSYAH',
-        nomorRekening: data['nomorRekening'] as String? ?? '0450940534',
+        namaBank: data['namaBank'] as String? ?? '',
+        atasNama: data['atasNama'] as String? ?? '',
+        nomorRekening: data['nomorRekening'] as String? ?? '',
         thresholdPiutangHari: (data['thresholdPiutangHari'] as num?)?.toInt() ?? 7,
         thresholdApprovalNominal: (data['thresholdApprovalNominal'] as num?)?.toDouble() ?? 1000000.0,
         thresholdApprovalDiskonPersen: (data['thresholdApprovalDiskonPersen'] as num?)?.toDouble() ?? 15.0,

@@ -112,16 +112,30 @@ extension MutasiBayar on IndopackRepository {
     final ket = m.keterangan.replaceFirst(PREFIX_MUTASI_MASUK, '').replaceFirst(PREFIX_MUTASI_KELUAR, '').trim();
     final tanggal = normalTanggal(m.tanggal);
     if (invoiceId != null) {
-      await recordInvoicePaymentWithProof(
-        invoiceId: invoiceId,
-        jumlah: m.nominal,
-        tanggal: tanggal,
-        metode: 'Transfer Bank ${m.rekening ?? ''}'.trim(),
-        buktiPath: buktiMutasi(m),
-        sumberDana: m.rekening,
-        catatan: 'Dari mutasi bank: $ket',
-      );
+      if (pembayaranStaging case final staging?) {
+        if (!(m.id.startsWith('BM-BCA-') || m.id.startsWith('BM-REK-')) ||
+            !m.keterangan.startsWith(PREFIX_MUTASI_MASUK) || m.rekening == null) {
+          throw StateError('Pencocokan staging memerlukan rekening dan nomor referensi bank.');
+        }
+        if (!db.store.invoices.containsKey(invoiceId)) throw ArgumentError('Invoice tidak ditemukan.');
+        await staging.bayar(
+          db, invoiceId: invoiceId, nominal: m.nominal, tanggal: tanggal,
+          metode: 'Transfer Bank', sumberDana: m.rekening, buktiPath: buktiMutasi(m),
+          catatan: 'Dari mutasi bank: $ket', mutasiBankId: m.id,
+        );
+      } else {
+        await recordInvoicePaymentWithProof(
+          invoiceId: invoiceId,
+          jumlah: m.nominal,
+          tanggal: tanggal,
+          metode: 'Transfer Bank ${m.rekening ?? ''}'.trim(),
+          buktiPath: buktiMutasi(m),
+          sumberDana: m.rekening,
+          catatan: 'Dari mutasi bank: $ket',
+        );
+      }
     } else if (hutangId != null) {
+      if (pembayaranStaging != null) throw StateError('Pencocokan hutang staging belum tersedia.');
       await recordHutangPiutangPayment(
         id: hutangId,
         jumlah: m.nominal,

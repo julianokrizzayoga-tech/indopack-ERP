@@ -1,0 +1,301 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>65_Siklus_Retur_Customer_dan_Credit_Note — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[104px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <a href="../14-surat-jalan/14_Surat_Jalan_dan_Volumetrik.html" aria-label="Kembali ke Surat Jalan" class="w-10 h-10 rounded-xl bg-surface-ice border border-border-platinum text-on-surface flex items-center justify-center hover:bg-surface-slate-peek shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Retur Customer
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            Credit Note &amp; Sablon Ulang Gratis
+          </p>
+        </div>
+      </div>
+
+      <span data-design-text-token="label-sm" class="px-sm py-1 rounded-full bg-primary-container text-primary font-headline text-label-sm whitespace-nowrap shrink-0">
+        RMA Aktif
+      </span>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Pilih SJ / Invoice Asal -->
+      <section aria-label="Referensi Surat Jalan dan Invoice" class="bg-surface rounded-3xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+            Dokumen Referensi Pengiriman
+          </h2>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            01-12-2026
+          </span>
+        </div>
+
+        <button type="button" class="w-full h-11 px-md rounded-xl bg-surface-ice border border-border-platinum flex items-center justify-between gap-sm text-left hover:bg-surface-slate-peek">
+          <span data-design-text-token="body-sm" class="font-headline text-label-md text-on-surface tabular-nums">
+            SJ/IPL/2026/11/0089 · Kopi Kenangan Mitra JKT
+          </span>
+          <span class="material-symbols-outlined text-[20px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+        </button>
+
+        <div class="rounded-2xl bg-surface-ice border border-border-platinum p-md flex items-center justify-between gap-sm tabular-nums">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Invoice Terkait</span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">INV/IPL/2026/11/0104</span>
+          </div>
+          <div class="flex flex-col text-right">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Qty Terkirim</span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">5.000 pcs</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 3D Cup Ink Preview Widget + Input Qty Retur -->
+      <section aria-label="Detail Barang Retur" class="bg-surface rounded-3xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <!-- 3D Cup Ink Preview Widget -->
+        <div class="bg-surface-ice rounded-2xl border border-border-platinum p-md flex items-center gap-md">
+          <div class="w-14 h-16 rounded-xl bg-surface border border-border-platinum flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 64 80" class="w-12 h-14" aria-label="Siluet 3D Cup Retur">
+              <defs>
+                <linearGradient id="returCup3d" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#E2E8F0"></stop>
+                  <stop offset="35%" stop-color="#FFFFFF"></stop>
+                  <stop offset="100%" stop-color="#CBD5E1"></stop>
+                </linearGradient>
+              </defs>
+              <ellipse cx="32" cy="14" rx="22" ry="5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5"></ellipse>
+              <path d="M12 16 L18 68 Q32 73 46 68 L52 16 Q32 21 12 16 Z" fill="url(#returCup3d)" stroke="#94A3B8" stroke-width="1.5"></path>
+              <path d="M14.5 34 Q32 39 49.5 34 L48.5 44 Q32 49 15.5 44 Z" fill="#9B0B24"></path>
+              <path d="M15.8 46 Q32 51 48.2 46 L47.6 51 Q32 56 16.4 51 Z" fill="#2563EB"></path>
+            </svg>
+          </div>
+          <div class="flex flex-col gap-xs min-w-0">
+            <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+              Cup PET 16oz Oval · Sablon 2 Warna
+            </h2>
+            <div class="flex items-center gap-xs flex-wrap">
+              <span class="inline-flex items-center gap-1.5 px-sm py-0.5 rounded-full bg-surface border border-border-platinum font-headline text-[11px] text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-primary" aria-hidden="true"></span>
+                <span>Crimson</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 px-sm py-0.5 rounded-full bg-surface border border-border-platinum font-headline text-[11px] text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-info" aria-hidden="true"></span>
+                <span>Cobalt</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-primary-container/60 border border-primary/20 p-md flex items-center justify-between gap-sm">
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-primary">Jumlah Barang Retur</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">Nilai satuan Rp 1.450 / pcs</span>
+          </div>
+          <div class="flex items-center gap-xs shrink-0">
+            <button type="button" onclick="stepRetur(-50)" aria-label="Kurangi Retur" class="w-9 h-9 rounded-xl bg-surface border border-border-platinum text-on-surface font-headline text-title-sm flex items-center justify-center hover:bg-surface-ice">−</button>
+            <span id="retur-qty" data-design-text-token="title-sm" class="w-16 text-center font-headline text-title-sm text-primary tabular-nums">250</span>
+            <button type="button" onclick="stepRetur(50)" aria-label="Tambah Retur" class="w-9 h-9 rounded-xl bg-primary text-on-primary font-headline text-title-sm flex items-center justify-center hover:bg-primary-deep">+</button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Alasan Kerusakan / Retur</span>
+          <button type="button" class="w-full h-11 px-md rounded-xl bg-surface-ice border border-border-platinum flex items-center justify-between gap-sm text-left">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Hasil Sablon Terkelupas / Miring</span>
+            <span class="material-symbols-outlined text-[20px] text-on-surface-muted" aria-hidden="true">expand_more</span>
+          </button>
+        </div>
+
+        <button type="button" class="w-full rounded-2xl bg-surface-ice border-2 border-dashed border-primary px-md py-md flex items-center justify-center gap-sm text-primary hover:bg-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">photo_camera</span>
+          <span data-design-text-token="label-md" class="font-headline text-label-md">Unggah Foto Bukti Barang Retur</span>
+        </button>
+      </section>
+
+      <!-- 4. Pilihan Penyelesaian: Soft Rose Credit Note vs Soft Cobalt WO Sablon Ulang -->
+      <section aria-label="Opsi Penyelesaian Retur" class="bg-surface rounded-3xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+          Tindak Lanjut Penyelesaian
+        </h2>
+
+        <label class="rounded-2xl bg-primary-container border-2 border-primary p-md flex items-start gap-sm cursor-pointer">
+          <input type="radio" name="solusi" checked class="mt-0.5 text-primary focus:ring-primary">
+          <div class="flex flex-col gap-xs flex-1">
+            <div class="flex items-center justify-between gap-sm">
+              <span data-design-text-token="label-lg" class="font-headline text-label-lg text-primary">Potong Sisa Piutang (Credit Note)</span>
+              <span id="credit-val" data-design-text-token="label-md" class="font-headline text-label-md text-primary tabular-nums whitespace-nowrap">−Rp 362.500</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">
+              Otomatis menerbitkan Credit Note dan mengurangi sisa piutang INV/IPL/2026/11/0104.
+            </p>
+          </div>
+        </label>
+
+        <label class="rounded-2xl bg-info-container border border-info/25 p-md flex items-start gap-sm cursor-pointer hover:opacity-95 transition-opacity duration-state-change">
+          <input type="radio" name="solusi" class="mt-0.5 text-info focus:ring-info">
+          <div class="flex flex-col gap-xs flex-1">
+            <div class="flex items-center justify-between gap-sm">
+              <span data-design-text-token="label-lg" class="font-headline text-label-lg text-info">Buat WO Sablon Ulang Gratis</span>
+              <span data-design-text-token="label-md" class="font-headline text-label-md text-info tabular-nums whitespace-nowrap">Rp 0</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">
+              Jadwalkan produksi ulang sejumlah 250 pcs ke Mesin Rotary tanpa menagih customer.
+            </p>
+          </div>
+        </label>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Slide-to-Confirm Bottom Bar -->
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[358px]">
+    <div class="h-14 rounded-full bg-primary text-on-primary p-1.5 shadow-[0_10px_28px_rgba(155,11,36,0.30)] flex items-center justify-between gap-sm">
+      <span class="w-11 h-11 rounded-full bg-surface text-primary inline-flex items-center justify-center shadow-sm shrink-0">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">double_arrow</span>
+      </span>
+      <span data-design-text-token="label-md" class="font-headline text-label-md text-on-primary text-center flex-1">
+        Geser untuk Proses Retur →
+      </span>
+      <span class="w-4 shrink-0" aria-hidden="true"></span>
+    </div>
+  </div>
+
+  <script>
+    let qty = 250;
+    function stepRetur(delta) {
+      qty = Math.max(50, Math.min(5000, qty + delta));
+      document.getElementById('retur-qty').textContent = qty.toLocaleString('id-ID');
+      document.getElementById('credit-val').textContent = '−Rp ' + (qty * 1450).toLocaleString('id-ID');
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,364 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>19B_Laporan_Keuangan_LabaRugi_Neraca — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-2xl flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Laporan Keuangan
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            Akuntansi Otomatis · Nov 2026
+          </p>
+        </div>
+      </div>
+
+      <button type="button" class="h-10 px-md rounded-lg bg-surface-ice border border-border-platinum text-on-surface font-headline text-label-sm hover:bg-surface-slate-peek transition-colors duration-state-change whitespace-nowrap shrink-0">
+        Ekspor PDF
+      </button>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. 3-Tab Switcher & Period Dropdown -->
+      <section aria-label="Pilihan Laporan dan Periode" class="flex flex-col gap-sm">
+        <div role="tablist" aria-label="Jenis Laporan Keuangan" class="min-h-11 bg-surface-slate-peek rounded-full p-xs grid grid-cols-3 gap-xs">
+          <button type="button" role="tab" aria-selected="true" class="py-1.5 px-sm rounded-full bg-primary text-on-primary font-headline text-label-md">
+            Laba Rugi
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="py-1.5 px-sm rounded-full text-on-surface-muted hover:text-on-surface font-label text-label-md">
+            Neraca
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="py-1.5 px-sm rounded-full text-on-surface-muted hover:text-on-surface font-label text-label-md">
+            Jurnal Umum
+          </button>
+        </div>
+
+        <div class="relative">
+          <select aria-label="Periode Laporan" class="w-full h-11 pl-md pr-8 rounded-md bg-surface border border-border-platinum font-label text-label-md text-on-surface appearance-none shadow-[0_2px_8px_rgba(15,23,42,0.04)] focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+            <option value="nov-2026" selected>Periode: November 2026</option>
+            <option value="okt-2026">Periode: Oktober 2026</option>
+            <option value="q4-2026">Periode: Kuartal 4 2026</option>
+          </select>
+          <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">expand_more</span>
+        </div>
+      </section>
+
+      <!-- 3. Hero Profit Card with Visual Margin Donut -->
+      <section aria-label="Ringkasan Laba Bersih" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex items-center justify-between gap-md">
+        <div class="flex flex-col gap-xs min-w-0">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            Laba Bersih Usaha
+          </span>
+          <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-success-container tabular-nums">
+            Rp 184.100.000
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            Margin Bersih Usaha
+          </span>
+        </div>
+
+        <!-- Circular Margin Ring (56x56px) -->
+        <div class="relative w-14 h-14 shrink-0 flex items-center justify-center">
+          <svg viewBox="0 0 56 56" class="w-14 h-14 -rotate-90" aria-hidden="true">
+            <circle cx="28" cy="28" r="22" fill="none" stroke="#E2E8F0" stroke-width="6"></circle>
+            <circle cx="28" cy="28" r="22" fill="none" stroke="#0D8A4E" stroke-width="6" stroke-linecap="round" stroke-dasharray="34 138"></circle>
+          </svg>
+          <span data-design-text-token="label-sm" class="absolute font-headline text-label-sm text-on-success-container tabular-nums">
+            24,8%
+          </span>
+        </div>
+      </section>
+
+      <!-- 4. Visual Income Statement Waterfall Bar Chart + Summary Tiles -->
+      <section aria-label="Grafik Waterfall Laba Rugi" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+            Komposisi Laba Rugi
+          </h2>
+          <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-surface-ice text-on-surface-muted font-label text-label-sm">
+            Dalam Juta Rp
+          </span>
+        </div>
+
+        <!-- 4-Bar Vertical Comparison Chart -->
+        <div class="grid grid-cols-4 gap-sm items-end pt-md pb-xs border-b border-surface-ice tabular-nums">
+          <!-- Bar 1: Pendapatan -->
+          <div class="flex flex-col items-center gap-xs">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container">742 Jt</span>
+            <div class="w-8 h-28 rounded-t-lg bg-success"></div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted text-center">Pendapatan</span>
+          </div>
+
+          <!-- Bar 2: HPP FIFO -->
+          <div class="flex flex-col items-center gap-xs">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-primary">412,5 Jt</span>
+            <div class="w-8 h-16 rounded-t-lg bg-primary"></div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted text-center">HPP FIFO</span>
+          </div>
+
+          <!-- Bar 3: Beban Ops -->
+          <div class="flex flex-col items-center gap-xs">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-warning-container">145,4 Jt</span>
+            <div class="w-8 h-8 rounded-t-lg bg-warning"></div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted text-center">Beban Ops</span>
+          </div>
+
+          <!-- Bar 4: Laba Bersih -->
+          <div class="flex flex-col items-center gap-xs">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-info">184,1 Jt</span>
+            <div class="w-8 h-10 rounded-t-lg bg-info"></div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted text-center">Laba Bersih</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Expense Category Donut Chart Bento Card (Komposisi HPP & Beban) -->
+      <section aria-label="Komposisi HPP dan Beban Usaha" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+            Komposisi HPP &amp; Beban
+          </h2>
+          <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-surface-ice text-on-surface-muted font-label text-label-sm tabular-nums whitespace-nowrap">
+            Total Rp 557,9 Jt
+          </span>
+        </div>
+
+        <div class="flex items-center gap-lg">
+          <!-- Donut Chart (108px) -->
+          <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+            <svg viewBox="0 0 108 108" class="w-28 h-28 -rotate-90" aria-hidden="true">
+              <circle cx="54" cy="54" r="42" fill="none" stroke="#E2E8F0" stroke-width="14"></circle>
+              <!-- 74% HPP Barang FIFO (Deep Crimson) -->
+              <circle cx="54" cy="54" r="42" fill="none" stroke="#9B0B24" stroke-width="14" stroke-dasharray="195 264" stroke-dashoffset="0"></circle>
+              <!-- 12% Gaji & Lembur SDM (Royal Blue) -->
+              <circle cx="54" cy="54" r="42" fill="none" stroke="#2563EB" stroke-width="14" stroke-dasharray="32 264" stroke-dashoffset="-195"></circle>
+              <!-- 8% Tinta, Screen & Bahan (Warm Amber) -->
+              <circle cx="54" cy="54" r="42" fill="none" stroke="#D97706" stroke-width="14" stroke-dasharray="21 264" stroke-dashoffset="-227"></circle>
+              <!-- 6% Listrik PLN & Operasional (Safety Emerald) -->
+              <circle cx="54" cy="54" r="42" fill="none" stroke="#0D8A4E" stroke-width="14" stroke-dasharray="16 264" stroke-dashoffset="-248"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums">
+                Rp 557,9 Jt
+              </span>
+            </div>
+          </div>
+
+          <!-- 4-Item Color-Coded Legend -->
+          <div class="flex-1 flex flex-col gap-xs min-w-0 tabular-nums">
+            <div class="flex flex-col">
+              <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-primary shrink-0"></span>
+                <span>HPP Barang FIFO</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-primary pl-md">
+                Rp 412,5 Jt · 74%
+              </span>
+            </div>
+
+            <div class="flex flex-col">
+              <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-info shrink-0"></span>
+                <span>Gaji &amp; Lembur SDM</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-info pl-md">
+                Rp 64,9 Jt · 12%
+              </span>
+            </div>
+
+            <div class="flex flex-col">
+              <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-warning shrink-0"></span>
+                <span>Tinta, Screen &amp; Bahan</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-warning-container pl-md">
+                Rp 48,2 Jt · 8%
+              </span>
+            </div>
+
+            <div class="flex flex-col">
+              <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+                <span>Listrik PLN &amp; Operasional</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container pl-md">
+                Rp 32,3 Jt · 6%
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Final Net Profit & Expense Summary Bento Card -->
+      <section aria-label="Ringkasan Laba Kotor dan Laba Bersih" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <!-- Two-Tone Summary Tiles -->
+        <div class="grid grid-cols-2 gap-sm items-stretch tabular-nums">
+          <div class="bg-success-container rounded-md px-md py-sm flex flex-col gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container">
+              Laba Kotor
+            </span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container">
+              Rp 329.500.000
+            </span>
+          </div>
+
+          <div class="bg-stub-rose rounded-md px-md py-sm flex flex-col gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">
+              Laba Bersih
+            </span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-primary">
+              Rp 184.100.000
+            </span>
+          </div>
+        </div>
+
+        <!-- Expense Detail Rows -->
+        <div class="flex flex-col divide-y divide-surface-ice tabular-nums">
+          <div class="py-sm flex items-center justify-between gap-sm">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Gaji &amp; Lembur Pabrik</span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface whitespace-nowrap">−Rp 64.850.000</span>
+          </div>
+          <div class="py-sm flex items-center justify-between gap-sm">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Tinta, Screen &amp; Bahan</span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface whitespace-nowrap">−Rp 48.200.000</span>
+          </div>
+          <div class="pt-sm flex items-center justify-between gap-sm">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Listrik PLN, Sewa &amp; Ops</span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface whitespace-nowrap">−Rp 32.350.000</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

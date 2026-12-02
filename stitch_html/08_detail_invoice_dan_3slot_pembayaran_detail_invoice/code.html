@@ -1,0 +1,526 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>08_Detail_Invoice_dan_3Slot_Pembayaran — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[104px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar (64px min-height, #FFFFFF, bottom border 1px #DCD9D0) -->
+    <header class="min-h-[64px] bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali ke Daftar Invoice" class="inline-flex items-center justify-center w-10 h-10 rounded-DEFAULT bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+
+        <div class="flex flex-col min-w-0">
+          <div class="flex items-center gap-xs min-w-0">
+            <h1 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface tabular-nums truncate">
+              INV/IPL/2026/11/0142
+            </h1>
+            <button type="button" aria-label="Salin Nomor Invoice" class="text-on-surface-muted hover:text-primary shrink-0">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">content_copy</span>
+            </button>
+          </div>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            Terbit 28-11-2026
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-xs shrink-0">
+        <button type="button" aria-label="Cetak PDF Invoice" class="inline-flex items-center justify-center w-10 h-10 rounded-DEFAULT bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">picture_as_pdf</span>
+        </button>
+        <button type="button" aria-label="Kirim WhatsApp" class="inline-flex items-center justify-center w-10 h-10 rounded-DEFAULT bg-surface-ice border border-border-platinum text-on-success-container hover:bg-success-container transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">share</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Bento Card 1 — Customer Header, Date Micro-Tiles, Owner ACC Banner, & 6-Step Production Tracker -->
+      <section aria-label="Info Customer dan Status Produksi" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <!-- Customer Row -->
+        <div class="flex items-start justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <span class="w-10 h-10 rounded-full bg-stub-rose text-primary font-headline text-label-lg flex items-center justify-center shrink-0">
+              KK
+            </span>
+            <div class="flex flex-col min-w-0">
+              <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+                Kopi Kenangan Mitra JKT
+              </h2>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums whitespace-nowrap">
+                PIC: Hendra · 0812-****-8891
+              </p>
+            </div>
+          </div>
+
+          <span data-design-text-token="label-sm" class="px-sm py-xs rounded-full bg-info-container text-info font-label text-label-sm shrink-0">
+            Produksi Sablon
+          </span>
+        </div>
+
+        <!-- 2-Column Date Micro-Tiles (50% : 50%) -->
+        <div class="grid grid-cols-2 gap-sm items-stretch">
+          <div class="bg-surface-ice rounded-DEFAULT px-md py-sm flex flex-col justify-between gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Tanggal Invoice
+            </span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface tabular-nums">
+              28-11-2026
+            </span>
+          </div>
+          <div class="bg-surface-ice rounded-DEFAULT px-md py-sm flex flex-col justify-between gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Jatuh Tempo
+            </span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-primary tabular-nums">
+              12-12-2026
+            </span>
+          </div>
+        </div>
+
+        <!-- Conditional Owner Approval Strip -->
+        <div class="bg-warning-container border border-warning/30 rounded-md px-md py-sm flex items-center justify-between gap-sm">
+          <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-warning-container leading-snug">
+            Menunggu ACC Produksi Tanpa DP
+          </span>
+          <div class="flex items-center gap-xs shrink-0">
+            <button type="button" class="h-8 px-sm rounded-DEFAULT bg-surface border border-border-platinum text-on-surface-muted font-label text-label-sm hover:text-on-surface">
+              Tolak
+            </button>
+            <button type="button" class="h-8 px-sm rounded-DEFAULT bg-on-success-container text-on-primary font-headline text-label-sm shadow-sm">
+              ACC Tanpa DP
+            </button>
+          </div>
+        </div>
+
+        <!-- 6-Step Horizontal Order Lifecycle Tracker -->
+        <div class="bg-surface-ice rounded-md p-md border border-border-platinum">
+          <div class="grid grid-cols-6 gap-xs items-start text-center">
+            <!-- Step 1 -->
+            <div class="flex flex-col items-center gap-xs">
+              <span class="w-6 h-6 rounded-full bg-on-success-container text-on-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container leading-tight">
+                Draft
+              </span>
+            </div>
+            <!-- Step 2 -->
+            <div class="flex flex-col items-center gap-xs">
+              <span class="w-6 h-6 rounded-full bg-on-success-container text-on-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container leading-tight">
+                ACC/DP
+              </span>
+            </div>
+            <!-- Step 3 (Active) -->
+            <div class="flex flex-col items-center gap-xs">
+              <span class="w-6 h-6 rounded-full bg-surface border-2 border-primary text-primary font-headline text-label-sm flex items-center justify-center">
+                3
+              </span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-primary leading-tight">
+                Produksi
+              </span>
+            </div>
+            <!-- Step 4 -->
+            <div class="flex flex-col items-center gap-xs">
+              <span class="w-6 h-6 rounded-full bg-surface-slate-peek text-on-surface-muted font-label text-label-sm flex items-center justify-center">
+                4
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted leading-tight">
+                Siap
+              </span>
+            </div>
+            <!-- Step 5 -->
+            <div class="flex flex-col items-center gap-xs">
+              <span class="w-6 h-6 rounded-full bg-surface-slate-peek text-on-surface-muted font-label text-label-sm flex items-center justify-center">
+                5
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted leading-tight">
+                Dikirim
+              </span>
+            </div>
+            <!-- Step 6 -->
+            <div class="flex flex-col items-center gap-xs">
+              <span class="w-6 h-6 rounded-full bg-surface-slate-peek text-on-surface-muted font-label text-label-sm flex items-center justify-center">
+                6
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted leading-tight">
+                Selesai
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Bento Card 2 — Two-Tone Split Order Items (Body | Tutup) & Financial Ticket -->
+      <section aria-label="Rincian Paket Item dan Ringkasan Tagihan" class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+        <!-- Top Zone -->
+        <div class="p-lg pb-md flex flex-col gap-md">
+          <div class="flex items-center justify-between gap-sm">
+            <h2 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">
+              Rincian Paket Item
+            </h2>
+            <div class="flex items-center gap-xs shrink-0">
+              <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-full bg-surface-ice border border-border-platinum text-on-surface font-label text-label-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-primary"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-bank-mandiri"></span>
+                <span>2 Warna</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-label-sm text-on-surface-muted tabular-nums">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Sablon Custom · Biaya Screen termasuk</span>
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-primary">DL: 07-12-2026</span>
+          </div>
+
+          <!-- Connected 2-Column Bundling Split (50% : 50%) -->
+          <div class="grid grid-cols-2 gap-sm items-stretch">
+            <div class="bg-surface-ice rounded-DEFAULT p-md border border-border-platinum flex flex-col justify-between gap-xs">
+              <div class="flex flex-col gap-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+                  Body Cup
+                </span>
+                <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface leading-snug">
+                  Cup PET 16oz Oval
+                </h3>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  5.000 pcs × Rp 850
+                </span>
+              </div>
+              <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums pt-xs">
+                Rp 4.250.000
+              </span>
+            </div>
+
+            <div class="bg-surface-ice rounded-DEFAULT p-md border border-border-platinum flex flex-col justify-between gap-xs">
+              <div class="flex flex-col gap-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+                  Tutup / Lid
+                </span>
+                <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface leading-snug">
+                  Flat Lid PET 92mm
+                </h3>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  5.000 pcs × Rp 250
+                </span>
+              </div>
+              <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums pt-xs">
+                Rp 1.250.000
+              </span>
+            </div>
+          </div>
+
+          <!-- Subtle Note Strip -->
+          <div class="bg-surface-ice rounded-DEFAULT px-md py-sm border border-border-platinum">
+            <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted leading-snug">
+              Catatan: Acc desain sablon 2 warna sebelum naik mesin.
+            </p>
+          </div>
+        </div>
+
+        <!-- Perforated Ticket Divider with Semicircular Notches -->
+        <div class="relative flex items-center">
+          <span class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+          <div class="w-full border-t border-dashed border-border-platinum-dashed"></div>
+          <span class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+        </div>
+
+        <!-- Bottom Financial Stub -->
+        <div class="bg-stub-rose px-lg py-md grid grid-cols-3 gap-xs items-center">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Grand Total
+            </span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface tabular-nums">
+              Rp 14.500.000
+            </span>
+          </div>
+          <div class="flex flex-col text-center">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Terbayar
+            </span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-success-container tabular-nums">
+              Rp 7.250.000
+            </span>
+          </div>
+          <div class="flex flex-col text-right">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">
+              Sisa Piutang
+            </span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-primary tabular-nums">
+              Rp 7.250.000
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Bento Card 3 — Stacked ATM / Wallet Cards (3-Slot Payment Ledger) -->
+      <section aria-label="Ledger Pembayaran 3 Slot" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface whitespace-nowrap">
+            Ledger Pembayaran (3 Slot)
+          </h2>
+          <span data-design-text-token="label-sm" class="px-sm py-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums shrink-0">
+            Terbayar 50% (Slot 1/3)
+          </span>
+        </div>
+
+        <!-- Stacked ATM Wallet Cards Layout (3 Overlapping Cards from Back to Front) -->
+        <div class="flex flex-col">
+          <!-- Back Card (Top Peek — Slot 3 · Pelunasan) -->
+          <div class="bg-surface-slate-peek rounded-t-xl px-md pt-sm pb-lg flex items-center justify-between -mb-4 mx-xs">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface-muted">
+              Slot 3 · Pelunasan
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Belum Terisi
+            </span>
+          </div>
+
+          <!-- Middle Card (Second Peek — Slot 2 · Termin) -->
+          <div class="bg-stub-rose border border-primary/15 rounded-t-xl px-md pt-sm pb-lg flex items-center justify-between -mb-4 relative z-10 mx-xs">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-primary">
+              Slot 2 · Termin
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">
+              Belum Terisi
+            </span>
+          </div>
+
+          <!-- Front Main Card (Slot 1 · DP 50% — Deep Crimson Wallet Card with Bottom-Right Cutout Notch) -->
+          <div class="relative z-20 rounded-xl bg-gradient-to-br from-primary to-primary-deep text-on-primary p-lg shadow-[0_10px_24px_rgba(155,11,36,0.22)] flex flex-col gap-md">
+            <!-- Top Row: BCA Bank Badge + Slot 1 Pill -->
+            <div class="flex items-center justify-between gap-sm">
+              <div class="inline-flex items-center gap-xs px-sm py-1 rounded-full bg-surface text-on-surface shadow-sm min-w-0">
+                <span data-design-text-token="label-sm" class="font-headline text-label-sm text-bank-bca font-bold shrink-0">
+                  BCA
+                </span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">
+                  BCA Andriansyah (Utama)
+                </span>
+              </div>
+              <span data-design-text-token="label-sm" class="px-sm py-1 rounded-full bg-on-primary/15 text-on-primary font-label text-label-sm shrink-0">
+                Slot 1 · DP
+              </span>
+            </div>
+
+            <!-- Middle Figure & Bottom-Right Cutout Notch Row -->
+            <div class="flex items-end justify-between gap-sm">
+              <div class="flex flex-col gap-xs min-w-0">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/80">
+                  Nominal Terbayar
+                </span>
+                <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-primary tabular-nums">
+                  Rp 7.250.000
+                </span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/85 tabular-nums">
+                  Tgl: 28-11-2026 · Ref: TRF-8821
+                </span>
+                <button type="button" class="inline-flex items-center gap-xs text-on-primary font-label text-label-sm underline underline-offset-2 self-start hover:opacity-90">
+                  <span>Lihat Bukti TF</span>
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">north_east</span>
+                </button>
+              </div>
+
+              <!-- Bottom-Right Cutout Notch Action Button -->
+              <div class="bg-surface rounded-tl-xl pt-xs pl-xs -mr-lg -mb-lg shrink-0">
+                <button type="button" class="h-10 px-md rounded-md bg-primary-container text-primary font-headline text-label-sm flex items-center gap-xs shadow-sm hover:bg-stub-rose transition-colors duration-state-change">
+                  <span>+ Catat Bayar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Owner Option B Override Strip -->
+        <button type="button" class="w-full bg-warning-container border border-warning/30 rounded-DEFAULT px-md py-sm flex items-center justify-between gap-sm text-on-warning-container hover:opacity-90 transition-opacity duration-state-change">
+          <div class="flex items-center gap-xs min-w-0">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">lock_open</span>
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm leading-snug text-left">
+              3 Slot Penuh &amp; Masih Ada Sisa? Buka Slot Tambahan (Otorisasi Owner)
+            </span>
+          </div>
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">chevron_right</span>
+        </button>
+      </section>
+
+      <!-- 5. Bento Card 4 — Partial Multi-Surat Jalan & Customer PO File -->
+      <section aria-label="Pengiriman Parsial dan Surat Jalan" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">
+            Pengiriman &amp; Surat Jalan
+          </h2>
+          <span data-design-text-token="label-sm" class="px-sm py-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums shrink-0">
+            2.500 / 5.000 pcs
+          </span>
+        </div>
+
+        <!-- Mini SJ Card -->
+        <div class="bg-surface-ice rounded-md p-md border border-border-platinum flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <div class="w-9 h-9 rounded-DEFAULT bg-primary text-on-primary font-headline text-label-sm flex items-center justify-center shrink-0">
+              J&amp;T
+            </div>
+            <div class="flex flex-col min-w-0">
+              <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums">
+                SJ/IPL/2026/11/0089
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                29-11-2026 · 2.500 pcs
+              </span>
+            </div>
+          </div>
+
+          <span data-design-text-token="label-sm" class="px-sm py-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0">
+            Selesai POD
+          </span>
+        </div>
+
+        <!-- Customer PO Attachment Row -->
+        <button type="button" class="w-full rounded-DEFAULT bg-surface-ice border border-dashed border-border-platinum-dashed px-md py-sm flex items-center justify-center gap-sm text-on-surface hover:bg-primary-container hover:text-primary transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">upload_file</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">
+            + Unggah Berkas PO Customer (PDF / Foto)
+          </span>
+        </button>
+      </section>
+
+    </main>
+
+    <!-- 6. Sticky Bottom CTA (+ Buat Surat Jalan in #9B0B24) -->
+    <footer class="fixed bottom-0 left-0 right-0 max-w-[390px] mx-auto bg-surface border-t border-border-platinum px-page-margin py-md z-40 shadow-[0_-6px_20px_rgba(15,23,42,0.05)]">
+      <button type="button" class="w-full h-12 rounded-lg bg-primary text-on-primary font-headline text-label-lg shadow-[0_6px_16px_rgba(155,11,36,0.24)] hover:bg-primary-deep transition-colors duration-state-change">
+        + Buat Surat Jalan
+      </button>
+    </footer>
+
+  </div>
+
+
+</body></html>

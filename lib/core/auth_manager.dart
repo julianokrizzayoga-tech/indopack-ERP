@@ -1,13 +1,16 @@
 // FirebaseAuthManager (Flutter) — 1:1 dengan com.gudangku.admin.auth.FirebaseAuthManager di Kotlin.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catat_galat.dart';
+import 'vps_sync_client.dart';
 
 enum UserRole {
   // ignore: constant_identifier_names
@@ -45,6 +48,7 @@ class FirebaseAuthManager {
     'andrisyah484@gmail.com',
     'julianokrizzayoga@gmail.com',
     'rafkazrul@gmail.com',
+    'dinaardiva@gmail.com',
   };
 
   /// Override email saat testing unit/integrasi tanpa Firebase aktif.
@@ -134,7 +138,14 @@ class FirebaseAuthManager {
   }
 
   static Future<void> simpanStaf(Map<String, String> daftar) async {
-    await FirebaseFirestore.instance.collection('staf').doc('daftar').set({'emails': daftar, 'updatedAt': DateTime.now().millisecondsSinceEpoch});
+    final fs = _tryFirestore();
+    if (fs != null) {
+      try {
+        await fs.collection('staf').doc('daftar').set({'emails': daftar, 'updatedAt': DateTime.now().millisecondsSinceEpoch});
+      } catch (e) {
+        catatGalat('simpan daftar staf firestore', e);
+      }
+    }
     stafTambahan = Map.of(daftar);
     await _simpanStafDiHp();
   }
@@ -154,7 +165,7 @@ class FirebaseAuthManager {
         if (x.code != 'email-already-in-use') rethrow;
         baru = false;
       }
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: e);
+      await sendPasswordReset(e);
       return baru;
     } finally {
       await app.delete();
@@ -179,6 +190,7 @@ class FirebaseAuthManager {
             {
               'email': email,
               'role': role.name,
+              'isActive': true,
               'updatedAt': DateTime.now().millisecondsSinceEpoch,
             },
             SetOptions(merge: true),
@@ -191,6 +203,16 @@ class FirebaseAuthManager {
   }
 
   static Future<UserRole?> fetchRoleFromFirestore(String email) async {
+    if (VpsSyncClient.enabled) {
+      try {
+        final vpsRole = await VpsSyncClient.fetchUserRole();
+        final norm = vpsRole.trim().toUpperCase();
+        if (norm == 'OPERATOR') return UserRole.OPERATOR;
+        if (norm == 'OWNER' || norm == 'ADMIN') return UserRole.SUPER_ADMIN;
+      } catch (_) {
+        // Fallback ke Firestore `users` jika VPS offline
+      }
+    }
     final fs = _tryFirestore();
     if (fs == null) return null;
     try {
@@ -203,10 +225,13 @@ class FirebaseAuthManager {
     }
   }
 
-  static Future<User> signIn(String email, String password) async {
+  static Future<User> signIn(String email, String password, {String? serverTicket}) async {
     final auth = _tryAuth();
     if (auth == null) {
       throw Exception('Firebase belum terinisialisasi');
+    }
+    if (kIsWeb && (serverTicket == null || serverTicket.isEmpty)) {
+      throw Exception('Akses web memerlukan tiket verifikasi server Cloudflare yang sah.');
     }
     final res = await auth.signInWithEmailAndPassword(
       email: email.trim(),
@@ -220,12 +245,16 @@ class FirebaseAuthManager {
     return user;
   }
 
-  static Future<void> sendPasswordReset(String email) async {
-    final auth = _tryAuth();
-    if (auth == null) {
-      throw Exception('Firebase belum terinisialisasi');
-    }
-    await auth.sendPasswordResetEmail(email: email.trim());
+  /// Wajib lewat endpoint server `/api/auth/forgot-password` agar melewati proteksi 4 lapis
+  /// (dilarang memanggil Firebase Client SDK `sendPasswordResetEmail` secara langsung).
+  static Future<String> sendPasswordReset(
+    String email, {
+    String? turnstileToken,
+  }) async {
+    return VpsSyncClient.requestPasswordReset(
+      email,
+      turnstileToken: turnstileToken,
+    );
   }
 
   static Future<void> signOut() async {

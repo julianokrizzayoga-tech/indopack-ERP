@@ -1,0 +1,332 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>13_PO_Supplier_dan_Penerimaan_Parsial — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-2xl flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            PO Supplier
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            12 PO Aktif · 3 Menunggu Faktur
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-xs shrink-0">
+        <button type="button" aria-label="Data Supplier" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">storefront</span>
+        </button>
+        <button type="button" class="h-10 px-md rounded-full text-on-primary font-headline text-label-sm shadow-sm whitespace-nowrap" style="background: linear-gradient(135deg, #9B0B24 0%, #680617 100%);">
+          + Buat PO
+        </button>
+      </div>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md tabular-nums">
+
+      <!-- 2. Segmented Pill Switcher & Status Dropdown -->
+      <section aria-label="Filter Purchase Order" class="flex flex-col gap-sm">
+        <div role="tablist" aria-label="Status PO" class="h-11 bg-surface-slate-peek rounded-full p-xs grid grid-cols-2 gap-xs">
+          <button type="button" role="tab" aria-selected="true" class="po-tab h-full rounded-full bg-primary text-on-primary font-headline text-label-sm shadow-sm">
+            Aktif
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="po-tab h-full rounded-full text-on-surface-muted font-label text-label-sm hover:text-on-surface">
+            Selesai
+          </button>
+        </div>
+
+        <div class="relative">
+          <select aria-label="Status PO" class="w-full h-11 pl-md pr-8 rounded-md bg-surface border border-border-platinum font-label text-label-sm text-on-surface appearance-none shadow-[0_2px_8px_rgba(15,23,42,0.04)] focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+            <option value="semua" selected>Status PO: Semua Status</option>
+            <option value="parsial">Parsial (Sebagian Masuk)</option>
+            <option value="menunggu-sj">Menunggu SJ</option>
+            <option value="menunggu-faktur">Menunggu Faktur</option>
+          </select>
+          <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">expand_more</span>
+        </div>
+      </section>
+
+      <!-- 3. Two-Tone Split Bento PO Supplier Ticket Cards -->
+      <section aria-label="Daftar PO Supplier" class="flex flex-col gap-lg">
+
+        <!-- Card 1: Parsial (Soft Royal Cobalt Gradient #DBEAFE -> #EFF6FF + 14% Bubble/Wave) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <!-- Colored & Patterned Top Zone -->
+          <div class="relative overflow-hidden px-lg pt-lg pb-md flex flex-col gap-md" style="background: linear-gradient(135deg, #DBEAFE 0%, #EFF6FF 100%);">
+            <svg viewBox="0 0 360 160" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+              <circle cx="322" cy="20" r="52" fill="#2563EB"></circle>
+              <circle cx="272" cy="52" r="28" fill="#2563EB"></circle>
+              <path d="M0 120 Q95 82 195 116 T360 94 L360 160 L0 160 Z" fill="#2563EB"></path>
+            </svg>
+
+            <!-- Supplier Row -->
+            <div class="relative z-10 flex items-start justify-between gap-sm">
+              <div class="flex items-center gap-sm min-w-0">
+                <span class="w-10 h-10 rounded-md bg-surface border border-info/20 text-info font-headline text-title-sm inline-flex items-center justify-center shadow-sm shrink-0">
+                  PJ
+                </span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-label text-[11px] text-on-surface-muted">PO/IPL/2026/11/0034 · 25-11-2026</span>
+                  <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                    CV Plastik Jaya
+                  </h2>
+                </div>
+              </div>
+              <span class="px-sm py-0.5 rounded-full bg-surface border border-info/20 text-info font-headline text-[11px] whitespace-nowrap shrink-0 shadow-sm">
+                Parsial (1/3)
+              </span>
+            </div>
+
+            <!-- SKU Checklist Rows with Mini Thumbnails -->
+            <div class="relative z-10 bg-surface/90 backdrop-blur-sm rounded-xl border border-info/15 px-md py-sm flex flex-col gap-xs">
+              <div class="flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-xs min-w-0">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAZRz6Smbbgd2IqlATMQKjvjCyBkdHAJnbmIOhotOJVcbM0Y8ZOo6aBn-jsuQaniI4qdwuh8huU1LXJ7CWMrvMjfOHNYJzWRQV_GOP94buUEzWzRGfEABezujbCBNC_l9rKkzRM1UVL6N_4ZrZ--YBcEBKBStkBfRwGHRFj-XWMBcUaqjpJABkX7oAPIP_Mu9TYuZzo3GfUmemK9llJ6hdlT4am5JvuRjlynGNyeaI510Iqh9dEHoOFki9xzg" alt="Cup PET 16oz" class="w-7 h-7 rounded-sm object-cover border border-border-platinum shrink-0">
+                  <span class="font-headline text-[12px] text-on-surface truncate">Cup PET 16oz Oval (5.000/15.000)</span>
+                </div>
+                <span class="font-headline text-[11px] text-info shrink-0">33%</span>
+              </div>
+              <div class="border-t border-border-platinum/60"></div>
+              <div class="flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-xs min-w-0">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrCYuIySjpmg4A0ngBfSY1iZzdDcUJSL5H3NLBtdnLwnLAv1nwfTenxt0JshR2bDyJzDs0fmnzIJeEKUPw2Gt68fkXQreJ-k9YLfDuUNo_6fLpxj7l0SSZMi4yTZZyGap_5WhdA6YanO-TPvDD2Bmf1iho1fCOcRMrQaA-tNli3IsA8-KLUdVNUruDCQwxBkdqUVLMvSxVp7x6hwb-NdWgD1LcRVq6HaXPZhhW2WN3P1-5IEcrXdnyCbtUvoOg" alt="Flat Lid 92mm" class="w-7 h-7 rounded-sm object-cover border border-border-platinum shrink-0">
+                  <span class="font-headline text-[12px] text-on-surface truncate">Flat Lid PET 92mm (15.000/15.000)</span>
+                </div>
+                <span class="font-headline text-[11px] text-on-success-container shrink-0">100% ✓</span>
+              </div>
+            </div>
+
+            <!-- 3-Way Match Pills -->
+            <div class="relative z-10 flex items-center gap-xs flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-full bg-surface text-on-success-container font-headline text-[11px] border border-success/20">PO ✓</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-surface text-info font-headline text-[11px] border border-info/20">Fisik Parsial</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-surface text-on-surface-muted font-label text-[11px] border border-border-platinum">Faktur Menunggu</span>
+            </div>
+          </div>
+
+          <!-- Perforated Ticket Divider with Side Notches -->
+          <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #EFF6FF 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+          </div>
+
+          <!-- Clean #F3F5F8 Bottom Stub -->
+          <footer class="bg-surface-ice px-lg py-md flex flex-col gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-[11px] text-on-surface-muted">Total Nilai PO</span>
+              <span class="font-headline text-title-md text-on-surface">Total PO Rp 48.100.000</span>
+            </div>
+            <div class="grid grid-cols-2 gap-xs">
+              <button type="button" class="h-10 rounded-full bg-surface border border-border-platinum text-on-surface font-headline text-[12px] hover:bg-surface-slate-peek">
+                + Upload SJ / Faktur
+              </button>
+              <button type="button" class="h-10 rounded-full bg-primary text-on-primary font-headline text-[12px] shadow-sm hover:bg-primary-deep">
+                Terima Barang
+              </button>
+            </div>
+          </footer>
+        </article>
+
+        <!-- Card 2: Menunggu SJ (Soft Warm Amber Gradient #FEF3C7 -> #FFFBEB + 14% Bubble/Wave) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <!-- Colored & Patterned Top Zone -->
+          <div class="relative overflow-hidden px-lg pt-lg pb-md flex flex-col gap-md" style="background: linear-gradient(135deg, #FEF3C7 0%, #FFFBEB 100%);">
+            <svg viewBox="0 0 360 150" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+              <circle cx="322" cy="20" r="52" fill="#D97706"></circle>
+              <circle cx="272" cy="52" r="28" fill="#D97706"></circle>
+              <path d="M0 112 Q95 76 195 108 T360 88 L360 150 L0 150 Z" fill="#D97706"></path>
+            </svg>
+
+            <div class="relative z-10 flex items-start justify-between gap-sm">
+              <div class="flex items-center gap-sm min-w-0">
+                <span class="w-10 h-10 rounded-md bg-surface border border-warning/25 text-on-warning-container font-headline text-title-sm inline-flex items-center justify-center shadow-sm shrink-0">
+                  TK
+                </span>
+                <div class="flex flex-col min-w-0">
+                  <span class="font-label text-[11px] text-on-surface-muted">PO/IPL/2026/11/0038 · 29-11-2026</span>
+                  <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                    Toko Kimia Sablon Jaya
+                  </h2>
+                </div>
+              </div>
+              <span class="px-sm py-0.5 rounded-full bg-surface border border-warning/25 text-on-warning-container font-headline text-[11px] whitespace-nowrap shrink-0 shadow-sm">
+                Menunggu SJ
+              </span>
+            </div>
+
+            <div class="relative z-10 bg-surface/90 backdrop-blur-sm rounded-xl border border-warning/20 px-md py-sm flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-xs min-w-0">
+                <span class="w-7 h-7 rounded-sm bg-warning-container text-on-warning-container inline-flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">palette</span>
+                </span>
+                <span class="font-headline text-[12px] text-on-surface truncate">Tinta PVC Crimson &amp; Solvent M3 (30 Kaleng)</span>
+              </div>
+              <span class="font-headline text-[11px] text-on-warning-container shrink-0">0%</span>
+            </div>
+
+            <div class="relative z-10 flex items-center gap-xs flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-full bg-surface text-on-success-container font-headline text-[11px] border border-success/20">PO ✓</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-surface text-on-warning-container font-headline text-[11px] border border-warning/25">Fisik Belum</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-surface text-on-surface-muted font-label text-[11px] border border-border-platinum">Faktur Menunggu</span>
+            </div>
+          </div>
+
+          <!-- Perforated Ticket Divider with Side Notches -->
+          <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #FFFBEB 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+          </div>
+
+          <!-- Clean #F3F5F8 Bottom Stub -->
+          <footer class="bg-surface-ice px-lg py-md flex flex-col gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <span class="font-label text-[11px] text-on-surface-muted">Total Nilai PO</span>
+              <span class="font-headline text-title-md text-on-surface">Total PO Rp 16.400.000</span>
+            </div>
+            <div class="grid grid-cols-2 gap-xs">
+              <button type="button" class="h-10 rounded-full bg-surface border border-border-platinum text-on-surface font-headline text-[12px] hover:bg-surface-slate-peek">
+                + Upload SJ / Faktur
+              </button>
+              <button type="button" class="h-10 rounded-full bg-primary text-on-primary font-headline text-[12px] shadow-sm hover:bg-primary-deep">
+                Terima Barang
+              </button>
+            </div>
+          </footer>
+        </article>
+
+      </section>
+
+    </main>
+  </div>
+
+</body></html>

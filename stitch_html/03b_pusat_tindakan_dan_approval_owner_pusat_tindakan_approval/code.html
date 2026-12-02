@@ -1,0 +1,257 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>03B_Pusat_Tindakan_dan_Approval_Owner — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-2xl flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Pusat Approval Owner
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            3 Permintaan Persetujuan Aktif
+          </p>
+        </div>
+      </div>
+      <span class="px-sm py-1 rounded-full bg-primary-container text-primary font-headline text-[11px] shrink-0">Prioritas</span>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-lg tabular-nums">
+
+      <!-- Card 1: ACC Tanpa DP (Soft Amber #FEF3C7 -> #FFFBEB + Bubble Motifs + Radial Credit Limit Donut Ring 75%) -->
+      <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+        <div class="relative overflow-hidden px-lg pt-lg pb-md flex items-center justify-between gap-sm" style="background: linear-gradient(135deg, #FEF3C7 0%, #FFFBEB 100%);">
+          <svg viewBox="0 0 360 120" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+            <circle cx="322" cy="18" r="52" fill="#D97706"></circle>
+            <circle cx="272" cy="48" r="28" fill="#D97706"></circle>
+          </svg>
+
+          <div class="relative z-10 flex flex-col gap-1 min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full bg-surface text-on-warning-container font-headline text-[10px]">ACC Tanpa DP</span>
+              <span class="font-label text-[11px] text-on-surface-muted">Admin Rina · 15 mnt</span>
+            </div>
+            <h2 class="font-headline text-title-sm text-on-surface truncate">Teh Poci Nusantara BDG</h2>
+            <p class="font-body text-[12px] text-on-surface-muted truncate">INV/IPL/2026/11/0145 · Limit Kredit 75%</p>
+          </div>
+
+          <!-- Radial Credit Limit Donut Ring (75%) -->
+          <div class="relative z-10 w-14 h-14 shrink-0 flex items-center justify-center bg-surface/85 rounded-full p-1 shadow-sm">
+            <svg class="w-12 h-12 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
+              <circle cx="24" cy="24" r="19" fill="none" stroke="#CBD5E1" stroke-width="5"></circle>
+              <circle cx="24" cy="24" r="19" fill="none" stroke="#D97706" stroke-width="5" stroke-linecap="round" stroke-dasharray="119" stroke-dashoffset="30"></circle>
+            </svg>
+            <span class="absolute font-headline text-[11px] text-on-warning-container">75%</span>
+          </div>
+        </div>
+
+        <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #FFFBEB 50%, #F3F5F8 50%);">
+          <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+          <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+          <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+        </div>
+
+        <footer class="bg-surface-ice px-lg py-md flex items-center justify-between gap-sm">
+          <span class="font-headline text-title-md text-on-surface">Rp 26.800.000</span>
+          <div class="flex items-center gap-xs shrink-0">
+            <button type="button" class="h-9 px-md rounded-full bg-surface border border-border-platinum text-primary font-headline text-[11px]">Tolak</button>
+            <button type="button" class="h-9 px-md rounded-full bg-on-success-container text-on-primary font-headline text-[11px]">ACC Setujui ✓</button>
+          </div>
+        </footer>
+      </article>
+
+      <!-- Card 2: Opname QR (Soft Cobalt #DBEAFE -> #EFF6FF + Bubble Motifs) -->
+      <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+        <div class="relative overflow-hidden px-lg pt-lg pb-md flex items-start justify-between gap-sm" style="background: linear-gradient(135deg, #DBEAFE 0%, #EFF6FF 100%);">
+          <svg viewBox="0 0 360 110" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+            <circle cx="322" cy="18" r="48" fill="#2563EB"></circle>
+            <circle cx="272" cy="48" r="26" fill="#2563EB"></circle>
+          </svg>
+          <div class="relative z-10 flex flex-col gap-1 min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full bg-surface text-info font-headline text-[10px]">Opname QR</span>
+              <span class="font-label text-[11px] text-on-surface-muted">Gudang · Operator Dani</span>
+            </div>
+            <h2 class="font-headline text-title-sm text-on-surface">Penyesuaian Stok Cup PET 16oz</h2>
+            <p class="font-body text-[12px] text-on-surface-muted">Selisih −150 pcs akibat sample QC &amp; afkir cetak</p>
+          </div>
+        </div>
+
+        <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #EFF6FF 50%, #F3F5F8 50%);">
+          <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+          <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+          <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+        </div>
+
+        <footer class="bg-surface-ice px-lg py-md flex items-center justify-between gap-sm">
+          <span class="font-headline text-title-md text-info">−Rp 81.000</span>
+          <div class="flex items-center gap-xs shrink-0">
+            <button type="button" class="h-9 px-md rounded-full bg-surface border border-border-platinum text-primary font-headline text-[11px]">Tolak</button>
+            <button type="button" class="h-9 px-md rounded-full bg-on-success-container text-on-primary font-headline text-[11px]">ACC Setujui ✓</button>
+          </div>
+        </footer>
+      </article>
+
+      <!-- Card 3: Setoran COD Driver (Soft Mint #D1FAE5 -> #ECFDF3 + Bubble Motifs) -->
+      <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+        <div class="relative overflow-hidden px-lg pt-lg pb-md flex items-start justify-between gap-sm" style="background: linear-gradient(135deg, #D1FAE5 0%, #ECFDF3 100%);">
+          <svg viewBox="0 0 360 110" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+            <circle cx="322" cy="18" r="48" fill="#0D8A4E"></circle>
+            <circle cx="272" cy="48" r="26" fill="#0D8A4E"></circle>
+          </svg>
+          <div class="relative z-10 flex flex-col gap-1 min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full bg-surface text-on-success-container font-headline text-[10px]">Setoran COD Driver</span>
+              <span class="font-label text-[11px] text-on-surface-muted">Agus S. · SJ/.../0089</span>
+            </div>
+            <h2 class="font-headline text-title-sm text-on-surface">Konfirmasi Setoran Tunai COD</h2>
+            <p class="font-body text-[12px] text-on-surface-muted">Kopi Kenangan Mitra JKT · Bukti foto struk terlampir</p>
+          </div>
+        </div>
+
+        <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #ECFDF3 50%, #F3F5F8 50%);">
+          <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+          <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+          <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+        </div>
+
+        <footer class="bg-surface-ice px-lg py-md flex items-center justify-between gap-sm">
+          <span class="font-headline text-title-md text-on-success-container">Rp 1.250.000</span>
+          <div class="flex items-center gap-xs shrink-0">
+            <button type="button" class="h-9 px-md rounded-full bg-surface border border-border-platinum text-primary font-headline text-[11px]">Tolak</button>
+            <button type="button" class="h-9 px-md rounded-full bg-on-success-container text-on-primary font-headline text-[11px]">ACC Setujui ✓</button>
+          </div>
+        </footer>
+      </article>
+
+    </main>
+  </div>
+
+
+</body></html>

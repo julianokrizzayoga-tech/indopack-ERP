@@ -1,7 +1,7 @@
 // Data grafik dashboard (owner 2026-10-28): setiap kartu ringkasan bisa dibuka jadi grafik + filter periode,
 // dibandingkan dengan periode sebelumnya (Odoo: tampilan grafik dengan filter & perbandingan periode).
 import 'akuntansi.dart' show normalTanggal;
-import 'helpers.dart' show KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, dihitungDiLaba;
+import 'helpers.dart' show KATEGORI_TRANSFER_INTERNAL, dihitungDiLaba, normalisasiKategoriKas;
 import 'indopack_repository.dart';
 
 enum JenisGrafik {
@@ -29,10 +29,13 @@ enum JenisGrafik {
 }
 
 enum PeriodeGrafik {
+  hariIni('Hari ini'),
   hari7('7 hari'),
   hari30('30 hari'),
+  bulanIni('Bulan ini'),
   bulan3('3 bulan'),
-  bulan12('12 bulan');
+  bulan12('12 bulan'),
+  tahunIni('Tahun ini');
 
   const PeriodeGrafik(this.label);
   final String label;
@@ -70,12 +73,19 @@ List<(DateTime, DateTime, String)> emberGrafik(PeriodeGrafik p, DateTime now) {
   final hari = DateTime(now.year, now.month, now.day);
   String tgl(DateTime d) => '${d.day} ${_bulan[d.month - 1]}';
   switch (p) {
+    case PeriodeGrafik.hariIni:
+      return [(hari, DateTime(hari.year, hari.month, hari.day + 1), tgl(hari))];
     case PeriodeGrafik.hari7:
     case PeriodeGrafik.hari30:
       final n = p == PeriodeGrafik.hari7 ? 7 : 30;
       return [
         for (var i = n - 1; i >= 0; i--)
           (DateTime(hari.year, hari.month, hari.day - i), DateTime(hari.year, hari.month, hari.day - i + 1), tgl(DateTime(hari.year, hari.month, hari.day - i))),
+      ];
+    case PeriodeGrafik.bulanIni:
+      return [
+        for (var d = 1; d <= hari.day; d++)
+          (DateTime(now.year, now.month, d), DateTime(now.year, now.month, d + 1), tgl(DateTime(now.year, now.month, d))),
       ];
     case PeriodeGrafik.bulan3:
       return [
@@ -87,13 +97,40 @@ List<(DateTime, DateTime, String)> emberGrafik(PeriodeGrafik p, DateTime now) {
         for (var i = 11; i >= 0; i--)
           (DateTime(now.year, now.month - i, 1), DateTime(now.year, now.month - i + 1, 1), _bulan[DateTime(now.year, now.month - i, 1).month - 1]),
       ];
+    case PeriodeGrafik.tahunIni:
+      return [
+        for (var m = 1; m <= now.month; m++)
+          (DateTime(now.year, m, 1), DateTime(now.year, m + 1, 1), _bulan[m - 1]),
+      ];
   }
 }
 
-SeriGrafik hitungGrafik(IndopackRepository r, JenisGrafik j, PeriodeGrafik p, {DateTime? sekarang}) {
+List<(DateTime, DateTime, String)> _emberRentang(DateTime mulai, DateTime akhir) {
+  final start = DateTime(mulai.year, mulai.month, mulai.day);
+  final end = DateTime(akhir.year, akhir.month, akhir.day);
+  final days = end.difference(start).inDays + 1;
+  String tgl(DateTime d) => '${d.day} ${_bulan[d.month - 1]}';
+  if (days <= 35) {
+    return [
+      for (var i = 0; i < days; i++)
+        (DateTime(start.year, start.month, start.day + i), DateTime(start.year, start.month, start.day + i + 1), tgl(DateTime(start.year, start.month, start.day + i))),
+    ];
+  }
+  final out = <(DateTime, DateTime, String)>[];
+  var cur = start;
+  while (!cur.isAfter(end)) {
+    final next = cur.add(const Duration(days: 7));
+    final cap = next.isAfter(end.add(const Duration(days: 1))) ? end.add(const Duration(days: 1)) : next;
+    out.add((cur, cap, tgl(cur)));
+    cur = cap;
+  }
+  return out;
+}
+
+SeriGrafik hitungGrafik(IndopackRepository r, JenisGrafik j, PeriodeGrafik p, {DateTime? sekarang, DateTime? mulai, DateTime? akhirRentang}) {
   final now = sekarang ?? DateTime.now();
   final s = r.db.store;
-  final ember = emberGrafik(p, now);
+  final ember = (mulai != null && akhirRentang != null) ? _emberRentang(mulai, akhirRentang) : emberGrafik(p, now);
   final awal = ember.first.$1, akhir = ember.last.$2;
   final sebelumAwal = awal.subtract(akhir.difference(awal));
   DateTime? tgl(String t) => DateTime.tryParse(normalTanggal(t));
@@ -232,18 +269,18 @@ SeriGrafik hitungGrafik(IndopackRepository r, JenisGrafik j, PeriodeGrafik p, {D
 
     case JenisGrafik.arusKas:
       final kas = s.cashflowTransactions.values.where((t) =>
-          !const {'Ditolak', 'Menunggu Persetujuan', 'PENDING', 'REJECTED'}.contains(t.statusApproval) &&
-          t.kategori != KATEGORI_TRANSFER_INTERNAL &&
-          t.kategori != KATEGORI_SALDO_AWAL);
+          !const {'Ditolak', 'Menunggu Persetujuan', 'PENDING', 'REJECTED', 'Void', 'VOID'}.contains(t.statusApproval) &&
+          t.kategori != KATEGORI_TRANSFER_INTERNAL);
       final rincian = <String, double>{};
       for (final t in kas.where((t) => t.tipe == 'KELUAR' && di(tgl(t.tanggal), awal, akhir))) {
-        rincian.update(t.kategori, (v) => v + t.nominal, ifAbsent: () => t.nominal);
+        final kNorm = normalisasiKategoriKas(t.kategori);
+        rincian.update(kNorm, (v) => v + t.nominal, ifAbsent: () => t.nominal);
       }
       return deret(
         [for (final t in kas.where((t) => t.tipe == 'MASUK')) (tgl(t.tanggal), t.nominal)],
         rincian,
         data2: [for (final t in kas.where((t) => t.tipe == 'KELUAR')) (tgl(t.tanggal), t.nominal)],
-        ket: 'Uang masuk vs keluar (tanpa saldo awal & pindah rekening). Total = selisih. Rincian: pengeluaran per kategori.',
+        ket: 'Uang masuk (termasuk saldo awal) vs keluar (tanpa pindah rekening). Total = arus kas bersih. Rincian: pengeluaran per kategori.',
       );
 
     case JenisGrafik.piutang:

@@ -19,6 +19,7 @@ import '../bukti.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
+import '../ocr.dart';
 import '../widgets.dart';
 import 'order_sheets.dart' show pilihTanggal;
 
@@ -109,7 +110,10 @@ class _RestockScreenState extends State<RestockScreen> {
           title: 'Restock',
           subtitle: 'Purchase order ke supplier',
           back: true,
-          actions: [GkIconButton(icon: Icons.storefront_outlined, label: 'Supplier', onTap: () => bukaRute(context, 'suppliers'))],
+          actions: [
+            GkIconButton(icon: Icons.document_scanner_rounded, label: 'Scan Surat Jalan (AI)', onTap: () => _scanSuratJalanAi(context)),
+            GkIconButton(icon: Icons.storefront_outlined, label: 'Supplier', onTap: () => bukaRute(context, 'suppliers')),
+          ],
           bottom: StickyBar(children: [GkButton('PO baru', icon: Icons.add_rounded, wide: true, onTap: () => go(context, const POBaruScreen()))]),
           children: [
             FilterChips<_FilterPo>(
@@ -135,6 +139,60 @@ class _RestockScreenState extends State<RestockScreen> {
           ],
         );
       });
+
+  Future<void> _scanSuratJalanAi(BuildContext context) async {
+    String? localPath;
+    final uploadedUrl = await ambilFotoBukti(
+      context,
+      judul: 'Scan Surat Jalan Supplier (AI)',
+      onFotoLokal: (lp) => localPath = lp,
+    );
+    if (uploadedUrl == null || !context.mounted) return;
+
+    final rawText = localPath != null ? await ekstrakTeksDokumen(localPath!) : null;
+
+    if (rawText != null && rawText.isNotEmpty) {
+      final activePos = gk.db.store.purchaseOrders.values.where((p) => p.status != 'Batal' && p.status != 'Diterima').toList();
+      final itemsByPo = <String, List<PurchaseOrderItemEntity>>{};
+      for (final it in gk.db.store.purchaseOrderItems.values) {
+        (itemsByPo[it.poId] ??= []).add(it);
+      }
+
+      final matchedPo = cariPoDariTeksSuratJalan(
+        rawText,
+        activePos,
+        suppliers: gk.db.store.suppliers,
+        itemsByPo: itemsByPo,
+      );
+
+      if (matchedPo != null && context.mounted) {
+        toast(context, 'Cocok dengan PO: ${matchedPo.nomorPO} (${_namaSupplier(matchedPo)})');
+        await go(context, TerimaBarangScreen(poId: matchedPo.id, fotoAwal: uploadedUrl));
+        return;
+      }
+
+      final matchSj = RegExp(r'(?:NO|NOMOR|SJ)[\s.:/-]*([A-Z0-9/-]{4,})', caseSensitive: false).firstMatch(rawText);
+      final noSj = matchSj?.group(1);
+
+      String? detectedSupplier;
+      for (final s in gk.db.store.suppliers.values.where((s) => !s.isMarketing)) {
+        if (s.nama.length >= 3 && rawText.toUpperCase().contains(s.nama.toUpperCase())) {
+          detectedSupplier = s.nama;
+          break;
+        }
+      }
+
+      if (context.mounted) {
+        toast(context, 'Tidak ada PO aktif cocok. Mengalihkan ke Barang Masuk...');
+        await go(context, BarangMasukScreen(fotoAwal: uploadedUrl, supplierAwal: detectedSupplier, refAwal: noSj));
+        return;
+      }
+    }
+
+    if (context.mounted) {
+      await go(context, BarangMasukScreen(fotoAwal: uploadedUrl));
+    }
+  }
 }
 
 class _KartuPo extends StatelessWidget {
@@ -730,8 +788,10 @@ class _BarisTerima {
 }
 
 class TerimaBarangScreen extends StatefulWidget {
-  const TerimaBarangScreen({super.key, this.poId});
+  const TerimaBarangScreen({super.key, this.poId, this.fotoAwal, this.noSjAwal});
   final String? poId;
+  final String? fotoAwal;
+  final String? noSjAwal;
 
   @override
   State<TerimaBarangScreen> createState() => _TerimaBarangScreenState();
@@ -757,6 +817,8 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.fotoAwal != null) _foto = widget.fotoAwal;
+    if (widget.noSjAwal != null && widget.noSjAwal!.isNotEmpty) _noFaktur.text = widget.noSjAwal!;
     final po = widget.poId == null ? (_menunggu.isEmpty ? null : _menunggu.first) : gk.db.store.purchaseOrders[widget.poId];
     if (po != null) _pilih(po);
   }
@@ -1136,8 +1198,11 @@ class _BarisMasukForm {
 /// atau beli langsung tanpa PO. Keuangan: hutang supplier (bawaan) atau bayar sekarang.
 /// Owner 2026-10-28: pilihan "tanpa pencatatan uang" dihapus; foto surat jalan/faktur wajib.
 class BarangMasukScreen extends StatefulWidget {
-  const BarangMasukScreen({super.key, this.kode});
+  const BarangMasukScreen({super.key, this.kode, this.fotoAwal, this.supplierAwal, this.refAwal});
   final String? kode;
+  final String? fotoAwal;
+  final String? supplierAwal;
+  final String? refAwal;
 
   @override
   State<BarangMasukScreen> createState() => _BarangMasukScreenState();
@@ -1157,6 +1222,9 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.fotoAwal != null) _foto = widget.fotoAwal;
+    if (widget.supplierAwal != null && widget.supplierAwal!.isNotEmpty) _supplier = widget.supplierAwal!;
+    if (widget.refAwal != null && widget.refAwal!.isNotEmpty) _ref.text = widget.refAwal!;
     final p = widget.kode == null ? null : gk.db.store.products[widget.kode];
     if (p != null) _baris.add(_BarisMasukForm(p));
   }

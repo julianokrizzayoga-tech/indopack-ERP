@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+
+<html lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>IndoPack Lestari - Buat Pesanan &amp; Invoice Baru</title>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Plus Jakarta Sans Font -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Theme Configuration Verbatim -->
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed-dim": "#62df7d",
+            "on-background": "#0b1c30",
+            "outline": "#76777d",
+            "surface-container-lowest": "#ffffff",
+            "error-container": "#ffdad6",
+            "on-primary-fixed": "#131b2e",
+            "primary-fixed": "#dae2fd",
+            "surface-container-high": "#dce9ff",
+            "on-tertiary-fixed": "#2f1500",
+            "on-secondary-fixed": "#002109",
+            "on-surface-variant": "#45464d",
+            "tertiary-fixed-dim": "#ffb77d",
+            "on-primary": "#ffffff",
+            "inverse-primary": "#bec6e0",
+            "tertiary-fixed": "#ffdcc3",
+            "outline-variant": "#c6c6cd",
+            "surface-container": "#e5eeff",
+            "primary": "#000000",
+            "on-secondary-container": "#007230",
+            "surface-bright": "#f8f9ff",
+            "on-error-container": "#93000a",
+            "secondary-container": "#7cf994",
+            "surface-dim": "#cbdbf5",
+            "on-secondary-fixed-variant": "#005320",
+            "on-secondary": "#ffffff",
+            "surface": "#f8f9ff",
+            "primary-container": "#131b2e",
+            "inverse-surface": "#213145",
+            "on-error": "#ffffff",
+            "surface-container-highest": "#d3e4fe",
+            "on-primary-fixed-variant": "#3f465c",
+            "surface-tint": "#565e74",
+            "on-tertiary": "#ffffff",
+            "surface-variant": "#d3e4fe",
+            "primary-fixed-dim": "#bec6e0",
+            "on-primary-container": "#7c839b",
+            "error": "#ba1a1a",
+            "tertiary": "#000000",
+            "on-tertiary-container": "#c76c00",
+            "secondary": "#006e2d",
+            "inverse-on-surface": "#eaf1ff",
+            "tertiary-container": "#2f1500",
+            "surface-container-low": "#eff4ff",
+            "secondary-fixed": "#7ffc97",
+            "background": "#f8f9ff",
+            "on-surface": "#0b1c30",
+            "on-tertiary-fixed-variant": "#6e3900"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1.25rem",
+            "gutter-mobile": "0.75rem",
+            "space-xl": "2.5rem",
+            "margin-mobile": "1rem",
+            "margin": "2rem",
+            "space-md": "1.25rem",
+            "space-lg": "1.75rem",
+            "space-sm": "0.75rem",
+            "space-xs": "0.375rem"
+          },
+          "fontFamily": {
+            "body-md": ["Plus Jakarta Sans"],
+            "metric-num": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "label-lg": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "body-md": ["0.875rem", { "lineHeight": "1.375rem", "fontWeight": "400" }],
+            "metric-num": ["1.75rem", { "lineHeight": "2rem", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["0.75rem", { "lineHeight": "1rem", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "label-lg": ["0.875rem", { "lineHeight": "1.25rem", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-lg": ["1.75rem", { "lineHeight": "2.25rem", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["0.6875rem", { "lineHeight": "0.875rem", "letterSpacing": "0.04em", "fontWeight": "700" }],
+            "body-lg": ["1rem", { "lineHeight": "1.5rem", "fontWeight": "400" }],
+            "display-lg": ["2.25rem", { "lineHeight": "2.75rem", "letterSpacing": "-0.03em", "fontWeight": "700" }],
+            "display-lg-mobile": ["1.75rem", { "lineHeight": "2.25rem", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["1.125rem", { "lineHeight": "1.625rem", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-md": ["1.375rem", { "lineHeight": "1.875rem", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-sm": ["0.75rem", { "lineHeight": "1.125rem", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #faf9f7;
+    }
+    .mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-feature-settings: "tnum";
+    }
+  </style>
+</head>
+<body class="bg-[#faf9f7] text-on-surface antialiased min-h-screen flex selection:bg-primary-container selection:text-white">
+<!-- LEFT PERSISTENT VERTICAL SIDEBAR (Derived from Shared Component: SideNavBar) -->
+<aside class="fixed top-0 left-0 h-full w-64 flex flex-col justify-between p-4 z-40 bg-surface-container-lowest border-r border-[#e2e8f0] shadow-sm">
+<div class="flex flex-col gap-6">
+<!-- Factory Emblem / Brand Header -->
+<div class="flex items-center gap-3 px-2 py-1">
+<div class="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center text-white shadow-sm ring-1 ring-black/5">
+<span class="material-symbols-outlined text-xl" data-icon="precision_manufacturing">precision_manufacturing</span>
+</div>
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight leading-snug">IndoPack Lestari</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium text-[11px] leading-tight">Printing Command ERP</span>
+</div>
+</div>
+<!-- Navigation Hierarchy -->
+<nav aria-label="Main Navigation" class="flex flex-col gap-1.5">
+<!-- Operasional -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant font-normal hover:bg-surface-container-low hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="precision_manufacturing">precision_manufacturing</span>
+<span class="font-label-lg text-label-lg">Operasional</span>
+</a>
+<!-- Transaksi & Dokumen (ACTIVE NAVIGATION ITEM) -->
+<div class="flex flex-col gap-1">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-surface-container text-on-surface font-semibold shadow-xs" href="#">
+<span class="material-symbols-outlined text-[20px] text-primary" data-icon="receipt_long">receipt_long</span>
+<span class="font-label-lg text-label-lg flex-1">Transaksi &amp; Dokumen</span>
+<span class="w-2 h-2 rounded-full bg-[#22c55e]"></span>
+</a>
+<!-- Sub-navigation links -->
+<div class="ml-9 pl-2 border-l-2 border-[#e2e8f0] flex flex-col gap-1 py-1">
+<a class="px-2.5 py-1.5 rounded-md text-xs font-semibold text-primary bg-white shadow-xs border border-[#e2e8f0]" href="#">
+              Pesanan &amp; Invoice
+            </a>
+<a class="px-2.5 py-1.5 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" href="#">
+              Surat Perintah Kerja (SPK)
+            </a>
+<a class="px-2.5 py-1.5 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors" href="#">
+              Faktur Pajak &amp; BAP
+            </a>
+</div>
+</div>
+<!-- Inventaris -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant font-normal hover:bg-surface-container-low hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="inventory_2">inventory_2</span>
+<span class="font-label-lg text-label-lg">Inventaris</span>
+</a>
+<!-- Keuangan -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant font-normal hover:bg-surface-container-low hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="account_balance">account_balance</span>
+<span class="font-label-lg text-label-lg">Keuangan</span>
+</a>
+<!-- Sistem -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant font-normal hover:bg-surface-container-low hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
+<span class="font-label-lg text-label-lg">Sistem</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Super Admin user card & Emergency Line Halt -->
+<div class="flex flex-col gap-3 pt-3 border-t border-[#e2e8f0]">
+<!-- Halt Line Action (JSON cta) -->
+<button class="w-full flex items-center justify-center gap-2 py-2 px-3 text-xs font-bold text-white bg-[#ba1a1a] hover:bg-[#93000a] rounded-lg transition-colors shadow-xs">
+<span class="material-symbols-outlined text-sm" data-icon="tune">tune</span>
+<span>Halt Line</span>
+</button>
+<!-- Super Admin User Profile Card -->
+<div class="flex items-center gap-3 p-2 bg-[#f8f9ff] rounded-xl border border-[#e2e8f0]">
+<div class="w-9 h-9 rounded-full bg-primary-container text-white flex items-center justify-center font-bold text-xs">
+          HR
+        </div>
+<div class="flex flex-col min-w-0 flex-1">
+<span class="text-xs font-bold text-[#0F172A] truncate">Hendra Rusli</span>
+<span class="text-[10px] text-on-surface-variant truncate font-medium">Head of Plant / Super Admin</span>
+</div>
+<button class="text-outline hover:text-on-surface p-1" title="Bantuan">
+<span class="material-symbols-outlined text-[18px]" data-icon="help">help</span>
+</button>
+</div>
+</div>
+</aside>
+<!-- MAIN VIEWPORT CONTAINER (With Left Offset for Docked SideNav) -->
+<div class="flex-1 ml-64 flex flex-col min-h-screen">
+<!-- TOP NAVIGATION HEADER (Derived from Shared Component: TopNavBar) -->
+<header class="sticky top-0 w-full flex justify-between items-center px-8 py-3.5 z-30 bg-surface-container-lowest/90 backdrop-blur-md border-b border-[#e2e8f0]">
+<!-- Left: Breadcrumbs & Search -->
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-2 text-xs font-medium text-on-surface-variant">
+<span class="font-semibold text-on-surface">IndoPack Lestari</span>
+<span class="text-outline-variant">/</span>
+<span>Transaksi &amp; Dokumen</span>
+<span class="text-outline-variant">/</span>
+<span class="text-primary font-bold">Pesanan &amp; Invoice Baru</span>
+</div>
+<div class="relative w-64">
+<span class="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-outline" data-icon="search">search</span>
+<input class="w-full pl-9 pr-14 py-1.5 text-xs bg-[#f8f9ff] border border-[#e2e8f0] rounded-lg text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary" placeholder="Omni-Search..." type="text"/>
+<kbd class="absolute right-2 top-2 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-outline-variant bg-white border border-[#e2e8f0] rounded">Ctrl+K</kbd>
+</div>
+</div>
+<!-- Right: Real-time Telemetry, Date, Notifications & Action -->
+<div class="flex items-center gap-4">
+<!-- Live Date -->
+<div class="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant bg-[#f8f9ff] px-3 py-1.5 rounded-lg border border-[#e2e8f0]">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="calendar_today">calendar_today</span>
+<span>Senin, 16 November 2026</span>
+</div>
+<!-- 3 Mesin Aktif Pill Indicator -->
+<div class="flex items-center gap-2 px-3 py-1.5 bg-[#22c55e]/10 border border-[#22c55e]/30 rounded-full">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22c55e] opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-[#16a34a]"></span>
+</span>
+<span class="text-xs font-bold text-[#15803d]">3 Mesin Cetak Aktif</span>
+</div>
+<!-- Notification Bell -->
+<button class="relative p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low transition-colors" title="Notifikasi Pabrik">
+<span class="material-symbols-outlined text-[20px]" data-icon="notifications">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#ba1a1a]"></span>
+</button>
+<!-- Emergency Halt Trailing Action (from TopNavBar JSON) -->
+<button class="px-3.5 py-1.5 bg-white border border-[#ba1a1a]/30 hover:border-[#ba1a1a] text-[#ba1a1a] font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px]" data-icon="report">report</span>
+<span>Emergency Halt</span>
+</button>
+</div>
+</header>
+<!-- HORIZONTAL MULTI-VIEW TAB BAR -->
+<div class="bg-surface-container-lowest border-b border-[#e2e8f0] px-8">
+<div class="flex items-center gap-8 overflow-x-auto">
+<a class="py-3 font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface border-b-2 border-transparent transition-all whitespace-nowrap" href="#">
+          1. Executive Floor
+        </a>
+<a class="py-3 font-label-lg text-label-lg text-primary font-bold border-b-2 border-primary transition-all whitespace-nowrap flex items-center gap-2" href="#">
+<span>2. Order &amp; Margin</span>
+<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-primary-container text-white">Active Modul</span>
+</a>
+<a class="py-3 font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface border-b-2 border-transparent transition-all whitespace-nowrap" href="#">
+          3. Quotation Pro
+        </a>
+<a class="py-3 font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface border-b-2 border-transparent transition-all whitespace-nowrap" href="#">
+          4. Mesin Gantt
+        </a>
+<a class="py-3 font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface border-b-2 border-transparent transition-all whitespace-nowrap" href="#">
+          5. FIFO Bahan
+        </a>
+<a class="py-3 font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface border-b-2 border-transparent transition-all whitespace-nowrap" href="#">
+          6. Kas &amp; Ledger
+        </a>
+</div>
+</div>
+<!-- MAIN TWO-COLUMN CONTENT AREA (66% / 34% Layout) -->
+<main class="flex-1 p-8">
+<div class="max-w-[1680px] mx-auto grid grid-cols-12 gap-8 items-start">
+<!-- ========================================== -->
+<!-- LEFT 2/3 COLUMN: ORDER & LINE ITEMS FORM   -->
+<!-- ========================================== -->
+<div class="col-span-12 xl:col-span-8 flex flex-col gap-6">
+<!-- PAGE HEADER WITH TITLE & IDENTIFIERS -->
+<div class="flex flex-wrap items-center justify-between gap-4 pb-2">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-3">
+<h1 class="font-headline-lg text-headline-lg text-[#0F172A] font-extrabold tracking-tight">Buat Pesanan &amp; Invoice Baru</h1>
+<span class="mono-num text-xs font-bold px-2.5 py-1 rounded-md bg-[#131b2e] text-white">INV/2026/11/005</span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#e5eeff] text-[#006e2d] border border-[#7cf994]/50">
+<span class="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>
+                  Draft Baru
+                </span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant">Modul 2: Perhitungan margin otomatis, alokasi silinder sablon, dan validasi pagu kredit klien.</p>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3.5 py-2 text-xs font-semibold text-on-surface-variant bg-white border border-[#e2e8f0] rounded-xl hover:bg-[#f8f9ff] flex items-center gap-1.5 shadow-xs transition-colors">
+<span class="material-symbols-outlined text-[16px]" data-icon="history">history</span>
+<span>Template Order Lama</span>
+</button>
+</div>
+</div>
+<!-- 1. CUSTOMER PROFILE CARD -->
+<div class="bg-white rounded-2xl border border-[#e2e8f0] p-6 shadow-sm flex flex-col gap-5">
+<div class="flex items-center justify-between pb-3 border-b border-[#f1f5f9]">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]" data-icon="storefront">storefront</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-[#64748B]">Data Klien &amp; Kontrak Payung</span>
+</div>
+<!-- Green Contract Locked Badge -->
+<div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#22c55e]/10 border border-[#22c55e]/30 text-[#15803D] text-xs font-bold">
+<span class="material-symbols-outlined text-[15px]" data-icon="lock">lock</span>
+<span>Harga Kontrak Terkunci (Odoo J7 Contract #K-8821)</span>
+</div>
+</div>
+<!-- Customer Selector Dropdown -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div class="flex flex-col gap-1.5">
+<label class="text-xs font-bold text-on-surface">Pilih Perusahaan Klien</label>
+<div class="relative">
+<select class="w-full text-xs font-semibold bg-white border border-[#e2e8f0] rounded-lg px-3.5 py-2.5 text-[#0F172A] focus:ring-1 focus:ring-primary focus:border-primary">
+<option selected="">PT Fore Kopi Nusantara (Fore Coffee)</option>
+<option>PT Kopi Kenangan Jiwa Sejahtera</option>
+<option>PT Janji Kelingan Indo</option>
+<option>PT Tomoro Artisan Roasters</option>
+</select>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="text-xs font-bold text-on-surface">PIC Purchasing / Operasional</label>
+<input class="w-full text-xs font-medium bg-[#f8f9ff] border border-[#e2e8f0] rounded-lg px-3.5 py-2.5 text-on-surface-variant" readonly="" type="text" value="Rian Firmansyah (+62 812-9988-1234)"/>
+</div>
+</div>
+<!-- Customer Details Strip -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-[#f8f9ff] rounded-xl border border-[#e2e8f0]/80">
+<div class="flex flex-col gap-0.5">
+<span class="text-[11px] font-semibold text-outline">Alamat Gudang Pengiriman</span>
+<span class="text-xs font-bold text-[#0F172A] leading-snug">Gudang Logistik Fore Bintaro Sektor 7, Tangerang Selatan</span>
+</div>
+<div class="flex flex-col gap-0.5">
+<span class="text-[11px] font-semibold text-outline">Verifikasi Legalitas &amp; NPWP</span>
+<span class="text-xs font-bold text-[#0F172A] flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-[#22c55e]" data-icon="verified">verified</span>
+                  NPWP Terverifikasi (Pungut PPN 11%)
+                </span>
+</div>
+<div class="flex flex-col gap-0.5">
+<span class="text-[11px] font-semibold text-outline">Plafon Kredit &amp; Limit Odoo</span>
+<span class="text-xs font-bold text-[#0F172A] mono-num">
+                  Rp 100.000.000 <span class="text-xs font-medium text-[#15803D]">(Sisa: Rp 65.200.000)</span>
+</span>
+</div>
+</div>
+</div>
+<!-- 2. ORDER SPECIFICATIONS CARD -->
+<div class="bg-white rounded-2xl border border-[#e2e8f0] p-6 shadow-sm flex flex-col gap-4">
+<div class="flex items-center gap-2 pb-2 border-b border-[#f1f5f9]">
+<span class="material-symbols-outlined text-primary text-[20px]" data-icon="tune">tune</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-[#64748B]">Spesifikasi Order &amp; Penjadwalan Produksi</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<div class="flex flex-col gap-1.5">
+<label class="text-xs font-semibold text-outline">Tanggal Terbit Order</label>
+<div class="flex items-center gap-2 px-3 py-2 bg-[#f8f9ff] border border-[#e2e8f0] rounded-lg text-xs font-bold text-[#0F172A]">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="calendar_today">calendar_today</span>
+<span>16 Nov 2026</span>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="text-xs font-semibold text-outline">Target Pengiriman (Lead Time)</label>
+<div class="flex items-center gap-2 px-3 py-2 bg-white border border-[#e2e8f0] rounded-lg text-xs font-bold text-[#0F172A]">
+<span class="material-symbols-outlined text-[16px] text-[#22c55e]" data-icon="local_shipping">local_shipping</span>
+<span>20 Nov 2026 (4 Hari Kerja)</span>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="text-xs font-semibold text-outline">Mesin Cetak Dialokasikan</label>
+<div class="flex items-center gap-2 px-3 py-2 bg-[#f8f9ff] border border-[#e2e8f0] rounded-lg text-xs font-bold text-[#0F172A]">
+<span class="material-symbols-outlined text-[16px] text-primary" data-icon="precision_manufacturing">precision_manufacturing</span>
+<span class="truncate">Mesin B Semi-Auto (17 Nov)</span>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="text-xs font-semibold text-outline">Warna Sablon &amp; Cylinders</label>
+<div class="flex items-center gap-2 px-3 py-2 bg-[#f8f9ff] border border-[#e2e8f0] rounded-lg text-xs font-bold text-[#0F172A]">
+<span class="w-3 h-3 rounded-full bg-[#004d26] ring-1 ring-white"></span>
+<span class="w-3 h-3 rounded-full bg-[#ffffff] ring-1 ring-slate-300"></span>
+<span class="truncate">2 Warna (Forest + Putih)</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 3. LINE ITEMS TABLE CARD -->
+<div class="bg-white rounded-2xl border border-[#e2e8f0] overflow-hidden shadow-sm flex flex-col">
+<div class="p-6 pb-4 flex items-center justify-between">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-[#64748B]">Item Lines &amp; Rincian Pesanan Cetak</span>
+<h3 class="font-headline-sm text-headline-sm text-[#0F172A] font-bold">Daftar Produk Sablon &amp; Sealer</h3>
+</div>
+<span class="text-xs text-outline font-medium">Satuan dihitung otomatis per pcs &amp; roll</span>
+</div>
+<!-- Table Responsive Container -->
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-[#F8FAFC] border-y border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+<th class="py-3 px-6">SKU &amp; Deskripsi Produk</th>
+<th class="py-3 px-4">Varian Cup</th>
+<th class="py-3 px-4 text-right">Jumlah (Pcs/Roll)</th>
+<th class="py-3 px-4 text-right">Harga Satuan</th>
+<th class="py-3 px-4 text-right">Diskon Baris</th>
+<th class="py-3 px-6 text-right">Total Harga (IDR)</th>
+<th class="py-3 px-4 text-center">Aksi</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[#F1F5F9] text-xs">
+<!-- Row 1 -->
+<tr class="hover:bg-[#F8FAFC] transition-colors group">
+<td class="py-4 px-6 font-semibold text-[#0F172A]">
+<div class="flex flex-col">
+<span class="font-bold text-sm">Cup 16oz Oval 8g (PP)</span>
+<span class="text-xs text-outline">Sablon 2 Warna Fore Forest + White (Logo Depan + Tagline Belakang)</span>
+</div>
+</td>
+<td class="py-4 px-4 text-on-surface-variant font-medium">Oval Polypropylene</td>
+<td class="py-4 px-4 text-right mono-num font-bold text-[#0F172A]">25.000 Pcs</td>
+<td class="py-4 px-4 text-right mono-num font-medium text-on-surface-variant">
+<div class="flex flex-col items-end">
+<span>Rp 880</span>
+<span class="text-[10px] text-[#15803D] font-bold">Kontrak Terkunci</span>
+</div>
+</td>
+<td class="py-4 px-4 text-right mono-num text-outline">0%</td>
+<td class="py-4 px-6 text-right mono-num font-bold text-[#0F172A] text-sm">Rp 22.000.000</td>
+<td class="py-4 px-4 text-center">
+<button class="text-outline hover:text-[#ba1a1a] transition-colors p-1" title="Hapus Baris">
+<span class="material-symbols-outlined text-[18px]" data-icon="delete">delete</span>
+</button>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-[#F8FAFC] transition-colors group">
+<td class="py-4 px-6 font-semibold text-[#0F172A]">
+<div class="flex flex-col">
+<span class="font-bold text-sm">Cup 14oz Datar 7g (PP)</span>
+<span class="text-xs text-outline">Sablon 2 Warna Fore Forest + White (Iced Series Standard)</span>
+</div>
+</td>
+<td class="py-4 px-4 text-on-surface-variant font-medium">Flat Polypropylene</td>
+<td class="py-4 px-4 text-right mono-num font-bold text-[#0F172A]">15.000 Pcs</td>
+<td class="py-4 px-4 text-right mono-num font-medium text-on-surface-variant">
+<div class="flex flex-col items-end">
+<span>Rp 820</span>
+<span class="text-[10px] text-outline">Base Rate</span>
+</div>
+</td>
+<td class="py-4 px-4 text-right mono-num text-[#c76c00] font-semibold">-Rp 20/pcs <span class="text-[10px] block text-outline font-normal">(Promo Vol)</span></td>
+<td class="py-4 px-6 text-right mono-num font-bold text-[#0F172A] text-sm">Rp 12.000.000</td>
+<td class="py-4 px-4 text-center">
+<button class="text-outline hover:text-[#ba1a1a] transition-colors p-1" title="Hapus Baris">
+<span class="material-symbols-outlined text-[18px]" data-icon="delete">delete</span>
+</button>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-[#F8FAFC] transition-colors group">
+<td class="py-4 px-6 font-semibold text-[#0F172A]">
+<div class="flex flex-col">
+<span class="font-bold text-sm">Lid Sealer Roll Custom Fore</span>
+<span class="text-xs text-outline">Film Sealer Eye Mark Rotogravure (Kapasitas 2.400 cups/roll)</span>
+</div>
+</td>
+<td class="py-4 px-4 text-on-surface-variant font-medium">Roll Film PE/PET</td>
+<td class="py-4 px-4 text-right mono-num font-bold text-[#0F172A]">18 Roll</td>
+<td class="py-4 px-4 text-right mono-num font-medium text-on-surface-variant">
+<span>Rp 245.000</span>
+</td>
+<td class="py-4 px-4 text-right mono-num text-outline">0%</td>
+<td class="py-4 px-6 text-right mono-num font-bold text-[#0F172A] text-sm">Rp 4.410.000</td>
+<td class="py-4 px-4 text-center">
+<button class="text-outline hover:text-[#ba1a1a] transition-colors p-1" title="Hapus Baris">
+<span class="material-symbols-outlined text-[18px]" data-icon="delete">delete</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Add Row Dotted Action Button -->
+<div class="p-4 bg-[#f8f9ff]/50 border-t border-[#e2e8f0]">
+<button class="w-full py-3 border-2 border-dashed border-[#CBD5E1] hover:border-primary text-xs font-bold text-on-surface-variant hover:text-primary rounded-xl flex items-center justify-center gap-2 transition-all">
+<span class="material-symbols-outlined text-[18px]" data-icon="add_circle">add_circle</span>
+<span>+ Tambah Ukuran Cup / Baris Baru</span>
+</button>
+</div>
+</div>
+<!-- 4. PAYMENT TERMS & LOGISTICS CARD -->
+<div class="bg-white rounded-2xl border border-[#e2e8f0] p-6 shadow-sm flex flex-col gap-6">
+<div class="flex items-center gap-2 pb-2 border-b border-[#f1f5f9]">
+<span class="material-symbols-outlined text-primary text-[20px]" data-icon="payments">payments</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-[#64748B]">Termin Pembayaran &amp; Instruksi Ekspedisi</span>
+</div>
+<!-- Syarat Pembayaran Radio Cards -->
+<div class="flex flex-col gap-2">
+<label class="text-xs font-bold text-on-surface">Syarat Pembayaran (Payment Terms)</label>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+<!-- Option 1 -->
+<label class="flex items-start gap-3 p-3.5 rounded-xl border border-[#e2e8f0] hover:border-slate-400 cursor-pointer transition-all bg-white">
+<input class="mt-0.5 text-primary focus:ring-primary h-4 w-4 border-slate-300" name="payment_term" type="radio"/>
+<div class="flex flex-col">
+<span class="text-xs font-bold text-[#0F172A]">Tunai / Cash</span>
+<span class="text-[11px] text-[#15803D] font-semibold">Diskon Tambahan 1%</span>
+</div>
+</label>
+<!-- Option 2 (Selected) -->
+<label class="flex items-start gap-3 p-3.5 rounded-xl border-2 border-primary bg-[#f8f9ff] cursor-pointer shadow-xs">
+<input checked="" class="mt-0.5 text-primary focus:ring-primary h-4 w-4 border-slate-300" name="payment_term" type="radio"/>
+<div class="flex flex-col">
+<span class="text-xs font-bold text-[#0F172A]">DP 50% + Pelunasan</span>
+<span class="text-[11px] text-on-surface-variant font-medium">Pelunasan sebelum kirim</span>
+</div>
+</label>
+<!-- Option 3 -->
+<label class="flex items-start gap-3 p-3.5 rounded-xl border border-[#e2e8f0] hover:border-slate-400 cursor-pointer transition-all bg-white">
+<input class="mt-0.5 text-primary focus:ring-primary h-4 w-4 border-slate-300" name="payment_term" type="radio"/>
+<div class="flex flex-col">
+<span class="text-xs font-bold text-[#0F172A]">Tempo 30 Hari</span>
+<span class="text-[11px] text-outline font-medium">Khusus Kontrak Corporate</span>
+</div>
+</label>
+</div>
+</div>
+<!-- Logistics and Notes Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div class="flex flex-col gap-2">
+<label class="text-xs font-bold text-on-surface">Alokasi Biaya Pengiriman (Ongkos Kirim)</label>
+<select class="w-full text-xs font-semibold bg-white border border-[#e2e8f0] rounded-lg px-3.5 py-2.5 text-[#0F172A] focus:ring-1 focus:ring-primary focus:border-primary">
+<option selected="">Kurir Pabrik / Blind Van L300 (Rp 350.000)</option>
+<option>Armada Truk Canter CDD Pabrik (Rp 750.000)</option>
+<option>Ambil Mandiri / Self Pick-up Gudang (Rp 0)</option>
+<option>Ekspedisi Rekanan Fore (Billed to Client)</option>
+</select>
+<span class="text-[11px] text-outline font-medium">Tujuan: Bintaro Sektor 7 (Jarak Tempuh: 24 km dari Pabrik Daan Mogot)</span>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-xs font-bold text-on-surface">Catatan Khusus Operator Sablon</label>
+<textarea class="w-full text-xs bg-white border border-[#e2e8f0] rounded-lg p-2.5 text-[#0F172A] focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-outline-variant" placeholder="Contoh: Pastikan ketebalan tinta Fore Forest pekat (Pantone 3435 C), gunakan plastik packing double layer..." rows="2"></textarea>
+</div>
+</div>
+</div>
+</div>
+<!-- ================================================== -->
+<!-- RIGHT 1/3 COLUMN: STICKY BENTO FINANCIAL & MARGIN  -->
+<!-- ================================================== -->
+<div class="col-span-12 xl:col-span-4 flex flex-col gap-6 sticky top-24">
+<!-- 1. BENTO FINANCIAL SUMMARY CARD -->
+<div class="bg-white rounded-2xl border border-[#e2e8f0] p-6 shadow-sm flex flex-col gap-5">
+<div class="flex items-center justify-between pb-3 border-b border-[#f1f5f9]">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-lg bg-[#f8f9ff] border border-[#e2e8f0] flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[16px]" data-icon="calculate">calculate</span>
+</div>
+<h3 class="font-headline-sm text-headline-sm text-[#0F172A] font-bold">Ringkasan Nilai &amp; Finansial</h3>
+</div>
+<span class="text-[11px] font-bold text-outline mono-num">IDR VALUTA</span>
+</div>
+<!-- Financial Calculations Breakdown -->
+<div class="flex flex-col gap-3 text-xs">
+<div class="flex justify-between items-center text-on-surface-variant">
+<span>Subtotal Barang (40.000 Cup + 18 Roll)</span>
+<span class="mono-num font-bold text-[#0F172A]">Rp 38.410.000</span>
+</div>
+<div class="flex justify-between items-center text-on-surface-variant">
+<span>Diskon Konsolidasi Volume</span>
+<span class="mono-num font-bold text-[#ba1a1a]">-Rp 300.000</span>
+</div>
+<div class="flex justify-between items-center text-on-surface-variant">
+<span>Ongkos Kirim (Fleet Pabrik L300)</span>
+<span class="mono-num font-bold text-[#0F172A]">Rp 350.000</span>
+</div>
+<div class="flex justify-between items-center text-on-surface-variant">
+<span class="flex items-center gap-1">
+                  PPN 11% (Faktur Pajak Standar)
+                  <span class="material-symbols-outlined text-[13px] text-outline" data-icon="info">info</span>
+</span>
+<span class="mono-num font-bold text-[#0F172A]">Rp 4.225.100</span>
+</div>
+<!-- Grand Total Invoice Tagihan -->
+<div class="pt-4 mt-2 border-t-2 border-dashed border-[#e2e8f0] flex flex-col gap-1">
+<span class="text-xs font-bold uppercase tracking-wider text-[#64748B]">Total Tagihan Invoice</span>
+<div class="flex items-baseline justify-between">
+<span class="mono-num font-extrabold text-2xl lg:text-3xl text-[#0F172A]">Rp 42.685.100</span>
+<span class="text-[11px] font-bold text-[#15803D] bg-[#22c55e]/10 px-2 py-0.5 rounded">Netto 30d</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 2. REAL-TIME MARGIN INSPECTOR CARD (Key Telemetry Highlight) -->
+<div class="bg-white rounded-2xl border border-[#e2e8f0] p-6 shadow-sm flex flex-col gap-5 relative overflow-hidden">
+<!-- Accent Top Line -->
+<div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#22c55e] via-[#62df7d] to-[#15803d]"></div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#15803d] text-[20px]" data-icon="monitoring">monitoring</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-[#64748B]">Floor Margin Gate &amp; Telemetri HPP</span>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-[#22c55e] animate-pulse" title="Telemetry Live"></span>
+</div>
+<!-- HPP Breakdown Box -->
+<div class="bg-[#f8f9ff] rounded-xl p-4 border border-[#e2e8f0] flex flex-col gap-2.5">
+<span class="text-[11px] font-bold text-[#64748B] uppercase">Rincian Komponen HPP Pabrik</span>
+<div class="flex justify-between items-center text-xs">
+<span class="text-on-surface-variant">HPP Cup Polos + Tinta + Listrik</span>
+<span class="mono-num font-bold text-[#0F172A]">Rp 22.400.000</span>
+</div>
+<div class="flex justify-between items-center text-xs">
+<span class="text-on-surface-variant">Biaya Setup Plat Film (2 Silinder)</span>
+<span class="mono-num font-bold text-[#0F172A]">Rp 600.000</span>
+</div>
+<div class="pt-2 border-t border-[#e2e8f0] flex justify-between items-center text-xs font-bold">
+<span class="text-[#0F172A]">Total HPP Produksi (COGS)</span>
+<span class="mono-num text-primary">Rp 23.000.000</span>
+</div>
+</div>
+<!-- Gross Margin Indicator Box -->
+<div class="bg-[#faf9f7] rounded-xl p-4 border border-[#e2e8f0] flex flex-col gap-3">
+<div class="flex items-baseline justify-between">
+<div>
+<span class="text-[11px] font-bold text-outline uppercase block">Estimasi Laba Kotor Pabrik</span>
+<span class="mono-num text-lg font-bold text-[#0F172A]">Rp 15.410.000</span>
+</div>
+<div class="text-right">
+<span class="mono-num text-3xl font-extrabold text-[#15803D]">40.1%</span>
+<span class="inline-flex items-center gap-1 text-[11px] font-bold text-[#15803D] bg-[#22c55e]/15 px-2 py-0.5 rounded-full">
+<span class="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>
+                    Margin Sehat (&gt;15%)
+                  </span>
+</div>
+</div>
+<!-- Visual Progress Bar with Threshold Zones -->
+<div class="flex flex-col gap-1.5 pt-1">
+<div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden flex relative">
+<!-- Red Zone 0-10% -->
+<div class="w-[25%] bg-[#ba1a1a]/30 h-full border-r border-white"></div>
+<!-- Amber Zone 10-15% -->
+<div class="w-[15%] bg-[#ffdcc3] h-full border-r border-white"></div>
+<!-- Green Zone >15% -->
+<div class="w-[60%] bg-[#7cf994] h-full"></div>
+<!-- Active Marker Needle -->
+<div class="absolute top-0 bottom-0 left-[78%] w-1.5 bg-[#0F172A] rounded-full shadow-md -ml-0.5"></div>
+</div>
+<div class="flex justify-between text-[10px] font-mono text-outline font-semibold">
+<span>0%</span>
+<span>10% (Gate Halt)</span>
+<span>15% (Threshold)</span>
+<span>60%+</span>
+</div>
+</div>
+<!-- Margin Rules Policy Legend -->
+<div class="pt-2 border-t border-[#e2e8f0] flex flex-col gap-1.5 text-[11px]">
+<div class="flex items-center gap-2 text-outline">
+<span class="w-2 h-2 rounded-full bg-[#ba1a1a]"></span>
+<span>&lt; 10%: <strong class="text-[#ba1a1a]">Strict Lock: Perlu Otorisasi Owner Andriansyah</strong></span>
+</div>
+<div class="flex items-center gap-2 text-outline">
+<span class="w-2 h-2 rounded-full bg-[#c76c00]"></span>
+<span>10% - 15%: <strong class="text-[#c76c00]">Peringatan: Margin Tipis Operasional</strong></span>
+</div>
+<div class="flex items-center gap-2 text-outline">
+<span class="w-2 h-2 rounded-full bg-[#15803D]"></span>
+<span>&gt; 15%: <strong class="text-[#15803D]">Sehat: Langsung Terbitkan &amp; Cetak SPK</strong></span>
+</div>
+</div>
+</div>
+<!-- Approval & Factory Checkpoint Status -->
+<div class="p-3.5 bg-[#f8f9ff] rounded-xl border border-[#e2e8f0] flex flex-col gap-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#15803D] text-[18px]" data-icon="check_circle">check_circle</span>
+<span class="text-xs font-bold text-[#0F172A]">Siap Terbit (Margin Memenuhi Syarat)</span>
+</div>
+<ul class="flex flex-col gap-1.5 text-xs text-on-surface-variant font-medium pl-6 list-disc">
+<li>SKU Bahan Baku Ready (Cup 16oz Oval: 48 dus, Tinta Hijau: 12 kg)</li>
+<li>Kuota Kredit Pelanggan Aman (Tersisa Rp 65.2M)</li>
+<li>Kapasitas Mesin Cetak B Tersedia (Slot 17 Nov)</li>
+</ul>
+</div>
+<!-- Primary CTAs & Action Group -->
+<div class="flex flex-col gap-2.5 pt-2">
+<button class="w-full py-3.5 bg-[#0F172A] hover:bg-[#1E293B] active:scale-[0.99] text-white text-xs font-bold rounded-full transition-all flex items-center justify-center gap-2 shadow-sm">
+<span class="material-symbols-outlined text-[18px]" data-icon="verified">verified</span>
+<span>Terbitkan Invoice &amp; Jadwalkan Sablon</span>
+</button>
+<button class="w-full py-2.5 bg-white hover:bg-[#f8f9ff] active:scale-[0.99] border border-[#e2e8f0] text-xs font-bold text-[#0F172A] rounded-xl transition-all flex items-center justify-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="save">save</span>
+<span>Simpan Sebagai Draft</span>
+</button>
+<button class="w-full py-2 text-xs font-semibold text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center gap-1.5">
+<span class="material-symbols-outlined text-[16px]" data-icon="print">print</span>
+<span>Cetak Estimasi Proforma PDF</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

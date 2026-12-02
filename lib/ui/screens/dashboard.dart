@@ -1,4 +1,4 @@
-// Dashboard Admin & Owner (artboard B-Dashboard, B-DashboardOwner).
+// Dashboard Command Center Bento V3 (IndoPack Mobile ERP UI · Stitch 03_Beranda_Command_Center).
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,34 +7,35 @@ import '../../core/akuntansi.dart' show normalTanggal;
 import '../../core/entities.dart';
 import '../../core/helpers.dart' show dihitungDiLaba;
 import '../../core/indopack_repository.dart';
-import '../../core/jadwal_produksi.dart';
 import '../../core/neraca_jurnal.dart';
+import '../../core/payment_methods.dart';
 import '../app.dart';
-import '../data.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/bento_effects.dart';
+import '../widgets/stitch_exact_components.dart';
 import 'galat_sinkron.dart';
 
-/// Periode seperti filter dashboard app lama owner (Hari Ini, Kemarin, Minggu Ini, Bulan Ini, Tahun Ini, Semua, Rentang Tanggal).
+/// Pilihan rentang waktu Command Center.
 enum Rentang { hari, kemarin, minggu, bulan, tahun, semua, pilih }
 
-/// Rentang tanggal pilihan (Rentang.pilih); disimpan di sini supaya label & range konsisten.
 DateTimeRange? _rentangPilih;
 
 extension on Rentang {
   String get label => switch (this) {
-        Rentang.hari => 'Hari ini',
+        Rentang.hari => 'Hari Ini',
         Rentang.kemarin => 'Kemarin',
-        Rentang.minggu => 'Minggu ini',
-        Rentang.bulan => 'Bulan ini',
-        Rentang.tahun => 'Tahun ini',
-        Rentang.semua => 'Semua',
-        Rentang.pilih => _rentangPilih == null ? 'Pilih tanggal' : '${tglPendek(_rentangPilih!.start)} – ${tglPendek(_rentangPilih!.end)}',
+        Rentang.minggu => 'Minggu Ini',
+        Rentang.bulan => 'Bulan Ini (${bulanPendek[DateTime.now().month - 1]} ${DateTime.now().year})',
+        Rentang.tahun => 'Tahun Ini (${DateTime.now().year})',
+        Rentang.semua => 'Semua Waktu',
+        Rentang.pilih => _rentangPilih == null
+            ? 'Pilih Tanggal'
+            : '${tglPendek(_rentangPilih!.start)} – ${tglPendek(_rentangPilih!.end)}',
       };
 
-  /// (awal, akhir) inklusif sebagai yyyy-MM-dd, dan periode sebelumnya dengan panjang sama.
   ((String, String), (String, String)) range(DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
     final (a, b) = switch (this) {
@@ -47,7 +48,8 @@ extension on Rentang {
       Rentang.pilih => (_rentangPilih?.start ?? today, _rentangPilih?.end ?? today),
     };
     final len = b.difference(a).inDays + 1;
-    final pa = a.subtract(Duration(days: len)), pb = a.subtract(const Duration(days: 1));
+    final pa = a.subtract(Duration(days: len));
+    final pb = a.subtract(const Duration(days: 1));
     return ((isoTgl(a), isoTgl(b)), (isoTgl(pa), isoTgl(pb)));
   }
 }
@@ -62,6 +64,14 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   Rentang? _r;
 
+  String _sapaan() {
+    final jam = DateTime.now().hour;
+    if (jam < 11) return 'Selamat Pagi';
+    if (jam < 15) return 'Selamat Siang';
+    if (jam < 19) return 'Selamat Sore';
+    return 'Selamat Malam';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context) {
@@ -70,173 +80,220 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return LiveFuture<_Dash>(
         load: () => _Dash.load(r),
         loading: const _Memuat(),
-        builder: (context, d) => GkPage(
-          title: 'Halo, ${gk.namaPanggil}',
-          subtitle: owner ? tglHari(DateTime.now()) : '${tglHari(DateTime.now())} · ${gk.peranLabel}',
-          under: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (gk.isOwner) const OwnerTag(),
-            const StatusSinkron(),
-          ]),
-          actions: [
-            if (gk.isOwner)
-              GkIconButton(
-                icon: Icons.verified_user_outlined,
-                label: 'Persetujuan',
-                badge: d.approval,
-                onTap: () => bukaRute(context, 'approvals'),
-              )
-            else
-              GkIconButton(icon: Icons.search_rounded, label: 'Cari', onTap: () => pindahTab?.call(1)),
-            GkIconButton(
-              icon: Icons.notifications_active_outlined,
-              label: 'Notifikasi',
-              color: GK.red,
-              badge: d.tindakan.fold(0, (s, t) => s + t.jumlah),
-              onTap: () => bukaRute(context, 'notifikasi'),
-            ),
-          ],
-          children: [
-            if (!gk.online) ...[
-              const GkBanner(
-                icon: Icons.cloud_off_rounded,
-                text: 'Tidak ada internet. Tetap bisa buat invoice & catat bayar; dikirim otomatis saat online.',
-              ),
-              gap14,
-            ],
-            if (gk.isOwner && d.approval > 0) ...[_ApprovalCard(d), const SizedBox(height: 16)],
-            // Seperti beranda Kotlin: stok kritis langsung terlihat paling atas, lalu tombol cepat.
-            if (gk.lihatSemua && (d.habis.isNotEmpty || d.tipis.isNotEmpty)) ...[
-              InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => bukaRute(context, 'stock'),
-                child: GkBanner(
-                  icon: Icons.inventory_2_outlined,
-                  soft: Soft.red,
-                  text: 'Stok kritis: ${d.habis.length} habis, ${d.tipis.length} menipis · ketuk untuk cek & restock',
-                ),
-              ),
-              gap14,
-            ],
-            if (gk.lihatSemua) ...[const _AksiCepat(), gap14],
-            FilterChips<Rentang>(
-              items: [for (final x in Rentang.values) (x, x.label, null)],
-              value: r,
-              onChanged: (x) async {
-                if (x == Rentang.pilih) {
-                  final n = DateTime.now();
-                  final pilih = await showDateRangePicker(
-                    context: context,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(n.year, n.month, n.day),
-                    initialDateRange: _rentangPilih,
-                    helpText: 'Rentang tanggal',
-                  );
-                  if (pilih == null) return;
-                  _rentangPilih = pilih;
-                }
-                setState(() => _r = x);
-              },
-            ),
-            gap14,
-            if (d.kosong) const _HariPertama() else ...[
-              owner ? _HeroOwner(d, r) : _HeroAdmin(d, r),
-              if (owner) ...[
-                SectionHeader('Keuangan · ${r.label}'),
-                _MetrikKeuangan(d, r),
-                SectionHeader('Kas 6 bulan', action: 'Detail', onAction: () => bukaRute(context, 'grafik:arusKas')),
-                _GrafikKas(d),
-                if (d.neraca != null) ...[gap14, _Kekayaan(d.neraca!, d.potensiJual)],
-              ],
-              if (!owner) ...[
-                const SectionHeader('Perlu tindakan'),
-                _Tindakan(d.tindakan),
-              ],
-              SectionHeader(owner ? 'Produksi minggu ini' : 'Produksi hari ini', action: 'Jadwal', onAction: () => pindahTab?.call(2)),
-              owner ? _ProduksiMinggu(d) : _ProduksiHariIni(d),
-              if (!owner) ...[
-                const SizedBox(height: 16),
-                Two(
-                  StatCard(
-                    icon: Icons.call_received_rounded,
-                    soft: Soft.amber,
-                    value: rpRingkas(d.piutang),
-                    label: 'Piutang customer',
-                    footer: d.piutangN > 0 ? Pill('${d.piutangN} belum lunas', soft: Soft.amber) : null,
-                    onTap: () => bukaRute(context, 'grafik:piutang'),
-                  ),
-                  StatCard(
-                    icon: Icons.inventory_2_outlined,
-                    soft: Soft.red,
-                    value: '${d.habis.length + d.tipis.length} SKU',
-                    label: 'Stok menipis/habis',
-                    footer: d.habis.isNotEmpty ? Pill('${d.habis.length} habis', soft: Soft.red) : null,
-                    onTap: () => bukaRute(context, 'stock'),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _NilaiStokProduksi(d, r),
-              ],
-              if (owner) ...[
-                const SectionHeader('Perlu tindakan'),
-                _Tindakan(d.tindakan),
-                SectionHeader('Jatuh tempo 4 minggu ke depan', action: 'Cashflow', onAction: () => bukaRute(context, 'cashflow')),
-                GkCard(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
-                  child: ArusChart(masuk: d.arusMasuk, keluar: d.arusKeluar, labels: d.arusLabel),
-                ),
-                if (d.labaPesanan.isNotEmpty) ...[
-                  SectionHeader('Laba per pesanan', trailing: const OwnerTag(), action: 'Semua', onAction: () => bukaRute(context, 'laba_pesanan')),
-                  GkList(children: [
-                    for (final (inv, laba, margin) in d.labaPesanan)
-                      GkTile(
-                        title: namaCustomer(inv.customerId),
-                        subWidget: DocNumber(inv.nomorInvoice),
-                        onTap: () => bukaRute(context, 'order:${inv.id}'),
-                        trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          Text(rpRingkas(laba), style: tB),
-                          const SizedBox(height: 4),
-                          MarginBadge(margin),
-                        ]),
-                      ),
-                  ]),
-                ],
-              ],
-              const SectionHeader('Top customer'),
-              _Teratas([for (final c in d.topCustomer) (c.$1, '${c.$3} invoice', rpRingkas(c.$2))]),
-              const SectionHeader('Item terlaris'),
-              _Teratas([for (final t in d.topItem) (t.$1, '${t.$3}x order', '${angka(t.$2)} pcs')]),
-              SectionHeader('Pesanan terbaru', action: 'Semua', onAction: () => pindahTab?.call(1)),
-              _PesananTerbaru(d.terbaru),
-              if (owner) ...[
-                SectionHeader('Aktivitas terbaru', action: 'Semua', onAction: () => bukaRute(context, 'log')),
-                RiwayatList((gk.db.activityLogs.toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp))).take(5).toList()),
-              ],
-              SectionHeader('Kesehatan stok', action: '${d.sku} SKU', onAction: () => bukaRute(context, 'stock')),
-              _KesehatanStok(d),
-              if (owner && d.tutupBuku != null) ...[
-                const SectionHeader('Pembukuan'),
-                GkCard(
-                  onTap: () => bukaRute(context, 'kunci_periode'),
-                  child: Row(children: [
-                    const IconBox(Icons.lock_clock_rounded, soft: Soft.amber, size: 36, tint: true),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(d.tutupBuku!, style: tB),
-                        Text('Kunci agar transaksi lama tidak berubah', style: tSmall),
-                      ]),
+        builder: (context, d) {
+          final profil = gk.db.store.companyProfile;
+          final perusahaan = (profil != null && profil.namaPerusahaan.trim().isNotEmpty)
+              ? profil.namaPerusahaan.trim()
+              : 'PT IndoPack Lestari';
+          final nama = gk.namaPanggil;
+          final rekAktif = gk.rekening.all.where((m) => m.aktif).toList();
+          final rekUtama = gk.rekening.utama ?? rekAktif.firstOrNull;
+          final growth = d.masukSebelum > 0 ? (d.masuk - d.masukSebelum) / d.masukSebelum : null;
+
+          return Scaffold(
+            backgroundColor: StitchTokens.canvas,
+            body: SafeArea(
+              bottom: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 768),
+                  child: RefreshIndicator(
+                    color: StitchTokens.primary,
+                    onRefresh: () async {
+                      gk.ubahTampilan();
+                    },
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
+                      children: [
+                        StitchTopAppBar(
+                          greetingTitle: '${_sapaan()}, $nama',
+                          subtitle: '$perusahaan · ${gk.peranLabel} · ${tglPendek(DateTime.now())}',
+                          notifCount: d.notifTotal + d.approval,
+                          avatarInitials: nama.isNotEmpty ? nama.substring(0, nama.length >= 2 ? 2 : 1) : 'IP',
+                          onAvatarTap: () => pindahTab?.call(3),
+                          syncOnline: gk.online,
+                          syncPending: gk.syncState == SyncState.gagal ? 1 : 0,
+                          onSyncTap: () => bukaRute(context, 'error_screen'),
+                        ),
+                        if (gk.syncState == SyncState.gagal) ...[
+                          const SizedBox(height: 6),
+                          const StatusSinkron(),
+                        ],
+                        if (!gk.online) ...[
+                          const SizedBox(height: 10),
+                          const GkBanner(
+                            icon: Icons.cloud_off_rounded,
+                            text: 'Mode offline aktif. Transaksi disimpan di HP dan dikirim saat online.',
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        LiveFactoryActivityPill(
+                          label: d.factoryStatusLabel,
+                          progress: d.factoryProgress,
+                          active: d.factoryActive,
+                          onTap: () => pindahTab?.call(2),
+                        ),
+                        const SizedBox(height: 12),
+                        _PeriodPickerPill(
+                          selected: r,
+                          onPick: () => _bukaPemilihRentang(context, r),
+                        ),
+                        const SizedBox(height: 12),
+                        if (d.kosong)
+                          const _HariPertama()
+                        else ...[
+                          _StitchHeroCard(d, r, owner: owner),
+                          if (owner) ...[
+                            const SizedBox(height: 12),
+                            Row(children: [
+                              Expanded(
+                                child: BentoSparklineCard(
+                                  isIncome: true,
+                                  valueText: d.kasMasuk > 0 ? '+${rpRingkas(d.kasMasuk)}' : rpRingkas(0),
+                                  series: d.sparkMasuk,
+                                  onTap: () => bukaRute(context, 'cashflow'),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: BentoSparklineCard(
+                                  isIncome: false,
+                                  valueText: d.uangKeluar > 0 ? '−${rpRingkas(d.uangKeluar)}' : rpRingkas(0),
+                                  series: d.sparkKeluar,
+                                  onTap: () => bukaRute(context, 'cashflow'),
+                                ),
+                              ),
+                            ]),
+                          ],
+                          if (_butuhTindakan(d) > 0) ...[
+                            const SizedBox(height: 12),
+                            _ActionAlertStrip(d, owner: owner),
+                          ],
+                          const SizedBox(height: 12),
+                          const _QuickShortcutsStrip(),
+                          const SizedBox(height: 12),
+                          _BentoKpiGrid(d, owner: owner),
+                          const SizedBox(height: 12),
+                          StockMovementSummaryCard(
+                            masukHariIni: d.masukHariIniPcs,
+                            keluarHariIni: d.keluarHariIniPcs,
+                            masuk30Hari: d.masuk30HariPcs,
+                            keluar30Hari: d.keluar30HariPcs,
+                            batchMasukCount: d.mutasiMasukCount,
+                            sjKeluarCount: d.sjKeluarCount,
+                          ),
+                          if (owner) ...[
+                            const SizedBox(height: 12),
+                            StackedBankWalletDeck(
+                              totalSaldo: d.saldo,
+                              rekeningAktif: rekAktif,
+                              rekeningUtama: rekUtama,
+                              saldoPerRekening: d.saldoRekening,
+                              growthPct: growth,
+                            ),
+                            const SizedBox(height: 12),
+                            TallCashflowBarChartCard(
+                              labels: d.bulanLabel,
+                              masuk: d.bulanMasuk,
+                              keluar: d.bulanKeluar,
+                              kategoriKeluar: d.kategoriKeluar,
+                              totalKeluar: d.uangKeluar,
+                              periodLabel: r.label,
+                            ),
+                            const SizedBox(height: 12),
+                            _CompactActivityHubCard(d, owner: owner),
+                          ],
+                          if (!owner) ...[
+                            const SizedBox(height: 12),
+                            _CompactActivityHubCard(d, owner: false),
+                          ],
+                        ],
+                      ],
                     ),
-                    Icon(Icons.chevron_right_rounded, color: GK.hint),
-                  ]),
+                  ),
                 ),
-              ],
-            ],
-          ],
-        ),
+              ),
+            ),
+          );
+        },
       );
     });
   }
+
+  Future<void> _bukaPemilihRentang(BuildContext context, Rentang current) async {
+    final chosen = await showModalBottomSheet<Rentang>(
+      context: context,
+      backgroundColor: GK.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(color: GK.line, borderRadius: BorderRadius.circular(99)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text('Pilih Periode', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: GK.ink)),
+              const SizedBox(height: 10),
+              for (final item in Rentang.values)
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => Navigator.pop(ctx, item),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: item == current ? GK.redSoft : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text(
+                          item.label,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: item == current ? FontWeight.w700 : FontWeight.w500,
+                            color: item == current ? GK.red : GK.ink,
+                          ),
+                        ),
+                      ),
+                      if (item == current) Icon(Icons.check_rounded, size: 18, color: GK.red),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen == null || !context.mounted) return;
+    if (chosen == Rentang.pilih) {
+      final n = DateTime.now();
+      final picked = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(2020),
+        lastDate: DateTime(n.year, n.month, n.day),
+        initialDateRange: _rentangPilih,
+        helpText: 'Rentang Tanggal',
+      );
+      if (picked == null) return;
+      _rentangPilih = picked;
+    }
+    setState(() => _r = chosen);
+  }
 }
+
+int _butuhTindakan(_Dash d) =>
+    d.approval + d.habis.length + d.tipis.length + d.telat + d.hutangLewat;
 
 // ───────────────────────── Data ─────────────────────────
 
@@ -244,34 +301,25 @@ class _Dash {
   _Dash();
 
   bool kosong = false;
-  double masuk = 0, masukSebelum = 0, uangMasuk = 0, labaKotor = 0;
-  int invoiceBaru = 0, suratJalan = 0, approval = 0;
-  List<Tindakan> tindakan = [];
-  double jamTerpakai = 0, jamKapasitas = 10, jamMinggu = 0, kapasitasMinggu = 50;
-  ProductionTaskEntity? dikerjakan;
-  int telat = 0, belumAlasan = 0;
-  double piutang = 0, hutang = 0, saldo = 0;
-  int piutangN = 0, piutangLama = 0, hutangLewat = 0;
+  double masuk = 0, masukSebelum = 0, kasMasuk = 0, uangKeluar = 0;
+  int invoiceBaru = 0, suratJalan = 0, approval = 0, tugasAktif = 0, telat = 0;
+  double piutang = 0, hutang = 0, saldo = 0, nilaiStok = 0;
+  int piutangN = 0, poAktif = 0, hutangLewat = 0, sku = 0, notifTotal = 0;
+  int masukHariIniPcs = 0, keluarHariIniPcs = 0, masuk30HariPcs = 0, keluar30HariPcs = 0;
+  int mutasiMasukCount = 0, sjKeluarCount = 0;
+  bool factoryActive = false;
+  double factoryProgress = 0.0;
+  String factoryStatusLabel = 'Pabrik Stand-by · Siap Produksi';
+
   List<ProductEntity> habis = [], tipis = [];
-  int sku = 0, aman = 0;
-  List<InvoiceEntity> terbaru = [];
-  List<double> harian = [], arusMasuk = [], arusKeluar = [], saldoTren = [];
-  List<String> harianLabel = [], arusLabel = [];
-  List<double> bulanMasuk = [], bulanKeluar = [];
+  List<double> bulanMasuk = [], bulanKeluar = [], sparkMasuk = [], sparkKeluar = [];
   List<String> bulanLabel = [];
-  List<(InvoiceEntity, double, double)> labaPesanan = [];
-  String? tutupBuku;
+  List<(String nama, double nominal, int persen)> kategoriKeluar = [];
+  List<CashflowTransactionEntity> transaksiTerbaru = [];
+  List<ActivityLogEntity> logTerbaru = [];
+  List<StockMovementEntity> mutasiTerbaru = [];
+  Map<String, double> saldoRekening = {};
   Neraca? neraca;
-  double dpMasuk = 0, uangKeluar = 0, potensiJual = 0, nilaiStok = 0;
-  // Ringkasan bisnis (app lama owner).
-  List<InvoiceEntity> dalam = [];
-  double omzetLunas = 0, omzetBelum = 0;
-  int itemPcs = 0;
-  List<(String, double, int)> topCustomer = [];
-  List<(String, int, int)> topItem = [];
-  Map<String, double> _dibayar = {};
-  double sisaInv(InvoiceEntity i) => math.max(0.0, i.totalAkhir - (_dibayar[i.id] ?? 0));
-  int pcsSelesai = 0;
 
   static bool _di(String tgl, (String, String) r) {
     final t = normalTanggal(tgl);
@@ -289,73 +337,55 @@ class _Dash {
         .where((i) => i.statusApproval == 'Disetujui' && i.statusPesanan.toLowerCase() != 'batal')
         .toList();
     d.kosong = s.invoices.isEmpty && s.products.isEmpty;
+
     final dalam = sah.where((i) => _di(i.tanggal, cur)).toList();
     d.masuk = dalam.fold(0.0, (a, i) => a + i.totalAkhir);
     d.masukSebelum = sah.where((i) => _di(i.tanggal, prev)).fold(0.0, (a, i) => a + i.totalAkhir);
     d.invoiceBaru = s.invoices.values.where((i) => i.statusApproval != 'Draft' && _di(i.tanggal, cur)).length;
-    d.uangMasuk = s.payments.values.where((p) => _di(p.tanggal, cur)).fold(0.0, (a, p) => a + p.jumlah);
     d.suratJalan = s.suratJalans.values.where((j) => _di(j.tanggal, cur)).length;
-    final idDalam = dalam.map((i) => i.id).toSet();
-    d.labaKotor = s.invoiceItems.values.where((it) => idDalam.contains(it.invoiceId)).fold(0.0, (a, it) {
-      final modal = it.modalAktualPerPcs() > 0 ? it.modalAktualPerPcs() : (s.products[it.kodeBarang]?.hargaBeli ?? 0);
-      return a + (it.hargaSatuan - modal) * it.qty;
-    });
 
-    d.approval = s.invoices.values.where((i) => i.statusApproval == 'Menunggu Persetujuan' || i.statusApproval == 'PENDING').length +
-        s.cashflowTransactions.values.where((t) => t.statusApproval == 'Menunggu Persetujuan' || t.statusApproval == 'PENDING').length;
-    d.tindakan = (await repo.perluTindakan()).where((t) => t.jumlah > 0).toList();
+    d.approval = s.invoices.values
+            .where((i) => i.statusApproval == 'Menunggu Persetujuan' || i.statusApproval == 'PENDING')
+            .length +
+        s.cashflowTransactions.values
+            .where((t) => t.statusApproval == 'Menunggu Persetujuan' || t.statusApproval == 'PENDING')
+            .length;
+    final tindakanList = (await repo.perluTindakan()).where((t) => t.jumlah > 0).toList();
+    d.notifTotal = tindakanList.fold(0, (sum, t) => sum + t.jumlah);
 
-    // Produksi
+    // Produksi Live Pill
     final aktif = repo.getActiveProductionTasks();
-    final h = repo.susunJadwal(aktif, s.companyProfile);
-    final today = LocalDate.now();
-    d.jamTerpakai = h.beban[today] ?? 0;
-    d.jamKapasitas = h.kapasitas(today);
-    for (var i = 0; i < 7; i++) {
-      final t = today.plusDays(i - (today.weekday - 1));
-      d.jamMinggu += h.beban[t] ?? 0;
-      d.kapasitasMinggu += i == 0 ? -50 + h.kapasitas(t) : h.kapasitas(t);
-    }
-    d.dikerjakan = aktif.where((t) => t.status == 'Proses').firstOrNull;
-    d.telat = h.tugas.where((t) => t.rencana.telat).length;
-    d.belumAlasan = aktif
-        .where((t) => normalTanggal(t.deadlineTanggal).compareTo(isoTgl(now)) < 0 && (t.alasanTelat ?? '').isEmpty)
-        .length;
+    d.tugasAktif = aktif.length;
+    final jadwal = repo.susunJadwal(aktif, s.companyProfile);
+    d.telat = jadwal.tugas.where((t) => t.rencana.telat).length;
 
-    // Uang. Sisa tagihan dihitung dari pembayaran (sama dengan Neraca), bukan field remainingAmount.
+    final sedangProses = aktif.where((t) => t.status == 'Proses').firstOrNull ?? aktif.firstOrNull;
+    if (sedangProses != null) {
+      d.factoryActive = sedangProses.status == 'Proses';
+      final target = math.max(1, sedangProses.qtyTarget);
+      d.factoryProgress = (sedangProses.qtyJadi / target).clamp(0.08, 1.0);
+      final mesinTag = (sedangProses.mesin ?? '').isNotEmpty ? '${sedangProses.mesin} · ' : 'Produksi · ';
+      d.factoryStatusLabel = '$mesinTag${sedangProses.namaBarang} (${angka(sedangProses.qtyTarget)} pcs)';
+    } else if (s.productionTasks.isNotEmpty) {
+      final totalTugas = s.productionTasks.length;
+      final selesai = s.productionTasks.values.where((t) => t.status.toLowerCase() == 'selesai').length;
+      d.factoryProgress = totalTugas > 0 ? (selesai / totalTugas).clamp(0.0, 1.0) : 0.0;
+      d.factoryStatusLabel = 'Produksi Selesai ($selesai/$totalTugas tugas)';
+    }
+
+    // Piutang & Hutang
     final dibayar = <String, double>{};
     for (final p in s.payments.values) {
       dibayar[p.invoiceId] = (dibayar[p.invoiceId] ?? 0) + p.jumlah;
     }
     double sisa(InvoiceEntity i) => math.max(0.0, i.totalAkhir - (dibayar[i.id] ?? 0));
-    d._dibayar = dibayar;
-    d.dalam = dalam;
-    d.omzetLunas = dalam.where((i) => sisa(i) <= 0.5).fold(0.0, (a, i) => a + i.totalAkhir);
-    d.omzetBelum = d.masuk - d.omzetLunas;
-    final perCust = <String, (double, int)>{};
-    for (final i in dalam) {
-      final n = namaCustomer(i.customerId);
-      final x = perCust[n] ?? (0.0, 0);
-      perCust[n] = (x.$1 + i.totalAkhir, x.$2 + 1);
-    }
-    d.topCustomer = [for (final e in perCust.entries) (e.key, e.value.$1, e.value.$2)]..sort((a, b) => b.$2.compareTo(a.$2));
-    final perItem = <String, (int, Set<String>)>{};
-    for (final it in s.invoiceItems.values.where((it) => idDalam.contains(it.invoiceId))) {
-      final x = perItem.putIfAbsent(it.namaBarang, () => (0, <String>{}));
-      x.$2.add(it.invoiceId);
-      perItem[it.namaBarang] = (x.$1 + it.qty, x.$2);
-      d.itemPcs += it.qty;
-    }
-    d.topItem = [for (final e in perItem.entries) (e.key, e.value.$1, e.value.$2.length)]..sort((a, b) => b.$2.compareTo(a.$2));
+
     for (final i in sah) {
       if (sisa(i) > 0.5) {
         d.piutang += sisa(i);
         d.piutangN++;
-        final umur = now.difference(parseTgl(normalTanggal(i.tanggal)) ?? now).inDays;
-        if (umur > 30) d.piutangLama++;
       }
     }
-    // Sisa setelah cicilan, piutang manual ikut: sama dengan Neraca.
     for (final hp in s.hutangPiutangs.values.where((x) => x.status == 'Belum Lunas')) {
       if (hp.tipe == 'PIUTANG') {
         d.piutang += repo.sisaHutangPiutang(hp);
@@ -363,441 +393,758 @@ class _Dash {
       }
       if (hp.tipe == 'HUTANG') {
         d.hutang += repo.sisaHutangPiutang(hp);
-        if ((hp.jatuhTempo ?? '').isNotEmpty && normalTanggal(hp.jatuhTempo!).compareTo(isoTgl(now)) < 0) d.hutangLewat++;
+        if ((hp.jatuhTempo ?? '').isNotEmpty && normalTanggal(hp.jatuhTempo!).compareTo(isoTgl(now)) < 0) {
+          d.hutangLewat++;
+        }
       }
     }
-    final kas = s.cashflowTransactions.values.where((t) => t.statusApproval != 'Ditolak' && t.statusApproval != 'Menunggu Persetujuan').toList()
+    d.poAktif = s.purchaseOrders.values
+        .where((po) => po.status != 'Diterima' && po.status != 'Batal')
+        .length;
+
+    // Arus kas & per rekening
+    final kas = s.cashflowTransactions.values
+        .where((t) => t.statusApproval != 'Ditolak' && t.statusApproval != 'Menunggu Persetujuan')
+        .toList()
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+
+    final rekAktif = gk.rekening.all.where((m) => m.aktif).toList();
+    final rekUtama = gk.rekening.utama ?? rekAktif.firstOrNull;
+    final perKategori = <String, double>{};
+
     for (final t in kas) {
-      d.saldo += t.tipe == 'MASUK' ? t.nominal : -t.nominal;
-      // Laba tunai seperti dashboard Owner lama: uang masuk pesanan - biaya (transfer antar rekening tidak dihitung).
+      final delta = t.tipe == 'MASUK' ? t.nominal : -t.nominal;
+      d.saldo += delta;
+
+      PaymentMethod? target;
+      for (final m in rekAktif) {
+        if (m.cocok(t.metodePembayaran) || m.cocok(t.sumberDana)) {
+          target = m;
+          break;
+        }
+      }
+      target ??= rekUtama;
+      if (target != null) {
+        d.saldoRekening[target.id] = (d.saldoRekening[target.id] ?? 0) + delta;
+      }
+
       if (_di(t.tanggal, cur)) {
-        if (t.tipe == 'MASUK' && (t.invoiceId ?? '').isNotEmpty) d.dpMasuk += t.nominal;
-        if (t.tipe == 'KELUAR' && dihitungDiLaba(t.kategori)) d.uangKeluar += t.nominal;
+        if (t.tipe == 'MASUK' && dihitungDiLaba(t.kategori)) {
+          d.kasMasuk += t.nominal;
+        } else if (t.tipe == 'KELUAR' && dihitungDiLaba(t.kategori)) {
+          d.uangKeluar += t.nominal;
+          final kat = t.kategori.trim().isEmpty ? 'Lainnya' : t.kategori.trim();
+          perKategori[kat] = (perKategori[kat] ?? 0) + t.nominal;
+        }
       }
     }
-    for (var w = 0; w < 4; w++) {
-      final a = now.add(Duration(days: 7 * w)), b = a.add(const Duration(days: 6));
-      final r = (isoTgl(a), isoTgl(b));
-      d.arusLabel.add(tglPendek(a));
-      d.arusMasuk.add(sah.where((i) => sisa(i) > 0.5 && i.dueDate != null && _di(isoTgl(DateTime.fromMillisecondsSinceEpoch(i.dueDate!)), r)).fold(0.0, (x, i) => x + sisa(i)));
-      d.arusKeluar.add(s.hutangPiutangs.values
-          .where((x) => x.tipe == 'HUTANG' && x.status == 'Belum Lunas' && (x.jatuhTempo ?? '').isNotEmpty && _di(x.jatuhTempo!, r))
-          .fold(0.0, (x, hp) => x + repo.sisaHutangPiutang(hp)));
+    if (d.kasMasuk <= 0) {
+      d.kasMasuk = s.payments.values.where((p) => _di(p.tanggal, cur)).fold(0.0, (a, p) => a + p.jumlah);
     }
 
-    // 6 bulan terakhir: kas masuk pesanan vs pengeluaran (definisi sama dengan laba kas).
+    // Sparkline 7 hari terakhir (kas masuk vs keluar)
+    for (var i = 6; i >= 0; i--) {
+      final tglKey = isoTgl(now.subtract(Duration(days: i)));
+      d.sparkMasuk.add(
+        kas.where((t) => t.tipe == 'MASUK' && dihitungDiLaba(t.kategori) && normalTanggal(t.tanggal) == tglKey)
+            .fold(0.0, (a, t) => a + t.nominal),
+      );
+      d.sparkKeluar.add(
+        kas.where((t) => t.tipe == 'KELUAR' && dihitungDiLaba(t.kategori) && normalTanggal(t.tanggal) == tglKey)
+            .fold(0.0, (a, t) => a + t.nominal),
+      );
+    }
+
+    // Kategori pengeluaran donut
+    if (d.uangKeluar > 0 && perKategori.isNotEmpty) {
+      final sorted = perKategori.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+      final top = <(String, double)>[];
+      double sisaLain = 0;
+      for (var i = 0; i < sorted.length; i++) {
+        if (i < 3 && sorted[i].key.toLowerCase() != 'lainnya') {
+          top.add((sorted[i].key, sorted[i].value));
+        } else {
+          sisaLain += sorted[i].value;
+        }
+      }
+      if (sisaLain > 0) top.add(('Lainnya', sisaLain));
+      d.kategoriKeluar = [
+        for (final (nama, val) in top) (nama, val, math.max(1, (val / d.uangKeluar * 100).round())),
+      ];
+    }
+
+    // Grafik 6 bulan terakhir
     for (var i = 5; i >= 0; i--) {
       final b = DateTime(now.year, now.month - i);
       final rb = (isoTgl(b), isoTgl(DateTime(b.year, b.month + 1, 0)));
       d.bulanLabel.add(bulanPendek[b.month - 1]);
-      d.bulanMasuk.add(kas.where((t) => t.tipe == 'MASUK' && (t.invoiceId ?? '').isNotEmpty && _di(t.tanggal, rb)).fold(0.0, (a, t) => a + t.nominal));
-      d.bulanKeluar.add(kas.where((t) => t.tipe == 'KELUAR' && dihitungDiLaba(t.kategori) && _di(t.tanggal, rb)).fold(0.0, (a, t) => a + t.nominal));
+      d.bulanMasuk.add(
+        kas.where((t) => t.tipe == 'MASUK' && dihitungDiLaba(t.kategori) && _di(t.tanggal, rb))
+            .fold(0.0, (a, t) => a + t.nominal),
+      );
+      d.bulanKeluar.add(
+        kas.where((t) => t.tipe == 'KELUAR' && dihitungDiLaba(t.kategori) && _di(t.tanggal, rb))
+            .fold(0.0, (a, t) => a + t.nominal),
+      );
     }
 
-    // Stok
+    // Stok, FIFO & Pergerakan Barang
     final produk = s.products.values.where((p) => !p.isArchived).toList();
     d.sku = produk.length;
     d.habis = produk.where((p) => p.stockQty <= 0).toList();
     d.tipis = produk.where((p) => p.stockQty > 0 && p.stockQty < p.reorderPoint).toList()
       ..sort((a, b) => (a.stockQty / math.max(1, a.reorderPoint)).compareTo(b.stockQty / math.max(1, b.reorderPoint)));
-    d.aman = d.sku - d.habis.length - d.tipis.length;
-    d.potensiJual = produk.where((p) => p.stockQty > 0).fold(0.0, (a, p) => a + p.stockQty * p.hargaJual);
-    // Valuasi FIFO = sisa tiap batch × harga beli batch (sama dengan Persediaan di Neraca).
-    d.nilaiStok = gk.db.stockBatches.where((b) => b.qtyTersisa > 0).fold(0.0, (a, b) => a + b.qtyTersisa * b.hargaBeliPabrik);
-    d.pcsSelesai = s.productionTasks.values
-        .where((t) => t.status.toLowerCase() == 'selesai' && t.selesaiTimestamp != null && _di(isoTgl(DateTime.fromMillisecondsSinceEpoch(t.selesaiTimestamp!)), cur))
-        .fold(0, (a, t) => a + t.qtyTarget);
+    d.nilaiStok = gk.db.stockBatches
+        .where((b) => b.qtyTersisa > 0)
+        .fold(0.0, (a, b) => a + b.qtyTersisa * b.hargaBeliPabrik);
 
-    d.terbaru = invoicesTerbaru().take(4).toList();
-
-    for (var i = 20; i >= 0; i--) {
-      final t = now.subtract(Duration(days: i));
-      final key = isoTgl(t);
-      d.harian.add(sah.where((x) => normalTanggal(x.tanggal) == key).fold(0.0, (a, x) => a + x.totalAkhir));
-      d.harianLabel.add(tglPendek(t));
+    final semuaMutasi = repo.getAllStockMovements();
+    final todayRange = (isoTgl(now), isoTgl(now));
+    final thirtyRange = (isoTgl(now.subtract(const Duration(days: 30))), isoTgl(now));
+    for (final m in semuaMutasi) {
+      final tipe = m.tipe.toUpperCase();
+      final isIn = tipe == 'MASUK' || tipe == 'STOK_AWAL' || tipe == 'MASUK_PO';
+      final isOut = tipe == 'KELUAR' || tipe == 'RETUR';
+      if (_di(m.tanggal, todayRange)) {
+        if (isIn) d.masukHariIniPcs += m.qty;
+        if (isOut) d.keluarHariIniPcs += m.qty;
+      }
+      if (_di(m.tanggal, thirtyRange)) {
+        if (isIn) {
+          d.masuk30HariPcs += m.qty;
+          d.mutasiMasukCount++;
+        }
+        if (isOut) d.keluar30HariPcs += m.qty;
+      }
     }
+    d.sjKeluarCount = s.suratJalans.values.where((j) => _di(j.tanggal, thirtyRange)).length;
+    final mutasiUrut = semuaMutasi.toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    d.mutasiTerbaru = mutasiUrut.take(3).toList();
+
+    // Transaksi & log terbaru
+
+    final kasTerbaru = kas.toList()
+      ..sort((a, b) {
+        final tb = b.timestamp > 0 ? b.timestamp : b.createdAt;
+        final ta = a.timestamp > 0 ? a.timestamp : a.createdAt;
+        return tb.compareTo(ta);
+      });
+    d.transaksiTerbaru = kasTerbaru.take(4).toList();
+
+    final logs = gk.db.activityLogs.toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    d.logTerbaru = logs.take(3).toList();
 
     if (gk.lihatSemua) {
-      d.neraca = await repo.neracaKekayaan(isoTgl(DateTime.now()));
-      for (final inv in dalam.take(3)) {
-        final l = await repo.labaPesanan(inv.id);
-        if (l != null) d.labaPesanan.add((inv, l.laba, l.marginPersen));
-      }
-      final tutup = await repo.tanggalTutupBuku();
-      final bulanLalu = DateTime(now.year, now.month - 1);
-      final akhirBulanLalu = isoTgl(DateTime(now.year, now.month, 0));
-      if (tutup == null || tutup.compareTo(akhirBulanLalu) < 0) {
-        d.tutupBuku = '${bulanPanjang[bulanLalu.month - 1]} belum dikunci';
-      }
+      d.neraca = await repo.neracaKekayaan(isoTgl(now));
     }
     return d;
   }
 }
 
-// ───────────────────────── Bagian ─────────────────────────
+// ───────────────────────── Period Pill & Hero Crimson ─────────────────────────
 
-class _HeroAdmin extends StatelessWidget {
-  const _HeroAdmin(this.d, this.r);
-  final _Dash d;
-  final Rentang r;
+class _PeriodPickerPill extends StatelessWidget {
+  const _PeriodPickerPill({required this.selected, required this.onPick});
+  final Rentang selected;
+  final VoidCallback onPick;
 
   @override
   Widget build(BuildContext context) {
-    return GkCard(
-      leafL: true,
-      tone: Tone.red,
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-      onTap: () => bukaRute(context, 'grafik:penjualan'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Pesanan masuk · ${r.label.toLowerCase()}', style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(rp(d.masuk), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.8, height: 1.1)),
+    return Material(
+      color: GK.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: GK.line),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onPick,
+        child: SizedBox(
+          height: 44,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(children: [
+              Icon(Icons.calendar_month_rounded, size: 18, color: GK.red),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Periode: ${selected.label}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: GK.ink),
+                ),
+              ),
+              Icon(Icons.expand_more_rounded, size: 20, color: GK.muted),
+            ]),
+          ),
         ),
-        const SizedBox(height: 8),
-        _Delta(d.masuk, d.masukSebelum, r == Rentang.hari ? 'vs kemarin' : 'vs periode sebelumnya'),
-        _LunasBar(d),
-        const _Garis(),
-        Row(children: [
-          Expanded(child: _Angka('${d.invoiceBaru}', 'invoice baru')),
-          Expanded(child: _Angka(rpRingkas(d.uangMasuk), 'uang masuk')),
-          Expanded(child: _Angka('${d.suratJalan}', 'surat jalan')),
-        ]),
+      ),
+    );
+  }
+}
+
+class _StitchHeroCard extends StatelessWidget {
+  const _StitchHeroCard(this.d, this.r, {required this.owner});
+  final _Dash d;
+  final Rentang r;
+  final bool owner;
+
+  @override
+  Widget build(BuildContext context) {
+    final ekuitas = d.neraca?.ekuitas ?? d.saldo;
+    final rasio = d.masukSebelum > 0 ? (d.masuk - d.masukSebelum) / d.masukSebelum : null;
+    final kritis = d.habis.length + d.tipis.length;
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: Tone.red.gradient,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: Tone.red.shadows,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => bukaRute(context, owner ? 'neraca' : 'invoices'),
+          child: Stack(children: [
+            Positioned(
+              right: -18,
+              bottom: -18,
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(
+                    child: Text(
+                      owner ? 'Ekuitas Bersih Usaha' : 'Ringkasan Operasional · ${r.label}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.86),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      rasio != null
+                          ? '${rasio >= 0 ? '↗ +' : '↘ −'}${persen(rasio.abs())}'
+                          : 'Per ${tglPendek(DateTime.now())}',
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: owner
+                      ? AnimatedRupiahCounter(
+                          value: ekuitas,
+                          formatter: rp,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.6,
+                            height: 1.15,
+                          ),
+                        )
+                      : Text(
+                          '${d.invoiceBaru} Invoice',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.6,
+                            height: 1.15,
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  owner
+                      ? 'Kas + Piutang + Stok − Hutang · Per ${tglPendek(DateTime.now())}'
+                      : 'Omzet ${rpRingkas(d.masuk)} · ${d.tugasAktif} tugas produksi berjalan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12),
+                ),
+                const SizedBox(height: 14),
+                Container(height: 1, color: Colors.white.withValues(alpha: 0.16)),
+                const SizedBox(height: 12),
+                Row(children: [
+                  if (owner) ...[
+                    Expanded(child: _HeroStat('${d.invoiceBaru}', 'Total Invoice')),
+                    Expanded(child: _HeroStat('${d.piutangN}', 'Belum Lunas')),
+                    Expanded(child: _HeroStat('${d.suratJalan}', 'Surat Jalan')),
+                  ] else ...[
+                    Expanded(child: _HeroStat('${d.suratJalan}', 'Surat Jalan')),
+                    Expanded(child: _HeroStat('${d.tugasAktif}', 'Tugas Aktif')),
+                    Expanded(child: _HeroStat('$kritis', 'Stok Kritis')),
+                  ],
+                ]),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroStat extends StatelessWidget {
+  const _HeroStat(this.nilai, this.label);
+  final String nilai, label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11, fontWeight: FontWeight.w500),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        nilai,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+      ),
+    ]);
+  }
+}
+
+// ───────────────────────── Alert Strip, Quick Shortcuts & 2x2 KPI ─────────────────────────
+
+class _ActionAlertStrip extends StatelessWidget {
+  const _ActionAlertStrip(this.d, {required this.owner});
+  final _Dash d;
+  final bool owner;
+
+  @override
+  Widget build(BuildContext context) {
+    final bagian = <String>[
+      if (d.approval > 0) '${d.approval} ACC',
+      if (d.habis.isNotEmpty || d.tipis.isNotEmpty) '${d.habis.length + d.tipis.length} Stok',
+      if (d.telat > 0) '${d.telat} Telat',
+      if (d.hutangLewat > 0) '${d.hutangLewat} Tempo',
+    ];
+    final total = _butuhTindakan(d);
+    final teks = '$total Perlu Tindakan: ${bagian.join(', ')}';
+    final target = (owner && d.approval > 0) ? 'approvals' : 'notifikasi';
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: StitchTokens.warningContainer,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: StitchTokens.warning.withValues(alpha: 0.25)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.warning_rounded, size: 20, color: StitchTokens.warning),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            teks,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: StitchTokens.warningInk, height: 1.3),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Material(
+          color: StitchTokens.primary,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: () => bukaRute(context, target),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Text(
+                'Periksa',
+                style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ),
       ]),
     );
   }
 }
 
-class _HeroOwner extends StatelessWidget {
-  const _HeroOwner(this.d, this.r);
-  final _Dash d;
-  final Rentang r;
+class _QuickShortcutsStrip extends StatelessWidget {
+  const _QuickShortcutsStrip();
+
+  static const _items = [
+    (Icons.post_add_rounded, '+ Invoice', 'invoice_baru', Soft.red),
+    (Icons.account_balance_wallet_outlined, 'Catat Kas', 'catat_kas', Soft.ok),
+    (Icons.local_shipping_outlined, 'Surat Jalan', 'surat_jalan', Soft.sky),
+    (Icons.qr_code_scanner_rounded, 'Stok Opname', 'opname', Soft.amber),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final margin = d.masuk > 0 ? d.labaKotor / d.masuk : 0.0;
-    return GkCard(
-      leafL: true,
-      tone: Tone.red,
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-      onTap: () => bukaRute(context, 'grafik:penjualan'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Omset · ${r == Rentang.bulan ? bulanPanjang[DateTime.now().month - 1] : r.label.toLowerCase()}',
-            style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(rp(d.masuk), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.8, height: 1.1)),
-        ),
-        const SizedBox(height: 8),
-        _Delta(d.masuk, d.masukSebelum, 'vs periode sebelumnya'),
-        _LunasBar(d),
-        const _Garis(),
-        Row(children: [
-          Expanded(child: _Angka(rpRingkas(d.labaKotor), 'laba kotor')),
-          Expanded(child: _Angka(persen(margin), 'margin')),
-          Expanded(child: _Angka('${d.dalam.length}', 'invoice')),
-        ]),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      decoration: BoxDecoration(
+        color: GK.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: GK.line),
+        boxShadow: GK.soft,
+      ),
+      child: Row(children: [
+        for (final (icon, label, rute, soft) in _items)
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => bukaRute(context, rute),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: soft.bg,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(icon, size: 21, color: soft == Soft.ok ? GK.okDeep : soft.fg),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.ink),
+                  ),
+                ]),
+              ),
+            ),
+          ),
       ]),
     );
   }
 }
 
-/// Valuasi stok FIFO (seperti metrik "Nilai Stok Cup" app lama) + produksi selesai; ketuk untuk grafik.
-class _NilaiStokProduksi extends StatelessWidget {
-  const _NilaiStokProduksi(this.d, this.r);
+class _BentoKpiGrid extends StatelessWidget {
+  const _BentoKpiGrid(this.d, {required this.owner});
   final _Dash d;
-  final Rentang r;
-
-  @override
-  Widget build(BuildContext context) => Two(
-        StatCard(
-          icon: Icons.warehouse_rounded,
-          soft: Soft.sky,
-          value: rpRingkas(d.nilaiStok),
-          label: 'Nilai stok (FIFO)',
-          footer: Pill('${d.sku} SKU', soft: Soft.gray),
-          onTap: () => bukaRute(context, 'grafik:nilaiStok'),
-        ),
-        StatCard(
-          icon: Icons.print_rounded,
-          soft: Soft.amber,
-          value: '${angka(d.pcsSelesai)} pcs',
-          label: 'Selesai disablon · ${r.label.toLowerCase()}',
-          onTap: () => bukaRute(context, 'grafik:produksi'),
-        ),
-      );
-}
-
-class _Kekayaan extends StatelessWidget {
-  const _Kekayaan(this.n, this.potensiJual);
-  final Neraca n;
-  final double potensiJual;
+  final bool owner;
 
   @override
   Widget build(BuildContext context) {
-    return GkCard(
-      onTap: () => bukaRute(context, 'neraca'),
-      footer: Ribbon(label: 'Total kekayaan bersih', value: rp(n.ekuitas)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Total kekayaan', style: tB),
-        const SizedBox(height: 4),
-        Text('Kalau semua stok terjual di harga beli, semua piutang tertagih, dan semua hutang dibayar.', style: tSmall),
-        const SizedBox(height: 8),
-        KV('Uang (kas + bank)', rp(n.kas)),
-        KV('Nilai stok cup (harga beli)', rp(n.persediaan)),
-        KV('Piutang customer', rp(n.piutang)),
-        if (n.asetLain.abs() >= 1) KV('Aset lain (peralatan, PPN masukan)', rp(n.asetLain)),
-        KV('Hutang', '− ${rp(n.utang)}', color: GK.red),
-        const SizedBox(height: 6),
-        // Harga jual hanya info: untungnya belum terjadi sampai stok terjual.
-        Note('Kalau semua stok dijual di harga jual: ${rp(potensiJual)}. Hanya info, tidak ikut dijumlah.'),
-      ]),
-    );
-  }
-}
+    final kritis = d.habis.length + d.tipis.length;
+    if (!owner) {
+      return Row(children: [
+        Expanded(
+          child: _KpiWhiteTile(
+            label: 'Total Piutang',
+            value: rpRingkas(d.piutang),
+            pillText: '${d.piutangN} Belum Lunas',
+            pillSoft: Soft.amber,
+            onTap: () => bukaRute(context, 'umur_piutang'),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _KpiWhiteTile(
+            label: 'Stok Kritis',
+            value: '$kritis SKU',
+            pillText: d.habis.isNotEmpty ? '${d.habis.length} Habis' : '${d.sku} SKU Total',
+            pillSoft: kritis > 0 ? Soft.red : Soft.ok,
+            onTap: () => bukaRute(context, 'stock'),
+          ),
+        ),
+      ]);
+    }
 
-class _ApprovalCard extends StatelessWidget {
-  const _ApprovalCard(this.d);
-  final _Dash d;
-
-  @override
-  Widget build(BuildContext context) => GkCard(
-        leaf: true,
-        tone: Tone.ink,
-        onTap: () => bukaRute(context, 'approvals'),
-        child: Row(children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(color: Color(0x29FFFFFF), shape: BoxShape.circle),
-            child: const Icon(Icons.verified_user_rounded),
+    return Column(children: [
+      IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: GK.red,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [BoxShadow(color: GK.red.withValues(alpha: 0.18), offset: const Offset(0, 6), blurRadius: 16)],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => pindahTab?.call(1),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                          Text(
+                            'Total Omzet',
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.86), fontSize: 12, fontWeight: FontWeight.w500),
+                          ),
+                          Icon(Icons.arrow_outward_rounded, size: 16, color: Colors.white.withValues(alpha: 0.8)),
+                        ]),
+                        const SizedBox(height: 8),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            rpRingkas(d.masuk),
+                            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${d.invoiceBaru} INV',
+                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
+            child: _KpiWhiteTile(
+              label: 'Total Piutang',
+              value: rpRingkas(d.piutang),
+              pillText: '${d.piutangN} Belum Lunas',
+              pillSoft: Soft.amber,
+              onTap: () => bukaRute(context, 'umur_piutang'),
+            ),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: _KpiWhiteTile(
+              label: 'Total Hutang',
+              value: rpRingkas(d.hutang),
+              pillText: d.hutangLewat > 0 ? '${d.hutangLewat} Lewat Tempo' : '${d.poAktif} PO Aktif',
+              pillSoft: d.hutangLewat > 0 ? Soft.red : Soft.gray,
+              onTap: () => bukaRute(context, 'hutang_piutang'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _KpiWhiteTile(
+              label: 'Nilai Stok FIFO',
+              value: rpRingkas(d.nilaiStok),
+              pillText: kritis > 0 ? '$kritis SKU Kritis' : '${d.sku} SKU Aman',
+              pillSoft: kritis > 0 ? Soft.amber : Soft.ok,
+              onTap: () => bukaRute(context, 'stock'),
+            ),
+          ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _KpiWhiteTile extends StatelessWidget {
+  const _KpiWhiteTile({
+    required this.label,
+    required this.value,
+    required this.pillText,
+    required this.pillSoft,
+    required this.onTap,
+  });
+
+  final String label, value, pillText;
+  final Soft pillSoft;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: GK.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: GK.line),
+        boxShadow: GK.soft,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(label, style: TextStyle(color: GK.muted, fontSize: 12, fontWeight: FontWeight.w500)),
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(value, style: TextStyle(color: GK.ink, fontSize: 17, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: pillSoft == Soft.gray ? GK.segBg : pillSoft.bg,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    pillText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: pillSoft == Soft.gray ? GK.muted : pillSoft.fg,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Timeline Log Aktivitas ─────────────────────────
+
+class _ActivityTimelineCard extends StatelessWidget {
+  const _ActivityTimelineCard(this.d);
+  final _Dash d;
+
+  static const _dotColors = [Color(0xFF0D8A4E), Color(0xFF2563EB), Color(0xFFD97706)];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: GK.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: GK.line),
+        boxShadow: GK.soft,
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Text('Log Aktivitas Terbaru', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink)),
+          ),
+          InkWell(
+            onTap: () => bukaRute(context, 'log'),
+            child: Text('Audit Trail →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GK.muted)),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        if (d.logTerbaru.isEmpty)
+          Text('Belum ada aktivitas tercatat.', style: TextStyle(fontSize: 12, color: GK.muted))
+        else
+          for (var i = 0; i < d.logTerbaru.length; i++)
+            _TimelineEntry(
+              log: d.logTerbaru[i],
+              dotColor: _dotColors[i % _dotColors.length],
+              isLast: i == d.logTerbaru.length - 1,
+            ),
+      ]),
+    );
+  }
+}
+
+class _TimelineEntry extends StatelessWidget {
+  const _TimelineEntry({required this.log, required this.dotColor, required this.isLast});
+  final ActivityLogEntity log;
+  final Color dotColor;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final dt = DateTime.fromMillisecondsSinceEpoch(log.timestamp);
+    final ket = (log.perubahan ?? '').isNotEmpty
+        ? log.perubahan!
+        : (log.deskripsi.isNotEmpty ? log.deskripsi : pelakuPendek(log.pelaku));
+
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          width: 18,
+          child: Column(children: [
+            const SizedBox(height: 4),
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: GK.surface, width: 2),
+              ),
+            ),
+            if (!isLast)
+              Expanded(
+                child: Container(width: 1, color: GK.line, margin: const EdgeInsets.symmetric(vertical: 2)),
+              ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${d.approval} menunggu persetujuan', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-              const Text('Margin, MOQ, produksi tanpa DP, dan kas', style: TextStyle(fontSize: 12, color: Color(0xFFD9D5CD))),
+              Text(
+                log.judul,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: GK.ink, height: 1.3),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${jam(dt)} WIB · $ket',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: GK.muted),
+              ),
             ]),
           ),
-          const Icon(Icons.chevron_right_rounded),
-        ]),
-      );
-}
-
-class _Delta extends StatelessWidget {
-  const _Delta(this.now, this.before, this.vs);
-  final double now, before;
-  final String vs;
-
-  @override
-  Widget build(BuildContext context) {
-    if (before <= 0) return Text(vs == 'vs kemarin' ? 'Belum ada pembanding kemarin' : 'Belum ada pembanding', style: TextStyle(color: GK.onRed, fontSize: 12));
-    final p = (now - before) / before;
-    return Row(children: [
-      Pill('${p >= 0 ? '+' : '−'}${persen(p.abs())}', soft: Soft.white, icon: p >= 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded),
-      const SizedBox(width: 8),
-      Text(vs, style: TextStyle(color: GK.onRed, fontSize: 12)),
-    ]);
-  }
-}
-
-class _Garis extends StatelessWidget {
-  const _Garis();
-  @override
-  Widget build(BuildContext context) => Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 14, 0, 12));
-}
-
-class _Angka extends StatelessWidget {
-  const _Angka(this.v, this.l);
-  final String v, l;
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
-        Text(l, style: TextStyle(color: GK.onRed, fontSize: 12)),
-      ]);
-}
-
-class _Tindakan extends StatelessWidget {
-  const _Tindakan(this.list);
-  final List<Tindakan> list;
-
-  static (Tone, IconData) _gaya(String rute) => switch (rute) {
-        'invoices' => (Tone.ink, Icons.hourglass_top_rounded),
-        'surat_jalan' => (Tone.red, Icons.local_shipping_rounded),
-        'umur_piutang' => (Tone.amber, Icons.request_quote_rounded),
-        'hutang_piutang' => (Tone.amber, Icons.receipt_rounded),
-        'approvals' => (Tone.ink, Icons.verified_user_rounded),
-        'production' => (Tone.red, Icons.schedule_rounded),
-        'stock/restock' || 'stock' => (Tone.ok, Icons.inventory_rounded),
-        'prospek' => (Tone.sky, Icons.filter_alt_rounded),
-        _ => (Tone.sky, Icons.task_alt_rounded),
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    return TaskStrip(children: [
-      for (final t in list)
-        Padding(
-          padding: const EdgeInsets.only(right: 2),
-          child: TaskCard(
-            tone: _gaya(t.rute).$1,
-            icon: _gaya(t.rute).$2,
-            title: t.judul,
-            sub: t.keterangan,
-            amount: '${t.jumlah}',
-            onTap: () => bukaRute(context, t.rute),
-          ),
         ),
-    ]);
-  }
-}
-
-class _ProduksiHariIni extends StatelessWidget {
-  const _ProduksiHariIni(this.d);
-  final _Dash d;
-
-  @override
-  Widget build(BuildContext context) {
-    final sisa = math.max(0, d.jamKapasitas - d.jamTerpakai).toDouble();
-    return GkCard(
-      leaf: true,
-      padding: EdgeInsets.zero,
-      onTap: () => pindahTab?.call(2),
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-          child: Row(children: [
-            GkRing(
-              value: d.jamKapasitas > 0 ? d.jamTerpakai / d.jamKapasitas : 0,
-              center: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(desimal(d.jamTerpakai), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                Text(d.jamKapasitas > 0 ? 'dari ${desimal(d.jamKapasitas)} jam' : 'libur', style: tSmall),
-              ]),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Sisa kapasitas', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
-                Text('${desimal(sisa)} jam', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 10),
-                Text('Sedang dikerjakan', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
-                Text(
-                  d.dikerjakan == null ? 'Belum ada' : '${d.dikerjakan!.namaBarang} · ${angka(d.dikerjakan!.qtyTarget)}',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                ),
-              ]),
-            ),
-          ]),
-        ),
-        if (d.belumAlasan > 0)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: GkBanner(
-              icon: Icons.schedule_rounded,
-              text: '${d.belumAlasan} tugas telat · alasan belum diisi',
-              onTap: () => pindahTab?.call(2),
-            ),
-          ),
       ]),
     );
   }
 }
 
-class _ProduksiMinggu extends StatelessWidget {
-  const _ProduksiMinggu(this.d);
-  final _Dash d;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = d.kapasitasMinggu > 0 ? d.jamMinggu / d.kapasitasMinggu : 0.0;
-    return GkCard(
-      leaf: true,
-      child: Row(children: [
-        GkRing(value: p, size: 56, center: Text('${(p * 100).round()}%')),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${desimal(d.jamMinggu)} / ${desimal(d.kapasitasMinggu)} jam terpakai', style: tB),
-            Text('${d.telat} tugas telat${d.dikerjakan != null ? ' · ${d.dikerjakan!.namaBarang} dikerjakan' : ''}', style: tSmall),
-          ]),
-        ),
-        GkButton('Atur jam', kind: BtnKind.text, onTap: () => bukaRute(context, 'atur_jam')),
-      ]),
-    );
-  }
-}
-
-class _PesananTerbaru extends StatelessWidget {
-  const _PesananTerbaru(this.list);
-  final List<InvoiceEntity> list;
-
-  @override
-  Widget build(BuildContext context) {
-    if (list.isEmpty) {
-      return GkCard(child: Text('Belum ada pesanan.', style: tMuted));
-    }
-    return GkList(children: [
-      for (final inv in list)
-        GkTile(
-          leading: Monogram(namaCustomer(inv.customerId), tone: toneFor(namaCustomer(inv.customerId)), small: true),
-          title: namaCustomer(inv.customerId),
-          subWidget: Row(children: [
-            DocNumber(inv.nomorInvoice),
-            Flexible(child: Text(' · ${ringkasBarang(inv.id, angka)}', style: tSmall, overflow: TextOverflow.ellipsis)),
-          ]),
-          onTap: () => bukaRute(context, 'order:${inv.id}'),
-          trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(rpRingkas(inv.totalAkhir), style: tB),
-            const SizedBox(height: 4),
-            Pill(tahapInvoice(inv).label, soft: tahapInvoice(inv).soft),
-          ]),
-        ),
-    ]);
-  }
-}
-
-class _KesehatanStok extends StatelessWidget {
-  const _KesehatanStok(this.d);
-  final _Dash d;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget legend(IconData ic, Color c, int n, String l) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(ic, size: 16, color: c),
-          const SizedBox(width: 4),
-          Text('$n', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-          const SizedBox(width: 4),
-          Text(l, style: TextStyle(color: GK.muted, fontSize: 13)),
-        ]);
-    final daftar = [...d.habis, ...d.tipis].take(2);
-    return GkCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        StackedBar([(d.aman, GK.ok), (d.tipis.length, GK.amberMid), (d.habis.length, GK.redDeep)]),
-        const SizedBox(height: 12),
-        Wrap(spacing: 16, runSpacing: 6, children: [
-          legend(Icons.check_circle_rounded, GK.ok, d.aman, 'aman'),
-          legend(Icons.warning_rounded, GK.amberMid, d.tipis.length, 'menipis'),
-          legend(Icons.error_rounded, GK.redDeep, d.habis.length, 'habis'),
-        ]),
-        if (daftar.isNotEmpty) ...[const SizedBox(height: 12), gkDivider],
-        for (final p in daftar)
-          GkTile(
-            leading: Icon(p.stockQty <= 0 ? Icons.error_rounded : Icons.warning_rounded, color: p.stockQty <= 0 ? GK.redDeep : GK.amberMid),
-            title: p.namaBarang,
-            sub: p.stockQty <= 0 ? 'Habis · min ${angka(p.reorderPoint)}' : 'Tersedia ${angka(p.stockQty)} · min ${angka(p.reorderPoint)}',
-            onTap: () => bukaRute(context, 'produk:${p.kodeBarang}'),
-            trailing: GkButton('Buat PO', kind: BtnKind.text, onTap: () => bukaRute(context, 'po_baru')),
-          ),
-      ]),
-    );
-  }
-}
+// ───────────────────────── Empty & Skeleton ─────────────────────────
 
 class _HariPertama extends StatelessWidget {
   const _HariPertama();
@@ -806,8 +1153,8 @@ class _HariPertama extends StatelessWidget {
   Widget build(BuildContext context) {
     final profil = gk.db.store.companyProfile;
     final langkah = [
-      ('Profil usaha & logo invoice', Icons.storefront_rounded, profil != null && profil.namaPerusahaan.isNotEmpty, 'profil'),
-      ('Tambah rekening Utama', Icons.account_balance_rounded, profil != null && profil.nomorRekening.isNotEmpty, 'rekening'),
+      ('Profil usaha & logo invoice', Icons.storefront_rounded, profil != null && profil.namaPerusahaan.isNotEmpty, 'profil_usaha'),
+      ('Tambah rekening utama', Icons.account_balance_rounded, profil != null && profil.nomorRekening.isNotEmpty, 'rekening'),
       ('Impor daftar barang', Icons.inventory_2_rounded, gk.db.store.products.isNotEmpty, 'stock'),
       ('Customer pertama', Icons.person_add_rounded, gk.db.store.customers.isNotEmpty, 'customer_baru'),
     ];
@@ -823,19 +1170,19 @@ class _HariPertama extends StatelessWidget {
             size: 56,
             color: Colors.white,
             track: const Color(0x40FFFFFF),
-            fill: const Color(0xFFA11420),
+            fill: const Color(0xFF9B0B24),
             center: Text('$selesai/${langkah.length}', style: const TextStyle(color: Colors.white)),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Siapkan gudang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const Text('Siapkan gudang', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
               Text('4 langkah, ±10 menit. Bisa dilewati.', style: TextStyle(color: GK.onRed, fontSize: 12)),
             ]),
           ),
         ]),
       ),
-      gap14,
+      const SizedBox(height: 12),
       GkList(children: [
         for (final (judul, ikon, done, rute) in langkah)
           GkTile(
@@ -860,189 +1207,120 @@ class _Memuat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: GK.ground,
+        backgroundColor: const Color(0xFFE8ECF2),
         body: SafeArea(
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            const Skeleton(height: 28, width: 180),
-            const SizedBox(height: 8),
-            const Skeleton(height: 14, width: 220),
-            const SizedBox(height: 24),
-            const Skeleton(height: 178, radius: 24),
-            const SizedBox(height: 24),
-            Row(children: const [
-              Expanded(child: Skeleton(height: 174, radius: 24)),
-              SizedBox(width: 14),
-              Expanded(child: Skeleton(height: 174, radius: 24)),
+          child: ListView(padding: const EdgeInsets.all(16), children: const [
+            BentoShimmerPlaceholder(height: 48, borderRadius: 16),
+            SizedBox(height: 10),
+            BentoShimmerPlaceholder(height: 44, borderRadius: 22),
+            SizedBox(height: 12),
+            BentoShimmerPlaceholder(height: 44, borderRadius: 14),
+            SizedBox(height: 12),
+            BentoShimmerPlaceholder(height: 184, borderRadius: 24),
+            SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: BentoShimmerPlaceholder(height: 112, borderRadius: 18)),
+              SizedBox(width: 12),
+              Expanded(child: BentoShimmerPlaceholder(height: 112, borderRadius: 18)),
             ]),
-            const SizedBox(height: 16),
-            const Note('Data terakhir tetap bisa dibuka saat memuat', icon: Icons.cloud_sync_rounded),
           ]),
         ),
       );
 }
 
-// ───────────────────────── Seperti app lama owner (invoice_generator) & dashboard Kotlin lama ─────────────────────────
-
-/// Batang Lunas vs Belum lunas di kartu omzet (dashboard Kotlin lama).
-class _LunasBar extends StatelessWidget {
-  const _LunasBar(this.d);
+class _CompactActivityHubCard extends StatefulWidget {
+  const _CompactActivityHubCard(this.d, {required this.owner});
   final _Dash d;
+  final bool owner;
+
+  @override
+  State<_CompactActivityHubCard> createState() => _CompactActivityHubCardState();
+}
+
+class _CompactActivityHubCardState extends State<_CompactActivityHubCard> {
+  int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
-    final total = d.omzetLunas + d.omzetBelum;
-    if (total <= 0) return const SizedBox.shrink();
-    final rasio = d.omzetLunas / total;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SizedBox(height: 10),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(4),
-        child: SizedBox(
-          height: 8,
-          child: Row(children: [
-            Expanded(flex: math.max(1, (rasio * 100).round()), child: Container(color: Colors.white)),
-            Expanded(flex: math.max(1, 100 - (rasio * 100).round()), child: Container(color: const Color(0x55FFFFFF))),
-          ]),
-        ),
+    final tabs = widget.owner
+        ? const ['Pesanan', 'Mutasi Barang', 'Log Aktivitas']
+        : const ['Mutasi Barang', 'Log Aktivitas'];
+    final activeIdx = _tab.clamp(0, tabs.length - 1);
+    final label = tabs[activeIdx];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: StitchTokens.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: StitchTokens.border),
+        boxShadow: const [BoxShadow(color: Color(0x0A18181B), blurRadius: 16, offset: Offset(0, 6))],
       ),
-      const SizedBox(height: 6),
-      Text('Lunas ${(rasio * 100).round()}% · ${rpRingkas(d.omzetLunas)}   ·   Belum lunas ${rpRingkas(d.omzetBelum)}',
-          style: TextStyle(color: GK.onRed, fontSize: 12, fontWeight: FontWeight.w600)),
-    ]);
-  }
-}
-
-/// Top Customer / Item Terlaris (app lama owner & Kotlin "Produk Terlaris").
-class _Teratas extends StatelessWidget {
-  const _Teratas(this.baris);
-  final List<(String, String, String)> baris;
-
-  @override
-  Widget build(BuildContext context) => baris.isEmpty
-      ? GkCard(child: Text('Belum ada data di periode ini.', style: tMuted))
-      : GkList(children: [
-          for (final (i, (a, b, c)) in baris.take(5).indexed)
-            GkTile(
-              leading: Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: i == 0 ? GK.red : GK.line, shape: BoxShape.circle),
-                child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w800, color: i == 0 ? Colors.white : GK.ink)),
-              ),
-              title: a,
-              sub: b,
-              trailing: Text(c, style: tB),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 40,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: StitchTokens.surfaceSubtle,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: StitchTokens.border),
             ),
-        ]);
-}
-
-/// Metrik keuangan seperti dashboard Kotlin: angka "di atas kertas" (invoice, laba akrual) dipisah dari
-/// "kas riil" (uang yang benar-benar masuk/keluar) dan posisi hari ini. Ketuk kartu untuk grafik/rincian.
-class _MetrikKeuangan extends StatelessWidget {
-  const _MetrikKeuangan(this.d, this.r);
-  final _Dash d;
-  final Rentang r;
-
-  @override
-  Widget build(BuildContext context) {
-    final labaKas = d.dpMasuk - d.uangKeluar;
-    Widget kelompok(String judul, String ket) => Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Text(judul, style: tB),
-            const SizedBox(width: 8),
-            Expanded(child: Text(ket, style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis)),
-          ]),
-        );
-    Widget kartu(IconData icon, Soft soft, String nilai, String label, String ket, VoidCallback? onTap) =>
-        StatCard(icon: icon, soft: soft, value: nilai, label: label, footer: Text(ket, style: tSmall), onTap: onTap);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      kelompok('Di atas kertas', 'dari invoice yang disetujui'),
-      Two(
-        kartu(Icons.receipt_long_rounded, Soft.sky, rpRingkas(d.masuk - d.labaKotor), 'Modal terjual', 'HPP FIFO dari omzet',
-            () => bukaRute(context, 'grafik:modalTerjual')),
-        kartu(Icons.trending_up_rounded, d.labaKotor >= 0 ? Soft.ok : Soft.red, rpRingkas(d.labaKotor), 'Laba akrual', 'omzet − modal FIFO',
-            () => bukaRute(context, 'grafik:labaKotor')),
+            child: Row(
+              children: List.generate(tabs.length, (i) {
+                final selected = i == activeIdx;
+                return Expanded(
+                  child: BentoTapScale(
+                    onTap: () => setState(() => _tab = i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      decoration: BoxDecoration(
+                        color: selected ? StitchTokens.obsidian : Colors.transparent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      alignment: Alignment.center,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            tabs[i],
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: selected ? Colors.white : StitchTokens.muted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (label == 'Pesanan')
+            widget.d.transaksiTerbaru.isEmpty
+                ? const BentoEmptyStateCard(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'Belum ada transaksi kas',
+                    message: 'Catat pemasukan atau pengeluaran untuk melihat ringkasan di sini.',
+                  )
+                : GroupedTransactionLedgerCard(transactions: widget.d.transaksiTerbaru)
+          else if (label == 'Mutasi Barang')
+            widget.d.mutasiTerbaru.isEmpty
+                ? const BentoEmptyStateCard(
+                    icon: Icons.inventory_2_outlined,
+                    title: 'Belum ada mutasi barang',
+                    message: 'Mutasi masuk dan keluar gudang akan muncul otomatis.',
+                  )
+                : RecentStockMutationCard(mutasi: widget.d.mutasiTerbaru)
+          else
+            _ActivityTimelineCard(widget.d),
+        ],
       ),
-      const SizedBox(height: 16),
-      kelompok('Kas riil', 'uang yang benar-benar masuk & keluar'),
-      Two(
-        kartu(Icons.south_west_rounded, Soft.ok, rpRingkas(d.dpMasuk), 'Kas masuk', 'DP & pelunasan', () => bukaRute(context, 'grafik:kasMasuk')),
-        kartu(Icons.north_east_rounded, Soft.red, rpRingkas(d.uangKeluar), 'Pengeluaran', 'biaya dibayar', () => bukaRute(context, 'grafik:pengeluaran')),
-      ),
-      const SizedBox(height: 10),
-      Two(
-        kartu(Icons.account_balance_wallet_outlined, labaKas >= 0 ? Soft.ok : Soft.red, rpRingkas(labaKas), 'Laba kas', 'kas masuk − pengeluaran', () => bukaRute(context, 'grafik:labaKas')),
-        kartu(Icons.savings_outlined, Soft.gray, rpRingkas(d.saldo), 'Saldo kas & bank', 'semua rekening', () => bukaRute(context, 'grafik:saldoKas')),
-      ),
-      const SizedBox(height: 16),
-      kelompok('Posisi', 'per hari ini'),
-      Two(
-        kartu(Icons.call_received_rounded, Soft.amber, rpRingkas(d.piutang), 'Piutang', '${d.piutangN} belum lunas', () => bukaRute(context, 'grafik:piutang')),
-        kartu(Icons.call_made_rounded, Soft.red, rpRingkas(d.hutang), 'Hutang', d.hutangLewat > 0 ? '${d.hutangLewat} lewat tempo' : 'belum ada yang telat',
-            () => bukaRute(context, 'grafik:hutang')),
-      ),
-      const SizedBox(height: 10),
-      Two(
-        kartu(Icons.inventory_2_outlined, Soft.sky, rpRingkas(d.nilaiStok), 'Nilai stok', 'FIFO · harga beli', () => bukaRute(context, 'grafik:nilaiStok')),
-        kartu(Icons.precision_manufacturing_outlined, Soft.gray, '${angka(d.pcsSelesai)} pcs', 'Produksi selesai', r.label, () => bukaRute(context, 'grafik:produksi')),
-      ),
-    ]);
+    );
   }
-}
-
-/// Kas masuk dari pesanan vs pengeluaran per bulan (angka sama dengan kartu Laba kas).
-class _GrafikKas extends StatelessWidget {
-  const _GrafikKas(this.d);
-  final _Dash d;
-
-  @override
-  Widget build(BuildContext context) => GkCard(
-        padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
-        child: ArusChart(masuk: d.bulanMasuk, keluar: d.bulanKeluar, labels: d.bulanLabel, labelMasuk: 'Kas masuk pesanan', labelKeluar: 'Pengeluaran'),
-      );
-}
-
-/// Tombol cepat ke menu yang paling sering dipakai (seperti "Aksi cepat" beranda Kotlin).
-class _AksiCepat extends StatelessWidget {
-  const _AksiCepat();
-
-  static const _aksi = [
-    (Icons.receipt_long_rounded, 'Invoice', 'invoice_baru'),
-    (Icons.request_quote_rounded, 'Catat bayar', 'catat_bayar'),
-    (Icons.add_card_rounded, 'Catat kas', 'catat_kas'),
-    (Icons.local_shipping_outlined, 'Surat jalan', 'surat_jalan'),
-    (Icons.inventory_2_outlined, 'Stok', 'stock'),
-    (Icons.table_view_rounded, 'Masterlist', 'master_list'),
-  ];
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 84,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          itemCount: _aksi.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (context, i) {
-            final (ikon, label, rute) = _aksi[i];
-            return SizedBox(
-              width: 80,
-              child: GkCard(
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-                onTap: () => bukaRute(context, rute),
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.1,
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(ikon, color: GK.red),
-                    const SizedBox(height: 6),
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                  ]),
-                ),
-              ),
-            );
-          },
-        ),
-      );
 }

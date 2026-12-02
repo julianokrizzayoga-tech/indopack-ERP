@@ -11,54 +11,46 @@ abstract final class GK {
   /// Mode gelap aktif (diatur app dari Pengaturan → Tampilan). Warna dibaca saat build.
   static bool gelap = false;
   static Color _w(int terang, int gelapnya) => Color(gelap ? gelapnya : terang);
-  static Color get ink => _w(0xFF2C2C2A, 0xFFECEAE4);
-  static Color get muted => _w(0xFF6B6A66, 0xFFA9A69F);
-  static Color get ground => _w(0xFFF7F5F0, 0xFF171614);
-  static Color get line => _w(0xFFE9E6E0, 0xFF34322E);
-  static Color get red => _w(0xFFB61722, 0xFFE5484D);
-  static Color get redDeep => _w(0xFF8E101A, 0xFFF07A7E);
-  static Color get redSoft => _w(0xFFFDE4E2, 0xFF43191B);
-  static Color get onRed => _w(0xFFFFDAD6, 0xFFFFDAD6);
-  static Color get ok => _w(0xFF047857, 0xFF34D399);
+  // Palet IndoPack Mobile ERP UI (Stitch): Cool Platinum + Obsidian + Crimson
+  static Color get ink => _w(0xFF18181B, 0xFFF3F4F6);
+  static Color get muted => _w(0xFF52525B, 0xFF9CA3AF);
+  static Color get ground => _w(0xFFE8ECF2, 0xFF0F141F);
+  static Color get line => _w(0xFFD5DCE4, 0xFF262D3D);
+  static Color get red => _w(0xFF9B0B24, 0xFFE11D48);
+  static Color get redDeep => _w(0xFF6B0718, 0xFFFB7185);
+  static Color get redSoft => _w(0xFFFEF2F2, 0xFF3B111C);
+  static Color get onRed => _w(0xFFFECDD3, 0xFFFECDD3);
+  static Color get ok => _w(0xFF0D8A4E, 0xFF34D399);
   static Color get okDeep => _w(0xFF065F46, 0xFF6EE7B7);
-  static Color get okSoft => _w(0xFFD7F3E6, 0xFF133528);
+  static Color get okSoft => _w(0xFFECFDF3, 0xFF0D281E);
   static Color get amber => _w(0xFF92400E, 0xFFFBBF24);
-  static Color get amberMid => _w(0xFFB45309, 0xFFF59E0B);
+  static Color get amberMid => _w(0xFFD97706, 0xFFF59E0B);
   static Color get amberSoft => _w(0xFFFEF3C7, 0xFF3A2C10);
-  static Color get sky => _w(0xFF1D4F91, 0xFF93B4E6);
-  static Color get skySoft => _w(0xFFE3EBF7, 0xFF1A2738);
-  static Color get blue => _w(0xFF2A78D6, 0xFF60A5FA);
-  static Color get hint => _w(0xFF8A8780, 0xFF86837C);
-  static Color get segBg => _w(0xFFEFECE6, 0xFF2A2825);
-  static Color get grid => _w(0xFFEDEAE4, 0xFF2E2C28);
-  static Color get surface => _w(0xFFFFFFFF, 0xFF23221F);
+  static Color get sky => _w(0xFF0060AF, 0xFF60A5FA);
+  static Color get skySoft => _w(0xFFEFF6FF, 0xFF172554);
+  static Color get blue => _w(0xFF2563EB, 0xFF60A5FA);
+  static Color get hint => _w(0xFF71717A, 0xFF9CA3AF);
+  static Color get segBg => _w(0xFFF3F5F8, 0xFF1A202E);
+  static Color get grid => _w(0xFFE2E8F0, 0xFF262D3D);
+  static Color get surface => _w(0xFFFFFFFF, 0xFF151B28);
 
   static const font = 'PlusJakartaSans';
-  static const mono = 'JetBrainsMono';
+  // Stitch Design System melarang monospace; gunakan PlusJakartaSans + tabularFigures.
+  static const mono = 'PlusJakartaSans';
 
-  static const soft = [BoxShadow(color: Color(0x1A2C2C2A), offset: Offset(1.1, 1.1), blurRadius: 12)];
-  static const leaf = BorderRadius.only(
-    topLeft: Radius.circular(10),
-    topRight: Radius.circular(48),
-    bottomLeft: Radius.circular(10),
-    bottomRight: Radius.circular(10),
-  );
-  static const leafL = BorderRadius.only(
-    topLeft: Radius.circular(10),
-    topRight: Radius.circular(68),
-    bottomLeft: Radius.circular(10),
-    bottomRight: Radius.circular(10),
-  );
-  static final card = BorderRadius.circular(16);
+  static const soft = [BoxShadow(color: Color(0x0A18181B), offset: Offset(0, 6), blurRadius: 16)];
+  static const leaf = BorderRadius.all(Radius.circular(20));
+  static const leafL = BorderRadius.all(Radius.circular(24));
+  static final card = BorderRadius.circular(20);
 }
 
-/// Warna kartu bergradien (.gRed .gAmber .gOk .gInk .gSky).
+/// Warna kartu bergradien (IndoPack Mobile ERP UI).
 enum Tone {
-  red(Color(0xFF8E101A), Color(0xFFB61722), Color(0x59B61722)),
-  amber(Color(0xFF92400E), Color(0xFFB45309), Color(0x59B45309)),
-  ok(Color(0xFF065F46), Color(0xFF047857), Color(0x59047857)),
-  ink(Color(0xFF2C2C2A), Color(0xFF4A4741), Color(0x592C2C2A)),
-  sky(Color(0xFF163E73), Color(0xFF1D4F91), Color(0x591D4F91));
+  red(Color(0xFF9B0B24), Color(0xFF6B0718), Color(0x3D9B0B24)),
+  amber(Color(0xFFD97706), Color(0xFF92400E), Color(0x38D97706)),
+  ok(Color(0xFF0D8A4E), Color(0xFF065F46), Color(0x380D8A4E)),
+  ink(Color(0xFF18181B), Color(0xFF27272A), Color(0x3818181B)),
+  sky(Color(0xFF0060AF), Color(0xFF003D79), Color(0x380060AF));
 
   const Tone(this.from, this.to, this.shadow);
   final Color from, to, shadow;
@@ -107,7 +99,7 @@ ThemeData gkTheme() {
     brightness: kecerahan,
     fontFamily: GK.font,
     colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xFFB61722),
+      seedColor: const Color(0xFF9B0B24),
       brightness: kecerahan,
       primary: GK.red,
       surface: GK.surface,
@@ -125,7 +117,7 @@ ThemeData gkTheme() {
     textTheme: base.textTheme.apply(bodyColor: GK.ink, displayColor: GK.ink, fontFamily: GK.font),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: GK.gelap ? const Color(0xFF3A3833) : GK.ink,
+      backgroundColor: GK.gelap ? const Color(0xFF1E2536) : GK.ink,
       contentTextStyle: TextStyle(fontFamily: GK.font, fontWeight: FontWeight.w600, color: Colors.white),
     ),
     splashFactory: InkRipple.splashFactory,
@@ -216,7 +208,16 @@ class GkAppBar extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (docTitle)
-                Text(title, style: TextStyle(fontFamily: GK.mono, fontSize: 15, fontWeight: FontWeight.w600, color: GK.redDeep))
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: GK.font,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: GK.redDeep,
+                  ),
+                )
               else
                 Text(title,
                     maxLines: 2,
@@ -394,7 +395,8 @@ class GkCard extends StatelessWidget {
       color: tone == null ? GK.surface : null,
       gradient: tone?.gradient,
       borderRadius: radius,
-      boxShadow: tone?.shadows ?? GK.soft,
+      border: tone == null ? Border.all(color: GK.line, width: 1) : null,
+      boxShadow: tone?.shadows ?? (GK.gelap ? null : GK.soft),
     );
     Widget content = Padding(padding: padding, child: child);
     if (footer != null) {
@@ -431,12 +433,7 @@ class TaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const r = BorderRadius.only(
-      topLeft: Radius.circular(10),
-      topRight: Radius.circular(54),
-      bottomLeft: Radius.circular(10),
-      bottomRight: Radius.circular(10),
-    );
+    const r = BorderRadius.all(Radius.circular(20));
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.1,
       child: SizedBox(
@@ -679,17 +676,25 @@ class Pill extends StatelessWidget {
       );
 }
 
-/// Nomor dokumen merah monospace (.no).
+/// Nomor dokumen merah tabular (.no).
 class DocNumber extends StatelessWidget {
   const DocNumber(this.text, {super.key});
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(text,
-      style: TextStyle(fontFamily: GK.mono, fontSize: 12, fontWeight: FontWeight.w600, color: GK.redDeep));
+  Widget build(BuildContext context) => Text(
+        text,
+        style: TextStyle(
+          fontFamily: GK.font,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          fontFeatures: const [FontFeature.tabularFigures()],
+          color: GK.redDeep,
+        ),
+      );
 }
 
-/// Kode barang abu (.code).
+/// Kode barang abu tabular (.code).
 class CodeTag extends StatelessWidget {
   const CodeTag(this.text, {super.key});
   final String text;
@@ -698,7 +703,16 @@ class CodeTag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(color: GK.ground, borderRadius: BorderRadius.circular(8)),
-        child: Text(text, style: TextStyle(fontFamily: GK.mono, fontSize: 12, fontWeight: FontWeight.w600, color: GK.muted)),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontFamily: GK.font,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: GK.muted,
+          ),
+        ),
       );
 }
 
@@ -1052,7 +1066,7 @@ class ChoiceTag extends StatelessWidget {
   }
 }
 
-/// Tab bulat dalam satu pil (.segt).
+/// Tab bulat dalam satu pil (.segt — gaya Stitch Pill Switcher).
 class SegmentedTabs<T> extends StatelessWidget {
   const SegmentedTabs({super.key, required this.items, required this.value, required this.onChanged});
   final List<(T, String)> items;
@@ -1061,26 +1075,39 @@ class SegmentedTabs<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final activeBg = GK.gelap ? GK.red : GK.ink;
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(99)),
+      decoration: BoxDecoration(
+        color: GK.segBg,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: GK.line, width: 1),
+      ),
       child: Row(children: [
         for (final (v, label) in items)
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Material(
-                color: v == value ? GK.surface : Colors.transparent,
+                color: v == value ? activeBg : Colors.transparent,
                 shape: const StadiumBorder(),
                 elevation: 0,
                 child: InkWell(
                   customBorder: const StadiumBorder(),
                   onTap: () => onChanged(v),
                   child: SizedBox(
-                    height: 40,
+                    height: 38,
                     child: Center(
-                      child: Text(label,
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: v == value ? GK.red : GK.muted)),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: v == value ? Colors.white : GK.muted,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1680,8 +1707,8 @@ class GkButton extends StatelessWidget {
       BtnKind.ok => (GK.ok, Colors.white),
       BtnKind.text => (Colors.transparent, GK.red),
     };
-    final h = kind == BtnKind.text || small ? 44.0 : 54.0;
-    final radius = BorderRadius.circular(small ? 12 : 14);
+    final h = kind == BtnKind.text || small ? 44.0 : 52.0;
+    final radius = BorderRadius.circular(small ? 999 : 16);
     final enabled = onTap != null && !busy;
     return Opacity(
       opacity: enabled || busy ? 1 : 0.45,
@@ -1912,6 +1939,7 @@ class NavItem {
 }
 
 /// Bar bawah berlekuk dengan tombol + di tengah (.nav). [items] 2 kiri + 2 kanan, atau 3 tanpa tombol + (operator).
+/// Floating Pill Bottom Navigation bergaya IndoPack Mobile ERP UI (Obsidian #18181B + Crimson active).
 class NotchedBottomBar extends StatelessWidget {
   const NotchedBottomBar({super.key, required this.items, required this.index, required this.onTap, this.onAdd});
   final List<NavItem> items;
@@ -1922,6 +1950,8 @@ class NotchedBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
+    const pillBg = Color(0xFF141518);
+    const inactiveCol = Color(0xFFA1A1AA);
     Widget tab(int i) {
       final it = items[i];
       final on = i == index;
@@ -1932,103 +1962,84 @@ class NotchedBottomBar extends StatelessWidget {
           label: it.badge > 0 ? '${it.label}, ${it.badge}' : it.label,
           excludeSemantics: true,
           child: InkWell(
+            borderRadius: BorderRadius.circular(24),
             onTap: () => onTap(i),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Stack(clipBehavior: Clip.none, children: [
-                Icon(on ? it.iconOn : it.icon, color: on ? GK.red : GK.muted),
-                if (it.badge > 0) Positioned(top: -4, right: -12, child: CountBadge(it.badge)),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              decoration: BoxDecoration(
+                color: on ? const Color(0xFF9B0B24) : Colors.transparent,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Stack(clipBehavior: Clip.none, children: [
+                  Icon(on ? it.iconOn : it.icon, size: 20, color: on ? Colors.white : inactiveCol),
+                  if (it.badge > 0) Positioned(top: -5, right: -10, child: CountBadge(it.badge)),
+                ]),
+                const SizedBox(height: 2),
+                Text(
+                  it.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                    color: on ? Colors.white : inactiveCol,
+                  ),
+                ),
               ]),
-              const SizedBox(height: 3),
-              Text(it.label, style: TextStyle(fontSize: 11, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? GK.red : GK.muted)),
-            ]),
+            ),
           ),
         ),
       );
     }
 
     final notch = onAdd != null;
-    return SizedBox(
-      height: (notch ? 97 : 66) + bottom,
-      child: Stack(clipBehavior: Clip.none, children: [
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: 66 + bottom,
-          child: CustomPaint(painter: _NotchPainter(notch)),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottom + 12),
+      child: Container(
+        height: 66,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: pillBg,
+          borderRadius: BorderRadius.circular(33),
+          border: Border.all(color: const Color(0xFF27272A), width: 1),
+          boxShadow: const [BoxShadow(color: Color(0x4D141518), offset: Offset(0, 10), blurRadius: 24)],
         ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: bottom,
-          height: 66,
-          child: Row(children: [
-            if (notch) ...[tab(0), tab(1), const SizedBox(width: 84), tab(2), tab(3)] else
-              for (var i = 0; i < items.length; i++) tab(i),
-          ]),
-        ),
-        if (notch)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: Center(
+        child: Row(children: [
+          if (notch) ...[
+            tab(0),
+            tab(1),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Semantics(
                 button: true,
                 label: 'Buat baru',
-                child: Container(
-                  width: 62,
-                  height: 62,
-                  decoration: BoxDecoration(
-                    gradient: Tone.red.gradient,
-                    shape: BoxShape.circle,
-                    boxShadow: const [BoxShadow(color: Color(0x66B61722), offset: Offset(4, 10), blurRadius: 18)],
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: onAdd,
-                      child: const Icon(Icons.add_rounded, size: 32, color: Colors.white),
+                child: Material(
+                  color: GK.red,
+                  shape: const CircleBorder(),
+                  elevation: 2,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onAdd,
+                    child: const SizedBox(
+                      width: 46,
+                      height: 46,
+                      child: Icon(Icons.add_rounded, size: 26, color: Colors.white),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-      ]),
+            tab(2),
+            tab(3),
+          ] else
+            for (var i = 0; i < items.length; i++) tab(i),
+        ]),
+      ),
     );
   }
-}
-
-class _NotchPainter extends CustomPainter {
-  _NotchPainter(this.notch);
-  final bool notch;
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.width, h = s.height;
-    final c = w / 2;
-    final p = Path()..moveTo(0, 30)..quadraticBezierTo(0, 0, 30, 0);
-    if (notch) {
-      p
-        ..lineTo(c - 54, 0)
-        ..quadraticBezierTo(c - 42, 0, c - 36.6, 16.3)
-        ..arcToPoint(Offset(c + 36.6, 16.3), radius: const Radius.circular(40), clockwise: false)
-        ..quadraticBezierTo(c + 42, 0, c + 54, 0);
-    }
-    p
-      ..lineTo(w - 30, 0)
-      ..quadraticBezierTo(w, 0, w, 30)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawShadow(p, const Color(0x552C2C2A), 6, false);
-    canvas.drawPath(p, Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(covariant _NotchPainter old) => old.notch != notch;
 }
 
 // ───────────────────────── Ubin menu & aksi cepat ─────────────────────────

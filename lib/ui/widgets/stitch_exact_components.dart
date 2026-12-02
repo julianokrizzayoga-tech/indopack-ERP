@@ -1,0 +1,1630 @@
+// Konversi 1:1 komponen HTML/Tailwind Stitch 03_Beranda_Command_Center ke Flutter.
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../core/entities.dart';
+import '../../core/payment_methods.dart';
+import '../app.dart';
+import '../format.dart';
+import '../kit.dart' show NavItem;
+import '../nav.dart';
+import 'bento_effects.dart';
+
+/// Token warna persis Tailwind config Stitch IndoPack Mobile ERP UI.
+abstract final class StitchTokens {
+  static const canvas = Color(0xFFE8ECF2);
+  static const surface = Color(0xFFFFFFFF);
+  static const surfaceSubtle = Color(0xFFF3F5F8);
+  static const border = Color(0xFFD5DCE4);
+  static const borderDashed = Color(0xFFCBD5E1);
+  static const obsidian = Color(0xFF18181B);
+  static const navIsland = Color(0xFF141518);
+  static const muted = Color(0xFF52525B);
+  static const primary = Color(0xFF9B0B24);
+  static const primaryDeep = Color(0xFF6B0718);
+  static const primaryContainer = Color(0xFFFEF2F2);
+  static const stubRose = Color(0xFFFDF2F4);
+  static const success = Color(0xFF0D8A4E);
+  static const successContainer = Color(0xFFECFDF3);
+  static const successDeep = Color(0xFF065F46);
+  static const successLight = Color(0xFF6EE7B7);
+  static const warning = Color(0xFFD97706);
+  static const warningContainer = Color(0xFFFEF3C7);
+  static const warningInk = Color(0xFF92400E);
+  static const info = Color(0xFF2563EB);
+  static const infoContainer = Color(0xFFEFF6FF);
+  static const bankBca = Color(0xFF0060AF);
+  static const bankMandiri = Color(0xFF003D79);
+  static const bankMandiriGold = Color(0xFFFFB81C);
+  static const bankBri = Color(0xFF00529C);
+}
+
+// ───────────────────────── Logo Resmi Full-Bleed ─────────────────────────
+
+class StitchLogoAvatar extends StatelessWidget {
+  const StitchLogoAvatar({super.key, this.size = 40});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: StitchTokens.surface,
+        shape: BoxShape.circle,
+        border: Border.all(color: StitchTokens.border, width: 1),
+      ),
+      child: ClipOval(
+        child: Transform.scale(
+          scale: 1.18,
+          child: Image.asset(
+            'assets/images/logo_indopack.png',
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => Container(
+              color: StitchTokens.primary,
+              alignment: Alignment.center,
+              child: const Text(
+                'IP',
+                style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── 1. Top Header (64px) ─────────────────────────
+
+class StitchTopAppBar extends StatelessWidget {
+  const StitchTopAppBar({
+    super.key,
+    required this.greetingTitle,
+    required this.subtitle,
+    required this.notifCount,
+    this.avatarInitials,
+    this.onAvatarTap,
+    this.syncOnline,
+    this.syncPending = 0,
+    this.onSyncTap,
+  });
+
+  final String greetingTitle;
+  final String subtitle;
+  final int notifCount;
+  final String? avatarInitials;
+  final VoidCallback? onAvatarTap;
+  final bool? syncOnline;
+  final int syncPending;
+  final VoidCallback? onSyncTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Row(children: [
+        const StitchLogoAvatar(size: 40),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              greetingTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: StitchTokens.obsidian, height: 1.25),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StitchTokens.muted),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        if (syncOnline != null) ...[
+          VpsSyncStatusPill(
+            online: syncOnline!,
+            pendingCount: syncPending,
+            onTap: onSyncTap,
+          ),
+          const SizedBox(width: 6),
+        ],
+        Semantics(
+          button: true,
+          label: notifCount > 0 ? 'Notifikasi, $notifCount' : 'Notifikasi',
+          excludeSemantics: true,
+          child: Material(
+            color: StitchTokens.surface,
+            shape: const CircleBorder(side: BorderSide(color: StitchTokens.border)),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => bukaRute(context, 'notifikasi'),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Stack(alignment: Alignment.center, children: [
+                  const Icon(Icons.notifications_none_rounded, size: 20, color: StitchTokens.obsidian),
+                  if (notifCount > 0)
+                    Positioned(
+                      top: 8,
+                      right: 9,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: StitchTokens.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: StitchTokens.surface, width: 1.5),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        if (avatarInitials != null && avatarInitials!.trim().isNotEmpty) ...[
+          const SizedBox(width: 8),
+          Semantics(
+            button: true,
+            label: 'Profil staf',
+            excludeSemantics: true,
+            child: Material(
+              color: StitchTokens.obsidian,
+              shape: const CircleBorder(side: BorderSide(color: StitchTokens.border)),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onAvatarTap ?? () => pindahTab?.call(3),
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Center(
+                    child: Text(
+                      avatarInitials!.trim().toUpperCase(),
+                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+// ───────────────────────── Dynamic Island Bottom Nav (#141518, radius 33) ─────────────────────────
+
+class FloatingDynamicIslandNav extends StatelessWidget {
+  const FloatingDynamicIslandNav({
+    super.key,
+    required this.items,
+    required this.index,
+    required this.onTap,
+    this.onAdd,
+  });
+
+  final List<NavItem> items;
+  final int index;
+  final ValueChanged<int> onTap;
+  final VoidCallback? onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    const inactiveCol = Color(0xFFCBD5E1);
+
+    Widget buildTab(int i) {
+      final it = items[i];
+      final on = i == index;
+      return Expanded(
+        child: Semantics(
+          selected: on,
+          button: true,
+          label: it.badge > 0 ? '${it.label}, ${it.badge}' : it.label,
+          excludeSemantics: true,
+          child: BentoTapScale(
+            onTap: () => onTap(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              decoration: BoxDecoration(
+                color: on ? StitchTokens.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Stack(clipBehavior: Clip.none, children: [
+                  Icon(on ? it.iconOn : it.icon, size: 20, color: on ? Colors.white : inactiveCol),
+                  if (it.badge > 0)
+                    Positioned(
+                      top: -5,
+                      right: -10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        constraints: const BoxConstraints(minWidth: 16),
+                        decoration: BoxDecoration(color: StitchTokens.primary, borderRadius: BorderRadius.circular(99)),
+                        child: Text(
+                          it.badge > 99 ? '99+' : '${it.badge}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, height: 1.4),
+                        ),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Text(
+                      it.label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                        color: on ? Colors.white : inactiveCol,
+                      ),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final hasCenterAdd = onAdd != null;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, 0, 12, bottom + 12),
+      child: Container(
+        height: 64,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: StitchTokens.navIsland,
+          borderRadius: BorderRadius.circular(33),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1),
+          boxShadow: const [BoxShadow(color: Color(0x380F172A), offset: Offset(0, 10), blurRadius: 24)],
+        ),
+        child: Row(children: [
+          if (hasCenterAdd) ...[
+            buildTab(0),
+            buildTab(1),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Semantics(
+                button: true,
+                label: 'Buat baru',
+                child: Material(
+                  color: StitchTokens.primary,
+                  shape: const CircleBorder(),
+                  elevation: 2,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onAdd,
+                    child: const SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(Icons.add_rounded, size: 24, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            buildTab(2),
+            buildTab(3),
+          ] else
+            for (var i = 0; i < items.length; i++) buildTab(i),
+        ]),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── 1b. Live Factory & Delivery Activity Pill ─────────────────────────
+
+class LiveFactoryActivityPill extends StatelessWidget {
+  const LiveFactoryActivityPill({
+    super.key,
+    required this.label,
+    required this.progress,
+    required this.active,
+    this.onTap,
+  });
+
+  final String label;
+  final double progress;
+  final bool active;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = (progress.clamp(0.0, 1.0) * 100).round();
+    final dotColor = active ? StitchTokens.successLight : const Color(0xFFF59E0B);
+    return BentoTapScale(
+      onTap: onTap,
+      child: Container(
+        height: 44,
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E293B),
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: const [BoxShadow(color: Color(0x380F172A), offset: Offset(0, 8), blurRadius: 20)],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(children: [
+            BreathingBeaconDot(color: dotColor, size: 10, active: active),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: CustomPaint(
+                  painter: _RadialRingPainter(
+                    progress: progress.clamp(0.0, 1.0),
+                    activeColor: active ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                  ),
+                  child: Center(
+                    child: Text('$pct%', style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+    );
+  }
+}
+
+class _RadialRingPainter extends CustomPainter {
+  _RadialRingPainter({required this.progress, required this.activeColor});
+  final double progress;
+  final Color activeColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = (math.min(size.width, size.height) - 3) / 2;
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.2)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.8,
+    );
+    if (progress > 0) {
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: r),
+        -math.pi / 2,
+        progress * 2 * math.pi,
+        false,
+        Paint()
+          ..color = activeColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.8
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RadialRingPainter old) =>
+      old.progress != progress || old.activeColor != activeColor;
+}
+
+// ───────────────────────── 4. Pemasukan (#ECFDF3) & Pengeluaran (#FEF2F2) + Sparklines ─────────────────────────
+
+class BentoSparklineCard extends StatelessWidget {
+  const BentoSparklineCard({
+    super.key,
+    required this.isIncome,
+    required this.valueText,
+    required this.series,
+    this.onTap,
+  });
+
+  final bool isIncome;
+  final String valueText;
+  final List<double> series;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = isIncome ? StitchTokens.successContainer : StitchTokens.primaryContainer;
+    final border = isIncome ? StitchTokens.success.withValues(alpha: 0.25) : StitchTokens.primary.withValues(alpha: 0.2);
+    final accent = isIncome ? StitchTokens.success : StitchTokens.primary;
+    final textCol = isIncome ? StitchTokens.successDeep : StitchTokens.primary;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: border),
+        boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.08), offset: const Offset(0, 6), blurRadius: 16)],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Expanded(
+                  child: Text(
+                    isIncome ? 'Pemasukan' : 'Pengeluaran',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textCol),
+                  ),
+                ),
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: const BoxDecoration(color: StitchTokens.surface, shape: BoxShape.circle),
+                  child: Icon(
+                    isIncome ? Icons.south_west_rounded : Icons.north_east_rounded,
+                    size: 16,
+                    color: textCol,
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(valueText, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: textCol)),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 26,
+                width: double.infinity,
+                child: CustomPaint(painter: _SparklinePainter(points: series, color: accent)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SparklinePainter extends CustomPainter {
+  _SparklinePainter({required this.points, required this.color});
+  final List<double> points;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final data = points.length >= 2 ? points : const [0.0, 0.25, 0.18, 0.42, 0.35, 0.65, 0.55];
+    final maxV = data.fold(0.0, math.max);
+    final minV = data.fold(data.first, math.min);
+    final span = math.max(1e-6, maxV - minV);
+    final norm = [for (final v in data) maxV == 0 ? 0.15 : 0.15 + ((v - minV) / span) * 0.78];
+
+    final path = Path();
+    final coords = <Offset>[];
+    final step = size.width / (norm.length - 1);
+    for (var i = 0; i < norm.length; i++) {
+      coords.add(Offset(i * step, size.height * (1 - norm[i])));
+    }
+    path.moveTo(coords.first.dx, coords.first.dy);
+    for (var i = 0; i < coords.length - 1; i++) {
+      final p0 = coords[i];
+      final p1 = coords[i + 1];
+      final mx = (p0.dx + p1.dx) / 2;
+      path.cubicTo(mx, p0.dy, mx, p1.dy, p1.dx, p1.dy);
+    }
+
+    final fillPath = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color.withValues(alpha: 0.28), color.withValues(alpha: 0.0)],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
+    );
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparklinePainter old) => old.points != points || old.color != color;
+}
+
+// ───────────────────────── 6b. Ringkasan Pergerakan Barang (Hari Ini | 30 Hari) ─────────────────────────
+
+class StockMovementSummaryCard extends StatefulWidget {
+  const StockMovementSummaryCard({
+    super.key,
+    required this.masukHariIni,
+    required this.keluarHariIni,
+    required this.masuk30Hari,
+    required this.keluar30Hari,
+    required this.batchMasukCount,
+    required this.sjKeluarCount,
+  });
+
+  final int masukHariIni;
+  final int keluarHariIni;
+  final int masuk30Hari;
+  final int keluar30Hari;
+  final int batchMasukCount;
+  final int sjKeluarCount;
+
+  @override
+  State<StockMovementSummaryCard> createState() => _StockMovementSummaryCardState();
+}
+
+class _StockMovementSummaryCardState extends State<StockMovementSummaryCard> {
+  bool _thirtyDays = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final masuk = _thirtyDays ? widget.masuk30Hari : widget.masukHariIni;
+    final keluar = _thirtyDays ? widget.keluar30Hari : widget.keluarHariIni;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: StitchTokens.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: StitchTokens.border),
+        boxShadow: const [BoxShadow(color: Color(0x0A18181B), offset: Offset(0, 6), blurRadius: 16)],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Expanded(
+            child: Text(
+              'Ringkasan Pergerakan Barang',
+              maxLines: 2,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.25, color: StitchTokens.obsidian),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(color: StitchTokens.surfaceSubtle, borderRadius: BorderRadius.circular(999)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              _TabPill(label: 'Hari Ini', selected: !_thirtyDays, onTap: () => setState(() => _thirtyDays = false)),
+              _TabPill(label: '30 Hari', selected: _thirtyDays, onTap: () => setState(() => _thirtyDays = true)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => bukaRute(context, 'stock'),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: StitchTokens.successContainer, borderRadius: BorderRadius.circular(16)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    const Text('Barang Masuk', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: StitchTokens.successDeep)),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: const BoxDecoration(color: StitchTokens.surface, shape: BoxShape.circle),
+                      child: const Icon(Icons.north_east_rounded, size: 15, color: StitchTokens.successDeep),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text('+${angka(masuk)} pcs', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: StitchTokens.successDeep)),
+                  const SizedBox(height: 2),
+                  Text('${widget.batchMasukCount} Mutasi Masuk', style: TextStyle(fontSize: 11, color: StitchTokens.successDeep.withValues(alpha: 0.85))),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => bukaRute(context, 'stock'),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: StitchTokens.stubRose, borderRadius: BorderRadius.circular(16)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    const Text('Barang Keluar', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: StitchTokens.primary)),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: const BoxDecoration(color: StitchTokens.surface, shape: BoxShape.circle),
+                      child: const Icon(Icons.south_east_rounded, size: 15, color: StitchTokens.primary),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text('-${angka(keluar)} pcs', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: StitchTokens.primary)),
+                  const SizedBox(height: 2),
+                  Text('${widget.sjKeluarCount} Surat Jalan', style: TextStyle(fontSize: 11, color: StitchTokens.primary.withValues(alpha: 0.85))),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _TabPill extends StatelessWidget {
+  const _TabPill({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? StitchTokens.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : StitchTokens.muted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── 7. Stacked 3D Bank Wallet Deck + 3-Button Action Dock ─────────────────────────
+
+class StackedBankWalletDeck extends StatefulWidget {
+  const StackedBankWalletDeck({
+    super.key,
+    required this.totalSaldo,
+    required this.rekeningAktif,
+    required this.rekeningUtama,
+    required this.saldoPerRekening,
+    this.growthPct,
+  });
+
+  final double totalSaldo;
+  final List<PaymentMethod> rekeningAktif;
+  final PaymentMethod? rekeningUtama;
+  final Map<String, double> saldoPerRekening;
+  final double? growthPct;
+
+  @override
+  State<StackedBankWalletDeck> createState() => _StackedBankWalletDeckState();
+}
+
+class _StackedBankWalletDeckState extends State<StackedBankWalletDeck> {
+  int _frontSlot = 2; // 0 = BRI (back), 1 = Mandiri (mid), 2 = BCA/Utama (front)
+
+  String _kodeBank(PaymentMethod? m, String fallback) {
+    if (m == null) return fallback;
+    final n = m.nama.toUpperCase();
+    if (n.contains('BCA')) return 'BCA';
+    if (n.contains('MANDIRI')) return 'Mandiri';
+    if (n.contains('BRI')) return 'BRI';
+    if (n.contains('BNI')) return 'BNI';
+    if (m.tunai) return 'TUNAI';
+    final kata = m.nama.trim().split(RegExp(r'\s+')).first;
+    return kata.substring(0, math.min(6, kata.length)).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lain = [
+      for (final m in widget.rekeningAktif)
+        if (widget.rekeningUtama == null || m.id != widget.rekeningUtama!.id) m,
+    ];
+    final slot0 = lain.length >= 2 ? lain[1] : null; // BRI back
+    final slot1 = lain.isNotEmpty ? lain[0] : null; // Mandiri mid
+    final slot2 = widget.rekeningUtama; // BCA/Utama front
+
+    final slots = [
+      (
+        slot0,
+        slot0?.nama ?? 'BRI Bisnis',
+        _kodeBank(slot0, 'BRI'),
+        slot0 != null ? (widget.saldoPerRekening[slot0.id] ?? 0.0) : 0.0,
+        const [Color(0xFF0284C7), Color(0xFF00529C)],
+        const Color(0xFFF97316),
+      ),
+      (
+        slot1,
+        slot1?.nama ?? 'Mandiri Ops',
+        _kodeBank(slot1, 'Mandiri'),
+        slot1 != null ? (widget.saldoPerRekening[slot1.id] ?? 0.0) : 0.0,
+        const [Color(0xFF003D79), Color(0xFF00264D)],
+        const Color(0xFFF59E0B),
+      ),
+      (
+        slot2,
+        slot2?.nama ?? 'BCA Utama',
+        _kodeBank(slot2, 'BCA'),
+        slot2 != null ? (widget.saldoPerRekening[slot2.id] ?? widget.totalSaldo) : widget.totalSaldo,
+        const [Color(0xFF00529C), Color(0xFF003875)],
+        const Color(0xFF38BDF8),
+      ),
+    ];
+
+    final order = [
+      for (var i = 0; i < 3; i++)
+        if (i != _frontSlot) i,
+      _frontSlot,
+    ];
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(children: [
+          const Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Dompet Multi-Bank', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: StitchTokens.obsidian)),
+              Text('Ketuk kartu untuk lihat detail saldo', style: TextStyle(fontSize: 12, color: StitchTokens.muted)),
+            ]),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: StitchTokens.surface,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: StitchTokens.border),
+            ),
+            child: Text(
+              '${widget.rekeningAktif.isEmpty ? 1 : widget.rekeningAktif.length} Rekening Aktif',
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StitchTokens.muted),
+            ),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 215,
+        child: Stack(children: [
+          for (var pos = 0; pos < 3; pos++)
+            _buildDeckCard(
+              context,
+              slotIndex: order[pos],
+              topOffset: pos * 28.0,
+              isFront: pos == 2,
+              rek: slots[order[pos]].$1,
+              title: slots[order[pos]].$2,
+              badge: slots[order[pos]].$3,
+              balance: slots[order[pos]].$4,
+              gradient: slots[order[pos]].$5,
+              waveColor: slots[order[pos]].$6,
+            ),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      // Floating 3-Button Quick Action Dock
+      Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: StitchTokens.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: StitchTokens.border),
+          boxShadow: const [BoxShadow(color: Color(0x0F18181B), offset: Offset(0, 6), blurRadius: 16)],
+        ),
+        child: Row(children: [
+          Expanded(
+            child: _DockActionBtn(
+              icon: Icons.add_rounded,
+              label: 'Catat Kas',
+              primary: true,
+              onTap: () => bukaRute(context, 'catat_kas'),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _DockActionBtn(
+              icon: Icons.swap_horiz_rounded,
+              label: 'Transfer Bank',
+              iconColor: StitchTokens.info,
+              onTap: () => bukaRute(context, 'transfer'),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _DockActionBtn(
+              icon: Icons.fact_check_outlined,
+              label: 'Rekonsiliasi',
+              iconColor: StitchTokens.successDeep,
+              onTap: () => bukaRute(context, 'rekonsiliasi'),
+            ),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _buildDeckCard(
+    BuildContext context, {
+    required int slotIndex,
+    required double topOffset,
+    required bool isFront,
+    required PaymentMethod? rek,
+    required String title,
+    required String badge,
+    required double balance,
+    required List<Color> gradient,
+    required Color waveColor,
+  }) {
+    final rekNum = rek?.nomorRekening.trim() ?? '';
+    final tail = rekNum.length >= 4 ? rekNum.substring(rekNum.length - 4) : (rek?.jenis ?? '8821');
+
+    return AnimatedPositioned(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      top: topOffset,
+      left: 0,
+      right: 0,
+      height: 158,
+      child: GestureDetector(
+        onTap: () => setState(() => _frontSlot = slotIndex),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: gradient),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: const [BoxShadow(color: Color(0x4000264D), offset: Offset(0, -4), blurRadius: 14)],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(children: [
+            Positioned.fill(
+              child: CustomPaint(painter: _BankCardWavePainter(waveColor: waveColor, showCircle: isFront)),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, isFront ? 14 : 10, 16, 14),
+              child: isFront
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Row(children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(color: StitchTokens.surface, borderRadius: BorderRadius.circular(8)),
+                          child: Text(badge, style: TextStyle(color: gradient.first, fontSize: 11, fontWeight: FontWeight.w800)),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        const _EmvChipIcon(),
+                      ]),
+                      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('Total Saldo Likuid Gabungan', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11)),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(rp(balance), style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                            ),
+                          ]),
+                        ),
+                        if (widget.growthPct != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(999)),
+                            child: Text(
+                              '${widget.growthPct! >= 0 ? '↗ +' : '↘ −'}${persen(widget.growthPct!.abs())}',
+                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                      ]),
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                        Text('•••• •••• $tail', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11, fontWeight: FontWeight.w600)),
+                        GestureDetector(
+                          onTap: () => bukaRute(context, 'catat_kas'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                            decoration: BoxDecoration(color: StitchTokens.surface, borderRadius: BorderRadius.circular(12)),
+                            child: Text('+ Catat Kas', style: TextStyle(color: gradient.first, fontSize: 11, fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                      ]),
+                    ])
+                  : Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Row(children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(color: StitchTokens.surface, borderRadius: BorderRadius.circular(6)),
+                          child: Text(badge, style: TextStyle(color: gradient.first, fontSize: 10, fontWeight: FontWeight.w800)),
+                        ),
+                        const SizedBox(width: 6),
+                        Text('$title · $tail', style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 11, fontWeight: FontWeight.w600)),
+                      ]),
+                      Text(rpRingkas(balance), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockActionBtn extends StatelessWidget {
+  const _DockActionBtn({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.primary = false,
+    this.iconColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool primary;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: primary ? StitchTokens.primary : StitchTokens.surfaceSubtle,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: SizedBox(
+          height: 40,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, size: 15, color: primary ? Colors.white : (iconColor ?? StitchTokens.obsidian)),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: primary ? Colors.white : StitchTokens.obsidian,
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _BankCardWavePainter extends CustomPainter {
+  const _BankCardWavePainter({required this.waveColor, required this.showCircle});
+  final Color waveColor;
+  final bool showCircle;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = waveColor.withValues(alpha: 0.2);
+    if (showCircle) {
+      canvas.drawCircle(Offset(size.width * 0.86, size.height * 0.14), 56, p);
+    }
+    final path = Path()
+      ..moveTo(0, size.height * 0.72)
+      ..quadraticBezierTo(size.width * 0.3, size.height * 0.42, size.width * 0.6, size.height * 0.68)
+      ..quadraticBezierTo(size.width * 0.85, size.height * 0.86, size.width, size.height * 0.52)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(path, p);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BankCardWavePainter old) => old.waveColor != waveColor || old.showCircle != showCircle;
+}
+
+class _EmvChipIcon extends StatelessWidget {
+  const _EmvChipIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 30,
+      height: 22,
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDE68A),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: CustomPaint(painter: _ChipGridPainter()),
+    );
+  }
+}
+
+class _ChipGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = const Color(0xFFB45309)
+      ..strokeWidth = 1.0;
+    canvas.drawLine(Offset(size.width * 0.33, 0), Offset(size.width * 0.33, size.height), p);
+    canvas.drawLine(Offset(size.width * 0.66, 0), Offset(size.width * 0.66, size.height), p);
+    canvas.drawLine(Offset(0, size.height * 0.35), Offset(size.width * 0.33, size.height * 0.35), p);
+    canvas.drawLine(Offset(size.width * 0.66, size.height * 0.35), Offset(size.width, size.height * 0.35), p);
+    canvas.drawLine(Offset(0, size.height * 0.68), Offset(size.width * 0.33, size.height * 0.68), p);
+    canvas.drawLine(Offset(size.width * 0.66, size.height * 0.68), Offset(size.width, size.height * 0.68), p);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// ───────────────────────── 8. Elongated 6-Month Chart (210dp + Y-Axis + Floating Tooltip + Donut) ─────────────────────────
+
+class TallCashflowBarChartCard extends StatelessWidget {
+  const TallCashflowBarChartCard({
+    super.key,
+    required this.labels,
+    required this.masuk,
+    required this.keluar,
+    required this.kategoriKeluar,
+    required this.totalKeluar,
+    required this.periodLabel,
+  });
+
+  final List<String> labels;
+  final List<double> masuk;
+  final List<double> keluar;
+  final List<(String nama, double nominal, int persen)> kategoriKeluar;
+  final double totalKeluar;
+  final String periodLabel;
+
+  static const _donutColors = [
+    StitchTokens.primary,
+    StitchTokens.obsidian,
+    StitchTokens.success,
+    StitchTokens.warning,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final maxBar = math.max(1.0, [...masuk, ...keluar].fold(0.0, math.max));
+    var peakIdx = labels.isEmpty ? 0 : labels.length - 1;
+    double peakVal = -1;
+    for (var i = 0; i < labels.length; i++) {
+      final v = math.max(masuk[i], keluar[i]);
+      if (v > peakVal) {
+        peakVal = v;
+        peakIdx = i;
+      }
+    }
+    final peakLabel = labels.isEmpty ? '-' : labels[peakIdx];
+    final peakIn = labels.isEmpty ? 0.0 : masuk[peakIdx];
+    final peakOut = labels.isEmpty ? 0.0 : keluar[peakIdx];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: StitchTokens.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: StitchTokens.border),
+        boxShadow: const [BoxShadow(color: Color(0x0A18181B), offset: Offset(0, 6), blurRadius: 16)],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => bukaRute(context, 'grafik:arusKas'),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Arus Kas & Biaya', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: StitchTokens.obsidian)),
+                    Text(
+                      '6 bulan terakhir · $periodLabel',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: StitchTokens.muted),
+                    ),
+                  ]),
+                ),
+                const Row(mainAxisSize: MainAxisSize.min, children: [
+                  _DotLegend(StitchTokens.success, 'Masuk'),
+                  SizedBox(width: 10),
+                  _DotLegend(StitchTokens.primary, 'Keluar'),
+                ]),
+              ]),
+              const SizedBox(height: 14),
+              // 210dp Plot Area with Y-Axis Labels + Dashed Grid + Floating Tooltip Callout
+              SizedBox(
+                height: 210,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 24, right: 8),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(rpRingkas(maxBar), style: const TextStyle(fontSize: 10, color: StitchTokens.muted)),
+                        Text(rpRingkas(maxBar * 0.66), style: const TextStyle(fontSize: 10, color: StitchTokens.muted)),
+                        Text(rpRingkas(maxBar * 0.33), style: const TextStyle(fontSize: 10, color: StitchTokens.muted)),
+                        const Text('Rp 0', style: TextStyle(fontSize: 10, color: StitchTokens.muted)),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: Stack(children: [
+                      Positioned.fill(
+                        bottom: 24,
+                        child: CustomPaint(painter: _DashedGridPainter(color: StitchTokens.borderDashed)),
+                      ),
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: StitchTokens.obsidian,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: const [BoxShadow(color: Color(0x3318181B), offset: Offset(0, 6), blurRadius: 12)],
+                          ),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(peakLabel, style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 10, fontWeight: FontWeight.w600)),
+                            Text('+${rpRingkas(peakIn)}', style: const TextStyle(color: StitchTokens.successLight, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                            Text('-${rpRingkas(peakOut)}', style: const TextStyle(color: StitchTokens.primaryContainer, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                          ]),
+                        ),
+                      ),
+                      Positioned.fill(
+                        top: 34,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            for (var i = 0; i < labels.length; i++)
+                              Expanded(
+                                child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Container(
+                                        width: 10,
+                                        height: math.max(6.0, (masuk[i] / maxBar) * 142),
+                                        decoration: BoxDecoration(
+                                          color: i == peakIdx ? StitchTokens.success : StitchTokens.success.withValues(alpha: 0.75),
+                                          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Container(
+                                        width: 10,
+                                        height: math.max(6.0, (keluar[i] / maxBar) * 142),
+                                        decoration: BoxDecoration(
+                                          color: i == peakIdx ? StitchTokens.primary : StitchTokens.primary.withValues(alpha: 0.75),
+                                          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    labels[i],
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: i == peakIdx ? FontWeight.w700 : FontWeight.w500,
+                                      color: i == peakIdx ? StitchTokens.primary : StitchTokens.muted,
+                                    ),
+                                  ),
+                                ]),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ]),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              const Divider(height: 1, color: StitchTokens.border),
+              const SizedBox(height: 14),
+              Row(children: [
+                SizedBox(
+                  width: 92,
+                  height: 92,
+                  child: CustomPaint(
+                    painter: _DonutPainter(
+                      [
+                        for (var i = 0; i < kategoriKeluar.length; i++)
+                          (kategoriKeluar[i].$2, _donutColors[i % _donutColors.length]),
+                      ],
+                      trackColor: StitchTokens.surfaceSubtle,
+                    ),
+                    child: Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        const Text('Keluar', style: TextStyle(fontSize: 10, color: StitchTokens.muted)),
+                        Text(ringkas(totalKeluar), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: StitchTokens.obsidian)),
+                      ]),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: kategoriKeluar.isEmpty
+                      ? const Text('Belum ada pengeluaran tercatat di periode ini.', style: TextStyle(fontSize: 12, color: StitchTokens.muted))
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < kategoriKeluar.length; i++) ...[
+                              if (i > 0) const SizedBox(height: 6),
+                              Row(children: [
+                                Container(
+                                  width: 9,
+                                  height: 9,
+                                  decoration: BoxDecoration(color: _donutColors[i % _donutColors.length], shape: BoxShape.circle),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    kategoriKeluar[i].$1,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12, color: StitchTokens.obsidian),
+                                  ),
+                                ),
+                                Text('${kategoriKeluar[i].$3}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: StitchTokens.obsidian)),
+                              ]),
+                            ],
+                          ],
+                        ),
+                ),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DotLegend extends StatelessWidget {
+  const _DotLegend(this.color, this.label);
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 11, color: StitchTokens.muted)),
+      ]);
+}
+
+class _DashedGridPainter extends CustomPainter {
+  _DashedGridPainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    for (final frac in [0.0, 0.33, 0.66, 1.0]) {
+      final y = size.height * frac;
+      double x = 0;
+      while (x < size.width) {
+        canvas.drawLine(Offset(x, y), Offset(math.min(size.width, x + 5), y), paint);
+        x += 9;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedGridPainter old) => old.color != color;
+}
+
+class _DonutPainter extends CustomPainter {
+  _DonutPainter(this.segments, {required this.trackColor});
+  final List<(double value, Color color)> segments;
+  final Color trackColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    const stroke = 11.0;
+    final radius = (math.min(size.width, size.height) - stroke) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = trackColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke,
+    );
+
+    final total = segments.fold(0.0, (a, e) => a + e.$1);
+    if (total <= 0) return;
+
+    var start = -math.pi / 2;
+    for (final (value, color) in segments) {
+      final sweep = (value / total) * 2 * math.pi;
+      canvas.drawArc(
+        rect,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke,
+      );
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutPainter old) => old.segments != segments || old.trackColor != trackColor;
+}
+
+// ───────────────────────── 9. Grouped Timeline Ledger (Riwayat Transaksi Terkini) ─────────────────────────
+
+class GroupedTransactionLedgerCard extends StatelessWidget {
+  const GroupedTransactionLedgerCard({super.key, required this.transactions});
+  final List<CashflowTransactionEntity> transactions;
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = <String, List<CashflowTransactionEntity>>{};
+    for (final t in transactions) {
+      groups.putIfAbsent(t.tanggal, () => []).add(t);
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: StitchTokens.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: StitchTokens.border),
+        boxShadow: const [BoxShadow(color: Color(0x0A18181B), offset: Offset(0, 6), blurRadius: 16)],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Row(children: [
+            const Expanded(
+              child: Text('Riwayat Transaksi Terkini', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: StitchTokens.obsidian)),
+            ),
+            InkWell(
+              onTap: () => bukaRute(context, 'cashflow'),
+              child: const Text('Lihat Semua →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: StitchTokens.primary)),
+            ),
+          ]),
+        ),
+        const Divider(height: 1, color: StitchTokens.border),
+        if (transactions.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('Belum ada transaksi arus kas.', style: TextStyle(fontSize: 12, color: StitchTokens.muted)),
+          )
+        else
+          for (final entry in groups.entries) ...[
+            _DateGroupSubheader(tanggal: entry.key, rows: entry.value),
+            for (var i = 0; i < entry.value.length; i++) ...[
+              if (i > 0) const Divider(height: 1, color: StitchTokens.border),
+              _GroupedTxRow(entry.value[i]),
+            ],
+          ],
+      ]),
+    );
+  }
+}
+
+class _DateGroupSubheader extends StatelessWidget {
+  const _DateGroupSubheader({required this.tanggal, required this.rows});
+  final String tanggal;
+  final List<CashflowTransactionEntity> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final net = rows.fold(0.0, (a, t) => a + (t.tipe == 'MASUK' ? t.nominal : -t.nominal));
+    final todayIso = isoTgl(DateTime.now());
+    final yestIso = isoTgl(DateTime.now().subtract(const Duration(days: 1)));
+    final suffix = tanggal == todayIso ? ' · Hari Ini' : (tanggal == yestIso ? ' · Kemarin' : '');
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      decoration: const BoxDecoration(
+        color: StitchTokens.surfaceSubtle,
+        border: Border.symmetric(horizontal: BorderSide(color: StitchTokens.border)),
+      ),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text('${tglDari(tanggal)}$suffix', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: StitchTokens.obsidian)),
+        Text(
+          '${net >= 0 ? '+' : '−'}${rp(net.abs())}',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: net >= 0 ? StitchTokens.successDeep : StitchTokens.primary),
+        ),
+      ]),
+    );
+  }
+}
+
+class _GroupedTxRow extends StatelessWidget {
+  const _GroupedTxRow(this.t);
+  final CashflowTransactionEntity t;
+
+  @override
+  Widget build(BuildContext context) {
+    final masuk = t.tipe == 'MASUK';
+    final judul = t.keterangan.trim().isNotEmpty ? t.keterangan.trim() : t.kategori;
+    final tanda = masuk ? '+' : '−';
+    final bg = masuk ? StitchTokens.successContainer : StitchTokens.primaryContainer;
+    final fg = masuk ? StitchTokens.successDeep : StitchTokens.primary;
+
+    return InkWell(
+      onTap: () => bukaRute(context, 'cashflow'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: bg,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: bg.withValues(alpha: 0.65), spreadRadius: 3)],
+            ),
+            child: Icon(masuk ? Icons.south_west_rounded : Icons.north_east_rounded, size: 18, color: fg),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(judul, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: StitchTokens.obsidian)),
+              const SizedBox(height: 2),
+              Text(t.metodePembayaran, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: StitchTokens.muted)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Text('$tanda${rp(t.nominal)}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg)),
+        ]),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── 11. Riwayat Mutasi Barang Terbaru (IN / OUT Badges) ─────────────────────────
+
+class RecentStockMutationCard extends StatelessWidget {
+  const RecentStockMutationCard({super.key, required this.mutasi});
+  final List<StockMovementEntity> mutasi;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(children: [
+          const Expanded(
+            child: Text(
+              'Riwayat Mutasi Barang Terbaru',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: StitchTokens.obsidian),
+            ),
+          ),
+          InkWell(
+            onTap: () => bukaRute(context, 'stock'),
+            child: const Text('Lihat Semua ↗', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: StitchTokens.primary)),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: StitchTokens.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: StitchTokens.border),
+          boxShadow: const [BoxShadow(color: Color(0x0A18181B), offset: Offset(0, 6), blurRadius: 16)],
+        ),
+        child: mutasi.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('Belum ada mutasi barang tercatat.', style: TextStyle(fontSize: 12, color: StitchTokens.muted)),
+              )
+            : Column(children: [
+                for (var i = 0; i < mutasi.length; i++) ...[
+                  if (i > 0) const Divider(height: 1, color: StitchTokens.border),
+                  _StockMutationRow(mutasi[i]),
+                ],
+              ]),
+      ),
+    ]);
+  }
+}
+
+class _StockMutationRow extends StatelessWidget {
+  const _StockMutationRow(this.m);
+  final StockMovementEntity m;
+
+  @override
+  Widget build(BuildContext context) {
+    final tipeUp = m.tipe.toUpperCase();
+    final isMasuk = tipeUp == 'MASUK' || tipeUp == 'STOK_AWAL' || tipeUp == 'MASUK_PO';
+    final produk = gk.db.store.products[m.kodeBarang];
+    final nama = produk?.namaBarang.isNotEmpty == true ? produk!.namaBarang : m.kodeBarang;
+    final tanda = isMasuk ? '+' : '−';
+
+    return InkWell(
+      onTap: () => bukaRute(context, 'produk:${m.kodeBarang}'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isMasuk ? StitchTokens.successContainer : StitchTokens.stubRose,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              isMasuk ? 'IN' : 'OUT',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: isMasuk ? StitchTokens.successDeep : StitchTokens.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(nama, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: StitchTokens.obsidian)),
+              const SizedBox(height: 2),
+              Text('${m.referensi} · ${tglDari(m.tanggal)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: StitchTokens.muted)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '$tanda${angka(m.qty)} pcs',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: isMasuk ? StitchTokens.successDeep : StitchTokens.primary),
+          ),
+        ]),
+      ),
+    );
+  }
+}

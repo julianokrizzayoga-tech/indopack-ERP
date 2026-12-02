@@ -14,11 +14,10 @@ import '../bukti.dart';
 import '../data.dart';
 import '../format.dart';
 import '../kit.dart';
-import '../nav.dart';
 import 'order_detail.dart';
 
-/// Owner 2026-11-09: target 3 hari kerja, paling lambat 5 hari kerja (libur dan akhir pekan dilewati).
-const _deadlineBawaanHari = 3, _deadlinePalingLambatHari = 5;
+/// Owner 2026-11-09: target 3 hari kerja (libur dan akhir pekan dilewati).
+const _deadlineBawaanHari = 3;
 
 bool _isTutup(ProductEntity p) => p.kategori.toUpperCase() == 'TUTUP';
 
@@ -115,6 +114,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
   String? _buktiDp;
   CekJadwal? _jadwal;
   bool _busy = false;
+  late bool _ppnAktif = _profil?.pkp ?? false;
 
   @override
   void initState() {
@@ -129,7 +129,7 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
 
   // ───────── hitungan ─────────
   CompanyProfileEntity? get _profil => gk.db.store.companyProfile;
-  double get _tarifPpn => (_profil?.pkp ?? false) ? _profil!.tarifPpn : 0.0;
+  double get _tarifPpn => _ppnAktif ? ((_profil?.tarifPpn ?? 0) > 0 ? _profil!.tarifPpn : 11.0) : 0.0;
   bool get _ppnTermasuk => _profil?.ppnTermasuk ?? false;
   double get _subtotal => _baris.fold(0.0, (a, b) => a + b.subtotal);
   /// Total tagihan; bila PKP dan harga belum termasuk PPN, PPN ditambahkan di atasnya.
@@ -162,7 +162,13 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
       _kebiasaan = k;
       _sumberKebiasaan = terakhir?.nomorInvoice;
       // Seperti Odoo: termin & marketing bawaan customer dulu, lalu kebiasaan invoice terakhir.
-      final bawaan = terminDariNama(c.terminDefault);
+      final bawaan = terminDariNama(c.terminDefault) ??
+          switch (c.terminHari) {
+            7 => Termin.tempo7,
+            14 => Termin.tempo14,
+            30 => Termin.tempo30,
+            _ => null,
+          };
       if (bawaan != null) {
         _termin = bawaan;
       } else if (terakhir != null) {
@@ -365,158 +371,673 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
     }
   }
 
-  // ───────── tampilan ─────────
+  // ───────── tampilan (Stitch 07_Buat_Invoice_Terpadu) ─────────
   @override
   Widget build(BuildContext context) {
     final c = _cust;
-    final m = _margin;
     final alasan = _alasanOwner;
-    return GkPage(
-      title: widget.dariInvoice == null ? 'Buat invoice' : 'Pesan lagi',
-      subtitle: 'Nomor terbit saat disimpan',
-      back: true,
-      actions: [GkIconButton(icon: Icons.chat_outlined, label: 'Simpan draft lalu kirim penawaran WA', onTap: () => _simpan(draft: true))],
-      bottom: StickyBar(children: [
-        if (alasan.isNotEmpty) GkBanner(icon: Icons.verified_user_rounded, soft: Soft.red, text: '${alasan.join(' · ')} · perlu persetujuan Owner'),
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Total invoice', style: tSmall),
-              FittedBox(fit: BoxFit.scaleDown, child: Text(rp(_total), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-              if (_ppn > 0) Text('${_ppnTermasuk ? 'Termasuk' : 'Sudah ditambah'} PPN ${desimal(_tarifPpn)}% · ${rp(_ppn)}', style: tSmall),
-            ]),
+    final piutangCust = c == null
+        ? 0.0
+        : gk.db.store.invoices.values
+            .where((i) => i.customerId == c.id && i.statusApproval == 'Disetujui' && i.statusPesanan.toLowerCase() != 'batal')
+            .fold<double>(0, (a, i) => a + i.remainingAmount.clamp(0, double.infinity));
+    final sisaPlafon = c == null ? 0.0 : (c.batasKredit - piutangCust).clamp(0.0, double.infinity);
+
+    Widget dlChip(String label, int hari) {
+      final target = JadwalProduksi.majuHariKerja(DateTime.now(), hari, gk.repo.aturanJadwal(gk.db.store.companyProfile));
+      final on = _deadline.year == target.year && _deadline.month == target.month && _deadline.day == target.day;
+      return SizedBox(
+        height: 34,
+        child: OutlinedButton(
+          onPressed: () {
+            setState(() => _deadline = target);
+            _cekJadwal();
+          },
+          style: OutlinedButton.styleFrom(
+            backgroundColor: on ? GK.red : GK.segBg,
+            foregroundColor: on ? Colors.white : GK.ink,
+            side: BorderSide(color: on ? GK.red : GK.line),
+            padding: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
-          if (m != null) MarginBadge(m),
-        ]),
-        Row(children: [
-          Expanded(flex: 10, child: GkButton('Simpan draft', kind: BtnKind.outline, onTap: _busy ? null : () => _simpan(draft: true))),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 14,
-            child: GkButton(
-              alasan.isEmpty ? 'Konfirmasi' : 'Kirim ke Owner',
-              kind: alasan.isEmpty ? BtnKind.filled : BtnKind.ink,
-              icon: alasan.isEmpty ? Icons.check_rounded : Icons.send_rounded,
-              busy: _busy,
-              onTap: () => _simpan(draft: false),
-            ),
-          ),
-        ]),
-      ]),
-      children: [
-        SectionHeader('Customer', action: c == null ? null : 'Ganti', onAction: _bukaCustomer),
-        if (c == null)
-          GkCard(
-            onTap: _bukaCustomer,
-            child: Row(children: [
-              IconBox(Icons.person_search_rounded),
-              SizedBox(width: 12),
-              Expanded(child: Text('Pilih customer', style: tB)),
-              Icon(Icons.chevron_right_rounded, color: GK.hint),
-            ]),
-          )
-        else ...[
-          GkCard(
-            child: Row(children: [
-              Monogram(namaCustomer(c.id), tone: toneFor(namaCustomer(c.id))),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(namaCustomer(c.id), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                  Text([c.namaCustomer, c.phone].whereType<String>().where((s) => s.isNotEmpty).join(' · '), style: tMuted),
-                ]),
-              ),
-              Pill(_termin.label, soft: Soft.gray),
-            ]),
-          ),
-          if (_sumberKebiasaan != null) ...[
-            const SizedBox(height: 10),
-            GkBanner(icon: Icons.history_rounded, soft: Soft.sky, text: 'Diisi dari $_sumberKebiasaan: harga, sablon, termin. Bisa diubah.'),
-          ],
-          Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Alamat kirim', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final a in c.semuaAlamat()) ChoiceTag(a, selected: (_alamat ?? c.alamat.trim()) == a, onTap: () => setState(() => _alamat = a)),
-            ChoiceTag('Alamat baru', icon: Icons.add_rounded, selected: false, onTap: _alamatBaru),
-          ]),
-          if (_alamat != null && _alamat != c.alamat.trim())
-            Align(
-              alignment: Alignment.centerLeft,
-              child: GkButton('Hapus alamat ini', kind: BtnKind.text, small: true, icon: Icons.delete_outline_rounded, onTap: _hapusAlamat),
-            ),
-        ],
-        SectionHeader('Daftar item', trailing: Text('${_baris.length} item', style: tSmall)),
-        for (final b in _baris) ...[_kartuBarang(b), const SizedBox(height: 12)],
-        if (_baris.isEmpty) ...[
-          GkCard(
-            child: Column(children: [
-              Icon(Icons.inventory_2_outlined, size: 40, color: GK.hint),
+          child: Text(label, style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: GK.ground,
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: GK.surface,
+          border: Border(top: BorderSide(color: GK.line)),
+          boxShadow: const [BoxShadow(color: Color(0x1018181B), offset: Offset(0, -6), blurRadius: 20)],
+        ),
+        padding: EdgeInsets.fromLTRB(16, 10, 16, MediaQuery.paddingOf(context).bottom + 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (alasan.isNotEmpty) ...[
+              GkBanner(icon: Icons.verified_user_rounded, soft: Soft.red, text: '${alasan.join(' · ')} · perlu persetujuan Owner'),
               const SizedBox(height: 8),
-              Text('Belum ada item', style: tB),
-              Text('Ketuk tombol di bawah untuk menambahkan', style: tSmall),
-            ]),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  flex: 35,
+                  child: SizedBox(
+                    height: 46,
+                    child: OutlinedButton(
+                      onPressed: _busy ? null : () => _simpan(draft: true),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: GK.surface,
+                        foregroundColor: GK.ink,
+                        side: BorderSide(color: GK.line),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: const Text('Simpan Draft', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 65,
+                  child: SizedBox(
+                    height: 46,
+                    child: FilledButton(
+                      onPressed: _busy ? null : () => _simpan(draft: false),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: alasan.isEmpty ? GK.red : GK.ink,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: _busy
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : Text(
+                              alasan.isEmpty ? 'Terbitkan Invoice' : 'Kirim ke Owner',
+                              style: const TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w700),
+                            ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 768),
+            child: Column(
+              children: [
+                Container(
+                  constraints: const BoxConstraints(minHeight: 64),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: GK.surface,
+                    border: Border(bottom: BorderSide(color: GK.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Kembali',
+                        onPressed: () => Navigator.maybePop(context),
+                        style: IconButton.styleFrom(
+                          backgroundColor: GK.segBg,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(color: GK.line),
+                          ),
+                        ),
+                        icon: Icon(Icons.arrow_back_rounded, size: 20, color: GK.ink),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Buat Invoice Baru',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w700, color: GK.ink),
+                            ),
+                            Text(
+                              'Nomor INV/IPL terbit otomatis',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: GK.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: GK.amberSoft, borderRadius: BorderRadius.circular(999)),
+                        child: Text(
+                          'Draft Baru',
+                          style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.amber),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+                    children: [
+                      // Bento Card 1: Customer Mitra, Plafon, Deadline & Tanpa DP
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: GK.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: GK.line),
+                          boxShadow: const [BoxShadow(color: Color(0x0D18181B), offset: Offset(0, 6), blurRadius: 16)],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: _bukaCustomer,
+                              child: Container(
+                                constraints: const BoxConstraints(minHeight: 48),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: GK.segBg,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: GK.line),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 32,
+                                      height: 32,
+                                      decoration: BoxDecoration(color: GK.redSoft, shape: BoxShape.circle),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        c == null
+                                            ? '?'
+                                            : namaCustomer(c.id).trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join(),
+                                        style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.red),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        c == null ? 'Pilih Customer Mitra...' : namaCustomer(c.id),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink),
+                                      ),
+                                    ),
+                                    Icon(Icons.expand_more_rounded, size: 20, color: GK.muted),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (c != null) ...[
+                              if (_sumberKebiasaan != null) ...[
+                                const SizedBox(height: 10),
+                                GkBanner(icon: Icons.history_rounded, soft: Soft.sky, text: 'Diisi dari $_sumberKebiasaan: harga, sablon, termin. Bisa diubah.'),
+                              ],
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: GK.segBg,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: GK.line),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Plafon Kredit', style: TextStyle(fontSize: 11, color: GK.muted)),
+                                          const SizedBox(height: 2),
+                                          Text(c.batasKredit > 0 ? rp(c.batasKredit) : 'Tanpa Limit', style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w700, color: GK.ink)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: GK.okSoft,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: GK.ok.withValues(alpha: 0.3)),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(c.batasKredit > 0 ? 'Sisa Plafon Aman' : 'Piutang Aktif', style: TextStyle(fontSize: 11, color: GK.okDeep)),
+                                          const SizedBox(height: 2),
+                                          Text(c.batasKredit > 0 ? rp(sisaPlafon) : rp(piutangCust), style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () {
+                                  showGkSheet<void>(
+                                    context,
+                                    title: 'Pilih Alamat Kirim',
+                                    builder: (ctx) => Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        for (final a in c.semuaAlamat())
+                                          ListTile(
+                                            dense: true,
+                                            title: Text(a, style: tB),
+                                            trailing: (_alamat ?? c.alamat.trim()) == a ? Icon(Icons.check_rounded, color: GK.red) : null,
+                                            onTap: () {
+                                              setState(() => _alamat = a);
+                                              Navigator.pop(ctx);
+                                            },
+                                          ),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            GkButton('+ Alamat baru', kind: BtnKind.outline, small: true, onTap: () {
+                                              Navigator.pop(ctx);
+                                              _alamatBaru();
+                                            }),
+                                            if (_alamat != null && _alamat != c.alamat.trim()) ...[
+                                              const SizedBox(width: 8),
+                                              GkButton('Hapus', kind: BtnKind.text, small: true, onTap: () {
+                                                Navigator.pop(ctx);
+                                                _hapusAlamat();
+                                              }),
+                                            ],
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  height: 40,
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  decoration: BoxDecoration(
+                                    color: GK.segBg,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: GK.line),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.location_on_outlined, size: 16, color: GK.muted),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          'Kirim: ${(_alamat ?? c.alamat.trim()).isEmpty ? 'Belum ada alamat' : (_alamat ?? c.alamat.trim())}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GK.ink),
+                                        ),
+                                      ),
+                                      Icon(Icons.expand_more_rounded, size: 18, color: GK.muted),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () async {
+                                final d = await showDatePicker(context: context, initialDate: _deadline, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365)));
+                                if (d != null) {
+                                  setState(() => _deadline = d);
+                                  _cekJadwal();
+                                }
+                              },
+                              child: Container(
+                                height: 44,
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: BoxDecoration(
+                                  color: GK.surface,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: GK.line),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.calendar_today_rounded, size: 16, color: GK.red),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Deadline Target (DL): ${tglHari(_deadline)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GK.ink),
+                                      ),
+                                    ),
+                                    Icon(Icons.edit_calendar_rounded, size: 18, color: GK.muted),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(child: dlChip('+3 Hari', 3)),
+                                const SizedBox(width: 8),
+                                Expanded(child: dlChip('+7 Hari', 7)),
+                                const SizedBox(width: 8),
+                                Expanded(child: dlChip('+14 Hari', 14)),
+                              ],
+                            ),
+                            if (_jadwal != null && _jadwal!.telat) ...[
+                              const SizedBox(height: 8),
+                              GkBanner(
+                                icon: Icons.event_busy_rounded,
+                                soft: Soft.red,
+                                text: 'Lewat DL (${desimal(_jadwal!.jamPesanan)} jam produksi)',
+                              ),
+                            ],
+                            if (_termin == Termin.dp && c?.bolehTanpaDp != true) ...[
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: GK.segBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: GK.line),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Ajukan Produksi Tanpa DP', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GK.ink)),
+                                          Text('Memerlukan ACC Owner sebelum masuk mesin', style: TextStyle(fontSize: 11, color: GK.muted)),
+                                        ],
+                                      ),
+                                    ),
+                                    Switch(
+                                      value: _tanpaDp,
+                                      activeThumbColor: GK.red,
+                                      onChanged: (v) => setState(() {
+                                        _tanpaDp = v;
+                                        if (v) _dpSekarang = false;
+                                      }),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      // Bento Card 2: Paket Item Bundling
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: GK.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: GK.line),
+                          boxShadow: const [BoxShadow(color: Color(0x0D18181B), offset: Offset(0, 6), blurRadius: 16)],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('Paket Item Bundling', style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w700, color: GK.ink)),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: _bukaBarang,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(color: GK.amberSoft, borderRadius: BorderRadius.circular(12)),
+                                    child: Text('+ Tambah SKU', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.amber)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            for (final b in _baris) ...[_kartuBarang(b), const SizedBox(height: 12)],
+                            if (_baris.isEmpty) ...[
+                              Container(
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: GK.line)),
+                                child: Column(
+                                  children: [
+                                    Icon(Icons.inventory_2_outlined, size: 36, color: GK.hint),
+                                    const SizedBox(height: 8),
+                                    Text('Belum ada item', style: tB),
+                                    Text('Ketuk tombol di bawah untuk menambahkan', style: tSmall),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(child: GkButton('Body', icon: Icons.add_circle_outline_rounded, wide: true, onTap: _bukaBarang)),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: GkButton('Tutup', icon: Icons.add_rounded, kind: BtnKind.outline, wide: true, onTap: () => _bukaBarang(tutup: true))),
+                                ],
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            // Editable Invoice Note Section with 3 Default Presets (Stitch 07)
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('Catatan / Note Invoice', style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: GK.ink)),
+                                Text('Edit teks bebas', style: TextStyle(fontSize: 11, color: GK.muted)),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                for (final preset in const [
+                                  ('Note Produksi', 'Acc desain sablon sebelum naik mesin. Toleransi produksi ±3%.'),
+                                  ('Note Syarat DP', 'DP minimal 50% wajib masuk sebelum antrean mesin sablon dijadwalkan.'),
+                                  ('Note Packing', 'Packing dus standar dengan segel plastik dalam.'),
+                                ]) ...[
+                                  Expanded(
+                                    child: Padding(
+                                      padding: EdgeInsets.only(right: preset.$1 == 'Note Packing' ? 0 : 6),
+                                      child: SizedBox(
+                                        height: 32,
+                                        child: OutlinedButton(
+                                          onPressed: () => setState(() => _catatanKhusus.text = preset.$2),
+                                          style: OutlinedButton.styleFrom(
+                                            backgroundColor: _catatanKhusus.text == preset.$2 ? GK.red : GK.segBg,
+                                            foregroundColor: _catatanKhusus.text == preset.$2 ? Colors.white : GK.ink,
+                                            side: BorderSide(color: _catatanKhusus.text == preset.$2 ? GK.red : GK.line),
+                                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                          ),
+                                          child: Text(preset.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: GK.surface,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: GK.line),
+                              ),
+                              child: TextField(
+                                controller: _catatanKhusus,
+                                maxLines: 2,
+                                style: TextStyle(fontSize: 12, color: GK.ink),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  border: InputBorder.none,
+                                  hintText: 'Tulis catatan khusus untuk invoice ini...',
+                                  hintStyle: TextStyle(fontSize: 12, color: GK.muted),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(color: GK.okSoft, borderRadius: BorderRadius.circular(12)),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text('Subtotal Paket Item', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GK.okDeep)),
+                                  Text(rp(_subtotal), style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      _kartuBayar(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-        ],
-        Row(children: [
-          Expanded(child: GkButton('Body', icon: Icons.add_circle_outline_rounded, wide: true, onTap: _bukaBarang)),
-          const SizedBox(width: 10),
-          Expanded(child: GkButton('Tutup', icon: Icons.add_rounded, kind: BtnKind.outline, wide: true, onTap: () => _bukaBarang(tutup: true))),
-        ]),
-        if (_jadwal != null) ...[
-          SectionHeader('Jadwal produksi', action: 'Lihat jadwal', onAction: () => bukaRute(context, 'production')),
-          _kartuJadwal(_jadwal!),
-        ],
-        const SectionHeader('Pembayaran'),
-        _kartuBayar(),
-      ],
+        ),
+      ),
     );
   }
 
-  /// Kolom TUTUP pada kartu cup: sebelum dipilih satu tombol, sesudahnya jumlah dan harga sendiri (seperti app owner).
+  /// Kolom TUTUP pada kartu cup: Stitch 07 Dual-Column Bundling right card.
   Widget _kolomTutup(_Baris b) {
     final t = b.tutup;
     if (t == null) {
       final opsi = gk.db.store.products.values.where((p) => !p.isArchived && _isTutup(p)).toList();
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('TUTUP', style: tBagianKartu),
-        const SizedBox(height: 6),
-        Material(
-          color: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: GK.line, width: 1.5)),
-          child: InkWell(
+      return InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () async {
+          if (opsi.isEmpty) return toast(context, 'Belum ada barang tutup di stok.');
+          await _pilihTutup(b, opsi);
+          if (mounted) setState(() {});
+        },
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: GK.segBg,
             borderRadius: BorderRadius.circular(14),
-            onTap: () async {
-              if (opsi.isEmpty) return toast(context, 'Belum ada barang tutup di stok.');
-              await _pilihTutup(b, opsi);
-              if (mounted) setState(() {});
-            },
-            child: SizedBox(
-              height: 132,
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.add_rounded, color: GK.red),
-                const SizedBox(height: 4),
-                Text('Tutup', style: TextStyle(fontWeight: FontWeight.w700, color: GK.red)),
-              ]),
-            ),
+            border: Border.all(color: GK.line),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: GK.surface, borderRadius: BorderRadius.circular(99)),
+                  child: Text('Tutup / Lid', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted)),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Icon(Icons.add_circle_outline_rounded, color: GK.red, size: 22),
+              const SizedBox(height: 4),
+              Text('Tutup', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.red)),
+              const SizedBox(height: 18),
+            ],
           ),
         ),
-      ]);
+      );
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(child: Text('TUTUP', style: tBagianKartu)),
-        GkIconButton(icon: Icons.close_rounded, label: 'Lepas ${t.namaBarang}', onTap: () => setState(() {
-              b.tutup = null;
-              b.tutupBundling = null;
-            })),
-      ]),
-      Text(t.namaBarang, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800), maxLines: 2, overflow: TextOverflow.ellipsis),
-      Text('Stok ${angka(t.stockQty)}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: t.stockQty >= b.qtyTutup ? GK.ok : GK.redDeep)),
-      const SizedBox(height: 6),
-      GkCounter(label: 'Jumlah (pcs)', value: b.qtyTutup, step: 500, min: 0, format: angka, onChanged: (v) => setState(() => b.qtyTutup = v)),
-      const SizedBox(height: 8),
-      _KotakHarga(label: 'Harga / pcs', nilai: rp(b.hargaTutup), onTap: () => _ketik(b)),
-    ]);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: GK.segBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: GK.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: GK.surface, borderRadius: BorderRadius.circular(99)),
+                child: Text('Tutup / Lid', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted)),
+              ),
+              GestureDetector(
+                onTap: () => setState(() {
+                  b.tutup = null;
+                  b.tutupBundling = null;
+                }),
+                child: Icon(Icons.close_rounded, size: 16, color: GK.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(t.namaBarang, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: GK.ink)),
+          Text('Stok ${angka(t.stockQty)}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: t.stockQty >= b.qtyTutup ? GK.okDeep : GK.redDeep)),
+          const SizedBox(height: 8),
+          Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: GK.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: GK.line),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                InkWell(
+                  onTap: () => setState(() => b.qtyTutup = (b.qtyTutup - 500).clamp(0, 9999999)),
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(7)),
+                    child: Text('−', style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink)),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => _ketik(b),
+                  child: Text(angka(b.qtyTutup), style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: GK.ink)),
+                ),
+                InkWell(
+                  onTap: () => setState(() => b.qtyTutup += 500),
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(7)),
+                    child: Text('+', style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          GestureDetector(
+            onTap: () => _ketik(b),
+            child: Text('${rp(b.hargaTutup)} / pcs', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted)),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _kartuBarang(_Baris b) {
@@ -525,282 +1046,959 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
     for (final w in b.warna) {
       if (!warnaOpsi.contains(w)) warnaOpsi.add(w);
     }
-    // Polos: cup tanpa sablon, diambil langsung dari stok (tidak masuk antrean produksi).
     final cetakOpsi = gk.setelan.opsiCetak.where((o) => o.aktif).map((o) => o.nama).toList();
     if (!cetakOpsi.contains('Polos')) cetakOpsi.insert(0, 'Polos');
+    final isPolos = b.cetak == 'Polos';
     final area = cekAreaCetak(b.ukuranLogo, b.p.areaCetak);
     final mBaris = b.adaModal ? Formatters.marginPersen(b.subtotal, b.modal) : null;
-    return GkCard(
-      leaf: true,
-      footer: Ribbon(label: b.tutup == null ? 'Total' : 'Body ${rp(b.qty * b.harga)} + Tutup ${rp(b.qtyTutup * b.hargaTutup)}', value: rp(b.subtotal), trailing: mBaris == null ? null : MarginBadge(mBaris)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(b.p.namaBarang, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Wrap(spacing: 6, runSpacing: 4, children: [
-                CodeTag(b.p.kodeBarang),
-                if (b.p.material.isNotEmpty) Pill('Material: ${b.p.material}', soft: Soft.gray),
-                if (b.p.warna.isNotEmpty) Pill('Warna: ${b.p.warna}', soft: Soft.gray),
-                if (b.p.ukuran.isNotEmpty) Pill('Ukuran: ${b.p.ukuran}', soft: Soft.gray),
-                if (b.p.moq > 0) Pill('MOQ ${angka(b.p.moq)}', soft: Soft.gray),
-              ]),
-            ]),
-          ),
-          GkIconButton(icon: Icons.delete_outline_rounded, label: 'Hapus ${b.p.namaBarang}', onTap: () {
-            setState(() => _baris.remove(b));
-            _cekJadwal();
-          }),
-        ]),
-        const SizedBox(height: 14),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(_isTutup(b.p) ? 'TUTUP' : 'BODY', style: tBagianKartu),
-              Text('Stok ${angka(tersedia)}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tersedia >= b.qty ? GK.ok : GK.redDeep)),
-              const SizedBox(height: 6),
-              GkCounter(
-                label: 'Jumlah (pcs)',
-                value: b.qty,
-                step: 500,
-                min: 0,
-                format: angka,
-                onChanged: (v) {
-                  setState(() {
-                    // Qty tutup ikut qty cup selama belum dibuat berbeda.
-                    if (b.tutup != null && b.qtyTutup == b.qty) b.qtyTutup = v;
-                    b.qty = v;
-                  });
+
+    Color inkColor(String nama) {
+      final s = nama.toLowerCase();
+      if (s.contains('merah') || s.contains('red') || s.contains('crimson')) return GK.red;
+      if (s.contains('biru') || s.contains('blue') || s.contains('navy')) return GK.sky;
+      if (s.contains('hijau') || s.contains('green')) return GK.ok;
+      if (s.contains('kuning') || s.contains('emas') || s.contains('gold') || s.contains('amber')) return GK.amberMid;
+      return GK.ink;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_baris.length > 1) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    CodeTag(b.p.kodeBarang),
+                    if (mBaris != null) MarginBadge(mBaris),
+                  ],
+                ),
+              ),
+              GkIconButton(
+                icon: Icons.delete_outline_rounded,
+                label: 'Hapus ${b.p.namaBarang}',
+                onTap: () {
+                  setState(() => _baris.remove(b));
                   _cekJadwal();
                 },
               ),
-              const SizedBox(height: 8),
-              _KotakHarga(label: 'Harga / pcs', nilai: rp(b.harga), onTap: () => _ketik(b)),
-            ]),
+            ],
           ),
-          if (!_isTutup(b.p)) ...[const SizedBox(width: 10), Expanded(child: _kolomTutup(b))],
-        ]),
-        if (b.dibawahMoq) ...[
-          const SizedBox(height: 8),
-          GkBanner(icon: Icons.error_rounded, soft: Soft.red, text: 'Di bawah MOQ ${angka(b.p.moq)} pcs · konfirmasi butuh persetujuan Owner'),
-        ],
-        if (tersedia < b.qty) ...[
-          const SizedBox(height: 8),
-          GkBanner(icon: Icons.inventory_2_outlined, soft: Soft.red, text: 'Stok kurang ${angka(b.qty - tersedia)} pcs · invoice tidak bisa diterbitkan'),
-        ],
-        const SizedBox(height: 14),
-        // Sablon
-        const Text('Jenis sablon', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final o in cetakOpsi)
-            ChoiceTag(o, selected: b.cetak == o, onTap: () {
-              setState(() {
-                b.cetak = o;
-                if (b.warna.length > b.maksWarna) b.warna = b.warna.take(b.maksWarna).toList();
-              });
-              _cekJadwal();
-            }),
-        ]),
-        if (b.cetak == 'Polos') ...[
+          if (_termin != Termin.dp && _termin != Termin.lunas) ...[
+            const SizedBox(height: 8),
+            () {
+              final dueMillis = gk.repo.hitungDueDateTermin(Formatters.getCurrentDateStr(), _termin.kode, customer: _cust);
+              if (dueMillis == null) return const SizedBox.shrink();
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Jatuh tempo bayar', style: TextStyle(fontSize: 11.5, color: GK.muted)),
+                  Text(
+                    tglHari(DateTime.fromMillisecondsSinceEpoch(dueMillis)),
+                    style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.ink),
+                  ),
+                ],
+              );
+            }(),
+          ],
           const SizedBox(height: 10),
-          const Note('Polos: tidak disablon, tidak masuk antrean produksi. Langsung siap kirim dari stok setelah pesanan disetujui.'),
         ],
-        if (b.cetak != 'Polos') ...[
-        const SizedBox(height: 12),
-        Text('Warna sablon (maks ${b.maksWarna})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-        Wrap(spacing: 4, children: [
-          GkButton('Hapus', kind: BtnKind.text, icon: Icons.delete_outline_rounded, onTap: () => _hapusWarna(b)),
-          GkButton('Warna baru', kind: BtnKind.text, icon: Icons.add_rounded, onTap: () => _warnaBaru(b)),
-        ]),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final w in warnaOpsi)
-            ChoiceTag(w, selected: b.warna.contains(w), onTap: () => setState(() {
-                  if (b.warna.contains(w)) {
-                    b.warna.remove(w);
-                  } else if (b.maksWarna == 1) {
-                    b.warna = [w];
-                  } else if (b.warna.length < b.maksWarna) {
-                    b.warna.add(w);
-                  }
-                })),
-        ]),
-        const SizedBox(height: 12),
-        Material(
-          color: GK.ground,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => _desainSheet(b),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(children: [
-                IconBox(Icons.image_rounded, soft: area == null ? Soft.ok : Soft.red, size: 36, tint: true),
-                const SizedBox(width: 10),
+        IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_desain == null ? 'Desain & ukuran logo' : 'Desain terlampir', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    Text(
-                      area ??
-                          (b.ukuranLogo.isEmpty
-                              ? 'Isi ukuran logo untuk cek area cetak${(b.p.areaCetak ?? '').isEmpty ? '' : ' (maks ${b.p.areaCetak} cm)'}'
-                              : 'Logo ${b.ukuranLogo} cm · muat area cetak'),
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: area == null ? GK.ok : GK.redDeep),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: GK.segBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: GK.line),
                     ),
-                  ]),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(color: GK.surface, borderRadius: BorderRadius.circular(99)),
+                              child: Text(_isTutup(b.p) ? 'Tutup' : 'Body Cup', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted)),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(color: tersedia >= b.qty ? GK.okSoft : GK.redSoft, borderRadius: BorderRadius.circular(99)),
+                              child: Text('Stok ${angka(tersedia)}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: tersedia >= b.qty ? GK.okDeep : GK.red)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(b.p.namaBarang, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: GK.ink)),
+                        const SizedBox(height: 8),
+                        Container(
+                          height: 34,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: GK.surface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: GK.line),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    final nv = (b.qty - 500).clamp(0, 9999999);
+                                    if (b.tutup != null && b.qtyTutup == b.qty) b.qtyTutup = nv;
+                                    b.qty = nv;
+                                  });
+                                  _cekJadwal();
+                                },
+                                child: Container(
+                                  width: 26,
+                                  height: 26,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(7)),
+                                  child: Text('−', style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink)),
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => _ketik(b),
+                                child: Text(angka(b.qty), style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: GK.ink)),
+                              ),
+                              InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    final nv = b.qty + 500;
+                                    if (b.tutup != null && b.qtyTutup == b.qty) b.qtyTutup = nv;
+                                    b.qty = nv;
+                                  });
+                                  _cekJadwal();
+                                },
+                                child: Container(
+                                  width: 26,
+                                  height: 26,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(7)),
+                                  child: Text('+', style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        GestureDetector(
+                          onTap: () => _ketik(b),
+                          child: Text('${rp(b.harga)} / pcs', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted)),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                Icon(Icons.chevron_right_rounded, color: GK.hint),
-              ]),
+                if (!_isTutup(b.p)) ...[const SizedBox(width: 8), Expanded(child: _kolomTutup(b))],
+              ],
             ),
           ),
-        ),
+          if (b.dibawahMoq) ...[
+            const SizedBox(height: 8),
+            GkBanner(icon: Icons.error_rounded, soft: Soft.red, text: 'Di bawah MOQ ${angka(b.p.moq)} pcs · konfirmasi butuh persetujuan Owner'),
+          ],
+          if (tersedia < b.qty) ...[
+            const SizedBox(height: 8),
+            GkBanner(icon: Icons.inventory_2_outlined, soft: Soft.red, text: 'Stok kurang ${angka(b.qty - tersedia)} pcs · invoice tidak bisa diterbitkan'),
+          ],
+          const SizedBox(height: 12),
+          Container(
+            height: 42,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: GK.grid, borderRadius: BorderRadius.circular(14)),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      final sablon = cetakOpsi.firstWhere((o) => o != 'Polos', orElse: () => 'Sablon 1 Warna');
+                      setState(() {
+                        b.cetak = sablon;
+                        if (b.warna.length > b.maksWarna) b.warna = b.warna.take(b.maksWarna).toList();
+                      });
+                      _cekJadwal();
+                    },
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: !isPolos ? GK.red : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'Sablon Custom',
+                        style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: !isPolos ? FontWeight.w700 : FontWeight.w500, color: !isPolos ? Colors.white : GK.muted),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() => b.cetak = 'Polos');
+                      _cekJadwal();
+                    },
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isPolos ? GK.red : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'Cup Polos (Bypass)',
+                        style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: isPolos ? FontWeight.w700 : FontWeight.w500, color: isPolos ? Colors.white : GK.muted),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (isPolos) ...[
+            const SizedBox(height: 8),
+            const Note('Polos: tidak disablon, langsung siap kirim dari stok setelah pesanan disetujui.'),
+          ],
+          if (!isPolos) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                for (final n in const [1, 2, 3, 4]) ...[
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: n == 4 ? 0 : 6),
+                      child: SizedBox(
+                        height: 36,
+                        child: OutlinedButton(
+                          onPressed: () {
+                            final match = cetakOpsi.firstWhere(
+                              (o) => o.contains('$n'),
+                              orElse: () => n == 1 ? 'Sablon 1 Warna' : 'Sablon $n Warna',
+                            );
+                            setState(() {
+                              b.cetak = match;
+                              if (b.warna.length > b.maksWarna) b.warna = b.warna.take(b.maksWarna).toList();
+                            });
+                            _cekJadwal();
+                          },
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: b.maksWarna == n ? GK.red : GK.segBg,
+                            foregroundColor: b.maksWarna == n ? Colors.white : GK.ink,
+                            side: BorderSide(color: b.maksWarna == n ? GK.red : GK.line),
+                            padding: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: Text('$n Warna', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: b.maksWarna == n ? FontWeight.w700 : FontWeight.w500)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 10),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () {
+                showGkSheet<void>(
+                  context,
+                  title: 'Warna Tinta Sablon (maks ${b.maksWarna})',
+                  builder: (ctx) => StatefulBuilder(
+                    builder: (ctx, setSheet) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final w in warnaOpsi)
+                              ChoiceTag(
+                                w,
+                                selected: b.warna.contains(w),
+                                onTap: () {
+                                  setState(() {
+                                    if (b.warna.contains(w)) {
+                                      b.warna.remove(w);
+                                    } else if (b.maksWarna == 1) {
+                                      b.warna = [w];
+                                    } else if (b.warna.length < b.maksWarna) {
+                                      b.warna.add(w);
+                                    }
+                                  });
+                                  setSheet(() {});
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            GkButton('Hapus warna', kind: BtnKind.text, icon: Icons.delete_outline_rounded, onTap: () {
+                              Navigator.pop(ctx);
+                              _hapusWarna(b);
+                            }),
+                            const Spacer(),
+                            GkButton('+ Warna baru', kind: BtnKind.outline, small: true, onTap: () {
+                              Navigator.pop(ctx);
+                              _warnaBaru(b);
+                            }),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: GK.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: GK.line),
+                ),
+                child: Row(
+                  children: [
+                    if (b.warna.isNotEmpty) ...[
+                      for (var i = 0; i < b.warna.length; i++)
+                        Transform.translate(
+                          offset: Offset(i * -4.0, 0),
+                          child: Container(
+                            width: 14,
+                            height: 14,
+                            decoration: BoxDecoration(
+                              color: inkColor(b.warna[i]),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: GK.surface, width: 1.5),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(width: 6),
+                    ],
+                    Expanded(
+                      child: Text(
+                        'Warna Tinta Sablon (${b.warna.length} dipilih)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w600, color: GK.ink),
+                      ),
+                    ),
+                    Icon(Icons.expand_more_rounded, size: 18, color: GK.muted),
+                  ],
+                ),
+              ),
+            ),
+            if (b.warna.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final w in b.warna)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(99),
+                      onTap: () => setState(() => b.warna.remove(w)),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: GK.redSoft,
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: GK.line),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(width: 8, height: 8, decoration: BoxDecoration(color: inkColor(w), shape: BoxShape.circle)),
+                            const SizedBox(width: 6),
+                            Text(w, style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.red)),
+                            const SizedBox(width: 4),
+                            Icon(Icons.close_rounded, size: 13, color: GK.red),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: GK.segBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: GK.line),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: GK.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: GK.line),
+                    ),
+                    child: CustomPaint(
+                      painter: _Cup3dPreviewPainter([for (final w in b.warna) inkColor(w)]),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(child: Text('Pratinjau 3D Cup & Tinta', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.ink))),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(color: GK.redSoft, borderRadius: BorderRadius.circular(99)),
+                              child: Text(b.cetak, style: TextStyle(fontFamily: GK.font, fontSize: 9.5, fontWeight: FontWeight.w700, color: GK.red)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${b.warna.length} Lapisan Tinta · ${b.ukuranLogo.isEmpty ? 'Posisi Tengah 360°' : 'Logo ${b.ukuranLogo} cm'}',
+                          style: TextStyle(fontSize: 11, color: GK.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: GK.segBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: GK.line),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Area Cetak', style: TextStyle(fontSize: 10.5, color: GK.muted)),
+                        Text(
+                          (b.p.areaCetak ?? '').isEmpty ? 'Standar Cup' : 'Maks ${b.p.areaCetak} cm',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _desainSheet(b),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+                      decoration: BoxDecoration(
+                        color: GK.segBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: area == null ? GK.line : GK.red),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_photo_alternate_outlined, size: 17, color: area == null ? GK.red : GK.redDeep),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              _desain == null ? '+ Desain Sablon' : 'Desain Ada',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: area == null ? GK.red : GK.redDeep),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
-      ]),
-    );
-  }
-
-  Widget _kartuJadwal(CekJadwal j) {
-    final ok = !j.telat;
-    final selesai = j.selesai?.toDateTime();
-    final batas = JadwalProduksi.majuHariKerja(DateTime.now(), _deadlinePalingLambatHari, gk.repo.aturanJadwal(gk.db.store.companyProfile));
-    final lama = selesai != null && DateTime(selesai.year, selesai.month, selesai.day).isAfter(DateTime(batas.year, batas.month, batas.day));
-    return GkCard(
-      child: Row(children: [
-        IconBox(ok ? Icons.event_available_rounded : Icons.event_busy_rounded, soft: ok ? Soft.ok : Soft.red, size: 44, radius: 14),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(
-              selesai == null ? 'Belum masuk jadwal' : '${ok ? 'Muat' : 'Lewat deadline'} · bisa selesai ${tglHari(selesai)}',
-              style: tB,
-            ),
-            Text(
-              '${desimal(j.jamPesanan)} jam produksi${ok ? '' : ' · kurang ${desimal(j.jamKurang)} jam'} · mulai setelah DP',
-              style: tSmall,
-            ),
-            if (gk.repo.isOrderBesar(j.jamPesanan))
-              Text('Order besar (> 2 hari kapasitas, ${desimal(j.jamPesanan)} jam): pertimbangkan pecah jadi beberapa lot.', style: TextStyle(fontSize: 12, color: GK.amberMid, fontWeight: FontWeight.w600)),
-            if (lama) Text('Lewat $_deadlinePalingLambatHari hari kerja: kabari customer, atau lembur / pecah pesanan.', style: TextStyle(fontSize: 12, color: GK.red)),
-          ]),
-        ),
-      ]),
     );
   }
 
   Widget _kartuBayar() {
-    final rekUtama = gk.rekening.utama;
-    return GkCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Termin', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final t in Termin.values)
-            ChoiceTag(t.label, keterangan: t == Termin.lunas ? rp(_total) : null, selected: _termin == t, onTap: () => setState(() {
-                  _termin = t;
-                  _dpManual = null;
-                  // Tempo biasanya tanpa DP: centang otomatis, tetap bisa dilepas.
-                  if (t != Termin.dp && t != Termin.lunas) _tanpaDp = true;
-                })),
-        ]),
-        if (_cust?.bolehTanpaDp == true)
-          const Padding(padding: EdgeInsets.only(top: 8), child: Note('Customer ini boleh produksi tanpa DP (izin Owner).'))
-        else
-          CheckRow(
-            title: 'Produksi tanpa DP',
-            sub: gk.isOwner ? 'Langsung diproduksi setelah Owner menyetujui pesanan' : 'Pesanan masuk persetujuan Owner dulu, lalu langsung diproduksi',
-            value: _tanpaDp,
-            onChanged: (v) => setState(() => _tanpaDp = v),
+    final rekUtama = _rekDp ?? gk.rekening.utama;
+    final bayarAwal = _termin == Termin.lunas ? _total : (_termin == Termin.dp ? _dp.toDouble() : 0.0);
+    final sisaTagihan = (_total - bayarAwal).clamp(0.0, double.infinity);
+    final ppnNilai = _ppn;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: GK.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0D18181B), offset: Offset(0, 6), blurRadius: 16)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Gunakan PPN 11% (Faktur Pajak)', style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w600, color: GK.ink)),
+              ),
+              Switch.adaptive(
+                value: _ppnAktif,
+                activeTrackColor: GK.red,
+                onChanged: (v) => setState(() => _ppnAktif = v),
+              ),
+            ],
           ),
-        const SizedBox(height: 10),
-        if (_termin == Termin.dp) ...[
-          KV('DP sebelum produksi', _dp > 0 ? '${rp(_dp)} · ${_total > 0 ? (_dp / _total * 100).round() : 0}%' : 'Belum diisi'),
-          KV('Pelunasan saat terima', rp(_total - _dp)),
-          Align(alignment: Alignment.centerRight, child: GkButton(_dp > 0 ? 'Ubah DP' : 'Isi nominal DP', kind: BtnKind.text, onTap: _ubahDp)),
-        ] else ...[
-          KV(_termin == Termin.lunas ? 'Dibayar di depan' : 'Ditagih setelah kirim', rp(_total)),
-          if (gk.repo.hitungDueDateTermin(Formatters.getCurrentDateStr(), _termin.kode, customer: _cust) case final jt?)
-            KV('Jatuh tempo bayar', tglHari(DateTime.fromMillisecondsSinceEpoch(jt))),
-        ],
-        GkTile(
-          title: 'Deadline',
-          sub: 'Otomatis +$_deadlineBawaanHari hari kerja, ketuk untuk ubah',
-          trailing: Text(tglHari(_deadline), style: tB),
-          onTap: () async {
-            final d = await showDatePicker(context: context, initialDate: _deadline, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365)));
-            if (d != null) {
-              setState(() => _deadline = d);
-              _cekJadwal();
-            }
-          },
-        ),
-        KV('Rekening tujuan', rekUtama == null ? 'Belum diatur' : '${rekUtama.nama} · Utama'),
-        if (namaMarketing().isNotEmpty) ...[
-          gkDivider,
-          Padding(padding: EdgeInsets.only(top: 10, bottom: 6), child: Text('Marketing (fee otomatis saat lunas)', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final m in <String?>[null, ...namaMarketing()])
-              ChoiceTag(m ?? 'Tanpa marketing', selected: _marketing == m, onTap: () => setState(() => _marketing = m)),
-          ]),
-          gap10,
-        ],
-        if (_termin == Termin.dp || _termin == Termin.lunas) ...[
-          gkDivider,
-          SwitchRow(
-            title: _termin == Termin.lunas ? 'Sudah dibayar sekarang' : 'DP sudah diterima sekarang',
-            sub: 'Kalau belum, catat nanti dari detail pesanan',
-            value: _dpSekarang,
-            onChanged: (v) => setState(() => _dpSekarang = v),
+          const SizedBox(height: 8),
+          Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: GK.segBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: GK.line),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Diskon (Rp)', style: TextStyle(fontSize: 12, color: GK.muted)),
+                Text('Rp 0', style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w700, color: GK.ink)),
+              ],
+            ),
           ),
-          if (_dpSekarang) ...[
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final r in gk.rekening.untuk('MASUK')) ChoiceTag(r.nama, selected: _rekDp?.id == r.id, onTap: () => setState(() => _rekDp = r)),
-            ]),
-            const SizedBox(height: 10),
-            if (!(_rekDp?.tunai ?? false))
-              if (_buktiDp == null)
-                GkButton(
-                  'Foto bukti transfer DP',
-                  kind: BtnKind.outline,
-                  icon: Icons.photo_camera_outlined,
-                  small: true,
-                  onTap: () async {
-                    final p = await ambilFotoBukti(context, judul: 'Bukti DP');
-                    if (p != null) setState(() => _buktiDp = p);
-                  },
-                )
-              else
-                Row(
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GkButton(
-                      'Lihat Bukti DP',
-                      kind: BtnKind.tonal,
-                      icon: Icons.zoom_in_rounded,
-                      small: true,
-                      onTap: () => lihatFotoBukti(context, _buktiDp!, judul: 'Bukti Transfer DP'),
-                    ),
-                    const SizedBox(width: 8),
-                    GkButton(
-                      'Ganti',
-                      kind: BtnKind.outline,
-                      icon: Icons.photo_camera_outlined,
-                      small: true,
-                      onTap: () async {
-                        final p = await ambilFotoBukti(context, judul: 'Bukti DP');
-                        if (p != null) setState(() => _buktiDp = p);
-                      },
-                    ),
+                    Text('Subtotal', style: TextStyle(fontSize: 11, color: GK.muted)),
+                    Text(rp(_subtotal), style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink)),
                   ],
                 ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(_ppnAktif ? 'PPN ${_tarifPpn.toStringAsFixed(0)}%' : 'PPN (Non-PKP)', style: TextStyle(fontSize: 11, color: GK.muted)),
+                    Text(rp(ppnNilai), style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (_termin != Termin.dp && _termin != Termin.lunas) ...[
+            const SizedBox(height: 8),
+            () {
+              final dueMillis = gk.repo.hitungDueDateTermin(Formatters.getCurrentDateStr(), _termin.kode, customer: _cust);
+              if (dueMillis == null) return const SizedBox.shrink();
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Jatuh tempo bayar', style: TextStyle(fontSize: 11.5, color: GK.muted)),
+                  Text(
+                    tglHari(DateTime.fromMillisecondsSinceEpoch(dueMillis)),
+                    style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.ink),
+                  ),
+                ],
+              );
+            }(),
+          ],
+          const SizedBox(height: 10),
+          Container(height: 1, color: GK.line),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Total Tagihan', style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w700, color: GK.ink)),
+              Text(rp(_total), style: TextStyle(fontFamily: GK.font, fontSize: 18, fontWeight: FontWeight.w800, color: GK.ink)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final opt in [
+                ('Tanpa DP', 0.0),
+                ('DP 30%', 0.3),
+                ('DP 50%', 0.5),
+                ('Lunas 100%', 1.0),
+              ]) ...[
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(right: opt.$1 == 'Lunas 100%' ? 0 : 6),
+                    child: SizedBox(
+                      height: 36,
+                      child: OutlinedButton(
+                        onPressed: () {
+                          setState(() {
+                            if (opt.$2 == 0) {
+                              _termin = Termin.dp;
+                              _dpManual = 0;
+                              _tanpaDp = true;
+                            } else if (opt.$2 == 1.0) {
+                              _termin = Termin.lunas;
+                              _dpManual = null;
+                              _tanpaDp = false;
+                            } else {
+                              _termin = Termin.dp;
+                              _dpManual = (_total * opt.$2).round();
+                              _tanpaDp = false;
+                            }
+                          });
+                        },
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: ((opt.$2 == 1.0 && _termin == Termin.lunas) ||
+                                  (opt.$2 == 0.0 && _termin == Termin.dp && _dp == 0) ||
+                                  (opt.$2 > 0 && opt.$2 < 1 && _termin == Termin.dp && (_dp - (_total * opt.$2).round()).abs() < 10))
+                              ? GK.red
+                              : GK.segBg,
+                          foregroundColor: ((opt.$2 == 1.0 && _termin == Termin.lunas) ||
+                                  (opt.$2 == 0.0 && _termin == Termin.dp && _dp == 0) ||
+                                  (opt.$2 > 0 && opt.$2 < 1 && _termin == Termin.dp && (_dp - (_total * opt.$2).round()).abs() < 10))
+                              ? Colors.white
+                              : GK.ink,
+                          side: BorderSide(color: GK.line),
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: Text(opt.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () {
+              showGkSheet<void>(
+                context,
+                title: 'Pilih Termin Pembayaran',
+                builder: (ctx) => Column(
+                  children: [
+                    for (final t in Termin.values)
+                      ListTile(
+                        dense: true,
+                        title: Text(t.label, style: tB),
+                        trailing: _termin == t ? Icon(Icons.check_rounded, color: GK.red) : null,
+                        onTap: () {
+                          setState(() {
+                            _termin = t;
+                            _dpManual = null;
+                            if (t != Termin.dp && t != Termin.lunas) _tanpaDp = true;
+                          });
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                  ],
+                ),
+              );
+            },
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: GK.segBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: GK.line),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Termin: ${_termin.label}', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w600, color: GK.ink)),
+                  Icon(Icons.expand_more_rounded, size: 18, color: GK.muted),
+                ],
+              ),
+            ),
+          ),
+          if (_termin != Termin.dp && _termin != Termin.lunas) ...[
+            const SizedBox(height: 8),
+            () {
+              final dueMillis = gk.repo.hitungDueDateTermin(Formatters.getCurrentDateStr(), _termin.kode, customer: _cust);
+              if (dueMillis == null) return const SizedBox.shrink();
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Jatuh tempo bayar', style: TextStyle(fontSize: 11.5, color: GK.muted)),
+                  Text(
+                    tglHari(DateTime.fromMillisecondsSinceEpoch(dueMillis)),
+                    style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.ink),
+                  ),
+                ],
+              );
+            }(),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: _termin == Termin.dp ? _ubahDp : null,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 50),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: GK.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: GK.line),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('Nominal Bayar (Rp)', style: TextStyle(fontSize: 10, color: GK.muted)),
+                        Text(rp(bayarAwal), style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w700, color: GK.ink)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: InkWell(
+                  onTap: () {
+                    final opsi = gk.rekening.untuk('MASUK');
+                    if (opsi.isEmpty) return;
+                    showGkSheet<void>(
+                      context,
+                      title: 'Pilih Rekening Tujuan',
+                      builder: (ctx) => Column(
+                        children: [
+                          for (final r in opsi)
+                            ListTile(
+                              dense: true,
+                              title: Text(r.nama, style: tB),
+                              trailing: _rekDp?.id == r.id ? Icon(Icons.check_rounded, color: GK.red) : null,
+                              onTap: () {
+                                setState(() {
+                                  _rekDp = r;
+                                  _dpSekarang = true;
+                                });
+                                Navigator.pop(ctx);
+                              },
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 50),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: GK.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: GK.line),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(color: GK.sky, borderRadius: BorderRadius.circular(6)),
+                          child: const Text('BANK', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            rekUtama?.nama ?? 'Pilih Bank',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w600, color: GK.ink),
+                          ),
+                        ),
+                        Icon(Icons.expand_more_rounded, size: 18, color: GK.muted),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_termin != Termin.dp && _termin != Termin.lunas) ...[
+            const SizedBox(height: 8),
+            () {
+              final dueMillis = gk.repo.hitungDueDateTermin(Formatters.getCurrentDateStr(), _termin.kode, customer: _cust);
+              if (dueMillis == null) return const SizedBox.shrink();
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Jatuh tempo bayar', style: TextStyle(fontSize: 11.5, color: GK.muted)),
+                  Text(
+                    tglHari(DateTime.fromMillisecondsSinceEpoch(dueMillis)),
+                    style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.ink),
+                  ),
+                ],
+              );
+            }(),
+          ],
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFDF2F4),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: GK.red.withValues(alpha: 0.25)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Sisa Tagihan Belum Lunas', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.red)),
+                Text(rp(sisaTagihan), style: TextStyle(fontFamily: GK.font, fontSize: 14.5, fontWeight: FontWeight.w800, color: GK.red)),
+              ],
+            ),
+          ),
+          if (_termin != Termin.dp && _termin != Termin.lunas) ...[
+            const SizedBox(height: 8),
+            () {
+              final dueMillis = gk.repo.hitungDueDateTermin(Formatters.getCurrentDateStr(), _termin.kode, customer: _cust);
+              if (dueMillis == null) return const SizedBox.shrink();
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Jatuh tempo bayar', style: TextStyle(fontSize: 11.5, color: GK.muted)),
+                  Text(
+                    tglHari(DateTime.fromMillisecondsSinceEpoch(dueMillis)),
+                    style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.ink),
+                  ),
+                ],
+              );
+            }(),
+          ],
+          const SizedBox(height: 10),
+          if (_buktiDp == null)
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () async {
+                final p = await ambilFotoBukti(context, judul: 'Bukti DP');
+                if (p != null) {
+                  setState(() {
+                    _buktiDp = p;
+                    _dpSekarang = true;
+                  });
+                }
+              },
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                decoration: BoxDecoration(
+                  color: GK.segBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: GK.line),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.upload_file_outlined, size: 18, color: GK.red),
+                    const SizedBox(width: 8),
+                    Text('+ Upload Bukti Transfer (Opsional)', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.ink)),
+                  ],
+                ),
+              ),
+            )
+          else
+            Row(
+              children: [
+                GkButton('Lihat Bukti DP', kind: BtnKind.tonal, icon: Icons.zoom_in_rounded, small: true, onTap: () => lihatFotoBukti(context, _buktiDp!, judul: 'Bukti Transfer DP')),
+                const SizedBox(width: 8),
+                GkButton('Ganti', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, small: true, onTap: () async {
+                  final p = await ambilFotoBukti(context, judul: 'Bukti DP');
+                  if (p != null) setState(() => _buktiDp = p);
+                }),
+              ],
+            ),
+          if (namaMarketing().isNotEmpty || _termin == Termin.dp || _termin == Termin.lunas || gk.setelan.catatan.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () {
+                  showGkSheet<void>(
+                    context,
+                    title: 'Opsi Tambahan Invoice',
+                    builder: (ctx) => StatefulBuilder(
+                      builder: (ctx, setSheet) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (namaMarketing().isNotEmpty) ...[
+                            Text('Marketing (fee otomatis saat lunas)', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            Wrap(spacing: 6, runSpacing: 6, children: [
+                              for (final m in <String?>[null, ...namaMarketing()])
+                                ChoiceTag(m ?? 'Tanpa marketing', selected: _marketing == m, onTap: () {
+                                  setState(() => _marketing = m);
+                                  setSheet(() {});
+                                }),
+                            ]),
+                            const SizedBox(height: 12),
+                          ],
+                          if (_termin == Termin.dp || _termin == Termin.lunas) ...[
+                            SwitchRow(
+                              title: _termin == Termin.lunas ? 'Sudah dibayar sekarang' : 'DP sudah diterima sekarang',
+                              sub: 'Kalau belum, catat nanti dari detail pesanan',
+                              value: _dpSekarang,
+                              onChanged: (v) {
+                                setState(() => _dpSekarang = v);
+                                setSheet(() {});
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (gk.setelan.catatan.isNotEmpty) ...[
+                            Text('Template catatan bawaan', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
+                            for (final n in gk.setelan.catatan)
+                              CheckRow(
+                                title: n,
+                                value: _catatan.contains(n),
+                                onChanged: (v) {
+                                  setState(() => v ? _catatan.add(n) : _catatan.remove(n));
+                                  setSheet(() {});
+                                },
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Text('Opsi Tambahan (Marketing & Template)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted)),
+                ),
+              ),
+            ),
           ],
         ],
-        Padding(padding: EdgeInsets.symmetric(vertical: 8), child: gkDivider),
-        Text('Catatan di invoice', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
-        for (final n in gk.setelan.catatan)
-          CheckRow(title: n, value: _catatan.contains(n), onChanged: (v) => setState(() => v ? _catatan.add(n) : _catatan.remove(n))),
-        const SizedBox(height: 8),
-        GkField(label: 'Catatan khusus (opsional)', controller: _catatanKhusus, lines: 2),
-      ]),
+      ),
     );
   }
 
@@ -984,6 +2182,23 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
               soft: area == null ? Soft.ok : Soft.red,
               text: area ?? 'Muat area cetak',
             ),
+          if (_termin != Termin.dp && _termin != Termin.lunas) ...[
+            const SizedBox(height: 8),
+            () {
+              final dueMillis = gk.repo.hitungDueDateTermin(Formatters.getCurrentDateStr(), _termin.kode, customer: _cust);
+              if (dueMillis == null) return const SizedBox.shrink();
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Jatuh tempo bayar', style: TextStyle(fontSize: 11.5, color: GK.muted)),
+                  Text(
+                    tglHari(DateTime.fromMillisecondsSinceEpoch(dueMillis)),
+                    style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.ink),
+                  ),
+                ],
+              );
+            }(),
+          ],
           const SizedBox(height: 10),
           const Note('Logo baru (belum pernah dicetak untuk customer ini) menambah 2 jam screening di jadwal produksi.', icon: Icons.schedule_rounded),
           const SizedBox(height: 16),
@@ -1225,30 +2440,62 @@ List<String> namaMarketing() => (gk.db.store.suppliers.values.where((s) => s.isM
 
 TextStyle get tBagianKartu => TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: GK.muted, letterSpacing: .5);
 
-/// Kotak harga: ketuk untuk mengetik (harga tidak cocok pakai tombol tambah/kurang).
-class _KotakHarga extends StatelessWidget {
-  const _KotakHarga({required this.label, required this.nilai, required this.onTap});
-  final String label, nilai;
-  final VoidCallback onTap;
+class _Cup3dPreviewPainter extends CustomPainter {
+  _Cup3dPreviewPainter(this.inks);
+  final List<Color> inks;
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        Material(
-          color: GK.surface,
-          shape: StadiumBorder(side: BorderSide(color: GK.line, width: 1.5)),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(children: [
-                Expanded(child: Text(nilai, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800), overflow: TextOverflow.ellipsis)),
-                Icon(Icons.edit_outlined, size: 18, color: GK.muted),
-              ]),
-            ),
-          ),
-        ),
-      ]);
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final body = Path()
+      ..moveTo(w * 0.22, h * 0.22)
+      ..lineTo(w * 0.30, h * 0.84)
+      ..quadraticBezierTo(w * 0.50, h * 0.90, w * 0.70, h * 0.84)
+      ..lineTo(w * 0.78, h * 0.22)
+      ..close();
+    final grad = const LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [Color(0xFFE2E8F0), Color(0xFFFFFFFF), Color(0xFFCBD5E1)],
+    ).createShader(Rect.fromLTWH(0, 0, w, h));
+    canvas.drawPath(body, Paint()..shader = grad);
+    canvas.drawPath(
+      body,
+      Paint()
+        ..color = const Color(0xFF94A3B8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+    final rim = Rect.fromCenter(center: Offset(w * 0.50, h * 0.20), width: w * 0.58, height: h * 0.10);
+    canvas.drawOval(rim, Paint()..color = const Color(0xFFF8FAFC));
+    canvas.drawOval(
+      rim,
+      Paint()
+        ..color = const Color(0xFF94A3B8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+    if (inks.isNotEmpty) {
+      final band1 = Path()
+        ..moveTo(w * 0.26, h * 0.44)
+        ..quadraticBezierTo(w * 0.50, h * 0.50, w * 0.74, h * 0.44)
+        ..lineTo(w * 0.72, h * 0.56)
+        ..quadraticBezierTo(w * 0.50, h * 0.62, w * 0.28, h * 0.56)
+        ..close();
+      canvas.drawPath(band1, Paint()..color = inks[0]);
+    }
+    if (inks.length > 1) {
+      final band2 = Path()
+        ..moveTo(w * 0.28, h * 0.59)
+        ..quadraticBezierTo(w * 0.50, h * 0.65, w * 0.72, h * 0.59)
+        ..lineTo(w * 0.71, h * 0.66)
+        ..quadraticBezierTo(w * 0.50, h * 0.72, w * 0.29, h * 0.66)
+        ..close();
+      canvas.drawPath(band2, Paint()..color = inks[1]);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Cup3dPreviewPainter oldDelegate) => true;
 }

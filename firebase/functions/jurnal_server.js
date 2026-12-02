@@ -84,6 +84,8 @@ function buatJurnalDua(kunci, tanggal, referensi, keterangan, akunDebit, akunKre
 }
 
 function buatJurnalInvoiceServer(invoiceId, inv, items = []) {
+  // Invoice impor diposting sebagai saldo pembukaan oleh ledger Indopack.
+  if (invoiceId.startsWith('IMP-INV-')) return [];
   if (!inv || inv.statusApproval !== 'Disetujui') return [];
   if (String(inv.statusPesanan || '').toLowerCase() === 'batal') return [];
   if (!inv.tanggalKirim) return [];

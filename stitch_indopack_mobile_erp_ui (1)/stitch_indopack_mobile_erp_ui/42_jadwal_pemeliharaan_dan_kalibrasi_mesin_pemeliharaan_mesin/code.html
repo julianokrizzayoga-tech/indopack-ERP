@@ -1,0 +1,309 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>42_Jadwal_Pemeliharaan_dan_Kalibrasi_Mesin — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[40px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <a href="../09-papan-produksi/09_Papan_Produksi_Mesin_Rotary.html" aria-label="Kembali ke Papan Produksi" class="w-10 h-10 rounded-xl bg-surface-ice border border-border-platinum text-on-surface flex items-center justify-center hover:bg-surface-slate-peek shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Pemeliharaan Mesin
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            Servis Rotary, Kalibrasi &amp; Suku Cadang
+          </p>
+        </div>
+      </div>
+
+      <span data-design-text-token="label-sm" class="px-sm py-1 rounded-full bg-info-container text-info font-label text-label-sm whitespace-nowrap shrink-0">
+        4 Mesin
+      </span>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. 2x2 Interactive Machine Health Floor Grid (Rotary 01-04) -->
+      <section aria-label="Status Kesehatan Mesin Rotary" class="grid grid-cols-2 gap-sm">
+        <div class="bg-surface rounded-3xl border border-border-platinum p-md flex items-center justify-between gap-xs shadow-[0_4px_12px_rgba(15,23,42,0.04)]">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">Rotary 01</span>
+            <span class="font-label text-[11px] text-on-success-container">Sehat · 98%</span>
+          </div>
+          <svg viewBox="0 0 44 26" class="w-11 h-7 shrink-0" aria-hidden="true">
+            <path d="M6 22 A16 16 0 0 1 38 22" fill="none" stroke="#E2E8F0" stroke-width="5" stroke-linecap="round"></path>
+            <path d="M6 22 A16 16 0 0 1 37 18" fill="none" stroke="#0D8A4E" stroke-width="5" stroke-linecap="round"></path>
+          </svg>
+        </div>
+
+        <div class="bg-warning-container rounded-3xl border border-warning/30 p-md flex items-center justify-between gap-xs shadow-[0_4px_12px_rgba(217,119,6,0.08)]">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-warning-container">Rotary 02</span>
+            <span class="font-label text-[11px] text-on-warning-container">Servis UV</span>
+          </div>
+          <svg viewBox="0 0 44 26" class="w-11 h-7 shrink-0" aria-hidden="true">
+            <path d="M6 22 A16 16 0 0 1 38 22" fill="none" stroke="rgba(146,64,14,0.20)" stroke-width="5" stroke-linecap="round"></path>
+            <path d="M6 22 A16 16 0 0 1 20 7" fill="none" stroke="#D97706" stroke-width="5" stroke-linecap="round"></path>
+          </svg>
+        </div>
+
+        <div class="bg-surface rounded-3xl border border-border-platinum p-md flex items-center justify-between gap-xs shadow-[0_4px_12px_rgba(15,23,42,0.04)]">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">Rotary 03</span>
+            <span class="font-label text-[11px] text-on-success-container">Sehat · 94%</span>
+          </div>
+          <svg viewBox="0 0 44 26" class="w-11 h-7 shrink-0" aria-hidden="true">
+            <path d="M6 22 A16 16 0 0 1 38 22" fill="none" stroke="#E2E8F0" stroke-width="5" stroke-linecap="round"></path>
+            <path d="M6 22 A16 16 0 0 1 36 16" fill="none" stroke="#0D8A4E" stroke-width="5" stroke-linecap="round"></path>
+          </svg>
+        </div>
+
+        <div class="bg-surface rounded-3xl border border-border-platinum p-md flex items-center justify-between gap-xs shadow-[0_4px_12px_rgba(15,23,42,0.04)]">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">Rotary 04</span>
+            <span class="font-label text-[11px] text-on-surface-muted">Siap · 96%</span>
+          </div>
+          <svg viewBox="0 0 44 26" class="w-11 h-7 shrink-0" aria-hidden="true">
+            <path d="M6 22 A16 16 0 0 1 38 22" fill="none" stroke="#E2E8F0" stroke-width="5" stroke-linecap="round"></path>
+            <path d="M6 22 A16 16 0 0 1 36 17" fill="none" stroke="#2563EB" stroke-width="5" stroke-linecap="round"></path>
+          </svg>
+        </div>
+      </section>
+
+      <!-- 3. Form Jadwal Servis & Kunci Slot Mesin -->
+      <section aria-label="Catat Pemeliharaan Mesin" class="bg-surface rounded-3xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+            Jadwalkan Servis / Perbaikan
+          </h2>
+          <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-primary-container text-primary font-label text-label-sm">
+            Auto-Kunci Slot
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-sm">
+          <button type="button" class="h-11 px-md rounded-xl bg-surface-ice border border-border-platinum flex items-center justify-between gap-xs text-left">
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">Rotary 02</span>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+          </button>
+          <button type="button" class="h-11 px-md rounded-xl bg-surface-ice border border-border-platinum flex items-center justify-between gap-xs text-left">
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">Servis Lampu UV</span>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-sm">
+          <label class="flex flex-col gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Tanggal Servis</span>
+            <input type="text" value="02-12-2026" class="w-full h-11 px-md rounded-xl bg-surface-ice border border-border-platinum font-headline text-label-md text-on-surface tabular-nums focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Biaya Suku Cadang (Rp)</span>
+            <input type="text" value="Rp 850.000" class="w-full h-11 px-md rounded-xl bg-surface-ice border border-border-platinum font-headline text-label-md text-primary tabular-nums focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
+          </label>
+        </div>
+
+        <label class="rounded-xl bg-surface-ice border border-border-platinum px-md py-sm flex items-center justify-between gap-sm cursor-pointer">
+          <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">
+            Kunci Slot Mesin &amp; Catat ke Cashflow
+          </span>
+          <input type="checkbox" checked class="w-5 h-5 rounded text-primary border-border-platinum focus:ring-primary shrink-0">
+        </label>
+
+        <button type="button" class="w-full h-11 rounded-full bg-primary text-on-primary font-headline text-label-lg hover:bg-primary-deep transition-colors duration-state-change">
+          Simpan Jadwal &amp; Kunci Mesin
+        </button>
+      </section>
+
+      <!-- 4. Active Calibration Console + Slide-to-Confirm -->
+      <section aria-label="Konsol Kalibrasi Aktif" class="flex flex-col gap-md">
+        <!-- Deep Industrial Slate Console Card -->
+        <article class="rounded-3xl text-on-primary shadow-[0_12px_28px_rgba(15,23,42,0.28)] overflow-hidden flex flex-col" style="background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);">
+          <div class="p-lg pb-md flex flex-col gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <span data-design-text-token="label-sm" class="inline-flex items-center gap-1.5 px-sm py-0.5 rounded-full bg-warning-container text-on-warning-container font-headline text-label-sm tabular-nums">
+                <span class="w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+                <span>Slot Terkunci · 08:00–12:00</span>
+              </span>
+              <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm tabular-nums shrink-0">
+                Rp 850.000
+              </span>
+            </div>
+            <h3 data-design-text-token="title-md" class="font-headline text-title-md text-on-primary">
+              Mesin Rotary 02 — Penggantian Lampu UV
+            </h3>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-primary/75">
+              Teknisi Internal + Penggantian 2 Unit Bohlam UV Pengering Tinta
+            </p>
+          </div>
+
+          <!-- Slide-to-Confirm Bar -->
+          <div class="px-lg pb-lg pt-xs">
+            <div class="h-12 rounded-full bg-on-primary/10 border border-on-primary/20 p-1 flex items-center justify-between gap-sm">
+              <span class="w-10 h-10 rounded-full bg-on-success-container text-on-primary inline-flex items-center justify-center shadow-sm shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">double_arrow</span>
+              </span>
+              <span data-design-text-token="label-md" class="font-headline text-label-md text-on-primary text-center flex-1">
+                Geser untuk Selesai &amp; Catat Kas →
+              </span>
+              <span class="w-4 shrink-0" aria-hidden="true"></span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Grouped Timeline Service History -->
+        <div class="bg-surface rounded-3xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="bg-surface-ice border-b border-border-platinum px-lg py-xs flex items-center justify-between">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">Riwayat Kalibrasi &amp; Servis</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container">Tercatat di Kas BCA</span>
+          </div>
+          <div class="px-lg py-md flex items-start justify-between gap-sm">
+            <div class="flex items-start gap-md min-w-0">
+              <span class="w-10 h-10 rounded-full bg-success-container text-on-success-container ring-4 ring-success-container/50 inline-flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">build_circle</span>
+              </span>
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <h3 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+                  Kompresor Angin Utama — Kalibrasi &amp; Oli
+                </h3>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  28-11-2026 · Tekanan 8 bar &amp; filter udara
+                </p>
+              </div>
+            </div>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface tabular-nums whitespace-nowrap shrink-0">
+              Rp 420.000
+            </span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

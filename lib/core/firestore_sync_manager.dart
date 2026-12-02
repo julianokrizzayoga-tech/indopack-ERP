@@ -4,25 +4,28 @@
 import 'dart:async';
 import 'dart:convert' show jsonEncode;
 import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'akuntansi.dart' show normalTanggal;
 import 'auth_manager.dart';
 import 'catat_galat.dart';
 import 'entities.dart';
+import 'indopack_repository.dart' show InMemorySyncStore;
+import 'jadwal_produksi.dart' show Mesin;
 import 'opname.dart';
 import 'sync_service.dart';
 export 'sync_service.dart';
 import 'tindak_lanjut.dart';
+import 'vps_sync_client.dart';
+import 'vps_invoice_payload.dart';
+import 'vps_cashflow_payload.dart';
 
 /// Stok gabungan: nilai cloud + perubahan lokal yang belum terkirim
 /// (`stok lokal - stok terakhir yang sama dengan cloud`).
-int gabungStok({
-  required int remote,
-  int? lokal,
-  int? lokalTersinkron,
-}) {
+int gabungStok({required int remote, int? lokal, int? lokalTersinkron}) {
   return remote + ((lokal ?? 0) - (lokalTersinkron ?? lokal ?? 0));
 }
 
@@ -37,6 +40,7 @@ class SyncSummary {
   final int suppliers;
   final int productionTasks;
   final int returBarang;
+  final List<String> failedDomains;
 
   const SyncSummary({
     this.products = 0,
@@ -49,6 +53,7 @@ class SyncSummary {
     this.suppliers = 0,
     this.productionTasks = 0,
     this.returBarang = 0,
+    this.failedDomains = const [],
   });
 
   int get totalDocuments =>
@@ -124,19 +129,33 @@ abstract class LocalSyncStore {
 
   List<PurchaseOrderEntity> getAllPurchaseOrders();
   List<PurchaseOrderItemEntity> getPoItems(String poId);
-  void upsertPurchaseOrder(PurchaseOrderEntity po, List<PurchaseOrderItemEntity> items);
+  void upsertPurchaseOrder(
+    PurchaseOrderEntity po,
+    List<PurchaseOrderItemEntity> items,
+  );
 
   void saveCompanyProfile(CompanyProfileEntity profile);
   void purgeOperationalTables();
 }
 
 /// Field profil berupa daftar baris "kunci|..." (kunci = kolom pertama) yang digabung per baris saat sinkron.
-const daftarBarisProfil = {'daftarMesin', 'daftarKendaraan', 'daftarKemasan', 'aturanEkspedisi', 'aturanMutasi', 'riwayatBerhenti', 'provinsiGratis'};
+const daftarBarisProfil = {
+  'daftarMesin',
+  'daftarKendaraan',
+  'daftarKemasan',
+  'aturanEkspedisi',
+  'aturanMutasi',
+  'riwayatBerhenti',
+  'provinsiGratis',
+};
 
 /// Gabung 3 arah per baris: perubahan HP ini (lokal dibanding dasar) diterapkan ke versi awan terbaru,
 /// jadi dua admin yang mengubah item berbeda tidak saling menghapus. Urutan mengikuti lokal, lalu baris baru dari awan.
 String gabungBaris(String dasar, String lokal, String awan) {
-  Map<String, String> peta(String t) => {for (final b in t.split('\n')) if (b.trim().isNotEmpty) b.split('|').first: b};
+  Map<String, String> peta(String t) => {
+    for (final b in t.split('\n'))
+      if (b.trim().isNotEmpty) b.split('|').first: b,
+  };
   final d = peta(dasar), l = peta(lokal), hasil = peta(awan);
   for (final e in l.entries) {
     if (d[e.key] != e.value) hasil[e.key] = e.value;
@@ -144,7 +163,10 @@ String gabungBaris(String dasar, String lokal, String awan) {
   for (final k in d.keys) {
     if (!l.containsKey(k)) hasil.remove(k);
   }
-  final urut = [...l.keys.where(hasil.containsKey), ...hasil.keys.where((k) => !l.containsKey(k))];
+  final urut = [
+    ...l.keys.where(hasil.containsKey),
+    ...hasil.keys.where((k) => !l.containsKey(k)),
+  ];
   return urut.map((k) => hasil[k]!).join('\n');
 }
 
@@ -154,13 +176,23 @@ class FirestoreSyncManager {
   /// Versi profil terakhir yang diketahui di awan; dasar untuk kirim field yang berubah saja.
   static Map<String, dynamic>? _profilAwan;
   static bool isListening = false;
+  static bool vpsSnapshotReady = false;
   static bool isApplyingRemoteChanges = false;
 
   /// Nonaktifkan panggilan jaringan saat unit test murni berjalan.
   static bool disableCloudForTesting = false;
 
   /// Hook pengujian: mencatat penulisan yang dikirim ke server Firestore.
-  static void Function(String collection, String docId, Map<String, dynamic> data)? onSyncWrite;
+  static void Function(
+    String collection,
+    String docId,
+    Map<String, dynamic> data,
+  )?
+  onSyncWrite;
+
+  /// Sinkronisasi URL gambar SKU dari backend VPS ke cache lokal.
+  static void Function(String kodeBarang, String imageUrl)?
+  onProductImageSynced;
 
   /// Hook pengujian: override penomoran transaksi.
   static Future<int?> Function(String kunci, int minimal)? penomoranOverride;
@@ -169,8 +201,11 @@ class FirestoreSyncManager {
   static SyncService? serviceOverride;
 
   /// Hook pengujian (I6): override fetch dokumen arsip on-demand.
-  static Future<Map<String, dynamic>?> Function(String collection, String docId)?
-      ambilDokumenOverride;
+  static Future<Map<String, dynamic>?> Function(
+    String collection,
+    String docId,
+  )?
+  ambilDokumenOverride;
 
   /// I6 (P3-6): Batas jendela sinkronisasi real-time untuk koleksi transaksi volume besar (bulan).
   static int bulanJendelaSinkron = 12;
@@ -240,7 +275,7 @@ class FirestoreSyncManager {
   }
 
   static FirebaseFirestore? _tryFirestore() {
-    if (disableCloudForTesting) return null;
+    if (disableCloudForTesting || VpsSyncClient.enabled) return null;
     try {
       return FirebaseFirestore.instance;
     } catch (_) {
@@ -312,6 +347,21 @@ class FirestoreSyncManager {
   /// Memulai pemantauan real-time untuk seluruh koleksi di Cloud Firestore `indopack-lestari`.
   static Future<void> startRealtimeSync(LocalSyncStore store) async {
     if (isListening) return;
+    if (!disableCloudForTesting && VpsSyncClient.enabled) {
+      // Jadikan snapshot server awal selesai sebelum perubahan lokal/outbox diproses.
+      // Tanpa menunggu, data cache lama dapat tampil atau terkirim mendahului data VPS.
+      final snapshot = await pullFromVps(store);
+      if (snapshot.failedDomains.isNotEmpty) return;
+      isListening = true;
+      Timer? sseDebounce;
+      VpsSyncClient.startRealtimeEvents((_, _, _) {
+        sseDebounce?.cancel();
+        sseDebounce = Timer(const Duration(milliseconds: 500), () {
+          unawaited(pullFromVps(store));
+        });
+      });
+      return;
+    }
     final fs = _tryFirestore();
     if (fs == null) return;
     isListening = true;
@@ -319,7 +369,10 @@ class FirestoreSyncManager {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!prefs.containsKey('first_sync_timestamp')) {
-        await prefs.setInt('first_sync_timestamp', DateTime.now().millisecondsSinceEpoch);
+        await prefs.setInt(
+          'first_sync_timestamp',
+          DateTime.now().millisecondsSinceEpoch,
+        );
       }
     } catch (e) {
       catatGalat('startRealtimeSync', e);
@@ -327,7 +380,15 @@ class FirestoreSyncManager {
 
     // Reset data uji dari owner diterapkan dulu, sebelum app mengunggah ulang data lokal ke cloud.
     try {
-      await _terapkanReset((await fs.collection('system').doc('meta').get().timeout(const Duration(seconds: 5))).data(), store);
+      await _terapkanReset(
+        (await fs
+                .collection('system')
+                .doc('meta')
+                .get()
+                .timeout(const Duration(seconds: 5)))
+            .data(),
+        store,
+      );
     } catch (e) {
       catatGalat('startRealtimeSync', e);
     }
@@ -403,7 +464,11 @@ class FirestoreSyncManager {
               if (data == null) continue;
               final local = store.getInvoiceItemById(change.doc.id);
               items.add(
-                InvoiceItemEntity.fromFirestore(change.doc.id, data, local: local),
+                InvoiceItemEntity.fromFirestore(
+                  change.doc.id,
+                  data,
+                  local: local,
+                ),
               );
             }
             if (items.isNotEmpty) store.upsertInvoiceItems(items);
@@ -421,7 +486,9 @@ class FirestoreSyncManager {
             for (final change in snapshot.docChanges) {
               final data = change.doc.data();
               if (data == null) continue;
-              store.upsertPayment(PaymentEntity.fromFirestore(change.doc.id, data));
+              store.upsertPayment(
+                PaymentEntity.fromFirestore(change.doc.id, data),
+              );
             }
           } finally {
             isApplyingRemoteChanges = false;
@@ -437,7 +504,9 @@ class FirestoreSyncManager {
             for (final change in snapshot.docChanges) {
               final data = change.doc.data();
               if (data == null || !masukJendelaSinkron(data)) continue;
-              store.upsertSuratJalan(SuratJalanEntity.fromFirestore(change.doc.id, data));
+              store.upsertSuratJalan(
+                SuratJalanEntity.fromFirestore(change.doc.id, data),
+              );
             }
           } finally {
             isApplyingRemoteChanges = false;
@@ -447,20 +516,23 @@ class FirestoreSyncManager {
 
       // 6. Listen Cashflow Transactions
       _listeners.add(
-        fs.collection('cashflow_transactions').snapshots().listen((snapshot) {
-          isApplyingRemoteChanges = true;
-          try {
-            for (final change in snapshot.docChanges) {
-              final data = change.doc.data();
-              if (data == null || !masukJendelaSinkron(data)) continue;
-              store.upsertCashflowTransaction(
-                CashflowTransactionEntity.fromFirestore(change.doc.id, data),
-              );
+        fs.collection('cashflow_transactions').snapshots().listen(
+          (snapshot) {
+            isApplyingRemoteChanges = true;
+            try {
+              for (final change in snapshot.docChanges) {
+                final data = change.doc.data();
+                if (data == null || !masukJendelaSinkron(data)) continue;
+                store.upsertCashflowTransaction(
+                  CashflowTransactionEntity.fromFirestore(change.doc.id, data),
+                );
+              }
+            } finally {
+              isApplyingRemoteChanges = false;
             }
-          } finally {
-            isApplyingRemoteChanges = false;
-          }
-        }, onError: (Object e) => catatGalat('dengar cashflow_transactions', e)),
+          },
+          onError: (Object e) => catatGalat('dengar cashflow_transactions', e),
+        ),
       );
 
       // 7. Listen Customers
@@ -471,7 +543,9 @@ class FirestoreSyncManager {
             for (final change in snapshot.docChanges) {
               final data = change.doc.data();
               if (data == null) continue;
-              store.upsertCustomer(CustomerEntity.fromFirestore(change.doc.id, data));
+              store.upsertCustomer(
+                CustomerEntity.fromFirestore(change.doc.id, data),
+              );
             }
           } finally {
             isApplyingRemoteChanges = false;
@@ -512,7 +586,9 @@ class FirestoreSyncManager {
               } else {
                 final data = change.doc.data();
                 if (data == null) continue;
-                store.upsertSupplier(SupplierEntity.fromFirestore(change.doc.id, data));
+                store.upsertSupplier(
+                  SupplierEntity.fromFirestore(change.doc.id, data),
+                );
               }
             }
           } finally {
@@ -554,7 +630,9 @@ class FirestoreSyncManager {
               } else {
                 final data = change.doc.data();
                 if (data == null) continue;
-                store.upsertRetur(ReturBarangEntity.fromFirestore(change.doc.id, data));
+                store.upsertRetur(
+                  ReturBarangEntity.fromFirestore(change.doc.id, data),
+                );
               }
             }
           } finally {
@@ -565,16 +643,27 @@ class FirestoreSyncManager {
 
       // 11. Listen log aktivitas (300 terbaru) dari semua HP
       _listeners.add(
-        fs.collection('activity_logs').orderBy('timestamp', descending: true).limit(300).snapshots().listen((snapshot) {
-          final target = logAktivitas;
-          if (target == null) return;
-          final ada = {for (final l in target) l.id};
-          for (final change in snapshot.docChanges) {
-            final data = change.doc.data();
-            if (change.type == DocumentChangeType.removed || data == null || ada.contains(change.doc.id)) continue;
-            target.add(ActivityLogEntity.fromFirestore(change.doc.id, data));
-          }
-        }),
+        fs
+            .collection('activity_logs')
+            .orderBy('timestamp', descending: true)
+            .limit(300)
+            .snapshots()
+            .listen((snapshot) {
+              final target = logAktivitas;
+              if (target == null) return;
+              final ada = {for (final l in target) l.id};
+              for (final change in snapshot.docChanges) {
+                final data = change.doc.data();
+                if (change.type == DocumentChangeType.removed ||
+                    data == null ||
+                    ada.contains(change.doc.id)) {
+                  continue;
+                }
+                target.add(
+                  ActivityLogEntity.fromFirestore(change.doc.id, data),
+                );
+              }
+            }),
       );
 
       // 11b. Batch FIFO dari semua HP (Odoo: quant per lot). Sisa digabung seperti stok produk:
@@ -587,12 +676,21 @@ class FirestoreSyncManager {
           try {
             for (final change in snapshot.docChanges) {
               final data = change.doc.data();
-              if (change.type == DocumentChangeType.removed || data == null) continue;
-              final remote = StockBatchEntity.fromFirestore(change.doc.id, data);
+              if (change.type == DocumentChangeType.removed || data == null) {
+                continue;
+              }
+              final remote = StockBatchEntity.fromFirestore(
+                change.doc.id,
+                data,
+              );
               final i = target.indexWhere((b) => b.id == remote.id);
               final lokal = i < 0 ? null : target[i];
               final gabung = remote.copyWith(
-                qtyTersisa: gabungStok(remote: remote.qtyTersisa, lokal: lokal?.qtyTersisa, lokalTersinkron: lokal?.tersisaTersinkron),
+                qtyTersisa: gabungStok(
+                  remote: remote.qtyTersisa,
+                  lokal: lokal?.qtyTersisa,
+                  lokalTersinkron: lokal?.tersisaTersinkron,
+                ),
                 tersisaTersinkron: remote.qtyTersisa,
               );
               if (i < 0) {
@@ -620,7 +718,9 @@ class FirestoreSyncManager {
             try {
               for (final c in snapshot.docChanges) {
                 final d = c.doc.data();
-                if (c.type != DocumentChangeType.removed && d != null) terima(c.doc.id, d);
+                if (c.type != DocumentChangeType.removed && d != null) {
+                  terima(c.doc.id, d);
+                }
               }
             } finally {
               isApplyingRemoteChanges = false;
@@ -649,7 +749,8 @@ class FirestoreSyncManager {
               keterangan: data['keterangan'] as String? ?? '',
               dibalikDari: data['dibalikDari'] as String?,
               sidikJari: data['sidikJari'] as String? ?? '',
-              createdAt: (data['createdAt'] as num?)?.toInt() ??
+              createdAt:
+                  (data['createdAt'] as num?)?.toInt() ??
                   DateTime.now().millisecondsSinceEpoch,
             );
             final rawBaris = (data['baris'] as List<dynamic>?) ?? const [];
@@ -705,7 +806,9 @@ class FirestoreSyncManager {
               }
               final d = change.doc.data();
               if (d == null) continue;
-              store.upsertProspek(ProspekEntity.fromFirestore(change.doc.id, d));
+              store.upsertProspek(
+                ProspekEntity.fromFirestore(change.doc.id, d),
+              );
             }
           } finally {
             isApplyingRemoteChanges = false;
@@ -724,7 +827,11 @@ class FirestoreSyncManager {
                 continue;
               }
               final d = change.doc.data();
-              if (d != null) store.upsertPermintaanOpname(PermintaanOpname.fromFirestore(change.doc.id, d));
+              if (d != null) {
+                store.upsertPermintaanOpname(
+                  PermintaanOpname.fromFirestore(change.doc.id, d),
+                );
+              }
             }
           } finally {
             isApplyingRemoteChanges = false;
@@ -743,7 +850,11 @@ class FirestoreSyncManager {
                 continue;
               }
               final d = change.doc.data();
-              if (d != null) store.upsertAktivitas(AktivitasEntity.fromFirestore(change.doc.id, d));
+              if (d != null) {
+                store.upsertAktivitas(
+                  AktivitasEntity.fromFirestore(change.doc.id, d),
+                );
+              }
             }
           } finally {
             isApplyingRemoteChanges = false;
@@ -762,7 +873,11 @@ class FirestoreSyncManager {
                 continue;
               }
               final d = change.doc.data();
-              if (d != null) store.upsertPenawaranSupplier(PenawaranSupplierEntity.fromFirestore(change.doc.id, d));
+              if (d != null) {
+                store.upsertPenawaranSupplier(
+                  PenawaranSupplierEntity.fromFirestore(change.doc.id, d),
+                );
+              }
             }
           } finally {
             isApplyingRemoteChanges = false;
@@ -772,22 +887,28 @@ class FirestoreSyncManager {
 
       // 11d. Karyawan (payroll). Aturan Firestore menolak akun operator, jadi di HP operator listener ini kosong.
       _listeners.add(
-        fs.collection('karyawan').snapshots().listen((snapshot) {
-          isApplyingRemoteChanges = true;
-          try {
-            for (final change in snapshot.docChanges) {
-              if (change.type == DocumentChangeType.removed) {
-                store.deleteKaryawanById(change.doc.id);
-                continue;
+        fs.collection('karyawan').snapshots().listen(
+          (snapshot) {
+            isApplyingRemoteChanges = true;
+            try {
+              for (final change in snapshot.docChanges) {
+                if (change.type == DocumentChangeType.removed) {
+                  store.deleteKaryawanById(change.doc.id);
+                  continue;
+                }
+                final d = change.doc.data();
+                if (d != null) {
+                  store.upsertKaryawan(
+                    KaryawanEntity.fromFirestore(change.doc.id, d),
+                  );
+                }
               }
-              final d = change.doc.data();
-              if (d != null) store.upsertKaryawan(KaryawanEntity.fromFirestore(change.doc.id, d));
+            } finally {
+              isApplyingRemoteChanges = false;
             }
-          } finally {
-            isApplyingRemoteChanges = false;
-          }
-        }, // Operator memang ditolak membaca gaji, jadi bukan kegagalan yang perlu ditampilkan.
-        onError: (Object e) => debugPrint('Galat dengar karyawan: $e')),
+          }, // Operator memang ditolak membaca gaji, jadi bukan kegagalan yang perlu ditampilkan.
+          onError: (Object e) => debugPrint('Galat dengar karyawan: $e'),
+        ),
       );
 
       // 11d. Listen HPP per customer
@@ -823,7 +944,9 @@ class FirestoreSyncManager {
               }
               final d = change.doc.data();
               if (d == null) continue;
-              store.upsertProductBom(ProductBomEntity.fromFirestore(change.doc.id, d));
+              store.upsertProductBom(
+                ProductBomEntity.fromFirestore(change.doc.id, d),
+              );
             }
           } finally {
             isApplyingRemoteChanges = false;
@@ -848,7 +971,9 @@ class FirestoreSyncManager {
 
       // 12. Listen Global System Reset (system/meta)
       _listeners.add(
-        fs.collection('system').doc('meta').snapshots().listen((snapshot) async {
+        fs.collection('system').doc('meta').snapshots().listen((
+          snapshot,
+        ) async {
           if (snapshot.exists) await _terapkanReset(snapshot.data(), store);
         }, onError: (Object e) => catatGalat('dengar system', e)),
       );
@@ -860,6 +985,7 @@ class FirestoreSyncManager {
   }
 
   static Future<void> stopRealtimeSync() async {
+    await VpsSyncClient.stopRealtimeEvents();
     for (final sub in _listeners) {
       await sub.cancel();
     }
@@ -873,7 +999,9 @@ class FirestoreSyncManager {
     Map<String, dynamic> data,
   ) {
     final nomor = data['nomorPO'] as String? ?? '';
-    if (store.getAllPurchaseOrders().any((p) => p.nomorPO == nomor && p.id != id)) {
+    if (store.getAllPurchaseOrders().any(
+      (p) => p.nomorPO == nomor && p.id != id,
+    )) {
       return;
     }
     final po = PurchaseOrderEntity.fromFirestore(id, data);
@@ -906,20 +1034,37 @@ class FirestoreSyncManager {
     onSyncWrite?.call('products', product.kodeBarang, product.toFirestoreMap());
     if (_override case final s?) return s.syncProduct(product, deltaStok);
     if (isApplyingRemoteChanges) return;
+    unawaited(VpsSyncClient.pushSafe('products', product.toFirestoreMap()));
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
       final map = product.toFirestoreMap();
       map['stockQty'] = FieldValue.increment(deltaStok);
-      await fs.collection('products').doc(product.kodeBarang).set(map, SetOptions(merge: true));
+      await fs
+          .collection('products')
+          .doc(product.kodeBarang)
+          .set(map, SetOptions(merge: true));
     } catch (e) {
       catatGalat('syncProduct', e);
     }
   }
 
-  static Future<void> syncInvoice(InvoiceEntity invoice) async {
+  static Future<void> syncInvoice(
+    InvoiceEntity invoice, {
+    CustomerEntity? customer,
+    List<InvoiceItemEntity> items = const [],
+  }) async {
     if (_override case final s?) return s.syncInvoice(invoice);
     if (isApplyingRemoteChanges) return;
+    unawaited(
+      VpsSyncClient.pushInvoiceSafe(
+        buatPayloadInvoiceVps(
+          invoice: invoice,
+          customer: customer,
+          items: items,
+        ),
+      ),
+    );
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -965,6 +1110,7 @@ class FirestoreSyncManager {
   static Future<void> syncSuratJalan(SuratJalanEntity sj) async {
     if (_override case final s?) return s.syncSuratJalan(sj);
     if (isApplyingRemoteChanges) return;
+    unawaited(VpsSyncClient.pushSafe('surat-jalan', sj.toFirestoreMap()));
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -977,9 +1123,18 @@ class FirestoreSyncManager {
     }
   }
 
-  static Future<void> syncCashflowTransaction(CashflowTransactionEntity tx) async {
+  static Future<void> syncCashflowTransaction(
+    CashflowTransactionEntity tx,
+  ) async {
     if (_override case final s?) return s.syncCashflowTransaction(tx);
     if (isApplyingRemoteChanges) return;
+    // Transaksi yang belum disetujui tidak boleh menjadi saldo/jurnal VPS.
+    // Perubahan status menjadi Disetujui memicu ChangeLog dan akan dikirim ulang.
+    if (tx.statusApproval == 'Disetujui' || tx.statusApproval == 'APPROVED') {
+      unawaited(
+        VpsSyncClient.pushSafe('transactions', buatPayloadCashflowVps(tx)),
+      );
+    }
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1012,10 +1167,18 @@ class FirestoreSyncManager {
       onSyncWrite?.call('debts', hutang.id, hutang.toFirestoreMap());
     }
     if (cashflowBeli != null) {
-      onSyncWrite?.call('cashflow_transactions', cashflowBeli.id, cashflowBeli.toFirestoreMap());
+      onSyncWrite?.call(
+        'cashflow_transactions',
+        cashflowBeli.id,
+        cashflowBeli.toFirestoreMap(),
+      );
     }
     if (cashflowOngkir != null) {
-      onSyncWrite?.call('cashflow_transactions', cashflowOngkir.id, cashflowOngkir.toFirestoreMap());
+      onSyncWrite?.call(
+        'cashflow_transactions',
+        cashflowOngkir.id,
+        cashflowOngkir.toFirestoreMap(),
+      );
     }
     if (po != null) {
       onSyncWrite?.call('purchase_orders', po.id, po.toFirestoreMap(poItems));
@@ -1033,27 +1196,72 @@ class FirestoreSyncManager {
       );
     }
     if (isApplyingRemoteChanges) return;
+    for (final p in products) {
+      unawaited(VpsSyncClient.pushSafe('products', p.toFirestoreMap()));
+    }
+    if (hutang != null) {
+      unawaited(
+        VpsSyncClient.pushSafe(
+          'hutang-piutang/terima-barang',
+          hutang.toFirestoreMap(),
+        ),
+      );
+    }
+    if (cashflowBeli != null) {
+      unawaited(
+        VpsSyncClient.pushSafe('transactions', cashflowBeli.toFirestoreMap()),
+      );
+    }
+    if (cashflowOngkir != null) {
+      unawaited(
+        VpsSyncClient.pushSafe('transactions', cashflowOngkir.toFirestoreMap()),
+      );
+    }
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
       final b = fs.batch();
       for (final p in products) {
-        b.set(fs.collection('products').doc(p.kodeBarang), p.toFirestoreMap(), SetOptions(merge: true));
+        b.set(
+          fs.collection('products').doc(p.kodeBarang),
+          p.toFirestoreMap(),
+          SetOptions(merge: true),
+        );
       }
       for (final item in batches) {
-        b.set(fs.collection('stock_batches').doc(item.id), item.toFirestoreMap(), SetOptions(merge: true));
+        b.set(
+          fs.collection('stock_batches').doc(item.id),
+          item.toFirestoreMap(),
+          SetOptions(merge: true),
+        );
       }
       if (hutang != null) {
-        b.set(fs.collection('debts').doc(hutang.id), hutang.toFirestoreMap(), SetOptions(merge: true));
+        b.set(
+          fs.collection('debts').doc(hutang.id),
+          hutang.toFirestoreMap(),
+          SetOptions(merge: true),
+        );
       }
       if (cashflowBeli != null) {
-        b.set(fs.collection('cashflow_transactions').doc(cashflowBeli.id), cashflowBeli.toFirestoreMap(), SetOptions(merge: true));
+        b.set(
+          fs.collection('cashflow_transactions').doc(cashflowBeli.id),
+          cashflowBeli.toFirestoreMap(),
+          SetOptions(merge: true),
+        );
       }
       if (cashflowOngkir != null) {
-        b.set(fs.collection('cashflow_transactions').doc(cashflowOngkir.id), cashflowOngkir.toFirestoreMap(), SetOptions(merge: true));
+        b.set(
+          fs.collection('cashflow_transactions').doc(cashflowOngkir.id),
+          cashflowOngkir.toFirestoreMap(),
+          SetOptions(merge: true),
+        );
       }
       if (po != null) {
-        b.set(fs.collection('purchase_orders').doc(po.id), po.toFirestoreMap(poItems), SetOptions(merge: true));
+        b.set(
+          fs.collection('purchase_orders').doc(po.id),
+          po.toFirestoreMap(poItems),
+          SetOptions(merge: true),
+        );
       }
       await b.commit();
     } catch (e) {
@@ -1075,14 +1283,26 @@ class FirestoreSyncManager {
       onSyncWrite?.call('payments', payment.id, payment.toFirestoreMap());
     }
     if (hutangLebihBayar != null) {
-      onSyncWrite?.call('debts', hutangLebihBayar.id, hutangLebihBayar.toFirestoreMap());
+      onSyncWrite?.call(
+        'debts',
+        hutangLebihBayar.id,
+        hutangLebihBayar.toFirestoreMap(),
+      );
     }
-    onSyncWrite?.call('cashflow_transactions', cashflow.id, cashflow.toFirestoreMap());
+    onSyncWrite?.call(
+      'cashflow_transactions',
+      cashflow.id,
+      cashflow.toFirestoreMap(),
+    );
     if (invoice != null) {
       onSyncWrite?.call('invoices', invoice.id, invoice.toFirestoreMap());
     }
     if (hutangPiutang != null) {
-      onSyncWrite?.call('debts', hutangPiutang.id, hutangPiutang.toFirestoreMap());
+      onSyncWrite?.call(
+        'debts',
+        hutangPiutang.id,
+        hutangPiutang.toFirestoreMap(),
+      );
     }
 
     if (_override case final s?) {
@@ -1095,22 +1315,69 @@ class FirestoreSyncManager {
       );
     }
     if (isApplyingRemoteChanges) return false;
+    if (cashflow.statusApproval == 'Disetujui' ||
+        cashflow.statusApproval == 'APPROVED') {
+      unawaited(
+        VpsSyncClient.pushSafe(
+          'transactions',
+          buatPayloadCashflowVps(cashflow),
+        ),
+      );
+    }
+    // Perubahan invoice akan dikirim setelah mutasi lokal masuk ChangeLog,
+    // dengan payload VPS terpetakan dan items terlampir. Jangan POST ulang entity mentah di sini.
+    if (hutangPiutang != null) {
+      unawaited(
+        VpsSyncClient.pushSafe(
+          'hutang-piutang/terima-barang',
+          hutangPiutang.toFirestoreMap(),
+        ),
+      );
+    }
+    if (hutangLebihBayar != null) {
+      unawaited(
+        VpsSyncClient.pushSafe(
+          'hutang-piutang/terima-barang',
+          hutangLebihBayar.toFirestoreMap(),
+        ),
+      );
+    }
     final fs = _tryFirestore();
     if (fs == null) return false;
     try {
       final b = fs.batch();
       if (payment != null) {
-        b.set(fs.collection('payments').doc(payment.id), payment.toFirestoreMap(), SetOptions(merge: true));
+        b.set(
+          fs.collection('payments').doc(payment.id),
+          payment.toFirestoreMap(),
+          SetOptions(merge: true),
+        );
       }
       if (hutangLebihBayar != null) {
-        b.set(fs.collection('debts').doc(hutangLebihBayar.id), hutangLebihBayar.toFirestoreMap(), SetOptions(merge: true));
+        b.set(
+          fs.collection('debts').doc(hutangLebihBayar.id),
+          hutangLebihBayar.toFirestoreMap(),
+          SetOptions(merge: true),
+        );
       }
-      b.set(fs.collection('cashflow_transactions').doc(cashflow.id), cashflow.toFirestoreMap(), SetOptions(merge: true));
+      b.set(
+        fs.collection('cashflow_transactions').doc(cashflow.id),
+        cashflow.toFirestoreMap(),
+        SetOptions(merge: true),
+      );
       if (invoice != null) {
-        b.set(fs.collection('invoices').doc(invoice.id), invoice.toFirestoreMap(), SetOptions(merge: true));
+        b.set(
+          fs.collection('invoices').doc(invoice.id),
+          invoice.toFirestoreMap(),
+          SetOptions(merge: true),
+        );
       }
       if (hutangPiutang != null) {
-        b.set(fs.collection('debts').doc(hutangPiutang.id), hutangPiutang.toFirestoreMap(), SetOptions(merge: true));
+        b.set(
+          fs.collection('debts').doc(hutangPiutang.id),
+          hutangPiutang.toFirestoreMap(),
+          SetOptions(merge: true),
+        );
       }
       await b.commit();
       return true;
@@ -1123,6 +1390,7 @@ class FirestoreSyncManager {
   static Future<void> syncCustomer(CustomerEntity customer) async {
     if (_override case final s?) return s.syncCustomer(customer);
     if (isApplyingRemoteChanges) return;
+    unawaited(VpsSyncClient.pushSafe('customers', customer.toFirestoreMap()));
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1190,6 +1458,12 @@ class FirestoreSyncManager {
     onSyncWrite?.call('debts', item.id, item.toFirestoreMap());
     if (_override case final s?) return s.syncHutangPiutang(item);
     if (isApplyingRemoteChanges) return;
+    unawaited(
+      VpsSyncClient.pushSafe(
+        'hutang-piutang/terima-barang',
+        item.toFirestoreMap(),
+      ),
+    );
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1216,6 +1490,7 @@ class FirestoreSyncManager {
   static Future<void> syncSupplier(SupplierEntity supplier) async {
     if (_override case final s?) return s.syncSupplier(supplier);
     if (isApplyingRemoteChanges) return;
+    unawaited(VpsSyncClient.upsertSupplierSetting(supplier.toFirestoreMap()));
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1242,6 +1517,7 @@ class FirestoreSyncManager {
   static Future<void> syncProductionTask(ProductionTaskEntity task) async {
     if (_override case final s?) return s.syncProductionTask(task);
     if (isApplyingRemoteChanges) return;
+    unawaited(VpsSyncClient.pushSafe('work-orders', task.toFirestoreMap()));
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1269,10 +1545,16 @@ class FirestoreSyncManager {
   /// Log aktivitas: hanya ditambah (aturan Firestore menolak ubah/hapus).
   static Future<void> syncActivityLog(ActivityLogEntity log) async {
     if (_override case final s?) return s.syncActivityLog(log);
+    if (!isApplyingRemoteChanges) {
+      unawaited(VpsSyncClient.pushSafe('logs', log.toFirestoreMap()));
+    }
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
-      await fs.collection('activity_logs').doc(log.id).set(log.toFirestoreMap());
+      await fs
+          .collection('activity_logs')
+          .doc(log.id)
+          .set(log.toFirestoreMap());
     } catch (e) {
       catatGalat('syncActivityLog', e);
     }
@@ -1282,10 +1564,16 @@ class FirestoreSyncManager {
   static List<ActivityLogEntity>? logAktivitas;
 
   /// Penerima data dari HP lain (diisi app sebelum sinkron dimulai).
-  static void Function(String id, Map<String, dynamic> data)? terimaMutasi, terimaTautanTugas, terimaHargaKhusus;
+  static void Function(String id, Map<String, dynamic> data)? terimaMutasi,
+      terimaTautanTugas,
+      terimaHargaKhusus;
 
   /// Tulis satu dokumen apa adanya (data yang hanya ditambah atau ditimpa utuh).
-  static Future<void> syncDoc(String koleksi, String id, Map<String, dynamic> data) async {
+  static Future<void> syncDoc(
+    String koleksi,
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     if (_override case final s?) return s.syncDoc(koleksi, id, data);
     final fs = _tryFirestore();
     if (fs == null) return;
@@ -1309,14 +1597,23 @@ class FirestoreSyncManager {
     try {
       final map = b.toFirestoreMap();
       if (delta != null) map['qtyTersisa'] = FieldValue.increment(delta);
-      await fs.collection('stock_batches').doc(b.id).set(map, SetOptions(merge: true));
+      await fs
+          .collection('stock_batches')
+          .doc(b.id)
+          .set(map, SetOptions(merge: true));
     } catch (e) {
       catatGalat('syncBatch', e);
     }
   }
 
-  static Future<void> syncJurnal(JurnalEntity jurnal, List<JurnalBarisEntity> baris) async {
+  static Future<void> syncJurnal(
+    JurnalEntity jurnal,
+    List<JurnalBarisEntity> baris,
+  ) async {
     if (_override case final s?) return s.syncJurnal(jurnal, baris);
+    if (!isApplyingRemoteChanges) {
+      unawaited(VpsSyncClient.pushSafe('jurnal', jurnal.toFirestoreMap(baris)));
+    }
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1340,10 +1637,19 @@ class FirestoreSyncManager {
     onSyncWrite?.call('system', 'tutup_buku', data);
     if (_override case final s?) return s.syncTutupBuku(tanggalKunci);
     if (isApplyingRemoteChanges) return;
+    unawaited(
+      VpsSyncClient.pushSafe('kunci-periode', {
+        'sampai': tanggalKunci,
+        'label': 'Tutup Buku APK',
+      }),
+    );
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
-      await fs.collection('system').doc('tutup_buku').set(data, SetOptions(merge: true));
+      await fs
+          .collection('system')
+          .doc('tutup_buku')
+          .set(data, SetOptions(merge: true));
     } catch (e) {
       catatGalat('syncTutupBuku', e);
     }
@@ -1352,6 +1658,7 @@ class FirestoreSyncManager {
   static Future<void> syncProspek(ProspekEntity p) async {
     if (_override case final s?) return s.syncProspek(p);
     if (isApplyingRemoteChanges) return;
+    unawaited(VpsSyncClient.pushSafe('orders', p.toFirestoreMap()));
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1375,6 +1682,7 @@ class FirestoreSyncManager {
   static Future<void> syncKaryawan(KaryawanEntity k) async {
     if (_override case final s?) return s.syncKaryawan(k);
     if (isApplyingRemoteChanges) return;
+    unawaited(VpsSyncClient.pushSafe('gaji', k.toFirestoreMap()));
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1410,10 +1718,14 @@ class FirestoreSyncManager {
   static Future<void> syncHppStandar(ProductBomEntity b) async {
     if (_override case final s?) return s.syncHppStandar(b);
     if (isApplyingRemoteChanges) return;
+    unawaited(VpsSyncClient.pushSafe('resep-hpp', b.toFirestoreMap()));
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
-      await fs.collection('hpp_standar').doc(b.kodeBarang).set(b.toFirestoreMap());
+      await fs
+          .collection('hpp_standar')
+          .doc(b.kodeBarang)
+          .set(b.toFirestoreMap());
     } catch (e) {
       catatGalat('syncHppStandar', e);
     }
@@ -1462,6 +1774,33 @@ class FirestoreSyncManager {
   ) async {
     if (_override case final s?) return s.syncPurchaseOrder(po, items);
     if (isApplyingRemoteChanges) return;
+    if (VpsSyncClient.enabled) {
+      unawaited(
+        VpsSyncClient.pushSafe('purchase-orders', {
+          ...po.toFirestoreMap(items),
+          'noPo': po.nomorPO,
+          'supplier': po.supplierId,
+          'tanggal': po.tanggalPesan,
+          'ongkirTotal': po.ongkir,
+          'items': items
+              .map(
+                (it) => {
+                  'id': it.id,
+                  'sku': it.kodeBarang,
+                  'kodeBarang': it.kodeBarang,
+                  'nama': it.namaBarang,
+                  'namaBarang': it.namaBarang,
+                  'qtyPesan': it.qty,
+                  'qty': it.qty,
+                  'hargaPo': it.hargaSatuan,
+                  'hargaSatuan': it.hargaSatuan,
+                  'subtotal': it.subtotal,
+                },
+              )
+              .toList(),
+        }),
+      );
+    }
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1474,7 +1813,9 @@ class FirestoreSyncManager {
     }
   }
 
-  static Future<void> uploadLocalOnlyPurchaseOrders(LocalSyncStore store) async {
+  static Future<void> uploadLocalOnlyPurchaseOrders(
+    LocalSyncStore store,
+  ) async {
     final fs = _tryFirestore();
     if (fs == null) return;
     try {
@@ -1510,8 +1851,14 @@ class FirestoreSyncManager {
           return;
         }
       }
-      String teks(Object? v) => v is String || v is num || v is bool || v == null ? '$v' : jsonEncode(v);
-      final ubah = {for (final e in baru.entries) if (teks(e.value) != teks(dasar[e.key])) e.key: e.value};
+      String teks(Object? v) =>
+          v is String || v is num || v is bool || v == null
+          ? '$v'
+          : jsonEncode(v);
+      final ubah = {
+        for (final e in baru.entries)
+          if (teks(e.value) != teks(dasar[e.key])) e.key: e.value,
+      };
       if (ubah.isEmpty) return;
       final tulis = <String, dynamic>{};
       await fs.runTransaction((tx) async {
@@ -1520,7 +1867,11 @@ class FirestoreSyncManager {
           ..clear()
           ..addAll(ubah);
         for (final k in ubah.keys.where(daftarBarisProfil.contains)) {
-          tulis[k] = gabungBaris('${dasar![k] ?? ''}', '${ubah[k] ?? ''}', '${awan[k] ?? ''}');
+          tulis[k] = gabungBaris(
+            '${dasar![k] ?? ''}',
+            '${ubah[k] ?? ''}',
+            '${awan[k] ?? ''}',
+          );
         }
         tx.set(ref, tulis, SetOptions(merge: true));
       });
@@ -1530,8 +1881,428 @@ class FirestoreSyncManager {
     }
   }
 
-  /// Menarik seluruh data lengkap dari Cloud Firestore ke penyimpanan lokal.
-  static Future<SyncSummary> pullAllDataFromCloud(LocalSyncStore store, {GetOptions? opsi}) async {
+  /// Menarik seluruh data utama langsung dari PostgreSQL VPS (`indopacklestari.com/api`).
+  static Future<SyncSummary> pullFromVps(LocalSyncStore store) async {
+    if (disableCloudForTesting || !VpsSyncClient.enabled) {
+      return const SyncSummary();
+    }
+    isApplyingRemoteChanges = true;
+    var pCount = 0;
+    var cCount = 0;
+    var iCount = 0;
+    var payCount = 0;
+    var sjCount = 0;
+    var cfCount = 0;
+    var prodCount = 0;
+    final failedDomains = <String>[];
+    vpsSnapshotReady = false;
+    try {
+      try {
+        for (final raw in await VpsSyncClient.fetchCollection('products')) {
+          final id = (raw['id'] ?? raw['kodeBarang'] ?? '').toString();
+          if (id.isEmpty) continue;
+          final img =
+              (raw['product_image_url'] ??
+                      raw['image_url'] ??
+                      raw['imageUrl'] ??
+                      raw['img'] ??
+                      raw['image'] ??
+                      raw['fotoUrl'] ??
+                      '')
+                  .toString()
+                  .trim();
+          if (img.isNotEmpty) {
+            onProductImageSynced?.call(id, img);
+            final skuKey = (raw['kodeBarang'] ?? raw['sku'] ?? '')
+                .toString()
+                .trim();
+            if (skuKey.isNotEmpty && skuKey != id) {
+              onProductImageSynced?.call(skuKey, img);
+            }
+          }
+          final remote = ProductEntity.fromFirestore(id, raw);
+          final lokal = store.getProductByKode(remote.kodeBarang);
+          store.upsertProduct(mergeRemoteProduct(remote, raw, lokal));
+          pCount++;
+        }
+      } catch (e) {
+        failedDomains.add('products');
+        catatGalat('pullFromVps: products', e);
+      }
+      try {
+        for (final raw in await VpsSyncClient.fetchCollection('customers')) {
+          final id = (raw['id'] ?? '').toString();
+          if (id.isEmpty) continue;
+          store.upsertCustomer(CustomerEntity.fromFirestore(id, raw));
+          cCount++;
+        }
+      } catch (e) {
+        failedDomains.add('customers');
+        catatGalat('pullFromVps: customers', e);
+      }
+      try {
+        for (final raw in await VpsSyncClient.fetchCollection('invoices')) {
+          final id = (raw['id'] ?? '').toString();
+          if (id.isEmpty) continue;
+          final local = store.getInvoiceById(id);
+          store.upsertInvoice(
+            InvoiceEntity.fromFirestore(id, raw, local: local),
+          );
+          final rawItems = raw['items'];
+          if (rawItems is List) {
+            final items = <InvoiceItemEntity>[];
+            for (var index = 0; index < rawItems.length; index++) {
+              final value = rawItems[index];
+              if (value is! Map) continue;
+              final item = Map<String, dynamic>.from(value);
+              final no = (item['no'] as num?)?.toInt() ?? index + 1;
+              final itemId = (item['id'] ?? '$id-ITEM-$no').toString();
+              final localItem = store.getInvoiceItemById(itemId);
+              items.add(
+                InvoiceItemEntity.fromFirestore(itemId, {
+                  ...item,
+                  'invoiceId': id,
+                  'no': no,
+                  'kodeBarang':
+                      item['kodeBarang'] ?? item['kode'] ?? item['sku'] ?? '',
+                  'namaBarang':
+                      item['namaBarang'] ??
+                      item['keterangan'] ??
+                      item['name'] ??
+                      '',
+                  'hargaSatuan': item['hargaSatuan'] ?? item['price'] ?? 0,
+                  'subtotal': item['subtotal'] ?? item['total'] ?? 0,
+                  'pairedKodeBarang':
+                      item['pairedKodeBarang'] ?? item['relatedBodyItemId'],
+                }, local: localItem),
+              );
+            }
+            store.upsertInvoiceItems(items);
+          }
+          iCount++;
+        }
+      } catch (e) {
+        failedDomains.add('invoices');
+        catatGalat('pullFromVps: invoices', e);
+      }
+      try {
+        for (final raw in await VpsSyncClient.fetchCollection(
+          'invoices/payments',
+        )) {
+          final id = (raw['id'] ?? '').toString();
+          if (id.isEmpty) continue;
+          store.upsertPayment(PaymentEntity.fromFirestore(id, raw));
+          payCount++;
+        }
+      } catch (e) {
+        failedDomains.add('payments');
+        catatGalat('pullFromVps: payments', e);
+      }
+      try {
+        for (final raw in await VpsSyncClient.fetchCollection('surat-jalan')) {
+          final id = (raw['id'] ?? '').toString();
+          if (id.isEmpty) continue;
+          store.upsertSuratJalan(SuratJalanEntity.fromFirestore(id, raw));
+          sjCount++;
+        }
+      } catch (e) {
+        failedDomains.add('surat-jalan');
+        catatGalat('pullFromVps: surat-jalan', e);
+      }
+      try {
+        for (final raw in await VpsSyncClient.fetchCollection('transactions')) {
+          final id = (raw['id'] ?? '').toString();
+          if (id.isEmpty) continue;
+          store.upsertCashflowTransaction(
+            CashflowTransactionEntity.fromFirestore(id, raw),
+          );
+          cfCount++;
+        }
+      } catch (e) {
+        failedDomains.add('transactions');
+        catatGalat('pullFromVps: transactions', e);
+      }
+      try {
+        for (final raw in await VpsSyncClient.fetchCollection('work-orders')) {
+          final id = (raw['id'] ?? '').toString();
+          if (id.isEmpty) continue;
+          store.upsertProductionTask(
+            ProductionTaskEntity.fromFirestore(id, raw),
+          );
+          prodCount++;
+        }
+      } catch (e) {
+        failedDomains.add('work-orders');
+        catatGalat('pullFromVps: work-orders', e);
+      }
+      try {
+        for (final raw in await VpsSyncClient.fetchCollection(
+          'purchase-orders',
+        )) {
+          final id = (raw['id'] ?? raw['noPo'] ?? '').toString();
+          if (id.isEmpty) continue;
+          final rawStatus = (raw['status'] ?? 'DIKIRIM')
+              .toString()
+              .toUpperCase();
+          final mappedStatus =
+              (rawStatus == 'SELESAI' || rawStatus == 'DITERIMA')
+              ? 'Diterima'
+              : (rawStatus == 'BATAL' ? 'Batal' : 'Dipesan');
+          final po = PurchaseOrderEntity(
+            id: id,
+            nomorPO: (raw['nomorPO'] ?? raw['noPo'] ?? id).toString(),
+            supplierId: (raw['supplierId'] ?? raw['supplier'] ?? '').toString(),
+            tanggalPesan: (raw['tanggalPesan'] ?? raw['tanggal'] ?? '')
+                .toString(),
+            estimasiTerima: raw['estimasiTerima']?.toString(),
+            status:
+                raw['status'] is String &&
+                    [
+                      'Dipesan',
+                      'Dikirim Supplier',
+                      'Diterima',
+                      'Batal',
+                    ].contains(raw['status'])
+                ? raw['status'] as String
+                : mappedStatus,
+            totalHarga:
+                ((raw['totalHarga'] ?? raw['totalEstimasi']) as num?)
+                    ?.toDouble() ??
+                0.0,
+            catatan: raw['catatan']?.toString(),
+            diterimaTanggal: raw['diterimaTanggal']?.toString(),
+            ongkir:
+                ((raw['ongkir'] ?? raw['ongkirTotal']) as num?)?.toDouble() ??
+                0.0,
+            createdAt: (raw['createdAt'] is num)
+                ? (raw['createdAt'] as num).toInt()
+                : DateTime.tryParse((raw['createdAt'] ?? '').toString())
+                          ?.millisecondsSinceEpoch ??
+                      DateTime.now().millisecondsSinceEpoch,
+            versi: (raw['versi'] as num?)?.toInt() ?? 1,
+          );
+          final rawItems = raw['items'];
+          final items = <PurchaseOrderItemEntity>[
+            if (rawItems is List)
+              for (var idx = 0; idx < rawItems.length; idx++)
+                if (rawItems[idx] is Map) ...[
+                  () {
+                    final it = Map<String, dynamic>.from(rawItems[idx] as Map);
+                    final qty =
+                        ((it['qty'] ?? it['qtyPesan']) as num?)?.toInt() ?? 0;
+                    final harga =
+                        ((it['hargaSatuan'] ?? it['hargaPo']) as num?)
+                            ?.toDouble() ??
+                        0.0;
+                    return PurchaseOrderItemEntity(
+                      id: (it['id'] ?? '${id}_$idx').toString(),
+                      poId: id,
+                      kodeBarang:
+                          (it['kodeBarang'] ??
+                                  it['sku'] ??
+                                  it['productId'] ??
+                                  '')
+                              .toString(),
+                      namaBarang: (it['namaBarang'] ?? it['nama'] ?? '')
+                          .toString(),
+                      qty: qty,
+                      hargaSatuan: harga,
+                      subtotal:
+                          (it['subtotal'] as num?)?.toDouble() ?? (qty * harga),
+                    );
+                  }(),
+                ],
+          ];
+          store.upsertPurchaseOrder(po, items);
+        }
+      } catch (e) {
+        failedDomains.add('purchase-orders');
+        catatGalat('pullFromVps: purchase-orders', e);
+      }
+      try {
+        final machineList = await VpsSyncClient.fetchMachines();
+        if (machineList.isNotEmpty) {
+          final parsedMachines = <Mesin>[];
+          var totalJam = 0.0;
+          for (final m in machineList) {
+            if (m['archived'] == true) continue;
+            final mid = (m['id'] ?? '').toString().trim();
+            final nama = (m['nama'] ?? 'Rotary #1').toString().trim();
+            if (mid.isEmpty || nama.isEmpty) continue;
+            final jam = ((m['kapasitasJamPerHari'] as num?)?.toDouble() ?? 10.0)
+                .clamp(1.0, 24.0);
+            final pcsHari = (m['kapasitasPcsPerHari'] as num?)?.toInt() ?? 6000;
+            final pcsJam = math.max(1, (pcsHari / jam).round());
+            final aktif =
+                m['isActive'] == true ||
+                m['status']?.toString().toLowerCase() == 'aktif';
+            if (aktif) totalJam += jam;
+            parsedMachines.add(
+              Mesin(
+                mid,
+                nama,
+                warna: (m['warna'] as num?)?.toInt() ?? 1,
+                pcsPerJam: pcsJam,
+                aktif: aktif,
+              ),
+            );
+          }
+          if (parsedMachines.isNotEmpty) {
+            final curProfile = store is InMemorySyncStore
+                ? store.companyProfile
+                : null;
+            final baseProfile = curProfile ?? const CompanyProfileEntity();
+            store.saveCompanyProfile(
+              baseProfile.copyWith(
+                daftarMesin: Mesin.tulis(parsedMachines),
+                kapasitasProduksiPerHari: totalJam > 0
+                    ? totalJam.round()
+                    : baseProfile.kapasitasProduksiPerHari,
+                updatedAt: DateTime.now().millisecondsSinceEpoch,
+              ),
+            );
+          }
+        }
+      } catch (e) {
+        failedDomains.add('work-orders/machines');
+        catatGalat('pullFromVps: work-orders/machines', e);
+      }
+      try {
+        await VpsSyncClient.fetchSchedules();
+      } catch (e) {
+        failedDomains.add('work-orders/schedules');
+        catatGalat('pullFromVps: work-orders/schedules', e);
+      }
+      try {
+        for (final raw in await VpsSyncClient.fetchSuppliersSettings()) {
+          final id = (raw['id'] ?? raw['nama'] ?? raw['name'] ?? '')
+              .toString()
+              .trim();
+          if (id.isEmpty) continue;
+          store.upsertSupplier(SupplierEntity.fromFirestore(id, raw));
+        }
+      } catch (e) {
+        failedDomains.add('app-settings/suppliers');
+        catatGalat('pullFromVps: app-settings/suppliers', e);
+      }
+      try {
+        final hpObj = await VpsSyncClient.fetchHutangPiutang();
+        final listAll = <dynamic>[
+          ...(hpObj['hutang'] as List<dynamic>? ?? const []),
+          ...(hpObj['piutang'] as List<dynamic>? ?? const []),
+        ];
+        for (final raw in listAll) {
+          if (raw is! Map) continue;
+          final map = Map<String, dynamic>.from(raw);
+          final id = (map['id'] ?? '').toString().trim();
+          if (id.isEmpty) continue;
+          store.upsertHutangPiutang(HutangPiutangEntity.fromFirestore(id, map));
+        }
+      } catch (e) {
+        failedDomains.add('hutang-piutang');
+        catatGalat('pullFromVps: hutang-piutang', e);
+      }
+      try {
+        await VpsSyncClient.fetchWaTemplatesSettings();
+        await VpsSyncClient.fetchResepHpp();
+        await VpsSyncClient.fetchKunciPeriode();
+      } catch (e) {
+        failedDomains.add('app-settings');
+        catatGalat(
+          'pullFromVps: app-settings/wa_templates+resep-hpp+kunci-periode',
+          e,
+        );
+      }
+      vpsSnapshotReady = failedDomains.isEmpty;
+      return SyncSummary(
+        products: pCount,
+        customers: cCount,
+        invoices: iCount,
+        payments: payCount,
+        suratJalan: sjCount,
+        cashflow: cfCount,
+        productionTasks: prodCount,
+        failedDomains: failedDomains,
+      );
+    } finally {
+      isApplyingRemoteChanges = false;
+    }
+  }
+
+  /// Dorong seluruh data awal lokal (Hive/InMemorySyncStore) ke backend PostgreSQL VPS secara massal.
+  static Future<SyncSummary> pushAllLocalToVps(LocalSyncStore store) async {
+    if (disableCloudForTesting ||
+        !VpsSyncClient.enabled ||
+        store is! InMemorySyncStore) {
+      return const SyncSummary();
+    }
+    Future<int> pushBatch<T>(
+      String endpoint,
+      Iterable<T> items,
+      Map<String, dynamic> Function(T) toMap,
+    ) async {
+      var count = 0;
+      for (final item in items) {
+        await VpsSyncClient.pushSafe(endpoint, toMap(item));
+        count++;
+      }
+      return count;
+    }
+
+    final local = store;
+    var invoiceCount = 0;
+    for (final invoice in local.invoices.values) {
+      final items = local.invoiceItems.values
+          .where((item) => item.invoiceId == invoice.id)
+          .toList();
+      await VpsSyncClient.pushInvoiceSafe(
+        buatPayloadInvoiceVps(
+          invoice: invoice,
+          customer: local.customers[invoice.customerId],
+          items: items,
+        ),
+      );
+      invoiceCount++;
+    }
+
+    return SyncSummary(
+      products: await pushBatch(
+        'products',
+        store.products.values,
+        (e) => e.toFirestoreMap(),
+      ),
+      customers: await pushBatch(
+        'customers',
+        store.customers.values,
+        (e) => e.toFirestoreMap(),
+      ),
+      invoices: invoiceCount,
+      suratJalan: await pushBatch(
+        'surat-jalan',
+        store.suratJalans.values,
+        (e) => e.toFirestoreMap(),
+      ),
+      cashflow: await pushBatch(
+        'transactions',
+        store.cashflowTransactions.values,
+        (e) => e.toFirestoreMap(),
+      ),
+      productionTasks: await pushBatch(
+        'work-orders',
+        store.productionTasks.values,
+        (e) => e.toFirestoreMap(),
+      ),
+    );
+  }
+
+  /// Menarik seluruh data lengkap dari Cloud Firestore atau PostgreSQL VPS ke penyimpanan lokal.
+  static Future<SyncSummary> pullAllDataFromCloud(
+    LocalSyncStore store, {
+    GetOptions? opsi,
+  }) async {
+    if (!disableCloudForTesting && VpsSyncClient.enabled) {
+      return await pullFromVps(store);
+    }
     final fs = _tryFirestore();
     if (fs == null) return const SyncSummary();
 
@@ -1550,10 +2321,15 @@ class FirestoreSyncManager {
     try {
       // 0. Company Profile
       try {
-        final cpDoc = await fs.collection('company_profile').doc('main').get(opsi);
+        final cpDoc = await fs
+            .collection('company_profile')
+            .doc('main')
+            .get(opsi);
         if (cpDoc.exists && cpDoc.data() != null) {
           _profilAwan = Map.of(cpDoc.data()!);
-          store.saveCompanyProfile(CompanyProfileEntity.fromFirestore(cpDoc.data()!));
+          store.saveCompanyProfile(
+            CompanyProfileEntity.fromFirestore(cpDoc.data()!),
+          );
         }
       } catch (e) {
         catatGalat('pullAllDataFromCloud: Company Profile', e);
@@ -1577,7 +2353,9 @@ class FirestoreSyncManager {
       try {
         final snap = await fs.collection('customers').get(opsi);
         for (final doc in snap.docs) {
-          store.upsertCustomer(CustomerEntity.fromFirestore(doc.id, doc.data()));
+          store.upsertCustomer(
+            CustomerEntity.fromFirestore(doc.id, doc.data()),
+          );
           cCount++;
         }
       } catch (e) {
@@ -1589,7 +2367,9 @@ class FirestoreSyncManager {
         final snap = await fs.collection('invoices').get(opsi);
         for (final doc in snap.docs) {
           final local = store.getInvoiceById(doc.id);
-          store.upsertInvoice(InvoiceEntity.fromFirestore(doc.id, doc.data(), local: local));
+          store.upsertInvoice(
+            InvoiceEntity.fromFirestore(doc.id, doc.data(), local: local),
+          );
           iCount++;
         }
       } catch (e) {
@@ -1602,7 +2382,9 @@ class FirestoreSyncManager {
         final items = <InvoiceItemEntity>[];
         for (final doc in snap.docs) {
           final local = store.getInvoiceItemById(doc.id);
-          items.add(InvoiceItemEntity.fromFirestore(doc.id, doc.data(), local: local));
+          items.add(
+            InvoiceItemEntity.fromFirestore(doc.id, doc.data(), local: local),
+          );
         }
         if (items.isNotEmpty) store.upsertInvoiceItems(items);
       } catch (e) {
@@ -1624,7 +2406,9 @@ class FirestoreSyncManager {
       try {
         final snap = await fs.collection('surat_jalan').get(opsi);
         for (final doc in snap.docs) {
-          store.upsertSuratJalan(SuratJalanEntity.fromFirestore(doc.id, doc.data()));
+          store.upsertSuratJalan(
+            SuratJalanEntity.fromFirestore(doc.id, doc.data()),
+          );
           sjCount++;
         }
       } catch (e) {
@@ -1648,7 +2432,9 @@ class FirestoreSyncManager {
       try {
         final snap = await fs.collection('debts').get(opsi);
         for (final doc in snap.docs) {
-          store.upsertHutangPiutang(HutangPiutangEntity.fromFirestore(doc.id, doc.data()));
+          store.upsertHutangPiutang(
+            HutangPiutangEntity.fromFirestore(doc.id, doc.data()),
+          );
           dCount++;
         }
       } catch (e) {
@@ -1659,7 +2445,9 @@ class FirestoreSyncManager {
       try {
         final snap = await fs.collection('suppliers').get(opsi);
         for (final doc in snap.docs) {
-          store.upsertSupplier(SupplierEntity.fromFirestore(doc.id, doc.data()));
+          store.upsertSupplier(
+            SupplierEntity.fromFirestore(doc.id, doc.data()),
+          );
           sCount++;
         }
       } catch (e) {
@@ -1670,7 +2458,9 @@ class FirestoreSyncManager {
       try {
         final snap = await fs.collection('production_tasks').get(opsi);
         for (final doc in snap.docs) {
-          store.upsertProductionTask(ProductionTaskEntity.fromFirestore(doc.id, doc.data()));
+          store.upsertProductionTask(
+            ProductionTaskEntity.fromFirestore(doc.id, doc.data()),
+          );
           prodCount++;
         }
       } catch (e) {
@@ -1681,7 +2471,9 @@ class FirestoreSyncManager {
       try {
         final snap = await fs.collection('retur_barang').get(opsi);
         for (final doc in snap.docs) {
-          store.upsertRetur(ReturBarangEntity.fromFirestore(doc.id, doc.data()));
+          store.upsertRetur(
+            ReturBarangEntity.fromFirestore(doc.id, doc.data()),
+          );
           rCount++;
         }
       } catch (e) {
@@ -1720,19 +2512,29 @@ class FirestoreSyncManager {
 
   /// Terapkan sinyal reset `system/meta` bila lebih baru dari reset terakhir HP ini dan dari sinkron pertamanya.
   @visibleForTesting
-  static Future<void> terapkanResetUntukTes(Map<String, dynamic>? meta, LocalSyncStore store) => _terapkanReset(meta, store);
+  static Future<void> terapkanResetUntukTes(
+    Map<String, dynamic>? meta,
+    LocalSyncStore store,
+  ) => _terapkanReset(meta, store);
 
-  static Future<void> _terapkanReset(Map<String, dynamic>? meta, LocalSyncStore store) async {
+  static Future<void> _terapkanReset(
+    Map<String, dynamic>? meta,
+    LocalSyncStore store,
+  ) async {
     final remoteResetTime = (meta?['lastResetTimestamp'] as num?)?.toInt() ?? 0;
     if (remoteResetTime == 0) return;
     final resetBy = meta?['resetBy'];
-    if (resetBy is! String || !FirebaseAuthManager.ownerEmails.contains(resetBy.trim().toLowerCase())) {
+    if (resetBy is! String ||
+        !FirebaseAuthManager.ownerEmails.contains(
+          resetBy.trim().toLowerCase(),
+        )) {
       return;
     }
     try {
       final prefs = await SharedPreferences.getInstance();
       final localResetTime = prefs.getInt('last_local_reset_timestamp') ?? 0;
-      final firstSyncTime = prefs.getInt('first_sync_timestamp') ?? 0x1fffffffffffff;
+      final firstSyncTime =
+          prefs.getInt('first_sync_timestamp') ?? 0x1fffffffffffff;
       if (remoteResetTime > math.max(localResetTime, firstSyncTime)) {
         // Tanda dulu, baru kosongkan: bila tanda gagal disimpan, reset tidak diulang tiap app dibuka
         // (dulu data HP terhapus lagi setiap kali, termasuk yang baru dicatat).
@@ -1751,22 +2553,52 @@ class FirestoreSyncManager {
   /// Koleksi transaksi yang dihapus saat mulai pemakaian. Profil, rekening (settings), karyawan, etalase,
   /// HPP standar, akun login, dan token notifikasi tetap.
   static const koleksiDataUji = [
-    'invoices', 'invoice_items', 'payments', 'surat_jalan', 'cashflow_transactions', 'debts', 'production_tasks',
-    'retur_barang', 'purchase_orders', 'stock_movements', 'stock_batches', 'task_invoice_refs', 'jurnal',
-    'activity_logs', 'hpp_customer', 'prospek', 'penawaran_supplier', 'aktivitas', 'opname_permintaan', 'opname_bersama',
+    'invoices',
+    'invoice_items',
+    'payments',
+    'surat_jalan',
+    'cashflow_transactions',
+    'debts',
+    'production_tasks',
+    'retur_barang',
+    'purchase_orders',
+    'stock_movements',
+    'stock_batches',
+    'task_invoice_refs',
+    'jurnal',
+    'activity_logs',
+    'hpp_customer',
+    'prospek',
+    'penawaran_supplier',
+    'aktivitas',
+    'opname_permintaan',
+    'opname_bersama',
   ];
 
   /// Owner: hapus data uji di cloud. Semua HP ikut mengosongkan datanya lewat sinyal `system/meta`.
   /// Nomor dokumen kembali ke 1. Stok barang jadi 0 (atau barang ikut dihapus bila [barang]).
   /// Galat dilempar (bukan ditelan) supaya owner tahu bila ada yang gagal dihapus.
-  static Future<int> hapusDataUji({bool kontak = false, bool barang = false}) async {
+  static Future<int> hapusDataUji({
+    bool kontak = false,
+    bool barang = false,
+  }) async {
     final fs = _tryFirestore();
-    if (fs == null) throw StateError('Tidak terhubung ke server. Sambungkan internet lalu coba lagi.');
+    if (fs == null) {
+      throw StateError(
+        'Tidak terhubung ke server. Sambungkan internet lalu coba lagi.',
+      );
+    }
     final meta = fs.collection('system').doc('meta');
     // Aturan Firestore: jurnal & log aktivitas hanya boleh dihapus owner selama jendela ini terbuka.
-    await meta.set({'resetSampai': DateTime.now().add(const Duration(minutes: 15)).millisecondsSinceEpoch}, SetOptions(merge: true));
+    await meta.set({
+      'resetSampai': DateTime.now()
+          .add(const Duration(minutes: 15))
+          .millisecondsSinceEpoch,
+    }, SetOptions(merge: true));
     var n = 0;
-    Future<void> hapus(Iterable<DocumentReference<Map<String, dynamic>>> refs) async {
+    Future<void> hapus(
+      Iterable<DocumentReference<Map<String, dynamic>>> refs,
+    ) async {
       final l = refs.toList();
       for (var i = 0; i < l.length; i += 400) {
         final b = fs.batch();
@@ -1780,10 +2612,20 @@ class FirestoreSyncManager {
 
     isApplyingRemoteChanges = true;
     try {
-      for (final k in [...koleksiDataUji, if (kontak) ...['customers', 'suppliers', 'harga_khusus'], if (barang) 'products']) {
-        await hapus((await fs.collection(k).get()).docs.map((d) => d.reference));
+      for (final k in [
+        ...koleksiDataUji,
+        if (kontak) ...['customers', 'suppliers', 'harga_khusus'],
+        if (barang) 'products',
+      ]) {
+        await hapus(
+          (await fs.collection(k).get()).docs.map((d) => d.reference),
+        );
       }
-      await hapus((await fs.collection('system').get()).docs.where((d) => d.id.startsWith('nomor_')).map((d) => d.reference));
+      await hapus(
+        (await fs.collection('system').get()).docs
+            .where((d) => d.id.startsWith('nomor_'))
+            .map((d) => d.reference),
+      );
       if (!barang) {
         final produk = (await fs.collection('products').get()).docs;
         for (var i = 0; i < produk.length; i += 400) {
@@ -1796,12 +2638,30 @@ class FirestoreSyncManager {
       }
       // Baca ulang dari server: jangan melapor berhasil kalau masih ada data yang tertinggal.
       final sisa = <String>[
-        for (final k in [...koleksiDataUji, if (kontak) ...['customers', 'suppliers', 'harga_khusus'], if (barang) 'products'])
-          if ((await fs.collection(k).limit(1).get(const GetOptions(source: Source.server))).docs.isNotEmpty) k,
+        for (final k in [
+          ...koleksiDataUji,
+          if (kontak) ...['customers', 'suppliers', 'harga_khusus'],
+          if (barang) 'products',
+        ])
+          if ((await fs
+                  .collection(k)
+                  .limit(1)
+                  .get(const GetOptions(source: Source.server)))
+              .docs
+              .isNotEmpty)
+            k,
       ];
-      if (sisa.isNotEmpty) throw StateError('Belum terhapus di cloud: ${sisa.join(', ')}. Pastikan HP lain tidak sedang dipakai, lalu ulangi.');
+      if (sisa.isNotEmpty) {
+        throw StateError(
+          'Belum terhapus di cloud: ${sisa.join(', ')}. Pastikan HP lain tidak sedang dipakai, lalu ulangi.',
+        );
+      }
       final waktu = DateTime.now().millisecondsSinceEpoch;
-      await meta.set({'lastResetTimestamp': waktu, 'resetBy': FirebaseAuthManager.getCurrentUserEmail(), 'resetSampai': 0}, SetOptions(merge: true));
+      await meta.set({
+        'lastResetTimestamp': waktu,
+        'resetBy': FirebaseAuthManager.getCurrentUserEmail(),
+        'resetSampai': 0,
+      }, SetOptions(merge: true));
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('last_local_reset_timestamp', waktu);
     } finally {
@@ -1903,8 +2763,7 @@ class FirestoreSyncService implements SyncService {
   Future<void> syncPurchaseOrder(
     PurchaseOrderEntity po,
     List<PurchaseOrderItemEntity> items,
-  ) =>
-      FirestoreSyncManager.syncPurchaseOrder(po, items);
+  ) => FirestoreSyncManager.syncPurchaseOrder(po, items);
 
   @override
   Future<void> syncCompanyProfile(CompanyProfileEntity profile) =>
@@ -1919,16 +2778,15 @@ class FirestoreSyncService implements SyncService {
     CashflowTransactionEntity? cashflowOngkir,
     PurchaseOrderEntity? po,
     List<PurchaseOrderItemEntity> poItems = const [],
-  }) =>
-      FirestoreSyncManager.commitBatch(
-        products: products,
-        batches: batches,
-        hutang: hutang,
-        cashflowBeli: cashflowBeli,
-        cashflowOngkir: cashflowOngkir,
-        po: po,
-        poItems: poItems,
-      );
+  }) => FirestoreSyncManager.commitBatch(
+    products: products,
+    batches: batches,
+    hutang: hutang,
+    cashflowBeli: cashflowBeli,
+    cashflowOngkir: cashflowOngkir,
+    po: po,
+    poItems: poItems,
+  );
 
   @override
   Future<bool> commitPaymentBatch({
@@ -1937,14 +2795,13 @@ class FirestoreSyncService implements SyncService {
     InvoiceEntity? invoice,
     HutangPiutangEntity? hutangPiutang,
     HutangPiutangEntity? hutangLebihBayar,
-  }) =>
-      FirestoreSyncManager.commitPaymentBatch(
-        payment: payment,
-        cashflow: cashflow,
-        invoice: invoice,
-        hutangPiutang: hutangPiutang,
-        hutangLebihBayar: hutangLebihBayar,
-      );
+  }) => FirestoreSyncManager.commitPaymentBatch(
+    payment: payment,
+    cashflow: cashflow,
+    invoice: invoice,
+    hutangPiutang: hutangPiutang,
+    hutangLebihBayar: hutangLebihBayar,
+  );
 
   @override
   Future<void> deleteDocFromCloud(String collection, String id) =>

@@ -1,0 +1,392 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>67_Catat_Kas_Masuk_Keluar — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[96px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar (64px) -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center gap-sm sticky top-0 z-30">
+      <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors shrink-0">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+      </button>
+      <div class="flex flex-col min-w-0">
+        <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+          Catat Transaksi Kas
+        </h1>
+        <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+          Pemasukan, Pengeluaran &amp; Transfer Bank
+        </p>
+      </div>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md tabular-nums">
+
+      <!-- 2. 3-Tab Mode Pill Switcher (44px, rounded 22px) -->
+      <section aria-label="Mode Transaksi Kas" class="h-11 p-1 rounded-2xl grid grid-cols-3 gap-1" style="background-color: #DCE2EA;">
+        <button id="tab-masuk" type="button" class="rounded-xl font-headline text-[12px] text-on-surface-muted hover:text-on-surface transition-colors">
+          Pemasukan
+        </button>
+        <button id="tab-keluar" type="button" class="rounded-xl bg-primary text-on-primary font-headline text-[12px] shadow-sm transition-colors">
+          Pengeluaran
+        </button>
+        <button id="tab-transfer" type="button" class="rounded-xl font-headline text-[12px] text-on-surface-muted hover:text-on-surface transition-colors">
+          Transfer Bank
+        </button>
+      </section>
+
+      <!-- 3. Hero Amount & Live Bank Card Bridge (Rich Gradient + 14% Translucent Bubble/Wave Motifs) -->
+      <section id="hero-card" aria-label="Nominal dan Rekening Kas" class="relative overflow-hidden rounded-2xl p-lg text-on-primary shadow-[0_10px_24px_rgba(155,11,36,0.24)] flex flex-col gap-md" style="background: linear-gradient(135deg, #9B0B24 0%, #680617 100%);">
+        <!-- Visible 14% Translucent Bubble & Wave Motif -->
+        <svg viewBox="0 0 360 180" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+          <circle cx="315" cy="24" r="54" fill="#FFFFFF"></circle>
+          <circle cx="264" cy="58" r="28" fill="#FFFFFF"></circle>
+          <path d="M0 132 Q95 92 195 128 T360 108 L360 180 L0 180 Z" fill="#FFFFFF"></path>
+        </svg>
+
+        <!-- Top Row: Selected Bank Pill + Live Balance Badge (Standard Mode) -->
+        <div id="hero-bank-row" class="relative z-10 flex items-center justify-between gap-xs">
+          <button type="button" class="inline-flex items-center gap-xs pl-1.5 pr-sm py-1 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-white hover:bg-white/20">
+            <span class="w-8 h-8 rounded-full bg-surface text-bank-bca font-headline text-[10px] font-extrabold flex items-center justify-center shrink-0">BCA</span>
+            <span class="font-headline text-[12px] whitespace-nowrap">BCA Utama (•••• 8821) ▾</span>
+          </button>
+          <span class="px-sm py-1 rounded-full bg-white/15 border border-white/20 text-white font-headline text-[11px] whitespace-nowrap shrink-0">
+            Saldo: Rp 314,8 Jt
+          </span>
+        </div>
+
+        <!-- Visual Bank-to-Bank Bridge (Shown in Transfer Bank mode) -->
+        <div id="hero-transfer-bridge" class="hidden relative z-10 flex items-center justify-between gap-xs bg-white/15 border border-white/20 rounded-xl p-sm">
+          <div class="flex items-center gap-xs min-w-0">
+            <span class="w-8 h-8 rounded-full bg-surface text-bank-bca font-headline text-[10px] font-extrabold flex items-center justify-center shrink-0">BCA</span>
+            <span class="font-headline text-[11px] text-white truncate">BCA Utama</span>
+          </div>
+          <div class="flex flex-col items-center shrink-0 px-xs">
+            <span class="font-headline text-[12px] text-white">──▶</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-[9px]">Gratis BI-FAST</span>
+          </div>
+          <div class="flex items-center gap-xs min-w-0 justify-end">
+            <span class="font-headline text-[11px] text-white truncate">Mandiri Ops</span>
+            <span class="w-8 h-8 rounded-full bg-surface text-bank-mandiri font-headline text-[9px] font-extrabold flex items-center justify-center shrink-0">MDR</span>
+          </div>
+        </div>
+
+        <!-- Center: Label + Giant Editable Amount + 4 Quick Preset Pills -->
+        <div class="relative z-10 flex flex-col gap-xs">
+          <label id="hero-amount-label" for="nominal-kas" class="font-label text-[12px] text-white/85">
+            Nominal Pengeluaran (Rp)
+          </label>
+          <input id="nominal-kas" type="text" value="Rp 1.450.000" class="w-full bg-transparent border-0 border-b border-white/30 px-0 py-1 font-headline text-[32px] leading-tight font-extrabold text-white focus:ring-0 focus:border-white placeholder:text-white/60">
+
+          <!-- 4 Quick Amount Preset Pills -->
+          <div class="grid grid-cols-4 gap-xs pt-xs">
+            <button type="button" data-add="50000" class="preset-btn h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 font-headline text-[11px] text-white">+50 Rb</button>
+            <button type="button" data-add="100000" class="preset-btn h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 font-headline text-[11px] text-white">+100 Rb</button>
+            <button type="button" data-add="500000" class="preset-btn h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 font-headline text-[11px] text-white">+500 Rb</button>
+            <button type="button" data-add="1000000" class="preset-btn h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 font-headline text-[11px] text-white">+1 Jt</button>
+          </div>
+        </div>
+
+        <!-- Bottom Impact Strip -->
+        <div class="relative z-10 pt-xs border-t border-white/20 flex items-center justify-between text-[11px] text-white/95">
+          <span id="hero-projection">Proyeksi Saldo BCA Setelah Transaksi: Rp 313.400.000</span>
+        </div>
+      </section>
+
+      <!-- 4. Structured Split Bento Detail Card -->
+      <section aria-label="Detail Transaksi Kas" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+
+        <!-- Row 1: Kategori Kas (50%) & Tanggal (50%) -->
+        <div class="grid grid-cols-2 gap-sm">
+          <div class="flex flex-col gap-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-[11px] text-on-surface-muted">Kategori Kas</span>
+              <button type="button" class="font-headline text-[10px] text-primary">+ Tambah</button>
+            </div>
+            <button type="button" class="h-11 px-sm rounded-md bg-surface-ice border border-border-platinum flex items-center justify-between gap-xs text-left">
+              <span class="font-headline text-[12px] text-on-surface truncate">Beli Tinta &amp; Bahan</span>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-xs">
+            <label for="tgl-kas" class="font-label text-[11px] text-on-surface-muted">Tanggal</label>
+            <div class="relative">
+              <input id="tgl-kas" type="text" value="01-12-2026" class="w-full h-11 px-sm pr-8 rounded-md bg-surface-ice border border-border-platinum font-headline text-[12px] text-on-surface">
+              <span class="material-symbols-outlined text-[16px] text-on-surface-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">calendar_today</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Itemized Purchase Breakdown -->
+        <div class="flex flex-col gap-xs">
+          <label for="rincian-item" class="font-label text-[11px] text-on-surface-muted">Rincian Barang / Item yang Dibeli</label>
+          <textarea id="rincian-item" rows="2" class="w-full p-md rounded-md bg-surface-ice border border-border-platinum text-body-sm text-on-surface leading-relaxed focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">1. Tinta PVC Crimson 5 Kaleng (@ Rp 190.000)
+2. Solvent M3 10 Liter (@ Rp 50.000)</textarea>
+        </div>
+
+        <!-- Row 3: Receipt Photo Attachment Card -->
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-[11px] text-on-surface-muted">Lampiran Bukti Struk / Nota</span>
+          <div class="grid grid-cols-2 gap-sm">
+            <button type="button" class="h-11 rounded-md bg-surface-ice border border-border-platinum flex items-center justify-center gap-xs font-headline text-[12px] text-on-surface hover:bg-surface-slate-peek">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">photo_camera</span>
+              <span>Kamera Struk</span>
+            </button>
+            <button type="button" class="h-11 rounded-md bg-info-container border border-info/20 flex items-center justify-center gap-xs font-headline text-[12px] text-info hover:bg-info/15">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">upload_file</span>
+              <span>Upload Galeri / PDF</span>
+            </button>
+          </div>
+
+          <!-- Live Attached Receipt Thumbnail Preview -->
+          <div class="mt-xs rounded-xl bg-success-container/45 border border-success/20 p-sm flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <div class="w-10 h-10 rounded-sm bg-surface border border-success/25 flex items-center justify-center text-on-success-container shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">receipt_long</span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span class="font-headline text-[12px] text-on-surface truncate">Struk_Toko_Tinta.jpg</span>
+                <span class="font-label text-[11px] text-on-success-container">420 KB · Terlampir ✓</span>
+              </div>
+            </div>
+            <button type="button" aria-label="Hapus lampiran" class="w-8 h-8 rounded-full bg-surface text-on-surface-muted flex items-center justify-center hover:text-primary shrink-0">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- 5. Recent Today's Cash Entries Mini-Strip -->
+      <section aria-label="2 Transaksi Kas Terakhir Hari Ini" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-title-sm text-on-surface">2 Transaksi Kas Terakhir Hari Ini</h2>
+          <span class="font-label text-[11px] text-info font-semibold">01-12-2026</span>
+        </div>
+
+        <div class="flex flex-col divide-y divide-border-platinum">
+          <div class="py-sm flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <span class="w-8 h-8 rounded-md bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">south_west</span>
+              </span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-headline text-[12px] text-on-surface truncate">DP 50% Kopi Kenangan JKT</span>
+                <span class="font-label text-[11px] text-on-surface-muted">BCA Utama · 14:20</span>
+              </div>
+            </div>
+            <span class="font-headline text-[12px] text-on-success-container shrink-0">+Rp 7.250.000</span>
+          </div>
+
+          <div class="pt-sm flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <span class="w-8 h-8 rounded-md bg-primary-container text-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">north_east</span>
+              </span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-headline text-[12px] text-on-surface truncate">Solar Armada Box &amp; Tol</span>
+                <span class="font-label text-[11px] text-on-surface-muted">Kas Kecil · 11:05</span>
+              </div>
+            </div>
+            <span class="font-headline text-[12px] text-primary shrink-0">−Rp 450.000</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom CTA -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface/95 backdrop-blur border-t border-border-platinum px-page-margin py-md z-40">
+      <button id="cta-submit" type="button" class="w-full h-12 rounded-xl text-on-primary font-headline text-title-sm shadow-lg flex items-center justify-center gap-xs" style="background: linear-gradient(135deg, #9B0B24 0%, #680617 100%);">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
+        <span id="cta-label">Simpan Pengeluaran Kas</span>
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const tabMasuk = document.getElementById('tab-masuk');
+      const tabKeluar = document.getElementById('tab-keluar');
+      const tabTransfer = document.getElementById('tab-transfer');
+      const heroCard = document.getElementById('hero-card');
+      const bankRow = document.getElementById('hero-bank-row');
+      const transferBridge = document.getElementById('hero-transfer-bridge');
+      const amountLabel = document.getElementById('hero-amount-label');
+      const ctaSubmit = document.getElementById('cta-submit');
+      const ctaLabel = document.getElementById('cta-label');
+      const projection = document.getElementById('hero-projection');
+
+      function setActiveMode(mode) {
+        [tabMasuk, tabKeluar, tabTransfer].forEach((btn) => {
+          btn.className = 'rounded-xl font-headline text-[12px] text-on-surface-muted hover:text-on-surface transition-colors';
+        });
+
+        if (mode === 'masuk') {
+          tabMasuk.className = 'rounded-xl bg-on-success-container text-on-primary font-headline text-[12px] shadow-sm transition-colors';
+          heroCard.style.background = 'linear-gradient(135deg, #0D8A4E 0%, #065F46 100%)';
+          ctaSubmit.style.background = 'linear-gradient(135deg, #0D8A4E 0%, #065F46 100%)';
+          bankRow.classList.remove('hidden');
+          transferBridge.classList.add('hidden');
+          amountLabel.textContent = 'Nominal Pemasukan (Rp)';
+          ctaLabel.textContent = 'Simpan Pemasukan Kas';
+          projection.textContent = 'Proyeksi Saldo BCA Setelah Transaksi: Rp 316.250.000';
+        } else if (mode === 'transfer') {
+          tabTransfer.className = 'rounded-xl bg-info text-on-primary font-headline text-[12px] shadow-sm transition-colors';
+          heroCard.style.background = 'linear-gradient(135deg, #2563EB 0%, #1E3A8A 100%)';
+          ctaSubmit.style.background = 'linear-gradient(135deg, #2563EB 0%, #1E3A8A 100%)';
+          bankRow.classList.add('hidden');
+          transferBridge.classList.remove('hidden');
+          amountLabel.textContent = 'Nominal Transfer Antar Bank (Rp)';
+          ctaLabel.textContent = 'Kirim Transfer Antar Bank';
+          projection.textContent = 'Saldo BCA: Rp 313,4 Jt · Mandiri Ops: Rp 142,9 Jt';
+        } else {
+          tabKeluar.className = 'rounded-xl bg-primary text-on-primary font-headline text-[12px] shadow-sm transition-colors';
+          heroCard.style.background = 'linear-gradient(135deg, #9B0B24 0%, #680617 100%)';
+          ctaSubmit.style.background = 'linear-gradient(135deg, #9B0B24 0%, #680617 100%)';
+          bankRow.classList.remove('hidden');
+          transferBridge.classList.add('hidden');
+          amountLabel.textContent = 'Nominal Pengeluaran (Rp)';
+          ctaLabel.textContent = 'Simpan Pengeluaran Kas';
+          projection.textContent = 'Proyeksi Saldo BCA Setelah Transaksi: Rp 313.400.000';
+        }
+      }
+
+      tabMasuk.addEventListener('click', () => setActiveMode('masuk'));
+      tabKeluar.addEventListener('click', () => setActiveMode('keluar'));
+      tabTransfer.addEventListener('click', () => setActiveMode('transfer'));
+
+      const nominalInput = document.getElementById('nominal-kas');
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const raw = parseInt(nominalInput.value.replace(/\D/g, ''), 10) || 0;
+          const next = raw + parseInt(btn.dataset.add, 10);
+          nominalInput.value = 'Rp ' + next.toLocaleString('id-ID');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

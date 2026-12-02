@@ -1,0 +1,78 @@
+﻿<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operasional Indopack</title>
+<link rel="stylesheet" href="dashboard.css">
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="brand"><img src="../../assets/logo_cupprint.png" alt="" width="32" height="32"><strong>Indopack</strong></div>
+    <nav aria-label="Menu utama">
+      <button data-page="dashboard" aria-current="page">Dashboard</button>
+      <button data-page="invoices">Invoices</button>
+      <button data-page="produksi">Produksi</button>
+    </nav>
+    <div class="role">Owner</div>
+  </aside>
+  <main>
+    <header class="top"><span>Operasional pabrik</span><span>Data contoh</span></header>
+    <section id="dashboard" aria-labelledby="dashboard-title">
+      <div class="intro"><div><p>Kamis, 19 November</p><h1 id="dashboard-title" tabindex="-1">Dashboard</h1></div><button class="action" data-page="invoices">Lihat invoices <span aria-hidden="true">→</span></button></div>
+      <dl class="metrics">
+        <div><dt>Kas dan bank</dt><dd>Rp42,5 jt</dd><small>3 rekening</small></div>
+        <div><dt>Piutang terbuka</dt><dd>Rp18,4 jt</dd><small>12 invoice</small></div>
+        <div><dt>Produksi hari ini</dt><dd>8 tugas</dd><small>2 perlu perhatian</small></div>
+        <div><dt>Siap kirim</dt><dd>3 pesanan</dd><small>2 belum punya surat jalan</small></div>
+      </dl>
+      <div class="overview">
+        <section class="dispatch" aria-labelledby="jadwal-title">
+          <div class="section-head"><h2 id="jadwal-title">Jadwal hari ini</h2><button data-page="produksi">Lihat produksi <span aria-hidden="true">↗</span></button></div>
+          <div class="timeline" aria-label="Kapasitas pada tiga mesin">
+            <div class="ticks"><span>Mesin</span><span>09.00</span><span>12.00</span><span>15.00</span><span>17.00</span></div>
+            <div class="track"><strong>01</strong><span class="lot" style="--start:0;--width:.63">Sablon PP 12 oz</span></div>
+            <div class="track"><strong>02</strong><span class="lot alert" style="--start:.08;--width:.91">Sablon PET 14 oz</span></div>
+            <div class="track"><strong>03</strong><span class="lot" style="--start:.22;--width:.41">Screening</span></div>
+          </div>
+        </section>
+        <section class="queue panel" aria-labelledby="queue-title">
+          <div class="section-head"><h2 id="queue-title">Perlu tindakan</h2><span>3 dokumen</span></div>
+          <div class="queue-row"><div><strong>Produksi lewat tenggat</strong><small>PRD-118 · Mesin 2</small></div><button data-page="produksi" aria-label="Buka produksi PRD-118">↗</button></div>
+          <div class="queue-row"><div><strong>Bahan kurang 1.000 pcs</strong><small>PRD-121 · Cup PET 14 oz</small></div><button data-page="produksi" aria-label="Buka produksi PRD-121">↗</button></div>
+          <div class="queue-row"><div><strong>Piutang lewat jatuh tempo</strong><small>INV-106 · Rp950.000</small></div><button data-page="invoices" aria-label="Buka invoices untuk INV-106">↗</button></div>
+        </section>
+        <section class="panel recent" aria-labelledby="aktivitas-title">
+          <div class="section-head"><h2 id="aktivitas-title">Pesanan berjalan</h2><button data-page="invoices">Semua invoices <span aria-hidden="true">→</span></button></div>
+          <div class="list-grid"><span>Invoice</span><span>Customer</span><span>Status</span><span>Sisa</span>
+            <strong>INV-109</strong><span>Kopi Nara</span><span class="state">Produksi</span><span>Rp2.400.000</span>
+            <strong>INV-108</strong><span>Ruang Temu</span><span class="state green">Siap kirim</span><span>Rp1.260.000</span>
+            <strong>INV-106</strong><span>Teras Pagi</span><span class="state red">Lewat tempo</span><span>Rp950.000</span>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section id="invoices" hidden aria-labelledby="invoices-title">
+      <div class="intro"><div><p>Penjualan</p><h1 id="invoices-title" tabindex="-1">Invoices</h1></div><span>3 invoice</span></div>
+      <section class="panel">
+        <div class="section-head"><h2>Daftar invoice</h2><span>Sisa tagihan</span></div>
+        <div class="list-grid"><span>Invoice</span><span>Customer</span><span>Status</span><span>Sisa</span>
+          <strong>INV-109</strong><span>Kopi Nara</span><span class="state">Produksi</span><span>Rp2.400.000</span>
+          <strong>INV-108</strong><span>Ruang Temu</span><span class="state green">Siap kirim</span><span>Rp1.260.000</span>
+          <strong>INV-106</strong><span>Teras Pagi</span><span class="state red">Lewat tempo</span><span>Rp950.000</span>
+        </div>
+      </section>
+    </section>
+    <section id="produksi" hidden aria-labelledby="produksi-title">
+      <div class="intro"><div><p>Jadwal dan pekerjaan</p><h1 id="produksi-title" tabindex="-1">Produksi</h1></div></div>
+      <section class="panel">
+        <div class="section-head"><h2>Tugas yang perlu perhatian</h2><span>2 tugas</span></div>
+        <div class="queue-row"><div><strong>PRD-118 · Sablon PET 14 oz</strong><small>Mesin 2 · 2.000 pcs tersisa</small></div><span class="state red">Lewat tenggat</span></div>
+        <div class="queue-row"><div><strong>PRD-121 · Cup PET 14 oz</strong><small>Belum terjadwal · kurang 1.000 pcs</small></div><span class="state">Tunggu bahan</span></div>
+      </section>
+    </section>
+  </main>
+</div>
+<script src="preview.js"></script>
+</body>
+</html>
+

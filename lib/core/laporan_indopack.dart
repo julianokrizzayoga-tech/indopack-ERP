@@ -12,14 +12,13 @@ import 'xlsx.dart' as xls;
 part 'laporan_indopack_pembukuan.dart';
 part 'laporan_indopack_stok.dart';
 
-const _merahTua = '980000';
 const _putih = 'FFFFFF';
-const _kuning = 'FFFF99';
-const _biruInput = '0000FF';
-const _biruTua = '1F3864';
-const _abuMuda = 'D9D9D9';
+const _kuning = 'FEF9C3';
+const _biruInput = '1D4ED8';
+const _abuMuda = 'F3F4F6';
+const _teksGelap = '111827';
 const _fmtQty = '#,##0';
-const _fmtRp = '"Rp"#,##0';
+const _fmtRp = '_("Rp"* #,##0_);_("Rp"* (#,##0);_("Rp"* "-"_);_(@_)';
 const _fmtTgl = 'dd/mm/yy';
 const _fmtTglPanjang = 'dd/mm/yyyy';
 
@@ -158,19 +157,43 @@ void _sel(xls.Worksheet ws, int r, int c, Object? v,
   } else if (v != null) {
     range.setText('$v');
   }
+  final isTeksKiri = v is String && (rata == null || rata == xls.HAlignType.left) && c > 1;
   final s = range.cellStyle
     ..bold = tebal
     ..backColor = latar
-    ..fontColor = warna
+    ..fontColor = warna ?? _teksGelap
     ..numberFormat = fmt
-    ..hAlign = rata
+    ..hAlign = rata ?? (v is String ? xls.HAlignType.left : null)
+    ..vAlign = xls.VAlignType.center
+    ..indent = isTeksKiri ? 1 : 0
     ..wrap = lipat;
   if (ukuran != null) s.fontSize = ukuran;
   s.borders.all.lineStyle = garis ? xls.LineStyle.thin : xls.LineStyle.none;
+  final pita = garis && latar == _abuMuda && tebal;
+  s.borderTop = pita ? xls.LineStyle.thin : xls.LineStyle.none;
+  s.borderBottom = pita ? xls.LineStyle.medium : xls.LineStyle.none;
 }
 
-void _kepala(xls.Worksheet ws, int r, int c, String v) =>
-    _sel(ws, r, c, v, tebal: true, latar: _merahTua, warna: _putih, rata: xls.HAlignType.center, lipat: true);
+const _merahDashboard = '8E0E24';
+const _merahTabelIndopack = '980000';
+const _rupiahDashboard = '_("Rp"* #,##0_);_("Rp"* (#,##0);_("Rp"* "-"_);_(@_)';
+
+/// Garis tipis otomatis Excel untuk tabel ringkasan, satu garis per sisi.
+void _gayaSelDashboard(xls.Worksheet ws, int r, int c, {bool teks = false}) {
+  final gaya = ws.getRangeByIndex(r, c).cellStyle;
+  gaya
+    ..vAlign = xls.VAlignType.center
+    ..indent = teks ? 1 : 0
+    ..borderTop = xls.LineStyle.none
+    ..borderBottom = xls.LineStyle.none;
+  gaya.borders.all.lineStyle = xls.LineStyle.thin;
+}
+
+void _kepala(xls.Worksheet ws, int r, int c, String v,
+    {String latar = _merahTabelIndopack, String warna = _putih}) {
+  _sel(ws, r, c, v, tebal: true, latar: latar, warna: warna, ukuran: 10.5, rata: xls.HAlignType.center, lipat: true);
+  ws.setMinimumRowHeight(r, 28);
+}
 
 void _kepalaGabung(xls.Worksheet ws, int r1, int c1, int r2, int c2, String v) {
   for (var r = r1; r <= r2; r++) {
@@ -181,31 +204,44 @@ void _kepalaGabung(xls.Worksheet ws, int r1, int c1, int r2, int c2, String v) {
   ws.merge(r1, c1, r2, c2);
 }
 
-/// Pita judul merah seperti baris judul di file Indopack.
+/// Dashboard memakai dua baris kop tanpa menggeser tabel.
+void _kopDashboard(xls.Worksheet ws, int akhir, String judul, List<int>? logo) =>
+    ws.applyIndoPackBanner(baris: 2, jumlahBaris: 2, kiri: 2, kanan: akhir, judul: judul, logo: logo);
+
+/// Pita judul laporan: latar Deep Crimson dan teks putih.
 void _band(xls.Worksheet ws, int r1, int c1, int r2, int c2, String? v) {
   for (var r = r1; r <= r2; r++) {
+    ws.setMinimumRowHeight(r, r1 == r2 ? 48 : 26);
     for (var c = c1; c <= c2; c++) {
-      _sel(ws, r, c, r == r1 && c == c1 ? v : null, tebal: true, latar: _merahTua, warna: _putih, ukuran: 13, rata: xls.HAlignType.center, lipat: true);
-      ws.getRangeByIndex(r, c).cellStyle.vAlign = xls.VAlignType.center; // template: judul di tengah pita, bukan di bawah
+      _sel(ws, r, c, r == r1 && c == c1 ? v : null,
+          tebal: true, latar: _merahDashboard, warna: _putih, ukuran: 14,
+          rata: xls.HAlignType.left, lipat: true, garis: false);
+      final s = ws.getRangeByIndex(r, c).cellStyle;
+      s.vAlign = xls.VAlignType.center;
+      s.indent = 1;
+      if (r == r2) {
+        s.borderBottom = xls.LineStyle.medium;
+      }
     }
   }
   ws.merge(r1, c1, r2, c2);
 }
 
 /// Garis tipis di sel [c1]..[c2] baris [r] tanpa mengubah isi/warna: baris total dan tabel NOTE jadi tertutup.
-void _garisBaris(xls.Worksheet ws, int r, int c1, int c2) {
+void _garisBaris(xls.Worksheet ws, int r, int c1, int c2, {bool total = false}) {
+  if (total) ws.setMinimumRowHeight(r, 26);
   for (var c = c1; c <= c2; c++) {
-    ws.getRangeByIndex(r, c).cellStyle.borders.all.lineStyle = xls.LineStyle.thin;
+    final s = ws.getRangeByIndex(r, c).cellStyle;
+    s.borders.all.lineStyle = total ? xls.LineStyle.none : xls.LineStyle.thin;
+    if (total) {
+      s.backColor ??= _abuMuda;
+      s.fontColor = _teksGelap;
+      s.bold = true;
+      s.borderTop = xls.LineStyle.thin;
+      s.borderBottom = xls.LineStyle.medium;
+      s.borderColor = _teksGelap;
+    }
   }
-}
-
-/// Logo Indopack selebar [lebar] piksel; tinggi mengikuti rasio asli PNG supaya tidak gepeng.
-void _logo(xls.Worksheet ws, List<int>? png, int baris, int kolom, double lebar, {double geserX = 0, double geserY = 0}) {
-  if (png == null || png.length < 24) return;
-  int u32(int i) => (png[i] << 24) | (png[i + 1] << 16) | (png[i + 2] << 8) | png[i + 3];
-  final w = u32(16), h = u32(20); // ukuran di header IHDR PNG
-  if (w <= 0 || h <= 0) return;
-  ws.addPicture(png, baris, kolom, lebar: lebar, tinggi: lebar * h / w, geserX: geserX, geserY: geserY);
 }
 
 double _tanggalExcel(String iso) {
@@ -221,8 +257,11 @@ Object? _tgl(String? s) {
 
 xls.Worksheet _sheet(xls.Workbook wb, String nama) {
   final pertama = wb.worksheets[0];
-  if (pertama.name == 'Sheet1') return pertama..name = nama;
-  return wb.worksheets.add()..name = nama;
+  final ws = pertama.name == 'Sheet1' ? (pertama..name = nama) : (wb.worksheets.add()..name = nama);
+  ws
+    ..showGridlines = true
+    ..fitToWidth = true;
+  return ws;
 }
 
 const _namaBulan = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];

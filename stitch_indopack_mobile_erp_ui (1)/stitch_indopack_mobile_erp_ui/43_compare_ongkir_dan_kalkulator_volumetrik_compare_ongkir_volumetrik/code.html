@@ -1,0 +1,277 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>43_Compare_Ongkir_dan_Kalkulator_Volumetrik — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-24 flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center gap-sm sticky top-0 z-30">
+      <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+      </button>
+      <div class="flex flex-col min-w-0">
+        <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+          Compare Ongkir &amp; Volumetrik
+        </h1>
+        <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+          Tujuan: Surabaya · 12 Dus (6.000 pcs)
+        </p>
+      </div>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Carton Dimension & Volumetric Comparison Bento Card -->
+      <section aria-label="Dimensi Koli dan Komparator Volumetrik" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="bg-surface-ice rounded-md px-md py-sm grid grid-cols-4 gap-xs text-center tabular-nums">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Panjang</span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">48 cm</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Lebar</span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">38 cm</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Tinggi</span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">42 cm</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">12 Dus</span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-primary">0,92 m³</span>
+          </div>
+        </div>
+
+        <!-- Side-by-Side Volumetric Mode Cards -->
+        <div class="grid grid-cols-2 gap-sm tabular-nums">
+          <div class="bg-stub-rose border border-primary/20 rounded-lg px-md py-sm flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Kargo Darat (/4.000)
+            </span>
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-primary">
+              229,8 kg
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Berat Aktual: 144 kg
+            </span>
+          </div>
+
+          <div class="bg-info-container border border-info/20 rounded-lg px-md py-sm flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Kargo Udara (/6.000)
+            </span>
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-info">
+              153,2 kg
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-info">
+              Selisih −76,6 kg
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. High-Craft Carrier Comparison Bento Cards -->
+      <section aria-label="Perbandingan Tarif Ekspedisi" class="flex flex-col gap-md">
+
+        <!-- Card 1: Dakota Cargo (Best Value) -->
+        <article class="bg-surface rounded-xl border-2 border-on-success-container px-lg py-md shadow-[0_6px_16px_rgba(15,23,42,0.06)] flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDHVHmCAmAW935DyPkYU1MgdXFjMMVKBmDMx9fBr2UzBRvHOrVN_2q-InxlxT8KKCAjDj__3kTJmAe9FNJvY9NmctUbp1q53F5iX3nzUjrckhu9Jk2wLdUWPhePf5F97Y7ycUEM1R65AO0WbldLH9voNNYMKQkCqBLe0T-SXSu2cyhI0ZRrTkqU1XWbJw2QO8rhYNmBxUXwW-3Xa9ad2GfH5PhrkuLA9nBtYdE0CRjO1BL2xOxBSrPpXS_9Cg" alt="Logo Dakota Cargo" class="w-11 h-11 rounded-md bg-surface border border-border-platinum object-cover shrink-0">
+            <div class="flex flex-col gap-xs min-w-0">
+              <div class="flex items-center gap-xs flex-wrap">
+                <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm">
+                  Termurah
+                </span>
+                <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm tabular-nums">
+                  Hemat Rp 184.000
+                </span>
+              </div>
+              <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                Dakota Cargo
+              </h2>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                Darat (/4.000) · Est. 2–3 Hari · Rp 2.800/kg
+              </span>
+            </div>
+          </div>
+          <span data-design-text-token="title-md" class="font-headline text-title-md text-on-success-container tabular-nums whitespace-nowrap shrink-0">
+            Rp 644.000
+          </span>
+        </article>
+
+        <!-- Card 2: Indah Cargo -->
+        <article class="bg-surface rounded-xl border border-border-platinum px-lg py-md shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCMDZ02ra44Wx3W5v3_44rsDFQMqRhbsE07QMWArUHEmULhWLjGX4piUp-PK7U5YVDUDGqcI5NXigm8dRCW1ZfHx6J8cczERYNAxTH05t_TpzYyWxYWkOttrnRpe6tamuICi2JIUyIRVDnFKjJNjk7Kf0cZQUPC5O9FgIYKVmADUCF7LQOIotEO1gCUNTNgyza0h22d-kXMXxK7Vg7qnjtGYaUgITGxws_mJmRT-1SEY7Z1CbgnF0UWpXl5IhLJ" alt="Logo Indah Logistik" class="w-11 h-11 rounded-md bg-surface border border-border-platinum object-cover shrink-0">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                Indah Cargo
+              </h2>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                Darat (/4.000) · Est. 2–4 Hari · Rp 3.100/kg
+              </span>
+            </div>
+          </div>
+          <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface tabular-nums whitespace-nowrap shrink-0">
+            Rp 713.000
+          </span>
+        </article>
+
+        <!-- Card 3: J&T Cargo -->
+        <article class="bg-surface rounded-xl border border-border-platinum px-lg py-md shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBKrGKEpM6HcnvCPhzy43wKRQJnSK6E8atselUF4qY5P4ZMKAr970-M4c9tnaqgG46qiDQbHjMaYE5SEbGd2CyvOaxEi21PPr0RtYTojvmUkf7_bJcMPRF6HjgSHKPY9GscJzuLblwHNWWYBSVHmhz8GmrhqUhk9Fsb1rCViauEIdaaSwGKCit0d1T3JcGlMB4C-wCS7wUGEnSc5wWHD7Q2tGtGi4n5k3qUrLlXoSxSHK-8jq0C_Fp-nw" alt="Logo J&amp;T Cargo" class="w-11 h-11 rounded-md bg-surface border border-border-platinum object-cover shrink-0">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <div class="flex items-center gap-xs">
+                <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                  J&amp;T Cargo
+                </h2>
+                <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-info-container text-info font-headline text-label-sm">
+                  Tercepat
+                </span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                Kargo Kilat · Est. 1–2 Hari · Rp 3.400/kg
+              </span>
+            </div>
+          </div>
+          <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface tabular-nums whitespace-nowrap shrink-0">
+            Rp 782.000
+          </span>
+        </article>
+
+      </section>
+
+    </main>
+
+    <!-- 4. Sticky Bottom CTA -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface border-t border-border-platinum px-page-margin py-md z-30">
+      <button type="button" class="w-full h-12 rounded-xl bg-primary text-on-primary font-headline text-label-lg shadow-sm hover:bg-primary-deep transition-colors duration-state-change">
+        Pilih Dakota Cargo &amp; Terbitkan SJ
+      </button>
+    </div>
+
+  </div>
+
+
+</body></html>

@@ -250,7 +250,7 @@ Future<void> terimaSheet(BuildContext context, SuratJalanEntity sj) {
   );
 }
 
-// ───────────────────────── Notifikasi ─────────────────────────
+// ───────────────────────── Notifikasi (Stitch 08b_pusat_notifikasi_realtime) ─────────────────────────
 
 class NotifikasiScreen extends StatelessWidget {
   const NotifikasiScreen({super.key});
@@ -265,42 +265,265 @@ class NotifikasiScreen extends StatelessWidget {
               .where((h) => h.tipe == 'HUTANG' && h.status == 'Belum Lunas' && (h.jatuhTempo ?? '').isNotEmpty && normalTanggal(h.jatuhTempo!).compareTo(besok) <= 0)
               .toList();
           final isi = list.where((t) => !(gk.isOperator && t.rute != 'production' && t.rute != 'tugas_saya')).toList();
-          return GkPage(
-            title: 'Notifikasi',
-            subtitle: '${isi.length + hutang.length} perlu ditindak',
-            back: true,
-            children: [
-              if (isi.isEmpty && hutang.isEmpty) const EmptyState(icon: Icons.notifications_none_rounded, title: 'Semua beres', message: 'Tidak ada yang perlu ditindak sekarang.'),
-              if (hutang.isNotEmpty && !gk.isOperator) ...[
-                const SectionHeader('Jatuh tempo'),
-                GkList(children: [
-                  for (final h in hutang)
-                    GkTile(
-                      leading: const IconBox(Icons.event_busy_rounded, soft: Soft.red),
-                      title: normalTanggal(h.jatuhTempo!).compareTo(hari) < 0 ? 'Hutang lewat tempo' : 'Hutang jatuh tempo ${normalTanggal(h.jatuhTempo!) == hari ? 'hari ini' : 'besok'}',
-                      sub: '${h.pihak} · ${rp(h.nominal)}',
-                      onTap: () => bukaRute(context, 'hutang_piutang'),
-                    ),
-                ]),
-              ],
-              for (final w in [0, 1, 2])
-                if (isi.any((t) => t.waktu == w)) ...[
-                SectionHeader(Tindakan.namaWaktu[w]),
-                GkList(children: [
-                  for (final t in isi.where((t) => t.waktu == w))
-                    GkTile(
-                      leading: IconBox(Icons.notifications_active_outlined, soft: t.rute == 'approvals' ? Soft.ink : Soft.amber),
-                      title: t.judul,
-                      sub: t.keterangan,
-                      trailing: CountBadge(t.jumlah),
-                      onTap: () => bukaRute(context, t.rute),
-                    ),
-                ]),
-              ],
-            ],
+          final total = isi.length + hutang.length;
+          final jmlHariIni = isi.where((t) => t.waktu == 0).length;
+          final jmlLain = isi.where((t) => t.waktu != 0).length;
+
+          return Scaffold(
+            backgroundColor: GK.ground,
+            body: SafeArea(
+              bottom: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 768),
+                  child: Column(
+                    children: [
+                      Container(
+                        constraints: const BoxConstraints(minHeight: 64),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: GK.surface,
+                          border: Border(bottom: BorderSide(color: GK.line)),
+                        ),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: 'Kembali',
+                              onPressed: () => Navigator.maybePop(context),
+                              style: IconButton.styleFrom(
+                                backgroundColor: GK.segBg,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(color: GK.line),
+                                ),
+                              ),
+                              icon: Icon(Icons.arrow_back_rounded, size: 20, color: GK.ink),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Pusat Notifikasi',
+                                    style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w700, color: GK.ink),
+                                  ),
+                                  Text(
+                                    '$total perlu ditindak · Real-Time',
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: GK.muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: _NotifStatTile(count: hutang.length, label: 'Jatuh Tempo', soft: Soft.amber)),
+                                const SizedBox(width: 8),
+                                Expanded(child: _NotifStatTile(count: jmlHariIni, label: 'Hari Ini', soft: Soft.sky)),
+                                const SizedBox(width: 8),
+                                Expanded(child: _NotifStatTile(count: jmlLain, label: 'Terjadwal', soft: Soft.ok)),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            if (total == 0)
+                              const EmptyState(
+                                icon: Icons.notifications_none_rounded,
+                                title: 'Semua beres',
+                                message: 'Tidak ada yang perlu ditindak sekarang.',
+                              ),
+                            if (hutang.isNotEmpty && !gk.isOperator) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Text(
+                                  'Jatuh tempo',
+                                  style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w700, color: GK.muted),
+                                ),
+                              ),
+                              for (final h in hutang) ...[
+                                _NotifBentoCard(
+                                  soft: Soft.red,
+                                  badgeLabel: 'Hutang Supplier',
+                                  icon: Icons.event_busy_rounded,
+                                  title: normalTanggal(h.jatuhTempo!).compareTo(hari) < 0
+                                      ? 'Hutang lewat tempo'
+                                      : 'Hutang jatuh tempo ${normalTanggal(h.jatuhTempo!) == hari ? 'hari ini' : 'besok'}',
+                                  sub: '${h.pihak} · ${rp(h.nominal)}',
+                                  onTap: () => bukaRute(context, 'hutang_piutang'),
+                                ),
+                                const SizedBox(height: 10),
+                              ],
+                            ],
+                            for (final w in [0, 1, 2])
+                              if (isi.any((t) => t.waktu == w)) ...[
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                                  child: Text(
+                                    Tindakan.namaWaktu[w],
+                                    style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w700, color: GK.muted),
+                                  ),
+                                ),
+                                for (final t in isi.where((t) => t.waktu == w)) ...[
+                                  _NotifBentoCard(
+                                    soft: t.rute == 'approvals' ? Soft.amber : Soft.sky,
+                                    badgeLabel: t.rute == 'approvals' ? 'Approval Owner' : 'Tindakan',
+                                    count: t.jumlah,
+                                    icon: Icons.notifications_active_outlined,
+                                    title: t.judul,
+                                    sub: t.keterangan,
+                                    onTap: () => bukaRute(context, t.rute),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
+                              ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           );
         },
       );
+}
+
+class _NotifStatTile extends StatelessWidget {
+  const _NotifStatTile({required this.count, required this.label, required this.soft});
+  final int count;
+  final String label;
+  final Soft soft;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: soft.bg,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$count',
+            style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w700, color: soft.fg),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: soft.fg),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NotifBentoCard extends StatelessWidget {
+  const _NotifBentoCard({
+    required this.soft,
+    required this.badgeLabel,
+    required this.icon,
+    required this.title,
+    required this.sub,
+    required this.onTap,
+    this.count = 0,
+  });
+
+  final Soft soft;
+  final String badgeLabel;
+  final IconData icon;
+  final String title;
+  final String sub;
+  final VoidCallback onTap;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: GK.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: GK.line),
+            boxShadow: const [BoxShadow(color: Color(0x0A0F172A), offset: Offset(0, 4), blurRadius: 12)],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                color: soft.bg,
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(color: GK.surface, borderRadius: BorderRadius.circular(10)),
+                          child: Icon(icon, size: 18, color: soft.fg),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: GK.surface, borderRadius: BorderRadius.circular(999)),
+                          child: Text(
+                            badgeLabel,
+                            style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: soft.fg),
+                          ),
+                        ),
+                        const Spacer(),
+                        if (count > 0) CountBadge(count),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      title,
+                      style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      sub,
+                      style: TextStyle(fontSize: 12, color: GK.muted),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                color: GK.segBg,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Ketuk untuk tindak lanjuti', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: GK.muted)),
+                    Icon(Icons.arrow_forward_rounded, size: 16, color: GK.red),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 void _cetakSj(BuildContext context, SuratJalanEntity s) {

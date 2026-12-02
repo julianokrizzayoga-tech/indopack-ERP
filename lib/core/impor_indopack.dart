@@ -165,6 +165,13 @@ class KasImpor {
 /// kolom Sisa / Nilai Stock per baris. Baris TOTAL yang tidak sama (rumus SUM tidak mencakup semua baris) jadi peringatan.
 class AngkaExcel {
   double? kas, piutang, hutang, nilaiStok;
+  double? totalTertulisPiutang;
+
+  double? get selisihTotalPiutang {
+    final jumlahBaris = piutang;
+    final total = totalTertulisPiutang;
+    return jumlahBaris == null || total == null ? null : jumlahBaris - total;
+  }
 }
 
 void _cekBarisTotal(DataImporIndopack d, String sheet, double? barisTotal, double jumlahKolom) {
@@ -417,7 +424,8 @@ void _bacaPiutang(List<List<String>> rows, Map<String, List<BarisInvoiceImpor>> 
   for (var b = j.baris + 1; b < rows.length; b++) {
     final r = rows[b];
     if (r.isNotEmpty && _norm(r.first) == 'TOTAL') {
-      _cekBarisTotal(d, 'PIUTANG', bacaAngka(_sel(r, k['SISA PIUTANG'])), jumlahSisa);
+      d.excel.totalTertulisPiutang = bacaAngka(_sel(r, k['SISA PIUTANG']));
+      _cekBarisTotal(d, 'PIUTANG', d.excel.totalTertulisPiutang, jumlahSisa);
       break;
     }
     final customer = rapikanNama(_sel(r, k['CUSTOMER']));
@@ -629,9 +637,13 @@ String penandaPembukaan(String tanggalMulai, StatusPembukaan s) => '[$PENANDA_IM
 
 bool invoiceImpor(InvoiceEntity inv) => inv.id.startsWith(ID_INVOICE_IMPOR);
 
-/// Invoice impor "Sudah diproduksi, belum dikirim": stoknya sudah keluar di Excel saat produksi selesai,
-/// jadi tidak dipesan dan tidak dipotong lagi saat dikirim.
-bool stokSudahKeluarPembukaan(InvoiceEntity inv) => invoiceImpor(inv) && bacaPenanda(inv.catatan)?.status == StatusPembukaan.diproduksi;
+const PENANDA_VPS_POTONG_STOK = '[VPS_STOCK_DEDUCTED]';
+
+/// Invoice impor "Sudah diproduksi, belum dikirim" ATAU invoice yang stoknya sudah dipotong di Web Admin VPS:
+/// stoknya sudah keluar, jadi tidak dipesan dan tidak dipotong lagi saat dikirim di APK.
+bool stokSudahKeluarPembukaan(InvoiceEntity inv) =>
+    (invoiceImpor(inv) && bacaPenanda(inv.catatan)?.status == StatusPembukaan.diproduksi) ||
+    (inv.catatan?.contains(PENANDA_VPS_POTONG_STOK) ?? false);
 
 /// Invoice impor yang tidak boleh membuat tugas produksi (sudah dikirim / sudah diproduksi).
 bool tanpaProduksiPembukaan(InvoiceEntity inv) => invoiceImpor(inv) && bacaPenanda(inv.catatan)?.status != StatusPembukaan.belumProduksi;

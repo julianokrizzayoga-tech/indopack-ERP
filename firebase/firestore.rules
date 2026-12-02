@@ -2,39 +2,81 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Hanya akun yang terdaftar di sini yang boleh membaca/mengubah data Indopack.
-    // Sebelumnya semua akun yang berhasil login punya akses penuh.
-    // Tambah/hapus email di daftar ini lalu deploy ulang rules untuk mengatur akses.
-    // Staf yang ditambah owner dari app (menu Staf): email → 'ADMIN' | 'OPERATOR'.
+    // ===============================================================
+    // Assumed Data Model (Cloud Firestore `indopack-lestari`)
+    // ===============================================================
+    // - staf/daftar: { emails: map<email, 'ADMIN'|'OPERATOR'>, updatedAt: number }
+    // - users/{email}: { email?: string, role?: string, isActive?: bool, updatedAt?: number }
+    // - invoices/{id}: { tanggal?: string, statusApproval?: string, accOwner?: bool, versi?: number, ... }
+    // - cashflow_transactions/{id}: { tanggal?: string, nominal?: number, statusApproval?: string, ... }
+    // - debts/{id}, purchase_orders/{id}: { versi?: number, tanggal?: string, tanggalPesan?: string, ... }
+    // - suppliers/{id}, penawaran_supplier/{id}, hpp_customer/{id}, hpp_standar/{id}, bank_accounts/{id}
+    // - settings/{doc}: payment_methods (isStaff read, isAdminKantor write), lainnya isAdminKantor read/write
+    // - company_profile/{doc}: main (isStaff read, isAdminKantor write), lainnya isAdminKantor read/write
+    // - jurnal/{id}: append-only akuntansi (isAdminKantor read/create; TUTUP-* hanya isOwner; delete resetTerbuka)
+    // - system/{doc}: kunci_backup (Owner read/write), meta & tutup_buku (Staff read, Owner write),
+    //   import_hashes (Staff read, isAdminKantor write), nomor_* (Staff read/create/monotonic seq update)
+    // - customers/{id}, karyawan/{id}, opname_permintaan/{id}, activity_logs/{logId},
+    //   batas_upload/{uid}, storefront/{doc}, prospek/{id}
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+
+    // Staf yang ditambah owner dari app (menu Staf): email -> 'ADMIN' | 'OPERATOR'.
     function stafTambahan() {
       return exists(/databases/$(database)/documents/staf/daftar)
         ? get(/databases/$(database)/documents/staf/daftar).data.get('emails', {})
         : {};
     }
 
-    function isStaff() {
-      return request.auth != null
-        && request.auth.token.email != null
-        // Staf tambahan wajib email terverifikasi: tanpa ini, email yang belum punya akun bisa didaftarkan orang lain.
-        // Empat email tetap di bawah sudah punya akun, jadi tidak bisa didaftarkan ulang.
-        && ((request.auth.token.email.lower() in stafTambahan() && request.auth.token.email_verified == true)
-          || request.auth.token.email.lower() in [
-          'andrisyah484@gmail.com',
-          'julianokrizzayoga@gmail.com',
-          'rafkazrul@gmail.com',
-          // Operator (hanya jadwal produksi di app); samakan dengan operatorEmails di app Flutter
-          'indopacklestari56@gmail.com'
-        ]);
+    // Nonaktifkan akses jika dokumen users/{email} ada dan memiliki isActive == false (boolean).
+    // Jika dokumen belum ada atau isActive belum terset / true, izinkan selama lolos whitelist staf.
+    function isUserActive() {
+      return isAuthenticated()
+        && (!exists(/databases/$(database)/documents/users/$(request.auth.token.email.lower()))
+            || get(/databases/$(database)/documents/users/$(request.auth.token.email.lower())).data.get('isActive', true) != false);
     }
 
-    // Owner: yang boleh menyetujui/menolak, menghapus kas, dan mengizinkan customer tanpa DP.
-    // Samakan dengan OWNER_EMAILS di FirebaseAuthManager.kt.
-    function isOwner() {
-      return isStaff() && request.auth.token.email.lower() in [
+    // Daftar email owner tetap (samakan dengan ownerEmails di auth_manager.dart).
+    function isOwnerEmail() {
+      return isAuthenticated() && request.auth.token.email.lower() in [
         'andrisyah484@gmail.com',
         'julianokrizzayoga@gmail.com',
-        'rafkazrul@gmail.com'
+        'rafkazrul@gmail.com',
+        'dinaardiva@gmail.com'
       ];
+    }
+
+    // Hanya akun yang terdaftar di daftar tetap atau staf/daftar (terverifikasi) dan aktif yang boleh membaca/mengubah data Indopack.
+    function isStaff() {
+      return isAuthenticated()
+        && (isOwnerEmail()
+            // Operator (hanya jadwal produksi di app); samakan dengan operatorEmails di app Flutter
+            || request.auth.token.email.lower() == 'indopacklestari56@gmail.com'
+            // Staf tambahan wajib email terverifikasi: tanpa ini, email yang belum punya akun bisa didaftarkan orang lain.
+            || (request.auth.token.email_verified == true && request.auth.token.email.lower() in stafTambahan()))
+        && isUserActive();
+    }
+
+    // Owner: yang boleh menyetujui/menolak, menghapus kas, mengatur staf, dan tutup buku.
+    function isOwner() {
+      return isOwnerEmail() && isUserActive();
+    }
+
+    // Admin kantor (Owner atau stafTambahan bertipe ADMIN); seluruh Operator diblokir.
+    function isAdminKantor() {
+      return isAuthenticated()
+        && (isOwnerEmail()
+            || (request.auth.token.email.lower() != 'indopacklestari56@gmail.com'
+                && request.auth.token.email_verified == true
+                && stafTambahan().get(request.auth.token.email.lower(), '') == 'ADMIN'))
+        && isUserActive();
     }
 
     // Jendela hapus data uji (menu Backup & data > Mulai pemakaian), dibuka owner 15 menit.
@@ -58,22 +100,6 @@ service cloud.firestore {
       return isOwner()
         || !(menunggu(resource.data.get('statusApproval', ''))
              && diputuskan(request.resource.data.get('statusApproval', '')));
-    }
-
-    // Log aktivitas hanya boleh ditambah, tidak boleh diubah atau dihapus siapa pun
-    match /activity_logs/{logId} {
-      allow read, create: if isStaff();
-      allow update: if false;
-      allow delete: if resetTerbuka();
-    }
-
-    // Jurnal akuntansi: hanya boleh ditambah. Koreksi lewat jurnal balik, bukan diubah/dihapus.
-    match /jurnal/{id} {
-      allow read: if isStaff();
-      // Penanda tutup buku (TUTUP-yyyy-MM-dd) hanya boleh dibuat Owner
-      allow create: if isStaff() && (!id.matches('TUTUP-.*') || isOwner());
-      allow update: if false;
-      allow delete: if resetTerbuka();
     }
 
     // Tanda ACC Owner hanya boleh diisi Owner. Aplikasi memeriksa ulang invoice "Disetujui" yang menurut aturan
@@ -100,33 +126,217 @@ service cloud.firestore {
 
     function periodeTerbuka(tgl) {
       let kunci = tanggalKunciTutupBuku();
-      return kunci == '' || !(tgl is string) || tgl == '' || tgl > kunci;
+      return kunci == '' || (tgl is string && (tgl == '' || tgl > kunci));
     }
 
     function dokumenPeriodeTerbuka() {
-      return periodeTerbuka(resource.data.get('tanggal', ''))
-        && periodeTerbuka(request.resource.data.get('tanggal', ''));
+      let kunci = tanggalKunciTutupBuku();
+      let tglLama = resource.data.get('tanggal', '');
+      let tglBaru = request.resource.data.get('tanggal', '');
+      return kunci == ''
+        || ((tglLama is string && (tglLama == '' || tglLama > kunci))
+            && (tglBaru is string && (tglBaru == '' || tglBaru > kunci)));
+    }
+
+    // ===============================================================
+    // Domain Validators (Type Safety & Anti-DoS Bounds)
+    // ===============================================================
+
+    function isBoundedString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    function isOptionalNumber(data, field) {
+      return !(field in data) || data[field] == null || data[field] is number;
+    }
+
+    function isValidUserDoc(data) {
+      return data is map
+        && data.keys().size() <= 20
+        && isBoundedString(data, 'email', 160)
+        && isBoundedString(data, 'role', 40)
+        && isOptionalBool(data, 'isActive')
+        && isOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidInvoiceDoc(data) {
+      return data is map
+        && data.keys().size() <= 60
+        && isBoundedString(data, 'tanggal', 32)
+        && isBoundedString(data, 'statusApproval', 40)
+        && isBoundedString(data, 'catatan', 10000)
+        && isOptionalBool(data, 'accOwner')
+        && isOptionalNumber(data, 'versi')
+        && isOptionalNumber(data, 'totalAkhir');
+    }
+
+    function isValidCashflowDoc(data) {
+      return data is map
+        && data.keys().size() <= 40
+        && isBoundedString(data, 'tanggal', 32)
+        && isBoundedString(data, 'statusApproval', 40)
+        && isBoundedString(data, 'keterangan', 5000)
+        && isOptionalNumber(data, 'nominal');
+    }
+
+    function isValidDebtOrPoDoc(data) {
+      return data is map
+        && data.keys().size() <= 40
+        && isBoundedString(data, 'tanggal', 32)
+        && isBoundedString(data, 'tanggalPesan', 32)
+        && isBoundedString(data, 'catatan', 5000)
+        && isOptionalNumber(data, 'versi')
+        && isOptionalNumber(data, 'nominal')
+        && isOptionalNumber(data, 'totalHarga')
+        && (!('items' in data) || data.items == null || (data.items is list && data.items.size() <= 500));
+    }
+
+    function isValidJurnalDoc(data) {
+      return data is map
+        && data.keys().size() <= 20
+        && isBoundedString(data, 'kunci', 120)
+        && isBoundedString(data, 'tanggal', 32)
+        && isBoundedString(data, 'keterangan', 2000)
+        && (!('baris' in data) || data.baris == null || (data.baris is list && data.baris.size() <= 500));
+    }
+
+    function isValidCustomerDoc(data) {
+      return data is map
+        && data.keys().size() <= 40
+        && isBoundedString(data, 'namaCustomer', 200)
+        && isBoundedString(data, 'alamat', 2000)
+        && isOptionalBool(data, 'bolehTanpaDp')
+        && isOptionalNumber(data, 'batasKredit');
+    }
+
+    function isValidSupplierDoc(data) {
+      return data is map
+        && data.keys().size() <= 40
+        && isBoundedString(data, 'nama', 200)
+        && isBoundedString(data, 'catatan', 5000)
+        && isOptionalBool(data, 'isMarketing');
+    }
+
+    function isValidPenawaranDoc(data) {
+      return data is map
+        && data.keys().size() <= 30
+        && isBoundedString(data, 'supplier', 200)
+        && isBoundedString(data, 'catatan', 5000)
+        && isOptionalNumber(data, 'harga');
+    }
+
+    function isValidKaryawanDoc(data) {
+      return data is map
+        && data.keys().size() <= 35
+        && isBoundedString(data, 'nama', 200)
+        && isBoundedString(data, 'email', 160)
+        && isOptionalBool(data, 'aktif')
+        && isOptionalNumber(data, 'gajiPokok');
+    }
+
+    function isValidHppDoc(data) {
+      return data is map
+        && data.keys().size() <= 30
+        && isBoundedString(data, 'catatan', 5000)
+        && isOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidBankAccountDoc(data) {
+      return data is map
+        && data.keys().size() <= 30
+        && isBoundedString(data, 'nama', 160)
+        && isOptionalBool(data, 'aktif')
+        && isOptionalBool(data, 'utama');
+    }
+
+    function isValidSettingsDoc(data) {
+      return data is map
+        && data.keys().size() <= 40
+        && isOptionalNumber(data, 'updatedAt')
+        && (!('items' in data) || data.items == null || (data.items is list && data.items.size() <= 200));
+    }
+
+    function isValidCompanyProfileDoc(data) {
+      return data is map
+        && data.keys().size() <= 80
+        && isBoundedString(data, 'namaPerusahaan', 200)
+        && isOptionalBool(data, 'pkp')
+        && isOptionalNumber(data, 'updatedAt');
+    }
+
+    function isValidSystemDoc(doc, data) {
+      return data is map
+        && (doc != 'kunci_backup' || (data.keys().size() <= 10 && isBoundedString(data, 'kunci', 512)))
+        && (doc != 'meta' || (data.keys().size() <= 20 && isOptionalNumber(data, 'resetSampai') && isOptionalNumber(data, 'lastResetTimestamp')))
+        && (doc != 'tutup_buku' || (data.keys().size() <= 10 && isBoundedString(data, 'tanggalKunci', 32)))
+        && (!doc.matches('nomor_.*') || data.keys().size() <= 5);
+    }
+
+    function isValidGenericDoc(data) {
+      return data is map && data.keys().size() <= 80;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Profil & status aktif user: hanya Owner atau user bersangkutan; non-Owner dilarang mengubah isActive.
+    match /users/{email} {
+      allow read: if isOwner() || (isStaff() && request.auth.token.email.lower() == email.lower());
+      allow create: if (isOwner() || (isStaff()
+          && request.auth.token.email.lower() == email.lower()
+          && request.resource.data.get('isActive', true) != false))
+        && isValidUserDoc(request.resource.data);
+      allow update: if (isOwner() || (isStaff()
+          && request.auth.token.email.lower() == email.lower()
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isActive'])))
+        && isValidUserDoc(request.resource.data);
+      allow delete: if isOwner();
+    }
+
+    // Log aktivitas hanya boleh ditambah, tidak boleh diubah atau dihapus siapa pun
+    match /activity_logs/{logId} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidGenericDoc(request.resource.data);
+      allow update: if false;
+      allow delete: if resetTerbuka();
+    }
+
+    // Jurnal akuntansi: hanya boleh diakses Admin kantor/Owner; hanya ditambah (koreksi lewat jurnal balik).
+    match /jurnal/{id} {
+      allow read: if isAdminKantor();
+      // Penanda tutup buku (TUTUP-yyyy-MM-dd) hanya boleh dibuat Owner
+      allow create: if isAdminKantor() && (!id.matches('TUTUP-.*') || isOwner()) && isValidJurnalDoc(request.resource.data);
+      allow update: if false;
+      allow delete: if resetTerbuka();
     }
 
     match /invoices/{id} {
-      allow read: if isStaff();
-      allow create: if isStaff() && accOwnerSah();
-      allow update: if isStaff() && approvalSah() && accOwnerSah() && versiSah() && dokumenPeriodeTerbuka();
-      // Staf non-Owner hanya boleh menghapus Draft. Pesanan yang sudah diajukan/disetujui dibatalkan (status Batal), tidak dihapus.
-      allow delete: if (isOwner() || (isStaff() && resource.data.get('statusApproval', '') == 'Draft')) && periodeTerbuka(resource.data.get('tanggal', ''));
+      allow read: if isAdminKantor();
+      allow create: if isAdminKantor() && accOwnerSah() && isValidInvoiceDoc(request.resource.data);
+      allow update: if isAdminKantor() && approvalSah() && accOwnerSah() && versiSah() && dokumenPeriodeTerbuka() && isValidInvoiceDoc(request.resource.data);
+      // Staf non-Owner (Admin kantor) hanya boleh menghapus Draft. Pesanan yang sudah diajukan/disetujui dibatalkan (status Batal), tidak dihapus.
+      allow delete: if (isOwner() || (isAdminKantor() && resource.data.get('statusApproval', '') == 'Draft')) && periodeTerbuka(resource.data.get('tanggal', ''));
     }
 
     match /cashflow_transactions/{id} {
-      allow read, create: if isStaff();
-      allow update: if isStaff() && approvalSah() && dokumenPeriodeTerbuka();
+      allow read: if isAdminKantor();
+      allow create: if isAdminKantor() && periodeTerbuka(request.resource.data.get('tanggal', '')) && isValidCashflowDoc(request.resource.data);
+      allow update: if isAdminKantor() && approvalSah() && dokumenPeriodeTerbuka() && isValidCashflowDoc(request.resource.data);
       allow delete: if isOwner() && periodeTerbuka(resource.data.get('tanggal', ''));
     }
 
     match /customers/{id} {
       allow read: if isStaff();
-      allow create: if isOwner() || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == false);
-      allow update: if isOwner()
-        || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == resource.data.get('bolehTanpaDp', false));
+      allow create: if (isAdminKantor() || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == false))
+        && isValidCustomerDoc(request.resource.data);
+      allow update: if (isAdminKantor()
+          || (isStaff() && request.resource.data.get('bolehTanpaDp', false) == resource.data.get('bolehTanpaDp', false)))
+        && isValidCustomerDoc(request.resource.data);
       allow delete: if isOwner();
     }
 
@@ -134,36 +344,43 @@ service cloud.firestore {
     // Server toko tidak memegang kunci apa pun; ia meneruskan token login staf ke Firestore.
     match /storefront/{doc} {
       allow read: if true;
-      allow write: if isStaff();
+      allow create, update: if isStaff() && isValidGenericDoc(request.resource.data);
+      allow delete: if isStaff();
     }
 
     // Prospek (CRM). Formulir pesanan website menulis lewat server (api/orders.js) dengan service account,
     // yang tidak terkena rules. Publik tanpa login tidak boleh menulis langsung (dulu bisa: spam prospek palsu).
     match /prospek/{id} {
-      allow read, write: if isStaff();
+      allow read: if isStaff();
+      allow create, update: if isStaff() && isValidGenericDoc(request.resource.data);
+      allow delete: if isStaff();
     }
 
     // Data karyawan & gaji (payroll app Flutter): staf kantor saja, akun operator tidak boleh membaca gaji.
     match /karyawan/{id} {
-      allow read, write: if isStaff()
-        && request.auth.token.email.lower() != 'indopacklestari56@gmail.com'
-        && stafTambahan().get(request.auth.token.email.lower(), '') != 'OPERATOR';
+      // Operator (indopacklestari56@gmail.com atau stafTambahan OPERATOR) diblokir; hanya Admin kantor & Owner.
+      allow read: if isAdminKantor();
+      allow create, update: if isAdminKantor() && isValidKaryawanDoc(request.resource.data);
+      allow delete: if isAdminKantor();
     }
 
     // Daftar staf tambahan: dibaca staf (untuk peran), diubah hanya Owner.
     match /staf/{doc} {
       allow read: if isStaff();
-      allow write: if isOwner();
+      allow create, update: if isOwner() && isValidGenericDoc(request.resource.data);
+      allow delete: if isOwner();
     }
 
     // Selisih opname yang menunggu ACC: staf mengajukan, hanya Owner yang memutuskan atau menghapus.
     match /opname_permintaan/{id} {
-      allow read, create: if isStaff();
-      allow update, delete: if isOwner();
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidGenericDoc(request.resource.data);
+      allow update: if isOwner() && isValidGenericDoc(request.resource.data);
+      allow delete: if isOwner();
     }
 
-    // Sistem (penomoran, sinyal reset, kunci backup).
-    // Kunci enkripsi backup cloud dan sinyal reset (meta) hanya ditulis Owner.
+    // Sistem (penomoran, sinyal reset, kunci backup, tutup buku, import_hashes).
+    // Kunci enkripsi backup cloud, sinyal reset (meta), dan tutup_buku hanya ditulis Owner; import_hashes oleh Admin kantor/Owner.
     // Penghitung nomor_* hanya boleh naik (tidak boleh turun atau tetap) dan tidak boleh dihapus (kecuali reset total oleh Owner).
     // Boleh loncat lebih dari 1: app memakai max(server, urutan terbesar di HP) + 1 supaya penghitung baru tidak mulai dari 1.
     match /system/{doc} {
@@ -172,12 +389,18 @@ service cloud.firestore {
         && (doc != 'kunci_backup' || isOwner())
         && (doc != 'meta' || isOwner())
         && (doc != 'tutup_buku' || isOwner())
-        && (!doc.matches('nomor_.*') || (request.resource.data.get('seq', 0) is int && request.resource.data.get('seq', 0) >= 1));
+        && (doc != 'import_hashes' || isAdminKantor())
+        && (doc in ['kunci_backup', 'meta', 'tutup_buku', 'import_hashes'] || doc.matches('nomor_.*'))
+        && (!doc.matches('nomor_.*') || (request.resource.data.get('seq', 0) is int && request.resource.data.get('seq', 0) >= 1))
+        && isValidSystemDoc(doc, request.resource.data);
       allow update: if isStaff()
         && (doc != 'kunci_backup' || isOwner())
         && (doc != 'meta' || isOwner())
         && (doc != 'tutup_buku' || isOwner())
-        && (!doc.matches('nomor_.*') || request.resource.data.get('seq', 0) > resource.data.get('seq', 0));
+        && (doc != 'import_hashes' || isAdminKantor())
+        && (doc in ['kunci_backup', 'meta', 'tutup_buku', 'import_hashes'] || doc.matches('nomor_.*'))
+        && (!doc.matches('nomor_.*') || request.resource.data.get('seq', 0) > resource.data.get('seq', 0))
+        && isValidSystemDoc(doc, request.resource.data);
       allow delete: if resetTerbuka();
     }
 
@@ -187,25 +410,124 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Hutang/Piutang & PO: dilindungi optimistic locking `versi` pada update.
+    // Hutang/Piutang & PO: hanya Admin kantor/Owner, dilindungi optimistic locking `versi` pada update.
     match /debts/{id} {
-      allow read, create: if isStaff();
-      allow update: if isStaff() && versiSah();
-      allow delete: if isStaff();
+      allow read: if isAdminKantor();
+      allow create: if isAdminKantor() && isValidDebtOrPoDoc(request.resource.data);
+      allow update: if isAdminKantor() && versiSah() && isValidDebtOrPoDoc(request.resource.data);
+      allow delete: if isAdminKantor();
     }
 
     match /purchase_orders/{id} {
-      allow read, create: if isStaff();
-      allow update: if isStaff() && versiSah();
-      allow delete: if isStaff();
+      allow read: if isAdminKantor();
+      allow create: if isAdminKantor() && isValidDebtOrPoDoc(request.resource.data);
+      allow update: if isAdminKantor() && versiSah() && isValidDebtOrPoDoc(request.resource.data);
+      allow delete: if isAdminKantor();
     }
 
-    // Semua koleksi lain (produk, kas, utang/piutang, peran user, dll.).
+    // Supplier & penawaran harga vendor: hanya Admin kantor/Owner (Operator diblokir).
+    match /suppliers/{id} {
+      allow read: if isAdminKantor();
+      allow create, update: if isAdminKantor() && isValidSupplierDoc(request.resource.data);
+      allow delete: if isAdminKantor();
+    }
+
+    match /penawaran_supplier/{id} {
+      allow read: if isAdminKantor();
+      allow create, update: if isAdminKantor() && isValidPenawaranDoc(request.resource.data);
+      allow delete: if isAdminKantor();
+    }
+
+    // Data HPP (modal & margin): hanya Admin kantor/Owner (Operator diblokir).
+    match /hpp_customer/{id} {
+      allow read: if isAdminKantor();
+      allow create, update: if isAdminKantor() && isValidHppDoc(request.resource.data);
+      allow delete: if isAdminKantor();
+    }
+
+    match /hpp_standar/{id} {
+      allow read: if isAdminKantor();
+      allow create, update: if isAdminKantor() && isValidHppDoc(request.resource.data);
+      allow delete: if isAdminKantor();
+    }
+
+    // Rekening bank & pengaturan: hanya Admin kantor/Owner (kecuali settings/payment_methods boleh dibaca staf).
+    match /bank_accounts/{id} {
+      allow read: if isAdminKantor();
+      allow create, update: if isAdminKantor() && isValidBankAccountDoc(request.resource.data);
+      allow delete: if isAdminKantor();
+    }
+
+    match /settings/{doc} {
+      allow read: if doc == 'payment_methods' ? isStaff() : isAdminKantor();
+      allow create, update: if isAdminKantor() && isValidSettingsDoc(request.resource.data);
+      allow delete: if isOwner();
+    }
+
+    // Profil perusahaan: company_profile/main boleh dibaca staf (mesin/jam kerja produksi), ditulis hanya Admin kantor/Owner.
+    match /company_profile/{doc} {
+      allow read: if doc == 'main' ? isStaff() : isAdminKantor();
+      allow create, update: if isAdminKantor() && isValidCompanyProfileDoc(request.resource.data);
+      allow delete: if isOwner();
+    }
+
+    // Semua koleksi lain (produk, produksi, stok, retur, surat jalan, dll.).
     // Koleksi yang punya blok sendiri di atas dikecualikan: aturan Firestore digabung OR,
     // jadi tanpa pengecualian ini blok umum akan membuka semuanya lagi.
+    // Koleksi sensitif / mutasi bank / backup / AI Agent / tak dikenal dibatasi hanya untuk Admin kantor/Owner.
     match /{collection}/{document=**} {
-      allow read, write: if isStaff()
-        && !(collection in ['activity_logs', 'jurnal', 'invoices', 'cashflow_transactions', 'customers', 'karyawan', 'staf', 'system', 'opname_permintaan', 'batas_upload', 'debts', 'purchase_orders']);
+      allow read: if !(collection in [
+          'activity_logs', 'jurnal', 'invoices', 'cashflow_transactions',
+          'customers', 'storefront', 'prospek', 'karyawan', 'staf',
+          'system', 'opname_permintaan', 'batas_upload', 'debts',
+          'purchase_orders', 'suppliers', 'penawaran_supplier',
+          'hpp_customer', 'hpp_standar', 'bank_accounts', 'settings',
+          'company_profile', 'users'
+        ])
+        && (
+          (collection in [
+            'products', 'production_tasks', 'task_invoice_refs',
+            'stock_batches', 'stock_movements', 'retur_barang',
+            'opname_bersama', 'surat_jalan', 'aktivitas',
+            'harga_khusus', 'invoice_items', 'payments'
+          ] && isStaff())
+          || isAdminKantor()
+        );
+      allow create, update: if !(collection in [
+          'activity_logs', 'jurnal', 'invoices', 'cashflow_transactions',
+          'customers', 'storefront', 'prospek', 'karyawan', 'staf',
+          'system', 'opname_permintaan', 'batas_upload', 'debts',
+          'purchase_orders', 'suppliers', 'penawaran_supplier',
+          'hpp_customer', 'hpp_standar', 'bank_accounts', 'settings',
+          'company_profile', 'users'
+        ])
+        && isValidGenericDoc(request.resource.data)
+        && (
+          (collection in [
+            'products', 'production_tasks', 'task_invoice_refs',
+            'stock_batches', 'stock_movements', 'retur_barang',
+            'opname_bersama', 'surat_jalan', 'aktivitas',
+            'harga_khusus', 'invoice_items', 'payments'
+          ] && isStaff())
+          || isAdminKantor()
+        );
+      allow delete: if !(collection in [
+          'activity_logs', 'jurnal', 'invoices', 'cashflow_transactions',
+          'customers', 'storefront', 'prospek', 'karyawan', 'staf',
+          'system', 'opname_permintaan', 'batas_upload', 'debts',
+          'purchase_orders', 'suppliers', 'penawaran_supplier',
+          'hpp_customer', 'hpp_standar', 'bank_accounts', 'settings',
+          'company_profile', 'users'
+        ])
+        && (
+          (collection in [
+            'products', 'production_tasks', 'task_invoice_refs',
+            'stock_batches', 'stock_movements', 'retur_barang',
+            'opname_bersama', 'surat_jalan', 'aktivitas',
+            'harga_khusus', 'invoice_items', 'payments'
+          ] && isStaff())
+          || isAdminKantor()
+        );
     }
   }
 }

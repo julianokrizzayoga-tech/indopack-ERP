@@ -11,6 +11,7 @@ import 'entities.dart';
 import 'indopack_repository.dart';
 import 'jadwal_produksi.dart';
 import 'laporan_indopack.dart';
+import 'laporan_ppn_excel.dart';
 import 'xlsx.dart' as xls;
 
 const _bulanId = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -20,6 +21,7 @@ const _bulanEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July'
 enum ModulLaporan {
   pembukuanIndopack('Pembukuan format Indopack', 'PEMBUKUAN_INDOPACK_LESTARI'),
   stokIndopack('Stock Cup format Indopack', 'STOCK_CUP_INDOPACK_LESTARI'),
+  ppnBulanan('Rekap PPN bulanan', 'REKAP_PPN_BULANAN'),
   masterKatalog('Master Katalog Barang', 'Master_Katalog_Barang'),
   rekapMutasi('Rekap Mutasi Stok', 'Rekap_Mutasi_Stok'),
   kartuStok('Kartu Stok (Audit)', 'Kartu_Stok_Audit'),
@@ -127,7 +129,7 @@ class _G {
       ..hAlign = rata
       ..vAlign = tengahV ? xls.VAlignType.center : null
       ..numberFormat = fmt
-      ..indent = indent
+      ..indent = rata == xls.HAlignType.left ? math.max(1, indent) : indent
       ..wrap = wrap
       ..borderTop = atas
       ..borderBottom = bawah;
@@ -135,30 +137,39 @@ class _G {
   }
 }
 
-const _rupiah = '"Rp "#,##0';
+const _rupiah = '_("Rp"* #,##0_);_("Rp"* (#,##0);_("Rp"* "-"_);_(@_)';
 const _qty = '#,##0';
 const _persen = '0.0%';
 const _tanggal = 'dd/mm/yyyy';
-// Warna file Indopack (STOCK CUP & PEMBUKUAN): pita dan kepala tabel merah tua, tulisan putih.
-const _merahTua = '980000';
+// Standar Visual Korporat Bersih PT IndoPack Lestari (mengikuti 10_STOCK_OPNAME_SIMULASI.xlsx):
+const _merahAksen = '8E0E24';
 const _putih = 'FFFFFF';
+const _abuHeader = 'F3F4F6';
+const _pinkSubBanner = 'FDF2F4';
+const _teksGelap = '111827';
 
 /// Logo untuk baris judul tabel; diisi LaporanExcel.buat sebelum menulis sheet.
 /// shortcut: variabel modul, aman selama laporan dibuat satu per satu; jadikan parameter bila dibuat paralel.
 List<int>? _logoLaporan;
 
-const _header = _G(bold: true, size: 11, latar: _merahTua, warna: _putih, rata: xls.HAlignType.center, kotak: true, tengahV: true);
+const _header = _G(bold: true, size: 10.5, wrap: true, latar: _merahAksen, warna: _putih, rata: xls.HAlignType.center, kotak: true, atas: xls.LineStyle.thin, bawah: xls.LineStyle.medium, tengahV: true);
 const _teks = _G(kotak: true, tengahV: true, rata: xls.HAlignType.left);
 const _teksTengah = _G(kotak: true, tengahV: true, rata: xls.HAlignType.center);
 const _uang = _G(kotak: true, tengahV: true, rata: xls.HAlignType.right, fmt: _rupiah);
 const _jumlah = _G(kotak: true, tengahV: true, rata: xls.HAlignType.right, fmt: _qty);
 const _pct = _G(kotak: true, tengahV: true, rata: xls.HAlignType.right, fmt: _persen);
 const _tgal = _G(kotak: true, tengahV: true, rata: xls.HAlignType.center, fmt: _tanggal);
-const _peringatan = _G(bold: true, kotak: true, tengahV: true, rata: xls.HAlignType.right);
-const _totalDasar = _G(bold: true, size: 11, latar: _merahTua, warna: _putih, rata: xls.HAlignType.right, kotak: true, tengahV: true);
-const _banner = _G(bold: true, latar: _merahTua, warna: _putih, rata: xls.HAlignType.left, kotak: true, tengahV: true);
-const _ringkasLabel = _G(bold: true, latar: _merahTua, warna: _putih, rata: xls.HAlignType.left, kotak: true, tengahV: true);
-const _judul = _G(bold: true, size: 13, latar: _merahTua, warna: _putih, rata: xls.HAlignType.center, tengahV: true);
+const _peringatan = _G(bold: true, kotak: true, tengahV: true, rata: xls.HAlignType.right, warna: _merahAksen);
+const _totalDasar = _G(bold: true, size: 10.5, latar: _abuHeader, warna: _teksGelap, rata: xls.HAlignType.right, kotak: true, atas: xls.LineStyle.thin, bawah: xls.LineStyle.medium, tengahV: true);
+const _banner = _G(bold: true, latar: _pinkSubBanner, warna: _merahAksen, rata: xls.HAlignType.left, kotak: true, bawah: xls.LineStyle.thin, tengahV: true);
+const _ringkasLabel = _G(bold: true, latar: _abuHeader, warna: _teksGelap, rata: xls.HAlignType.left, kotak: true, atas: xls.LineStyle.thin, bawah: xls.LineStyle.medium, tengahV: true);
+void _kopEkspor(xls.Worksheet ws, String judul, int sampaiKol, List<int>? logo) {
+  ws
+    ..showGridlines = true
+    ..fitToWidth = true
+    ..applyIndoPackBanner(baris: 1, jumlahBaris: 1, kiri: 1,
+        kanan: math.max(2, sampaiKol), judul: judul, logo: logo);
+}
 
 /// Satu sheet tabel: tulis sel, header di baris 2, baris TOTAL dengan rumus SUM, lebar kolom otomatis.
 class _Tabel {
@@ -179,6 +190,17 @@ class _Tabel {
       range.setText(v.toString());
     }
     g.pasang(range.cellStyle);
+    if (v is String && g.rata == null && c == 1) {
+      range.cellStyle
+        ..hAlign = xls.HAlignType.left
+        ..vAlign = xls.VAlignType.center
+        ..indent = math.max(1, g.indent);
+    }
+    if (identical(g, _header)) {
+      ws.setMinimumRowHeight(r, 28);
+    } else if (r > 2) {
+      ws.setMinimumRowHeight(r, 22);
+    }
     final f = g.fmt ?? '';
     final n = switch (v) {
       DateTime() => 10,
@@ -193,27 +215,14 @@ class _Tabel {
 
   void header(List<String> kolom, {int baris = 2}) {
     if (baris == 2) judul(kolom.length);
+    ws.setMinimumRowHeight(baris, 28);
     for (var i = 0; i < kolom.length; i++) {
       sel(baris, i + 1, kolom[i], _header);
     }
   }
 
-  /// Baris 1: pita judul merah A1 sampai kolom [sampaiKol], logo di dalam pita sisi kiri (jarak atas-bawah sama).
-  void judul(int sampaiKol) {
-    ws.setRowHeight(1, 48); // 64 px
-    final akhir = math.max(2, sampaiKol);
-    for (var c = 1; c <= akhir; c++) {
-      _judul.pasang(ws.getRangeByIndex(1, c).cellStyle);
-    }
-    ws.getRangeByIndex(1, 1).setText('${ws.name.toUpperCase()} · INDOPACK LESTARI');
-    ws.merge(1, 1, 1, akhir);
-    final png = _logoLaporan;
-    if (png != null && png.length > 24) {
-      int u32(int i) => (png[i] << 24) | (png[i + 1] << 16) | (png[i + 2] << 8) | png[i + 3];
-      const tinggi = 52.0;
-      ws.addPicture(png, 1, 1, lebar: tinggi * u32(16) / u32(20), tinggi: tinggi, geserX: 6, geserY: 6); // rasio dari header PNG
-    }
-  }
+  void judul(int sampaiKol) =>
+      _kopEkspor(ws, '${ws.name.toUpperCase()} · INDOPACK LESTARI', sampaiKol, _logoLaporan);
 
   /// Sel berumus dengan nilai tampil [nilai] (cache untuk viewer yang tidak menghitung ulang).
   void rumus(int r, int c, String f, double nilai, _G g) {
@@ -230,7 +239,8 @@ class _Tabel {
     for (var c = 1; c <= lebar; c++) {
       sel(baris, c, null, _totalDasar);
     }
-    sel(baris, labelKol, 'TOTAL', _totalDasar);
+    sel(baris, labelKol, 'TOTAL', _totalDasar.dengan(rata: xls.HAlignType.left));
+    ws.setMinimumRowHeight(baris, 28);
     for (final c in {...rupiah, ...qty}) {
       var jml = 0.0;
       for (var r = awal; r <= akhir; r++) {
@@ -244,7 +254,8 @@ class _Tabel {
 
   void autosize(int n) {
     for (var c = 1; c <= n; c++) {
-      ws.setColumnWidth(c, (((_len[c] ?? 8) + 6).toDouble()).clamp(18.75, 101.5));
+      final minimum = c == 2 && n == 2 ? 44.0 : 18.75;
+      ws.setColumnWidth(c, ((_len[c] ?? 8) + 6).toDouble().clamp(minimum, 101.5));
     }
   }
 }
@@ -255,19 +266,33 @@ enum _J { teks, teksTebal, kepala, kelompok, baris, subtotal, total, kecil, cekO
 
 _G _lk(_J j, {bool angka = false, int indent = 0, bool persen = false}) {
   final tebal = {_J.teksTebal, _J.kepala, _J.kelompok, _J.subtotal, _J.total, _J.cekOk, _J.cekGagal}.contains(j);
-  final abu = j == _J.kepala || j == _J.kelompok ? 'C0C0C0' : null;
+  final latar = switch (j) {
+    _J.kepala => _merahAksen,
+    _J.total => _abuHeader,
+    _J.kelompok => _pinkSubBanner,
+    _ => null,
+  };
   final pakaiGaris = angka || persen;
   return _G(
     bold: tebal,
     italic: j == _J.kecil,
-    size: j == _J.kecil ? 9 : 10,
-    warna: switch (j) { _J.kecil => '808080', _J.cekOk => '008000', _J.cekGagal => '800000', _ => null },
-    latar: abu,
-    fmt: persen ? '0.0;(0.0);"-"' : (angka ? '#,##0;(#,##0);"-"' : null),
-    rata: pakaiGaris ? xls.HAlignType.right : null,
+    size: j == _J.kecil ? 9 : (j == _J.kepala ? 10.5 : 10),
+    warna: switch (j) {
+      _J.kecil => '6B7280',
+      _J.kepala => _putih,
+      _J.cekOk => '166534',
+      _J.cekGagal => _merahAksen,
+      _J.kelompok => _merahAksen,
+      _ => _teksGelap,
+    },
+    latar: latar,
+    fmt: persen ? '0.0%' : (angka ? _rupiah : null),
+    rata: j == _J.kepala ? xls.HAlignType.center : (pakaiGaris ? xls.HAlignType.right : xls.HAlignType.left),
     indent: indent,
-    atas: j == _J.kepala || ((j == _J.subtotal || j == _J.total) && pakaiGaris) ? xls.LineStyle.thin : xls.LineStyle.none,
-    bawah: j == _J.kepala ? xls.LineStyle.thin : (j == _J.total && pakaiGaris ? xls.LineStyle.double : xls.LineStyle.none),
+    kotak: j == _J.kepala || j == _J.baris || j == _J.subtotal || j == _J.total,
+    atas: j == _J.total ? xls.LineStyle.thin : (j == _J.kepala || (j == _J.subtotal && pakaiGaris) ? xls.LineStyle.thin : xls.LineStyle.none),
+    bawah: j == _J.total || j == _J.kepala ? xls.LineStyle.medium : xls.LineStyle.none,
+    tengahV: true,
   );
 }
 
@@ -308,15 +333,14 @@ String _sekarangPanjang() {
 
 _Penulis _kop(xls.Workbook wb, String perusahaan, String namaSheet, String judul, String periode, List<int> lebar, bool mendatar) {
   final ws = _sheetBaru(wb, namaSheet)
-    ..showGridlines = false
     ..landscape = mendatar
     ..fitToWidth = true;
   for (var i = 0; i < lebar.length; i++) {
-    ws.setColumnWidth(i + 1, lebar[i].toDouble());
+    ws.setColumnWidth(i + 1, i == 0 ? math.max(10.0, lebar[i].toDouble()) : lebar[i].toDouble());
   }
-  final p = _Penulis(ws);
+  _kopEkspor(ws, perusahaan.toUpperCase(), lebar.length, _logoLaporan);
+  final p = _Penulis(ws)..kosong();
   for (final (t, g) in [
-    (perusahaan.toUpperCase(), _lk(_J.teksTebal)),
     (judul.toUpperCase(), _lk(_J.teksTebal)),
     (periode, _lk(_J.teks)),
     ('Dicetak ${_sekarangPanjang()} • dibuat otomatis dari jurnal aplikasi Indopack Lestari', _lk(_J.kecil)),
@@ -530,9 +554,9 @@ xls.Worksheet _sheetBaru(xls.Workbook wb, String nama) {
 }
 
 /// Logo Indopack untuk buku kerja format Indopack. Null (tanpa logo) bila aset tidak bisa dimuat.
-Future<Uint8List?> _logoIpl() async {
+Future<Uint8List?> _logoIpl([String aset = 'assets/logo_ipl.png']) async {
   try {
-    return (await rootBundle.load('assets/logo_ipl.png')).buffer.asUint8List();
+    return (await rootBundle.load(aset)).buffer.asUint8List();
   } catch (_) {
     return null;
   }
@@ -540,17 +564,20 @@ Future<Uint8List?> _logoIpl() async {
 
 class LaporanExcel {
   /// Satu modul laporan = satu file .xlsx, sama dengan ReportsViewModel.exportReport Kotlin.
-  /// [logo]: PNG untuk baris judul; bawaannya assets/logo_ipl.png.
+  /// [logo]: PNG opsional untuk kop dokumen pembukuan selain dashboard.
   static Future<Uint8List> buat(IndopackRepository repo, ModulLaporan modul, String dari, String sampai, {List<int>? logo}) async {
-    _logoLaporan = logo ?? await _logoIpl();
+    _logoLaporan = await muatLogoEkspor() ?? logo;
     try {
-      return await _buat(repo, modul, dari, sampai);
+      return await _buat(repo, modul, dari, sampai, logo);
     } finally {
       _logoLaporan = null; // ekspor dari layar lain (tanpa logo) tidak ikut terbawa logo laporan ini
     }
   }
 
-  static Future<Uint8List> _buat(IndopackRepository repo, ModulLaporan modul, String dari, String sampai) async {
+  static Future<Uint8List?> muatLogoEkspor() =>
+      _logoIpl('assets/images/logo_indopack_circle.png');
+
+  static Future<Uint8List> _buat(IndopackRepository repo, ModulLaporan modul, String dari, String sampai, List<int>? logo) async {
     final wb = xls.Workbook();
     final s = repo.db.store;
     final produk = {for (final p in s.products.values) p.kodeBarang: p};
@@ -559,10 +586,13 @@ class LaporanExcel {
     switch (modul) {
       case ModulLaporan.pembukuanIndopack:
         final (d, a) = _periodeHarian(dari, sampai);
-        return buatPembukuanIndopack(repo, d, a, logo: _logoLaporan);
+        return buatPembukuanIndopack(repo, d, a, logo: logo ?? await _logoIpl(),
+            logoDashboard: _logoLaporan);
       case ModulLaporan.stokIndopack:
         final (d, a) = _periodeHarian(dari, sampai);
-        return buatStokIndopack(repo, d, a, logo: _logoLaporan);
+        return buatStokIndopack(repo, d, a, logoDashboard: _logoLaporan);
+      case ModulLaporan.ppnBulanan:
+        return buatLaporanPpnExcel(repo, dari, sampai, logo: _logoLaporan);
       case ModulLaporan.masterKatalog:
         _katalog(wb, s.products.values.toList());
       case ModulLaporan.rekapMutasi:
@@ -732,6 +762,7 @@ class LaporanExcel {
     final profil = repo.getCompanyProfile();
     cashflowBukuKas(transaksi, saldoAwal,
         workbook: wb,
+        logo: _logoLaporan,
         namaUsaha: perusahaan,
         hutangPiutang: repo.db.store.hutangPiutangs,
         kelompokBeban: bacaKategoriBeban(profil?.kategoriBeban));
@@ -827,6 +858,7 @@ class LaporanExcel {
         t.sel(r, c, null, _banner);
       }
       t.ws.merge(r, 1, r, sampaiKol);
+      t.ws.setMinimumRowHeight(r, 28);
     }
 
     // SHEET 1: RINGKASAN BISNIS & PIUTANG
@@ -917,12 +949,12 @@ class LaporanExcel {
     // SHEET 2: MASTER LIST OF CUSTOMER (31 kolom identik template pabrik)
     var gB1 = 0.0, gB2 = 0.0, gB3 = 0.0;
     {
-      final t = _Tabel(_sheetBaru(wb, 'Master List of Customer'))..judul(32);
+      final t = _Tabel(_sheetBaru(wb, 'Master List of Customer'));
       const kolom = ['Nomor Order', 'Tanggal', 'Tahun', 'Bulan', 'Customer', 'Lokasi', 'Jenis/Material Body', 'Warna', 'Jenis/Material Tutup', 'Warna Tutup',
           'Size Cup', 'Print/Sablon', 'Jumlah Warna', 'QTY (Pcs)', 'Modal Cup', 'Modal Tutup', 'Modal Sablon', 'Marketing', 'Ongkir', 'Diskon',
           'Total Modal\n(per pcs)', 'Harga Jual\n(per pcs)', 'Profit\n(per pcs)', 'Total Modal\n(Jumlah orderan)', 'Omset', 'Profit\n(Jumlah orderan)',
-          'Margin', 'Note / Evaluasi', 'Pembayaran 1 (DP)', 'Pembayaran 2', 'Pembayaran 3', 'Sisa Tagihan'];
-      _baris(t, 2, [for (final h in kolom) (h, hdr)]);
+          'Margin', 'Note / Evaluasi', 'Pembayaran 1', 'Pembayaran 2', 'Pembayaran 3', 'Sisa Tagihan'];
+      t.header(kolom);
       var r = 3;
       String isi(String? x) => (x ?? '').trim().isNotEmpty && x!.trim() != '-' ? x.trim() : '';
       for (final d in ([...daftar]..sort((a, b) => _tglIso(a.invoice.tanggal).compareTo(_tglIso(b.invoice.tanggal))))) {
@@ -977,21 +1009,23 @@ class LaporanExcel {
           r++;
         }
       }
-      final rA = r - 1;
+      String jumlahDetail(String kolom) =>
+          r > 3 ? 'SUM(${kolom}3:$kolom${r - 1})' : '0';
       _baris(t, r, [('TOTAL KESELURUHAN', rLabel), for (var col = 2; col <= 13; col++) ('', rLabel)]);
-      t.rumus(r, 14, 'SUM(N3:N$rA)', gPcs.toDouble(), rQty);
+      t.rumus(r, 14, jumlahDetail('N'), gPcs.toDouble(), rQty);
       for (var col = 15; col <= 23; col++) {
         t.sel(r, col, null, rLabel);
       }
-      t.rumus(r, 24, 'SUM(X3:X$rA)', gHpp, rUang);
-      t.rumus(r, 25, 'SUM(Y3:Y$rA)', gOmset, rUang);
-      t.rumus(r, 26, 'SUM(Z3:Z$rA)', gLaba, rUang);
+      t.rumus(r, 24, jumlahDetail('X'), gHpp, rUang);
+      t.rumus(r, 25, jumlahDetail('Y'), gOmset, rUang);
+      t.rumus(r, 26, jumlahDetail('Z'), gLaba, rUang);
       t.rumus(r, 27, 'IFERROR(Z$r/Y$r,0)', rataMargin / 100, rPct);
       t.sel(r, 28, '${daftar.length} Order', rLabel);
-      t.rumus(r, 29, 'SUM(AC3:AC$rA)', gB1, rUang);
-      t.rumus(r, 30, 'SUM(AD3:AD$rA)', gB2, rUang);
-      t.rumus(r, 31, 'SUM(AE3:AE$rA)', gB3, rUang);
-      t.rumus(r, 32, 'SUM(AF3:AF$rA)', gPiutang, rUang);
+      t.rumus(r, 29, jumlahDetail('AC'), gB1, rUang);
+      t.rumus(r, 30, jumlahDetail('AD'), gB2, rUang);
+      t.rumus(r, 31, jumlahDetail('AE'), gB3, rUang);
+      t.rumus(r, 32, jumlahDetail('AF'), gPiutang, rUang);
+      t.ws.setMinimumRowHeight(r, 28);
       t.autosize(32);
     }
 
@@ -1349,34 +1383,34 @@ class LaporanExcel {
     List<(String, double)> alokasi = alokasiSurplusBawaan,
     DateTime? dicetak,
     xls.Workbook? workbook,
+    List<int>? logo,
   }) {
     final wb = workbook ?? xls.Workbook();
-    const angka = '#,##0;(#,##0);"-"';
+    const angka = _rupiah;
     const tgl = 'dd/mm/yyyy';
-    const abu = '595959';
-    const judul = _G(bold: true, size: 14);
-    const subjudul = _G(bold: true, size: 11);
-    const info = _G(italic: true, size: 9, warna: abu);
-    const head = _G(bold: true, latar: 'F2F2F2', atas: xls.LineStyle.thin, bawah: xls.LineStyle.thin, tengahV: true, wrap: true, rata: xls.HAlignType.center);
-    const teks = _G(tengahV: true);
-    const teksWrap = _G(tengahV: true, wrap: true);
+    const abu = '374151';
+    const subjudul = _G(bold: true, size: 10.5, latar: _pinkSubBanner, warna: _merahAksen, rata: xls.HAlignType.left, tengahV: true);
+    const info = _G(italic: true, size: 9, warna: abu, rata: xls.HAlignType.left, tengahV: true);
+    const head = _G(bold: true, size: 10.5, latar: _merahAksen, warna: _putih, kotak: true, atas: xls.LineStyle.thin, bawah: xls.LineStyle.medium, tengahV: true, wrap: true, rata: xls.HAlignType.center);
+    const teks = _G(tengahV: true, rata: xls.HAlignType.left);
+    const teksWrap = _G(tengahV: true, wrap: true, rata: xls.HAlignType.left);
     const tengah = _G(tengahV: true, rata: xls.HAlignType.center);
     const tanggal = _G(tengahV: true, rata: xls.HAlignType.center, fmt: tgl);
     const nilai = _G(tengahV: true, rata: xls.HAlignType.right, fmt: angka);
-    const miring = _G(italic: true, tengahV: true);
+    const miring = _G(italic: true, tengahV: true, rata: xls.HAlignType.left);
     const miringTgl = _G(italic: true, tengahV: true, rata: xls.HAlignType.center, fmt: tgl);
     const miringNilai = _G(italic: true, tengahV: true, rata: xls.HAlignType.right, fmt: angka);
-    const totTeks = _G(bold: true, atas: xls.LineStyle.thin, bawah: xls.LineStyle.double);
-    const totNilai = _G(bold: true, atas: xls.LineStyle.thin, bawah: xls.LineStyle.double, rata: xls.HAlignType.right, fmt: angka);
-    const subTeks = _G(bold: true, atas: xls.LineStyle.thin);
-    const subNilai = _G(bold: true, atas: xls.LineStyle.thin, rata: xls.HAlignType.right, fmt: angka);
-    const seksi = _G(bold: true, size: 11, bawah: xls.LineStyle.thin);
-    const kelompok = _G(bold: true, italic: true);
-    const pos = _G(indent: 1);
-    const persen = _G(rata: xls.HAlignType.center, fmt: '0%');
+    const totTeks = _G(bold: true, latar: _abuHeader, warna: _teksGelap, atas: xls.LineStyle.thin, bawah: xls.LineStyle.medium, tengahV: true);
+    const totNilai = _G(bold: true, latar: _abuHeader, warna: _teksGelap, atas: xls.LineStyle.thin, bawah: xls.LineStyle.medium, rata: xls.HAlignType.right, fmt: angka, tengahV: true);
+    const subTeks = _G(bold: true, latar: 'F9FAFB', warna: _teksGelap, atas: xls.LineStyle.thin, tengahV: true);
+    const subNilai = _G(bold: true, latar: 'F9FAFB', warna: _teksGelap, atas: xls.LineStyle.thin, rata: xls.HAlignType.right, fmt: angka, tengahV: true);
+    const seksi = _G(bold: true, size: 10.5, latar: _pinkSubBanner, warna: _merahAksen, bawah: xls.LineStyle.thin, tengahV: true);
+    const kelompok = _G(bold: true, italic: true, warna: _teksGelap);
+    const pos = _G(indent: 1, rata: xls.HAlignType.left);
+    const persen = _G(rata: xls.HAlignType.center, fmt: '0.0%');
     const status = _G(bold: true, rata: xls.HAlignType.center);
     const kolom = ['No', 'Tanggal', 'No. Bukti', 'Kategori', 'Keterangan', 'Rekening', 'Akun Lawan', 'Penerimaan\n(Debit)', 'Pengeluaran\n(Kredit)', 'Saldo'];
-    const lebar = [5.0, 11.0, 16.0, 22.0, 46.0, 14.0, 28.0, 15.0, 15.0, 16.0];
+    const lebar = [10.0, 11.0, 16.0, 22.0, 46.0, 14.0, 28.0, 15.0, 15.0, 16.0];
     final cetak = dicetak ?? DateTime.now();
     String tglId(DateTime d) => '${d.day} ${_bulanId[d.month - 1]} ${d.year}';
     String q(String sheet) => "'${sheet.replaceAll("'", "''")}'";
@@ -1393,12 +1427,16 @@ class LaporanExcel {
       g.pasang(range.cellStyle);
     }
 
-    void kop(xls.Worksheet ws, String nama, String periode, int kolomAkhir) {
-      tulis(ws, 1, 1, namaUsaha, judul);
-      tulis(ws, 2, 1, nama, subjudul);
-      tulis(ws, 3, 1, periode, teks);
-      tulis(ws, 4, 1, 'Dalam Rupiah · dicetak ${tglId(cetak)} dari aplikasi $namaUsaha', info);
-      for (final r in [1, 2, 3, 4]) {
+    void kop(xls.Worksheet ws, String nama, String periode, int kolomAkhir,
+        {bool judulDiBanner = false}) {
+      final perusahaan = namaUsaha.toUpperCase();
+      _kopEkspor(ws, judulDiBanner ? nama : perusahaan, kolomAkhir, logo);
+      tulis(ws, 2, 1, judulDiBanner ? perusahaan : nama, subjudul);
+      if (!judulDiBanner) {
+        tulis(ws, 3, 1, periode, teks);
+        tulis(ws, 4, 1, 'Dalam Rupiah · dicetak ${tglId(cetak)} dari aplikasi $namaUsaha', info);
+      }
+      for (final r in [2, if (!judulDiBanner) ...[3, 4]]) {
         ws.merge(r, 1, r, kolomAkhir);
       }
       ws
@@ -1537,6 +1575,22 @@ class LaporanExcel {
       tulis(ws, rTot, 9, keluar, totNilai, rumus: 'SUM($k)');
       tulis(ws, rTot, 10, saldo, totNilai, rumus: 'J$r0+H$rTot-I$rTot');
 
+      for (var baris = 6; baris <= rTot; baris++) {
+        for (var c = 1; c <= kolom.length; c++) {
+          final gaya = ws.getRangeByIndex(baris, c).cellStyle;
+          gaya.borders.all.lineStyle = xls.LineStyle.thin;
+          gaya.vAlign = xls.VAlignType.center;
+          if (baris > 6 && c >= 3 && c <= 7) {
+            gaya
+              ..hAlign = xls.HAlignType.left
+              ..indent = 1;
+          }
+        }
+      }
+      ws.setMinimumRowHeight(6, 28);
+      ws.setMinimumRowHeight(rTot, 24);
+
+
       // Kotak ringkasan: label di D:G (digabung), nilai di H.
       void baris(int rr, String lbl, _G gl, [double? v, String? rumus, _G gv = nilai]) {
         tulis(ws, rr, 4, lbl, gl);
@@ -1666,15 +1720,18 @@ class LaporanExcel {
     const kolRekap = ['Bulan', 'Saldo Awal', 'Penerimaan', 'Pengeluaran', 'Saldo Akhir', 'Arus Kas\nOperasi', 'Arus Kas\nInvestasi', 'Arus Kas\nPendanaan'];
     const kunciRekap = ['awal', 'masuk', 'keluar', 'akhir', 'operasi', 'investasi', 'pendanaan'];
     final periodeRekap = ringkas.isEmpty ? 'Tidak ada transaksi' : 'Periode ${ringkas.first.label} s.d. ${ringkas.last.label}';
-    kop(rekap, 'REKAP KAS & BANK BULANAN', periodeRekap, kolRekap.length);
+    kop(rekap, 'REKAP KAS & BANK BULANAN', periodeRekap, kolRekap.length,
+        judulDiBanner: true);
+    const headerRekap = 4;
+    const awalDataRekap = headerRekap + 1;
     for (var c = 0; c < kolRekap.length; c++) {
-      tulis(rekap, 6, c + 1, kolRekap[c], head);
+      tulis(rekap, headerRekap, c + 1, kolRekap[c], head);
       rekap.setColumnWidth(c + 1, c == 0 ? 18 : 16);
     }
     rekap
-      ..freeze(7, 2)
-      ..ulangBaris = 6;
-    var rr = 7;
+      ..freeze(awalDataRekap)
+      ..ulangBaris = headerRekap;
+    var rr = awalDataRekap;
     for (final b in ringkas) {
       tulis(rekap, rr, 1, b.label, teks);
       for (final (c, kunci) in kunciRekap.indexed) {
@@ -1684,7 +1741,7 @@ class LaporanExcel {
       rr++;
     }
     if (ringkas.isNotEmpty) {
-      const a = 7;
+      const a = awalDataRekap;
       final z = rr - 1;
       double jumlah(String kunci) => ringkas.fold(0.0, (s, b) => s + b.sel[kunci]!.$2);
       for (var c = 1; c <= kolRekap.length; c++) {

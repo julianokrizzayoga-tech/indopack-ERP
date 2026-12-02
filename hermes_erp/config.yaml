@@ -1,0 +1,84 @@
+# Konfigurasi Keamanan Hermes Agent ERP PT IndoPack Lestari
+# Standar: agentskills.io & PRD_APK_INDOPACK.md
+# Arsitektur: 3 Zona RBAC Terisolasi (Zona A: Operator, Zona B: Admin/Owner, Zona C: Sales Public)
+
+version: "2.1"
+environment: "production"
+
+model_tuning:
+  provider: "qwen / 9router"
+  temperature: 0.0
+  top_p: 0.9
+  strict_tools: true
+  timeout_ms: 20000
+  debouncer_ms: 4000
+  dlp_guard: true
+  anti_hallucination: true
+  two_phase_commit: true
+  require_tool_before_numbers: true
+  forbid_manual_math: true
+  honest_empty_response: "Data belum tersedia di sistem (0/kosong)."
+
+security:
+  skills:
+    write_approval: true # Kunci perubahan skill: Agent dilarang memodifikasi SKILL.md secara diam-diam
+    allow_external_download: false # Blokir unduhan skill pihak ketiga (ClawHub dsb)
+
+  # Isolasi 3 Zona RBAC
+  zones:
+    zona_a:
+      profile: "operator"
+      description: "Lantai produksi, QC pesanan, dan penerimaan fisik barang PO (Blind Mode: 0 Rupiah)"
+      allowed_prefix: "operator_"
+      blocked_from_financial: true
+      blocked_from_customer_data: true
+      idempotency_enabled: true
+
+    zona_b:
+      profile: "admin_owner"
+      description: "Manajemen operasional penuh, finansial, penagihan, persetujuan diskon/tanpa DP, dan 3-Way Matching PO"
+      allowed_prefix: "admin_"
+      allowed_roles:
+        - "owner"
+        - "admin"
+      idempotency_enabled: true
+
+    zona_c:
+      profile: "sales_public"
+      description: "Chatbot customer WhatsApp & prospek eksternal (Self-tracking, katalog publik, auto-handover)"
+      allowed_prefix: "public_"
+      anti_bocor:
+        strip_hpp: true
+        strip_margin: true
+        strip_harga_kontrak_lain: true
+        strip_kas_bank: true
+        strip_kendala_pabrik: true # Translate listrik mati / downtime -> "Sedang dalam proses produksi & QC"
+      idempotency_enabled: true
+
+  execution:
+    read_only_first: true
+    require_explicit_approval_for:
+      - "kirim_wa_customer"
+      - "kirim_wa_supplier"
+      - "approve_diskon"
+      - "approve_tanpa_dp"
+      - "posting_kas_masuk"
+      - "posting_utang_po"
+      - "ubah_stok"
+      - "impor_excel_chat"
+    block_shell_execution: true
+    block_external_network: true
+
+financial_rules:
+  rekening_resmi:
+    source: "database_vps:app_settings_bank_accounts"
+    mode: "single_source_of_truth"
+    policy: "Dilarang hardcode nomor rekening pribadi. Wajib ambil daftar rekening resmi aktif dari Pengaturan -> Rekening Resmi di VPS Database."
+    kas_tunai: "Kas Tunai Kasir Toko / Gudang"
+  maks_slot_bayar_per_invoice: 3
+  kebijakan_khusus:
+    persetujuan_tanpa_dp: "Owner & Admin Only"
+    persetujuan_diskon_khusus: "Owner & Admin Only"
+    opsi_b_pasca_refund: "Owner Only"
+    kunci_periode: "Owner Only"
+    impor_pembukaan: "Owner Only"

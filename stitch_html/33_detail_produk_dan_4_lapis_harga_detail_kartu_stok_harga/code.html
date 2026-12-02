@@ -1,0 +1,441 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>33_Detail_Produk_dan_4_Lapis_Harga — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-2xl flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Detail Kartu Stok &amp; Harga
+          </h1>
+          <div class="flex items-center gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+              CUP-PET-16OZ
+            </span>
+            <button type="button" aria-label="Salin Kode SKU" class="text-on-surface-muted hover:text-on-surface">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">content_copy</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="h-10 px-md rounded-full bg-surface-ice border border-border-platinum text-on-surface font-headline text-label-sm hover:bg-surface-slate-peek transition-colors duration-state-change whitespace-nowrap shrink-0">
+        Edit SKU
+      </button>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Top Product Hero Card & 3 Semantic Stock Tiles -->
+      <section aria-label="Ringkasan Stok Produk" class="bg-surface rounded-3xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center gap-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCcWFoUKATO0IsKWczyhk8zki2QM7V9exzmwkgbLBb2QrQrut0HPWfHR3l21hL_NCom1FgLHKMs_UrsGtMsHrBvAoJ5V-fHPqEPZTSEBl_LMzGILEJWiHbCF7OEr_fkPxXCGHPppl1Qfl0Rz272S2EV-nuH-gs0Y-3RSJcgRFm1aPp_6QXvXHSzvbcG7eRG8j153CJUd7G9rCRskimCt7U1MNmL2XA1K-KGFp9AI-NM7AgJWDzN2IHhbxKQCA" alt="Cup PET 16oz Oval" class="w-16 h-16 rounded-2xl object-cover bg-surface-ice border border-border-platinum shrink-0">
+          <div class="flex flex-col gap-xs min-w-0">
+            <h2 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-snug">
+              Cup PET 16oz Oval (92mm)
+            </h2>
+            <div class="flex items-center gap-xs flex-wrap">
+              <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-info-container text-info font-headline text-label-sm">
+                Zona Rak A2
+              </span>
+              <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm">
+                Stok Aman
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-sm tabular-nums">
+          <div class="bg-info-container rounded-2xl border border-info/20 px-sm py-sm flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-info">Fisik</span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">25.000</span>
+            <span class="font-label text-[10px] text-info">pcs total</span>
+          </div>
+          <div class="bg-warning-container rounded-2xl border border-warning/25 px-sm py-sm flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-warning-container">Reservasi</span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">5.000</span>
+            <span class="font-label text-[10px] text-on-warning-container">pcs WO</span>
+          </div>
+          <div class="bg-success-container rounded-2xl border border-success/25 px-sm py-sm flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container">Bebas Jual</span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container">20.000</span>
+            <span class="font-label text-[10px] text-on-success-container">pcs siap</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 2-Row Balanced 5-Tab Pill Grid (3 Top + 2 Bottom, Zero Truncation) -->
+      <div role="tablist" aria-label="Detail Tab SKU" class="flex flex-col gap-xs">
+        <div class="grid grid-cols-3 gap-xs">
+          <button type="button" role="tab" aria-selected="false" data-tab="info" class="sku-tab h-9 px-sm rounded-full bg-surface border border-border-platinum text-on-surface-muted font-label text-label-sm whitespace-nowrap">Info</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="batch" class="sku-tab h-9 px-sm rounded-full bg-surface border border-border-platinum text-on-surface-muted font-label text-label-sm whitespace-nowrap">Batch FIFO</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="kartu" class="sku-tab h-9 px-sm rounded-full bg-surface border border-border-platinum text-on-surface-muted font-label text-label-sm whitespace-nowrap">Kartu Stok</button>
+        </div>
+        <div class="grid grid-cols-2 gap-xs">
+          <button type="button" role="tab" aria-selected="false" data-tab="harga" class="sku-tab h-9 px-sm rounded-full bg-surface border border-border-platinum text-on-surface-muted font-label text-label-sm whitespace-nowrap">Harga &amp; HPP</button>
+          <button type="button" role="tab" aria-selected="true" data-tab="riwayat-beli" class="sku-tab h-9 px-sm rounded-full bg-primary text-on-primary font-headline text-label-sm whitespace-nowrap">Riwayat Beli</button>
+        </div>
+      </div>
+
+      <!-- TAB PANEL 5: Riwayat Harga Beli (Active Default) -->
+      <div id="panel-riwayat-beli" class="sku-panel flex flex-col gap-md">
+        <!-- 3-Column Price Benchmark Strip -->
+        <section aria-label="Komparasi Harga Beli" class="grid grid-cols-3 gap-sm items-stretch tabular-nums">
+          <div class="bg-success-container rounded-2xl border border-success/25 p-sm flex flex-col justify-between gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container">Termurah</span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container">Rp 340</span>
+            <span class="font-label text-[10px] text-on-success-container">PT Kencana Mas</span>
+          </div>
+          <div class="bg-primary-container rounded-2xl border border-primary/20 p-sm flex flex-col justify-between gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">Tertinggi</span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-primary">Rp 365</span>
+            <span class="font-label text-[10px] text-primary">CV Plastik Jaya</span>
+          </div>
+          <div class="bg-info-container rounded-2xl border border-info/20 p-sm flex flex-col justify-between gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-info">Terakhir</span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-info">Rp 345</span>
+            <span class="font-label text-[10px] text-info">12-11-2026</span>
+          </div>
+        </section>
+
+        <!-- Smooth Curved Price Trend Sparkline Card (140px height) -->
+        <section aria-label="Tren Harga Beli 6 Bulan" class="bg-surface rounded-3xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <div class="flex flex-col">
+              <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">Tren Harga Beli (6 Bulan)</h2>
+              <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted tabular-nums">Modal per pcs · Jun–Nov 2026</p>
+            </div>
+            <span class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm tabular-nums">-1,4% Hemat</span>
+          </div>
+
+          <div class="bg-surface-ice rounded-2xl border border-border-platinum p-md flex flex-col justify-between" style="height: 140px;">
+            <svg viewBox="0 0 300 90" class="w-full h-24" aria-label="Grafik kurva tren harga beli per pcs">
+              <defs>
+                <linearGradient id="priceTrendFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#2563EB" stop-opacity="0.25"></stop>
+                  <stop offset="100%" stop-color="#2563EB" stop-opacity="0"></stop>
+                </linearGradient>
+              </defs>
+              <line x1="10" y1="18" x2="290" y2="18" stroke="#CBD5E1" stroke-dasharray="3 3" stroke-width="1"></line>
+              <line x1="10" y1="45" x2="290" y2="45" stroke="#CBD5E1" stroke-dasharray="3 3" stroke-width="1"></line>
+              <line x1="10" y1="72" x2="290" y2="72" stroke="#CBD5E1" stroke-dasharray="3 3" stroke-width="1"></line>
+              <path d="M18 66 C52 62, 70 54, 98 52 C126 50, 145 26, 178 22 C210 18, 232 24, 282 44 L282 82 L18 82 Z" fill="url(#priceTrendFill)"></path>
+              <path d="M18 66 C52 62, 70 54, 98 52 C126 50, 145 26, 178 22 C210 18, 232 24, 282 44" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round"></path>
+              <circle cx="18" cy="66" r="3.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"></circle>
+              <circle cx="98" cy="52" r="3.5" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"></circle>
+              <circle cx="178" cy="22" r="4" fill="#9B0B24" stroke="#FFFFFF" stroke-width="2"></circle>
+              <circle cx="282" cy="44" r="4.5" fill="#0D8A4E" stroke="#FFFFFF" stroke-width="2"></circle>
+            </svg>
+            <div class="grid grid-cols-6 text-center font-label text-[10px] text-on-surface-muted tabular-nums">
+              <span>Jun</span><span>Jul</span><span>Agu</span><span>Sep</span><span>Okt</span><span class="font-headline text-on-success-container">Nov</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Supplier Price History Cards with % Variance Badges -->
+        <section aria-label="Daftar Riwayat Pembelian Supplier" class="flex flex-col gap-sm">
+          <div class="flex items-center justify-between px-xs">
+            <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">Histori Pembelian per Supplier</h2>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">3 PO Terakhir</span>
+          </div>
+
+          <article class="bg-surface rounded-2xl border border-border-platinum p-md shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex items-center justify-between gap-sm tabular-nums">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <div class="flex items-center gap-xs">
+                <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">PT Sumber Kemasan</span>
+                <span class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-[10px]">-1,4% Hemat</span>
+              </div>
+              <span data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted">PO/IPL/2026/11/0042 · 12-11-2026 · 15.000 pcs</span>
+            </div>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface shrink-0">Rp 345</span>
+          </article>
+
+          <article class="bg-surface rounded-2xl border border-border-platinum p-md shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex items-center justify-between gap-sm tabular-nums">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <div class="flex items-center gap-xs">
+                <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">CV Plastik Jaya</span>
+                <span class="px-sm py-0.5 rounded-full bg-primary-container text-primary font-headline text-[10px]">+2,8% Naik</span>
+              </div>
+              <span data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted">PO/IPL/2026/10/0038 · 18-10-2026 · 10.000 pcs</span>
+            </div>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface shrink-0">Rp 365</span>
+          </article>
+
+          <article class="bg-surface rounded-2xl border border-border-platinum p-md shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex items-center justify-between gap-sm tabular-nums">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <div class="flex items-center gap-xs">
+                <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">PT Kencana Mas</span>
+                <span class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-[10px]">Termurah</span>
+              </div>
+              <span data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted">PO/IPL/2026/08/0019 · 05-08-2026 · 20.000 pcs</span>
+            </div>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container shrink-0">Rp 340</span>
+          </article>
+        </section>
+      </div>
+
+      <!-- TAB PANEL 1: Info (Blueprint 3D Master Carton) -->
+      <div id="panel-info" class="sku-panel hidden flex-col gap-md">
+        <section aria-label="Dimensi Dus dan Volumetrik" class="bg-surface rounded-3xl border border-border-platinum overflow-hidden shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col">
+          <div class="bg-info-container/70 border-b border-info/20 px-lg py-sm flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-xs">
+              <span class="material-symbols-outlined text-[18px] text-info" aria-hidden="true">view_in_ar</span>
+              <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-info">Blueprint 3D Master Carton</h2>
+            </div>
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-surface text-info font-headline text-label-sm tabular-nums">500 pcs/dus</span>
+          </div>
+          <div class="p-lg flex items-center gap-md">
+            <div class="w-28 h-28 rounded-2xl bg-surface-ice border border-border-platinum flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 110 100" class="w-24 h-24" aria-label="Diagram Isometrik 3D Kardus 48x38x42 cm">
+                <polygon points="55,14 92,30 55,46 18,30" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5" stroke-linejoin="round"></polygon>
+                <polygon points="18,30 55,46 55,82 18,66" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.5" stroke-linejoin="round"></polygon>
+                <polygon points="55,46 92,30 92,66 55,82" fill="#BFDBFE" stroke="#2563EB" stroke-width="1.5" stroke-linejoin="round"></polygon>
+                <line x1="36" y1="22" x2="73" y2="38" stroke="#9B0B24" stroke-width="2.5" stroke-linecap="round"></line>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0 grid grid-cols-1 gap-xs tabular-nums">
+              <div class="bg-surface-ice rounded-xl px-md py-xs flex items-center justify-between">
+                <span class="font-label text-[11px] text-on-surface-muted">P × L × T</span>
+                <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">48 × 38 × 42 cm</span>
+              </div>
+              <div class="bg-surface-ice rounded-xl px-md py-xs flex items-center justify-between">
+                <span class="font-label text-[11px] text-on-surface-muted">Kubikasi</span>
+                <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">0,076 m³</span>
+              </div>
+              <div class="bg-primary-container rounded-xl px-md py-xs flex items-center justify-between">
+                <span class="font-label text-[11px] text-primary">Volumetrik (/4.000)</span>
+                <span data-design-text-token="label-md" class="font-headline text-label-md text-primary">19,1 kg</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB PANEL 2: Batch FIFO -->
+      <div id="panel-batch" class="sku-panel hidden flex-col gap-md">
+        <section aria-label="Layer Batch FIFO Aktif" class="bg-surface rounded-3xl border border-border-platinum overflow-hidden shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col">
+          <div class="bg-success-container/60 border-b border-success/15 px-lg py-sm flex items-center justify-between gap-sm">
+            <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container">Tumpukan Palet FIFO Aktif</h2>
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-surface text-on-success-container font-headline text-label-sm">2 Layer Palet</span>
+          </div>
+          <div class="p-lg flex flex-col gap-xs tabular-nums">
+            <div class="mx-xs bg-success-container rounded-2xl border-2 border-success/40 px-md py-sm flex items-center justify-between gap-sm shadow-sm">
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="label-md" class="font-headline text-label-md text-on-success-container">Layer Atas · Batch #1</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Masuk 12-11-2026 · 10.000 pcs</span>
+              </div>
+              <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container shrink-0">@ Rp 530</span>
+            </div>
+            <div class="bg-surface-ice rounded-2xl border border-border-platinum px-md py-sm flex items-center justify-between gap-sm">
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">Layer Bawah · Batch #2</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Masuk 24-11-2026 · 15.000 pcs</span>
+              </div>
+              <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface shrink-0">@ Rp 547</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB PANEL 3: Kartu Stok -->
+      <div id="panel-kartu" class="sku-panel hidden flex-col gap-sm">
+        <section class="bg-surface rounded-3xl border border-border-platinum p-lg flex flex-col gap-sm tabular-nums">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">Mutasi Kartu Stok Terakhir</h2>
+          <div class="bg-surface-ice rounded-xl p-md flex items-center justify-between">
+            <div class="flex flex-col"><span class="font-headline text-label-md text-on-surface">Keluar · WO/IPL/2026/11/0068</span><span class="text-body-sm text-on-surface-muted">29-11-2026 · Mesin Rotary 01</span></div>
+            <span class="font-headline text-label-lg text-primary">-5.000 pcs</span>
+          </div>
+          <div class="bg-surface-ice rounded-xl p-md flex items-center justify-between">
+            <div class="flex flex-col"><span class="font-headline text-label-md text-on-surface">Masuk · PO/IPL/2026/11/0042</span><span class="text-body-sm text-on-surface-muted">24-11-2026 · PT Sumber Kemasan</span></div>
+            <span class="font-headline text-label-lg text-on-success-container">+15.000 pcs</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB PANEL 4: Harga & HPP -->
+      <div id="panel-harga" class="sku-panel hidden flex-col gap-md">
+        <section aria-label="4 Lapis Harga Resmi" class="bg-surface rounded-3xl border border-border-platinum overflow-hidden shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col">
+          <div class="bg-primary-container/60 border-b border-primary/15 px-lg py-sm flex items-center justify-between gap-sm">
+            <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-primary">4 Lapis Harga &amp; Margin</h2>
+            <a href="#kalkulator-hpp" class="inline-flex items-center gap-xs px-sm py-1 rounded-full bg-surface text-primary font-headline text-label-sm shadow-sm">Kalkulator HPP</a>
+          </div>
+          <div class="p-lg grid grid-cols-2 gap-sm items-stretch tabular-nums">
+            <div class="bg-surface-ice rounded-2xl border border-border-platinum px-md py-sm flex flex-col justify-between gap-xs">
+              <span class="font-label text-label-sm text-on-surface-muted">1. Harga Beli Terakhir</span>
+              <span class="font-headline text-title-sm text-on-surface">Rp 550 / pcs</span>
+            </div>
+            <div class="bg-warning-container/70 rounded-2xl border border-warning/25 px-md py-sm flex flex-col justify-between gap-xs">
+              <span class="font-label text-label-sm text-on-warning-container">2. Modal FIFO</span>
+              <span class="font-headline text-title-sm text-on-surface">Rp 540 / pcs</span>
+            </div>
+            <div class="bg-info-container rounded-2xl border border-info/20 px-md py-sm flex flex-col justify-between gap-xs">
+              <span class="font-label text-label-sm text-info">3. HPP Sablon</span>
+              <span class="font-headline text-title-sm text-info">Rp 665 / pcs</span>
+            </div>
+            <div class="bg-success-container rounded-2xl border border-success/25 px-md py-sm flex flex-col justify-between gap-xs">
+              <span class="font-label text-label-sm text-on-success-container">4. Harga Jual</span>
+              <span class="font-headline text-title-sm text-on-success-container">Rp 850 / pcs</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('.sku-tab');
+      var panels = document.querySelectorAll('.sku-panel');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var target = tab.getAttribute('data-tab');
+          tabs.forEach(function (t) {
+            var active = t === tab;
+            t.setAttribute('aria-selected', String(active));
+            t.className = active
+              ? 'sku-tab h-9 px-md rounded-full bg-primary text-on-primary font-headline text-label-sm whitespace-nowrap shrink-0'
+              : 'sku-tab h-9 px-md rounded-full bg-surface border border-border-platinum text-on-surface-muted font-label text-label-sm whitespace-nowrap shrink-0';
+          });
+          panels.forEach(function (p) {
+            if (p.id === 'panel-' + target) {
+              p.classList.remove('hidden');
+              p.classList.add('flex');
+            } else {
+              p.classList.add('hidden');
+              p.classList.remove('flex');
+            }
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

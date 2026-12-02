@@ -1,6 +1,7 @@
 // Kemas (Odoo: Put in Pack): koli yang benar-benar dikirim per surat jalan. Usulan otomatis dari kemasan SKU,
 // admin boleh menggabung / mengubah dus supaya hemat. Label, rekap, dan tarif ekspedisi memakai hasil kemas ini.
 // Juga: aturan pembagi volume per ekspedisi, akurasi dari resi, dan impor Excel kemasan.
+import 'excel_service.dart' show ExcelStyleHelper;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -159,8 +160,10 @@ const kolomKemasan = [
 Uint8List templateKemasan(List<ProductEntity> produk, List<Kemasan> kemasan) {
   final wb = xls.Workbook();
   final ws = wb.worksheets[0]..name = 'Kemasan';
+  ws.setRowHeight(1, 28);
   for (var c = 0; c < kolomKemasan.length; c++) {
-    ws.getRangeByIndex(1, c + 1).setText(kolomKemasan[c]);
+    final sel = ws.getRangeByIndex(1, c + 1)..setText(kolomKemasan[c]);
+    ExcelStyleHelper.styleHeader(sel);
   }
   final urut = [...produk]..sort((a, b) => a.namaBarang.compareTo(b.namaBarang));
   for (var i = 0; i < urut.length; i++) {

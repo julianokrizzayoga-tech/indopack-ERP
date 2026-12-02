@@ -12,7 +12,7 @@ import 'payment_methods.dart';
 
 // Maroon brand Indopack Lestari (sesuai dokumen acuan)
 final PdfColor _maroon = PdfColor.fromHex('#8B261D');
-final PdfColor _maroonSoft = PdfColor.fromHex('#FDF5F5');
+final PdfColor _kuningInvoice = PdfColor.fromHex('#F2C230');
 final PdfColor _abuGaris = PdfColor.fromHex('#CCCCCC');
 final PdfColor _abuLatar = PdfColor.fromHex('#F7F7F7');
 
@@ -88,15 +88,15 @@ class QuotationTemplate {
         cityPostal: 'Kel. Sukamantri, Pasarkemis, Kab. Tangerang 15560',
         phone: 'WhatsApp 0812-2159-7750',
         instagram: '@indopack_lestari',
-        bankName: profile?.namaBank ?? 'BCA',
-        accountNumber: profile?.nomorRekening ?? '0450940534',
-        accountHolder: profile?.atasNama ?? 'ANDRIANSYAH (Pemilik Indopack Lestari)',
+        bankName: (profile?.namaBank ?? '').trim().isNotEmpty ? profile!.namaBank.trim() : '-',
+        accountNumber: (profile?.nomorRekening ?? '').trim().isNotEmpty ? profile!.nomorRekening.trim() : 'Belum diatur',
+        accountHolder: (profile?.atasNama ?? '').trim().isNotEmpty ? profile!.atasNama.trim() : (profile?.namaPerusahaan ?? 'PT IndoPack Lestari'),
         catatanRekening:
-            'Seluruh transaksi hanya dilakukan ke rekening di atas. Pembayaran ke rekening lain tidak menjadi tanggung jawab Indopack Lestari.',
+            'Seluruh transaksi hanya dilakukan ke rekening resmi di atas. Pembayaran ke rekening lain tidak menjadi tanggung jawab Indopack Lestari.',
         masaBerlakuHari: 14,
         syaratKetentuan: bawaanSyaratKetentuan,
-        namaPenandatangan: 'ANDRIANSYAH',
-        jabatanPenandatangan: 'Pemilik Indopack Lestari',
+        namaPenandatangan: (profile?.atasNama ?? '').trim().isNotEmpty ? profile!.atasNama.trim() : 'Manajemen PT IndoPack Lestari',
+        jabatanPenandatangan: 'Pimpinan PT IndoPack Lestari',
         kotaTtd: 'Tangerang',
       );
 
@@ -204,6 +204,15 @@ class QuotationData {
   double get subtotal => items.fold(0.0, (sum, it) => sum + it.jumlah);
   double get ppnNominal => tarifPpn > 0 ? (subtotal * tarifPpn / 100).roundToDouble() : 0.0;
   double get total => totalOverride ?? (subtotal + (ongkosKirim ?? 0.0) + ppnNominal);
+
+  /// Nomor surat penawaran harga otomatis berformat `SPH/IPL/MM/YY/XXXX`.
+  static String nomorSphOtomatis([DateTime? ref, int? urut]) {
+    final now = ref ?? DateTime.now();
+    final mm = now.month.toString().padLeft(2, '0');
+    final yy = (now.year % 100).toString().padLeft(2, '0');
+    final seq = (urut ?? (now.millisecondsSinceEpoch % 10000)).toString().padLeft(4, '0');
+    return 'SPH/IPL/$mm/$yy/$seq';
+  }
 
   /// Konversi dari InvoiceWithDetails (Odoo-style: buat penawaran langsung dari invoice / draft)
   factory QuotationData.fromInvoice(
@@ -343,13 +352,13 @@ class SuratMarketingTemplate {
         cityPostal: 'Kel. Sukamantri, Pasarkemis, Kab. Tangerang 15560',
         phone: 'WhatsApp: 0812-2159-7750',
         instagram: 'Instagram: @indopack_lestari',
-        namaPenandatangan: 'ANDRIANSYAH',
-        jabatanPenandatangan: 'Pemilik Indopack Lestari',
+        namaPenandatangan: (profile?.atasNama ?? '').trim().isNotEmpty ? profile!.atasNama.trim() : 'Manajemen PT IndoPack Lestari',
+        jabatanPenandatangan: 'Pimpinan PT IndoPack Lestari',
         alamatUsaha:
             'Jl. Edelweis Blok KA No. 26, Bumi Indah Tahap 5, Kel. Sukamantri, Kec. Pasarkemis, Kab. Tangerang 15560',
-        bankName: profile?.namaBank ?? 'BCA',
-        accountNumber: profile?.nomorRekening ?? '0450940534',
-        accountHolder: profile?.atasNama ?? 'ANDRIANSYAH\n(Pemilik Indopack Lestari)',
+        bankName: (profile?.namaBank ?? '').trim().isNotEmpty ? profile!.namaBank.trim() : '-',
+        accountNumber: (profile?.nomorRekening ?? '').trim().isNotEmpty ? profile!.nomorRekening.trim() : 'Belum diatur',
+        accountHolder: (profile?.atasNama ?? '').trim().isNotEmpty ? profile!.atasNama.trim() : (profile?.namaPerusahaan ?? 'PT IndoPack Lestari'),
         ruangLingkup: bawaanRuangLingkup,
         ketentuan: bawaanKetentuan,
         kotaSurat: 'Tangerang',
@@ -470,9 +479,15 @@ class PdfSuratGenerator {
     Uint8List? logoBytes = logo;
     if (logoBytes == null || logoBytes.isEmpty) {
       try {
-        final b = await rootBundle.load('assets/logo_indopack.png');
+        final b = await rootBundle.load('assets/logo_ipl.png');
         logoBytes = b.buffer.asUint8List();
-      } catch (_) {}
+      } catch (e) {
+        assert(() {
+          // ignore: avoid_print
+          print('Logo quotation gagal dimuat: $e');
+          return true;
+        }());
+      }
     }
 
     pdf.addPage(
@@ -483,117 +498,41 @@ class PdfSuratGenerator {
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              // Header Perusahaan
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Row(
-                    crossAxisAlignment: pw.CrossAxisAlignment.center,
-                    children: [
-                      if (logoBytes != null && logoBytes.isNotEmpty)
-                        pw.Container(
-                          width: 48,
-                          height: 48,
-                          margin: const pw.EdgeInsets.only(right: 10),
-                          child: pw.Image(pw.MemoryImage(logoBytes)),
-                        ),
-                      pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          pw.Text(
-                            tpl.companyName,
-                            style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: _maroon),
-                          ),
-                          pw.SizedBox(height: 1),
-                          pw.Text(
-                            tpl.tagline,
-                            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, letterSpacing: 0.5),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                  if (logoBytes != null && logoBytes.isNotEmpty)
+                    pw.Image(pw.MemoryImage(logoBytes), width: 200)
+                  else
+                    pw.Text(tpl.companyName,
+                        style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: _maroon)),
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
-                      pw.Text(tpl.street, style: const pw.TextStyle(fontSize: 7.5)),
-                      pw.Text(tpl.cityPostal, style: const pw.TextStyle(fontSize: 7.5)),
+                      pw.SizedBox(height: 4),
+                      pw.Text('PENAWARAN HARGA', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
                       pw.SizedBox(height: 2),
-                      pw.Text('${tpl.phone}  ·  ${tpl.instagram}',
-                          style: pw.TextStyle(fontSize: 7.5, color: _maroon, fontWeight: pw.FontWeight.bold)),
+                      pw.Text('Tanggal : ${data.tanggal}', style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('No : ${data.nomorQuotation}', style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text('Berlaku s.d. : ${data.berlakuSampai}', style: const pw.TextStyle(fontSize: 8)),
                     ],
                   ),
                 ],
               ),
+              pw.SizedBox(height: 4),
+              for (final baris in [tpl.street, tpl.cityPostal, '${tpl.phone}  ·  ${tpl.instagram}'])
+                pw.Text(baris, style: const pw.TextStyle(fontSize: 8)),
+              pw.SizedBox(height: 6),
+              pw.Divider(thickness: 0.5, height: 1, borderStyle: pw.BorderStyle.dashed),
               pw.SizedBox(height: 8),
-              // Garis Maroon Tebal
-              pw.Container(height: 3, color: _maroon),
-              pw.SizedBox(height: 10),
-
-              // Baris Judul & Nomor/Tanggal
-              pw.Row(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text(
-                        'PENAWARAN HARGA',
-                        style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: _maroon),
-                      ),
-                      pw.Text(
-                        'Quotation',
-                        style: pw.TextStyle(fontSize: 11, fontStyle: pw.FontStyle.italic, color: PdfColors.grey700),
-                      ),
-                    ],
-                  ),
-                  pw.Container(
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(color: _abuGaris, width: 0.7),
-                      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
-                    ),
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        _metaRow('Nomor', data.nomorQuotation),
-                        pw.SizedBox(height: 2),
-                        _metaRow('Tanggal', data.tanggal),
-                        pw.SizedBox(height: 2),
-                        _metaRow('Berlaku s.d.', data.berlakuSampai),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              pw.SizedBox(height: 10),
-
-              // KEPADA YTH
-              pw.Container(
-                width: double.infinity,
-                padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                decoration: pw.BoxDecoration(
-                  color: _abuLatar,
-                  border: pw.Border.all(color: _abuGaris, width: 0.5),
-                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
-                ),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text('KEPADA YTH.',
-                        style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: _maroon)),
-                    pw.SizedBox(height: 2),
-                    pw.Text(data.namaCustomer, style: pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold)),
-                    if ((data.picCustomer ?? '').isNotEmpty || (data.telpCustomer ?? '').isNotEmpty)
-                      pw.Text('PIC : ${data.picCustomer ?? '-'}   ·   Telp : ${data.telpCustomer ?? '-'}',
-                          style: const pw.TextStyle(fontSize: 8)),
-                    if ((data.alamatKirim ?? '').isNotEmpty)
-                      pw.Text('Alamat kirim : ${data.alamatKirim}', style: const pw.TextStyle(fontSize: 8)),
-                  ],
-                ),
-              ),
+              pw.Text('Kepada Yth. : ${data.namaCustomer}',
+                  style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+              if ((data.picCustomer ?? '').isNotEmpty || (data.telpCustomer ?? '').isNotEmpty)
+                pw.Text('PIC : ${data.picCustomer ?? '-'}   ·   Telp : ${data.telpCustomer ?? '-'}',
+                    style: const pw.TextStyle(fontSize: 8)),
+              if ((data.alamatKirim ?? '').isNotEmpty)
+                pw.Text('Alamat kirim : ${data.alamatKirim}', style: const pw.TextStyle(fontSize: 8)),
               pw.SizedBox(height: 8),
 
               // Perihal & Pembuka
@@ -612,11 +551,11 @@ class PdfSuratGenerator {
                   3: pw.FixedColumnWidth(75),
                   4: pw.FixedColumnWidth(85),
                 },
-                border: pw.TableBorder.all(color: _abuGaris, width: 0.5),
+                border: const pw.TableBorder(bottom: pw.BorderSide(width: 0.5, style: pw.BorderStyle.dashed)),
                 children: [
                   // Header Tabel
                   pw.TableRow(
-                    decoration: pw.BoxDecoration(color: _maroon),
+                    decoration: pw.BoxDecoration(color: _kuningInvoice),
                     children: [
                       _thCell('No', align: pw.TextAlign.center),
                       _thCell('Nama Produk & Spesifikasi'),
@@ -628,7 +567,6 @@ class PdfSuratGenerator {
                   // Baris-baris produk
                   for (var i = 0; i < data.items.length; i++)
                     pw.TableRow(
-                      decoration: pw.BoxDecoration(color: i.isEven ? PdfColors.white : _maroonSoft),
                       children: [
                         _tdCell('${i + 1}', align: pw.TextAlign.center),
                         pw.Padding(
@@ -679,16 +617,16 @@ class PdfSuratGenerator {
                       pw.Container(
                         margin: const pw.EdgeInsets.only(top: 2),
                         padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        color: _maroon,
+                        color: _kuningInvoice,
                         child: pw.Row(
                           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                           children: [
                             pw.Text('TOTAL',
                                 style: pw.TextStyle(
-                                    fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                                    fontSize: 9.5, fontWeight: pw.FontWeight.bold)),
                             pw.Text(Formatters.formatRupiah(data.total),
                                 style: pw.TextStyle(
-                                    fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                                    fontSize: 10.5, fontWeight: pw.FontWeight.bold)),
                           ],
                         ),
                       ),
@@ -702,18 +640,15 @@ class PdfSuratGenerator {
               pw.Container(
                 width: double.infinity,
                 padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                color: _maroon,
+                color: _kuningInvoice,
                 child: pw.Text(
                   'SYARAT & KETENTUAN',
-                  style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+                  style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
                 ),
               ),
               pw.Container(
                 width: double.infinity,
                 padding: const pw.EdgeInsets.all(6),
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: _abuGaris, width: 0.5),
-                ),
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
@@ -742,10 +677,6 @@ class PdfSuratGenerator {
               pw.Container(
                 width: double.infinity,
                 padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: pw.BoxDecoration(
-                  color: _abuLatar,
-                  border: pw.Border(left: pw.BorderSide(color: _maroon, width: 4)),
-                ),
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
@@ -838,7 +769,13 @@ class PdfSuratGenerator {
       try {
         final b = await rootBundle.load('assets/logo_indopack.png');
         logoBytes = b.buffer.asUint8List();
-      } catch (_) {}
+      } catch (e) {
+        assert(() {
+          // ignore: avoid_print
+          print('Logo quotation gagal dimuat: $e');
+          return true;
+        }());
+      }
     }
 
     // Setiap marketing mendapatkan 1 halaman bersih
@@ -1111,22 +1048,226 @@ class PdfSuratGenerator {
   }
 
   // ---------------------------------------------------------------------------
-  // HELPER METADATA & TABLE CELLS
+  // 3. SURAT PERKENALAN PERUSAHAAN & KATALOG PRODUK B2B (COMPANY INTRODUCTION)
   // ---------------------------------------------------------------------------
-  static pw.Widget _metaRow(String label, String value) {
-    return pw.Row(
-      children: [
-        pw.SizedBox(
-          width: 68,
-          child: pw.Text(label, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
-        ),
-        pw.Text(':', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
-        pw.SizedBox(width: 4),
-        pw.Text(value, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
-      ],
+  static Future<Uint8List> generateCompanyIntroPdfBytes({
+    required QuotationData data,
+    QuotationTemplate? template,
+    Uint8List? logo,
+  }) async {
+    final tpl = template ?? QuotationTemplate.defaults();
+    final pdf = pw.Document();
+    Uint8List? logoBytes = logo;
+    if (logoBytes == null || logoBytes.isEmpty) {
+      try {
+        final b = await rootBundle.load('assets/logo_indopack.png');
+        logoBytes = b.buffer.asUint8List();
+      } catch (_) {}
+    }
+
+    pdf.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 34),
+        build: (context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Row(
+                    children: [
+                      if (logoBytes != null && logoBytes.isNotEmpty)
+                        pw.Container(
+                          width: 48,
+                          height: 48,
+                          margin: const pw.EdgeInsets.only(right: 12),
+                          child: pw.Image(pw.MemoryImage(logoBytes)),
+                        ),
+                      pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Text(tpl.companyName, style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: _maroon)),
+                          pw.SizedBox(height: 2),
+                          pw.Text(tpl.tagline, style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                        ],
+                      ),
+                    ],
+                  ),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Text(tpl.street, style: const pw.TextStyle(fontSize: 7.5)),
+                      pw.Text(tpl.cityPostal, style: const pw.TextStyle(fontSize: 7.5)),
+                      pw.Text(tpl.phone, style: const pw.TextStyle(fontSize: 7.5)),
+                      pw.Text('Instagram: ${tpl.instagram}', style: const pw.TextStyle(fontSize: 7.5)),
+                    ],
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 8),
+              pw.Container(height: 2, color: _maroon),
+              pw.SizedBox(height: 10),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text('Nomor : ${data.nomorQuotation}', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                  pw.Text('${tpl.kotaTtd}, ${data.tanggal}', style: const pw.TextStyle(fontSize: 8.5)),
+                ],
+              ),
+              pw.SizedBox(height: 4),
+              pw.Text('Perihal : Surat Perkenalan Perusahaan & Katalog Kemasan Cup Custom (B2B)', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: _maroon)),
+              pw.SizedBox(height: 10),
+              pw.Text('Kepada Yth.', style: const pw.TextStyle(fontSize: 8.5)),
+              pw.Text(data.namaCustomer, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+              if ((data.picCustomer ?? '').isNotEmpty) pw.Text('u.p. ${data.picCustomer}', style: const pw.TextStyle(fontSize: 8.5)),
+              if ((data.alamatKirim ?? '').isNotEmpty) pw.Text(data.alamatKirim!, style: const pw.TextStyle(fontSize: 8)),
+              pw.SizedBox(height: 10),
+              pw.Text(
+                'Dengan hormat,\n'
+                'Perkenalkan kami dari ${tpl.companyName}, mitra produksi kemasan minuman (Cup PP, Cup PET, Paper Cup, Bowl, & Lid) dengan layanan sablon rotary presisi tinggi untuk jaringan kedai kopi, teh, dan F&B di seluruh Indonesia.',
+                style: const pw.TextStyle(fontSize: 8.5, height: 1.4),
+              ),
+              pw.SizedBox(height: 8),
+              pw.Text('KEUNGGULAN KEMITRAAN B2B INDOPACK LESTARI:', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: _maroon)),
+              pw.SizedBox(height: 4),
+              for (final b in const [
+                'Kualitas Food-Grade & Sablon Rotary Tahan Air/Es (1–2 warna presisi tajam).',
+                'MOQ Terjangkau mulai 1.000 pcs (1 dus) per ukuran dengan opsi bundling Body Cup + Lid.',
+                'Lead Time Produksi Cepat 3–7 Hari Kerja sejak desain mockup disetujui.',
+                'Dukungan Kontrak Harga Khusus Mitra, Free Mockup Desain, & Pengiriman Jabodetabek / Kargo Nasional.',
+              ])
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 2),
+                  child: pw.Text('•  $b', style: const pw.TextStyle(fontSize: 8)),
+                ),
+              pw.SizedBox(height: 8),
+              pw.Text('DAFTAR KATALOG & PENAWARAN PRODUK UNGGULAN:', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+              pw.SizedBox(height: 4),
+              pw.Table(
+                border: pw.TableBorder.all(color: _abuGaris, width: 0.6),
+                columnWidths: const {
+                  0: pw.FixedColumnWidth(26),
+                  1: pw.FlexColumnWidth(3.5),
+                  2: pw.FixedColumnWidth(65),
+                  3: pw.FixedColumnWidth(75),
+                  4: pw.FixedColumnWidth(85),
+                },
+                children: [
+                  pw.TableRow(
+                    decoration: pw.BoxDecoration(color: _abuLatar),
+                    children: [
+                      _thCell('No', align: pw.TextAlign.center),
+                      _thCell('Produk & Bundling Body + Tutup'),
+                      _thCell('MOQ (pcs)', align: pw.TextAlign.right),
+                      _thCell('Harga / pcs', align: pw.TextAlign.right),
+                      _thCell('Estimasi Paket', align: pw.TextAlign.right),
+                    ],
+                  ),
+                  for (var i = 0; i < data.items.length; i++)
+                    pw.TableRow(
+                      children: [
+                        _tdCell('${i + 1}', align: pw.TextAlign.center),
+                        _tdCell('${data.items[i].namaProduk}${data.items[i].spesifikasi.isNotEmpty ? " (${data.items[i].spesifikasi})" : ""}', bold: true),
+                        _tdCell(Formatters.formatNumber(data.items[i].qty), align: pw.TextAlign.right),
+                        _tdCell(Formatters.formatRupiah(data.items[i].hargaSatuan), align: pw.TextAlign.right),
+                        _tdCell(Formatters.formatRupiah(data.items[i].jumlah), align: pw.TextAlign.right, bold: true),
+                      ],
+                    ),
+                ],
+              ),
+              pw.SizedBox(height: 8),
+              pw.Container(
+                width: double.infinity,
+                padding: const pw.EdgeInsets.all(8),
+                decoration: pw.BoxDecoration(color: _abuLatar, border: pw.Border.all(color: _abuGaris, width: 0.6)),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('KETENTUAN PEMESANAN & REKENING RESMI:', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: _maroon)),
+                    pw.SizedBox(height: 2),
+                    for (final sk in tpl.syaratKetentuan.take(4))
+                      pw.Text('- $sk', style: const pw.TextStyle(fontSize: 7.5)),
+                    pw.SizedBox(height: 3),
+                    pw.Text('Rekening Resmi: ${tpl.bankName} ${tpl.accountNumber} a.n. ${tpl.accountHolder}', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                  ],
+                ),
+              ),
+              pw.Spacer(),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text('Kami siap mengirimkan sampel fisik cup & membantu pembuatan mockup logo gratis.', style: const pw.TextStyle(fontSize: 7.5)),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Text('Hormat kami,', style: const pw.TextStyle(fontSize: 8)),
+                      pw.Text(tpl.companyName, style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: _maroon)),
+                      pw.SizedBox(height: 28),
+                      pw.Text(tpl.namaPenandatangan, style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, decoration: pw.TextDecoration.underline)),
+                      pw.Text(tpl.jabatanPenandatangan, style: const pw.TextStyle(fontSize: 7.5)),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
     );
+    return pdf.save();
   }
 
+  /// Format Teks WhatsApp Siap Kirim untuk Surat Penawaran Harga (Quotation) maupun Surat Perkenalan B2B.
+  static String formatWaSuratMarketingB2B({
+    required QuotationData data,
+    required bool isPerkenalan,
+    required String moqLabel,
+    required String leadTimeLabel,
+    required String terminLabel,
+    QuotationTemplate? template,
+  }) {
+    final tpl = template ?? QuotationTemplate.defaults();
+    final sb = StringBuffer();
+    if (isPerkenalan) {
+      sb.writeln('*SURAT PERKENALAN & KATALOG KEMASAN B2B — ${tpl.companyName}*');
+      sb.writeln('No. Surat: *${data.nomorQuotation}*');
+      sb.writeln('Tanggal: ${data.tanggal}');
+      sb.writeln('');
+      sb.writeln('Halo *${data.namaCustomer}*${(data.picCustomer ?? '').isNotEmpty ? ' (u.p. ${data.picCustomer})' : ''},');
+      sb.writeln('Perkenalkan kami dari *${tpl.companyName}*, pabrik & mitra cetak kemasan minuman (Cup PP, PET, Paper Cup & Lid) custom sablon rotary untuk brand F&B dan coffee shop.');
+    } else {
+      sb.writeln('*SURAT PENAWARAN HARGA RESMI — ${tpl.companyName}*');
+      sb.writeln('No. Penawaran: *${data.nomorQuotation}*');
+      sb.writeln('Tanggal: ${data.tanggal} (Berlaku s/d ${data.berlakuSampai})');
+      sb.writeln('');
+      sb.writeln('Kepada Yth. *${data.namaCustomer}*${(data.picCustomer ?? '').isNotEmpty ? ' (${data.picCustomer})' : ''},');
+      sb.writeln('Berikut rincian penawaran harga kemasan cup custom kami:');
+    }
+    sb.writeln('');
+    for (var i = 0; i < data.items.length; i++) {
+      final it = data.items[i];
+      sb.writeln('${i + 1}. *${it.namaProduk}*${it.spesifikasi.isNotEmpty ? ' (${it.spesifikasi})' : ''}');
+      sb.writeln('   • Qty: ${Formatters.formatNumber(it.qty)} pcs × ${Formatters.formatRupiah(it.hargaSatuan)} = *${Formatters.formatRupiah(it.jumlah)}*');
+    }
+    sb.writeln('');
+    sb.writeln('*Total Penawaran: ${Formatters.formatRupiah(data.total)}*');
+    sb.writeln('• MOQ: $moqLabel');
+    sb.writeln('• Estimasi Produksi: $leadTimeLabel');
+    sb.writeln('• Syarat Pembayaran: $terminLabel');
+    if (tpl.accountNumber.isNotEmpty && tpl.accountNumber != 'Belum diatur') {
+      sb.writeln('• Rekening Resmi: ${tpl.bankName} ${tpl.accountNumber} a.n. ${tpl.accountHolder}');
+    }
+    sb.writeln('');
+    sb.writeln('Silakan balas pesan ini untuk request *Mockup Desain Logo Gratis* atau konfirmasi pemesanan. Terima kasih!');
+    return sb.toString().trim();
+  }
+
+  // ---------------------------------------------------------------------------
+  // HELPER METADATA & TABLE CELLS
+  // ---------------------------------------------------------------------------
   static pw.Widget _marketingIdentityRow(String label, String value, {bool isBold = false}) {
     return pw.Padding(
       padding: const pw.EdgeInsets.only(bottom: 2),
@@ -1158,7 +1299,7 @@ class PdfSuratGenerator {
       child: pw.Text(
         text,
         textAlign: align,
-        style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+        style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
       ),
     );
   }

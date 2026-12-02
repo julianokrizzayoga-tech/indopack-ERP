@@ -44,3 +44,11 @@ Future<bool> waktunyaCekAwan(DateTime sekarang) async {
   await prefs.setInt(_kunciCekAwan, sekarang.millisecondsSinceEpoch);
   return true;
 }
+
+/// Bersihkan seluruh riwayat notifikasi terkirim dari SharedPreferences.
+Future<void> bersihkanRiwayatNotif() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.remove(_kunciTgl);
+  await prefs.remove(_kunciIds);
+  await prefs.remove(_kunciCekAwan);
+}

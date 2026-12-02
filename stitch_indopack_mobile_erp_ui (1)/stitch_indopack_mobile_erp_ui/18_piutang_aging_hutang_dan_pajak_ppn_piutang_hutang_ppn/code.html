@@ -1,0 +1,423 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>18_Piutang_Aging_Hutang_dan_Pajak_PPN — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-2xl flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar (64px, #FFFFFF) -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <a href="../03-beranda-command-center/03_Beranda_Command_Center.html" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight truncate">
+            Piutang, Hutang &amp; PPN
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums truncate">
+            Aging Tagihan, Faktur &amp; Pajak
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-xs shrink-0">
+        <button type="button" aria-label="Unduh Excel" class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">download</span>
+        </button>
+        <a href="../73-impor-piutang-awal/73_Impor_Piutang_Awal_Massal.html" aria-label="Impor Awal" class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-info-container border border-info/20 text-bank-mandiri hover:opacity-90 transition-opacity">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">upload_file</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md tabular-nums">
+
+      <!-- 2. 3-Tab Mode Pill Switcher -->
+      <div role="tablist" aria-label="Kategori Buku Pembantu" class="min-h-11 bg-surface-slate-peek rounded-full p-xs grid grid-cols-3 gap-xs">
+        <button type="button" role="tab" aria-selected="true" class="py-1.5 px-xs rounded-full bg-primary text-on-primary font-headline text-[11px] truncate">
+          Piutang Customer
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="py-1.5 px-xs rounded-full text-on-surface-muted font-label text-[11px] truncate">
+          Hutang Supplier
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="py-1.5 px-xs rounded-full text-on-surface-muted font-label text-[11px] truncate">
+          Pajak PPN
+        </button>
+      </div>
+
+      <!-- 3. Period & Status Filter Row (2 Side-by-Side ModernScrollPickers 50%:50%) -->
+      <section aria-label="Filter Periode dan Umur Piutang" class="grid grid-cols-2 gap-sm">
+        <button type="button" onclick="openAgingPicker(&#39;periode&#39;)" class="h-11 px-md rounded-xl bg-surface border border-border-platinum flex items-center justify-between gap-xs text-left shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
+          <span id="aging-periode-label" class="font-headline text-label-sm text-on-surface truncate">Periode: Nov 2026</span>
+          <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+        </button>
+        <button type="button" onclick="openAgingPicker(&#39;status&#39;)" class="h-11 px-md rounded-xl bg-surface border border-border-platinum flex items-center justify-between gap-xs text-left shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
+          <span id="aging-status-label" class="font-headline text-label-sm text-on-surface truncate">Status: Semua Umur</span>
+          <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+        </button>
+      </section>
+
+      <!-- 4. Dual Visual Analytics Card (Donut Aging Chart + Capsule Bar Chart) -->
+      <section aria-label="Analitik Umur Piutang dan Pelunasan" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <!-- Top Half: Aging Receivables Radial Donut Chart -->
+        <div class="flex items-center gap-md">
+          <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+            <svg viewBox="0 0 110 110" class="w-28 h-28 -rotate-90" aria-hidden="true">
+              <circle cx="55" cy="55" r="42" fill="none" stroke="#E2E8F0" stroke-width="15"></circle>
+              <!-- 54% Safety Emerald -->
+              <circle cx="55" cy="55" r="42" fill="none" stroke="#0D8A4E" stroke-width="15" stroke-linecap="round" stroke-dasharray="142 264" stroke-dashoffset="0"></circle>
+              <!-- 28% Warm Amber -->
+              <circle cx="55" cy="55" r="42" fill="none" stroke="#D97706" stroke-width="15" stroke-linecap="round" stroke-dasharray="74 264" stroke-dashoffset="-142"></circle>
+              <!-- 18% Deep Crimson -->
+              <circle cx="55" cy="55" r="42" fill="none" stroke="#9B0B24" stroke-width="15" stroke-linecap="round" stroke-dasharray="48 264" stroke-dashoffset="-216"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span class="font-label text-[10px] text-on-surface-muted leading-none">Total Sisa</span>
+              <span class="font-headline text-label-md text-on-surface leading-tight">Rp 184,5 Jt</span>
+            </div>
+          </div>
+
+          <div class="flex-1 flex flex-col gap-sm min-w-0">
+            <div class="flex items-center justify-between gap-xs">
+              <span class="inline-flex items-center gap-1.5 text-[11px] text-on-surface truncate"><span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>0–30 Hari (Lancar)</span>
+              <span class="font-headline text-[11px] text-on-success-container shrink-0">Rp 99,6 Jt</span>
+            </div>
+            <div class="flex items-center justify-between gap-xs">
+              <span class="inline-flex items-center gap-1.5 text-[11px] text-on-surface truncate"><span class="w-2.5 h-2.5 rounded-full bg-warning shrink-0"></span>31–60 Hari (Perhatian)</span>
+              <span class="font-headline text-[11px] text-on-warning-container shrink-0">Rp 51,7 Jt</span>
+            </div>
+            <div class="flex items-center justify-between gap-xs">
+              <span class="inline-flex items-center gap-1.5 text-[11px] text-on-surface truncate"><span class="w-2.5 h-2.5 rounded-full bg-primary shrink-0"></span>&gt;60 Hari (Jatuh Tempo)</span>
+              <span class="font-headline text-[11px] text-primary shrink-0">Rp 33,2 Jt</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Divider + Bottom Half: Tagihan vs Pelunasan Capsule Bar Chart (130px height) -->
+        <div class="border-t border-border-hairline pt-md flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm">
+              <h2 class="font-headline text-label-md text-on-surface">Tagihan vs Pelunasan</h2>
+            </div>
+            <span class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-[11px] shrink-0">
+              Tertagih: 82%
+            </span>
+          </div>
+
+          <div class="flex items-center gap-md text-[11px] text-on-surface-muted">
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-info"></span>Tagihan Baru</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-success"></span>Pelunasan Masuk</span>
+          </div>
+
+          <div class="relative flex flex-col justify-end pb-5" style="height: 130px;">
+            <div aria-hidden="true" class="absolute inset-x-0 top-1 bottom-5 flex flex-col justify-between pointer-events-none">
+              <div class="border-t border-dashed border-border-platinum-dashed w-full"></div>
+              <div class="border-t border-dashed border-border-platinum-dashed w-full"></div>
+              <div class="border-t border-border-hairline w-full"></div>
+            </div>
+
+            <div class="relative z-10 grid grid-cols-4 gap-sm items-end h-full pt-2">
+              <div class="flex items-end justify-center gap-1.5 h-full">
+                <div class="w-3 rounded-t-lg bg-info" style="height: 70%;"></div>
+                <div class="w-3 rounded-t-lg bg-success" style="height: 58%;"></div>
+              </div>
+              <div class="flex items-end justify-center gap-1.5 h-full">
+                <div class="w-3 rounded-t-lg bg-info" style="height: 82%;"></div>
+                <div class="w-3 rounded-t-lg bg-success" style="height: 68%;"></div>
+              </div>
+              <div class="flex items-end justify-center gap-1.5 h-full">
+                <div class="w-3 rounded-t-lg bg-info" style="height: 64%;"></div>
+                <div class="w-3 rounded-t-lg bg-success" style="height: 54%;"></div>
+              </div>
+              <div class="flex items-end justify-center gap-1.5 h-full">
+                <div class="w-3 rounded-t-lg bg-info ring-2 ring-info/20" style="height: 90%;"></div>
+                <div class="w-3 rounded-t-lg bg-success ring-2 ring-success/20" style="height: 76%;"></div>
+              </div>
+            </div>
+
+            <div class="absolute inset-x-0 bottom-0 grid grid-cols-4 gap-sm text-center text-[11px] font-label text-on-surface-muted">
+              <span>Mgg 1</span>
+              <span>Mgg 2</span>
+              <span>Mgg 3</span>
+              <span class="font-headline text-primary">Mgg 4</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Two-Tone Split Bento Receivable Cards -->
+      <section aria-label="Daftar Piutang Pelanggan" class="flex flex-col gap-lg">
+
+        <!-- Card 1: Overdue >60 Hari Lewat (Soft Rose #FEE2E2 -> #FEF2F2 + Bubble Motifs) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="relative overflow-hidden px-lg pt-lg pb-md flex items-start justify-between gap-sm" style="background: linear-gradient(135deg, #FEE2E2 0%, #FEF2F2 100%);">
+            <svg viewBox="0 0 360 110" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+              <circle cx="322" cy="18" r="48" fill="#9B0B24"></circle>
+              <circle cx="272" cy="48" r="26" fill="#9B0B24"></circle>
+            </svg>
+            <div class="relative z-10 flex items-center gap-sm min-w-0">
+              <span class="w-10 h-10 rounded-xl bg-surface border border-primary/20 text-primary font-headline text-title-sm inline-flex items-center justify-center shrink-0">KS</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-[11px] text-on-surface-muted">INV/IPL/2026/09/0081 · Tempo 01-10-2026</span>
+                <h3 class="font-headline text-title-sm text-on-surface truncate">Kedai Kopi Senja JKT</h3>
+              </div>
+            </div>
+            <span class="relative z-10 px-sm py-0.5 rounded-full bg-surface text-primary font-headline text-[11px] shrink-0">&gt;60 Hari Lewat</span>
+          </div>
+
+          <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #FEF2F2 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+          </div>
+
+          <footer class="bg-surface-ice px-lg py-md flex items-center justify-between gap-sm">
+            <div class="flex flex-col">
+              <span class="font-label text-[10px] text-on-surface-muted">Sisa Tagihan</span>
+              <span class="font-headline text-title-md text-primary">Rp 26.800.000</span>
+            </div>
+            <div class="flex items-center gap-xs shrink-0">
+              <button type="button" class="h-9 px-md rounded-full bg-on-success-container text-on-primary font-headline text-[11px]">Kirim WA</button>
+              <button type="button" class="h-9 px-md rounded-full bg-primary text-on-primary font-headline text-[11px]">Catat Bayar</button>
+            </div>
+          </footer>
+        </article>
+
+        <!-- Card 2: 31-60 Hari (Soft Amber #FEF3C7 -> #FFFBEB + Bubble Motifs) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="relative overflow-hidden px-lg pt-lg pb-md flex items-start justify-between gap-sm" style="background: linear-gradient(135deg, #FEF3C7 0%, #FFFBEB 100%);">
+            <svg viewBox="0 0 360 110" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+              <circle cx="322" cy="18" r="48" fill="#D97706"></circle>
+              <circle cx="272" cy="48" r="26" fill="#D97706"></circle>
+            </svg>
+            <div class="relative z-10 flex items-center gap-sm min-w-0">
+              <span class="w-10 h-10 rounded-xl bg-surface border border-warning/25 text-on-warning-container font-headline text-title-sm inline-flex items-center justify-center shrink-0">TP</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-[11px] text-on-surface-muted">INV/IPL/2026/10/0112 · Tempo 25-10-2026</span>
+                <h3 class="font-headline text-title-sm text-on-surface truncate">Teh Poci Nusantara BDG</h3>
+              </div>
+            </div>
+            <span class="relative z-10 px-sm py-0.5 rounded-full bg-surface text-on-warning-container font-headline text-[11px] shrink-0">31–60 Hari</span>
+          </div>
+
+          <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #FFFBEB 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+          </div>
+
+          <footer class="bg-surface-ice px-lg py-md flex items-center justify-between gap-sm">
+            <div class="flex flex-col">
+              <span class="font-label text-[10px] text-on-surface-muted">Sisa Tagihan</span>
+              <span class="font-headline text-title-md text-primary">Rp 14.500.000</span>
+            </div>
+            <div class="flex items-center gap-xs shrink-0">
+              <button type="button" class="h-9 px-md rounded-full bg-on-success-container text-on-primary font-headline text-[11px]">Kirim WA</button>
+              <button type="button" class="h-9 px-md rounded-full bg-primary text-on-primary font-headline text-[11px]">Catat Bayar</button>
+            </div>
+          </footer>
+        </article>
+
+        <!-- Card 3: 0-30 Hari (Soft Mint #D1FAE5 -> #ECFDF3 + Bubble Motifs) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="relative overflow-hidden px-lg pt-lg pb-md flex items-start justify-between gap-sm" style="background: linear-gradient(135deg, #D1FAE5 0%, #ECFDF3 100%);">
+            <svg viewBox="0 0 360 110" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+              <circle cx="322" cy="18" r="48" fill="#0D8A4E"></circle>
+              <circle cx="272" cy="48" r="26" fill="#0D8A4E"></circle>
+            </svg>
+            <div class="relative z-10 flex items-center gap-sm min-w-0">
+              <span class="w-10 h-10 rounded-xl bg-surface border border-success/25 text-on-success-container font-headline text-title-sm inline-flex items-center justify-center shrink-0">KK</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-[11px] text-on-surface-muted">INV/IPL/2026/11/0142 · Tempo 12-12-2026</span>
+                <h3 class="font-headline text-title-sm text-on-surface truncate">Kopi Kenangan Mitra JKT</h3>
+              </div>
+            </div>
+            <span class="relative z-10 px-sm py-0.5 rounded-full bg-surface text-on-success-container font-headline text-[11px] shrink-0">0–30 Hari</span>
+          </div>
+
+          <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #ECFDF3 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+          </div>
+
+          <footer class="bg-surface-ice px-lg py-md flex items-center justify-between gap-sm">
+            <div class="flex flex-col">
+              <span class="font-label text-[10px] text-on-surface-muted">Sisa Tagihan</span>
+              <span class="font-headline text-title-md text-on-success-container">Rp 7.250.000</span>
+            </div>
+            <div class="flex items-center gap-xs shrink-0">
+              <button type="button" class="h-9 px-md rounded-full bg-on-success-container text-on-primary font-headline text-[11px]">Kirim WA</button>
+              <button type="button" class="h-9 px-md rounded-full bg-primary text-on-primary font-headline text-[11px]">Catat Bayar</button>
+            </div>
+          </footer>
+        </article>
+
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ModernScrollPicker Modal -->
+  <div id="aging-picker-modal" class="hidden fixed inset-0 z-50 bg-obsidian/40 flex items-end justify-center">
+    <div class="w-full max-w-[390px] bg-surface rounded-t-card-auth border-t border-border-platinum p-lg flex flex-col gap-md">
+      <div class="flex items-center justify-between gap-sm">
+        <h3 id="aging-picker-title" class="font-headline text-title-md text-on-surface">Pilih Periode</h3>
+        <button type="button" onclick="closeAgingPicker()" class="w-8 h-8 rounded-full bg-surface-ice flex items-center justify-center text-on-surface-muted">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div id="aging-picker-list" class="flex flex-col gap-xs max-h-[260px] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <script>
+    const agingOptions = {
+      periode: ['Hari Ini', '7 Hari', 'Bulan Ini', 'Kuartal Ini', 'Semua'],
+      status: ['Semua Umur', '0–30 Hari', '31–60 Hari', '>60 Hari Lewat']
+    };
+    function openAgingPicker(type) {
+      document.getElementById('aging-picker-title').textContent = type === 'periode' ? 'Pilih Periode' : 'Pilih Umur Tagihan';
+      const list = document.getElementById('aging-picker-list');
+      list.innerHTML = '';
+      agingOptions[type].forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full px-md py-sm rounded-xl bg-surface-ice text-left font-body text-body-sm text-on-surface hover:bg-primary-container';
+        btn.textContent = opt;
+        btn.onclick = () => {
+          if (type === 'periode') document.getElementById('aging-periode-label').textContent = 'Periode: ' + opt;
+          else document.getElementById('aging-status-label').textContent = 'Status: ' + opt;
+          closeAgingPicker();
+        };
+        list.appendChild(btn);
+      });
+      document.getElementById('aging-picker-modal').classList.remove('hidden');
+    }
+    function closeAgingPicker() {
+      document.getElementById('aging-picker-modal').classList.add('hidden');
+    }
+  </script>
+
+
+</body></html>

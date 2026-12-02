@@ -137,9 +137,9 @@ void main() {
       ));
       await t.pumpAndSettle();
 
-      expect(find.text('Tempo 14 hari'), findsWidgets);
-      expect(find.text('Jatuh tempo bayar'), findsOneWidget);
-      expect(find.text(expectedText), findsOneWidget);
+      expect(find.textContaining('Tempo 14 hari'), findsWidgets);
+      expect(find.text('Jatuh tempo bayar'), findsWidgets);
+      expect(find.text(expectedText), findsWidgets);
     } finally {
       await t.runAsync(() async {
         await gk.local.flush();

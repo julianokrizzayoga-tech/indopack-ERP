@@ -18,6 +18,8 @@ import '../core/local_db.dart';
 import '../core/mitra_rekening.dart';
 import '../core/alert_service.dart';
 import '../core/payment_methods.dart';
+import '../core/pembayaran_server.dart';
+import '../core/vps_sync_client.dart';
 import '../core/pengaturan_lokal.dart';
 import '../core/unified_storage_manager.dart';
 import 'format.dart';
@@ -44,17 +46,23 @@ class Gk extends ChangeNotifier {
   UserRole role = UserRole.SUPER_ADMIN;
 
   bool get loggedIn => user != null;
-  String get email => user?.email ?? FirebaseAuthManager.testEmailOverride ?? '';
+  String get email =>
+      user?.email ?? FirebaseAuthManager.testEmailOverride ?? '';
   bool get isOwner => FirebaseAuthManager.isOwner(email);
 
   /// Operator melihat tampilan produksi saja (bar 3 tab, tanpa harga & uang).
   bool get isOperator => role == UserRole.OPERATOR && !isOwner;
+
   /// Owner & Admin melihat semua data dan laporan; keputusan (ACC, izin tanpa DP, tutup buku, staf) tetap Owner.
   bool get lihatSemua => !isOperator;
   String get namaPanggil {
     final n = user?.displayName;
     if (n != null && n.trim().isNotEmpty) return n.trim().split(' ').first;
-    final e = email.split('@').first.replaceAll(RegExp(r'[0-9._]+'), ' ').trim();
+    final e = email
+        .split('@')
+        .first
+        .replaceAll(RegExp(r'[0-9._]+'), ' ')
+        .trim();
     return e.isEmpty ? 'Admin' : '${e[0].toUpperCase()}${e.substring(1)}';
   }
 
@@ -62,7 +70,8 @@ class Gk extends ChangeNotifier {
   bool get teksBesar => ready && local.box.get('app_large_text') == true;
 
   /// Tema: 'sistem' (ikuti HP), 'terang', atau 'gelap' (Pengaturan → Notifikasi & tampilan).
-  String get tema => (ready ? local.box.get('app_tema') as String? : null) ?? 'sistem';
+  String get tema =>
+      (ready ? local.box.get('app_tema') as String? : null) ?? 'sistem';
   void ubahTampilan() => notifyListeners();
 
   String get peranLabel => isOwner ? 'Owner' : role.displayName;
@@ -89,10 +98,16 @@ class Gk extends ChangeNotifier {
   Stream<dynamic> Function()? koneksiStreamOverride;
 
   @visibleForTesting
-  void watchConnectionForTesting({bool resetJeda = true}) => _watchConnection(resetJeda: resetJeda);
+  void watchConnectionForTesting({bool resetJeda = true}) =>
+      _watchConnection(resetJeda: resetJeda);
 
-  SyncState get syncState => _adaGagal ? SyncState.gagal : !online ? SyncState.offline : (pendingWrites ? SyncState.running : SyncState.ok);
-  bool get _adaGagal => daftarGalat.value.isNotEmpty || antreanKirimUlang.value.isNotEmpty;
+  SyncState get syncState => _adaGagal
+      ? SyncState.gagal
+      : !online
+      ? SyncState.offline
+      : (pendingWrites ? SyncState.running : SyncState.ok);
+  bool get _adaGagal =>
+      daftarGalat.value.isNotEmpty || antreanKirimUlang.value.isNotEmpty;
   String get syncText => antreanKirimUlang.value.isNotEmpty
       ? '${antreanKirimUlang.value.length} data belum terkirim · lihat'
       : daftarGalat.value.isNotEmpty
@@ -100,8 +115,8 @@ class Gk extends ChangeNotifier {
       : !online
       ? 'Offline · disimpan di HP'
       : pendingWrites
-          ? 'Menyinkron…'
-          : (lastSync == null ? 'Tersinkron' : 'Tersinkron ${jam(lastSync!)}');
+      ? 'Menyinkron…'
+      : (lastSync == null ? 'Tersinkron' : 'Tersinkron ${jam(lastSync!)}');
 
   Future<void> init() async {
     daftarGalat.addListener(notifyListeners);
@@ -110,12 +125,20 @@ class Gk extends ChangeNotifier {
     local = await LocalDb.open(db);
     repo = IndopackRepository(db);
     await repo.ensureDefaultCategories();
-    rekening = PaymentMethodStore(local.box)..onChanged = notifyListeners;
+    rekening = PaymentMethodStore(local.box)
+      ..onChanged = () {
+        repo.pembayaranStaging?.aturRekeningStaging(rekening.all);
+        notifyListeners();
+      };
     mitraRekening = MitraRekeningStore(local.box)..onChanged = notifyListeners;
     alerts = IndopackAlertService(repo);
     setelan = PengaturanLokal(local.box);
     local.onChanged = () {
-      lastSync = DateTime.now();
+      if (VpsSyncClient.enabled) {
+        pendingWrites = true;
+      } else {
+        lastSync = DateTime.now();
+      }
       notifyListeners();
       _jadwalJurnal();
       _cekNotif();
@@ -156,6 +179,11 @@ class Gk extends ChangeNotifier {
     FirestoreSyncManager.terimaHargaKhusus = repo.terimaHargaKhusus;
     FirestoreSyncManager.saatReset = db.hapusDataUji;
     if (u != null) {
+      if (VpsSyncClient.enabled) {
+        online = false;
+        pendingWrites = true;
+        notifyListeners();
+      }
       // Peran selalu dari daftar email (bukan cache HP), jadi ganti peran cukup ubah daftar.
       // Ditentukan sebelum menunggu apa pun, lalu dari daftar staf di HP, lalu dari awan: tanpa ini HP operator
       // sempat tampil sebagai Admin (harga & uang terlihat) selama daftar staf dimuat.
@@ -164,6 +192,18 @@ class Gk extends ChangeNotifier {
       role = FirebaseAuthManager.determineRoleForEmail(u.email ?? '');
       await FirebaseAuthManager.muatStaf();
       role = FirebaseAuthManager.determineRoleForEmail(u.email ?? '');
+      if (VpsSyncClient.enabled) {
+        await rekening.syncFromVps();
+        pasangPembayaranServer(
+          repo,
+          box: local.box,
+          uid: u.uid,
+          token: () async => await u.getIdToken() ?? '',
+          simpanLokal: local.flush,
+          rekening: rekening.all,
+          api: Uri.parse(VpsSyncClient.baseUrl),
+        );
+      }
       await FirestoreSyncManager.startRealtimeSync(db.store);
       unawaited(repo.unggahBatchTertunda());
       unawaited(repo.unggahDataLokal());
@@ -177,6 +217,7 @@ class Gk extends ChangeNotifier {
       unawaited(PushHp.daftar(u.email ?? ''));
       unawaited(NotifLatar.daftar());
     } else {
+      repo.pembayaranStaging = null;
       await FirestoreSyncManager.stopRealtimeSync();
       _reconnectTimer?.cancel();
       _reconnectTimer = null;
@@ -238,7 +279,8 @@ class Gk extends ChangeNotifier {
   void _jadwalBackupOtomatis() {
     if (!isOwner) return;
     final now = DateTime.now();
-    final today = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final today =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final lastRun = local.box.get('last_auto_backup_date') as String?;
     if (lastRun == today) return;
 
@@ -249,7 +291,9 @@ class Gk extends ChangeNotifier {
           final zip = BackupData.buatZip(local);
           if (setelan.backupCloudEnabled) {
             final tanggal = await BackupCloud.unggah(zip);
-            await setelan.simpanLastBackup('Terakhir $tanggal · ${(zip.length / (1024 * 1024)).toStringAsFixed(1)} MB');
+            await setelan.simpanLastBackup(
+              'Terakhir $tanggal · ${(zip.length / (1024 * 1024)).toStringAsFixed(1)} MB',
+            );
           }
           await local.box.put('last_auto_backup_date', today);
         } catch (e) {
@@ -262,9 +306,13 @@ class Gk extends ChangeNotifier {
   /// Foto bukti yang diambil saat offline diunggah begitu online lagi; path lokal di record diganti URL.
   Future<void> _unggahTertunda() async {
     if (!ready || user == null) return;
+    await VpsSyncClient.flushOutbox();
     if (antreanKirimUlang.value.isNotEmpty) await local.kirimUlang();
     try {
-      final n = await UnifiedStorageManager.processPendingUploads(repo, localDb: local);
+      final n = await UnifiedStorageManager.processPendingUploads(
+        repo,
+        localDb: local,
+      );
       if (n > 0) await local.flush();
     } catch (e) {
       debugPrint('Unggah foto tertunda gagal: $e');
@@ -272,6 +320,10 @@ class Gk extends ChangeNotifier {
   }
 
   void _watchConnection({bool resetJeda = true}) {
+    if (VpsSyncClient.enabled && koneksiStreamOverride == null) {
+      _watchVpsConnection(resetJeda: resetJeda);
+      return;
+    }
     if (resetJeda) _reconnectDelaySec = 10;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
@@ -279,40 +331,93 @@ class Gk extends ChangeNotifier {
     final Stream<dynamic> stream = koneksiStreamOverride != null
         ? koneksiStreamOverride!()
         : FirebaseFirestore.instance
-            .collection('system')
-            .doc('meta')
-            .snapshots(includeMetadataChanges: true);
+              .collection('system')
+              .doc('meta')
+              .snapshots(includeMetadataChanges: true);
 
-    _meta = stream.listen((dynamic s) {
-      _reconnectDelaySec = 10;
-      bool isFromCache = false;
-      bool hasPendingWrites = false;
-      if (s is DocumentSnapshot) {
-        isFromCache = s.metadata.isFromCache;
-        hasPendingWrites = s.metadata.hasPendingWrites;
-      }
-      final baruOnline = !isFromCache && !online;
-      online = !isFromCache;
-      if (baruOnline) _unggahTertunda();
-      pendingWrites = hasPendingWrites;
-      if (online) lastSync = DateTime.now();
-      notifyListeners();
-    }, onError: (Object e) {
-      catatGalat('dengar status sinkron', e);
-      online = false;
-      notifyListeners();
-      _meta?.cancel();
-      _meta = null;
-      _reconnectTimer?.cancel();
-      final jeda = _reconnectDelaySec;
-      _reconnectDelaySec = math.min(60, _reconnectDelaySec * 2);
-      _reconnectTimer = Timer(Duration(seconds: jeda), () {
-        _reconnectTimer = null;
-        if (loggedIn || koneksiStreamOverride != null) {
-          _watchConnection(resetJeda: false);
+    _meta = stream.listen(
+      (dynamic s) {
+        _reconnectDelaySec = 10;
+        bool isFromCache = false;
+        bool hasPendingWrites = false;
+        if (s is DocumentSnapshot) {
+          isFromCache = s.metadata.isFromCache;
+          hasPendingWrites = s.metadata.hasPendingWrites;
         }
-      });
-    });
+        final baruOnline = !isFromCache && !online;
+        online = !isFromCache;
+        if (baruOnline) _unggahTertunda();
+        pendingWrites = hasPendingWrites;
+        if (online) lastSync = DateTime.now();
+        notifyListeners();
+      },
+      onError: (Object e) {
+        catatGalat('dengar status sinkron', e);
+        online = false;
+        notifyListeners();
+        _meta?.cancel();
+        _meta = null;
+        _reconnectTimer?.cancel();
+        final jeda = _reconnectDelaySec;
+        _reconnectDelaySec = math.min(60, _reconnectDelaySec * 2);
+        _reconnectTimer = Timer(Duration(seconds: jeda), () {
+          _reconnectTimer = null;
+          if (loggedIn || koneksiStreamOverride != null) {
+            _watchConnection(resetJeda: false);
+          }
+        });
+      },
+    );
+  }
+
+  void _watchVpsConnection({bool resetJeda = true}) {
+    if (resetJeda) _reconnectDelaySec = 10;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    unawaited(_cekKoneksiVps());
+  }
+
+  Future<void> _cekKoneksiVps() async {
+    final sebelumnyaOnline = online;
+    var jedaReconnect = 30;
+    try {
+      await VpsSyncClient.probeConnection();
+      if (!FirestoreSyncManager.isListening &&
+          VpsSyncClient.connectionProbeRunner == null) {
+        await FirestoreSyncManager.startRealtimeSync(db.store);
+      } else if (!sebelumnyaOnline &&
+          VpsSyncClient.connectionProbeRunner == null) {
+        await FirestoreSyncManager.pullFromVps(db.store);
+      }
+      if (VpsSyncClient.connectionProbeRunner == null &&
+          !FirestoreSyncManager.vpsSnapshotReady) {
+        throw StateError('Snapshot data VPS belum berhasil disinkronkan.');
+      }
+      online = true;
+      _reconnectDelaySec = 10;
+      final terkirim = await VpsSyncClient.flushOutbox();
+      pendingWrites =
+          VpsSyncClient.readOutbox().isNotEmpty ||
+          antreanKirimUlang.value.isNotEmpty;
+      if (terkirim > 0) lastSync = DateTime.now();
+      if (!sebelumnyaOnline) unawaited(_unggahTertunda());
+    } catch (_) {
+      online = false;
+      pendingWrites =
+          VpsSyncClient.readOutbox().isNotEmpty ||
+          antreanKirimUlang.value.isNotEmpty;
+      jedaReconnect = _reconnectDelaySec;
+      _reconnectDelaySec = math.min(60, _reconnectDelaySec * 2);
+    } finally {
+      notifyListeners();
+      if (user != null) {
+        final jeda = online ? 30 : jedaReconnect;
+        _reconnectTimer = Timer(Duration(seconds: jeda), () {
+          _reconnectTimer = null;
+          if (user != null) unawaited(_cekKoneksiVps());
+        });
+      }
+    }
   }
 
   /// Masuk dengan akun yang sama dengan app Kotlin. Mengembalikan pesan galat, atau null bila berhasil.
@@ -322,9 +427,13 @@ class Gk extends ChangeNotifier {
       return null;
     } on FirebaseAuthException catch (e) {
       return switch (e.code) {
-        'invalid-credential' || 'wrong-password' || 'user-not-found' => 'Email atau kata sandi salah.',
-        'network-request-failed' => 'Tidak ada internet. Login pertama kali butuh koneksi.',
-        'too-many-requests' => 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.',
+        'invalid-credential' ||
+        'wrong-password' ||
+        'user-not-found' => 'Email atau kata sandi salah.',
+        'network-request-failed' =>
+          'Tidak ada internet. Login pertama kali butuh koneksi.',
+        'too-many-requests' =>
+          'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.',
         _ => 'Login gagal (${e.code}).',
       };
     } catch (e) {
@@ -341,9 +450,12 @@ class Gk extends ChangeNotifier {
     bersihkanGalat();
   }
 
-
   /// Jalankan aksi repository: tangani galat jadi pesan, simpan & sinkron, lalu gambar ulang.
-  Future<T?> act<T>(BuildContext context, Future<T> Function(IndopackRepository r) f, {String? done}) async {
+  Future<T?> act<T>(
+    BuildContext context,
+    Future<T> Function(IndopackRepository r) f, {
+    String? done,
+  }) async {
     try {
       final r = await f(repo);
       await local.flush();
@@ -364,7 +476,9 @@ class Gk extends ChangeNotifier {
       if (ada != null) return ada;
       const huruf = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       final r = math.Random.secure();
-      final baru = String.fromCharCodes(List.generate(2, (_) => huruf.codeUnitAt(r.nextInt(huruf.length))));
+      final baru = String.fromCharCodes(
+        List.generate(2, (_) => huruf.codeUnitAt(r.nextInt(huruf.length))),
+      );
       await p.setString('kode_hp', baru);
       return baru;
     } catch (_) {
@@ -384,5 +498,9 @@ class Gk extends ChangeNotifier {
 }
 
 /// Pesan galat yang bisa dibaca admin (tanpa "Exception:" / "Bad state:").
-String pesanGalat(Object e) =>
-    e.toString().replaceFirst(RegExp(r'^(Exception|Bad state|StateError|ArgumentError|Invalid argument\(s\)):\s*'), '');
+String pesanGalat(Object e) => e.toString().replaceFirst(
+  RegExp(
+    r'^(Exception|Bad state|StateError|ArgumentError|Invalid argument\(s\)):\s*',
+  ),
+  '',
+);

@@ -10,12 +10,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/aturan_mutasi.dart';
 import '../../core/akuntansi.dart' show BebanRutin, KELOMPOK_BEBAN, bacaKategoriBeban, normalTanggal, refBebanRutin;
 import '../../core/entities.dart';
+import '../../core/excel_service.dart';
 import '../../core/helpers.dart' show BarisMutasiBank, Formatters, ImporMutasiBank, PREFIX_MUTASI_KELUAR, PREFIX_MUTASI_MASUK, KATEGORI_EKUITAS, KATEGORI_PEMAKAIAN_OWNER, KATEGORI_SALDO_AWAL, KATEGORI_TRANSFER_INTERNAL, PREFIX_KREDIT_CUSTOMER;
 import '../../core/indopack_repository.dart';
 import '../../core/kategori_kas.dart';
 import '../../core/laporan_excel.dart';
 import '../../core/mutasi_bayar.dart';
 import '../../core/payment_methods.dart';
+import '../../core/vps_sync_client.dart';
 import '../../core/xlsx.dart' show bacaBarisXlsx;
 import '../../core/pdf_service.dart';
 import '../app.dart';
@@ -25,6 +27,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 import 'aturan_mutasi.dart';
 import 'ekspor.dart' show bagikanXlsx, pilihPeriodeEkspor;
 import 'order_sheets.dart' show pilihTanggal;
@@ -125,21 +128,25 @@ class _CashflowScreenState extends State<CashflowScreen> {
           ],
           bottom: StickyBar(children: [GkButton('Catat kas', icon: Icons.add_rounded, wide: true, onTap: () => catatKasSheet(context))]),
           children: [
-            GkCard(
-              leafL: true,
-              tone: Tone.ink,
-              padding: const EdgeInsets.all(18),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Saldo semua rekening', style: TextStyle(color: Color(0xFFD9D5CD), fontWeight: FontWeight.w600)),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(rp(total), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.8))),
-                Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 14, 0, 12)),
-                Row(children: [
-                  Expanded(child: _Dua('+ ${rpRingkas(masuk)}', 'masuk ${bulanPendek[now.month - 1]}', const Color(0xFF9FE3C4))),
-                  Expanded(child: _Dua('− ${rpRingkas(keluar)}', 'keluar ${bulanPendek[now.month - 1]}', const Color(0xFFFFB4AE))),
-                ]),
-              ]),
+            IndoPackHeroCutoutCard(
+              title: 'Saldo Semua Rekening',
+              heroValue: rp(total),
+              subtitle: 'Periode ${bulanPanjang[now.month - 1]} ${now.year}',
+              trendLabel: '${saldo.length} Rekening',
+              metrics: [
+                (label: 'Masuk ${bulanPendek[now.month - 1]}', value: '+${rpRingkas(masuk)}'),
+                (label: 'Keluar ${bulanPendek[now.month - 1]}', value: '−${rpRingkas(keluar)}'),
+                (label: 'Selisih Bersih', value: rpRingkas(masuk - keluar)),
+              ],
             ),
-            if (menunggu > 0) ...[gap10, GkBanner(icon: Icons.verified_user_rounded, soft: Soft.ink, text: '$menunggu transaksi kas menunggu persetujuan Owner', onTap: () => bukaRute(context, 'approvals'))],
+            if (menunggu > 0) ...[
+              gap10,
+              IndoPackActionAlertStrip(
+                message: '$menunggu transaksi kas menunggu persetujuan Owner',
+                actionLabel: 'Periksa',
+                onAction: () => bukaRute(context, 'approvals'),
+              ),
+            ],
             gap14,
             SizedBox(
               height: 104,
@@ -314,7 +321,7 @@ class _BarisKas extends StatelessWidget {
           Text.rich(
               TextSpan(
                 children: [
-                  TextSpan(text: inv.nomorInvoice, style: TextStyle(fontFamily: GK.mono, fontSize: 12, fontWeight: FontWeight.w600, color: GK.redDeep)),
+                  TextSpan(text: inv.nomorInvoice, style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()], color: GK.redDeep)),
                   TextSpan(text: ' · ${t.kategori} · ${rekeningTx(t)}', style: tSmall),
                 ],
               ),
@@ -376,16 +383,13 @@ Future<void> _detailKasSheet(BuildContext context, CashflowTransactionEntity t) 
           if (t.referensiTransaksi != null && t.referensiTransaksi!.isNotEmpty) KV('Referensi', t.referensiTransaksi!),
           if (inv != null) KV('Invoice', inv.nomorInvoice),
           if (tandaOleh(t.oleh).isNotEmpty) KV('Pencatat', tandaOleh(t.oleh).substring(3)),
-          if ((t.buktiPath ?? '').isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: GkButton('Lihat foto bukti', kind: BtnKind.tonal, small: true, icon: Icons.photo_outlined,
-                    onTap: () => lihatFotoBukti(context, t.buktiPath!, judul: 'Bukti Kas: ${t.kategori}')),
-              ),
-            ),
         ]),
+      ),
+      gap14,
+      _LampiranKasSection(
+        txId: t.id,
+        buktiUtama: t.buktiPath,
+        judulKonteks: '${t.kategori} · ${rp(t.nominal)}',
       ),
       gap14,
       Row(children: [
@@ -407,6 +411,193 @@ Future<void> _detailKasSheet(BuildContext context, CashflowTransactionEntity t) 
       ]),
     ]),
   );
+}
+
+class _LampiranKasSection extends StatefulWidget {
+  const _LampiranKasSection({
+    required this.txId,
+    this.buktiUtama,
+    required this.judulKonteks,
+  });
+
+  final String txId;
+  final String? buktiUtama;
+  final String judulKonteks;
+
+  @override
+  State<_LampiranKasSection> createState() => _LampiranKasSectionState();
+}
+
+class _LampiranKasSectionState extends State<_LampiranKasSection> {
+  List<Map<String, dynamic>> _items = const [];
+  bool _loading = true;
+  bool _busy = false;
+  String? _err;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    setState(() {
+      _loading = true;
+      _err = null;
+    });
+    try {
+      final list = await VpsSyncClient.listAttachments(isPo: false, id: widget.txId);
+      if (!mounted) return;
+      setState(() {
+        _items = list;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _err = '$e';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _tambah() async {
+    if (_busy) return;
+    final url = await ambilFotoBukti(
+      context,
+      judul: 'Tambah Lampiran Kas',
+      entityType: 'transaction',
+      entityId: widget.txId,
+    );
+    if (url == null || url.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final updated = await VpsSyncClient.addAttachment(
+        isPo: false,
+        id: widget.txId,
+        payload: {
+          'url': url,
+          'name': 'Lampiran_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          'mimeType': 'image/jpeg',
+          'docType': 'BUKTI_KAS',
+        },
+      );
+      if (!mounted) return;
+      setState(() => _items = updated);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lampiran berhasil ditambahkan.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menambah lampiran: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _hapus(String attId) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final updated = await VpsSyncClient.deleteAttachment(
+        isPo: false,
+        id: widget.txId,
+        attId: attId,
+      );
+      if (!mounted) return;
+      setState(() => _items = updated);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lampiran dihapus.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menghapus lampiran: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final utama = (widget.buktiUtama ?? '').trim();
+    final punyaUtamaDiList = utama.isNotEmpty && _items.any((it) => (it['url'] ?? '').toString().trim() == utama);
+    final gabungan = <Map<String, dynamic>>[
+      if (utama.isNotEmpty && !punyaUtamaDiList)
+        {
+          'id': '__utama__',
+          'url': utama,
+          'name': 'Bukti Utama',
+          'docType': 'BUKTI_UTAMA',
+          'mimeType': utama.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
+        },
+      ..._items,
+    ];
+
+    return GkCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Lampiran & Bukti (${gabungan.length})',
+                  style: tB,
+                ),
+              ),
+              GkButton(
+                _busy ? 'Mengunggah...' : '+ Tambah',
+                kind: BtnKind.tonal,
+                small: true,
+                icon: Icons.attach_file_rounded,
+                onTap: _busy ? null : _tambah,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: LinearProgressIndicator(minHeight: 2),
+            )
+          else if (_err != null && gabungan.isEmpty)
+            Text('Belum bisa memuat daftar lampiran dari server.', style: tSmall)
+          else if (gabungan.isEmpty)
+            Text('Belum ada file bukti terlampir.', style: tMuted)
+          else
+            for (final att in gabungan) ...[
+              Builder(builder: (context) {
+                final url = (att['url'] ?? '').toString();
+                final mime = (att['mimeType'] ?? '').toString();
+                final name = (att['name'] ?? att['docType'] ?? 'Lampiran').toString();
+                final isPdf = mime.toLowerCase().contains('pdf') || url.toLowerCase().endsWith('.pdf');
+                final attId = (att['id'] ?? '').toString();
+                final canDelete = attId.isNotEmpty && attId != '__utama__';
+                return GkTile(
+                  leading: IconBox(
+                    isPdf ? Icons.picture_as_pdf_rounded : Icons.image_outlined,
+                    soft: isPdf ? Soft.red : Soft.gray,
+                  ),
+                  title: name,
+                  sub: isPdf ? 'Dokumen PDF · Ketuk untuk buka' : 'Foto Bukti · Ketuk untuk perbesar',
+                  onTap: url.isEmpty
+                      ? null
+                      : () => bukaLampiranBukti(
+                            context,
+                            url,
+                            judul: '${widget.judulKonteks} · $name',
+                            mimeType: mime,
+                            namaFile: name,
+                          ),
+                  trailing: canDelete
+                      ? IconButton(
+                          icon: Icon(Icons.delete_outline_rounded, size: 20, color: GK.muted),
+                          onPressed: _busy ? null : () => _hapus(attId),
+                        )
+                      : Icon(Icons.open_in_new_rounded, size: 18, color: GK.muted),
+                );
+              }),
+            ],
+        ],
+      ),
+    );
+  }
 }
 
 // ───────────────────────── Catat kas & transfer ─────────────────────────
@@ -650,21 +841,152 @@ class HutangPiutangScreen extends StatefulWidget {
 class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
   late bool _piutang = widget.piutang;
   String _jenis = 'Semua';
+  String _statusFilter = 'Semua';
+
+  Future<void> _imporHutangPiutang(BuildContext context) async {
+    try {
+      final f = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx']);
+      if (f.isEmpty || !context.mounted) return;
+      final hasil = parseImportHutangPiutangExcel(
+        await f.first.xFile.readAsBytes(),
+        defaultPiutang: _piutang,
+      );
+      if (hasil.baris.isEmpty) {
+        if (context.mounted) {
+          toast(context, hasil.galat.isNotEmpty ? hasil.galat.first : 'Tidak ada baris hutang/piutang valid.');
+        }
+        return;
+      }
+      if (!context.mounted) return;
+      showGkSheet<void>(
+        context,
+        title: _piutang ? 'Konfirmasi Impor Piutang' : 'Konfirmasi Impor Hutang',
+        builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          GkCard(
+            child: Column(children: [
+              KV('Total baris valid', '${hasil.baris.length}', strong: true),
+              KV('Total nominal', rp(hasil.baris.fold(0.0, (a, b) => a + b.nominal))),
+              if (hasil.galat.isNotEmpty) KV('Baris dilewati', '${hasil.galat.length}'),
+            ]),
+          ),
+          gap10,
+          GkList(children: [
+            for (final b in hasil.baris.take(5))
+              GkTile(
+                title: b.pihak,
+                sub: '${b.tipe} · ${b.status} · ${b.tanggal}',
+                trailing: Text(rp(b.nominal), style: tB),
+              ),
+          ]),
+          const SizedBox(height: 16),
+          GkButton(
+            'Impor ${hasil.baris.length} Data',
+            wide: true,
+            onTap: () async {
+              Navigator.pop(ctx);
+              final ok = await gk.act(context, (r) async {
+                final now = DateTime.now().millisecondsSinceEpoch;
+                for (var i = 0; i < hasil.baris.length; i++) {
+                  final b = hasil.baris[i];
+                  await r.saveHutangPiutang(HutangPiutangEntity(
+                    id: 'HP-IMP-$now-$i',
+                    tipe: b.tipe,
+                    pihak: b.pihak,
+                    nominal: b.nominal,
+                    tanggal: b.tanggal,
+                    jatuhTempo: b.jatuhTempo,
+                    status: b.status,
+                    keterangan: b.keterangan,
+                    nomorFaktur: b.nomorFaktur,
+                  ));
+                }
+                return true;
+              }, done: 'Berhasil mengimpor ${hasil.baris.length} data');
+              if (ok == true && mounted) setState(() {});
+            },
+          ),
+        ]),
+      );
+    } catch (e) {
+      if (context.mounted) toast(context, 'Gagal membaca Excel: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) => LiveFuture<List<PiutangCustomer>>(
         load: () => gk.repo.umurPiutang(),
         builder: (context, umur) {
           final hari = isoTgl(DateTime.now());
-          final hutang = gk.db.store.hutangPiutangs.values.where((h) => h.tipe == 'HUTANG' && h.status == 'Belum Lunas').toList()
+          final semuaHutang = gk.db.store.hutangPiutangs.values.where((h) => h.tipe == 'HUTANG').toList()
             ..sort((a, b) => (a.jatuhTempo ?? '9').compareTo(b.jatuhTempo ?? '9'));
-          final totalHutang = hutang.fold(0.0, (a, h) => a + h.nominal);
+          final hutangAktif = semuaHutang.where((h) => h.status == 'Belum Lunas').toList();
+          final hutangTampil = switch (_statusFilter) {
+            'Belum Lunas' => hutangAktif,
+            'Lunas' => semuaHutang.where((h) => h.status != 'Belum Lunas').toList(),
+            _ => semuaHutang,
+          };
+          final totalHutang = hutangAktif.fold(0.0, (a, h) => a + h.nominal);
           final totalPiutang = umur.fold(0.0, (a, p) => a + p.belumJatuhTempo + p.telat1sd30 + p.telat31sd60 + p.telatLebih60);
           return GkPage(
             title: 'Hutang Piutang',
             subtitle: 'Per ${tgl(DateTime.now())}',
             back: true,
-            actions: [GkIconButton(icon: Icons.post_add_rounded, label: 'Tagihan lain', onTap: () => bukaRute(context, 'tagihan_lain'))],
+            actions: [
+              GkIconButton(
+                icon: Icons.upload_file_rounded,
+                label: _piutang ? 'Impor Piutang Excel' : 'Impor Hutang Excel',
+                onTap: () => _imporHutangPiutang(context),
+              ),
+              GkIconButton(
+                icon: Icons.download_rounded,
+                label: _piutang ? 'Unduh Piutang Excel' : 'Unduh Hutang Excel',
+                onTap: () async {
+                  final rows = _piutang
+                      ? [
+                          for (final p in umur)
+                            () {
+                              final tot = p.belumJatuhTempo + p.telat1sd30 + p.telat31sd60 + p.telatLebih60;
+                              return {
+                                'pihak': p.nama,
+                                'referensi': '${p.tagihan.length} tagihan',
+                                'tanggal': '-',
+                                'jatuhTempo': p.hariTerlamaTelat > 0 ? 'Telat ${p.hariTerlamaTelat} hari' : 'Belum jatuh tempo',
+                                'total': tot,
+                                'sudahBayar': 0.0,
+                                'sisa': tot,
+                                'status': p.hariTerlamaTelat > 0 ? 'Jatuh Tempo' : 'Aktif',
+                                'catatan': 'Belum JT: ${rpRingkas(p.belumJatuhTempo)}',
+                              };
+                            }(),
+                        ]
+                      : [
+                          for (final h in hutangTampil)
+                            {
+                              'pihak': h.pihak,
+                              'referensi': h.nomorFaktur ?? h.poId ?? h.id,
+                              'tanggal': normalTanggal(h.tanggal),
+                              'jatuhTempo': (h.jatuhTempo ?? '').isEmpty ? '-' : normalTanggal(h.jatuhTempo!),
+                              'total': h.nominal,
+                              'sudahBayar': 0.0,
+                              'sisa': h.status.toLowerCase().contains('lunas') && !h.status.toLowerCase().contains('belum') ? 0.0 : h.nominal,
+                              'status': h.status,
+                              'catatan': h.keterangan,
+                            },
+                        ];
+                  final bytes = await ExcelService.exportHutangPiutangRows(
+                    isPiutang: _piutang,
+                    rows: rows,
+                  );
+                  if (!context.mounted) return;
+                  final tag = DateTime.now().toIso8601String().substring(0, 10).replaceAll('-', '');
+                  await bagikanXlsx(
+                    bytes,
+                    _piutang ? 'Laporan_Piutang_IndoPack_$tag.xlsx' : 'Laporan_Hutang_IndoPack_$tag.xlsx',
+                  );
+                },
+              ),
+              GkIconButton(icon: Icons.post_add_rounded, label: 'Tagihan lain', onTap: () => bukaRute(context, 'tagihan_lain')),
+            ],
             children: [
               SegmentedTabs<bool>(
                 items: [(false, 'Hutang · ${rpRingkas(totalHutang)}'), (true, 'Piutang · ${rpRingkas(totalPiutang)}')],
@@ -672,7 +994,7 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
                 onChanged: (v) => setState(() => _piutang = v),
               ),
               gap14,
-              ...(_piutang ? _isiPiutang(context, umur, totalPiutang) : _isiHutang(context, hutang, totalHutang, hari)),
+              ...(_piutang ? _isiPiutang(context, umur, totalPiutang) : _isiHutang(context, hutangTampil, totalHutang, hari)),
             ],
           );
         },
@@ -704,6 +1026,12 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
         ]),
       ),
       gap14,
+      FilterChips<String>(
+        items: const [('Semua', 'Semua status', null), ('Belum Lunas', 'Belum Lunas', null), ('Lunas', 'Lunas', null)],
+        value: _statusFilter,
+        onChanged: (v) => setState(() => _statusFilter = v),
+      ),
+      gap10,
       FilterChips<String>(items: [for (final j in jenis) (j, j, j == 'Semua' ? null : hutang.where((h) => _jenisHutang(h) == j).length)], value: _jenis, onChanged: (v) => setState(() => _jenis = v)),
       if (list.isEmpty) const EmptyState(icon: Icons.check_circle_outline_rounded, title: 'Tidak ada hutang', message: 'Semua hutang sudah lunas.'),
       for (final e in grup.entries) ...[

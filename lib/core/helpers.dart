@@ -263,6 +263,7 @@ class BarisMutasiBank {
   final bool masuk;
   final String keterangan;
   final double? saldo;
+  final String? referensiBank;
 
   const BarisMutasiBank({
     required this.tanggal,
@@ -270,6 +271,7 @@ class BarisMutasiBank {
     required this.masuk,
     required this.keterangan,
     this.saldo,
+    this.referensiBank,
   });
 }
 
@@ -299,14 +301,25 @@ class ImporMutasiBank {
     final cKredit = kolom(['kredit', 'credit', 'masuk']);
     final cJumlah = kolom(['jumlah', 'nominal', 'amount', 'mutasi']);
     final cSaldo = kolom(['saldo', 'balance']);
+    final cRef = h.indexWhere((judul) => const {
+      'nomor referensi', 'no referensi', 'no. referensi', 'reference number',
+    }.contains(judul.trim()));
     // Kolom debit & kredit terpisah didahulukan: judul "Mutasi Debit" juga cocok dengan kata "mutasi".
     final pakaiDebitKredit = cDebit >= 0 && cKredit >= 0 && cDebit != cKredit;
     if (cTanggal < 0 || (cJumlah < 0 && !pakaiDebitKredit)) return const [];
     String sel(List<String> r, int c) => c >= 0 && c < r.length ? r[c] : '';
 
+    final bankFeeRe = RegExp(
+      r'biaya\s*adm|adm\s*bulanan|biaya\s*transfer|bi-?fast|rtgs|skn|pajak\s*bunga|bunga\s*bank|\bfee\b|\badmin\b',
+      caseSensitive: false,
+    );
     final out = <BarisMutasiBank>[];
+    String? lastDate;
     for (final r in rows.skip(iHeader + 1)) {
-      final tanggal = tanggalIso(sel(r, cTanggal), tahunDefault);
+      final parsedTgl = tanggalIso(sel(r, cTanggal), tahunDefault);
+      if (parsedTgl != null) lastDate = parsedTgl;
+      final ketText = sel(r, cKet);
+      final tanggal = parsedTgl ?? (bankFeeRe.hasMatch(ketText) ? lastDate : null);
       if (tanggal == null) continue;
       double nominal;
       bool masuk;
@@ -323,7 +336,12 @@ class ImporMutasiBank {
         (nominal, masuk) = (n.abs(), !keluar);
       }
       final double? saldo = cSaldo >= 0 ? angka(sel(r, cSaldo)) : null;
-      if (nominal > 0) out.add(BarisMutasiBank(tanggal: tanggal, nominal: nominal, masuk: masuk, keterangan: sel(r, cKet), saldo: saldo));
+      if (nominal > 0) {
+        final referensi = sel(r, cRef).trim();
+        out.add(BarisMutasiBank(tanggal: tanggal, nominal: nominal, masuk: masuk,
+          keterangan: sel(r, cKet), saldo: saldo,
+          referensiBank: referensi.isEmpty ? null : referensi));
+      }
     }
     return out;
   }
@@ -834,9 +852,22 @@ const Set<String> KATEGORI_EKUITAS = {'Setoran Modal', 'Pengembalian Modal / Div
 const String KATEGORI_PEMAKAIAN_OWNER = 'Pemakaian Owner';
 /// Saldo pembuka per rekening (jurnal pembuka Odoo: Kas lawan Ekuitas Saldo Awal). Bukan pendapatan.
 const String KATEGORI_SALDO_AWAL = 'Saldo Awal';
+
+final RegExp _saldoAwalRe = RegExp(r'saldo\s*awal|opening\s*balance|saldo_awal', caseSensitive: false);
+
+/// Deteksi semua varian baris saldo awal (termasuk "SALDO AWAL TGL 05", "Saldo Awal", "Opening Balance").
+bool isSaldoAwalKategori(String kategori, [String keterangan = '']) =>
+    _saldoAwalRe.hasMatch('$kategori $keterangan');
+
+/// Normalisasi nama kategori agar duplikat beda huruf besar/kecil (mis. ENTERTAIN vs Entertain) tergabung.
+String normalisasiKategoriKas(String kategori) {
+  final cleaned = kategori.trim().replaceAll(RegExp(r'\s+'), ' ');
+  return cleaned.isEmpty ? 'OPERASIONAL' : cleaned.toUpperCase();
+}
+
 bool dihitungDiLaba(String kategori) =>
     kategori != KATEGORI_TRANSFER_INTERNAL &&
-    kategori != KATEGORI_SALDO_AWAL &&
+    !isSaldoAwalKategori(kategori) &&
     // Kasbon = piutang karyawan, Setor PPN = pelunasan utang pajak: bukan biaya.
     kategori != 'Kasbon karyawan' &&
     kategori != 'Setor PPN' &&

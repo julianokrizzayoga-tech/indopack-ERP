@@ -15,15 +15,48 @@ import 'indopack_repository.dart';
 /// - Header merah tua tulisan putih, sama dengan file STOCK CUP & PEMBUKUAN Indopack
 /// - Format angka: Rupiah (Rp #,##0), Qty (#,##0), Persen (0.0%), Tanggal (dd/mm/yyyy)
 class ExcelStyleHelper {
-  static const String headerHex = '#980000';
+  static const String headerHex = '#8E0E24';
+  static const String titleAccentHex = '#8E0E24';
+  static const String textDarkHex = '111827';
+  static const String rupiahFormat = '_("Rp"* #,##0_);_("Rp"* (#,##0);_("Rp"* "-"_);_(@_)';
+
+  static void styleTitle(xls.Range range) {
+    range.cellStyle
+      ..backColor = '8E0E24'
+      ..fontColor = 'FFFFFF'
+      ..bold = true
+      ..fontSize = 14
+      ..hAlign = xls.HAlignType.left
+      ..vAlign = xls.VAlignType.center
+      ..indent = 1
+      ..borderBottom = xls.LineStyle.medium
+      ..borderColor = '8E0E24';
+    range.cellStyle.borders.all.lineStyle = xls.LineStyle.none;
+  }
+
+  static void styleSubBanner(xls.Range range) {
+    range.cellStyle
+      ..backColor = 'FDF2F4'
+      ..fontColor = '8E0E24'
+      ..fontSize = 11
+      ..bold = true
+      ..hAlign = xls.HAlignType.left
+      ..vAlign = xls.VAlignType.center
+      ..indent = 1;
+    range.cellStyle.borders.all.lineStyle = xls.LineStyle.none;
+  }
 
   static void styleHeader(xls.Range range) {
     range.cellStyle.backColor = headerHex;
     range.cellStyle.fontColor = 'FFFFFF';
+    range.cellStyle.fontSize = 10.5;
     range.cellStyle.bold = true;
     range.cellStyle.hAlign = xls.HAlignType.center;
     range.cellStyle.vAlign = xls.VAlignType.center;
+    range.cellStyle.wrap = true;
     range.cellStyle.borders.all.lineStyle = xls.LineStyle.thin;
+    range.cellStyle.borderTop = xls.LineStyle.thin;
+    range.cellStyle.borderBottom = xls.LineStyle.medium;
   }
 
   static void styleData(
@@ -31,9 +64,15 @@ class ExcelStyleHelper {
     xls.HAlignType align = xls.HAlignType.left,
     String? numberFormat,
     bool bold = false,
+    bool zebra = false,
   }) {
+    range.cellStyle.backColor = zebra ? 'F9FAFB' : 'FFFFFF';
+    range.cellStyle.fontColor = textDarkHex;
     range.cellStyle.hAlign = align;
     range.cellStyle.vAlign = xls.VAlignType.center;
+    if (align == xls.HAlignType.left) {
+      range.cellStyle.indent = 1;
+    }
     range.cellStyle.borders.all.lineStyle = xls.LineStyle.thin;
     if (bold) range.cellStyle.bold = true;
     if (numberFormat != null) range.cellStyle.numberFormat = numberFormat;
@@ -283,6 +322,7 @@ class ExcelService {
 
     for (int i = 0; i < headers.length; i++) {
       sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+      sheet.setMinimumRowHeight(1, 28);
       ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
     }
 
@@ -522,6 +562,7 @@ class ExcelService {
         'Total Omset (Rp)', 'Jumlah Pesanan', 'Rata-rata per Pesanan (Rp)', 'Sisa Piutang (Rp)', 'Status Piutang'];
     for (var i = 0; i < headers.length; i++) {
       sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+      sheet.setMinimumRowHeight(1, 28);
       ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
     }
     final urut = [...data]..sort((a, b) => b.omzet.compareTo(a.omzet));
@@ -575,6 +616,7 @@ class ExcelService {
 
     for (int i = 0; i < headers.length; i++) {
       sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+      sheet.setMinimumRowHeight(1, 28);
       ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
     }
 
@@ -611,6 +653,172 @@ class ExcelService {
       sheet.autoFitColumn(col);
     }
 
+    final bytes = workbook.saveAsStream();
+    workbook.dispose();
+    return Uint8List.fromList(bytes);
+  }
+
+  /// Ekspor laporan performa produksi / operator ke .xlsx (jam mulai-selesai, target, jadi, reject, efisiensi).
+  static Future<Uint8List> exportPerformaProduksi(
+    List<ProductionTaskEntity> tasks, {
+    String? periodeLabel,
+    String Function(ProductionTaskEntity)? customerOf,
+  }) async {
+    final workbook = xls.Workbook();
+    final sheet = workbook.worksheets[0];
+    sheet.name = 'Performa Produksi';
+    const headers = [
+      'No. Tugas / WO',
+      'Customer / Sumber',
+      'Barang',
+      'Operator',
+      'Tanggal Selesai',
+      'Jam Mulai',
+      'Jam Selesai',
+      'Durasi',
+      'Target (pcs)',
+      'Hasil Jadi (pcs)',
+      'Reject (pcs)',
+      'Lebih (pcs)',
+      'Status',
+    ];
+    for (var i = 0; i < headers.length; i++) {
+      sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+      sheet.setMinimumRowHeight(1, 28);
+      ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
+    }
+    String fmtJam(int? ms) {
+      if (ms == null || ms <= 0) return '-';
+      final d = DateTime.fromMillisecondsSinceEpoch(ms);
+      return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    }
+    String fmtTgl(int? ms) {
+      if (ms == null || ms <= 0) return '-';
+      final d = DateTime.fromMillisecondsSinceEpoch(ms);
+      return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    }
+    String fmtDur(int? mulai, int? selesai) {
+      if (mulai == null || selesai == null || selesai <= mulai) return '-';
+      final m = ((selesai - mulai) / 60000).round();
+      final j = m ~/ 60;
+      final s = m % 60;
+      return j > 0 ? '${j}j ${s}m' : '${s}m';
+    }
+
+    for (var i = 0; i < tasks.length; i++) {
+      final t = tasks[i];
+      final row = i + 2;
+      final cust = customerOf?.call(t) ?? (t.isAutoMTO ? 'Pesanan' : 'Tugas Manual');
+      sheet.getRangeByIndex(row, 1).setText(t.nomorTask);
+      sheet.getRangeByIndex(row, 2).setText(cust);
+      sheet.getRangeByIndex(row, 3).setText(t.namaBarang);
+      sheet.getRangeByIndex(row, 4).setText((t.operator ?? '').isEmpty ? '-' : t.operator!);
+      sheet.getRangeByIndex(row, 5).setText(fmtTgl(t.selesaiTimestamp ?? t.createdAt));
+      sheet.getRangeByIndex(row, 6).setText(fmtJam(t.mulaiTimestamp));
+      sheet.getRangeByIndex(row, 7).setText(fmtJam(t.selesaiTimestamp));
+      sheet.getRangeByIndex(row, 8).setText(fmtDur(t.mulaiTimestamp, t.selesaiTimestamp));
+      sheet.getRangeByIndex(row, 9).setNumber(t.qtyTarget.toDouble());
+      sheet.getRangeByIndex(row, 10).setNumber((t.qtyJadi > 0 ? t.qtyJadi : t.qtyTarget).toDouble());
+      sheet.getRangeByIndex(row, 11).setNumber(t.qtyReject.toDouble());
+      sheet.getRangeByIndex(row, 12).setNumber(t.qtyLebih.toDouble());
+      sheet.getRangeByIndex(row, 13).setText(t.status);
+      for (var col = 1; col <= headers.length; col++) {
+        final isNum = col >= 9 && col <= 12;
+        ExcelStyleHelper.styleData(
+          sheet.getRangeByIndex(row, col),
+          align: isNum ? xls.HAlignType.right : xls.HAlignType.left,
+          numberFormat: isNum ? '#,##0' : null,
+        );
+      }
+    }
+    for (var col = 1; col <= headers.length; col++) {
+      sheet.autoFitColumn(col);
+    }
+    final bytes = workbook.saveAsStream();
+    workbook.dispose();
+    return Uint8List.fromList(bytes);
+  }
+
+  /// Ekspor daftar Piutang Customer atau Hutang Supplier ke Excel (.xlsx).
+  static Future<Uint8List> exportHutangPiutangRows({
+    required bool isPiutang,
+    required List<Map<String, dynamic>> rows,
+  }) async {
+    final workbook = xls.Workbook();
+    final sheet = workbook.worksheets[0];
+    sheet.name = isPiutang ? 'Laporan Piutang' : 'Laporan Hutang';
+
+    final headers = [
+      'No',
+      isPiutang ? 'Customer / Debitur' : 'Supplier / Pihak',
+      'Sumber / Referensi',
+      'Tanggal',
+      'Jatuh Tempo',
+      'Total Tagihan',
+      'Sudah Dibayar',
+      isPiutang ? 'Sisa Piutang' : 'Sisa Hutang',
+      'Status',
+      'Catatan',
+    ];
+    for (var i = 0; i < headers.length; i++) {
+      sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+      sheet.setMinimumRowHeight(1, 28);
+      ExcelStyleHelper.styleHeader(sheet.getRangeByIndex(1, i + 1));
+    }
+
+    double sumTotal = 0;
+    double sumBayar = 0;
+    double sumSisa = 0;
+
+    for (var i = 0; i < rows.length; i++) {
+      final r = rows[i];
+      final rowIdx = i + 2;
+      final total = (r['total'] as num?)?.toDouble() ?? 0.0;
+      final bayar = (r['sudahBayar'] as num?)?.toDouble() ?? 0.0;
+      final sisa = (r['sisa'] as num?)?.toDouble() ?? (total - bayar).clamp(0.0, double.infinity);
+      sumTotal += total;
+      sumBayar += bayar;
+      sumSisa += sisa;
+
+      sheet.getRangeByIndex(rowIdx, 1).setNumber((i + 1).toDouble());
+      sheet.getRangeByIndex(rowIdx, 2).setText((r['pihak'] ?? '-').toString());
+      sheet.getRangeByIndex(rowIdx, 3).setText((r['referensi'] ?? '-').toString());
+      sheet.getRangeByIndex(rowIdx, 4).setText((r['tanggal'] ?? '-').toString());
+      sheet.getRangeByIndex(rowIdx, 5).setText((r['jatuhTempo'] ?? '-').toString());
+      sheet.getRangeByIndex(rowIdx, 6).setNumber(total);
+      sheet.getRangeByIndex(rowIdx, 7).setNumber(bayar);
+      sheet.getRangeByIndex(rowIdx, 8).setNumber(sisa);
+      sheet.getRangeByIndex(rowIdx, 9).setText((r['status'] ?? '-').toString());
+      sheet.getRangeByIndex(rowIdx, 10).setText((r['catatan'] ?? '-').toString());
+
+      for (var col = 1; col <= headers.length; col++) {
+        final isCurr = col >= 6 && col <= 8;
+        ExcelStyleHelper.styleData(
+          sheet.getRangeByIndex(rowIdx, col),
+          align: (col == 1 || isCurr) ? xls.HAlignType.right : xls.HAlignType.left,
+          numberFormat: isCurr ? '"Rp "#,##0' : (col == 1 ? '#,##0' : null),
+        );
+      }
+    }
+
+    final totalRow = rows.length + 2;
+    sheet.getRangeByIndex(totalRow, 2).setText('TOTAL (${rows.length} data)');
+    sheet.getRangeByIndex(totalRow, 6).setNumber(sumTotal);
+    sheet.getRangeByIndex(totalRow, 7).setNumber(sumBayar);
+    sheet.getRangeByIndex(totalRow, 8).setNumber(sumSisa);
+    for (var col = 1; col <= headers.length; col++) {
+      final isCurr = col >= 6 && col <= 8;
+      ExcelStyleHelper.styleData(
+        sheet.getRangeByIndex(totalRow, col),
+        align: isCurr ? xls.HAlignType.right : xls.HAlignType.left,
+        numberFormat: isCurr ? '"Rp "#,##0' : null,
+      );
+      sheet.getRangeByIndex(totalRow, col).cellStyle.bold = true;
+    }
+
+    for (var col = 1; col <= headers.length; col++) {
+      sheet.autoFitColumn(col);
+    }
     final bytes = workbook.saveAsStream();
     workbook.dispose();
     return Uint8List.fromList(bytes);
@@ -710,4 +918,272 @@ HasilUpdateHarga parseUpdateHargaExcel(List<int> bytes, List<ProductEntity> prod
     ));
   }
   return HasilUpdateHarga(berubah, asing, sama);
+}
+
+double? _angkaSel(List<String> r, int c) {
+  if (c < 0 || c >= r.length) return null;
+  final s = r[c].trim().replaceAll(RegExp(r'[Rp\s]'), '');
+  if (s.isEmpty) return null;
+  if (RegExp(r'^-?\d{1,3}(\.\d{3})+(,\d+)?$').hasMatch(s)) {
+    return double.tryParse(s.replaceAll('.', '').replaceAll(',', '.'));
+  }
+  return double.tryParse(s.replaceAll(',', ''));
+}
+
+class BarisImporStokHarian {
+  const BarisImporStokHarian({
+    required this.kodeBarang,
+    required this.namaBarang,
+    required this.tipe,
+    required this.qty,
+    required this.tanggal,
+    required this.referensi,
+    this.hargaSatuan,
+  });
+
+  final String kodeBarang;
+  final String namaBarang;
+  final String tipe; // MASUK | KELUAR | RETUR
+  final int qty;
+  final String tanggal;
+  final String referensi;
+  final double? hargaSatuan;
+}
+
+class HasilImporStokHarian {
+  const HasilImporStokHarian(this.baris, this.galat);
+  final List<BarisImporStokHarian> baris;
+  final List<String> galat;
+}
+
+/// Baca log barang masuk/keluar harian dari file Excel (.xlsx).
+HasilImporStokHarian parseImportStokHarianExcel(
+  List<int> bytes,
+  List<ProductEntity> products, {
+  String? tanggalDefault,
+}) {
+  final rows = xls.bacaBarisXlsx(bytes);
+  if (rows.isEmpty) {
+    return const HasilImporStokHarian([], ['Berkas Excel kosong atau tidak terbaca.']);
+  }
+  final byKode = {for (final p in products) p.kodeBarang.trim().toUpperCase(): p};
+  int hIdx = -1;
+  int cKode = -1, cTipe = -1, cQty = -1, cMasuk = -1, cKeluar = -1, cTgl = -1, cRef = -1, cHarga = -1;
+
+  for (var i = 0; i < rows.length && i < 15; i++) {
+    final norm = rows[i].map((e) => e.trim().toLowerCase()).toList();
+    final idxKode = norm.indexWhere((h) => h == 'kode' || h == 'kode barang' || h == 'sku');
+    final idxQty = norm.indexWhere((h) => h == 'qty' || h == 'jumlah' || h == 'pcs');
+    final idxMasuk = norm.indexWhere((h) => h == 'masuk' || h == 'qty masuk');
+    final idxKeluar = norm.indexWhere((h) => h == 'keluar' || h == 'qty keluar');
+    if (idxKode >= 0 && (idxQty >= 0 || idxMasuk >= 0 || idxKeluar >= 0)) {
+      hIdx = i;
+      cKode = idxKode;
+      cQty = idxQty;
+      cMasuk = idxMasuk;
+      cKeluar = idxKeluar;
+      cTipe = norm.indexWhere((h) => h == 'tipe' || h == 'jenis' || h == 'arah');
+      cTgl = norm.indexWhere((h) => h.contains('tanggal') || h == 'tgl');
+      cRef = norm.indexWhere((h) => h.contains('referensi') || h.contains('keterangan') || h.contains('catatan') || h == 'ref');
+      cHarga = norm.indexWhere((h) => h.contains('harga'));
+      break;
+    }
+  }
+
+  if (hIdx < 0) {
+    return const HasilImporStokHarian(
+      [],
+      ['Header tidak dikenali. Wajib ada kolom "Kode Barang" dan "Qty" (atau kolom "Masuk"/"Keluar").'],
+    );
+  }
+
+  final hasil = <BarisImporStokHarian>[];
+  final galat = <String>[];
+  final defTgl = tanggalDefault ?? DateTime.now().toIso8601String().substring(0, 10);
+
+  String sel(List<String> r, int c) => (c >= 0 && c < r.length) ? r[c].trim() : '';
+
+  for (var i = hIdx + 1; i < rows.length; i++) {
+    final r = rows[i];
+    final kodeRaw = sel(r, cKode);
+    if (kodeRaw.isEmpty || kodeRaw.toUpperCase().startsWith('TOTAL')) continue;
+    final prod = byKode[kodeRaw.toUpperCase()];
+    if (prod == null) {
+      galat.add('Baris ${i + 1}: kode "$kodeRaw" tidak ditemukan di master barang.');
+      continue;
+    }
+
+    final tglRaw = sel(r, cTgl);
+    final tgl = tglRaw.isEmpty ? defTgl : tglRaw;
+    final refRaw = sel(r, cRef);
+    final ref = refRaw.isEmpty ? 'Impor Stok Harian' : refRaw;
+    final harga = cHarga >= 0 ? _angkaSel(r, cHarga) : null;
+
+    if (cMasuk >= 0 || cKeluar >= 0) {
+      final qMasuk = cMasuk >= 0 ? (_angkaSel(r, cMasuk)?.round() ?? 0) : 0;
+      final qKeluar = cKeluar >= 0 ? (_angkaSel(r, cKeluar)?.round() ?? 0) : 0;
+      if (qMasuk > 0) {
+        hasil.add(BarisImporStokHarian(
+          kodeBarang: prod.kodeBarang,
+          namaBarang: prod.namaBarang,
+          tipe: 'MASUK',
+          qty: qMasuk,
+          tanggal: tgl,
+          referensi: ref,
+          hargaSatuan: harga,
+        ));
+      }
+      if (qKeluar > 0) {
+        hasil.add(BarisImporStokHarian(
+          kodeBarang: prod.kodeBarang,
+          namaBarang: prod.namaBarang,
+          tipe: 'KELUAR',
+          qty: qKeluar,
+          tanggal: tgl,
+          referensi: ref,
+          hargaSatuan: harga,
+        ));
+      }
+      if (qMasuk <= 0 && qKeluar <= 0) {
+        galat.add('Baris ${i + 1}: qty masuk/keluar kosong atau <= 0.');
+      }
+      continue;
+    }
+
+    final q = _angkaSel(r, cQty)?.round() ?? 0;
+    if (q <= 0) {
+      galat.add('Baris ${i + 1}: Qty harus > 0.');
+      continue;
+    }
+    final tipeRaw = sel(r, cTipe).toUpperCase();
+    final tipe = switch (tipeRaw) {
+      'MASUK' || 'IN' => 'MASUK',
+      'RETUR' => 'RETUR',
+      _ => 'KELUAR',
+    };
+    hasil.add(BarisImporStokHarian(
+      kodeBarang: prod.kodeBarang,
+      namaBarang: prod.namaBarang,
+      tipe: tipe,
+      qty: q,
+      tanggal: tgl,
+      referensi: ref,
+      hargaSatuan: harga,
+    ));
+  }
+
+  return HasilImporStokHarian(hasil, galat);
+}
+
+class BarisImporHutangPiutang {
+  const BarisImporHutangPiutang({
+    required this.tipe,
+    required this.pihak,
+    required this.nominal,
+    required this.tanggal,
+    this.jatuhTempo,
+    required this.status,
+    required this.keterangan,
+    this.nomorFaktur,
+  });
+
+  final String tipe; // HUTANG | PIUTANG
+  final String pihak;
+  final double nominal;
+  final String tanggal;
+  final String? jatuhTempo;
+  final String status;
+  final String keterangan;
+  final String? nomorFaktur;
+}
+
+class HasilImporHutangPiutang {
+  const HasilImporHutangPiutang(this.baris, this.galat);
+  final List<BarisImporHutangPiutang> baris;
+  final List<String> galat;
+}
+
+/// Baca daftar Hutang/Piutang dari file Excel (.xlsx), kompatibel dengan hasil ekspor `exportHutangPiutangRows`.
+HasilImporHutangPiutang parseImportHutangPiutangExcel(
+  List<int> bytes, {
+  required bool defaultPiutang,
+  String? tanggalDefault,
+}) {
+  final rows = xls.bacaBarisXlsx(bytes);
+  if (rows.isEmpty) {
+    return const HasilImporHutangPiutang([], ['Berkas Excel kosong atau tidak terbaca.']);
+  }
+
+  int hIdx = -1;
+  int cPihak = -1, cRef = -1, cTgl = -1, cJt = -1, cSisa = -1, cTotal = -1, cStatus = -1, cKet = -1, cTipe = -1;
+
+  for (var i = 0; i < rows.length && i < 15; i++) {
+    final norm = rows[i].map((e) => e.trim().toLowerCase()).toList();
+    final idxPihak = norm.indexWhere((h) => h.contains('pihak') || h.contains('supplier') || h.contains('customer') || h.contains('debitur') || h == 'nama');
+    final idxSisa = norm.indexWhere((h) => h.contains('sisa') || h == 'nominal');
+    final idxTotal = norm.indexWhere((h) => h.contains('total') || h.contains('nominal'));
+    if (idxPihak >= 0 && (idxSisa >= 0 || idxTotal >= 0)) {
+      hIdx = i;
+      cPihak = idxPihak;
+      cSisa = idxSisa;
+      cTotal = idxTotal;
+      cRef = norm.indexWhere((h) => h.contains('referensi') || h.contains('faktur') || h.contains('sumber'));
+      cTgl = norm.indexWhere((h) => h == 'tanggal' || h == 'tgl');
+      cJt = norm.indexWhere((h) => h.contains('jatuh tempo'));
+      cStatus = norm.indexWhere((h) => h == 'status');
+      cKet = norm.indexWhere((h) => h.contains('catatan') || h.contains('keterangan'));
+      cTipe = norm.indexWhere((h) => h == 'tipe' || h == 'jenis');
+      break;
+    }
+  }
+
+  if (hIdx < 0) {
+    return const HasilImporHutangPiutang(
+      [],
+      ['Header tidak dikenali. Wajib ada kolom "Customer / Supplier / Pihak" dan "Sisa / Total Tagihan / Nominal".'],
+    );
+  }
+
+  final hasil = <BarisImporHutangPiutang>[];
+  final galat = <String>[];
+  final defTgl = tanggalDefault ?? DateTime.now().toIso8601String().substring(0, 10);
+  String sel(List<String> r, int c) => (c >= 0 && c < r.length) ? r[c].trim() : '';
+
+  for (var i = hIdx + 1; i < rows.length; i++) {
+    final r = rows[i];
+    final pihak = sel(r, cPihak);
+    if (pihak.isEmpty || pihak == '-' || pihak.toUpperCase().startsWith('TOTAL')) continue;
+
+    final nominal = (cSisa >= 0 ? _angkaSel(r, cSisa) : null) ?? (cTotal >= 0 ? _angkaSel(r, cTotal) : null) ?? 0.0;
+    if (nominal <= 0) {
+      galat.add('Baris ${i + 1} ($pihak): nominal <= 0 dilewati.');
+      continue;
+    }
+
+    final tipeRaw = sel(r, cTipe).toUpperCase();
+    final tipe = tipeRaw == 'PIUTANG'
+        ? 'PIUTANG'
+        : (tipeRaw == 'HUTANG' ? 'HUTANG' : (defaultPiutang ? 'PIUTANG' : 'HUTANG'));
+    final statusRaw = sel(r, cStatus);
+    final status = statusRaw.toLowerCase().contains('lunas') && !statusRaw.toLowerCase().contains('belum')
+        ? 'Lunas'
+        : 'Belum Lunas';
+    final tglRaw = sel(r, cTgl);
+    final jtRaw = sel(r, cJt);
+    final refRaw = sel(r, cRef);
+    final ketRaw = sel(r, cKet);
+
+    hasil.add(BarisImporHutangPiutang(
+      tipe: tipe,
+      pihak: pihak,
+      nominal: nominal,
+      tanggal: (tglRaw.isEmpty || tglRaw == '-') ? defTgl : tglRaw,
+      jatuhTempo: (jtRaw.isEmpty || jtRaw == '-') ? null : jtRaw,
+      status: status,
+      keterangan: (ketRaw.isEmpty || ketRaw == '-') ? 'Impor Excel ($pihak)' : ketRaw,
+      nomorFaktur: (refRaw.isEmpty || refRaw == '-') ? null : refRaw,
+    ));
+  }
+
+  return HasilImporHutangPiutang(hasil, galat);
 }

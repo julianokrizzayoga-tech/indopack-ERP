@@ -198,7 +198,10 @@ void main() {
     });
 
     test('SuratMarketingTemplate load & save persistensi di LocalDb', () async {
-      final tpl = SuratMarketingTemplate.load(localDb: localDb);
+      final tpl = SuratMarketingTemplate.load(
+        localDb: localDb,
+        profile: const CompanyProfileEntity(atasNama: 'ANDRIANSYAH'),
+      );
       expect(tpl.companyName, 'INDOPACK LESTARI');
       expect(tpl.namaPenandatangan, 'ANDRIANSYAH');
       expect(tpl.ruangLingkup.length, 4);

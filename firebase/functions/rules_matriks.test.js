@@ -11,12 +11,12 @@ test('Matriks Rules - invoices: izin persetujuan, tanda accOwner, versi, dan hak
   assert.ok(invMatch, 'blok match /invoices/{id} harus ditemukan');
   const block = invMatch[1];
 
-  // Create: isStaff & accOwnerSah
-  assert.match(block, /allow\s+create:\s*if\s+isStaff\(\)\s*&&\s*accOwnerSah\(\);/);
-  // Update: isStaff & approvalSah & accOwnerSah & versiSah & dokumenPeriodeTerbuka
-  assert.match(block, /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*approvalSah\(\)\s*&&\s*accOwnerSah\(\)\s*&&\s*versiSah\(\)\s*&&\s*dokumenPeriodeTerbuka\(\);/);
-  // Delete: isOwner atau non-owner hanya Draft, pada periode terbuka
-  assert.match(block, /allow\s+delete:\s*if\s+\(isOwner\(\)\s*\|\|\s*\(isStaff\(\)\s*&&\s*resource\.data\.get\('statusApproval',\s*''\)\s*==\s*'Draft'\)\)\s*&&\s*periodeTerbuka\(resource\.data\.get\('tanggal',\s*''\)\);/);
+  // Create: isAdminKantor & accOwnerSah & validator dokumen invoice
+  assert.match(block, /allow\s+create:\s*if\s+isAdminKantor\(\)\s*&&\s*accOwnerSah\(\)\s*&&\s*isValidInvoiceDoc\(request\.resource\.data\);/);
+  // Update: isAdminKantor & approvalSah & accOwnerSah & versiSah & dokumenPeriodeTerbuka & validator dokumen invoice
+  assert.match(block, /allow\s+update:\s*if\s+isAdminKantor\(\)\s*&&\s*approvalSah\(\)\s*&&\s*accOwnerSah\(\)\s*&&\s*versiSah\(\)\s*&&\s*dokumenPeriodeTerbuka\(\)\s*&&\s*isValidInvoiceDoc\(request\.resource\.data\);/);
+  // Delete: isOwner atau Admin kantor hanya Draft, pada periode terbuka
+  assert.match(block, /allow\s+delete:\s*if\s+\(isOwner\(\)\s*\|\|\s*\(isAdminKantor\(\)\s*&&\s*resource\.data\.get\('statusApproval',\s*''\)\s*==\s*'Draft'\)\)\s*&&\s*periodeTerbuka\(resource\.data\.get\('tanggal',\s*''\)\);/);
 
   // accOwnerSah memastikan non-owner tidak bisa memalsukan accOwner
   assert.match(rulesContent, /function\s+accOwnerSah\(\)/);
@@ -35,7 +35,7 @@ test('Matriks Rules - debts & purchase_orders: optimistic locking versi', () => 
   for (const col of ['debts', 'purchase_orders']) {
     const m = rulesContent.match(new RegExp(`match\\s+\\/${col}\\/\\{id\\}\\s*\\{([\\s\\S]*?)\\r?\\n\\s{4}\\}`));
     assert.ok(m, `blok match /${col}/{id} harus ditemukan`);
-    assert.match(m[1], /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*versiSah\(\);/);
+    assert.match(m[1], /allow\s+update:\s*if\s+isAdminKantor\(\)\s*&&\s*versiSah\(\)\s*&&\s*isValidDebtOrPoDoc\(request\.resource\.data\);/);
   }
 });
 
@@ -44,8 +44,9 @@ test('Matriks Rules - cashflow_transactions: approval, kunci periode, dan protek
   assert.ok(cfMatch, 'blok match /cashflow_transactions/{id} harus ditemukan');
   const block = cfMatch[1];
 
-  assert.match(block, /allow\s+read,\s*create:\s*if\s+isStaff\(\);/);
-  assert.match(block, /allow\s+update:\s*if\s+isStaff\(\)\s*&&\s*approvalSah\(\)\s*&&\s*dokumenPeriodeTerbuka\(\);/);
+  assert.match(block, /allow\s+read:\s*if\s+isAdminKantor\(\);/);
+  assert.match(block, /allow\s+create:\s*if\s+isAdminKantor\(\)\s*&&\s*periodeTerbuka\(request\.resource\.data\.get\('tanggal', ''\)\)\s*&&\s*isValidCashflowDoc\(request\.resource\.data\);/);
+  assert.match(block, /allow\s+update:\s*if\s+isAdminKantor\(\)\s*&&\s*approvalSah\(\)\s*&&\s*dokumenPeriodeTerbuka\(\)\s*&&\s*isValidCashflowDoc\(request\.resource\.data\);/);
   assert.match(block, /allow\s+delete:\s*if\s+isOwner\(\)\s*&&\s*periodeTerbuka\(resource\.data\.get\('tanggal',\s*''\)\);/, 'hanya owner dan periode terbuka yang boleh menghapus transaksi kas');
 });
 
@@ -54,8 +55,8 @@ test('Matriks Rules - jurnal: tidak boleh diubah/dihapus sembarangan, tutup buku
   assert.ok(jMatch, 'blok match /jurnal/{id} harus ditemukan');
   const block = jMatch[1];
 
-  assert.match(block, /allow\s+read:\s*if\s+isStaff\(\);/);
-  assert.match(block, /allow\s+create:\s*if\s+isStaff\(\)\s*&&\s*\(!id\.matches\('TUTUP-\.\*'\)\s*\|\|\s*isOwner\(\)\);/);
+  assert.match(block, /allow\s+read:\s*if\s+isAdminKantor\(\);/);
+  assert.match(block, /allow\s+create:\s*if\s+isAdminKantor\(\)\s*&&\s*\(!id\.matches\('TUTUP-\.\*'\)\s*\|\|\s*isOwner\(\)\)\s*&&\s*isValidJurnalDoc\(request\.resource\.data\);/);
   assert.match(block, /allow\s+update:\s*if\s+false;/, 'jurnal tidak boleh diedit/diupdate');
   assert.match(block, /allow\s+delete:\s*if\s+resetTerbuka\(\);/, 'jurnal hanya boleh dihapus saat resetTerbuka');
 });

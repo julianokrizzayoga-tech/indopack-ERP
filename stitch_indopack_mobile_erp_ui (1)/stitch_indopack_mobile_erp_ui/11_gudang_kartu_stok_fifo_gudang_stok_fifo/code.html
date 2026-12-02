@@ -1,0 +1,494 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>11_Gudang_Kartu_Stok_FIFO — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[104px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar (64px) -->
+    <header class="min-h-[64px] bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-xs sticky top-0 z-30">
+      <div class="flex items-center gap-xs min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight truncate">
+            Gudang &amp; Stok FIFO
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted truncate">
+            Valuasi Persediaan &amp; Layer Batch
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-xs shrink-0">
+        <button type="button" aria-label="Riwayat Mutasi Barang" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">swap_horiz</span>
+        </button>
+        <button type="button" class="h-10 px-md rounded-full text-on-primary font-headline text-label-sm shadow-sm hover:opacity-95 transition-opacity duration-state-change whitespace-nowrap" style="background: linear-gradient(135deg, #9B0B24 0%, #680617 100%);">
+          + Tambah SKU
+        </button>
+      </div>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Hero FIFO Valuation Bento Card & Twin Stock Sub-Cards -->
+      <section aria-label="Valuasi Stok FIFO" class="flex flex-col gap-sm">
+        <div class="relative overflow-hidden text-on-primary rounded-2xl p-lg flex flex-col gap-sm shadow-[0_8px_20px_rgba(155,11,36,0.22)]" style="background: linear-gradient(135deg, #9B0B24 0%, #680617 100%);">
+          <svg aria-hidden="true" class="absolute -right-6 -bottom-6 w-36 h-36 text-white opacity-10 pointer-events-none" viewBox="0 0 100 100" fill="currentColor">
+            <circle cx="70" cy="70" r="35"></circle>
+            <circle cx="25" cy="30" r="18"></circle>
+          </svg>
+          <div class="relative z-10 flex items-center justify-between gap-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/85">
+              Total Nilai Stok FIFO
+            </span>
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-on-primary/15 text-on-primary font-label text-label-sm tabular-nums">
+              86 SKU Aktif
+            </span>
+          </div>
+
+          <span data-design-text-token="headline-lg" class="relative z-10 font-headline text-headline-lg text-on-primary tabular-nums">
+            Rp 428.500.000
+          </span>
+
+          <p data-design-text-token="label-sm" class="relative z-10 font-label text-label-sm text-on-primary/85 tabular-nums">
+            Valuasi Layer Batch FIFO Aktif · Per 01-12-2026
+          </p>
+        </div>
+
+        <!-- 2 Side-by-Side Tinted Pastel Bento Sub-Cards -->
+        <div class="grid grid-cols-2 gap-sm items-stretch">
+          <div class="bg-warning-container rounded-xl border border-warning/25 px-md py-md flex flex-col justify-between gap-xs shadow-[0_4px_12px_rgba(217,119,6,0.08)]">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-warning-container">
+              Stok Body Cup
+            </span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface tabular-nums">
+              142.500 pcs
+            </span>
+            <span data-design-text-token="label-sm" class="inline-flex self-start px-sm py-0.5 rounded-full bg-surface text-on-warning-container font-headline text-label-sm">
+              2 SKU Kritis
+            </span>
+          </div>
+
+          <div class="bg-success-container rounded-xl border border-success/25 px-md py-md flex flex-col justify-between gap-xs shadow-[0_4px_12px_rgba(13,138,78,0.08)]">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container">
+              Stok Tutup / Lid
+            </span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface tabular-nums">
+              128.000 pcs
+            </span>
+            <span data-design-text-token="label-sm" class="inline-flex self-start px-sm py-0.5 rounded-full bg-surface text-on-success-container font-headline text-label-sm">
+              18 SKU Aman
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Stock Category Donut Chart Bento Card -->
+      <section aria-label="Komposisi Stok per Kategori" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+            Komposisi Stok Kategori
+          </h2>
+          <div class="bg-surface-ice rounded-full p-1 border border-border-platinum inline-flex items-center gap-xs shrink-0">
+            <button type="button" class="px-sm py-1 rounded-full bg-primary text-on-primary font-headline text-label-sm">
+              Nilai Rp
+            </button>
+            <button type="button" class="px-sm py-1 rounded-full text-on-surface-muted font-label text-label-sm hover:text-on-surface">
+              Qty pcs
+            </button>
+          </div>
+        </div>
+
+        <!-- Donut Chart Row -->
+        <div class="flex items-center justify-between gap-md">
+          <div class="relative w-28 h-28 flex items-center justify-center shrink-0">
+            <svg class="w-28 h-28 -rotate-90" viewBox="0 0 112 112" aria-label="Grafik komposisi nilai stok FIFO">
+              <circle cx="56" cy="56" r="42" fill="none" stroke="#E2E8F0" stroke-width="14"></circle>
+              <!-- Cup PET 42% (111 / 264) -->
+              <circle cx="56" cy="56" r="42" fill="none" stroke="#9B0B24" stroke-width="14" stroke-dasharray="111 264" stroke-dashoffset="0"></circle>
+              <!-- Cup PP 24% (63 / 264) -->
+              <circle cx="56" cy="56" r="42" fill="none" stroke="#2563EB" stroke-width="14" stroke-dasharray="63 264" stroke-dashoffset="-111"></circle>
+              <!-- Tutup / Lid 22% (58 / 264) -->
+              <circle cx="56" cy="56" r="42" fill="none" stroke="#0D8A4E" stroke-width="14" stroke-dasharray="58 264" stroke-dashoffset="-174"></circle>
+              <!-- Tinta & Bahan 12% (32 / 264) -->
+              <circle cx="56" cy="56" r="42" fill="none" stroke="#D97706" stroke-width="14" stroke-dasharray="32 264" stroke-dashoffset="-232"></circle>
+            </svg>
+            <div class="absolute flex flex-col items-center text-center leading-tight">
+              <span class="font-label text-[10px] text-on-surface-muted">Total</span>
+              <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums">Rp 428,5 Jt</span>
+            </div>
+          </div>
+
+          <div class="flex-1 flex flex-col gap-xs min-w-0">
+            <div class="flex items-center justify-between gap-xs">
+              <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-primary shrink-0"></span>
+                <span>Cup PET</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface tabular-nums">42%</span>
+            </div>
+            <div class="flex items-center justify-between gap-xs">
+              <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-info shrink-0"></span>
+                <span>Cup PP</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface tabular-nums">24%</span>
+            </div>
+            <div class="flex items-center justify-between gap-xs">
+              <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+                <span>Tutup / Lid</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface tabular-nums">22%</span>
+            </div>
+            <div class="flex items-center justify-between gap-xs">
+              <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-warning shrink-0"></span>
+                <span>Tinta &amp; Bahan</span>
+              </span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface tabular-nums">12%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Paired Stock Balance Strip -->
+        <div class="bg-surface-ice rounded-md border border-border-platinum px-md py-sm flex flex-col gap-xs">
+          <div class="flex items-center justify-between gap-xs tabular-nums">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container">
+              Siap Jual Paket: 128.000 Set
+            </span>
+            <span class="font-label text-[10px] text-on-warning-container">
+              Tanpa Lid: 14.500
+            </span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-surface-slate-peek overflow-hidden flex">
+            <div class="h-full w-[90%] bg-success rounded-l-full"></div>
+            <div class="h-full w-[10%] bg-warning rounded-r-full"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Search Pill & Two Equal Scroll-Picker Dropdowns -->
+      <section aria-label="Pencarian dan Filter SKU" class="flex flex-col gap-sm">
+        <label class="relative flex items-center w-full">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-muted absolute left-3.5 pointer-events-none" aria-hidden="true">search</span>
+          <input type="search" placeholder="Cari nama SKU, kode barang, atau ukuran..." aria-label="Cari nama SKU, kode barang, atau ukuran" class="w-full h-11 pl-10 pr-lg rounded-md bg-surface border border-border-platinum text-body-md text-on-surface placeholder:text-on-surface-muted shadow-[0_2px_8px_rgba(15,23,42,0.04)] focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+        </label>
+
+        <div class="grid grid-cols-2 gap-sm">
+          <div class="relative">
+            <button id="cat-btn" type="button" aria-haspopup="listbox" aria-expanded="false" class="w-full h-11 px-md rounded-md bg-surface border border-border-platinum flex items-center justify-between gap-xs text-on-surface hover:border-primary/40 transition-colors duration-state-change">
+              <span id="cat-label" data-design-text-token="label-md" class="font-label text-label-md text-on-surface truncate">
+                Kategori: Semua
+              </span>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+            </button>
+            <div id="cat-dropdown" role="listbox" aria-label="Pilih Kategori SKU" class="hidden absolute left-0 right-0 top-12 z-30 bg-surface rounded-xl border border-border-platinum shadow-[0_12px_28px_rgba(15,23,42,0.14)] p-xs max-h-56 overflow-y-auto">
+              <button type="button" role="option" data-val="Kategori: Semua" class="cat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm font-semibold text-primary bg-primary-container">Semua Kategori</button>
+              <button type="button" role="option" data-val="Kategori: Body Cup" class="cat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-ice">Body Cup</button>
+              <button type="button" role="option" data-val="Kategori: Tutup / Lid" class="cat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-ice">Tutup / Lid</button>
+              <button type="button" role="option" data-val="Kategori: Tinta &amp; Bahan" class="cat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-ice">Tinta &amp; Bahan</button>
+              <button type="button" role="option" data-val="Kategori: Kritis" class="cat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-ice">Stok Menipis / Kritis</button>
+            </div>
+          </div>
+
+          <div class="relative">
+            <button id="mat-btn" type="button" aria-haspopup="listbox" aria-expanded="false" class="w-full h-11 px-md rounded-md bg-surface border border-border-platinum flex items-center justify-between gap-xs text-on-surface hover:border-primary/40 transition-colors duration-state-change">
+              <span id="mat-label" data-design-text-token="label-md" class="font-label text-label-md text-on-surface truncate">
+                Material: Semua
+              </span>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+            </button>
+            <div id="mat-dropdown" role="listbox" aria-label="Pilih Material SKU" class="hidden absolute left-0 right-0 top-12 z-30 bg-surface rounded-xl border border-border-platinum shadow-[0_12px_28px_rgba(15,23,42,0.14)] p-xs max-h-56 overflow-y-auto">
+              <button type="button" role="option" data-val="Material: Semua" class="mat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm font-semibold text-primary bg-primary-container">Semua Material</button>
+              <button type="button" role="option" data-val="Material: PP" class="mat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-ice">PP</button>
+              <button type="button" role="option" data-val="Material: PET" class="mat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-ice">PET</button>
+              <button type="button" role="option" data-val="Material: PP Inject" class="mat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-ice">PP Inject</button>
+              <button type="button" role="option" data-val="Material: Paper Cup" class="mat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-ice">Paper Cup</button>
+              <button type="button" role="option" data-val="Material: Flat Lid" class="mat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-ice">Flat Lid</button>
+              <button type="button" role="option" data-val="Material: Dome Lid" class="mat-opt w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-ice">Dome Lid</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Split Bento SKU Cards (Clean, No Rack Pills) -->
+      <section aria-label="Daftar Kartu Stok FIFO" class="flex flex-col gap-lg">
+
+        <!-- Card 1: Cup PET 16oz Oval (92mm) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="relative overflow-hidden bg-surface px-lg pt-md pb-sm flex items-start justify-between gap-sm">
+            <div aria-hidden="true" class="pointer-events-none absolute -top-6 -right-5 w-24 h-24 rounded-full bg-success/5"></div>
+            <div aria-hidden="true" class="pointer-events-none absolute top-3 right-8 w-14 h-14 rounded-full bg-success/5"></div>
+
+            <div class="relative flex items-center gap-md min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAZRz6Smbbgd2IqlATMQKjvjCyBkdHAJnbmIOhotOJVcbM0Y8ZOo6aBn-jsuQaniI4qdwuh8huU1LXJ7CWMrvMjfOHNYJzWRQV_GOP94buUEzWzRGfEABezujbCBNC_l9rKkzRM1UVL6N_4ZrZ--YBcEBKBStkBfRwGHRFj-XWMBcUaqjpJABkX7oAPIP_Mu9TYuZzo3GfUmemK9llJ6hdlT4am5JvuRjlynGNyeaI510Iqh9dEHoOFki9xzg" alt="Cup PET 16oz Oval" class="w-12 h-12 rounded-md bg-surface-ice border border-border-platinum object-cover shrink-0">
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug text-balance">
+                  Cup PET 16oz Oval (92mm)
+                </h2>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  CUP-PET-16OZ · 2 Layer FIFO
+                </span>
+              </div>
+            </div>
+
+            <span data-design-text-token="label-sm" class="relative px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm shrink-0">
+              Stok Aman
+            </span>
+          </div>
+
+          <!-- Perforated Ticket Divider -->
+          <div class="relative h-3 flex items-center" style="background: linear-gradient(to bottom, #FFFFFF 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-3.5 h-3.5 rounded-full bg-surface-platinum border border-border-platinum -ml-1.5 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-3.5 h-3.5 rounded-full bg-surface-platinum border border-border-platinum -mr-1.5 shrink-0"></span>
+          </div>
+
+          <!-- Bottom FIFO Metrics Stub -->
+          <footer class="bg-surface-ice px-lg py-sm grid grid-cols-4 gap-xs tabular-nums">
+            <div class="flex flex-col">
+              <span class="font-label text-[10px] text-on-surface-muted">Fisik</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">25.000</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-[10px] text-on-surface-muted">Reservasi</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">5.000</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-[10px] text-on-surface-muted">Bebas Jual</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container">20.000</span>
+            </div>
+            <div class="flex flex-col text-right">
+              <span class="font-label text-[10px] text-on-surface-muted">Modal FIFO</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">Rp 540</span>
+            </div>
+          </footer>
+        </article>
+
+        <!-- Card 2: Flat Lid PET 92mm -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="relative overflow-hidden bg-surface px-lg pt-md pb-sm flex items-start justify-between gap-sm">
+            <div aria-hidden="true" class="pointer-events-none absolute -top-6 -right-5 w-24 h-24 rounded-full bg-warning/5"></div>
+            <div aria-hidden="true" class="pointer-events-none absolute top-3 right-8 w-14 h-14 rounded-full bg-warning/5"></div>
+
+            <div class="relative flex items-center gap-md min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCYuIySjpmg4A0ngBfSY1iZzdDcUJSL5H3NLBtdnLwnLAv1nwfTenxt0JshR2bDyJzDs0fmnzIJeEKUPw2Gt68fkXQreJ-k9YLfDuUNo_6fLpxj7l0SSZMi4yTZZyGap_5WhdA6YanO-TPvDD2Bmf1iho1fCOcRMrQaA-tNli3IsA8-KLUdVNUruDCQwxBkdqUVLMvSxVp7x6hwb-NdWgD1LcRVq6HaXPZhhW2WN3P1-5IEcrXdnyCbtUvoOg" alt="Flat Lid PET 92mm" class="w-12 h-12 rounded-md bg-surface-ice border border-border-platinum object-cover shrink-0">
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug text-balance">
+                  Flat Lid PET 92mm (Strawless)
+                </h2>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  LID-FLT-92MM · 1 Layer FIFO
+                </span>
+              </div>
+            </div>
+
+            <span data-design-text-token="label-sm" class="relative px-sm py-0.5 rounded-full bg-warning-container text-on-warning-container font-headline text-label-sm shrink-0">
+              Stok Menipis
+            </span>
+          </div>
+
+          <!-- Perforated Ticket Divider -->
+          <div class="relative h-3 flex items-center" style="background: linear-gradient(to bottom, #FFFFFF 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-3.5 h-3.5 rounded-full bg-surface-platinum border border-border-platinum -ml-1.5 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-3.5 h-3.5 rounded-full bg-surface-platinum border border-border-platinum -mr-1.5 shrink-0"></span>
+          </div>
+
+          <!-- Bottom FIFO Metrics Stub -->
+          <footer class="bg-surface-ice px-lg py-sm grid grid-cols-4 gap-xs tabular-nums">
+            <div class="flex flex-col">
+              <span class="font-label text-[10px] text-on-surface-muted">Fisik</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">6.500</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-[10px] text-on-surface-muted">Reservasi</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">3.000</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-label text-[10px] text-on-surface-muted">Bebas Jual</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-warning-container">3.500</span>
+            </div>
+            <div class="flex flex-col text-right">
+              <span class="font-label text-[10px] text-on-surface-muted">Modal FIFO</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">Rp 185</span>
+            </div>
+          </footer>
+        </article>
+
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 6. Dynamic Island Floating Pill Navigation (Gudang Active) -->
+  <nav data-component-id="tabs-floating-pill" data-component-type="tabs" data-component-variant="dynamic-island" aria-label="Navigasi Utama" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[354px] h-16 px-sm rounded-full bg-obsidian border border-white/10 shadow-[0_10px_24px_rgba(15,23,42,0.22)] flex items-center justify-between">
+    <a href="../03-beranda-command-center/03_Beranda_Command_Center.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">home</span>
+      <span class="font-body text-[11px] font-medium leading-none">Beranda</span>
+    </a>
+    <a href="../06-daftar-invoice-penjualan/06_Daftar_Invoice_Penjualan.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">receipt_long</span>
+      <span class="font-body text-[11px] font-medium leading-none">Penjualan</span>
+    </a>
+    <a href="../09-papan-produksi/09_Papan_Produksi_Mesin_Rotary.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">precision_manufacturing</span>
+      <span class="font-body text-[11px] font-medium leading-none">Produksi</span>
+    </a>
+    <a href="#gudang" aria-current="page" class="h-12 px-3.5 rounded-full bg-primary text-on-primary flex flex-col items-center justify-center gap-0.5 shrink-0">
+      <span class="material-symbols-outlined text-[20px] leading-none text-on-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">inventory_2</span>
+      <span class="font-headline text-[11px] font-bold text-on-primary leading-none">Gudang</span>
+    </a>
+    <a href="../16-hub-lainnya/16_Hub_Lainnya_Owner_Admin.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">grid_view</span>
+      <span class="font-body text-[11px] font-medium leading-none">Lainnya</span>
+    </a>
+  </nav>
+
+  <script>
+    (function () {
+      function setupDropdown(btnId, dropId, labelId, optClass) {
+        const btn = document.getElementById(btnId);
+        const drop = document.getElementById(dropId);
+        const label = document.getElementById(labelId);
+        btn.addEventListener('click', () => {
+          const hidden = drop.classList.toggle('hidden');
+          btn.setAttribute('aria-expanded', String(!hidden));
+        });
+        document.querySelectorAll('.' + optClass).forEach((opt) => {
+          opt.addEventListener('click', () => {
+            label.textContent = opt.dataset.val;
+            drop.classList.add('hidden');
+            btn.setAttribute('aria-expanded', 'false');
+          });
+        });
+      }
+      setupDropdown('cat-btn', 'cat-dropdown', 'cat-label', 'cat-opt');
+      setupDropdown('mat-btn', 'mat-dropdown', 'mat-label', 'mat-opt');
+    })();
+  </script>
+
+</body></html>

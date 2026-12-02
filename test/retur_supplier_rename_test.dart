@@ -225,8 +225,10 @@ void main() {
     expect(notaKredit.poId, 'PO-2');
     expect(notaKredit.nominal, -2000000);
 
-    await r.postingJurnal('2026-11-30');
-    final lap = (await r.laporanJurnal('2026-11-01', '2026-11-30'))!;
+    final now = DateTime.now();
+    final akhir = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    await r.postingJurnal(akhir);
+    final lap = (await r.laporanJurnal('2026-11-01', akhir))!;
     expect(lap.cek.every((c) => c.cocok), isTrue, reason: 'Semua cek konsistensi harus lolos setelah retur ke supplier');
     final saldoByAkun = {for (final s in lap.laporan.neracaSaldo) s.akun: s.saldo};
     expect(-(saldoByAkun[Akun.UTANG_USAHA] ?? 0), closeTo(13000000, 1)); // 5jt + 8jt

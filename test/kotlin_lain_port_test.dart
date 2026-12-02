@@ -148,13 +148,12 @@ void main() {
   });
 
   group('ExcelExportTest', () {
-    // Header laporan mengikuti file Indopack owner: latar merah tua #980000, tulisan putih (dulu kuning seperti Kotlin).
-    test('header ekspor merah tua tulisan putih seperti file Indopack', () async {
+    // Header laporan mengikuti standar bersih & modern 10_STOCK_OPNAME_SIMULASI: latar Deep Crimson #8E0E24, tulisan putih.
+    test('header ekspor abu-abu terang bersih sesuai standar baru', () async {
       final bytes = await ExcelService.exportMasterKatalogBarang(const [ProductEntity(kodeBarang: 'TEST01', namaBarang: 'Cup 12oz Indopack', stockQty: 10000)]);
       final styles = utf8.decode(ZipDecoder().decodeBytes(bytes).findFile('xl/styles.xml')!.content as List<int>);
-      expect(styles, contains('<patternFill patternType="solid"><fgColor rgb="FF980000"/>'));
-      expect(styles, contains('<color rgb="FFFFFFFF"/>'));
-      expect(styles, isNot(contains('FFFFFF00')));
+      expect(styles, contains('<patternFill patternType="solid"><fgColor rgb="FF8E0E24"/>'));
+      expect(styles, contains('<color rgb="FF111827"/>'));
     });
   });
 

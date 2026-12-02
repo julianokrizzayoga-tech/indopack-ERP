@@ -1,0 +1,304 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>12_Stok_Opname_Fisik_dan_Scan_QR — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-24 flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Stok Opname Fisik &amp; QR
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            #OPN-2026-11 · Rak A &amp; B
+          </p>
+        </div>
+      </div>
+
+      <button type="button" class="inline-flex items-center gap-xs h-10 px-md rounded-xl bg-primary text-on-primary font-headline text-label-sm shadow-sm hover:bg-primary-deep transition-colors duration-state-change whitespace-nowrap shrink-0">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">qr_code_scanner</span>
+        Scan QR Rak
+      </button>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Zone Dropdown & Opname Progress Strip -->
+      <section aria-label="Filter Zona dan Progres Opname" class="flex flex-col gap-sm">
+        <div class="relative">
+          <select aria-label="Zona Rak Gudang" class="w-full h-11 pl-md pr-8 rounded-md bg-surface border border-border-platinum font-label text-label-sm text-on-surface appearance-none shadow-[0_2px_8px_rgba(15,23,42,0.04)] focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+            <option value="zona-a" selected>Zona Rak Gudang: Zona A (Body Cup)</option>
+            <option value="zona-b">Zona Rak Gudang: Zona B (Lid &amp; Tinta)</option>
+            <option value="zona-c">Zona Rak Gudang: Zona C (Kardus &amp; Packing)</option>
+          </select>
+          <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">expand_more</span>
+        </div>
+
+        <div class="bg-surface rounded-xl border border-border-platinum px-md py-md flex items-center justify-between gap-sm shadow-[0_4px_12px_rgba(15,23,42,0.04)]">
+          <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container tabular-nums">
+            Terhitung: 18 / 24 SKU
+          </span>
+          <span data-design-text-token="label-sm" class="font-headline text-label-sm text-primary tabular-nums">
+            Ditemukan Selisih: 2 SKU
+          </span>
+        </div>
+      </section>
+
+      <!-- 3. Two-Tone Split Opname Counting Bento Cards -->
+      <section aria-label="Daftar SKU Opname" class="flex flex-col gap-md">
+
+        <!-- Card 1: Klop 100% -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="px-lg pt-md pb-sm flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCcWFoUKATO0IsKWczyhk8zki2QM7V9exzmwkgbLBb2QrQrut0HPWfHR3l21hL_NCom1FgLHKMs_UrsGtMsHrBvAoJ5V-fHPqEPZTSEBl_LMzGILEJWiHbCF7OEr_fkPxXCGHPppl1Qfl0Rz272S2EV-nuH-gs0Y-3RSJcgRFm1aPp_6QXvXHSzvbcG7eRG8j153CJUd7G9rCRskimCt7U1MNmL2XA1K-KGFp9AI-NM7AgJWDzN2IHhbxKQCA" alt="Cup PET 16oz Oval" class="w-11 h-11 rounded-md border border-border-platinum object-cover shrink-0">
+              <div class="flex flex-col min-w-0">
+                <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                  Cup PET 16oz Oval (92mm)
+                </h2>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  Rak A2 · Stok Sistem: 25.000 pcs
+                </span>
+              </div>
+            </div>
+
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm whitespace-nowrap shrink-0">
+              Klop 0
+            </span>
+          </div>
+
+          <footer class="bg-surface-ice border-t border-dashed border-border-platinum-dashed px-lg py-sm flex items-center justify-between gap-xs">
+            <button type="button" class="px-sm py-1 rounded-full bg-success-container text-on-success-container font-headline text-[11px] whitespace-nowrap">
+              Sesuai Sistem ✓
+            </button>
+            <div class="inline-flex items-center gap-xs bg-surface rounded-xl border border-border-platinum p-1">
+              <button type="button" aria-label="Kurangi jumlah" class="opname-minus w-8 h-8 rounded-lg bg-surface-ice text-on-surface font-headline text-title-sm hover:bg-surface-slate-peek transition-colors duration-state-change">−</button>
+              <span data-design-text-token="label-md" class="opname-val px-sm font-headline text-label-md text-on-surface tabular-nums">25.000 pcs</span>
+              <button type="button" aria-label="Tambah jumlah" class="opname-plus w-8 h-8 rounded-lg bg-surface-ice text-on-surface font-headline text-title-sm hover:bg-surface-slate-peek transition-colors duration-state-change">+</button>
+            </div>
+          </footer>
+        </article>
+
+        <!-- Card 2: Selisih Ditemukan -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="px-lg pt-md pb-sm flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDWNGFZ73vBT_iRoAjByIjE7O5UKn2uh4k10wR6U--YvShrlxRdIJ-a8Sv2i3Le4SZMXAMh9DEuuFNzfPaAZKgJd6FJOJRco16DxsIvn5JnbCT6Pn7Y5vCoyOgMsX4PGTZBSOfDV46ECH-Rbp7odGWXL_-8nakrlR3KBqZPow73Sw0qqD81ZvsH7Ett0AVOtJ4oQTZEFAV3mZW7EIUbvsfp5sRKyUEceGPfRbgbvs9gK2gAG6LQrfznT6czEw" alt="Flat Lid PET 92mm" class="w-11 h-11 rounded-md border border-border-platinum object-cover shrink-0">
+              <div class="flex flex-col min-w-0">
+                <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                  Flat Lid PET 92mm
+                </h2>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  Rak B1 · Stok Sistem: 18.000 pcs
+                </span>
+              </div>
+            </div>
+
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-primary-container text-primary font-headline text-label-sm tabular-nums whitespace-nowrap shrink-0">
+              Selisih −150
+            </span>
+          </div>
+
+          <footer class="bg-stub-rose border-t border-dashed border-border-platinum-dashed px-lg py-sm flex items-center justify-between gap-xs">
+            <button type="button" class="px-sm py-1 rounded-full bg-surface border border-primary/25 text-primary font-headline text-[11px] whitespace-nowrap">
+              Sesuai Sistem ✓
+            </button>
+            <div class="inline-flex items-center gap-xs bg-surface rounded-xl border border-border-platinum p-1">
+              <button type="button" aria-label="Kurangi jumlah" class="opname-minus w-8 h-8 rounded-lg bg-surface-ice text-on-surface font-headline text-title-sm hover:bg-surface-slate-peek transition-colors duration-state-change">−</button>
+              <span data-design-text-token="label-md" class="opname-val px-sm font-headline text-label-md text-primary tabular-nums">17.850 pcs</span>
+              <button type="button" aria-label="Tambah jumlah" class="opname-plus w-8 h-8 rounded-lg bg-surface-ice text-on-surface font-headline text-title-sm hover:bg-surface-slate-peek transition-colors duration-state-change">+</button>
+            </div>
+          </footer>
+        </article>
+
+        <!-- Card 3: Cup PP 14oz Injection -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="px-lg pt-md pb-sm flex items-center justify-between gap-sm">
+            <div class="flex flex-col min-w-0">
+              <h2 class="font-headline text-title-sm text-on-surface leading-snug">Cup PP 14oz Injection</h2>
+              <span class="font-label text-label-sm text-on-surface-muted tabular-nums">Rak A3 · Stok Sistem: 12.000 pcs</span>
+            </div>
+            <span class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm whitespace-nowrap shrink-0">Klop 0</span>
+          </div>
+          <footer class="bg-surface-ice border-t border-dashed border-border-platinum-dashed px-lg py-sm flex items-center justify-between gap-xs">
+            <button type="button" class="px-sm py-1 rounded-full bg-success-container text-on-success-container font-headline text-[11px] whitespace-nowrap">Sesuai Sistem ✓</button>
+            <span class="font-headline text-label-md text-on-surface tabular-nums">12.000 pcs</span>
+          </footer>
+        </article>
+
+        <!-- Card 4: Dome Lid PET 92mm -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="px-lg pt-md pb-sm flex items-center justify-between gap-sm">
+            <div class="flex flex-col min-w-0">
+              <h2 class="font-headline text-title-sm text-on-surface leading-snug">Dome Lid PET 92mm</h2>
+              <span class="font-label text-label-sm text-on-surface-muted tabular-nums">Rak B2 · Stok Sistem: 9.500 pcs</span>
+            </div>
+            <span class="px-sm py-0.5 rounded-full bg-primary-container text-primary font-headline text-label-sm tabular-nums whitespace-nowrap shrink-0">Selisih −250</span>
+          </div>
+          <footer class="bg-stub-rose border-t border-dashed border-border-platinum-dashed px-lg py-sm flex items-center justify-between gap-xs">
+            <button type="button" class="px-sm py-1 rounded-full bg-surface border border-primary/25 text-primary font-headline text-[11px] whitespace-nowrap">Sesuai Sistem ✓</button>
+            <span class="font-headline text-label-md text-primary tabular-nums">9.250 pcs</span>
+          </footer>
+        </article>
+
+        <!-- Card 5: Tinta PVC Merah Crimson -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="px-lg pt-md pb-sm flex items-center justify-between gap-sm">
+            <div class="flex flex-col min-w-0">
+              <h2 class="font-headline text-title-sm text-on-surface leading-snug">Tinta PVC Merah Crimson</h2>
+              <span class="font-label text-label-sm text-on-surface-muted tabular-nums">Rak B4 · Stok Sistem: 24 Kaleng</span>
+            </div>
+            <span class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm whitespace-nowrap shrink-0">Klop 0</span>
+          </div>
+          <footer class="bg-surface-ice border-t border-dashed border-border-platinum-dashed px-lg py-sm flex items-center justify-between gap-xs">
+            <button type="button" class="px-sm py-1 rounded-full bg-success-container text-on-success-container font-headline text-[11px] whitespace-nowrap">Sesuai Sistem ✓</button>
+            <span class="font-headline text-label-md text-on-surface tabular-nums">24 Kaleng</span>
+          </footer>
+        </article>
+
+      </section>
+
+      <!-- 3b. Net Variance Summary Bar -->
+      <section aria-label="Ringkasan Selisih Bersih" class="bg-primary-container border border-primary/20 rounded-xl px-md py-sm flex items-center justify-between gap-sm tabular-nums">
+        <span class="font-headline text-label-sm text-primary">Selisih Bersih: −400 pcs</span>
+        <span class="font-headline text-label-sm text-primary">Estimasi Nilai: −Rp 118.000</span>
+      </section>
+
+    </main>
+
+    <!-- 4. Sticky Bottom CTA -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface border-t border-border-platinum px-page-margin py-md z-30">
+      <button type="button" class="w-full h-12 rounded-xl bg-on-success-container text-on-primary font-headline text-label-lg shadow-sm hover:opacity-90 transition-opacity duration-state-change">
+        Kirim Berita Acara Opname ke Owner
+      </button>
+    </div>
+
+  </div>
+
+
+</body></html>

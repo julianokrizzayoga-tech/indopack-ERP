@@ -1,0 +1,288 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>56_Aturan_Auto_Kategori_Mutasi — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[32px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Bar (64px) -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Aturan Auto-Kategori
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            Klasifikasi Mutasi Bank Otomatis
+          </p>
+        </div>
+      </div>
+      <button type="button" class="h-10 px-md rounded-full text-on-primary font-headline text-label-sm flex items-center gap-1 shrink-0" style="background: linear-gradient(135deg, #9B0B24 0%, #680617 100%);">
+        <span>+ Aturan</span>
+      </button>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- Rich Royal Blue / Crimson Gradient Intelligence Card with Radial Match Rate Donut Ring -->
+      <section aria-label="Ringkasan Kecerdasan Auto-Kategori" class="relative overflow-hidden rounded-2xl p-lg text-on-primary shadow-[0_10px_24px_rgba(37,99,235,0.22)]" style="background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 55%, #9B0B24 100%);">
+        <svg aria-hidden="true" class="absolute -right-6 -top-6 w-36 h-36 text-white opacity-10 pointer-events-none" viewBox="0 0 100 100" fill="currentColor">
+          <circle cx="60" cy="40" r="38"></circle>
+          <circle cx="25" cy="75" r="20"></circle>
+        </svg>
+
+        <div class="relative z-10 flex items-center justify-between gap-md tabular-nums">
+          <div class="flex flex-col gap-1 min-w-0">
+            <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-white font-headline text-[11px] w-fit">Mesin Aturan Aktif</span>
+            <h2 class="font-headline text-headline-md text-white leading-snug pt-0.5">142 / 169 Mutasi</h2>
+            <p class="font-body text-[12px] text-white/85">Terkategorisasi otomatis bulan ini tanpa input manual</p>
+          </div>
+
+          <!-- Radial Donut Ring (84%) -->
+          <div class="relative w-20 h-20 shrink-0 flex items-center justify-center">
+            <svg class="w-20 h-20 -rotate-90" viewBox="0 0 80 80" aria-hidden="true">
+              <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="8"></circle>
+              <circle cx="40" cy="40" r="32" fill="none" stroke="#6EE7B7" stroke-width="8" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="32"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span class="font-headline text-title-md text-white">84%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5 Active Rule Cards with Live Bank Statement Match Examples -->
+      <section aria-label="Daftar Aturan Mutasi" class="flex flex-col gap-sm tabular-nums">
+        <div class="flex items-center justify-between px-xs">
+          <h2 class="font-headline text-title-sm text-on-surface">5 Aturan Aktif</h2>
+          <span class="font-label text-[11px] text-on-surface-muted">Prioritas Atas → Bawah</span>
+        </div>
+
+        <!-- Rule 1 -->
+        <article class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-1 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full bg-info-container text-info font-headline text-[11px]">Mengandung &#34;PLN&#34;</span>
+                <span class="font-label text-[11px] text-on-surface-muted">→ Listrik Pabrik</span>
+              </div>
+              <p class="font-body text-[12px] text-on-surface-muted truncate">Contoh: TRF BI-FAST PLN PERSERO TGR</p>
+            </div>
+            <div class="w-11 h-6 rounded-full bg-on-success-container p-0.5 flex items-center justify-end shrink-0" role="switch" aria-checked="true" aria-label="Aktifkan aturan PLN">
+              <span class="w-5 h-5 rounded-full bg-surface shadow"></span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-xs border-t border-border-platinum/70">
+            <span class="font-label text-[11px] text-on-success-container font-semibold">42x cocok otomatis bulan ini</span>
+            <span class="font-headline text-[11px] text-info">Ubah</span>
+          </div>
+        </article>
+
+        <!-- Rule 2 -->
+        <article class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-1 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-headline text-[11px]">Mengandung &#34;DAKOTA&#34;</span>
+                <span class="font-label text-[11px] text-on-surface-muted">→ Ongkir Ekspedisi</span>
+              </div>
+              <p class="font-body text-[12px] text-on-surface-muted truncate">Contoh: DB E-BANKING DAKOTA CARGO</p>
+            </div>
+            <div class="w-11 h-6 rounded-full bg-on-success-container p-0.5 flex items-center justify-end shrink-0" role="switch" aria-checked="true" aria-label="Aktifkan aturan Dakota">
+              <span class="w-5 h-5 rounded-full bg-surface shadow"></span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-xs border-t border-border-platinum/70">
+            <span class="font-label text-[11px] text-on-success-container font-semibold">31x cocok otomatis bulan ini</span>
+            <span class="font-headline text-[11px] text-info">Ubah</span>
+          </div>
+        </article>
+
+        <!-- Rule 3 -->
+        <article class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-1 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full bg-primary-container text-primary font-headline text-[11px]">Mengandung &#34;TOKOPEDIA&#34;</span>
+                <span class="font-label text-[11px] text-on-surface-muted">→ Bahan Pendukung</span>
+              </div>
+              <p class="font-body text-[12px] text-on-surface-muted truncate">Contoh: VA BCA TOKOPEDIA 807770</p>
+            </div>
+            <div class="w-11 h-6 rounded-full bg-on-success-container p-0.5 flex items-center justify-end shrink-0" role="switch" aria-checked="true" aria-label="Aktifkan aturan Tokopedia">
+              <span class="w-5 h-5 rounded-full bg-surface shadow"></span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-xs border-t border-border-platinum/70">
+            <span class="font-label text-[11px] text-on-success-container font-semibold">28x cocok otomatis bulan ini</span>
+            <span class="font-headline text-[11px] text-info">Ubah</span>
+          </div>
+        </article>
+
+        <!-- Rule 4 -->
+        <article class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-1 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-[11px]">Mengandung &#34;PERTAMINA&#34;</span>
+                <span class="font-label text-[11px] text-on-surface-muted">→ BBM Armada</span>
+              </div>
+              <p class="font-body text-[12px] text-on-surface-muted truncate">Contoh: QRIS SPBU PERTAMINA 34-151</p>
+            </div>
+            <div class="w-11 h-6 rounded-full bg-on-success-container p-0.5 flex items-center justify-end shrink-0" role="switch" aria-checked="true" aria-label="Aktifkan aturan Pertamina">
+              <span class="w-5 h-5 rounded-full bg-surface shadow"></span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-xs border-t border-border-platinum/70">
+            <span class="font-label text-[11px] text-on-success-container font-semibold">19x cocok otomatis bulan ini</span>
+            <span class="font-headline text-[11px] text-info">Ubah</span>
+          </div>
+        </article>
+
+        <!-- Rule 5 -->
+        <article class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-1 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full bg-surface-ice text-on-surface font-headline text-[11px]">Mengandung &#34;BIAYA ADM&#34;</span>
+                <span class="font-label text-[11px] text-on-surface-muted">→ Biaya Admin Bank</span>
+              </div>
+              <p class="font-body text-[12px] text-on-surface-muted truncate">Contoh: BIAYA ADM BULANAN BCA</p>
+            </div>
+            <div class="w-11 h-6 rounded-full bg-on-success-container p-0.5 flex items-center justify-end shrink-0" role="switch" aria-checked="true" aria-label="Aktifkan aturan Admin Bank">
+              <span class="w-5 h-5 rounded-full bg-surface shadow"></span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-xs border-t border-border-platinum/70">
+            <span class="font-label text-[11px] text-on-success-container font-semibold">22x cocok otomatis bulan ini</span>
+            <span class="font-headline text-[11px] text-info">Ubah</span>
+          </div>
+        </article>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

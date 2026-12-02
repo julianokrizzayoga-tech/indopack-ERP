@@ -80,6 +80,8 @@ void main() {
       expect(d.invoice.length, 15);
       // Baris TOTAL di Excel =SUM(G8:G87) tertulis 20.280.000: dua invoice terakhir (291375, 291376) tidak ikut.
       expect(d.excel.piutang, 21700000);
+      expect(d.excel.totalTertulisPiutang, 20280000);
+      expect(d.excel.selisihTotalPiutang, 1420000);
       expect(r.piutang, d.excel.piutang);
       expect(d.peringatan.any((w) => w.startsWith('PIUTANG: baris TOTAL') && w.contains('20.280.000')), isTrue);
       final jamba = d.invoice.firstWhere((i) => i.nomor == 'IN/IPL/10/26/291361');

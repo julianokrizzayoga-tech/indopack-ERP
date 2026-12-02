@@ -11,6 +11,19 @@ import 'indopack_repository.dart';
 
 export 'akuntansi.dart' show prefixHutangReturSupplier, prefixPiutangReturSupplier;
 
+/// Satu baris barang pada retur ke supplier multi-SKU dalam 1 nomor dokumen retur.
+class BarisReturSupplier {
+  const BarisReturSupplier({
+    required this.kodeBarang,
+    required this.qty,
+    this.alasan,
+  });
+
+  final String kodeBarang;
+  final int qty;
+  final String? alasan;
+}
+
 extension ReturSupplier on IndopackRepository {
   /// Hutang pembelian (dari barang masuk / PO) ke [supplier] yang masih bersisa, terlama dulu.
   List<HutangPiutangEntity> hutangPembelianTerbuka(String supplier, {String? supplierId}) {
@@ -165,6 +178,39 @@ extension ReturSupplier on IndopackRepository {
       ));
     }
     return nilai;
+  }
+
+  /// Retur multi-SKU ke [supplier] dalam 1 nomor dokumen retur (Vendor Credit Note ala Odoo).
+  Future<({String nomorDokumen, double totalNilai, int jumlahBaris})> returMultiSkuKeSupplier({
+    required List<BarisReturSupplier> baris,
+    required String supplier,
+    String? supplierId,
+    required String alasanUmum,
+    String referensiDoc = '',
+    String? poId,
+  }) async {
+    final valid = baris.where((b) => b.qty > 0).toList();
+    if (valid.isEmpty) throw ArgumentError('Isi minimal 1 barang dengan jumlah retur > 0.');
+    if (alasanUmum.trim().isEmpty && valid.any((b) => (b.alasan ?? '').trim().isEmpty)) {
+      throw ArgumentError('Isi alasan retur.');
+    }
+    final nomorDok = referensiDoc.trim().isNotEmpty
+        ? referensiDoc.trim()
+        : 'RTR-SUP-${DateTime.now().millisecondsSinceEpoch}';
+    var total = 0.0;
+    for (final b in valid) {
+      final alasanItem = (b.alasan ?? '').trim().isNotEmpty ? b.alasan!.trim() : alasanUmum.trim();
+      total += await returKeSupplier(
+        kodeBarang: b.kodeBarang,
+        qty: b.qty,
+        supplier: supplier,
+        supplierId: supplierId,
+        alasan: alasanItem,
+        referensiDoc: nomorDok,
+        poId: poId,
+      );
+    }
+    return (nomorDokumen: nomorDok, totalNilai: total, jumlahBaris: valid.length);
   }
 
   /// Harga beli supplier untuk satu batch yang dikonsumsi (E3):

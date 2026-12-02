@@ -125,10 +125,17 @@ void main() {
   });
 
   test('pivot1Tahun.pilihanA: kas listrik dan tinta masuk ops pivot, modal invoice tanpa taksiran bahan, nett profit pivot = laba rugi jurnal', () async {
-    // 1. Kas keluar bulan Oktober agar biayaBahanBulanan menghasilkan taksiran sablon > 0
-    db.store.cashflowTransactions['KB-OKT'] = const CashflowTransactionEntity(
+    final now = DateTime.now();
+    final blnLalu = DateTime(now.year, now.month - 1, 15);
+    final tglLalu = '${blnLalu.year}-${blnLalu.month.toString().padLeft(2, '0')}-15';
+    final tglSelesaiLalu = DateTime(blnLalu.year, blnLalu.month, 20);
+    final tglDlLalu = '${tglSelesaiLalu.year}-${tglSelesaiLalu.month.toString().padLeft(2, '0')}-20';
+    final tglKini = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+    // 1. Kas keluar bulan lalu agar biayaBahanBulanan menghasilkan taksiran sablon > 0
+    db.store.cashflowTransactions['KB-OKT'] = CashflowTransactionEntity(
       id: 'KB-OKT',
-      tanggal: '2026-10-15',
+      tanggal: tglLalu,
       timestamp: 1,
       nominal: 500000,
       kategori: 'Tinta & bahan',
@@ -143,13 +150,13 @@ void main() {
       kodeBarang: 'CUP',
       namaBarang: 'PP 14 oz',
       qtyTarget: 5000,
-      deadlineTanggal: '2026-10-20',
+      deadlineTanggal: tglDlLalu,
       status: 'Selesai',
-      selesaiTimestamp: DateTime(2026, 10, 20).millisecondsSinceEpoch,
+      selesaiTimestamp: tglSelesaiLalu.millisecondsSinceEpoch,
     );
 
     // Taksiran bahan sablon dihitung dari bulan lalu tapi TIDAK masuk total HPP (Pilihan A)
-    final bb = repo.biayaBahanBulanan('2026-11-05');
+    final bb = repo.biayaBahanBulanan(tglKini);
     expect(bb.sablon, 100.0);
     final hpp = await repo.rincianHpp('C', 'CUP');
     expect(hpp.bahanSablon, 100.0);
@@ -167,9 +174,10 @@ void main() {
       hargaBeliPabrik: 300,
     ));
 
-    // Buat invoice baru di November
+    final tglIni01 = '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
+    // Buat invoice baru di bulan ini
     await repo.createInvoiceAtomic(
-      inv('I-NOV', '2026-11-06').copyWith(
+      inv('I-NOV', tglIni01).copyWith(
         subtotal: 1000000,
         totalAkhir: 1000000,
         remainingAmount: 1000000,
@@ -195,19 +203,19 @@ void main() {
     expect(itemInvoice.totalModalPerPcs, 300.0, reason: 'modalCup 300 tanpa tambahan bahanSablon');
 
     // Kirim pesanan agar stok keluar FIFO dan jurnal HPP terbentuk
-    await repo.createSuratJalan(const SuratJalanEntity(
+    await repo.createSuratJalan(SuratJalanEntity(
       id: 'SJ-NOV',
       nomorSuratJalan: 'SJ/NOV',
       invoiceId: 'I-NOV',
-      tanggal: '2026-11-07',
+      tanggal: tglIni01,
     ));
     await repo.updateSuratJalanKurir('SJ-NOV', 'Kurir');
-    await repo.keluarkanStokTerkirim('2026-11-07');
+    await repo.keluarkanStokTerkirim(tglIni01);
 
-    // 3. Kas keluar Listrik dan Tinta di bulan November
-    db.store.cashflowTransactions['K-LISTRIK'] = const CashflowTransactionEntity(
+    // 3. Kas keluar Listrik dan Tinta di bulan ini
+    db.store.cashflowTransactions['K-LISTRIK'] = CashflowTransactionEntity(
       id: 'K-LISTRIK',
-      tanggal: '2026-11-10',
+      tanggal: tglIni01,
       timestamp: 1,
       nominal: 200000,
       kategori: 'Listrik',
@@ -216,9 +224,9 @@ void main() {
       keterangan: 'Listrik gudang November',
       statusApproval: 'Disetujui',
     );
-    db.store.cashflowTransactions['K-TINTA'] = const CashflowTransactionEntity(
+    db.store.cashflowTransactions['K-TINTA'] = CashflowTransactionEntity(
       id: 'K-TINTA',
-      tanggal: '2026-11-12',
+      tanggal: tglIni01,
       timestamp: 2,
       nominal: 150000,
       kategori: 'Tinta & bahan',
@@ -228,15 +236,15 @@ void main() {
       statusApproval: 'Disetujui',
     );
 
-    // Posting jurnal sampai 30 November 2026
-    await repo.postingJurnal('2026-11-30');
-    final lj = await repo.laporanJurnal('2026-11-01', '2026-11-30');
+    // Posting jurnal sampai hari ini
+    await repo.postingJurnal(tglKini);
+    final lj = await repo.laporanJurnal(tglIni01, tglKini);
     expect(lj, isNotNull);
     final labaRugiJurnal = lj!.laporan.labaPeriode;
 
     // Buat laporan Masterlist
     final logo = File('assets/logo_ipl.png').readAsBytesSync();
-    final x = await LaporanExcel.buat(repo, ModulLaporan.masterlist, '2026-11-01', '2026-11-30', logo: logo);
+    final x = await LaporanExcel.buat(repo, ModulLaporan.masterlist, tglIni01, tglKini, logo: logo);
     final pv = selSheet(x, 5);
     double n(String ref) => double.parse(pv[ref]!.v);
 

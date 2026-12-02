@@ -175,7 +175,12 @@ void main() {
     await kirim('I1');
     final task = repo.getActiveProductionTasks().single;
     await repo.updateProductionTaskStatus(task.id, 'Selesai', qtyReject: 50);
+    // Simulasikan retry setelah hari produksi, tanpa menunggu jam perangkat.
+    final selesaiAwal = DateTime(2026, 11, 19, 23, 58).millisecondsSinceEpoch;
+    db.store.productionTasks[task.id] =
+        db.store.productionTasks[task.id]!.copyWith(selesaiTimestamp: selesaiAwal);
     await repo.updateProductionTaskStatus(task.id, 'Selesai', qtyReject: 50); // simpan ulang tidak memotong lagi
+    expect(db.store.productionTasks[task.id]!.selesaiTimestamp, selesaiAwal);
     expect(stock('CUP'), 3950);
     expect(repo.getStockMovementsByProduct('CUP').singleWhere((m) => m.tipe == 'REJECT').qty, 50);
     // laba: 1000 x (1000 - 100) - 50 x 100 (FIFO fallback harga beli)
@@ -237,8 +242,59 @@ void main() {
     // Izin Owner: pesanan customer ini yang masih menunggu langsung masuk antrean
     await repo.createInvoiceAtomic(invoice('I2').copyWith(customerId: 'C3'), [item('I2', 1000)]);
     expect(repo.getActiveProductionTasks().length, 1);
-    await repo.setBolehTanpaDp('C3', true);
+    final pelanggan = db.store.customers['C3']!;
+    await repo.saveCustomer(pelanggan.copyWith(bolehTanpaDp: true));
     expect(repo.getActiveProductionTasks().length, 2);
+  });
+
+  test('tanpa DP: produksi selesai sebelum tiga pembayaran', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    expect(paymentsOf('I1'), isEmpty);
+    expect(repo.sisaPiutang(db.store.invoices['I1']!), 1000000);
+
+    final task = repo.getActiveProductionTasks().single;
+    await repo.updateProductionTaskStatus(task.id, 'Selesai');
+    expect(paymentsOf('I1'), isEmpty);
+    await kirim('I1', '2026-10-07');
+    expect(db.store.invoices['I1']!.tanggalKirim, isNotNull);
+
+    Future<void> bayar(double nominal, String requestId) =>
+        repo.recordInvoicePaymentWithProof(
+          invoiceId: 'I1',
+          jumlah: nominal,
+          tanggal: '2026-10-08',
+          metode: 'Kas Tunai',
+          requestId: requestId,
+        );
+
+    await bayar(200000, 'satu');
+    await bayar(300000, 'dua');
+    await expectLater(bayar(100000, 'kurang'), throwsStateError);
+    expect(paymentsOf('I1'), hasLength(2));
+    expect(repo.sisaPiutang(db.store.invoices['I1']!), 500000);
+
+    await bayar(500000, 'tiga');
+    await expectLater(bayar(1000, 'empat'), throwsStateError);
+    expect(paymentsOf('I1'), hasLength(3));
+    expect(repo.sisaPiutang(db.store.invoices['I1']!), 0);
+    final kas = db.store.cashflowTransactions.values.where((tx) => tx.invoiceId == 'I1');
+    expect(kas, hasLength(3));
+    expect(kas.fold<double>(0, (total, tx) => total + tx.nominal), 1000000);
+    await repo.postingJurnal('2026-10-31');
+    final laporan = (await repo.laporanJurnal('2026-10-01', '2026-10-31'))!;
+    final piutang = laporan.laporan.neracaSaldo
+        .where((baris) => baris.akun == Akun.PIUTANG_USAHA)
+        .fold<double>(0, (total, baris) => total + baris.saldo);
+    expect(piutang, closeTo(0, 0.5));
+  });
+
+  test('tanpa DP: pembayaran pertama boleh langsung lunas', () async {
+    await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
+    expect(paymentsOf('I1'), isEmpty);
+
+    await repo.recordPayment('I1', 1000000, '2026-10-08', 'Kas Tunai', 'Pelunasan');
+    expect(paymentsOf('I1'), hasLength(1));
+    expect(repo.sisaPiutang(db.store.invoices['I1']!), 0);
   });
 
   test('supplierCompareRanksBySameTypeLandedCost', () async {
@@ -632,6 +688,45 @@ void main() {
     expect(semua, contains('<v>900000.0</v>'));
   });
 
+  test('kop Excel Master List memberi jarak logo dan judul', () async {
+    final png = File('assets/images/logo_indopack_circle.png').readAsBytesSync();
+    final bytes = await LaporanExcel.buat(
+        repo, ModulLaporan.masterlist, '2026-10-01', '2026-10-31', logo: png);
+    final zip = ZipDecoder().decodeBytes(bytes);
+    XmlDocument xml(String nama) =>
+        XmlDocument.parse(utf8.decode(zip.findFile(nama)!.content as List<int>));
+    final styles = xml('xl/styles.xml').findAllElements('cellXfs').single.childElements.toList();
+    for (var i = 1; i <= 7; i++) {
+      final sheet = xml('xl/worksheets/sheet$i.xml');
+      final row = sheet.findAllElements('row').first;
+      final cells = row.findElements('c');
+      final judul = cells.singleWhere((cell) => cell.getAttribute('r') == 'B1');
+      expect(judul.findAllElements('t').single.innerText, contains('INDOPACK LESTARI'));
+      final alignment = styles[int.parse(judul.getAttribute('s')!)].getElement('alignment');
+      expect(alignment?.getAttribute('indent'), '1');
+      expect(double.parse(row.getAttribute('ht')!), 46);
+      final pertama = sheet.findAllElements('col').first;
+      expect(double.parse(pertama.getAttribute('width')!) * 7, greaterThan(58));
+      final gambar = xml('xl/drawings/drawing$i.xml');
+      final ext = gambar.findAllElements('xdr:ext').first;
+      const sisi = 34 * 9525;
+      expect(ext.getAttribute('cx'), '$sisi');
+      expect(ext.getAttribute('cy'), '$sisi');
+    }
+  });
+
+  test('masterlist periode kosong tidak memiliki rumus total sirkular', () async {
+    final bytes = await LaporanExcel.buat(
+        repo, ModulLaporan.masterlist, '2026-10-01', '2026-10-31');
+    final zip = ZipDecoder().decodeBytes(bytes);
+    final xml = utf8.decode(zip.findFile('xl/worksheets/sheet2.xml')!.content as List<int>);
+    final sheet = XmlDocument.parse(xml);
+    for (final alamat in ['N3', 'X3', 'Y3', 'Z3', 'AC3', 'AD3', 'AE3', 'AF3']) {
+      final total = sheet.findAllElements('c').singleWhere((c) => c.getAttribute('r') == alamat);
+      expect(total.getElement('f')?.innerText, '0', reason: alamat);
+    }
+  });
+
   test('laporanExcelAllModulesMatchKotlinTemplate', () async {
     // Kotlin: ReportsViewModel.exportReport (8 modul). Nama sheet & header baris 2 sama dengan template Kotlin.
     await repo.createInvoiceAtomic(invoice('I1'), [item('I1', 1000)]);
@@ -643,7 +738,7 @@ void main() {
       ModulLaporan.rekapMutasi: (['Rekap Mutasi Stok'], 'Potensi Margin'),
       ModulLaporan.kartuStok: (['Kartu Stok'], 'Saldo Berjalan'),
       ModulLaporan.bukuKas: (['Laba Rugi', 'Neraca', 'Neraca Saldo', 'Jurnal Umum', 'Buku Besar', 'Cek Konsistensi', 'Persediaan FIFO', 'Rekap Tahunan', 'Oktober 2026'], 'Akun Lawan'),
-      ModulLaporan.masterlist: (['Ringkasan Bisnis &amp; Piutang', 'Master List of Customer', 'Audit &amp; Kontrol Margin Kritis'], 'Pembayaran 1 (DP)'),
+      ModulLaporan.masterlist: (['Ringkasan Bisnis &amp; Piutang', 'Master List of Customer', 'Audit &amp; Kontrol Margin Kritis'], 'Pembayaran 1'),
       ModulLaporan.restockMasuk: (['Restock Barang Masuk'], 'Sumber Dana Kas'),
       ModulLaporan.stockOpname: (['Stock Opname'], 'Dampak Finansial (Rp)'),
       ModulLaporan.kinerjaOperator: (['Kinerja Operator'], 'Alasan Telat'),

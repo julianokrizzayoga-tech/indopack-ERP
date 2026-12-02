@@ -1,5 +1,5 @@
-// Opsi hitung bersama: beberapa HP mengisi satu sesi opname di cloud. Bawaannya mati, sesi tersimpan di satu HP.
-import 'package:cloud_firestore/cloud_firestore.dart';
+// Opsi hitung bersama: beberapa HP mengisi satu sesi opname di server VPS (/api/app-settings/opname_bersama).
+import 'vps_sync_client.dart';
 
 class HitungBersama {
   const HitungBersama({required this.hitungan, required this.sistem, required this.oleh});
@@ -36,20 +36,38 @@ Map<String, HitungBersama> barisUntukDiunggah(Map<String, int> hitung, Map<Strin
 bool konflikHitung(HitungBersama? ada, int hitunganBaru, String oleh) => ada != null && ada.oleh != oleh && ada.hitungan != hitunganBaru;
 
 class SesiOpnameBersama {
-  static final _dok = FirebaseFirestore.instance.collection('opname_bersama').doc('aktif');
+  static Stream<Map<String, HitungBersama>> dengar() async* {
+    yield await baca();
+    await for (final _ in Stream<void>.periodic(const Duration(seconds: 5))) {
+      yield await baca();
+    }
+  }
 
-  static Stream<Map<String, HitungBersama>> dengar() => _dok.snapshots().map((s) => barisDariDokumen(s.data()));
+  static Future<Map<String, HitungBersama>> baca() async {
+    if (!VpsSyncClient.ready) return const {};
+    final raw = await VpsSyncClient.fetchAppSetting('opname_bersama');
+    return barisDariDokumen(raw is Map ? Map<String, dynamic>.from(raw) : null);
+  }
 
-  static Future<Map<String, HitungBersama>> baca() async => barisDariDokumen((await _dok.get()).data());
-
-  static Future<void> simpan(Map<String, HitungBersama> baris) => _dok.set({
-        'baris': {for (final e in baris.entries) e.key: e.value.toMap()},
-      }, SetOptions(merge: true));
+  static Future<void> simpan(Map<String, HitungBersama> baris) async {
+    if (!VpsSyncClient.ready) return;
+    final ada = await baca();
+    final gabung = <String, HitungBersama>{...ada, ...baris};
+    await VpsSyncClient.saveAppSetting('opname_bersama', {
+      'baris': {for (final e in gabung.entries) e.key: e.value.toMap()},
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
 
   /// Hanya satu HP yang berhasil menutup sesi, supaya selisih tidak diterapkan dua kali. Perlu online.
-  static Future<void> klaimTutup() => FirebaseFirestore.instance.runTransaction((tx) async {
-        final s = await tx.get(_dok);
-        if (!s.exists) throw StateError('Sesi sudah ditutup orang lain.');
-        tx.delete(_dok);
-      });
+  static Future<void> klaimTutup() async {
+    if (!VpsSyncClient.ready) {
+      throw StateError('Perlu koneksi internet ke server VPS untuk menutup sesi.');
+    }
+    final raw = await VpsSyncClient.fetchAppSetting('opname_bersama');
+    if (raw is! Map || raw['baris'] is! Map) {
+      throw StateError('Sesi sudah ditutup orang lain.');
+    }
+    await VpsSyncClient.saveAppSetting('opname_bersama', null);
+  }
 }

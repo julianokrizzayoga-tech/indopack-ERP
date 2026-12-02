@@ -1,0 +1,342 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>47_Form_Tambah_Master_SKU — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[96px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Bar (64px) -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Tambah Master SKU
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            Registrasi Produk, Dimensi Dus &amp; Harga
+          </p>
+        </div>
+      </div>
+      <span class="px-sm py-1 rounded-full bg-info-container text-info font-headline text-[11px] shrink-0">Draft SKU</span>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- Live Product Card Preview Hero (#FFFFFF + Soft Cobalt #EBF3FE gradient header) -->
+      <section aria-label="Pratinjau Kartu Produk Langsung" class="bg-surface rounded-2xl border border-border-platinum overflow-hidden shadow-[0_8px_20px_rgba(15,23,42,0.06)] flex flex-col">
+        <div class="relative overflow-hidden px-lg py-md flex items-center justify-between gap-md" style="background: linear-gradient(135deg, #EBF3FE 0%, #FFFFFF 100%);">
+          <!-- Subtle decorative bubbles -->
+          <svg aria-hidden="true" class="absolute -right-4 -top-4 w-28 h-28 text-info pointer-events-none opacity-10" viewBox="0 0 100 100" fill="currentColor">
+            <circle cx="65" cy="35" r="32"></circle>
+            <circle cx="25" cy="65" r="18"></circle>
+          </svg>
+
+          <!-- 3D Cup SVG Mockup -->
+          <div class="w-16 h-16 rounded-xl bg-surface border border-info/20 shadow-sm flex items-center justify-center shrink-0 relative z-10">
+            <svg width="42" height="48" viewBox="0 0 42 48" fill="none" aria-hidden="true">
+              <ellipse cx="21" cy="8" rx="15" ry="4.5" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.6"></ellipse>
+              <path d="M6.5 8.5L10.5 40C10.8 42.2 15.4 44 21 44C26.6 44 31.2 42.2 31.5 40L35.5 8.5" fill="url(#cupGrad)" stroke="#2563EB" stroke-width="1.6" stroke-linejoin="round"></path>
+              <path d="M9.5 22C13 24 29 24 32.5 22" stroke="#9B0B24" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2 2"></path>
+              <defs>
+                <linearGradient id="cupGrad" x1="6" y1="8" x2="36" y2="44" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#FFFFFF" stop-opacity="0.95"></stop>
+                  <stop offset="1" stop-color="#DBEAFE" stop-opacity="0.85"></stop>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+
+          <div class="flex flex-col gap-1 min-w-0 flex-1 relative z-10">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-full bg-surface border border-border-platinum font-headline text-[11px] text-on-surface tabular-nums">CUP-PET-18OZ</span>
+              <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-[11px] tabular-nums">+34,2% Margin</span>
+            </div>
+            <p class="font-headline text-title-sm text-on-surface leading-snug truncate">Cup PET 18oz Oval Bening (92.5mm)</p>
+            <p class="font-label text-[11px] text-on-surface-muted tabular-nums">HPP Rp 420/pcs · Jual Rp 638/pcs · Rak A-04</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card 1: Foto & Identitas Produk -->
+      <section aria-label="Foto dan Identitas Produk" class="bg-surface rounded-2xl border border-border-platinum overflow-hidden shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col">
+        <div class="bg-info-container/70 border-b border-info/20 px-lg py-sm flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-info">1. Foto &amp; Identitas Produk</h2>
+          <span class="px-sm py-0.5 rounded-full bg-surface text-info font-headline text-[11px]">Wajib</span>
+        </div>
+
+        <div class="p-lg flex flex-col gap-md">
+          <!-- Dual Photo Upload Box -->
+          <div class="flex items-center gap-md">
+            <button type="button" class="w-[72px] h-[72px] rounded-lg bg-surface-ice border border-dashed border-border-platinum-dashed flex flex-col items-center justify-center gap-1 text-on-surface-muted hover:border-primary hover:text-primary transition-colors shrink-0">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">photo_camera</span>
+              <span class="font-label text-[10px]">Kamera</span>
+            </button>
+            <button type="button" class="w-[72px] h-[72px] rounded-lg bg-surface-ice border border-dashed border-border-platinum-dashed flex flex-col items-center justify-center gap-1 text-on-surface-muted hover:border-primary hover:text-primary transition-colors shrink-0">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">upload_file</span>
+              <span class="font-label text-[10px]">Upload</span>
+            </button>
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">Foto Produk Utama</span>
+              <span data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted">JPG/PNG maks 2 MB · Rasio 1:1</span>
+            </div>
+          </div>
+
+          <!-- Kode SKU + Auto-Generate Pill -->
+          <div class="flex flex-col gap-xs">
+            <label for="sku-code" data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Kode SKU*</label>
+            <div class="flex items-center gap-xs">
+              <input id="sku-code" type="text" value="CUP-PET-18OZ" class="flex-1 h-11 px-md rounded-md bg-surface-ice border border-border-platinum text-body-md font-headline text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+              <button type="button" class="h-11 px-md rounded-full bg-primary-container text-primary font-headline text-label-sm whitespace-nowrap shrink-0 hover:bg-primary/15">
+                Auto-Generate
+              </button>
+            </div>
+          </div>
+
+          <!-- Nama Barang* -->
+          <div class="flex flex-col gap-xs">
+            <label for="sku-name" data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Nama Barang*</label>
+            <input id="sku-name" type="text" value="Cup PET 18oz Oval Bening (92.5mm)" class="w-full h-11 px-md rounded-md bg-surface-ice border border-border-platinum text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+          </div>
+
+          <!-- 2 Dropdowns 50%:50% -->
+          <div class="grid grid-cols-2 gap-sm">
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-sm text-on-surface-muted">Kategori Makro</span>
+              <button type="button" class="h-11 px-md rounded-md bg-surface-ice border border-border-platinum flex items-center justify-between text-label-md font-headline text-on-surface">
+                <span>Cup Polos</span>
+                <span class="material-symbols-outlined text-[18px] text-on-surface-muted" aria-hidden="true">expand_more</span>
+              </button>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-sm text-on-surface-muted">Material</span>
+              <button type="button" class="h-11 px-md rounded-md bg-surface-ice border border-border-platinum flex items-center justify-between text-label-md font-headline text-on-surface">
+                <span>PET Bening</span>
+                <span class="material-symbols-outlined text-[18px] text-on-surface-muted" aria-hidden="true">expand_more</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Diameter, Lokasi Rak, ROP -->
+          <div class="grid grid-cols-3 gap-sm tabular-nums">
+            <div class="flex flex-col gap-xs">
+              <label for="sku-diam" class="font-label text-[11px] text-on-surface-muted">Diameter (mm)</label>
+              <input id="sku-diam" type="text" value="92,5 mm" class="h-11 px-sm rounded-md bg-surface-ice border border-border-platinum text-body-sm font-headline text-on-surface text-center">
+            </div>
+            <div class="flex flex-col gap-xs">
+              <label for="sku-rak" class="font-label text-[11px] text-on-surface-muted">Lokasi Rak</label>
+              <input id="sku-rak" type="text" value="Rak A-04" class="h-11 px-sm rounded-md bg-surface-ice border border-border-platinum text-body-sm font-headline text-on-surface text-center">
+            </div>
+            <div class="flex flex-col gap-xs">
+              <label for="sku-rop" class="font-label text-[11px] text-on-surface-muted">Min. ROP (pcs)</label>
+              <input id="sku-rop" type="text" value="5.000" class="h-11 px-sm rounded-md bg-surface-ice border border-border-platinum text-body-sm font-headline text-on-surface text-center">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card 2: Dimensi Kardus & Blueprint Volumetrik -->
+      <section aria-label="Dimensi Kardus dan Volumetrik" class="bg-surface rounded-2xl border border-border-platinum overflow-hidden shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col">
+        <div class="bg-warning-container/60 border-b border-warning/20 px-lg py-sm flex items-center justify-between gap-sm">
+          <h2 class="font-headline text-title-sm text-on-warning-container">2. Dimensi Kardus &amp; Volumetrik</h2>
+          <span class="px-sm py-0.5 rounded-full bg-surface text-on-warning-container font-headline text-[11px] tabular-nums">1.000 pcs/dus</span>
+        </div>
+
+        <div class="p-lg flex flex-col gap-md">
+          <!-- Isometric 3D Carton Box Blueprint Diagram with 5% bubble watermark -->
+          <div class="relative overflow-hidden rounded-xl bg-info-container/45 border border-info/20 p-md flex items-center justify-between gap-md">
+            <svg aria-hidden="true" class="absolute -right-3 -bottom-3 w-24 h-24 text-info opacity-5 pointer-events-none" viewBox="0 0 100 100" fill="currentColor">
+              <circle cx="70" cy="70" r="28"></circle>
+              <circle cx="35" cy="80" r="16"></circle>
+            </svg>
+            <!-- Isometric Carton Box SVG -->
+            <svg width="76" height="68" viewBox="0 0 76 68" fill="none" class="shrink-0" aria-hidden="true">
+              <polygon points="38,6 68,20 38,34 8,20" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.6" stroke-linejoin="round"></polygon>
+              <polygon points="8,20 38,34 38,60 8,46" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.6" stroke-linejoin="round"></polygon>
+              <polygon points="68,20 38,34 38,60 68,46" fill="#BFDBFE" stroke="#2563EB" stroke-width="1.6" stroke-linejoin="round"></polygon>
+              <line x1="23" y1="13" x2="53" y2="27" stroke="#9B0B24" stroke-width="1.5" stroke-dasharray="3 2"></line>
+            </svg>
+            <div class="flex flex-col gap-1 flex-1 min-w-0 tabular-nums">
+              <span class="font-label text-[11px] text-info font-semibold">Blueprint Dimensi Master Dus</span>
+              <span class="font-headline text-title-md text-on-surface">48 × 38 × 52 cm</span>
+              <span class="font-label text-[11px] text-on-surface-muted">Berat Aktual: 12,4 kg · Volumetrik: 15,8 kg</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-sm tabular-nums">
+            <div class="flex flex-col gap-xs">
+              <label for="dim-p" class="font-label text-[11px] text-on-surface-muted">Panjang (cm)</label>
+              <input id="dim-p" type="text" value="48" class="h-10 px-sm rounded-md bg-surface-ice border border-border-platinum text-body-sm font-headline text-on-surface text-center">
+            </div>
+            <div class="flex flex-col gap-xs">
+              <label for="dim-l" class="font-label text-[11px] text-on-surface-muted">Lebar (cm)</label>
+              <input id="dim-l" type="text" value="38" class="h-10 px-sm rounded-md bg-surface-ice border border-border-platinum text-body-sm font-headline text-on-surface text-center">
+            </div>
+            <div class="flex flex-col gap-xs">
+              <label for="dim-t" class="font-label text-[11px] text-on-surface-muted">Tinggi (cm)</label>
+              <input id="dim-t" type="text" value="52" class="h-10 px-sm rounded-md bg-surface-ice border border-border-platinum text-body-sm font-headline text-on-surface text-center">
+            </div>
+          </div>
+
+          <!-- Color-coded volumetric formula bar -->
+          <div class="rounded-lg bg-surface-ice border border-border-platinum px-md py-sm flex items-center justify-between gap-sm tabular-nums">
+            <span class="font-label text-[11px] text-on-surface-muted">Rumus Volumetrik (P×L×T ÷ 6000)</span>
+            <span class="px-2 py-0.5 rounded-full bg-info-container text-info font-headline text-[11px]">15,81 kg/dus</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card 3: Harga Dasar & Margin -->
+      <section aria-label="Harga Dasar dan Margin" class="bg-surface rounded-2xl border border-border-platinum overflow-hidden shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col">
+        <div class="bg-success-container/75 border-b border-success/20 px-lg py-sm flex items-center justify-between gap-sm">
+          <h2 class="font-headline text-title-sm text-on-success-container">3. Harga Dasar &amp; 4 Lapis Margin</h2>
+          <span class="px-sm py-0.5 rounded-full bg-surface text-on-success-container font-headline text-[11px] tabular-nums">Est. +34,2%</span>
+        </div>
+
+        <div class="p-lg grid grid-cols-2 gap-sm tabular-nums">
+          <div class="flex flex-col gap-xs">
+            <label for="hpp-pcs" class="font-label text-[11px] text-on-surface-muted">HPP Awal / Pcs (Rp)</label>
+            <input id="hpp-pcs" type="text" value="Rp 420" class="h-11 px-md rounded-md bg-surface-ice border border-border-platinum text-body-md font-headline text-on-surface">
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label for="jual-pcs" class="font-label text-[11px] text-on-surface-muted">Harga Jual Dasar (Rp)</label>
+            <input id="jual-pcs" type="text" value="Rp 638" class="h-11 px-md rounded-md bg-success-container/40 border border-success/30 text-body-md font-headline text-on-success-container">
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom CTA -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface/95 backdrop-blur border-t border-border-platinum px-page-margin py-md z-40">
+      <button type="button" class="w-full h-12 rounded-full text-on-primary font-headline text-title-sm shadow-lg flex items-center justify-center gap-xs" style="background: linear-gradient(135deg, #9B0B24 0%, #680617 100%);">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
+        <span>Simpan Master SKU</span>
+      </button>
+    </div>
+
+  </div>
+
+
+</body></html>

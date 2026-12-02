@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+
+<html lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PT IndoPack Lestari - Manajemen Agen Marketing &amp; Surat Penunjukan Kuasa (K11)</title>
+<!-- Fonts & Google Icons -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Playfair+Display:ital,wght@0,600;0,700;1,600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#3f465c",
+            "inverse-primary": "#bec6e0",
+            "surface-container-high": "#dce9ff",
+            "on-surface-variant": "#45464d",
+            "on-primary-container": "#7c839b",
+            "error-container": "#ffdad6",
+            "on-tertiary-container": "#c76c00",
+            "surface-dim": "#cbdbf5",
+            "inverse-on-surface": "#eaf1ff",
+            "on-error-container": "#93000a",
+            "primary-fixed": "#dae2fd",
+            "on-primary": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "outline-variant": "#c6c6cd",
+            "tertiary-fixed-dim": "#ffb77d",
+            "on-secondary": "#ffffff",
+            "on-tertiary-fixed": "#2f1500",
+            "tertiary-fixed": "#ffdcc3",
+            "surface-bright": "#f8f9ff",
+            "secondary": "#006e2d",
+            "on-secondary-fixed": "#002109",
+            "secondary-container": "#7cf994",
+            "primary-fixed-dim": "#bec6e0",
+            "on-secondary-container": "#007230",
+            "primary": "#000000",
+            "outline": "#76777d",
+            "inverse-surface": "#213145",
+            "on-background": "#0b1c30",
+            "error": "#ba1a1a",
+            "surface-tint": "#565e74",
+            "tertiary-container": "#2f1500",
+            "secondary-fixed": "#7ffc97",
+            "surface-container": "#e5eeff",
+            "on-tertiary-fixed-variant": "#6e3900",
+            "surface-container-low": "#eff4ff",
+            "on-secondary-fixed-variant": "#005320",
+            "surface-variant": "#d3e4fe",
+            "secondary-fixed-dim": "#62df7d",
+            "surface-container-highest": "#d3e4fe",
+            "surface-container-lowest": "#ffffff",
+            "primary-container": "#131b2e",
+            "on-primary-fixed": "#131b2e",
+            "background": "#f8f9ff",
+            "on-error": "#ffffff",
+            "surface": "#f8f9ff",
+            "on-surface": "#0b1c30",
+            "tertiary": "#000000"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "2.5rem",
+            "space-lg": "1.75rem",
+            "space-sm": "0.75rem",
+            "gutter-mobile": "0.75rem",
+            "margin-mobile": "1rem",
+            "margin": "2rem",
+            "space-md": "1.25rem",
+            "space-xs": "0.375rem",
+            "gutter": "1.25rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "label-lg": ["Plus Jakarta Sans"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "metric-num": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "body-sm": ["0.75rem", { "lineHeight": "1.125rem", "fontWeight": "400" }],
+            "headline-md": ["1.375rem", { "lineHeight": "1.875rem", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-lg": ["0.875rem", { "lineHeight": "1.25rem", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "display-lg": ["2.25rem", { "lineHeight": "2.75rem", "letterSpacing": "-0.03em", "fontWeight": "700" }],
+            "headline-sm": ["1.125rem", { "lineHeight": "1.625rem", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "metric-num": ["1.75rem", { "lineHeight": "2rem", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["0.6875rem", { "lineHeight": "0.875rem", "letterSpacing": "0.04em", "fontWeight": "700" }],
+            "label-md": ["0.75rem", { "lineHeight": "1rem", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-md": ["0.875rem", { "lineHeight": "1.375rem", "fontWeight": "400" }],
+            "headline-lg": ["1.75rem", { "lineHeight": "2.25rem", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "display-lg-mobile": ["1.75rem", { "lineHeight": "2.25rem", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-lg": ["1rem", { "lineHeight": "1.5rem", "fontWeight": "400" }]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .watermark-seal {
+      background-image: radial-gradient(circle at center, rgba(183, 16, 42, 0.04) 0%, transparent 70%);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="bg-[#faf9f7] text-[#0f172a] antialiased min-h-screen flex overflow-x-hidden font-body-md text-body-md selection:bg-rose-100 selection:text-rose-900">
+<!-- ==================== SIDE NAVIGATION BAR (MANDATED JSON COMPONENT) ==================== -->
+<aside class="fixed top-0 left-0 h-screen w-64 flex flex-col justify-between bg-surface-container-lowest border-r border-[#e2e8f0] shadow-sm z-30 select-none">
+<!-- Header Brand Section -->
+<div class="p-5 border-b border-[#f1f5f9]">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-[#0f172a] flex items-center justify-center text-white shadow-md font-extrabold tracking-tighter text-lg">
+<span class="text-[#e63946] mr-0.5">IP</span>L
+        </div>
+<div class="leading-tight">
+<h1 class="font-headline-sm text-headline-sm font-bold text-on-surface tracking-tight">PT IndoPack Lestari</h1>
+<p class="font-label-sm text-label-sm text-slate-500 tracking-normal">Packaging &amp; Cup Print ERP</p>
+</div>
+</div>
+<!-- Facility Active Batch Indicator -->
+<div class="mt-4 px-3 py-1.5 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+<span class="font-label-sm text-label-sm font-medium text-slate-600">Line Flexo 04 Aktif</span>
+</div>
+<span class="font-label-sm text-label-sm font-bold text-slate-900 tabular-nums">42k cup/h</span>
+</div>
+</div>
+<!-- Navigation Tab Links -->
+<nav class="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto custom-scrollbar">
+<div class="px-3 pb-1">
+<span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Modul Manufaktur &amp; Keuangan</span>
+</div>
+<!-- Item 1: Operations -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant font-medium hover:bg-slate-100 hover:text-on-surface transition-colors duration-150 active:scale-[0.99]" href="#operations">
+<span class="material-symbols-outlined text-slate-500 text-xl" data-icon="precision_manufacturing">precision_manufacturing</span>
+<span class="font-label-md text-label-md">Operations</span>
+</a>
+<!-- Item 2: AR Aging & Credit -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant font-medium hover:bg-slate-100 hover:text-on-surface transition-colors duration-150 active:scale-[0.99]" href="#ar-aging">
+<span class="material-symbols-outlined text-slate-500 text-xl" data-icon="account_balance_wallet">account_balance_wallet</span>
+<span class="font-label-md text-label-md">AR Aging &amp; Credit</span>
+</a>
+<!-- Item ACTIVE: Agen & Komisi K11 (Semantic anchor to Dunning & Comms / Agent Marketing) -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-rose-50 text-[#b7102a] font-semibold border-l-4 border-[#b7102a] shadow-xs transition-colors duration-150" href="#agen-komisi">
+<span class="material-symbols-outlined text-[#b7102a] text-xl" data-icon="handshake" style="font-variation-settings: 'FILL' 1;">handshake</span>
+<div class="flex-1 flex items-center justify-between">
+<span class="font-label-md text-label-md">Agen &amp; Komisi K11</span>
+<span class="text-[10px] bg-rose-100 text-[#b7102a] px-1.5 py-0.5 rounded font-bold">LIVE</span>
+</div>
+</a>
+<!-- Item 3: Dunning & Comms -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant font-medium hover:bg-slate-100 hover:text-on-surface transition-colors duration-150 active:scale-[0.99]" href="#dunning">
+<span class="material-symbols-outlined text-slate-500 text-xl" data-icon="chat">chat</span>
+<span class="font-label-md text-label-md">Dunning &amp; Comms</span>
+</a>
+<!-- Item 4: Invoices -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant font-medium hover:bg-slate-100 hover:text-on-surface transition-colors duration-150 active:scale-[0.99]" href="#invoices">
+<span class="material-symbols-outlined text-slate-500 text-xl" data-icon="receipt_long">receipt_long</span>
+<span class="font-label-md text-label-md">Invoices</span>
+</a>
+<!-- Item 5: Inventory & Ink -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant font-medium hover:bg-slate-100 hover:text-on-surface transition-colors duration-150 active:scale-[0.99]" href="#inventory">
+<span class="material-symbols-outlined text-slate-500 text-xl" data-icon="inventory_2">inventory_2</span>
+<span class="font-label-md text-label-md">Inventory &amp; Ink</span>
+</a>
+<!-- Item 6: Settings -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant font-medium hover:bg-slate-100 hover:text-on-surface transition-colors duration-150 active:scale-[0.99]" href="#settings">
+<span class="material-symbols-outlined text-slate-500 text-xl" data-icon="tune">tune</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+</nav>
+<!-- Emergency Halt Line CTA + Footer -->
+<div class="p-3 border-t border-[#f1f5f9] bg-slate-50/70 space-y-2">
+<!-- Critical Halt Line button from JSON -->
+<button class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-label-md text-label-md font-semibold transition-all duration-150 shadow-sm active:scale-95">
+<span class="material-symbols-outlined text-lg" data-icon="emergency_home">emergency_home</span>
+<span>Halt Line</span>
+</button>
+<div class="pt-1 flex items-center justify-between text-slate-500 px-1 font-label-sm text-label-sm">
+<a class="flex items-center gap-1.5 hover:text-slate-800 transition-colors" href="#support">
+<span class="material-symbols-outlined text-base" data-icon="help">help</span>
+<span>Support</span>
+</a>
+<a class="flex items-center gap-1.5 hover:text-slate-800 transition-colors" href="#shift-logs">
+<span class="material-symbols-outlined text-base" data-icon="history">history</span>
+<span>Shift Logs</span>
+</a>
+</div>
+</div>
+</aside>
+<!-- ==================== MAIN CONTENT CANVAS WRAPPER ==================== -->
+<div class="ml-64 flex-1 flex flex-col min-w-0 bg-[#faf9f7]">
+<!-- ==================== TOP BAR (MANDATED JSON ANCHOR & CONTROLS) ==================== -->
+<header class="sticky top-0 z-20 flex justify-between items-center w-full px-8 py-3.5 bg-surface-container-lowest border-b border-[#e2e8f0] shadow-xs">
+<!-- Left side: Search & Terminal Identity -->
+<div class="flex items-center gap-6">
+<div>
+<span class="text-xs font-bold uppercase tracking-wider text-rose-800">IndoPack Enterprise AR</span>
+<h2 class="font-headline-md text-headline-md font-extrabold text-on-surface tracking-tight">AR &amp; Credit Terminal</h2>
+</div>
+<div class="h-6 w-px bg-slate-200"></div>
+<!-- Search Bar on left (from JSON) -->
+<div class="relative w-80">
+<span class="material-symbols-outlined absolute left-3 top-2.5 text-slate-400 text-lg" data-icon="search">search</span>
+<input class="w-full pl-9 pr-4 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition-all placeholder:text-slate-400" placeholder="Cari Agen, Faktur, atau No. Surat Kuasa..." type="text"/>
+<kbd class="absolute right-2.5 top-2 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 bg-white border border-slate-200 rounded">⌘K</kbd>
+</div>
+</div>
+<!-- Center Sub-navigation links from JSON -->
+<div class="hidden lg:flex items-center gap-6 font-label-lg text-label-lg">
+<a class="text-on-surface-variant pb-1 font-medium hover:text-primary transition-colors duration-150" href="#aging-monitor">Aging Monitor</a>
+<a class="text-on-surface-variant pb-1 font-medium hover:text-primary transition-colors duration-150" href="#k4-limits">K4 Limits</a>
+<a class="text-on-surface-variant pb-1 font-medium hover:text-primary transition-colors duration-150" href="#dunning-engine">Dunning Engine</a>
+<a class="text-primary font-bold border-b-2 border-primary pb-1" href="#reconciliation">Reconciliation &amp; K11</a>
+</div>
+<!-- Right Trailing Actions & User Profile -->
+<div class="flex items-center gap-3">
+<!-- Quick Action Buttons from JSON -->
+<button class="px-3.5 py-1.5 rounded-lg border border-[#e2e8f0] bg-white text-[#0f172a] text-xs font-semibold hover:bg-slate-50 transition-colors flex items-center gap-1.5 shadow-2xs">
+<span class="material-symbols-outlined text-sm" data-icon="file_download">file_download</span>
+<span>Export Statement</span>
+</button>
+<button class="px-3.5 py-1.5 rounded-lg bg-[#16a34a] hover:bg-emerald-700 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm active:scale-95">
+<span class="material-symbols-outlined text-sm" data-icon="bolt">bolt</span>
+<span>Dispatch Run</span>
+</button>
+<div class="h-6 w-px bg-slate-200 mx-1"></div>
+<!-- Notification Icon -->
+<button class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors relative" title="Notifications">
+<span class="material-symbols-outlined text-xl" data-icon="notifications">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-600"></span>
+</button>
+<!-- Profile Avatar (Chief Financial Controller Portrait) -->
+<div class="flex items-center gap-2 pl-1">
+<div class="w-8 h-8 rounded-full bg-slate-800 border-2 border-white shadow-xs overflow-hidden flex items-center justify-center text-white text-xs font-bold">
+<span class="font-mono">CW</span>
+</div>
+<div class="hidden xl:block text-left">
+<p class="text-xs font-bold text-slate-900 leading-none">Chandra W., Ak., CA</p>
+<p class="text-[10px] text-slate-500 leading-tight">Chief Financial Controller</p>
+</div>
+</div>
+</div>
+</header>
+<!-- ==================== DASHBOARD CONTENT AREA ==================== -->
+<main class="p-8 max-w-[1720px] w-full mx-auto space-y-6">
+<!-- Breadcrumbs & Screen Title Section -->
+<section class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+<div>
+<!-- Dynamic Breadcrumbs -->
+<nav class="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1.5">
+<span>Operasional</span>
+<span class="material-symbols-outlined text-xs text-slate-400" data-icon="chevron_right">chevron_right</span>
+<span>Pemasaran &amp; Mitra</span>
+<span class="material-symbols-outlined text-xs text-slate-400" data-icon="chevron_right">chevron_right</span>
+<span class="text-rose-900 font-semibold">Agen &amp; Surat Kuasa K11</span>
+</nav>
+<h1 class="font-display-lg text-2xl lg:text-[1.85rem] font-bold text-[#0f172a] tracking-tight">
+            Manajemen Agen Marketing &amp; Surat Penunjukan Kuasa
+          </h1>
+<p class="font-body-md text-slate-500 text-sm mt-0.5 max-w-4xl">
+            Monitoring performa penjualan agen lapangan, perhitungan komisi on-demand per pelunasan piutang (K11), dan penerbitan Surat Kuasa Resmi 1:1.
+          </p>
+</div>
+<!-- Header Call to Actions -->
+<div class="flex flex-wrap items-center gap-2.5 shrink-0">
+<button class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-all shadow-2xs flex items-center gap-2">
+<span class="material-symbols-outlined text-base text-slate-500" data-icon="table_view">table_view</span>
+<span>Export Rekap Komisi PPh 21</span>
+</button>
+<button class="px-3.5 py-2 rounded-xl bg-[#b7102a] hover:bg-[#9a0c22] text-white text-xs font-semibold transition-all shadow-sm flex items-center gap-2 active:scale-95">
+<span class="material-symbols-outlined text-base" data-icon="payments">payments</span>
+<span>Cairkan Komisi Massal</span>
+</button>
+<button class="px-4 py-2 rounded-xl bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-semibold transition-all shadow-sm flex items-center gap-2 active:scale-95">
+<span class="material-symbols-outlined text-base" data-icon="person_add">person_add</span>
+<span>+ Daftarkan Agen Baru</span>
+</button>
+</div>
+</section>
+<!-- ==================== TOP KPI CARDS (4 BENTO ITEMS) ==================== -->
+<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<!-- KPI Card 1: Total Agen Aktif -->
+<div class="bg-white rounded-2xl p-5 border border-[#e2e8f0] shadow-xs relative overflow-hidden flex flex-col justify-between">
+<div class="flex items-center justify-between mb-3">
+<span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Agen Aktif</span>
+<span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+<span class="material-symbols-outlined text-lg" data-icon="group">group</span>
+</span>
+</div>
+<div>
+<div class="flex items-baseline gap-2">
+<span class="text-2xl font-extrabold text-slate-900 tabular-nums">18</span>
+<span class="text-xs font-semibold text-slate-500">Mitra Penjualan</span>
+</div>
+<div class="mt-2.5 flex items-center gap-2">
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                12 Produktif Bulan Ini
+              </span>
+<span class="text-[11px] text-slate-400">| 6 Dormant</span>
+</div>
+</div>
+<div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+<span>Retensi Agen: 94.4%</span>
+<span class="text-emerald-600 font-semibold flex items-center">+2 Baru (Q1)</span>
+</div>
+</div>
+<!-- KPI Card 2: Omzet Penjualan Agen (YTD) -->
+<div class="bg-white rounded-2xl p-5 border border-[#e2e8f0] shadow-xs relative overflow-hidden flex flex-col justify-between">
+<div class="flex items-center justify-between mb-3">
+<span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Omzet Penjualan Agen (YTD)</span>
+<span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+<span class="material-symbols-outlined text-lg" data-icon="trending_up">trending_up</span>
+</span>
+</div>
+<div>
+<div class="flex items-baseline gap-2">
+<span class="text-2xl font-extrabold text-slate-900 tabular-nums">Rp 684.200.000</span>
+</div>
+<div class="mt-2 text-xs text-slate-500 flex justify-between font-medium">
+<span>Target: Rp 750 Jt</span>
+<span class="text-blue-700 font-bold tabular-nums">Capai 91.2%</span>
+</div>
+<!-- Progress Bar -->
+<div class="w-full bg-slate-100 h-2 rounded-full mt-1.5 overflow-hidden">
+<div class="bg-[#0f172a] h-full rounded-full transition-all duration-500" style="width: 91.2%"></div>
+</div>
+</div>
+<div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+<span>Vol. Cetak: 6.84 Jt Cup</span>
+<span class="text-slate-700 font-medium">Sisa Q1: Rp 65.8 Jt</span>
+</div>
+</div>
+<!-- KPI Card 3: Komisi Siap Cair (Lunas) -->
+<div class="bg-white rounded-2xl p-5 border border-[#e2e8f0] shadow-xs relative overflow-hidden flex flex-col justify-between">
+<div class="flex items-center justify-between mb-3">
+<span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Komisi Siap Cair (Lunas)</span>
+<span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+<span class="material-symbols-outlined text-lg" data-icon="check_circle">check_circle</span>
+</span>
+</div>
+<div>
+<div class="flex items-baseline gap-2">
+<span class="text-2xl font-extrabold text-emerald-800 tabular-nums">Rp 18.450.000</span>
+</div>
+<div class="mt-2 flex items-center gap-1.5">
+<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
+<span class="material-symbols-outlined text-xs" data-icon="verified">verified</span>
+                Sudah Diverifikasi Direksi
+              </span>
+</div>
+</div>
+<div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+<span class="text-[11px] text-slate-500">Net after PPh 21</span>
+<button class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold tracking-tight transition-colors shadow-2xs flex items-center gap-1">
+<span>Cairkan via BCA API</span>
+<span class="material-symbols-outlined text-[13px]" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- KPI Card 4: Komisi Tertahan (Pending AR) -->
+<div class="bg-white rounded-2xl p-5 border border-[#e2e8f0] shadow-xs relative overflow-hidden flex flex-col justify-between">
+<div class="flex items-center justify-between mb-3">
+<span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Komisi Tertahan (Pending AR)</span>
+<span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+<span class="material-symbols-outlined text-lg" data-icon="lock_clock">lock_clock</span>
+</span>
+</div>
+<div>
+<div class="flex items-baseline gap-2">
+<span class="text-2xl font-extrabold text-amber-900 tabular-nums">Rp 9.800.000</span>
+</div>
+<div class="mt-2">
+<span class="inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                Menunggu Pelunasan Klien (K11 Gate)
+              </span>
+</div>
+</div>
+<div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+<span>Faktur Belum Jatuh Tempo</span>
+<span class="text-amber-800 font-semibold tabular-nums">5 Invoice Pending</span>
+</div>
+</div>
+</section>
+<!-- ==================== MAIN BENTO LAYOUT (TWO COLUMNS: TABLE + LEGAL CERTIFICATE) ==================== -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+<!-- ==================== LEFT COLUMN: DAFTAR AGEN & TABEL KOMISI K11 (~52% -> 6 of 12 or 7 of 12) ==================== -->
+<div class="lg:col-span-7 space-y-4">
+<div class="bg-white rounded-2xl border border-[#e2e8f0] shadow-xs overflow-hidden">
+<!-- Table Header & Integrated Filter Bar -->
+<div class="p-5 border-b border-slate-100 space-y-3.5">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div>
+<h3 class="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2">
+<span>Daftar Agen &amp; Rekapitulasi Komisi K11</span>
+<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">5 Aktif Ditampilkan</span>
+</h3>
+<p class="text-xs text-slate-500">Perhitungan komisi otomatis terintegrasi pelunasan rekening koran Virtual Account.</p>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 text-xs font-medium hover:bg-slate-50 flex items-center gap-1">
+<span class="material-symbols-outlined text-sm" data-icon="tune">tune</span>
+<span>Filter Kolom</span>
+</button>
+<button class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 text-xs font-medium hover:bg-slate-50 flex items-center gap-1">
+<span class="material-symbols-outlined text-sm" data-icon="refresh">refresh</span>
+<span>Sync Faktur</span>
+</button>
+</div>
+</div>
+<!-- Filter Controls Row -->
+<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-1">
+<div class="sm:col-span-5 relative">
+<span class="material-symbols-outlined absolute left-2.5 top-2 text-slate-400 text-sm" data-icon="search">search</span>
+<input class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-900" placeholder="Cari Nama Agen / ID / Wilayah..." type="text" value="Budi Santoso"/>
+</div>
+<div class="sm:col-span-4">
+<select class="w-full py-1.5 px-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-900">
+<option selected="">Semua Area Wilayah</option>
+<option>Jabodetabek</option>
+<option>Jawa Barat (Bandung &amp; Sekitar)</option>
+<option>Jawa Tengah &amp; DIY</option>
+<option>Jawa Timur (Surabaya)</option>
+<option>Bali &amp; Nusa Tenggara</option>
+</select>
+</div>
+<div class="sm:col-span-3">
+<select class="w-full py-1.5 px-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-900">
+<option selected="">Status: Semua</option>
+<option>Siap Transfer (Lunas)</option>
+<option>Parsial Lunas</option>
+<option>Pending AR (&gt;30 Hari)</option>
+</select>
+</div>
+</div>
+</div>
+<!-- Table Responsive Container -->
+<div class="overflow-x-auto custom-scrollbar">
+<table class="w-full text-left text-xs border-collapse">
+<thead>
+<tr class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
+<th class="py-3 px-4">Agen / ID</th>
+<th class="py-3 px-3">Area Wilayah</th>
+<th class="py-3 px-3">Klien Binaan</th>
+<th class="py-3 px-3 text-right">Total Omzet</th>
+<th class="py-3 px-3 text-right">Komisi Cair (Rp)</th>
+<th class="py-3 px-3 text-center">Status</th>
+<th class="py-3 px-4 text-center">Aksi</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-slate-100 text-slate-800">
+<!-- Row 1: SELECTED ACTIVE ROW (Budi Santoso) -->
+<tr class="bg-rose-50/40 hover:bg-rose-50/70 transition-colors border-l-4 border-[#b7102a]">
+<td class="py-3.5 px-4">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-full bg-[#0f172a] text-white flex items-center justify-center font-bold text-[10px]">
+                          BS
+                        </div>
+<div>
+<div class="font-bold text-slate-900 flex items-center gap-1.5">
+<span>Budi Santoso</span>
+<span class="px-1.5 py-0.2 bg-rose-100 text-[#b7102a] text-[9px] rounded font-extrabold">TERPILIH</span>
+</div>
+<span class="text-[10px] font-mono text-slate-500">ID: AG-001 • NIK 3275..</span>
+</div>
+</div>
+</td>
+<td class="py-3.5 px-3">
+<span class="font-medium text-slate-800">Jabodetabek</span>
+<span class="block text-[10px] text-slate-400">Bekasi &amp; Tangerang</span>
+</td>
+<td class="py-3.5 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700">
+                        14 Brand F&amp;B
+                      </span>
+</td>
+<td class="py-3.5 px-3 text-right tabular-nums font-bold text-slate-900">
+                      Rp 240.000.000
+                    </td>
+<td class="py-3.5 px-3 text-right tabular-nums">
+<span class="font-extrabold text-emerald-700">Rp 7.200.000</span>
+<span class="block text-[10px] text-slate-500 font-normal">Rate: 3.0% Net</span>
+</td>
+<td class="py-3.5 px-3 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Siap Transfer
+                      </span>
+</td>
+<td class="py-3.5 px-4 text-center">
+<div class="flex items-center justify-center gap-1.5">
+<button class="px-2 py-1 bg-[#16a34a] hover:bg-emerald-700 text-white rounded text-[11px] font-semibold transition-colors" title="Transfer Sekarang">
+                          Transfer BCA
+                        </button>
+<button class="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors" title="Lihat Portofolio Klien">
+<span class="material-symbols-outlined text-base" data-icon="storefront">storefront</span>
+</button>
+<button class="p-1 rounded bg-rose-100 text-[#b7102a] hover:bg-rose-200 transition-colors" title="Buka Surat Kuasa">
+<span class="material-symbols-outlined text-base" data-icon="description">description</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 2: Rina Wijaya -->
+<tr class="hover:bg-slate-50/80 transition-colors">
+<td class="py-3 px-4">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-[10px]">
+                          RW
+                        </div>
+<div>
+<div class="font-bold text-slate-900">Rina Wijaya</div>
+<span class="text-[10px] font-mono text-slate-500">ID: AG-004</span>
+</div>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="font-medium text-slate-800">Jawa Barat / Bdg</span>
+<span class="block text-[10px] text-slate-400">Bandung Raya &amp; Cimahi</span>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700">
+                        9 Brand
+                      </span>
+</td>
+<td class="py-3 px-3 text-right tabular-nums font-bold text-slate-900">
+                      Rp 165.000.000
+                    </td>
+<td class="py-3 px-3 text-right tabular-nums">
+<span class="font-extrabold text-emerald-700">Rp 4.950.000</span>
+<span class="block text-[10px] text-slate-500 font-normal">Rate: 3.0% Net</span>
+</td>
+<td class="py-3 px-3 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Siap Transfer
+                      </span>
+</td>
+<td class="py-3 px-4 text-center">
+<div class="flex items-center justify-center gap-1.5">
+<button class="px-2 py-1 bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 rounded text-[11px] font-semibold transition-colors">
+                          Transfer BCA
+                        </button>
+<button class="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors">
+<span class="material-symbols-outlined text-base" data-icon="storefront">storefront</span>
+</button>
+<button class="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors">
+<span class="material-symbols-outlined text-base" data-icon="description">description</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 3: Hendra Kurniawan -->
+<tr class="hover:bg-slate-50/80 transition-colors">
+<td class="py-3 px-4">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-[10px]">
+                          HK
+                        </div>
+<div>
+<div class="font-bold text-slate-900">Hendra Kurniawan</div>
+<span class="text-[10px] font-mono text-slate-500">ID: AG-007</span>
+</div>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="font-medium text-slate-800">Jateng &amp; DIY</span>
+<span class="block text-[10px] text-slate-400">Semarang, Solo, Jogja</span>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700">
+                        7 Brand
+                      </span>
+</td>
+<td class="py-3 px-3 text-right tabular-nums font-bold text-slate-900">
+                      Rp 135.000.000
+                    </td>
+<td class="py-3 px-3 text-right tabular-nums">
+<span class="font-extrabold text-emerald-700">Rp 4.050.000</span>
+<span class="block text-[10px] text-slate-500 font-normal">Rate: 3.0% Net</span>
+</td>
+<td class="py-3 px-3 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Siap Transfer
+                      </span>
+</td>
+<td class="py-3 px-4 text-center">
+<div class="flex items-center justify-center gap-1.5">
+<button class="px-2 py-1 bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 rounded text-[11px] font-semibold transition-colors">
+                          Transfer BCA
+                        </button>
+<button class="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors">
+<span class="material-symbols-outlined text-base" data-icon="storefront">storefront</span>
+</button>
+<button class="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors">
+<span class="material-symbols-outlined text-base" data-icon="description">description</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 4: Dimas Setiawan -->
+<tr class="hover:bg-slate-50/80 transition-colors">
+<td class="py-3 px-4">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-[10px]">
+                          DS
+                        </div>
+<div>
+<div class="font-bold text-slate-900">Dimas Setiawan</div>
+<span class="text-[10px] font-mono text-slate-500">ID: AG-012</span>
+</div>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="font-medium text-slate-800">Jawa Timur</span>
+<span class="block text-[10px] text-slate-400">Surabaya &amp; Malang</span>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700">
+                        5 Brand
+                      </span>
+</td>
+<td class="py-3 px-3 text-right tabular-nums font-bold text-slate-900">
+                      Rp 98.000.000
+                    </td>
+<td class="py-3 px-3 text-right tabular-nums">
+<span class="font-bold text-amber-700">Rp 2.250.000</span>
+<span class="block text-[10px] text-slate-500 font-normal">Rate: 2.5% Net</span>
+</td>
+<td class="py-3 px-3 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                        Parsial Lunas
+                      </span>
+</td>
+<td class="py-3 px-4 text-center">
+<div class="flex items-center justify-center gap-1.5">
+<button class="px-2 py-1 bg-slate-100 text-slate-400 rounded text-[11px] font-semibold cursor-not-allowed">
+                          Hold AR
+                        </button>
+<button class="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors">
+<span class="material-symbols-outlined text-base" data-icon="storefront">storefront</span>
+</button>
+<button class="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors">
+<span class="material-symbols-outlined text-base" data-icon="description">description</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 5: Maya Anggraini -->
+<tr class="hover:bg-slate-50/80 transition-colors">
+<td class="py-3 px-4">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-[10px]">
+                          MA
+                        </div>
+<div>
+<div class="font-bold text-slate-900">Maya Anggraini</div>
+<span class="text-[10px] font-mono text-slate-500">ID: AG-015</span>
+</div>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="font-medium text-slate-800">Bali &amp; Nusa</span>
+<span class="block text-[10px] text-slate-400">Denpasar &amp; Gianyar</span>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-700">
+                        4 Brand
+                      </span>
+</td>
+<td class="py-3 px-3 text-right tabular-nums font-bold text-slate-900">
+                      Rp 46.200.000
+                    </td>
+<td class="py-3 px-3 text-right tabular-nums">
+<span class="font-extrabold text-emerald-700">Rp 1.155.000</span>
+<span class="block text-[10px] text-slate-500 font-normal">Rate: 2.5% Net</span>
+</td>
+<td class="py-3 px-3 text-center">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Siap Transfer
+                      </span>
+</td>
+<td class="py-3 px-4 text-center">
+<div class="flex items-center justify-center gap-1.5">
+<button class="px-2 py-1 bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 rounded text-[11px] font-semibold transition-colors">
+                          Transfer BCA
+                        </button>
+<button class="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors">
+<span class="material-symbols-outlined text-base" data-icon="storefront">storefront</span>
+</button>
+<button class="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors">
+<span class="material-symbols-outlined text-base" data-icon="description">description</span>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Pagination & Bulk Status Footer -->
+<div class="p-3.5 bg-slate-50/60 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
+<div class="flex items-center gap-2">
+<span>Menampilkan 5 dari 18 agen aktif</span>
+<span class="w-1 h-1 rounded-full bg-slate-300"></span>
+<span class="font-medium text-slate-700">Subtotal Komisi Terpilih: Rp 7.200.000</span>
+</div>
+<div class="flex items-center gap-1">
+<button class="p-1 rounded border border-slate-200 bg-white text-slate-400 cursor-not-allowed">
+<span class="material-symbols-outlined text-sm" data-icon="chevron_left">chevron_left</span>
+</button>
+<button class="px-2.5 py-1 rounded border border-slate-900 bg-slate-900 text-white font-bold text-xs">1</button>
+<button class="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs">2</button>
+<button class="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs">3</button>
+<button class="p-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+<span class="material-symbols-outlined text-sm" data-icon="chevron_right">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Bottom Mini-Card: Protocol K11 Operational Rule Summary -->
+<div class="bg-amber-50/60 rounded-2xl border border-amber-200/80 p-4 shadow-2xs">
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-amber-700 text-xl shrink-0 mt-0.5" data-icon="gavel">gavel</span>
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<h4 class="text-xs font-bold uppercase tracking-wider text-amber-900">Standard Operating Protocol: K11 Komisi On-Demand</h4>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-200/60 text-amber-900">KEP-DIR 2026/04</span>
+</div>
+<p class="text-xs text-amber-800 leading-relaxed">
+                  Berdasarkan Ketentuan ERP K11, hak komisi agen pemasaran <span class="font-bold underline decoration-amber-600">hanya dapat dicairkan</span> setelah faktur invoice piutang (AR) pelanggan terkait telah diverifikasi lunas 100% (Real Time RTGS / Kliring Giro Bank BCA) tanpa retur belum terselesaikan. Seluruh komisi dikenakan pemotongan Pajak Penghasilan Pasal 21 (PPh 21) ber-NPWP secara otomatis.
+                </p>
+</div>
+</div>
+</div>
+<!-- Portofolio Singkat Brand Binaan Agen Terpilih (Contextual Detail) -->
+<div class="bg-white rounded-2xl border border-[#e2e8f0] p-4 shadow-xs">
+<div class="flex items-center justify-between pb-3 border-b border-slate-100">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-slate-700 text-lg" data-icon="local_cafe">local_cafe</span>
+<span class="text-xs font-bold text-slate-900">Portofolio Klien Binaan: Budi Santoso (14 Brand Aktif)</span>
+</div>
+<span class="text-[11px] font-semibold text-rose-700 hover:underline cursor-pointer">Buka Buku Piutang →</span>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3">
+<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+<div class="text-[10px] text-slate-500 uppercase font-semibold">Kopi Janji Teman</div>
+<div class="text-xs font-bold text-slate-800 tabular-nums">Cup PP 16oz Slim</div>
+<div class="text-[11px] text-emerald-700 font-semibold mt-1">Lunas Rp 65.000.000</div>
+</div>
+<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+<div class="text-[10px] text-slate-500 uppercase font-semibold">Boba Gula Aren Group</div>
+<div class="text-xs font-bold text-slate-800 tabular-nums">Cup PET 22oz Print 4C</div>
+<div class="text-[11px] text-emerald-700 font-semibold mt-1">Lunas Rp 82.500.000</div>
+</div>
+<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+<div class="text-[10px] text-slate-500 uppercase font-semibold">Toko Pastry Lestari</div>
+<div class="text-xs font-bold text-slate-800 tabular-nums">Paper Cup 8oz Hot</div>
+<div class="text-[11px] text-emerald-700 font-semibold mt-1">Lunas Rp 48.000.000</div>
+</div>
+<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+<div class="text-[10px] text-slate-500 uppercase font-semibold">Jus Segar Nusantara</div>
+<div class="text-xs font-bold text-slate-800 tabular-nums">Cup Injection 500ml</div>
+<div class="text-[11px] text-emerald-700 font-semibold mt-1">Lunas Rp 44.500.000</div>
+</div>
+</div>
+</div>
+</div>
+<!-- ==================== RIGHT COLUMN: DOKUMEN LEGAL 1:1 SURAT PENUNJUKAN & KUASA RESMI (~48%) ==================== -->
+<div class="lg:col-span-5 space-y-3">
+<!-- Document Toolbar -->
+<div class="bg-white rounded-xl border border-slate-200 p-2.5 flex items-center justify-between shadow-2xs">
+<div class="flex items-center gap-2 pl-2">
+<span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+<span class="text-xs font-bold text-slate-800">Pratinjau Akta Penunjukan Kuasa (1:1 Asli)</span>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1 transition-colors" title="Kirim Salinan Digital">
+<span class="material-symbols-outlined text-sm text-emerald-600" data-icon="send">send</span>
+<span class="hidden sm:inline">WhatsApp / Email</span>
+</button>
+<button class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1 transition-colors" title="Cetak ke Printer">
+<span class="material-symbols-outlined text-sm" data-icon="print">print</span>
+<span>Cetak</span>
+</button>
+<button class="px-3 py-1.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1 transition-all shadow-xs" title="Unduh PDF Resmi">
+<span class="material-symbols-outlined text-sm" data-icon="download">download</span>
+<span>PDF 1:1</span>
+</button>
+</div>
+</div>
+<!-- Authentic Legal Certificate Paper Sheet -->
+<div class="bg-white rounded-2xl border-2 border-[#e2e8f0] shadow-md p-7 relative watermark-seal overflow-hidden text-slate-900 font-serif leading-relaxed">
+<!-- Watermark Graphic Background -->
+<div class="absolute inset-0 pointer-events-none flex items-center justify-center opacity-4 select-none">
+<span class="text-7xl font-extrabold tracking-widest text-[#b7102a] rotate-[-25deg] uppercase">INDOPACK RESMI</span>
+</div>
+<!-- Kop Surat Resmi (Corporate Letterhead) -->
+<div class="border-b-2 border-slate-900 pb-3 text-center relative font-sans">
+<div class="flex items-center justify-center gap-3 mb-1">
+<div class="w-8 h-8 rounded-lg bg-[#0f172a] flex items-center justify-center text-white text-sm font-black">
+<span class="text-[#e63946]">IP</span>L
+                </div>
+<h2 class="text-base font-extrabold tracking-tight text-slate-900 uppercase">PT INDOPACK LESTARI MAKMUR</h2>
+</div>
+<p class="text-[10px] font-semibold tracking-wider text-slate-600 uppercase">Manufacturing &amp; Industrial Plastic Packaging &amp; Cup Print Solution</p>
+<p class="text-[9.5px] text-slate-500 font-normal">Kawasan Industri Gandasuka Blok C3, Cikarang Barat, Bekasi &amp; Factory Rungkut Surabaya</p>
+<p class="text-[9px] text-slate-400 font-mono">NIB: 9120003491823 | NPWP: 01.442.890.4-413.000 | Izin Usaha Industri: No. 510/IUI/CKR/2018</p>
+</div>
+<!-- Double Border Divider for Legal Certificate -->
+<div class="h-0.5 bg-slate-900 mt-0.5 mb-4"></div>
+<!-- Document Title & Nomor Surat -->
+<div class="text-center my-3">
+<h3 class="font-sans font-extrabold text-sm tracking-wide text-slate-900 uppercase underline decoration-2 underline-offset-4">
+                SURAT PENUNJUKAN &amp; KUASA AGEN PEMASARAN
+              </h3>
+<p class="font-mono text-xs font-semibold text-slate-700 mt-1">
+                No: 089/IPL-DIR/SKP/II/2026
+              </p>
+</div>
+<!-- Body Legal Content -->
+<div class="text-[11.5px] space-y-3 font-sans text-slate-700 text-justify">
+<p>
+                Pada hari ini, <strong class="text-slate-900">Senin</strong> tanggal <strong class="text-slate-900">Dua Puluh Tiga bulan Februari tahun Dua Ribu Dua Puluh Enam (23-02-2026)</strong>, bertempat di Cikarang, yang bertanda tangan di bawah ini:
+              </p>
+<!-- Identitas Pemberi Kuasa -->
+<div class="pl-4 py-1.5 border-l-2 border-slate-300 space-y-0.5 text-xs bg-slate-50/50 rounded-r">
+<div class="grid grid-cols-12">
+<span class="col-span-4 font-semibold text-slate-600">Nama</span>
+<span class="col-span-8 font-bold text-slate-900">: Ir. Hartanto Wijaya</span>
+</div>
+<div class="grid grid-cols-12">
+<span class="col-span-4 font-semibold text-slate-600">Jabatan</span>
+<span class="col-span-8 text-slate-800">: Direktur Utama PT IndoPack Lestari Makmur</span>
+</div>
+<div class="grid grid-cols-12">
+<span class="col-span-4 font-semibold text-slate-600">Kedudukan</span>
+<span class="col-span-8 text-slate-800">: Bertindak sah mewakili Direksi Perseroan</span>
+</div>
+</div>
+<p>
+                Dengan ini memberikan kuasa penunjukan perwakilan pemasaran B2B resmi kepada:
+              </p>
+<!-- Identitas Penerima Kuasa (Agen Terpilih) -->
+<div class="pl-4 py-2 border-l-2 border-[#b7102a] space-y-1 text-xs bg-rose-50/30 rounded-r">
+<div class="grid grid-cols-12">
+<span class="col-span-4 font-semibold text-slate-700">Nama Agen</span>
+<span class="col-span-8 font-extrabold text-slate-900">: Budi Santoso</span>
+</div>
+<div class="grid grid-cols-12">
+<span class="col-span-4 font-semibold text-slate-700">Nomor Registrasi</span>
+<span class="col-span-8 font-mono font-bold text-[#b7102a]">: AG-001</span>
+</div>
+<div class="grid grid-cols-12">
+<span class="col-span-4 font-semibold text-slate-700">NIK (KTP)</span>
+<span class="col-span-8 font-mono text-slate-900">: 3275011985040003</span>
+</div>
+<div class="grid grid-cols-12">
+<span class="col-span-4 font-semibold text-slate-700">Alamat Domisili</span>
+<span class="col-span-8 text-slate-800">: Jl. Raya Kaliabang No. 45, Bekasi Utara</span>
+</div>
+<div class="grid grid-cols-12">
+<span class="col-span-4 font-semibold text-slate-700">Wilayah Otorisasi</span>
+<span class="col-span-8 font-bold text-slate-900">: DKI Jakarta, Tangerang, Bekasi, &amp; Depok</span>
+</div>
+</div>
+<!-- Klausul Wewenang & Batasan Kuasa (Mandatory) -->
+<div>
+<p class="font-bold text-slate-900 text-xs mb-1">KETENTUAN &amp; BATASAN WEWENANG KHUSUS:</p>
+<ol class="list-decimal pl-4 space-y-1 text-[11px] leading-relaxed">
+<li>
+<strong class="text-slate-900">Hak Penawaran:</strong> Berhak menawarkan produk kemasan cup plastik (PP, PET, dan Injection Moulding) beserta layanan cetak flexo/rotogravure berdasar daftar harga resmi PT IndoPack Lestari Makmur.
+                  </li>
+<li>
+<strong class="text-slate-900">Formulir Pesanan:</strong> Berwenang menandatangani Surat Penawaran dan Surat Pemesanan Kerja (SPK) awal dari klien untuk disubmit ke verifikasi sistem ERP pabrik.
+                  </li>
+<li>
+<strong class="text-rose-900 bg-rose-50 px-1 py-0.2 rounded font-bold">PEMBATASAN MUTLAK KEUANGAN:</strong> Agen <span class="underline uppercase">DILARANG KERAS</span> menerima titipan pembayaran tunai (cash) langsung dari pihak pemesan. Seluruh dana pembayaran faktur invoice wajib disetorkan langsung ke Rekening Virtual Account BCA atas nama <strong class="text-slate-900">PT INDOPACK LESTARI MAKMUR</strong>.
+                  </li>
+</ol>
+</div>
+<!-- Masa Berlaku -->
+<div class="bg-slate-50 border border-slate-200/80 p-2.5 rounded-lg flex items-center justify-between text-[11px]">
+<span class="font-semibold text-slate-600">Masa Berlaku Surat Kuasa:</span>
+<span class="font-bold text-slate-900 font-mono">01 Februari 2026 s/d 31 Desember 2026</span>
+</div>
+<!-- Tanda Tangan, Stempel Merah Perusahaan, & QR Code Otentikasi -->
+<div class="pt-3 flex items-end justify-between">
+<!-- QR Code & Otentikasi ISO -->
+<div class="text-center space-y-1">
+<!-- Simulated High-res Legal Stamp QR -->
+<div class="w-16 h-16 border-2 border-slate-900 p-1 rounded bg-white mx-auto shadow-2xs flex flex-col items-center justify-center">
+<div class="w-full h-full bg-slate-900 flex items-center justify-center text-white">
+<span class="material-symbols-outlined text-2xl" data-icon="qr_code_2">qr_code_2</span>
+</div>
+</div>
+<div class="text-[8px] font-mono text-slate-500 leading-tight">
+<span>AUTH-SHA256</span><br/>
+<span class="font-bold text-slate-700">ISO 9001:2015 CERT</span>
+</div>
+</div>
+<!-- Tanda Tangan Penerima Kuasa (Agen) -->
+<div class="text-center font-sans">
+<p class="text-[10px] text-slate-500 font-medium">Penerima Kuasa / Agen,</p>
+<div class="h-12 flex items-center justify-center">
+<!-- Stylized Signature Font for Budi -->
+<span class="font-serif italic text-lg text-slate-800 font-bold tracking-wider -rotate-3 select-none">
+                      Budi Santoso
+                    </span>
+</div>
+<p class="text-[11px] font-bold text-slate-900 border-t border-slate-400 pt-0.5">Budi Santoso</p>
+<p class="text-[9px] text-slate-500 font-mono">Reg. AG-001</p>
+</div>
+<!-- Tanda Tangan Direktur + Stempel Merah Perusahaan -->
+<div class="text-center relative font-sans">
+<p class="text-[10px] text-slate-500 font-medium">Pemberi Kuasa,</p>
+<p class="text-[10px] font-bold text-slate-900">PT IndoPack Lestari Makmur</p>
+<div class="h-12 relative flex items-center justify-center">
+<!-- Red Corporate Stamp Layer -->
+<div class="absolute -top-1 left-2 w-16 h-16 rounded-full border-2 border-[#b7102a]/80 text-[#b7102a] flex flex-col items-center justify-center text-[7.5px] font-extrabold uppercase rotate-[-12deg] pointer-events-none select-none leading-none shadow-2xs">
+<span>★ INDOPACK ★</span>
+<span class="text-[6.5px] my-0.5 text-slate-600 font-mono">SAH / DIR</span>
+<span>LESTARI</span>
+</div>
+<!-- Signature Director -->
+<span class="font-serif italic text-lg text-slate-900 font-extrabold tracking-wide rotate-[-2deg] select-none pl-4">
+                      H. Wijaya
+                    </span>
+</div>
+<p class="text-[11px] font-bold text-slate-900 border-t border-slate-400 pt-0.5">Ir. Hartanto Wijaya</p>
+<p class="text-[9px] text-slate-500 font-mono">Direktur Utama</p>
+</div>
+</div>
+</div>
+<!-- Paper Security Footer -->
+<div class="mt-4 pt-2 border-t border-slate-200 flex items-center justify-between text-[8.5px] font-mono text-slate-400">
+<span>DOC-VER: INDOPACK-LEGAL-2026-v2.1</span>
+<span>VERIFIED BY DIGITAL SIGNATURE ACT (UU ITE RI)</span>
+</div>
+</div>
+<!-- Quick Action Card for Selected Document -->
+<div class="p-3 bg-white rounded-xl border border-slate-200/80 flex items-center justify-between shadow-2xs text-xs">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#b7102a] text-lg" data-icon="history_edu">history_edu</span>
+<span class="text-slate-600">Terakhir diterbitkan: <strong class="text-slate-800">23 Feb 2026 09:15 WIB</strong></span>
+</div>
+<button class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded font-semibold text-[11px] transition-colors">
+              Perpanjang Kontrak
+            </button>
+</div>
+</div>
+</section>
+<!-- ==================== PRODUCTION & PACKAGING LOG FOOTER SUMMARY ==================== -->
+<section class="bg-white rounded-2xl border border-[#e2e8f0] p-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 shadow-2xs">
+<div class="flex items-center gap-4 flex-wrap">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+<span class="font-semibold text-slate-800">ERP Node Cikarang: ONLINE</span>
+</div>
+<span>•</span>
+<div>BCA Host-to-Host Virtual Account API: <strong class="text-emerald-700">CONNECTED (200 OK)</strong></div>
+<span>•</span>
+<div>Daftar Pajak: <strong class="text-slate-800">PPh 21 Per-SPT Masa Pebruari 2026</strong></div>
+</div>
+<div class="flex items-center gap-3">
+<span class="text-[11px]">PT IndoPack Lestari Makmur © 2026</span>
+<span class="font-mono text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-600">v4.8.2-PROD</span>
+</div>
+</section>
+</main>
+</div>
+</body></html>

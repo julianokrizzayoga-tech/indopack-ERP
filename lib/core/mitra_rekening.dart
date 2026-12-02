@@ -1,8 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 
 import 'catat_galat.dart';
+import 'vps_sync_client.dart';
 
 class MitraRekening {
   const MitraRekening({
@@ -211,32 +213,42 @@ class MitraRekeningStore extends ChangeNotifier {
     onChanged?.call();
 
     try {
-      final now = DateTime.now().millisecondsSinceEpoch;
-      await FirebaseFirestore.instance.collection('settings').doc('mitra_rekening').set({
-        'updatedAt': now,
-        'items': current.map((m) => m.toJson()).toList(),
-      });
+      if (VpsSyncClient.ready) {
+        await VpsSyncClient.saveAppSetting('mitra_rekening', {
+          'updatedAt': DateTime.now().millisecondsSinceEpoch,
+          'items': current.map((m) => m.toJson()).toList(),
+        });
+      }
     } catch (e) {
       catatGalat('simpan rekening mitra', e);
     }
   }
 
-  void startSync() {
+  Future<void> syncFromVps({Future<dynamic> Function(String key)? fetcher}) async {
     try {
-      FirebaseFirestore.instance.collection('settings').doc('mitra_rekening').snapshots().listen((snap) {
-        if (!snap.exists) return;
-        final data = snap.data();
-        if (data == null) return;
-        final itemsRaw = data['items'] as List<dynamic>?;
-        if (itemsRaw != null && itemsRaw.isNotEmpty) {
-          final loaded = itemsRaw.map((e) => MitraRekening.fromJson(e as Map)).toList();
-          _box.put(_boxKey, loaded.map((m) => m.toJson()).toList());
+      final raw = await (fetcher ?? VpsSyncClient.fetchAppSetting)('mitra_rekening');
+      final itemsRaw = raw is List
+          ? raw
+          : (raw is Map && raw['items'] is List ? raw['items'] as List : null);
+      if (itemsRaw != null && itemsRaw.isNotEmpty) {
+        final loaded = itemsRaw
+            .whereType<Map>()
+            .map((e) => MitraRekening.fromJson(e))
+            .where((m) => m.namaMitra.isNotEmpty || m.id.isNotEmpty)
+            .toList();
+        if (loaded.isNotEmpty) {
+          await _box.put(_boxKey, loaded.map((m) => m.toJson()).toList());
           notifyListeners();
           onChanged?.call();
         }
-      }, onError: (Object e) => catatGalat('dengar rekening mitra', e));
+      }
     } catch (e) {
       catatGalat('dengar rekening mitra', e);
     }
+  }
+
+  void startSync() {
+    if (!VpsSyncClient.ready) return;
+    unawaited(syncFromVps());
   }
 }

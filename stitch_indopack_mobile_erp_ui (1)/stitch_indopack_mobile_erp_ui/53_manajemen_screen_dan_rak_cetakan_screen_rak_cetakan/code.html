@@ -1,0 +1,361 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>53_Manajemen_Screen_dan_Rak_Cetakan — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-2xl flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Screen &amp; Rak Cetakan
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            64 Screen Tersimpan · Rak A &amp; B
+          </p>
+        </div>
+      </div>
+
+      <button type="button" class="h-10 px-md rounded-xl bg-primary text-on-primary font-headline text-label-sm shadow-sm hover:bg-primary-deep transition-colors duration-state-change whitespace-nowrap shrink-0">
+        + Screen Baru
+      </button>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Search Pill & Rack / Status Dropdowns -->
+      <section aria-label="Pencarian dan Filter Screen" class="flex flex-col gap-sm">
+        <div class="relative">
+          <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+          <input type="search" aria-label="Cari screen atau rak" placeholder="Cari customer, kode screen, atau rak..." class="w-full h-11 pl-10 pr-md rounded-md bg-surface border border-border-platinum font-body text-body-sm text-on-surface placeholder:text-on-surface-muted shadow-[0_2px_8px_rgba(15,23,42,0.04)] focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-sm">
+          <div class="relative">
+            <select aria-label="Zona Rak" class="w-full h-11 pl-md pr-8 rounded-md bg-surface border border-border-platinum font-label text-label-sm text-on-surface appearance-none shadow-[0_2px_8px_rgba(15,23,42,0.04)] focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+              <option value="semua" selected>Zona Rak: Semua</option>
+              <option value="rak-a">Zona Rak A</option>
+              <option value="rak-b">Zona Rak B</option>
+            </select>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">expand_more</span>
+          </div>
+
+          <div class="relative">
+            <select aria-label="Kondisi Screen" class="w-full h-11 pl-md pr-8 rounded-md bg-surface border border-border-platinum font-label text-label-sm text-on-surface appearance-none shadow-[0_2px_8px_rgba(15,23,42,0.04)] focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+              <option value="semua" selected>Kondisi: Semua</option>
+              <option value="siap">Siap Pakai</option>
+              <option value="mesin">Sedang Naik Mesin</option>
+              <option value="afbruk">Perlu Afdruk Ulang</option>
+            </select>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">expand_more</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2b. Interactive Screen Rack Mini-Map (RAK B-01 to RAK B-12) -->
+      <section aria-label="Peta Slot Rak Screen B-01 hingga B-12" class="bg-surface rounded-2xl border border-border-platinum p-md shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-sm">
+        <div class="flex items-center justify-between gap-xs">
+          <h2 class="font-headline text-title-sm text-on-surface">Peta Slot Rak Screen (B-01 – B-12)</h2>
+          <span class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-[10px] tabular-nums">9 Terisi · 3 Kosong</span>
+        </div>
+        <div class="grid grid-cols-6 gap-xs tabular-nums">
+          <button type="button" class="py-1.5 rounded-sm bg-success-container text-on-success-container font-headline text-[10px]">B-01</button>
+          <button type="button" class="py-1.5 rounded-sm bg-success-container text-on-success-container font-headline text-[10px]">B-02</button>
+          <button type="button" class="py-1.5 rounded-sm bg-surface-ice border border-dashed border-border-platinum-dashed text-on-surface-muted font-label text-[10px]">B-03</button>
+          <button type="button" class="py-1.5 rounded-sm bg-info-container border border-info text-info font-headline text-[10px]">B-04</button>
+          <button type="button" class="py-1.5 rounded-sm bg-success-container text-on-success-container font-headline text-[10px]">B-05</button>
+          <button type="button" class="py-1.5 rounded-sm bg-success-container text-on-success-container font-headline text-[10px]">B-06</button>
+          <button type="button" class="py-1.5 rounded-sm bg-surface-ice border border-dashed border-border-platinum-dashed text-on-surface-muted font-label text-[10px]">B-07</button>
+          <button type="button" class="py-1.5 rounded-sm bg-warning-container text-on-warning-container font-headline text-[10px]">B-08</button>
+          <button type="button" class="py-1.5 rounded-sm bg-success-container text-on-success-container font-headline text-[10px]">B-09</button>
+          <button type="button" class="py-1.5 rounded-sm bg-success-container text-on-success-container font-headline text-[10px]">B-10</button>
+          <button type="button" class="py-1.5 rounded-sm bg-success-container text-on-success-container font-headline text-[10px]">B-11</button>
+          <button type="button" class="py-1.5 rounded-sm bg-surface-ice border border-dashed border-border-platinum-dashed text-on-surface-muted font-label text-[10px]">B-12</button>
+        </div>
+      </section>
+
+      <!-- 3. Two-Tone Split Screen Inventory Bento Cards -->
+      <section aria-label="Daftar Inventaris Screen Cetakan" class="flex flex-col gap-md">
+
+        <!-- Card 1: Sedang Naik Mesin -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="px-lg pt-md pb-sm flex flex-col gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-sm min-w-0">
+                <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-primary-container text-primary font-headline text-label-sm shrink-0">
+                  RAK B-04
+                </span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  SCR-KKJ-02
+                </span>
+              </div>
+              <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-info-container text-info font-headline text-label-sm shrink-0">
+                Di Mesin Rotary 01
+              </span>
+            </div>
+
+            <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug text-balance">
+              Kopi Kenangan Mitra JKT — Logo Cup 16oz
+            </h2>
+
+            <div class="flex items-center gap-xs flex-wrap">
+              <span data-design-text-token="label-sm" class="inline-flex items-center gap-xs px-sm py-1 rounded-full bg-surface-ice border border-border-platinum font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-primary" aria-hidden="true"></span>
+                Crimson
+              </span>
+              <span data-design-text-token="label-sm" class="inline-flex items-center gap-xs px-sm py-1 rounded-full bg-surface-ice border border-border-platinum font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-bank-mandiri" aria-hidden="true"></span>
+                Navy · 2 Warna
+              </span>
+              <span class="inline-flex items-center gap-1 px-sm py-1 rounded-full bg-info-container text-info font-headline text-[10px]">
+                Posisi: Tengah 360°
+              </span>
+            </div>
+
+            <!-- 3D Cup & Ink Layer Swatch Inspector -->
+            <div class="bg-surface-ice rounded-xl border border-border-platinum p-sm flex items-center gap-md">
+              <div class="w-12 h-14 rounded-lg bg-surface border border-border-platinum flex items-center justify-center shrink-0">
+                <svg viewBox="0 0 64 80" class="w-10 h-12" aria-label="Siluet 3D Cup Screen B-04">
+                  <defs>
+                    <linearGradient id="scrCup3d" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#E2E8F0"></stop>
+                      <stop offset="35%" stop-color="#FFFFFF"></stop>
+                      <stop offset="100%" stop-color="#CBD5E1"></stop>
+                    </linearGradient>
+                  </defs>
+                  <ellipse cx="32" cy="14" rx="22" ry="5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5"></ellipse>
+                  <path d="M12 16 L18 68 Q32 73 46 68 L52 16 Q32 21 12 16 Z" fill="url(#scrCup3d)" stroke="#94A3B8" stroke-width="1.5"></path>
+                  <path d="M14.5 34 Q32 39 49.5 34 L48.5 44 Q32 49 15.5 44 Z" fill="#9B0B24"></path>
+                  <path d="M15.8 46 Q32 51 48.2 46 L47.6 51 Q32 56 16.4 51 Z" fill="#003D79"></path>
+                </svg>
+              </div>
+              <div class="flex flex-col gap-xs min-w-0 flex-1">
+                <span class="font-headline text-label-md text-on-surface">Inspektor Lapisan Tinta 3D</span>
+                <span class="font-label text-label-sm text-on-surface-muted">Registrasi 2 Warna Presisi · Rak B-04</span>
+              </div>
+            </div>
+          </div>
+
+          <footer class="bg-surface-ice border-t border-dashed border-border-platinum-dashed px-lg py-sm flex items-center justify-between gap-sm">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container tabular-nums">
+              Pemakaian: 18.500 / 50.000 Tarikan
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+              Cuci: 29-11-2026
+            </span>
+          </footer>
+        </article>
+
+        <!-- Card 2: Perlu Afdruk Ulang -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="px-lg pt-md pb-sm flex flex-col gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-sm min-w-0">
+                <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-primary-container text-primary font-headline text-label-sm shrink-0">
+                  RAK A-09
+                </span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  SCR-TPN-01
+                </span>
+              </div>
+              <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-warning-container text-on-warning-container font-headline text-label-sm shrink-0">
+                Perlu Afdruk Ulang
+              </span>
+            </div>
+
+            <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug text-balance">
+              Teh Poci Nusantara BDG — Logo Cup 14oz
+            </h2>
+
+            <div class="flex items-center gap-sm flex-wrap">
+              <span data-design-text-token="label-sm" class="inline-flex items-center gap-xs px-sm py-1 rounded-full bg-surface-ice border border-border-platinum font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-warning" aria-hidden="true"></span>
+                Kuning Emas · 1 Warna
+              </span>
+            </div>
+          </div>
+
+          <footer class="bg-surface-ice border-t border-dashed border-border-platinum-dashed px-lg py-sm flex items-center justify-between gap-sm">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-primary tabular-nums">
+              Pemakaian: 49.200 / 50.000 Tarikan
+            </span>
+            <button type="button" class="h-9 px-md rounded-xl bg-primary text-on-primary font-headline text-label-sm hover:bg-primary-deep transition-colors duration-state-change whitespace-nowrap shrink-0">
+              Catat Afdruk
+            </button>
+          </footer>
+        </article>
+
+        <!-- Card 3: Siap Pakai -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="px-lg pt-md pb-sm flex flex-col gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-sm min-w-0">
+                <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-primary-container text-primary font-headline text-label-sm shrink-0">
+                  RAK B-02
+                </span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  SCR-ETN-01
+                </span>
+              </div>
+              <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm shrink-0">
+                Siap Pakai
+              </span>
+            </div>
+
+            <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug text-balance">
+              Es Teh Nusantara Pusat — Logo 2 Warna
+            </h2>
+
+            <div class="flex items-center gap-sm flex-wrap">
+              <span data-design-text-token="label-sm" class="inline-flex items-center gap-xs px-sm py-1 rounded-full bg-surface-ice border border-border-platinum font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-success" aria-hidden="true"></span>
+                Hijau
+              </span>
+              <span data-design-text-token="label-sm" class="inline-flex items-center gap-xs px-sm py-1 rounded-full bg-surface-ice border border-border-platinum font-label text-label-sm text-on-surface">
+                <span class="w-2.5 h-2.5 rounded-full bg-warning" aria-hidden="true"></span>
+                Oranye · 2 Warna
+              </span>
+            </div>
+          </div>
+
+          <footer class="bg-surface-ice border-t border-dashed border-border-platinum-dashed px-lg py-sm flex items-center justify-between gap-sm">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container tabular-nums">
+              Pemakaian: 11.400 / 50.000 Tarikan
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+              Cuci: 25-11-2026
+            </span>
+          </footer>
+        </article>
+
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

@@ -1,6 +1,7 @@
 // Stok (artboard E-Stok, E-ProdukDetail, E-ProdukForm, E-StokOpname, E-MasterList).
 import 'package:file_picker/file_picker.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
@@ -57,7 +58,121 @@ class StokScreen extends StatefulWidget {
 
 class _StokScreenState extends State<StokScreen> {
   var _saring = _Saring.semua;
+  String _kat = 'Semua';
   String _q = '';
+  bool _donutByNilai = true;
+
+  void _menuGudang(BuildContext context) {
+    showGkSheet<void>(
+      context,
+      title: 'Operasional Gudang & Excel',
+      builder: (ctx) => Column(
+        children: [
+          GkTile(
+            leading: const IconBox(Icons.fact_check_outlined, soft: Soft.sky),
+            title: 'Stok opname fisik',
+            onTap: () {
+              Navigator.pop(ctx);
+              bukaRute(context, 'opname');
+            },
+          ),
+          if (!gk.isOperator)
+            GkTile(
+              leading: const IconBox(Icons.move_to_inbox_outlined, soft: Soft.ok),
+              title: 'Barang masuk tanpa PO',
+              onTap: () {
+                Navigator.pop(ctx);
+                go(context, const BarangMasukScreen());
+              },
+            ),
+          GkTile(
+            leading: const IconBox(Icons.history_rounded, soft: Soft.amber),
+            title: 'Riwayat restock & mutasi',
+            onTap: () {
+              Navigator.pop(ctx);
+              bukaRute(context, 'riwayat_restock');
+            },
+          ),
+          GkTile(
+            leading: const IconBox(Icons.table_chart_outlined, soft: Soft.gray),
+            title: 'Kelola Excel Master & Stok',
+            onTap: () {
+              Navigator.pop(ctx);
+              _menuExcel(context);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _pilihKategori(List<String> opsi) {
+    showGkSheet<void>(
+      context,
+      title: 'Filter Kategori SKU',
+      builder: (ctx) => Column(
+        children: [
+          for (final k in opsi)
+            ListTile(
+              dense: true,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              tileColor: _kat == k ? GK.redSoft : null,
+              title: Text(
+                k == 'Semua' ? 'Semua Kategori' : k,
+                style: TextStyle(
+                  fontFamily: GK.font,
+                  fontSize: 13,
+                  fontWeight: _kat == k ? FontWeight.w700 : FontWeight.w500,
+                  color: _kat == k ? GK.red : GK.ink,
+                ),
+              ),
+              trailing: _kat == k ? Icon(Icons.check_rounded, size: 18, color: GK.red) : null,
+              onTap: () {
+                setState(() => _kat = k);
+                Navigator.pop(ctx);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _pilihStatus(List<ProductEntity> semua, _DataStok d, bool Function(ProductEntity) tipis) {
+    final opsi = [
+      (_Saring.semua, 'Semua (${semua.length})'),
+      (_Saring.menipis, 'Menipis (${semua.where(tipis).length})'),
+      (_Saring.habis, 'Habis (${semua.where((p) => p.stockQty <= 0).length})'),
+      (_Saring.lambat, 'Lambat Laku (${d.lambat.length})'),
+    ];
+    showGkSheet<void>(
+      context,
+      title: 'Filter Status Stok',
+      builder: (ctx) => Column(
+        children: [
+          for (final o in opsi)
+            ListTile(
+              dense: true,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              tileColor: _saring == o.$1 ? GK.redSoft : null,
+              title: Text(
+                o.$2,
+                style: TextStyle(
+                  fontFamily: GK.font,
+                  fontSize: 13,
+                  fontWeight: _saring == o.$1 ? FontWeight.w700 : FontWeight.w500,
+                  color: _saring == o.$1 ? GK.red : GK.ink,
+                ),
+              ),
+              trailing: _saring == o.$1 ? Icon(Icons.check_rounded, size: 18, color: GK.red) : null,
+              onTap: () {
+                setState(() => _saring = o.$1);
+                Navigator.pop(ctx);
+              },
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => LiveFuture<_DataStok>(
@@ -65,9 +180,9 @@ class _StokScreenState extends State<StokScreen> {
         builder: (context, d) {
           final semua = gk.repo.getAllProducts();
           bool tipis(ProductEntity p) => p.stockQty > 0 && p.stockQty - (d.dipesan[p.kodeBarang] ?? 0) < p.reorderPoint;
-          final nilai = semua.fold(0.0, (a, p) => a + p.stockQty * p.hargaBeli);
           final list = semua.where((p) {
             if (_q.isNotEmpty && !'${p.namaBarang} ${p.kodeBarang}'.toLowerCase().contains(_q.toLowerCase())) return false;
+            if (_kat != 'Semua' && _grup(p) != _kat) return false;
             return switch (_saring) {
               _Saring.semua => true,
               _Saring.menipis => tipis(p),
@@ -80,87 +195,471 @@ class _StokScreenState extends State<StokScreen> {
             grup.putIfAbsent(_grup(p), () => []).add(p);
           }
           final nilaiSaran = d.saran.fold(0.0, (a, s) => a + s.qtySaran * s.hargaBeli);
-          return GkPage(
-            title: 'Stok',
-            back: true,
-            actions: [
-              GkIconButton(icon: Icons.table_chart_outlined, label: 'Excel & Stok', onTap: () => _menuExcel(context)),
-              GkIconButton(icon: Icons.fact_check_outlined, label: 'Stok opname', onTap: () => bukaRute(context, 'opname')),
-              if (!gk.isOperator) GkIconButton(icon: Icons.move_to_inbox_outlined, label: 'Barang masuk tanpa PO', onTap: () => go(context, const BarangMasukScreen())),
-              GkIconButton(icon: Icons.history_rounded, label: 'Riwayat restock', onTap: () => bukaRute(context, 'riwayat_restock')),
-              if (!gk.isOperator) GkIconButton(icon: Icons.add_rounded, label: 'Barang baru', onTap: () => go(context, const ProdukFormScreen())),
-            ],
-            children: [
-              // Bukan di judul: deretan ikon di kanan menjepitnya di layar kecil.
-              Text('${semua.length} SKU${gk.isOperator ? '' : ' · nilai modal ${rpRingkas(nilai)}'}', style: tMuted),
-              gap10,
-              if (!gk.isOperator) ...() {
-                final a = gk.repo.ringkasanAsetStok();
-                final margin = a.jual > 0 ? (a.jual - a.modal) / a.jual : null;
-                return [
-                  GkCard(
-                    leafL: true,
-                    tone: Tone.ink,
-                    padding: const EdgeInsets.all(16),
-                    onTap: () => bukaRute(context, 'nilai_stok'),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Total nilai aset stok (modal FIFO)', style: TextStyle(color: Color(0xFFD9D5CD), fontWeight: FontWeight.w600)),
-                      Text(rp(a.modal), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 8),
-                      Row(children: [
-                        Expanded(child: _Putih(angka(a.pcs), 'pcs')),
-                        Expanded(child: _Putih('±${angka(a.dus.round())}', 'setara dus')),
-                        Expanded(child: _Putih(rpRingkas(a.jual), 'potensi jual')),
-                        Expanded(child: _Putih(margin == null ? '—' : persen(margin), 'potensi margin')),
-                      ]),
-                    ]),
+          final aset = gk.repo.ringkasanAsetStok();
+
+          var pcsBody = 0;
+          var kritisBody = 0;
+          var pcsLid = 0;
+          var amanLid = 0;
+          final katVal = <String, double>{'Cup PET': 0, 'Cup PP': 0, 'Tutup': 0, 'Lainnya': 0};
+          for (final p in semua) {
+            final g = _grup(p);
+            final metric = _donutByNilai ? (p.stockQty * p.hargaBeli) : p.stockQty.toDouble();
+            if (g == 'Tutup') {
+              pcsLid += p.stockQty;
+              if (!tipis(p) && p.stockQty > 0) amanLid++;
+              katVal['Tutup'] = katVal['Tutup']! + metric;
+            } else if (g == 'Cup PET' || g == 'Cup PP' || g == 'Paper') {
+              pcsBody += p.stockQty;
+              if (tipis(p) || p.stockQty <= 0) kritisBody++;
+              if (g == 'Cup PET') {
+                katVal['Cup PET'] = katVal['Cup PET']! + metric;
+              } else if (g == 'Cup PP') {
+                katVal['Cup PP'] = katVal['Cup PP']! + metric;
+              } else {
+                katVal['Lainnya'] = katVal['Lainnya']! + metric;
+              }
+            } else {
+              katVal['Lainnya'] = katVal['Lainnya']! + metric;
+            }
+          }
+          final totalKat = katVal.values.fold(0.0, (a, b) => a + b);
+          final setPaket = math.min(pcsBody, pcsLid);
+          final selisihPaket = (pcsBody - pcsLid).abs();
+          final katOpsi = ['Semua', 'Cup PP', 'Cup PET', 'Paper', 'Tutup', 'Bahan produksi'];
+          final statusLabel = switch (_saring) {
+            _Saring.semua => 'Status: Semua',
+            _Saring.menipis => 'Status: Menipis',
+            _Saring.habis => 'Status: Habis',
+            _Saring.lambat => 'Status: Lambat',
+          };
+
+          return Scaffold(
+            backgroundColor: GK.ground,
+            body: SafeArea(
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                    decoration: BoxDecoration(
+                      color: GK.surface,
+                      border: Border(bottom: BorderSide(color: GK.line)),
+                    ),
+                    child: Row(
+                      children: [
+                        InkWell(
+                          onTap: () => Navigator.maybePop(context),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: GK.segBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: GK.line),
+                            ),
+                            child: Icon(Icons.arrow_back_rounded, size: 20, color: GK.ink),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Gudang & Stok FIFO',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w700, color: GK.ink),
+                              ),
+                              Text(
+                                '${semua.length} SKU · Valuasi Layer Batch',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11, color: GK.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => _menuGudang(context),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: GK.segBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: GK.line),
+                            ),
+                            child: Icon(Icons.swap_horiz_rounded, size: 19, color: GK.ink),
+                          ),
+                        ),
+                        if (!gk.isOperator) ...[
+                          const SizedBox(width: 6),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: GK.red,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 38),
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              shape: const StadiumBorder(),
+                              textStyle: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700),
+                            ),
+                            onPressed: () => go(context, const ProdukFormScreen()),
+                            child: const Text('+ Tambah SKU'),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                ];
-              }(),
-              GkSearch(hint: 'Cari barang atau kode', onChanged: (v) => setState(() => _q = v)),
-              const SizedBox(height: 12),
-              FilterChips<_Saring>(
-                items: [
-                  (_Saring.semua, 'Semua', semua.length),
-                  (_Saring.menipis, 'Menipis', semua.where(tipis).length),
-                  (_Saring.habis, 'Habis', semua.where((p) => p.stockQty <= 0).length),
-                  (_Saring.lambat, 'Lambat laku', d.lambat.length),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                      children: [
+                        if (!gk.isOperator) ...[
+                          InkWell(
+                            onTap: () => bukaRute(context, 'nilai_stok'),
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(20),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [GK.red, GK.redDeep],
+                                ),
+                                boxShadow: const [BoxShadow(color: Color(0x389B0B24), blurRadius: 18, offset: Offset(0, 8))],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text('Total Nilai Stok FIFO', style: TextStyle(fontSize: 11.5, color: Color(0xD9FFFFFF), fontWeight: FontWeight.w600)),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                        decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(99)),
+                                        child: Text('${semua.length} SKU Aktif', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white)),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(rp(aset.modal), style: TextStyle(fontFamily: GK.font, fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white)),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${angka(aset.pcs)} pcs · ±${angka(aset.dus.round())} dus · Potensi Jual ${rpRingkas(aset.jual)}',
+                                    style: const TextStyle(fontSize: 11, color: Color(0xD9FFFFFF)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: GK.amberSoft,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: const Color(0x40D97706)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Stok Body Cup', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.amber)),
+                                      const SizedBox(height: 3),
+                                      Text('${angka(pcsBody)} pcs', style: TextStyle(fontFamily: GK.font, fontSize: 14.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(color: GK.surface, borderRadius: BorderRadius.circular(99)),
+                                        child: Text('$kritisBody SKU Kritis', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: GK.amber)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: GK.okSoft,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: const Color(0x400D8A4E)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Stok Tutup / Lid', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.okDeep)),
+                                      const SizedBox(height: 3),
+                                      Text('${angka(pcsLid)} pcs', style: TextStyle(fontFamily: GK.font, fontSize: 14.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(color: GK.surface, borderRadius: BorderRadius.circular(99)),
+                                        child: Text('$amanLid SKU Aman', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: GK.surface,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: GK.line),
+                              boxShadow: const [BoxShadow(color: Color(0x0D0F172A), blurRadius: 16, offset: Offset(0, 6))],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Komposisi Stok Kategori',
+                                        style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700, color: GK.ink),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: BoxDecoration(
+                                        color: GK.segBg,
+                                        borderRadius: BorderRadius.circular(99),
+                                        border: Border.all(color: GK.line),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          GestureDetector(
+                                            onTap: () => setState(() => _donutByNilai = true),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: _donutByNilai ? GK.red : Colors.transparent,
+                                                borderRadius: BorderRadius.circular(99),
+                                              ),
+                                              child: Text('Nilai Rp', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: _donutByNilai ? Colors.white : GK.muted)),
+                                            ),
+                                          ),
+                                          GestureDetector(
+                                            onTap: () => setState(() => _donutByNilai = false),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: !_donutByNilai ? GK.red : Colors.transparent,
+                                                borderRadius: BorderRadius.circular(99),
+                                              ),
+                                              child: Text('Qty pcs', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: !_donutByNilai ? Colors.white : GK.muted)),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 104,
+                                      height: 104,
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          CustomPaint(
+                                            size: const Size(104, 104),
+                                            painter: _StokDonutPainter([
+                                              (katVal['Cup PET']!, GK.red),
+                                              (katVal['Cup PP']!, GK.blue),
+                                              (katVal['Tutup']!, GK.ok),
+                                              (katVal['Lainnya']!, GK.amberMid),
+                                            ]),
+                                          ),
+                                          Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text('Total', style: TextStyle(fontSize: 9.5, color: GK.muted)),
+                                              Text(
+                                                _donutByNilai ? rpRingkas(aset.modal) : angka(aset.pcs),
+                                                style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w800, color: GK.ink),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        children: [
+                                          for (final row in [
+                                            ('Cup PET', GK.red, katVal['Cup PET']!),
+                                            ('Cup PP', GK.blue, katVal['Cup PP']!),
+                                            ('Tutup / Lid', GK.ok, katVal['Tutup']!),
+                                            ('Bahan & Lain', GK.amberMid, katVal['Lainnya']!),
+                                          ])
+                                            Padding(
+                                              padding: const EdgeInsets.symmetric(vertical: 3),
+                                              child: Row(
+                                                children: [
+                                                  Container(width: 9, height: 9, decoration: BoxDecoration(color: row.$2, shape: BoxShape.circle)),
+                                                  const SizedBox(width: 7),
+                                                  Expanded(child: Text(row.$1, style: TextStyle(fontSize: 11.5, color: GK.ink))),
+                                                  Text(
+                                                    totalKat <= 0 ? '0%' : '${(row.$3 / totalKat * 100).round()}%',
+                                                    style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.ink),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                  decoration: BoxDecoration(
+                                    color: GK.segBg,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: GK.line),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text('Siap Jual Paket: ${angka(setPaket)} Set', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                                          Text('Selisih: ${angka(selisihPaket)}', style: TextStyle(fontSize: 10.5, color: GK.amber)),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      ProgressBar(
+                                        (pcsBody + pcsLid) <= 0 ? 0 : (setPaket * 2) / (pcsBody + pcsLid),
+                                        color: GK.ok,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        GkSearch(hint: 'Cari nama SKU atau kode barang...', onChanged: (v) => setState(() => _q = v)),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => _pilihKategori(katOpsi),
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  height: 44,
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  decoration: BoxDecoration(
+                                    color: GK.surface,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: GK.line),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          'Kategori: $_kat',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w600, color: GK.ink),
+                                        ),
+                                      ),
+                                      Icon(Icons.expand_more_rounded, size: 18, color: GK.muted),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => _pilihStatus(semua, d, tipis),
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  height: 44,
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  decoration: BoxDecoration(
+                                    color: GK.surface,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: GK.line),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          statusLabel,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w600, color: GK.ink),
+                                        ),
+                                      ),
+                                      Icon(Icons.expand_more_rounded, size: 18, color: GK.muted),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (d.saran.isNotEmpty && !gk.isOperator) ...[
+                          gap14,
+                          GkCard(
+                            leaf: true,
+                            tone: Tone.ok,
+                            onTap: () => bukaRute(context, 'po_baru'),
+                            child: Row(children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle),
+                                child: const Icon(Icons.auto_awesome_rounded),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text('Saran restock: ${d.saran.length} barang', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  Text('Dari stok min/maks + PO berjalan · ±${rpRingkas(nilaiSaran)}', style: TextStyle(fontSize: 12, color: GK.okSoft)),
+                                ]),
+                              ),
+                              const Icon(Icons.chevron_right_rounded),
+                            ]),
+                          ),
+                        ],
+                        if (list.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 14),
+                            child: EmptyState(icon: Icons.inventory_2_outlined, title: 'Tidak ada barang', message: 'Coba ganti filter atau kata kunci.'),
+                          ),
+                        for (final e in grup.entries) ...[
+                          SectionHeader(e.key, trailing: Text('${e.value.length} SKU', style: tSmall)),
+                          for (final p in e.value) ...[_KartuStok(p, d), const SizedBox(height: 12)],
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
-                value: _saring,
-                onChanged: (s) => setState(() => _saring = s),
               ),
-              if (d.saran.isNotEmpty && !gk.isOperator) ...[
-                gap14,
-                GkCard(
-                  leaf: true,
-                  tone: Tone.ok,
-                  onTap: () => bukaRute(context, 'po_baru'),
-                  child: Row(children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle),
-                      child: const Icon(Icons.auto_awesome_rounded),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Saran restock: ${d.saran.length} barang', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text('Dari stok min/maks + PO berjalan · ±${rpRingkas(nilaiSaran)}', style: TextStyle(fontSize: 12, color: GK.okSoft)),
-                      ]),
-                    ),
-                    const Icon(Icons.chevron_right_rounded),
-                  ]),
-                ),
-              ],
-              if (list.isEmpty)
-                const EmptyState(icon: Icons.inventory_2_outlined, title: 'Tidak ada barang', message: 'Coba ganti filter atau kata kunci.'),
-              for (final e in grup.entries) ...[
-                SectionHeader(e.key, trailing: Text('${e.value.length} SKU', style: tSmall)),
-                for (final p in e.value) ...[_KartuStok(p, d), const SizedBox(height: 10)],
-              ],
-            ],
+            ),
           );
         },
       );
@@ -256,6 +755,26 @@ class _StokScreenState extends State<StokScreen> {
               }
             } catch (e) {
               if (context.mounted) toast(context, 'Gagal membaca berkas Excel: $e');
+            }
+          },
+        ),
+        GkTile(
+          leading: const IconBox(Icons.sync_alt_rounded, soft: Soft.sky),
+          title: 'Impor Keluar/Masuk Harian (.xlsx)',
+          sub: 'Impor log mutasi stok masuk/keluar harian dari Excel',
+          onTap: () async {
+            Navigator.pop(ctx);
+            try {
+              final f = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx']);
+              if (f.isEmpty || !context.mounted) return;
+              final hasil = parseImportStokHarianExcel(await f.first.xFile.readAsBytes(), gk.repo.getAllProducts());
+              if (hasil.baris.isEmpty) {
+                if (context.mounted) toast(context, hasil.galat.isNotEmpty ? hasil.galat.first : 'Tidak ada baris mutasi valid.');
+                return;
+              }
+              if (context.mounted) _konfirmasiImporHarianSheet(context, hasil);
+            } catch (e) {
+              if (context.mounted) toast(context, 'Gagal membaca Excel harian: $e');
             }
           },
         ),
@@ -416,6 +935,62 @@ class _StokScreenState extends State<StokScreen> {
       ),
     );
   }
+
+  void _konfirmasiImporHarianSheet(BuildContext context, HasilImporStokHarian hasil) {
+    final masuk = hasil.baris.where((b) => b.tipe == 'MASUK').length;
+    final keluar = hasil.baris.where((b) => b.tipe == 'KELUAR' || b.tipe == 'RETUR').length;
+    showGkSheet<void>(
+      context,
+      title: 'Konfirmasi Impor Keluar/Masuk',
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GkCard(
+            child: Column(children: [
+              KV('Total mutasi valid', '${hasil.baris.length} baris', strong: true),
+              KV('Barang masuk', '$masuk baris'),
+              KV('Barang keluar / retur', '$keluar baris'),
+              if (hasil.galat.isNotEmpty) KV('Baris dilewati', '${hasil.galat.length}'),
+            ]),
+          ),
+          gap10,
+          GkList(
+            children: [
+              for (final b in hasil.baris.take(5))
+                GkTile(
+                  title: '${b.tipe} · ${b.namaBarang}',
+                  sub: '${b.kodeBarang} · ${b.tanggal} · ${b.referensi}',
+                  trailing: Text('${b.tipe == 'MASUK' ? '+' : '-'}${angka(b.qty)} pcs', style: tB),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          GkButton(
+            'Terapkan ${hasil.baris.length} Mutasi',
+            wide: true,
+            onTap: () async {
+              Navigator.pop(ctx);
+              final ok = await gk.act(context, (r) async {
+                for (final b in hasil.baris) {
+                  await r.recordManualStockMovement(
+                    kodeBarang: b.kodeBarang,
+                    qty: b.qty,
+                    tipe: b.tipe,
+                    referensi: b.referensi,
+                    hargaSatuan: b.hargaSatuan,
+                    tanggal: b.tanggal,
+                    catatan: 'Impor mutasi harian Excel',
+                  );
+                }
+                return true;
+              }, done: 'Berhasil mengimpor ${hasil.baris.length} mutasi stok harian');
+              if (ok == true && mounted) setState(() {});
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _KartuStok extends StatelessWidget {
@@ -430,46 +1005,175 @@ class _KartuStok extends StatelessWidget {
     final habis = p.stockQty <= 0;
     final tipis = !habis && tersedia < p.reorderPoint;
     final lambat = d.lambat[p.kodeBarang];
-    final saran = d.saran.where((s) => s.kodeBarang == p.kodeBarang).firstOrNull;
-    final maks = p.stokMaks > 0 ? p.stokMaks : (p.reorderPoint * 5);
-    return GkCard(
-      onTap: () => bukaRute(context, 'produk:${p.kodeBarang}'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p.namaBarang, style: tB),
-              const SizedBox(height: 4),
-              CodeTag(p.kodeBarang),
-            ]),
-          ),
-          if (habis)
-            const Pill('Habis', soft: Soft.red, icon: Icons.error_rounded)
-          else if (tipis)
-            const Pill('Menipis', soft: Soft.amber, icon: Icons.warning_rounded)
-          else if (lambat != null)
-            const Pill('Lambat laku', soft: Soft.gray, icon: Icons.hourglass_empty_rounded)
-          else
-            const Pill('Aman'),
-        ]),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: _Angka('Fisik', angka(p.stockQty))),
-          Expanded(child: _Angka('Dipesan', angka(pesan), warna: pesan > 0 ? GK.amber : null)),
-          Expanded(child: _Angka('Tersedia', angka(tersedia), warna: tersedia < p.reorderPoint ? GK.amber : GK.ok)),
-        ]),
-        const SizedBox(height: 10),
-        ProgressBar(maks <= 0 ? 0 : tersedia / maks, color: habis ? GK.redDeep : (tipis ? GK.amberMid : GK.ok)),
-        const SizedBox(height: 4),
-        Text(
-          lambat != null
-              ? '${angka(p.stockQty)} pcs · ${lambat.hariDiam == null ? 'belum pernah keluar' : 'keluar terakhir ${lambat.hariDiam} hari lalu'}'
-              : 'min ${angka(p.reorderPoint)}${p.stokMaks > 0 ? ' · maks ${angka(p.stokMaks)}' : ''}${saran != null ? ' · saran PO ${angka(saran.qtySaran)}' : ''}${saran != null && saran.masukPo > 0 ? ' · di PO ${angka(saran.masukPo)}' : ''}${saran?.pesanPalingLambat != null ? ' · pesan paling lambat ${tglPendek(saran!.pesanPalingLambat!)}' : ''}',
-          style: TextStyle(fontSize: 11, color: GK.muted),
+    final statusLabel = habis ? 'Stok Habis' : (tipis ? 'Stok Menipis' : (lambat != null ? 'Lambat Laku' : 'Stok Aman'));
+    final statusBg = habis ? GK.redSoft : (tipis ? GK.amberSoft : (lambat != null ? GK.segBg : GK.okSoft));
+    final statusFg = habis ? GK.red : (tipis ? GK.amber : (lambat != null ? GK.muted : GK.okDeep));
+
+    return Container(
+      decoration: BoxDecoration(
+        color: GK.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0D0F172A), blurRadius: 16, offset: Offset(0, 6))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(17),
+        child: Column(
+          children: [
+            InkWell(
+              onTap: () => bukaRute(context, 'produk:${p.kodeBarang}'),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: GK.segBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: GK.line),
+                      ),
+                      child: Icon(
+                        p.kategori.toUpperCase() == 'TUTUP' ? Icons.album_outlined : Icons.local_drink_outlined,
+                        size: 22,
+                        color: GK.muted,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p.namaBarang,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700, color: GK.ink, height: 1.25),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${p.kodeBarang} · ${p.material}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontFeatures: const [FontFeature.tabularFigures()], color: GK.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(99)),
+                      child: Text(statusLabel, style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: statusFg)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(
+              height: 12,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Column(children: [
+                    Expanded(child: Container(color: GK.surface)),
+                    Expanded(child: Container(color: GK.segBg)),
+                  ]),
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: CustomPaint(painter: _StokDashedPainter(GK.line)),
+                    ),
+                  ),
+                  Positioned(
+                    left: -6,
+                    child: Container(width: 12, height: 12, decoration: BoxDecoration(color: GK.ground, shape: BoxShape.circle, border: Border.all(color: GK.line))),
+                  ),
+                  Positioned(
+                    right: -6,
+                    child: Container(width: 12, height: 12, decoration: BoxDecoration(color: GK.ground, shape: BoxShape.circle, border: Border.all(color: GK.line))),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              color: GK.segBg,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: Row(
+                children: [
+                  Expanded(child: _Angka('Fisik', angka(p.stockQty))),
+                  Expanded(child: _Angka('Reservasi', angka(pesan), warna: pesan > 0 ? GK.amber : null)),
+                  Expanded(child: _Angka('Bebas Jual', angka(tersedia), warna: habis ? GK.red : (tipis ? GK.amber : GK.okDeep))),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('Modal FIFO', style: TextStyle(fontSize: 10.5, color: GK.muted)),
+                        Text(gk.isOperator ? '—' : rp(p.hargaBeli), style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w800, color: GK.ink)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ]),
+      ),
     );
   }
+}
+
+class _StokDonutPainter extends CustomPainter {
+  _StokDonutPainter(this.slices);
+  final List<(double, Color)> slices;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = slices.fold(0.0, (a, s) => a + math.max(0, s.$1));
+    final rect = Offset.zero & size;
+    final stroke = 13.0;
+    final drawRect = rect.deflate(stroke / 2);
+    final bg = Paint()
+      ..color = const Color(0xFFE2E8F0)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    canvas.drawArc(drawRect, 0, math.pi * 2, false, bg);
+    if (total <= 0) return;
+    var start = -math.pi / 2;
+    for (final s in slices) {
+      if (s.$1 <= 0) continue;
+      final sweep = (s.$1 / total) * math.pi * 2;
+      final p = Paint()
+        ..color = s.$2
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke;
+      canvas.drawArc(drawRect, start, sweep, false, p);
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _StokDonutPainter oldDelegate) => true;
+}
+
+class _StokDashedPainter extends CustomPainter {
+  _StokDashedPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = color..strokeWidth = 1;
+    final y = size.height / 2;
+    for (double x = 0; x < size.width; x += 8) {
+      canvas.drawLine(Offset(x, y), Offset((x + 4).clamp(0, size.width), y), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _StokDashedPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class _Angka extends StatelessWidget {
@@ -622,6 +1326,12 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
         Row(children: [
           Expanded(child: GkButton('Barang masuk', kind: BtnKind.tonal, icon: Icons.move_to_inbox_outlined, onTap: () => go(context, BarangMasukScreen(kode: p.kodeBarang)))),
           const SizedBox(width: 10),
+          Expanded(child: GkButton('Barang keluar', kind: BtnKind.tonal, icon: Icons.outbox_outlined, onTap: () => _barangKeluarManualSheet(context, p))),
+        ]),
+        gap10,
+        Row(children: [
+          Expanded(child: GkButton('Koreksi salah input', kind: BtnKind.outline, icon: Icons.tune_rounded, onTap: () => _koreksiSalahInputSheet(context, p))),
+          const SizedBox(width: 10),
           Expanded(child: GkButton('Retur ke supplier', kind: BtnKind.outline, icon: Icons.assignment_return_outlined, onTap: () => _returSupplier(context, p))),
         ]),
         gap10,
@@ -636,6 +1346,101 @@ class _ProdukDetailScreenState extends State<ProdukDetailScreen> {
         Padding(padding: EdgeInsets.only(top: 6), child: Center(child: Text('Barang yang belum pernah dipakai dihapus, yang sudah dipakai diarsip.', style: tSmall))),
       ],
     ];
+  }
+
+  /// Barang keluar manual (pakai internal / sampel / rusak / lainnya).
+  Future<void> _barangKeluarManualSheet(BuildContext context, ProductEntity p) async {
+    final qty = TextEditingController(), tujuan = TextEditingController(), catatan = TextEditingController();
+    var kategori = 'Pemakaian internal';
+    await showGkSheet<void>(
+      context,
+      title: 'Barang keluar manual',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${p.namaBarang} · stok ${angka(p.stockQty)}', style: tSmall),
+          gap10,
+          FilterChips<String>(
+            items: const [
+              ('Pemakaian internal', 'Pakai internal', null),
+              ('Sampel', 'Sampel', null),
+              ('Rusak / afkir', 'Rusak', null),
+              ('Lainnya', 'Lainnya', null),
+            ],
+            value: kategori,
+            onChanged: (v) => set(() => kategori = v),
+          ),
+          gap10,
+          GkField(label: 'Jumlah keluar (pcs)', controller: qty, keyboard: TextInputType.number, white: true, autofocus: true),
+          gap10,
+          GkField(label: 'Tujuan / PIC (opsional)', controller: tujuan, hint: 'mis. Divisi sablon / Customer A', white: true),
+          gap10,
+          GkField(label: 'Keterangan', controller: catatan, hint: 'mis. Sampel cetak 100 pcs', white: true),
+          const SizedBox(height: 16),
+          GkButton('Catat barang keluar', wide: true, onTap: () async {
+            final n = parseAngka(qty.text).toInt();
+            if (n <= 0) return toast(ctx, 'Jumlah keluar harus > 0.');
+            if (n > p.stockQty) return toast(ctx, 'Stok hanya ${angka(p.stockQty)} pcs.');
+            final ok = await gk.act(ctx, (r) async {
+              await r.recordManualStockMovement(
+                kodeBarang: p.kodeBarang,
+                qty: n,
+                tipe: 'KELUAR',
+                referensi: 'Keluar manual ($kategori)',
+                kategoriKeluarManual: kategori,
+                tujuanManual: tujuan.text.trim().isEmpty ? null : tujuan.text.trim(),
+                catatan: catatan.text.trim().isEmpty ? null : catatan.text.trim(),
+              );
+              return true;
+            }, done: 'Barang keluar dicatat');
+            if (ok == true && ctx.mounted) Navigator.pop(ctx);
+            if (ok == true && mounted) setState(() {});
+          }),
+        ]),
+      ),
+    );
+  }
+
+  /// Koreksi salah input barang (penyesuaian MASUK/KELUAR dengan jejak audit).
+  Future<void> _koreksiSalahInputSheet(BuildContext context, ProductEntity p) async {
+    final qty = TextEditingController(), alasan = TextEditingController();
+    var arah = 'KELUAR';
+    await showGkSheet<void>(
+      context,
+      title: 'Koreksi salah input barang',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${p.namaBarang} · stok saat ini ${angka(p.stockQty)} pcs', style: tSmall),
+          gap10,
+          SegmentedTabs<String>(
+            items: const [('KELUAR', 'Kurangi stok (−)'), ('MASUK', 'Tambah stok (+)')],
+            value: arah,
+            onChanged: (v) => set(() => arah = v),
+          ),
+          gap10,
+          GkField(label: 'Jumlah koreksi (pcs)', controller: qty, keyboard: TextInputType.number, white: true, autofocus: true),
+          gap10,
+          GkField(label: 'Alasan koreksi (wajib)', controller: alasan, hint: 'mis. Salah input qty masuk sebelumnya', white: true),
+          const SizedBox(height: 16),
+          GkButton('Simpan koreksi', wide: true, onTap: () async {
+            final n = parseAngka(qty.text).toInt();
+            if (n <= 0 || alasan.text.trim().isEmpty) return toast(ctx, 'Isi jumlah koreksi dan alasan.');
+            if (arah == 'KELUAR' && n > p.stockQty) return toast(ctx, 'Stok hanya ${angka(p.stockQty)} pcs.');
+            final ok = await gk.act(ctx, (r) async {
+              await r.recordManualStockMovement(
+                kodeBarang: p.kodeBarang,
+                qty: n,
+                tipe: arah,
+                referensi: 'Koreksi salah input',
+                catatan: alasan.text.trim(),
+              );
+              return true;
+            }, done: 'Koreksi stok dicatat');
+            if (ok == true && ctx.mounted) Navigator.pop(ctx);
+            if (ok == true && mounted) setState(() {});
+          }),
+        ]),
+      ),
+    );
   }
 
   /// Retur ke supplier (ReturBarangDialog Kotlin): stok keluar, dicatat sebagai RETUR.

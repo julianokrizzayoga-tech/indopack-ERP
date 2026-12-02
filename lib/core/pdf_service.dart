@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'entities.dart';
 import 'helpers.dart';
 import 'indopack_repository.dart';
+import 'label_faktur.dart';
 import 'local_db.dart';
 import 'payment_methods.dart';
 import 'kemas.dart';
@@ -53,9 +54,9 @@ class InvoiceTemplate {
         invoiceTitle: 'PROFORMA INVOICE',
         street: 'Jln Edelweis Blok KA No. 27 Bumi Indah Tahap 5',
         cityPostal: 'Kelurahan Sukamantri, Pasarkemis, Kab. Tangerang 15560',
-        bankName: profile?.namaBank ?? 'BANK BCA',
-        accountHolder: profile?.atasNama ?? 'ANDRIANSYAH',
-        accountNumber: profile?.nomorRekening ?? '0450940534',
+        bankName: (profile?.namaBank ?? '').trim().isNotEmpty ? profile!.namaBank.trim() : '-',
+        accountHolder: (profile?.atasNama ?? '').trim().isNotEmpty ? profile!.atasNama.trim() : (profile?.namaPerusahaan ?? 'PT IndoPack Lestari'),
+        accountNumber: (profile?.nomorRekening ?? '').trim().isNotEmpty ? profile!.nomorRekening.trim() : 'Belum diatur',
         notes: defaultNotes,
       );
 
@@ -207,7 +208,7 @@ class PdfService {
     pw.Widget putus() => pw.Divider(thickness: 0.7, height: 1, borderStyle: pw.BorderStyle.dashed);
 
     String keterangan(InvoiceItemEntity it) {
-      var d = it.namaBarang;
+      var d = labelBarangFaktur(it.namaBarang, kode: it.kodeBarang);
       if ((it.printSablon ?? '').isNotEmpty && it.printSablon != 'Polos') {
         final warna = (it.warnaSablon2 != null && it.warnaSablon2!.isNotEmpty && it.warnaSablon2 != '-')
             ? '${it.warnaSablon ?? '-'} + ${it.warnaSablon2}'
@@ -216,7 +217,7 @@ class PdfService {
       }
       if ((it.warnaTutup ?? '').isNotEmpty && it.warnaTutup != '-') {
         final q = it.qtyTutup > 0 && it.qtyTutup != it.qty ? ' ${Formatters.formatNumber(it.qtyTutup)} pcs' : '';
-        d = '$d [Tutup: ${it.warnaTutup}$q]';
+        d = '$d [Tutup: ${labelBarangFaktur(it.warnaTutup!)}$q]';
       }
       return d;
     }
@@ -233,11 +234,14 @@ class PdfService {
       final tutup = details.items
           .where((x) => x.itemType.toUpperCase() == 'TUTUP' && x.kodeBarang == b.pairedKodeBarang && sudahTampil.add(x.id))
           .firstOrNull;
-      if (tutup != null) baris.add(('', tutup, tutup.namaBarang.toLowerCase().startsWith('tutup') ? tutup.namaBarang : 'Tutup: ${tutup.namaBarang}'));
+      if (tutup != null) {
+        final nama = labelBarangFaktur(tutup.namaBarang, kode: tutup.kodeBarang);
+        baris.add(('', tutup, nama.toLowerCase().startsWith('tutup') ? nama : 'Tutup: $nama'));
+      }
     }
     for (final x in lain) {
       if (!sudahTampil.add(x.id)) continue;
-      baris.add(('${no++}.', x, x.namaBarang));
+      baris.add(('${no++}.', x, labelBarangFaktur(x.namaBarang, kode: x.kodeBarang)));
     }
 
     // Catatan yang dicentang di invoice ini; invoice lama tanpa catatan memakai catatan default Pengaturan.
@@ -605,7 +609,10 @@ class PdfService {
               pw.SizedBox(height: 6),
               pw.Divider(thickness: 0.7, height: 1, borderStyle: pw.BorderStyle.dashed),
               pw.SizedBox(height: 8),
-              pw.Text('Kurir / Ekspedisi : ${suratJalan.namaKurir ?? "-"}', style: const pw.TextStyle(fontSize: 8.5)),
+              pw.Text(
+                'Kurir / Ekspedisi : ${suratJalan.namaKurir ?? "-"}${(suratJalan.platNomor ?? '').trim().isNotEmpty ? ' · Plat: ${suratJalan.platNomor!.trim()}' : ''}',
+                style: const pw.TextStyle(fontSize: 8.5),
+              ),
               pw.SizedBox(height: 8),
               pw.Divider(thickness: 0.7, height: 1, borderStyle: pw.BorderStyle.dashed),
               pw.SizedBox(height: 10),
@@ -755,7 +762,9 @@ class PdfService {
 
               // Items Table
               pw.Table(
-                border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                border: data.tipe == 'HUTANG'
+                    ? null
+                    : pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
                 children: [
                   pw.TableRow(
                     decoration: pw.BoxDecoration(color: yellowHeader),
@@ -795,8 +804,8 @@ class PdfService {
                 children: [
                   pw.Container(
                     width: 220,
-                    padding: const pw.EdgeInsets.all(8),
-                    decoration: pw.BoxDecoration(
+                    padding: data.tipe == 'HUTANG' ? pw.EdgeInsets.zero : const pw.EdgeInsets.all(8),
+                    decoration: data.tipe == 'HUTANG' ? null : pw.BoxDecoration(
                       border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
                       borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
                     ),
@@ -1148,48 +1157,46 @@ class PdfService {
               pw.SizedBox(height: 6),
 
               // Info Supplier
-              pw.Container(
-                padding: const pw.EdgeInsets.all(8),
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
-                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
-                ),
-                child: pw.Row(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Expanded(
-                      flex: 6,
-                      child: pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          pw.Text('KEPADA SUPPLIER / PABRIK:',
-                              style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
-                          pw.SizedBox(height: 2),
-                          pw.Text(supplierNama, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
-                          pw.Text(supplierAlamat, style: const pw.TextStyle(fontSize: 8)),
-                        ],
-                      ),
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Expanded(
+                    flex: 6,
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text('KEPADA SUPPLIER / PABRIK:',
+                            style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
+                        pw.SizedBox(height: 2),
+                        pw.Text(supplierNama, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                        pw.Text(supplierAlamat, style: const pw.TextStyle(fontSize: 8)),
+                      ],
                     ),
-                    pw.Expanded(
-                      flex: 4,
-                      child: pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          pw.Text('KONTAK / PIC:',
-                              style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
-                          pw.SizedBox(height: 2),
-                          pw.Text('PIC: $supplierPic', style: const pw.TextStyle(fontSize: 8)),
-                          pw.Text('Telp/WA: $supplierKontak', style: const pw.TextStyle(fontSize: 8)),
-                        ],
-                      ),
+                  ),
+                  pw.Expanded(
+                    flex: 4,
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text('KONTAK / PIC:',
+                            style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
+                        pw.SizedBox(height: 2),
+                        pw.Text('PIC: $supplierPic', style: const pw.TextStyle(fontSize: 8)),
+                        pw.Text('Telp/WA: $supplierKontak', style: const pw.TextStyle(fontSize: 8)),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               pw.SizedBox(height: 10),
 
               // Daftar barang: baris biasa, tanpa tabel (permintaan owner).
-              pw.Text('BARANG YANG DIPESAN:', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
+              pw.Container(
+                width: double.infinity,
+                color: yellowHeader,
+                padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: pw.Text('BARANG YANG DIPESAN:', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+              ),
               pw.SizedBox(height: 6),
               ...items.asMap().entries.map((entry) {
                 final it = entry.value;
@@ -1263,7 +1270,7 @@ class PdfService {
                   ),
                 ],
               ),
-              pw.Spacer(),
+              pw.SizedBox(height: 38),
 
               // Tanda Tangan
               pw.Row(
@@ -1364,6 +1371,32 @@ class PdfService {
   }) async {
     final bytes = await generateSuratMarketingPdfBytes(daftarMarketing: daftarMarketing, template: template, logo: logo);
     await Printing.sharePdf(bytes: bytes, filename: 'Surat_Penunjukan_Marketing.pdf');
+  }
+
+  static Future<Uint8List> generateCompanyIntroPdfBytes({
+    required QuotationData data,
+    QuotationTemplate? template,
+    Uint8List? logo,
+  }) =>
+      PdfSuratGenerator.generateCompanyIntroPdfBytes(data: data, template: template, logo: logo);
+
+  static Future<void> printCompanyIntroPdf({
+    required QuotationData data,
+    QuotationTemplate? template,
+    Uint8List? logo,
+  }) async {
+    final bytes = await generateCompanyIntroPdfBytes(data: data, template: template, logo: logo);
+    await Printing.layoutPdf(onLayout: (_) => bytes);
+  }
+
+  static Future<void> shareCompanyIntroPdf({
+    required QuotationData data,
+    QuotationTemplate? template,
+    Uint8List? logo,
+  }) async {
+    final bytes = await generateCompanyIntroPdfBytes(data: data, template: template, logo: logo);
+    final cleanNo = data.nomorQuotation.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    await Printing.sharePdf(bytes: bytes, filename: 'Surat_Perkenalan_$cleanNo.pdf');
   }
 
   // ---------------------------------------------------------------------------

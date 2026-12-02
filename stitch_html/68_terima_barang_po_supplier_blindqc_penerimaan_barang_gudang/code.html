@@ -1,0 +1,356 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>68_Terima_Barang_PO_Supplier_BlindQC — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Terima Barang PO
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            PO/IPL/2026/11/0034 · CV Plastik Jaya
+          </p>
+        </div>
+      </div>
+
+      <span data-design-text-token="label-sm" class="px-sm py-1 rounded-md bg-warning-container text-on-warning-container font-headline text-label-sm whitespace-nowrap shrink-0">
+        3 Item SKU
+      </span>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Bento Card 1 — Ringkasan Status Penerimaan PO -->
+      <section aria-label="Ringkasan Status Penerimaan PO" class="bg-surface rounded-2xl border border-border-platinum px-lg py-md shadow-[0_6px_16px_rgba(15,23,42,0.05)]">
+        <div class="grid grid-cols-3 gap-sm tabular-nums">
+          <div class="flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">TOTAL DIPESAN</span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">30.500 pcs</span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">SUDAH MASUK</span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container">20.000 pcs</span>
+          </div>
+          <div class="flex flex-col gap-0.5 text-right">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">SISA MENUNGGU</span>
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-primary">10.500 pcs</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Multi-SKU Receiving Bento Cards -->
+      <section aria-label="Daftar Barang PO Diterima" class="flex flex-col gap-md">
+        <!-- Header Strip -->
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+            Daftar Barang PO (3 SKU)
+          </h2>
+          <button type="button" class="px-sm py-1 rounded-md bg-success-container border border-success-light text-on-success-container font-headline text-label-sm hover:opacity-90 transition-opacity duration-state-change whitespace-nowrap shrink-0">
+            Isi Semua Sisa ✓
+          </button>
+        </div>
+
+        <!-- SKU Item Card 1: Cup PET 12 oz Datar -->
+        <article class="bg-surface rounded-2xl border border-border-platinum px-lg py-md shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <span class="w-10 h-10 rounded-DEFAULT bg-primary-container text-primary inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-[20px]">local_drink</span>
+              </span>
+              <div class="flex flex-col min-w-0">
+                <h3 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                  1. Cup PET 12 oz Datar
+                </h3>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  Rak A2 · Sisa PO: 10.000 pcs
+                </span>
+              </div>
+            </div>
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm tabular-nums whitespace-nowrap shrink-0">
+              +9.850 pcs
+            </span>
+          </div>
+
+          <!-- Tactile Stepper Row -->
+          <div class="bg-surface-ice rounded-md px-sm py-xs flex items-center justify-between gap-xs">
+            <div class="flex items-center gap-xs">
+              <button type="button" aria-label="Kurangi Cup PET 12 oz" class="w-9 h-9 rounded-sm bg-surface border border-border-platinum text-on-surface font-headline text-title-sm hover:bg-surface-slate-peek">−</button>
+              <span data-design-text-token="headline-md" class="px-xs font-headline text-headline-md text-on-surface tabular-nums">9.850 pcs</span>
+              <button type="button" aria-label="Tambah Cup PET 12 oz" class="w-9 h-9 rounded-sm bg-surface border border-border-platinum text-on-surface font-headline text-title-sm hover:bg-surface-slate-peek">+</button>
+            </div>
+            <div class="flex items-center gap-xs">
+              <button type="button" class="px-xs h-8 rounded-sm bg-surface border border-border-platinum font-headline text-label-sm text-on-surface tabular-nums">+1rb</button>
+              <button type="button" class="px-xs h-8 rounded-sm bg-surface border border-border-platinum font-headline text-label-sm text-on-surface tabular-nums">+5rb</button>
+              <button type="button" class="px-xs h-8 rounded-sm bg-stub-rose border border-primary font-headline text-label-sm text-primary">Sisa</button>
+            </div>
+          </div>
+
+          <!-- Compact Reject QC Strip -->
+          <div class="bg-stub-rose rounded-DEFAULT px-sm py-xs flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-xs shrink-0">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">Rusak/Reject:</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-primary tabular-nums">150 pcs</span>
+            </div>
+            <div class="relative min-w-0">
+              <select aria-label="Alasan Reject" class="h-8 pl-sm pr-6 rounded-sm bg-surface border border-border-platinum font-label text-label-sm text-on-surface appearance-none focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <option value="retak" selected>Retak / penyok</option>
+                <option value="kotor">Noda kotor</option>
+              </select>
+              <span class="material-symbols-outlined text-[14px] text-on-surface-muted absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">expand_more</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- SKU Item Card 2: Flat Lid PET 92mm -->
+        <article class="bg-surface rounded-2xl border border-border-platinum px-lg py-md shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-xs">
+          <div class="flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <span class="w-10 h-10 rounded-DEFAULT bg-info-container text-info inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-[20px]">album</span>
+              </span>
+              <div class="flex flex-col min-w-0">
+                <h3 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                  2. Flat Lid PET 92mm
+                </h3>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  Rak B1 · Sisa PO: 0 pcs
+                </span>
+              </div>
+            </div>
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm whitespace-nowrap shrink-0">
+              Sudah Lengkap ✓
+            </span>
+          </div>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            15.000 / 15.000 pcs sudah masuk gudang pada kiriman #1
+          </p>
+        </article>
+
+        <!-- SKU Item Card 3: Kardus Master 48x38x42 -->
+        <article class="bg-surface rounded-2xl border border-border-platinum px-lg py-md shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <span class="w-10 h-10 rounded-DEFAULT bg-warning-container text-on-warning-container inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+              </span>
+              <div class="flex flex-col min-w-0">
+                <h3 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                  3. Kardus Master 48x38x42
+                </h3>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  Rak C1 · Sisa PO: 500 pcs
+                </span>
+              </div>
+            </div>
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm tabular-nums whitespace-nowrap shrink-0">
+              +500 pcs
+            </span>
+          </div>
+
+          <!-- Tactile Stepper Row -->
+          <div class="bg-surface-ice rounded-md px-sm py-xs flex items-center justify-between gap-xs">
+            <div class="flex items-center gap-xs">
+              <button type="button" aria-label="Kurangi Kardus Master" class="w-9 h-9 rounded-sm bg-surface border border-border-platinum text-on-surface font-headline text-title-sm hover:bg-surface-slate-peek">−</button>
+              <span data-design-text-token="headline-md" class="px-xs font-headline text-headline-md text-on-surface tabular-nums">500 pcs</span>
+              <button type="button" aria-label="Tambah Kardus Master" class="w-9 h-9 rounded-sm bg-surface border border-border-platinum text-on-surface font-headline text-title-sm hover:bg-surface-slate-peek">+</button>
+            </div>
+            <button type="button" class="px-sm h-8 rounded-sm bg-stub-rose border border-primary font-headline text-label-sm text-primary tabular-nums">
+              Sisa 500
+            </button>
+          </div>
+        </article>
+
+      </section>
+
+      <!-- 4. Delivery Document, Freight Cost & Dual Kamera + Upload File Options -->
+      <section aria-label="Dokumen Pengiriman dan Ongkir" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex flex-col gap-xs">
+          <label for="sj-dokumen" data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            No. dokumen / surat jalan supplier
+          </label>
+          <input id="sj-dokumen" type="text" value="SJ-PJ/2611/0331" class="w-full h-11 px-md rounded-md bg-surface-ice border border-border-platinum font-headline text-body-sm text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <label for="ongkir-po" data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            Alokasi ongkir PO (Rp)
+          </label>
+          <input id="ongkir-po" type="text" value="Rp 250.000" class="w-full h-11 px-md rounded-md bg-surface-ice border border-border-platinum font-headline text-body-sm text-on-surface tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted text-balance">
+            Dialokasikan proporsional ke 2 SKU yang masuk hari ini
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-sm">
+          <div class="grid grid-cols-2 gap-sm">
+            <button type="button" class="h-11 rounded-md bg-surface border border-border-platinum flex items-center justify-center gap-xs hover:bg-surface-ice transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">photo_camera</span>
+              <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">Kamera</span>
+            </button>
+            <button type="button" class="h-11 rounded-md bg-surface border border-border-platinum flex items-center justify-center gap-xs hover:bg-surface-ice transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">upload_file</span>
+              <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">Upload File</span>
+            </button>
+          </div>
+
+          <div class="bg-surface-ice rounded-md px-md py-sm flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <span class="w-8 h-8 rounded-sm bg-primary-container text-primary inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                <span class="material-symbols-outlined text-[18px]">description</span>
+              </span>
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface truncate">
+                  sj_cv_plastik_jaya_30nov.jpg
+                </span>
+                <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container tabular-nums">
+                  184 KB · No SJ cocok
+                </span>
+              </div>
+            </div>
+            <button type="button" aria-label="Hapus lampiran" class="w-7 h-7 rounded-full text-on-surface-muted hover:bg-surface-slate-peek inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 5. Bottom CTA -->
+    <div class="w-full bg-surface border-t border-border-platinum px-page-margin py-md mt-md">
+      <button type="button" class="w-full h-12 rounded-xl bg-primary text-on-primary font-headline text-label-lg shadow-sm hover:bg-primary-deep transition-colors duration-state-change tabular-nums">
+        Simpan Penerimaan (2 SKU · 10.350 pcs)
+      </button>
+    </div>
+
+  </div>
+
+
+</body></html>

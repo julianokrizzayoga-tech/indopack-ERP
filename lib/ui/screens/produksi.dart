@@ -17,6 +17,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/stitch_exact_components.dart';
 import 'galat_sinkron.dart';
 
 const _poinQc = ['Warna sesuai pesanan', 'Posisi & ukuran logo sesuai desain', 'Cetakan tidak luntur / belang', 'Jumlah sesuai target'];
@@ -61,6 +62,49 @@ class ProduksiScreen extends StatefulWidget {
 class _ProduksiScreenState extends State<ProduksiScreen> {
   LocalDate _hari = LocalDate.now();
 
+  void _menuProduksi(BuildContext context, HasilJadwal h) {
+    showGkSheet<void>(
+      context,
+      title: 'Alat & Jadwal Produksi',
+      builder: (ctx) => Column(
+        children: [
+          GkTile(
+            leading: const IconBox(Icons.view_list_rounded, soft: Soft.sky),
+            title: 'Papan status semua tugas',
+            onTap: () {
+              Navigator.pop(ctx);
+              bukaRute(context, 'papan_produksi');
+            },
+          ),
+          GkTile(
+            leading: const IconBox(Icons.view_timeline_rounded, soft: Soft.amber),
+            title: 'Jadwal per mesin (Gantt)',
+            onTap: () {
+              Navigator.pop(ctx);
+              bukaRute(context, 'gantt_produksi');
+            },
+          ),
+          GkTile(
+            leading: const IconBox(Icons.content_copy_rounded, soft: Soft.ok),
+            title: 'Salin jadwal untuk WhatsApp',
+            onTap: () {
+              Navigator.pop(ctx);
+              _salin(context, h);
+            },
+          ),
+          GkTile(
+            leading: const IconBox(Icons.insights_rounded, soft: Soft.red),
+            title: 'Laporan produksi',
+            onTap: () {
+              Navigator.pop(ctx);
+              bukaRute(context, 'laporan_produksi');
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
         final repo = gk.repo;
@@ -68,7 +112,6 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
         final h = repo.susunJadwal(repo.getActiveProductionTasks(), gk.db.store.companyProfile);
         final hari = [for (var i = 0; i < 7; i++) LocalDate.now().plusDays(i)];
         final kap = h.kapasitas(_hari), beban = h.beban[_hari] ?? 0;
-        // Urut jam dinding: slot paling awal = paling urgent.
         final antri = h.tugas.where((t) => t.rencana.perHari.containsKey(_hari)).toList()
           ..sort((x, y) {
             DateTime m(JadwalTask t) => t.rencana.segmen.firstWhere((s) => s.tanggal == _hari).mulai;
@@ -78,228 +121,379 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
         final kendala = gk.db.store.productionTasks.values.where((t) => t.status == 'Terkendala').toList();
         final jamKerja = (gk.db.store.companyProfile?.jamKerjaHarian ?? '09:00-17:00').split(';').first.replaceAll('-', '–');
         final selesai = gk.db.store.productionTasks.values.where((t) => t.status == 'Selesai' && _hariIni(t.selesaiTimestamp)).toList();
-        // Hari ini: jam kerja yang sudah lewat tidak bisa dipakai lagi.
         double lewat(LocalDate d) => d == LocalDate.now() ? JadwalProduksi.offsetDari(DateTime.now(), a) : 0.0;
         final sisa = math.max(0, kap - beban - lewat(_hari)).toDouble();
         final tglPilih = _hari.toDateTime();
-        return GkPage(
-          title: 'Produksi',
-          subtitle: '$jamKerja · ${desimal(a.jamKerjaPerHari)} jam/hari · Sen–Jum',
-          actions: [
-            GkIconButton(icon: Icons.power_settings_new_rounded, label: 'Mesin berhenti', onTap: () => mesinBerhentiSheet(context)),
-            GkIconButton(icon: Icons.view_list_rounded, label: 'Papan status semua tugas', onTap: () => bukaRute(context, 'papan_produksi')),
-            GkIconButton(icon: Icons.view_timeline_rounded, label: 'Jadwal per mesin (Gantt)', onTap: () => bukaRute(context, 'gantt_produksi')),
-            GkIconButton(icon: Icons.content_copy_rounded, label: 'Salin jadwal untuk WhatsApp', onTap: () => _salin(context, h)),
-            GkIconButton(icon: Icons.insights_rounded, label: 'Laporan produksi', onTap: () => bukaRute(context, 'laporan_produksi')),
-          ],
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
-          children: [
-            SizedBox(
-              height: 78,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                itemCount: hari.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, i) {
-                  final d = hari[i];
-                  final k = h.kapasitas(d), b = h.beban[d] ?? 0;
-                  final khusus = a.jamKhusus.containsKey(d);
-                  final label = k <= 0 ? 'libur' : (khusus ? 'khusus ${desimal(k)} j' : 'sisa ${desimal(math.max(0, k - b - lewat(d)).toDouble())} j');
-                  return _DayChip(
-                    hari: hariPendek[d.weekday - 1],
-                    label: label,
-                    isi: k <= 0 ? 0 : b / k,
-                    on: d == _hari,
-                    off: k <= 0,
-                    onTap: () => setState(() => _hari = d),
-                  );
-                },
-              ),
-            ),
-            if (gk.local.box.get('mesin_berhenti') case final Map b) ...[
-              gap10,
-              GkCard(
-                child: Row(children: [
-                  const IconBox(Icons.power_off_rounded, soft: Soft.red),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      '${gk.repo.mesinAktif().where((m) => m.id == b['mesin']).firstOrNull?.nama ?? 'Mesin'} berhenti sejak ${_jamMenit(DateTime.fromMillisecondsSinceEpoch(b['mulai'] as int))} · ${b['alasan']}',
-                      style: tB,
-                    ),
+        final mesinCount = gk.repo.mesinAktif().length;
+        final pctBeban = kap <= 0 ? 0.0 : (beban / kap).clamp(0.0, 1.0);
+        final berjalan = h.tugas.where((t) => t.task.status == 'Proses').firstOrNull;
+
+        return Scaffold(
+          backgroundColor: GK.ground,
+          body: SafeArea(
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  decoration: BoxDecoration(
+                    color: GK.surface,
+                    border: Border(bottom: BorderSide(color: GK.line)),
                   ),
-                  GkButton('Jalan lagi', kind: BtnKind.tonal, small: true, onTap: () async {
-                    await gk.act(context, (r) => r.catatBerhenti(b['mesin'] as String, DateTime.fromMillisecondsSinceEpoch(b['mulai'] as int), DateTime.now(), b['alasan'] as String),
-                        done: 'Mesin jalan lagi · waktu berhenti tercatat');
-                    await gk.local.box.delete('mesin_berhenti');
-                    gk.ubahTampilan();
-                  }),
-                ]),
-              ),
-            ],
-            gap14,
-            GkCard(
-              leafL: true,
-              tone: Tone.red,
-              padding: const EdgeInsets.all(18),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${hariPanjang[_hari.weekday - 1]}, ${tglPendek(tglPilih)}', style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
-                    Text(kap <= 0 ? 'Libur' : '${desimal(beban)} / ${desimal(kap)} jam', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                    Text(kap <= 0 ? 'Tidak ada jam kerja' : 'Sisa ${desimal(sisa)} jam · muat ±${angka(sisa * a.pcsPerJamCup)} cup',
-                        style: TextStyle(color: GK.onRed, fontSize: 12)),
-                    const SizedBox(height: 12),
-                    if (gk.lihatSemua)
-                      Material(
-                        color: GK.surface,
-                        shape: const StadiumBorder(),
-                        child: InkWell(
-                          customBorder: const StadiumBorder(),
-                          onTap: () => aturJamSheet(context, _hari),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Icon(Icons.more_time_rounded, color: GK.red, size: 20),
-                              SizedBox(width: 6),
-                              Text('Atur jam', style: TextStyle(color: GK.red, fontWeight: FontWeight.w700)),
-                            ]),
-                          ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Produksi Sablon',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w700, color: GK.ink),
+                            ),
+                            Text(
+                              '$mesinCount Mesin · $jamKerja · ${desimal(a.jamKerjaPerHari)} jam/hari',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: GK.muted),
+                            ),
+                          ],
                         ),
                       ),
-                  ]),
-                ),
-                GkRing(
-                  value: kap <= 0 ? 0 : beban / kap,
-                  color: Colors.white,
-                  track: const Color(0x40FFFFFF),
-                  fill: const Color(0xFFA11420),
-                  center: Text(kap <= 0 ? '—' : '${(beban / kap * 100).round()}%',
-                      style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-                ),
-              ]),
-            ),
-            if (terancam.isNotEmpty) ...[
-              gap14,
-              GkCard(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  GkBanner(
-                    icon: Icons.warning_amber_rounded,
-                    soft: Soft.red,
-                    text: '${terancam.length} tugas diperkirakan lewat deadline: ${terancam.map((t) => t.task.nomorTask).take(4).join(', ')}${terancam.length > 4 ? ', …' : ''}.',
-                  ),
-                  const SizedBox(height: 6),
-                  Text('Pilihan: tambah lembur (Atur jam), geser tugas yang prioritasnya rendah ke slot lain, atau kabari customer perkiraan baru.', style: tSmall),
-                ]),
-              ),
-            ],
-            if (kendala.isNotEmpty) ...[
-              const SectionHeader('Terkendala (keluar dari jadwal)'),
-              GkList(children: [
-                for (final t in kendala)
-                  GkTile(
-                    leading: const IconBox(Icons.report_problem_outlined, soft: Soft.red),
-                    title: '${t.namaBarang} · ${angka(t.qtyTarget)}',
-                    sub: '${t.nomorTask} · ${t.alasanKendala ?? '-'}',
-                    onTap: () => bukaRute(context, 'tugas:${t.id}'),
-                    trailing: GkButton('Lanjutkan', kind: BtnKind.tonal, small: true, onTap: () => gk.act(context, (r) => r.lanjutkanTugas(t.id), done: '${t.nomorTask} kembali ke antrean')),
-                  ),
-              ]),
-            ],
-            // Produksi selesai → langsung kirim dari sini (surat jalan terbit saat dikirim).
-            if (!gk.isOperator)
-              () {
-                final siap = gk.db.store.invoices.values.where(gk.repo.siapDikirim).toList()..sort((a, b) => a.tanggal.compareTo(b.tanggal));
-                if (siap.isEmpty) return const SizedBox.shrink();
-                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SectionHeader('Selesai produksi · siap dikirim (${siap.length})', action: 'Surat jalan', onAction: () => bukaRute(context, 'surat_jalan')),
-                  GkList(children: [
-                    for (final inv in siap.take(5))
-                      GkTile(
-                        leading: const IconBox(Icons.local_shipping_outlined, soft: Soft.ok),
-                        title: namaCustomer(inv.customerId),
-                        subWidget: DocNumber(inv.nomorInvoice),
-                        onTap: () => bukaRute(context, 'order:${inv.id}'),
-                        trailing: GkButton('Kirim', kind: BtnKind.tonal, small: true, onTap: () async {
-                          final d = await gk.repo.getInvoiceWithDetails(inv.id);
-                          if (d != null && context.mounted) await suratJalanSheet(context, d);
-                        }),
-                      ),
-                  ]),
-                ]);
-              }(),
-            ...() {
-              final saran = repo.saranGabung();
-              final gabung = gk.db.store.productionTasks.values.where((t) => t.ikutTugas != null && t.status.toLowerCase() != 'selesai').toList();
-              if (saran.isEmpty && gabung.isEmpty) return const <Widget>[];
-              return <Widget>[
-                const SectionHeader('Gabung screen (desain sama)'),
-                GkList(children: [
-                  for (final s in saran)
-                    GkTile(
-                      leading: const IconBox(Icons.merge_rounded, soft: Soft.ok),
-                      title: '${s.ikut.namaBarang} · ${_customerTask(s.ikut) ?? s.ikut.nomorTask}',
-                      sub: 'Kerjakan setelah ${s.pemimpin.nomorTask} · hemat ${_jam(s.hematJam)} screen · tidak ada yang jadi telat${s.pasti ? '' : ' · cek desain dulu'}',
-                      trailing: GkButton('Gabung', kind: BtnKind.tonal, small: true, onTap: () async {
-                        if (!s.pasti) {
-                          final ya = await confirmDialog(
-                            context,
-                            title: 'Apakah desain sama?',
-                            message: 'Desain ${s.ikut.nomorTask} belum tercatat. Gabung hanya bila logo & warnanya sama dengan ${s.pemimpin.nomorTask} (customer sama), supaya screen tidak dipasang ulang.',
-                            yes: 'Ya, sama',
-                            icon: Icons.merge_rounded,
-                          );
-                          if (!ya || !context.mounted) return;
-                        }
-                        await gk.act(context, (r) => r.gabungTugas(s.ikut.id, s.pemimpin.id), done: '${s.ikut.nomorTask} digabung setelah ${s.pemimpin.nomorTask}');
-                      }),
-                    ),
-                  for (final t in gabung)
-                    GkTile(
-                      leading: const IconBox(Icons.link_rounded, soft: Soft.sky),
-                      title: '${t.namaBarang} · ${_customerTask(t) ?? t.nomorTask}',
-                      sub: 'Digabung setelah ${gk.db.store.productionTasks[t.ikutTugas]?.nomorTask ?? t.ikutTugas}',
-                      trailing: GkButton('Pisahkan', kind: BtnKind.text, small: true, onTap: () => gk.act(context, (r) => r.gabungTugas(t.id, null), done: '${t.nomorTask} dipisahkan')),
-                    ),
-                ]),
-              ];
-            }(),
-            SectionHeader(_hari == LocalDate.now() ? 'Antrian hari ini' : 'Antrian ${tglPendek(tglPilih)}', action: 'Tugas', onAction: () => tugasManualSheet(context)),
-            if (antri.isEmpty && (_hari != LocalDate.now() || selesai.isEmpty))
-              GkCard(child: Text('Tidak ada tugas di hari ini.', style: tMuted))
-            else
-              _Antrian(
-                selesai: _hari == LocalDate.now() ? selesai : const [],
-                tugas: antri,
-                aturan: a,
-                hari: _hari,
-                jadwal: h,
-              ),
-            LiveFuture<(int, String)>(
-              load: _ringkasSisa,
-              loading: const SizedBox.shrink(),
-              builder: (context, s) => s.$1 == 0
-                  ? const SizedBox.shrink()
-                  : Column(children: [
-                      SectionHeader('Sisa sablon customer', action: 'Lihat', onAction: () => bukaRute(context, 'sisa_sablon')),
-                      GkCard(
-                        onTap: () => bukaRute(context, 'sisa_sablon'),
-                        child: Row(children: [
-                          const IconBox(Icons.layers_rounded, soft: Soft.amber, size: 36, tint: true),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text('${angka(s.$1)} cup lebih siap dipakai', style: tB),
-                              Text(s.$2, style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            ]),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: () => mesinBerhentiSheet(context),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: GK.segBg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: GK.line),
                           ),
-                          Icon(Icons.chevron_right_rounded, color: GK.hint),
-                        ]),
+                          child: Icon(Icons.build_outlined, size: 18, color: GK.ink),
+                        ),
                       ),
-                    ]),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: () => _menuProduksi(context, h),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: GK.segBg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: GK.line),
+                          ),
+                          child: Icon(Icons.more_horiz_rounded, size: 18, color: GK.ink),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: GK.red,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 38),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          shape: const StadiumBorder(),
+                          textStyle: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                        onPressed: () => tugasManualSheet(context),
+                        child: const Text('+ Antrean WO'),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+                    children: [
+                      SizedBox(
+                        height: 78,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          clipBehavior: Clip.none,
+                          itemCount: hari.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (context, i) {
+                            final d = hari[i];
+                            final k = h.kapasitas(d), b = h.beban[d] ?? 0;
+                            final khusus = a.jamKhusus.containsKey(d);
+                            final label = k <= 0 ? 'libur' : (khusus ? 'khusus ${desimal(k)} j' : 'sisa ${desimal(math.max(0, k - b - lewat(d)).toDouble())} j');
+                            return _DayChip(
+                              hari: hariPendek[d.weekday - 1],
+                              label: label,
+                              isi: k <= 0 ? 0 : b / k,
+                              on: d == _hari,
+                              off: k <= 0,
+                              onTap: () => setState(() => _hari = d),
+                            );
+                          },
+                        ),
+                      ),
+                      if (gk.local.box.get('mesin_berhenti') case final Map b) ...[
+                        gap10,
+                        GkCard(
+                          child: Row(children: [
+                            const IconBox(Icons.power_off_rounded, soft: Soft.red),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                '${gk.repo.mesinAktif().where((m) => m.id == b['mesin']).firstOrNull?.nama ?? 'Mesin'} berhenti sejak ${_jamMenit(DateTime.fromMillisecondsSinceEpoch(b['mulai'] as int))} · ${b['alasan']}',
+                                style: tB,
+                              ),
+                            ),
+                            GkButton('Jalan lagi', kind: BtnKind.tonal, small: true, onTap: () async {
+                              await gk.act(context, (r) => r.catatBerhenti(b['mesin'] as String, DateTime.fromMillisecondsSinceEpoch(b['mulai'] as int), DateTime.now(), b['alasan'] as String),
+                                  done: 'Mesin jalan lagi · waktu berhenti tercatat');
+                              await gk.local.box.delete('mesin_berhenti');
+                              gk.ubahTampilan();
+                            }),
+                          ]),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+                          ),
+                          boxShadow: const [BoxShadow(color: Color(0x470F172A), blurRadius: 20, offset: Offset(0, 8))],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 9,
+                                      height: 9,
+                                      decoration: BoxDecoration(
+                                        color: berjalan != null ? const Color(0xFF10B981) : (kap <= 0 ? GK.muted : const Color(0xFF60A5FA)),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Text(
+                                      berjalan != null ? '${berjalan.mesin ?? 'Rotary'} · RUNNING' : '${hariPanjang[_hari.weekday - 1]}, ${tglPendek(tglPilih)}',
+                                      style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white),
+                                    ),
+                                  ],
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                  decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(99)),
+                                  child: Text(
+                                    kap <= 0 ? 'Libur' : '${(pctBeban * 100).round()}% Beban',
+                                    style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: const Color(0xFF34D399)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if (berjalan != null) ...[
+                                        Text(berjalan.task.nomorTask, style: const TextStyle(fontSize: 11, color: Color(0xBFFFFFFF))),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _customerTask(berjalan.task) ?? berjalan.task.namaBarang,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${angka(berjalan.task.qtyJadi)} / ${angka(berjalan.task.qtyTarget)} pcs · ${desimal(beban)} / ${desimal(kap)} jam',
+                                          style: const TextStyle(fontSize: 11, color: Color(0xCCFFFFFF)),
+                                        ),
+                                      ] else ...[
+                                        Text(
+                                          kap <= 0 ? 'Hari Libur' : '${desimal(beban)} / ${desimal(kap)} jam',
+                                          style: TextStyle(fontFamily: GK.font, fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          kap <= 0 ? 'Tidak ada jam kerja' : 'Sisa ${desimal(sisa)} jam · muat ±${angka(sisa * a.pcsPerJamCup)} cup',
+                                          style: const TextStyle(fontSize: 11.5, color: Color(0xCCFFFFFF)),
+                                        ),
+                                      ],
+                                      if (gk.lihatSemua) ...[
+                                        const SizedBox(height: 10),
+                                        InkWell(
+                                          onTap: () => aturJamSheet(context, _hari),
+                                          borderRadius: BorderRadius.circular(99),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                            decoration: BoxDecoration(color: GK.surface, borderRadius: BorderRadius.circular(99)),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.more_time_rounded, color: GK.red, size: 16),
+                                                const SizedBox(width: 5),
+                                                Text('Atur jam', style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.red)),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                GkRing(
+                                  value: pctBeban,
+                                  size: 64,
+                                  color: const Color(0xFF10B981),
+                                  track: const Color(0x29FFFFFF),
+                                  fill: const Color(0xFF0F172A),
+                                  center: Text(
+                                    kap <= 0 ? '—' : '${(pctBeban * 100).round()}%',
+                                    style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (terancam.isNotEmpty) ...[
+                        gap14,
+                        GkCard(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            GkBanner(
+                              icon: Icons.warning_amber_rounded,
+                              soft: Soft.red,
+                              text: '${terancam.length} tugas diperkirakan lewat deadline: ${terancam.map((t) => t.task.nomorTask).take(4).join(', ')}${terancam.length > 4 ? ', …' : ''}.',
+                            ),
+                            const SizedBox(height: 6),
+                            Text('Pilihan: tambah lembur (Atur jam), geser tugas yang prioritasnya rendah ke slot lain, atau kabari customer perkiraan baru.', style: tSmall),
+                          ]),
+                        ),
+                      ],
+                      if (kendala.isNotEmpty) ...[
+                        const SectionHeader('Terkendala (keluar dari jadwal)'),
+                        GkList(children: [
+                          for (final t in kendala)
+                            GkTile(
+                              leading: const IconBox(Icons.report_problem_outlined, soft: Soft.red),
+                              title: '${t.namaBarang} · ${angka(t.qtyTarget)}',
+                              sub: '${t.nomorTask} · ${t.alasanKendala ?? '-'}',
+                              onTap: () => bukaRute(context, 'tugas:${t.id}'),
+                              trailing: GkButton('Lanjutkan', kind: BtnKind.tonal, small: true, onTap: () => gk.act(context, (r) => r.lanjutkanTugas(t.id), done: '${t.nomorTask} kembali ke antrean')),
+                            ),
+                        ]),
+                      ],
+                      if (!gk.isOperator)
+                        () {
+                          final siap = gk.db.store.invoices.values.where(gk.repo.siapDikirim).toList()..sort((a, b) => a.tanggal.compareTo(b.tanggal));
+                          if (siap.isEmpty) return const SizedBox.shrink();
+                          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            SectionHeader('Selesai produksi · siap dikirim (${siap.length})', action: 'Surat jalan', onAction: () => bukaRute(context, 'surat_jalan')),
+                            GkList(children: [
+                              for (final inv in siap.take(5))
+                                GkTile(
+                                  leading: const IconBox(Icons.local_shipping_outlined, soft: Soft.ok),
+                                  title: namaCustomer(inv.customerId),
+                                  subWidget: DocNumber(inv.nomorInvoice),
+                                  onTap: () => bukaRute(context, 'order:${inv.id}'),
+                                  trailing: GkButton('Kirim', kind: BtnKind.tonal, small: true, onTap: () async {
+                                    final d = await gk.repo.getInvoiceWithDetails(inv.id);
+                                    if (d != null && context.mounted) await suratJalanSheet(context, d);
+                                  }),
+                                ),
+                            ]),
+                          ]);
+                        }(),
+                      ...() {
+                        final saran = repo.saranGabung();
+                        final gabung = gk.db.store.productionTasks.values.where((t) => t.ikutTugas != null && t.status.toLowerCase() != 'selesai').toList();
+                        if (saran.isEmpty && gabung.isEmpty) return const <Widget>[];
+                        return <Widget>[
+                          const SectionHeader('Gabung screen (desain sama)'),
+                          GkList(children: [
+                            for (final s in saran)
+                              GkTile(
+                                leading: const IconBox(Icons.merge_rounded, soft: Soft.ok),
+                                title: '${s.ikut.namaBarang} · ${_customerTask(s.ikut) ?? s.ikut.nomorTask}',
+                                sub: 'Kerjakan setelah ${s.pemimpin.nomorTask} · hemat ${_jam(s.hematJam)} screen · tidak ada yang jadi telat${s.pasti ? '' : ' · cek desain dulu'}',
+                                trailing: GkButton('Gabung', kind: BtnKind.tonal, small: true, onTap: () async {
+                                  if (!s.pasti) {
+                                    final ya = await confirmDialog(
+                                      context,
+                                      title: 'Apakah desain sama?',
+                                      message: 'Desain ${s.ikut.nomorTask} belum tercatat. Gabung hanya bila logo & warnanya sama dengan ${s.pemimpin.nomorTask} (customer sama), supaya screen tidak dipasang ulang.',
+                                      yes: 'Ya, sama',
+                                      icon: Icons.merge_rounded,
+                                    );
+                                    if (!ya || !context.mounted) return;
+                                  }
+                                  await gk.act(context, (r) => r.gabungTugas(s.ikut.id, s.pemimpin.id), done: '${s.ikut.nomorTask} digabung setelah ${s.pemimpin.nomorTask}');
+                                }),
+                              ),
+                            for (final t in gabung)
+                              GkTile(
+                                leading: const IconBox(Icons.link_rounded, soft: Soft.sky),
+                                title: '${t.namaBarang} · ${_customerTask(t) ?? t.nomorTask}',
+                                sub: 'Digabung setelah ${gk.db.store.productionTasks[t.ikutTugas]?.nomorTask ?? t.ikutTugas}',
+                                trailing: GkButton('Pisahkan', kind: BtnKind.text, small: true, onTap: () => gk.act(context, (r) => r.gabungTugas(t.id, null), done: '${t.nomorTask} dipisahkan')),
+                              ),
+                          ]),
+                        ];
+                      }(),
+                      SectionHeader(_hari == LocalDate.now() ? 'Antrian hari ini' : 'Antrian ${tglPendek(tglPilih)}', action: 'Tugas', onAction: () => tugasManualSheet(context)),
+                      if (antri.isEmpty && (_hari != LocalDate.now() || selesai.isEmpty))
+                        GkCard(child: Text('Tidak ada tugas di hari ini.', style: tMuted))
+                      else
+                        _Antrian(
+                          selesai: _hari == LocalDate.now() ? selesai : const [],
+                          tugas: antri,
+                          aturan: a,
+                          hari: _hari,
+                          jadwal: h,
+                        ),
+                      LiveFuture<(int, String)>(
+                        load: _ringkasSisa,
+                        loading: const SizedBox.shrink(),
+                        builder: (context, s) => s.$1 == 0
+                            ? const SizedBox.shrink()
+                            : Column(children: [
+                                SectionHeader('Sisa sablon customer', action: 'Lihat', onAction: () => bukaRute(context, 'sisa_sablon')),
+                                GkCard(
+                                  onTap: () => bukaRute(context, 'sisa_sablon'),
+                                  child: Row(children: [
+                                    const IconBox(Icons.layers_rounded, soft: Soft.amber, size: 36, tint: true),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                        Text('${angka(s.$1)} cup lebih siap dipakai', style: tB),
+                                        Text(s.$2, style: tSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                      ]),
+                                    ),
+                                    Icon(Icons.chevron_right_rounded, color: GK.hint),
+                                  ]),
+                                ),
+                              ]),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       });
 
@@ -464,67 +658,198 @@ class _KartuTugas extends StatelessWidget {
     final kendala = t.status == 'Terkendala';
     final label = gk.repo.labelUrgensi(j, a);
     final pillUrgensi = _pillUrgensi(label);
-    return GkCard(
-      leaf: true,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      onTap: () => bukaRute(context, 'tugas:${t.id}'),
-      child: Container(
-        decoration: proses ? null : null,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: Text('${t.namaBarang} · ${angka(t.qtyTarget)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
-            if (proses)
-              const Pill('Dikerjakan', soft: Soft.sky)
-            else if (kendala)
-              const Pill('Terkendala', soft: Soft.red)
-            else if (pillUrgensi != null)
-              pillUrgensi
-            else if (lanjut)
-              const Pill('Lanjut besok', soft: Soft.amber),
-          ]),
-          Row(children: [
-            Icon(j.rencana.dikunci ? Icons.lock_rounded : Icons.schedule_rounded, size: 14, color: j.rencana.dikunci ? GK.red : GK.muted),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                '${jamPadaHari(j.rencana, hari)}${j.mesin == null ? '' : ' · ${j.mesin}'}${j.rencana.dikunci ? ' · slot dikunci' : ''}${t.qtyJadi > 0 ? ' · ${angka(t.qtyJadi)} sudah jadi' : ''}',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+    final progress = t.qtyTarget <= 0 ? 0.0 : (t.qtyJadi / t.qtyTarget).clamp(0.0, 1.0);
+    final topFrom = proses ? const Color(0xFFDBEAFE) : (kendala ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7));
+    final topTo = proses ? const Color(0xFFEFF6FF) : (kendala ? const Color(0xFFFEF2F2) : const Color(0xFFFFFBEB));
+    final dotColor = proses ? GK.sky : (kendala ? GK.red : GK.amberMid);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: GK.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0D0F172A), blurRadius: 16, offset: Offset(0, 6))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(17),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: () => bukaRute(context, 'tugas:${t.id}'),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [topFrom, topTo]),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(painter: _HalftonePainter(dotColor.withValues(alpha: 0.10))),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      children: [
+                                        if (proses)
+                                          const Pill('Dikerjakan', soft: Soft.sky)
+                                        else if (kendala)
+                                          const Pill('Terkendala', soft: Soft.red)
+                                        else if (pillUrgensi != null)
+                                          pillUrgensi
+                                        else if (lanjut)
+                                          const Pill('Lanjut besok', soft: Soft.amber)
+                                        else
+                                          const Pill('Antrean', soft: Soft.amber),
+                                        DocNumber(t.nomorTask),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text('${t.namaBarang} · ${angka(t.qtyTarget)}', style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink)),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${_customerTask(t) ?? 'Tugas manual'} · ${jamPadaHari(j.rencana, hari)}${j.mesin == null ? '' : ' · ${j.mesin}'}',
+                                      style: TextStyle(fontSize: 11.5, color: GK.muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.85), shape: BoxShape.circle),
+                                child: GkRing(
+                                  value: progress,
+                                  size: 46,
+                                  color: dotColor,
+                                  track: const Color(0xFFCBD5E1),
+                                  center: Text('${(progress * 100).round()}%', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: dotColor)),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          StackedBar([((screen * 10).round(), GK.amberMid), ((cetak * 10).round(), GK.red)]),
+                          const SizedBox(height: 6),
+                          Wrap(spacing: 14, runSpacing: 4, children: [
+                            _Lg(GK.amberMid, 'Screen ${t.logoBaru ? 'logo baru' : 'ada'} ${_jam(screen)}'),
+                            _Lg(GK.red, 'Cetak ${angka(t.qtyTarget)} · ${_jam(cetak)}'),
+                          ]),
+                          if (lanjut || j.rencana.perHari.length > 1)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text('${_jam(j.jam)} total · ${_jam(hariIni)} di hari ini${j.rencana.selesai != null ? ' · selesai ${tglPendek(j.rencana.selesai!.toDateTime())}' : ''}', style: tSmall),
+                            ),
+                          if ((t.alasanTelat ?? '').isNotEmpty)
+                            Padding(padding: const EdgeInsets.only(top: 8), child: GkBanner(icon: Icons.schedule_rounded, text: 'Telat: ${t.alasanTelat}')),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ]),
-          Row(children: [Flexible(child: Text('${_customerTask(t) ?? 'Tugas manual'} · ', style: tSmall)), DocNumber(t.nomorTask)]),
-          const SizedBox(height: 10),
-          StackedBar([((screen * 10).round(), GK.amberMid), ((cetak * 10).round(), GK.red)]),
-          const SizedBox(height: 6),
-          Wrap(spacing: 14, runSpacing: 4, children: [
-            _Lg(GK.amberMid, 'Screen ${t.logoBaru ? 'logo baru' : 'ada'} ${_jam(screen)}'),
-            _Lg(GK.red, 'Cetak ${angka(t.qtyTarget)} · ${_jam(cetak)}'),
-          ]),
-          if (lanjut || j.rencana.perHari.length > 1)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('${_jam(j.jam)} total · ${_jam(hariIni)} di hari ini${j.rencana.selesai != null ? ' · selesai ${tglPendek(j.rencana.selesai!.toDateTime())}' : ''}', style: tSmall),
+            SizedBox(
+              height: 12,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Column(children: [
+                    Expanded(child: Container(color: topTo)),
+                    Expanded(child: Container(color: GK.segBg)),
+                  ]),
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: CustomPaint(painter: _ProduksiDashedPainter(GK.line)),
+                    ),
+                  ),
+                  Positioned(
+                    left: -6,
+                    child: Container(width: 12, height: 12, decoration: BoxDecoration(color: GK.ground, shape: BoxShape.circle, border: Border.all(color: GK.line))),
+                  ),
+                  Positioned(
+                    right: -6,
+                    child: Container(width: 12, height: 12, decoration: BoxDecoration(color: GK.ground, shape: BoxShape.circle, border: Border.all(color: GK.line))),
+                  ),
+                ],
+              ),
             ),
-          if ((t.alasanTelat ?? '').isNotEmpty)
-            Padding(padding: const EdgeInsets.only(top: 8), child: GkBanner(icon: Icons.schedule_rounded, text: 'Telat: ${t.alasanTelat}')),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (!proses && t.urgency != 'Urgent' && !gk.isOperator)
-              GkButton('Urgent', kind: BtnKind.text, icon: Icons.bolt_rounded, onTap: () => urgentDialog(context, t)),
-            if (!proses && !gk.isOperator)
-              GkButton('Slot', kind: BtnKind.text, icon: Icons.view_timeline_outlined, onTap: () => pindahSlotSheet(context, j, jadwal)),
-            GkIconButton(icon: Icons.report_problem_outlined, label: 'Ada kendala', onTap: () => kendalaSheet(context, t)),
-            if (proses) ...[
-              GkButton('Belum selesai', kind: BtnKind.outline, small: true, onTap: () => progresSheet(context, t)),
-              GkButton('Telat?', kind: BtnKind.outline, small: true, onTap: () => alasanTelatSheet(context, t)),
-              GkButton('Selesai', small: true, icon: Icons.done_all_rounded, onTap: () => selesaiSheet(context, t)),
-            ] else
-              GkButton('Mulai', kind: BtnKind.outline, small: true, icon: Icons.play_arrow_rounded, onTap: () => mulaiTugas(context, t)),
-          ]),
-        ]),
+            Container(
+              width: double.infinity,
+              color: GK.segBg,
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (!proses && t.urgency != 'Urgent' && !gk.isOperator)
+                    GkButton('Urgent', kind: BtnKind.text, icon: Icons.bolt_rounded, onTap: () => urgentDialog(context, t)),
+                  if (!proses && !gk.isOperator)
+                    GkButton('Slot', kind: BtnKind.text, icon: Icons.view_timeline_outlined, onTap: () => pindahSlotSheet(context, j, jadwal)),
+                  GkIconButton(icon: Icons.report_problem_outlined, label: 'Ada kendala', onTap: () => kendalaSheet(context, t)),
+                  if (proses) ...[
+                    GkButton('Belum selesai', kind: BtnKind.outline, small: true, onTap: () => progresSheet(context, t)),
+                    GkButton('Telat?', kind: BtnKind.outline, small: true, onTap: () => alasanTelatSheet(context, t)),
+                    GkButton('Selesai', small: true, icon: Icons.done_all_rounded, onTap: () => selesaiSheet(context, t)),
+                  ] else
+                    GkButton('Mulai', kind: BtnKind.outline, small: true, icon: Icons.play_arrow_rounded, onTap: () => mulaiTugas(context, t)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _HalftonePainter extends CustomPainter {
+  _HalftonePainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = color;
+    for (double y = 6; y < size.height; y += 14) {
+      for (double x = 6; x < size.width; x += 14) {
+        canvas.drawCircle(Offset(x, y), 1.5, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HalftonePainter oldDelegate) => oldDelegate.color != color;
+}
+
+class _ProduksiDashedPainter extends CustomPainter {
+  _ProduksiDashedPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = color..strokeWidth = 1;
+    final y = size.height / 2;
+    for (double x = 0; x < size.width; x += 8) {
+      canvas.drawLine(Offset(x, y), Offset((x + 4).clamp(0, size.width), y), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ProduksiDashedPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class _Lg extends StatelessWidget {
@@ -553,66 +878,131 @@ class TugasSayaScreen extends StatelessWidget {
         final jalan = h.tugas.where((t) => t.task.status == 'Proses').firstOrNull;
         final berikut = h.tugas.where((t) => t.task.status != 'Proses').take(6).toList();
         final selesai = gk.db.store.productionTasks.values.where((t) => t.status == 'Selesai' && _hariIni(t.selesaiTimestamp)).toList();
-        return GkPage(
-          title: 'Tugas saya',
-          subtitle: '${gk.namaPanggil} · ${gk.peranLabel} · ${tglPendek(DateTime.now())}',
-          under: const StatusSinkron(),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
-          children: [
-            if (jalan == null)
-              GkCard(
-                leafL: true,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Belum ada tugas berjalan', style: tTitle),
-                  const SizedBox(height: 4),
-                  Text(berikut.isEmpty ? 'Antrian kosong.' : 'Mulai tugas berikutnya dari daftar di bawah.', style: tMuted),
-                ]),
-              )
-            else
-              _KartuJalan(jalan, a),
-            if (jalan != null) ...[
-              gap14,
-              Two(
-                GkButton('Isi alasan telat', kind: BtnKind.outline, icon: Icons.schedule_rounded, onTap: () => alasanTelatSheet(context, jalan.task)),
-                GkButton('Selesai', icon: Icons.done_all_rounded, onTap: () => selesaiSheet(context, jalan.task)),
-              ),
-              const SizedBox(height: 12),
-              GkCard(
-                onTap: () => bukaRute(context, 'tugas:${jalan.task.id}'),
-                child: Row(children: [
-                  IconBox(Icons.checklist_rounded, soft: Soft.sky, size: 36, tint: true),
-                  SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('QC sablon', style: tB), Text('Warna, posisi, cetakan, jumlah', style: tSmall)])),
-                  Icon(Icons.chevron_right_rounded, color: GK.hint),
-                ]),
-              ),
-            ],
-            SectionHeader('Berikutnya', trailing: Text('urut dari admin', style: tSmall)),
-            if (berikut.isEmpty)
-              GkCard(child: Text('Tidak ada antrian.', style: tMuted))
-            else
-              GkList(children: [
-                for (var i = 0; i < berikut.length; i++)
-                  GkTile(
-                    leading: CircleAvatar(radius: 14, backgroundColor: GK.ground, child: Text('${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: GK.ink))),
-                    title: '${berikut[i].task.namaBarang} · ${angka(berikut[i].task.qtyTarget)}',
-                    sub: '${_customerTask(berikut[i].task) ?? 'Manual'} · ${_jam(berikut[i].jam)}',
-                    onTap: () => bukaRute(context, 'tugas:${berikut[i].task.id}'),
-                    trailing: jalan == null ? GkButton('Mulai', kind: BtnKind.outline, small: true, onTap: () => mulaiTugas(context, berikut[i].task)) : null,
+        final nama = gk.namaPanggil;
+        final inisial = nama.trim().isEmpty ? 'OP' : nama.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
+
+        return Scaffold(
+          backgroundColor: GK.ground,
+          body: SafeArea(
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  decoration: BoxDecoration(
+                    color: GK.surface,
+                    border: Border(bottom: BorderSide(color: GK.line)),
                   ),
-              ]),
-            if (selesai.isNotEmpty) ...[
-              const SectionHeader('Selesai hari ini'),
-              GkList(children: [
-                for (final t in selesai)
-                  GkTile(
-                    leading: const IconBox(Icons.check_rounded, soft: Soft.ok),
-                    title: '${t.namaBarang} · ${angka(t.qtyTarget)}',
-                    sub: [if (t.qtyReject > 0) 'reject ${t.qtyReject}', if (t.qtyLebih > 0) 'lebih ${t.qtyLebih}'].join(' · '),
+                  child: Row(
+                    children: [
+                      const StitchLogoAvatar(size: 40),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Halo, $nama',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w700, color: GK.ink),
+                            ),
+                            Text(
+                              '${gk.peranLabel} · ${tglPendek(DateTime.now())}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: GK.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: GK.skySoft, borderRadius: BorderRadius.circular(99)),
+                        child: Text(
+                          jalan != null ? 'WO Aktif' : 'Siap Kerja',
+                          style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.sky),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 38,
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: GK.redSoft,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: GK.red.withValues(alpha: 0.25)),
+                        ),
+                        child: Text(inisial, style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w800, color: GK.red)),
+                      ),
+                    ],
                   ),
-              ]),
-            ],
-          ],
+                ),
+                if (gk.syncState == SyncState.gagal) const StatusSinkron(),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
+                    children: [
+                      if (jalan == null)
+                        GkCard(
+                          leafL: true,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('Belum ada tugas berjalan', style: tTitle),
+                            const SizedBox(height: 4),
+                            Text(berikut.isEmpty ? 'Antrian kosong.' : 'Mulai tugas berikutnya dari daftar di bawah.', style: tMuted),
+                          ]),
+                        )
+                      else
+                        _KartuJalan(jalan, a),
+                      if (jalan != null) ...[
+                        gap14,
+                        Two(
+                          GkButton('Isi alasan telat', kind: BtnKind.outline, icon: Icons.schedule_rounded, onTap: () => alasanTelatSheet(context, jalan.task)),
+                          GkButton('Selesai', icon: Icons.done_all_rounded, onTap: () => selesaiSheet(context, jalan.task)),
+                        ),
+                        const SizedBox(height: 12),
+                        GkCard(
+                          onTap: () => bukaRute(context, 'tugas:${jalan.task.id}'),
+                          child: Row(children: [
+                            IconBox(Icons.checklist_rounded, soft: Soft.sky, size: 36, tint: true),
+                            SizedBox(width: 12),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('QC sablon', style: tB), Text('Warna, posisi, cetakan, jumlah', style: tSmall)])),
+                            Icon(Icons.chevron_right_rounded, color: GK.hint),
+                          ]),
+                        ),
+                      ],
+                      SectionHeader('Berikutnya', trailing: Text('urut dari admin', style: tSmall)),
+                      if (berikut.isEmpty)
+                        GkCard(child: Text('Tidak ada antrian.', style: tMuted))
+                      else
+                        GkList(children: [
+                          for (var i = 0; i < berikut.length; i++)
+                            GkTile(
+                              leading: CircleAvatar(radius: 14, backgroundColor: GK.ground, child: Text('${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: GK.ink))),
+                              title: '${berikut[i].task.namaBarang} · ${angka(berikut[i].task.qtyTarget)}',
+                              sub: '${_customerTask(berikut[i].task) ?? 'Manual'} · ${_jam(berikut[i].jam)}',
+                              onTap: () => bukaRute(context, 'tugas:${berikut[i].task.id}'),
+                              trailing: jalan == null ? GkButton('Mulai', kind: BtnKind.outline, small: true, onTap: () => mulaiTugas(context, berikut[i].task)) : null,
+                            ),
+                        ]),
+                      if (selesai.isNotEmpty) ...[
+                        const SectionHeader('Selesai hari ini'),
+                        GkList(children: [
+                          for (final t in selesai)
+                            GkTile(
+                              leading: const IconBox(Icons.check_rounded, soft: Soft.ok),
+                              title: '${t.namaBarang} · ${angka(t.qtyTarget)}',
+                              sub: [if (t.qtyReject > 0) 'reject ${t.qtyReject}', if (t.qtyLebih > 0) 'lebih ${t.qtyLebih}'].join(' · '),
+                            ),
+                        ]),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       });
 }
@@ -631,40 +1021,127 @@ class _KartuJalan extends StatelessWidget {
     final warna = inv == null
         ? ''
         : itemsOf(inv.id).where((x) => x.kodeBarang == t.kodeBarang).map((x) => [x.warnaSablon, x.warnaSablon2].whereType<String>().where((w) => w != '-').join(' + ')).firstOrNull ?? '';
-    return GkCard(
-      leafL: true,
-      tone: Tone.red,
-      padding: const EdgeInsets.all(18),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Pill('Sedang jalan', soft: Soft.white, icon: Icons.play_arrow_rounded),
-          const Spacer(),
-          Text(t.nomorTask, style: TextStyle(fontFamily: GK.mono, fontSize: 12, color: GK.onRed, fontWeight: FontWeight.w600)),
-        ]),
-        const SizedBox(height: 10),
-        Text('${t.namaBarang}\n${angka(t.qtyTarget)} cup', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2)),
-        const SizedBox(height: 4),
-        Text([_customerTask(t) ?? 'Tugas manual', if (warna.isNotEmpty) warna, if (t.logoBaru) 'logo baru'].join(' · '),
-            style: TextStyle(color: GK.onRed, fontSize: 12)),
-        Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 14, 0, 12)),
-        Row(children: [
-          GkRing(
-            value: j.jam <= 0 ? 0 : jalan / j.jam,
-            size: 56,
-            color: Colors.white,
-            track: const Color(0x40FFFFFF),
-            fill: const Color(0xFFA11420),
-            center: Text('${(j.jam <= 0 ? 0 : jalan / j.jam * 100).clamp(0, 100).round()}%', style: const TextStyle(color: Colors.white)),
+    final pct = t.qtyTarget <= 0 ? (j.jam <= 0 ? 0.0 : (jalan / j.jam).clamp(0.0, 1.0)) : (t.qtyJadi / t.qtyTarget).clamp(0.0, 1.0);
+    final sisaTarget = math.max(0, t.qtyTarget - t.qtyJadi);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: GK.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0D0F172A), blurRadius: 16, offset: Offset(0, 6))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(t.nomorTask, style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontFeatures: const [FontFeature.tabularFigures()], color: GK.muted)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(color: GK.skySoft, borderRadius: BorderRadius.circular(99)),
+                child: Text('Sedang Cetak', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.sky)),
+              ),
+            ],
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(mulai == null ? 'Belum dimulai' : '${_jam(jalan)} berjalan', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              Text('Rencana ${_jam(j.jam)}${jalan > j.jam ? ' · telat ${_jam(jalan - j.jam)}' : ''}', style: TextStyle(color: GK.onRed, fontSize: 12)),
-            ]),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.namaBarang,
+                      style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w700, color: GK.ink, height: 1.25),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${_customerTask(t) ?? 'Tugas manual'} · Target ${angka(t.qtyTarget)} pcs',
+                      style: TextStyle(fontSize: 12, color: GK.muted),
+                    ),
+                    if (warna.isNotEmpty || t.logoBaru) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          if (warna.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: GK.segBg,
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(color: GK.line),
+                              ),
+                              child: Text(warna, style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.ink)),
+                            ),
+                          if (t.logoBaru)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                              decoration: BoxDecoration(color: GK.amberSoft, borderRadius: BorderRadius.circular(99)),
+                              child: Text('Logo Baru', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: GK.amber)),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              GkRing(
+                value: pct,
+                size: 80,
+                color: GK.ok,
+                track: GK.grid,
+                center: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('${(pct * 100).round()}%', style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: GK.ink)),
+                    Text('Target', style: TextStyle(fontSize: 10, color: GK.muted)),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ]),
-      ]),
+          const SizedBox(height: 12),
+          Container(height: 1, color: GK.line),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Target WO', style: TextStyle(fontSize: 10.5, color: GK.muted)),
+                    Text('${angka(t.qtyTarget)} pcs', style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: GK.ink)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Sudah Jadi', style: TextStyle(fontSize: 10.5, color: GK.muted)),
+                    Text('${angka(t.qtyJadi)} pcs', style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('Sisa Target', style: TextStyle(fontSize: 10.5, color: GK.muted)),
+                    Text('${angka(sisaTarget)} pcs', style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: GK.red)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

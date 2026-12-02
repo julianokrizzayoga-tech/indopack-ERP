@@ -211,6 +211,8 @@ void main() {
 
     final item = find.textContaining('Bayar listrik November');
     await tester.scrollUntilVisible(item, 200, scrollable: find.byType(Scrollable).first);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -140));
+    await tester.pumpAndSettle();
     await tester.tap(item);
     await tester.pumpAndSettle();
 

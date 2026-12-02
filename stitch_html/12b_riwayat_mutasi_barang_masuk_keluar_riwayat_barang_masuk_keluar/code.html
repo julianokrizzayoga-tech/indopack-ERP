@@ -1,0 +1,430 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>12B_Riwayat_Mutasi_Barang_Masuk_Keluar — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-2xl flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali ke Gudang &amp; Stok FIFO" class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Riwayat Barang Masuk &amp; Keluar
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            Log Mutasi Kartu Stok FIFO · 86 SKU
+          </p>
+        </div>
+      </div>
+
+      <button type="button" aria-label="Ekspor Rekap Mutasi" class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">download</span>
+      </button>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Search Pill, 3-Tab Segmented Movement Switcher, & Period/Source Dropdowns -->
+      <section aria-label="Pencarian dan Filter Mutasi Stok" class="flex flex-col gap-sm">
+        <!-- Search Pill -->
+        <label class="relative flex items-center w-full">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-muted absolute left-3.5 pointer-events-none" aria-hidden="true">search</span>
+          <input id="search-mutasi" type="search" placeholder="Cari nama SKU, kode barang, No. PO, atau No. SJ..." aria-label="Cari nama SKU, kode barang, No. PO, atau No. SJ" class="w-full h-11 pl-10 pr-md rounded-xl bg-surface border border-border-platinum text-body-sm text-on-surface placeholder:text-on-surface-muted shadow-[0_2px_8px_rgba(15,23,42,0.04)] focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+        </label>
+
+        <!-- 3-Tab Segmented Pill Switcher -->
+        <div role="tablist" aria-label="Filter Arah Mutasi" class="min-h-11 bg-surface-slate-peek rounded-full p-xs grid grid-cols-3 gap-xs">
+          <button type="button" role="tab" aria-selected="true" data-filter="semua" class="tab-mutasi h-full py-1.5 px-sm rounded-full bg-primary text-on-primary font-headline text-label-md transition-colors duration-state-change">
+            Semua
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-filter="masuk" class="tab-mutasi h-full py-1.5 px-sm rounded-full text-on-surface-muted hover:text-on-surface font-label text-label-md transition-colors duration-state-change">
+            Barang Masuk
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-filter="keluar" class="tab-mutasi h-full py-1.5 px-sm rounded-full text-on-surface-muted hover:text-on-surface font-label text-label-md transition-colors duration-state-change">
+            Barang Keluar
+          </button>
+        </div>
+
+        <!-- Two Equal Scroll-Picker Dropdowns -->
+        <div class="grid grid-cols-2 gap-sm">
+          <div class="relative">
+            <select aria-label="Periode Mutasi" class="w-full h-11 pl-md pr-8 rounded-xl bg-surface border border-border-platinum font-label text-label-sm text-on-surface appearance-none shadow-[0_2px_8px_rgba(15,23,42,0.04)] focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+              <option value="bulan-ini" selected>Periode: Bulan Ini</option>
+              <option value="hari-ini">Periode: Hari Ini</option>
+              <option value="7-hari">Periode: 7 Hari Terakhir</option>
+              <option value="bulan-lalu">Periode: Bulan Lalu</option>
+              <option value="custom">Periode: Pilih Tanggal</option>
+            </select>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">expand_more</span>
+          </div>
+
+          <div class="relative">
+            <select aria-label="Sumber Mutasi" class="w-full h-11 pl-md pr-8 rounded-xl bg-surface border border-border-platinum font-label text-label-sm text-on-surface appearance-none shadow-[0_2px_8px_rgba(15,23,42,0.04)] focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+              <option value="semua" selected>Sumber: Semua Mutasi</option>
+              <option value="po">Terima PO Supplier</option>
+              <option value="sj">Surat Jalan Kirim</option>
+              <option value="produksi">Hasil Produksi Sablon</option>
+              <option value="reject">Reject / Afkir QC</option>
+              <option value="opname">Stok Opname</option>
+            </select>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">expand_more</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Semantic Tinted KPI Cards with Sparklines -->
+      <section aria-label="Ringkasan Total Barang Masuk dan Keluar" class="grid grid-cols-2 gap-sm items-stretch">
+        <div class="bg-success-container rounded-2xl border border-success/25 px-md py-md flex flex-col justify-between gap-xs shadow-[0_6px_16px_rgba(13,138,78,0.08)]">
+          <div class="flex items-center justify-between gap-xs">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container">
+              Masuk
+            </span>
+            <span class="w-6 h-6 rounded-full bg-surface text-on-success-container inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">south_west</span>
+            </span>
+          </div>
+          <span data-design-text-token="title-md" class="font-headline text-title-md text-on-success-container tabular-nums">
+            +65.000 pcs
+          </span>
+          <svg viewBox="0 0 120 26" class="w-full h-6" aria-hidden="true">
+            <defs>
+              <linearGradient id="mInGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0D8A4E" stop-opacity="0.28"></stop>
+                <stop offset="100%" stop-color="#0D8A4E" stop-opacity="0"></stop>
+              </linearGradient>
+            </defs>
+            <path d="M0 22 L25 17 L50 19 L75 10 L100 12 L120 4 L120 26 L0 26 Z" fill="url(#mInGrad)"></path>
+            <path d="M0 22 L25 17 L50 19 L75 10 L100 12 L120 4" fill="none" stroke="#0D8A4E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </div>
+
+        <div class="bg-primary-container rounded-2xl border border-primary/20 px-md py-md flex flex-col justify-between gap-xs shadow-[0_6px_16px_rgba(155,11,36,0.08)]">
+          <div class="flex items-center justify-between gap-xs">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-primary">
+              Keluar
+            </span>
+            <span class="w-6 h-6 rounded-full bg-surface text-primary inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">north_east</span>
+            </span>
+          </div>
+          <span data-design-text-token="title-md" class="font-headline text-title-md text-primary tabular-nums">
+            −42.500 pcs
+          </span>
+          <svg viewBox="0 0 120 26" class="w-full h-6" aria-hidden="true">
+            <defs>
+              <linearGradient id="mOutGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#9B0B24" stop-opacity="0.24"></stop>
+                <stop offset="100%" stop-color="#9B0B24" stop-opacity="0"></stop>
+              </linearGradient>
+            </defs>
+            <path d="M0 8 L25 13 L50 10 L75 17 L100 14 L120 21 L120 26 L0 26 Z" fill="url(#mOutGrad)"></path>
+            <path d="M0 8 L25 13 L50 10 L75 17 L100 14 L120 21" fill="none" stroke="#9B0B24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </div>
+      </section>
+
+      <!-- 4. Individual Two-Tone Split Bento Ticket Cards -->
+      <section aria-label="Log Mutasi Harian" class="flex flex-col gap-md">
+
+        <!-- Section Date Pill -->
+        <div class="flex items-center justify-between px-xs">
+          <span data-design-text-token="label-md" class="px-md py-1 rounded-full bg-surface border border-border-platinum font-headline text-label-md text-on-surface-muted tabular-nums shadow-[0_2px_6px_rgba(15,23,42,0.03)]">
+            Hari Ini · 30-11-2026
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            3 Mutasi
+          </span>
+        </div>
+
+        <!-- Card 1: Barang Masuk · Terima PO (4px Emerald Spine) -->
+        <article data-direction="masuk" class="mutasi-row bg-surface rounded-3xl border border-border-platinum border-l-4 border-l-on-success-container shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="px-lg pt-md pb-sm flex items-start justify-between gap-sm">
+            <div class="flex items-start gap-sm min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCcWFoUKATO0IsKWczyhk8zki2QM7V9exzmwkgbLBb2QrQrut0HPWfHR3l21hL_NCom1FgLHKMs_UrsGtMsHrBvAoJ5V-fHPqEPZTSEBl_LMzGILEJWiHbCF7OEr_fkPxXCGHPppl1Qfl0Rz272S2EV-nuH-gs0Y-3RSJcgRFm1aPp_6QXvXHSzvbcG7eRG8j153CJUd7G9rCRskimCt7U1MNmL2XA1K-KGFp9AI-NM7AgJWDzN2IHhbxKQCA" alt="Cup PET 16oz Oval" class="w-10 h-10 rounded-xl object-cover bg-surface-ice border border-border-platinum shrink-0 mt-0.5">
+              <div class="flex flex-col gap-xs min-w-0">
+                <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                  Cup PET 16oz Oval (92mm)
+                </h2>
+                <span data-design-text-token="label-sm" class="inline-flex self-start px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                  Masuk · Terima PO
+                </span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                  Batch #2 · @ Rp 547/pcs
+                </span>
+              </div>
+            </div>
+
+            <div class="flex flex-col items-end shrink-0 text-right">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-on-success-container tabular-nums whitespace-nowrap">
+                +25.000
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container">
+                pcs
+              </span>
+            </div>
+          </div>
+
+          <!-- Perforated Ticket Divider -->
+          <div class="relative flex items-center">
+            <span class="w-3 h-6 rounded-r-full bg-surface-platinum border-y border-r border-border-platinum -ml-px shrink-0" aria-hidden="true"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-xs"></div>
+            <span class="w-3 h-6 rounded-l-full bg-surface-platinum border-y border-l border-border-platinum -mr-px shrink-0" aria-hidden="true"></span>
+          </div>
+
+          <!-- Bottom Audit Stub -->
+          <footer class="bg-surface-ice px-lg py-sm flex items-center justify-between gap-sm tabular-nums">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface whitespace-nowrap">
+              Stok: 20.000 → 45.000 pcs
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted whitespace-nowrap">
+              PO/IPL/2026/11/0031 · 14:20
+            </span>
+          </footer>
+        </article>
+
+        <!-- Card 2: Barang Keluar · Surat Jalan (4px Crimson Spine) -->
+        <article data-direction="keluar" class="mutasi-row bg-surface rounded-3xl border border-border-platinum border-l-4 border-l-primary shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="px-lg pt-md pb-sm flex items-start justify-between gap-sm">
+            <div class="flex items-start gap-sm min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCcWFoUKATO0IsKWczyhk8zki2QM7V9exzmwkgbLBb2QrQrut0HPWfHR3l21hL_NCom1FgLHKMs_UrsGtMsHrBvAoJ5V-fHPqEPZTSEBl_LMzGILEJWiHbCF7OEr_fkPxXCGHPppl1Qfl0Rz272S2EV-nuH-gs0Y-3RSJcgRFm1aPp_6QXvXHSzvbcG7eRG8j153CJUd7G9rCRskimCt7U1MNmL2XA1K-KGFp9AI-NM7AgJWDzN2IHhbxKQCA" alt="Cup PET 16oz Oval" class="w-10 h-10 rounded-xl object-cover bg-surface-ice border border-border-platinum shrink-0 mt-0.5">
+              <div class="flex flex-col gap-xs min-w-0">
+                <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                  Cup PET 16oz Oval (92mm)
+                </h2>
+                <span data-design-text-token="label-sm" class="inline-flex self-start px-sm py-0.5 rounded-full bg-stub-rose text-primary font-label text-label-sm">
+                  Keluar · Surat Jalan
+                </span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+                  Kopi Kenangan Mitra JKT
+                </span>
+              </div>
+            </div>
+
+            <div class="flex flex-col items-end shrink-0 text-right">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-primary tabular-nums whitespace-nowrap">
+                −5.000
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">
+                pcs
+              </span>
+            </div>
+          </div>
+
+          <!-- Perforated Ticket Divider -->
+          <div class="relative flex items-center">
+            <span class="w-3 h-6 rounded-r-full bg-surface-platinum border-y border-r border-border-platinum -ml-px shrink-0" aria-hidden="true"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-xs"></div>
+            <span class="w-3 h-6 rounded-l-full bg-surface-platinum border-y border-l border-border-platinum -mr-px shrink-0" aria-hidden="true"></span>
+          </div>
+
+          <!-- Bottom Audit Stub -->
+          <footer class="bg-surface-ice px-lg py-sm flex items-center justify-between gap-sm tabular-nums">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface whitespace-nowrap">
+              Stok: 25.000 → 20.000 pcs
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted whitespace-nowrap">
+              SJ/IPL/2026/11/0089 · 11:05
+            </span>
+          </footer>
+        </article>
+
+        <!-- Card 3: Barang Keluar · Reject QC (4px Crimson Spine) -->
+        <article data-direction="keluar" class="mutasi-row bg-surface rounded-3xl border border-border-platinum border-l-4 border-l-primary shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="px-lg pt-md pb-sm flex items-start justify-between gap-sm">
+            <div class="flex items-start gap-sm min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCcWFoUKATO0IsKWczyhk8zki2QM7V9exzmwkgbLBb2QrQrut0HPWfHR3l21hL_NCom1FgLHKMs_UrsGtMsHrBvAoJ5V-fHPqEPZTSEBl_LMzGILEJWiHbCF7OEr_fkPxXCGHPppl1Qfl0Rz272S2EV-nuH-gs0Y-3RSJcgRFm1aPp_6QXvXHSzvbcG7eRG8j153CJUd7G9rCRskimCt7U1MNmL2XA1K-KGFp9AI-NM7AgJWDzN2IHhbxKQCA" alt="Cup PP Oval 14oz" class="w-10 h-10 rounded-xl object-cover bg-surface-ice border border-border-platinum shrink-0 mt-0.5">
+              <div class="flex flex-col gap-xs min-w-0">
+                <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                  Cup PP Oval 14oz
+                </h2>
+                <span data-design-text-token="label-sm" class="inline-flex self-start px-sm py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                  Keluar · Reject QC
+                </span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+                  Mesin Rotary 01 · Operator Dani
+                </span>
+              </div>
+            </div>
+
+            <div class="flex flex-col items-end shrink-0 text-right">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-on-warning-container tabular-nums whitespace-nowrap">
+                −80
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-warning-container">
+                pcs
+              </span>
+            </div>
+          </div>
+
+          <!-- Perforated Ticket Divider -->
+          <div class="relative flex items-center">
+            <span class="w-3 h-6 rounded-r-full bg-surface-platinum border-y border-r border-border-platinum -ml-px shrink-0" aria-hidden="true"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-xs"></div>
+            <span class="w-3 h-6 rounded-l-full bg-surface-platinum border-y border-l border-border-platinum -mr-px shrink-0" aria-hidden="true"></span>
+          </div>
+
+          <!-- Bottom Audit Stub -->
+          <footer class="bg-surface-ice px-lg py-sm flex items-center justify-between gap-sm tabular-nums">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface whitespace-nowrap">
+              Stok: 19.000 → 18.920 pcs
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted whitespace-nowrap">
+              WO/IPL/2026/11/0064 · 09:40
+            </span>
+          </footer>
+        </article>
+
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('.tab-mutasi');
+      const rows = document.querySelectorAll('.mutasi-row');
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const filter = tab.dataset.filter;
+          tabs.forEach((btn) => {
+            const isActive = btn === tab;
+            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            btn.className = isActive
+              ? 'tab-mutasi h-full py-1.5 px-sm rounded-full bg-primary text-on-primary font-headline text-label-md transition-colors duration-state-change'
+              : 'tab-mutasi h-full py-1.5 px-sm rounded-full text-on-surface-muted hover:text-on-surface font-label text-label-md transition-colors duration-state-change';
+          });
+
+          rows.forEach((row) => {
+            const matches = filter === 'semua' || row.dataset.direction === filter;
+            row.classList.toggle('hidden', !matches);
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

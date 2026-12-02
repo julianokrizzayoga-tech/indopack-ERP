@@ -420,6 +420,12 @@ No,Customer,Lokasi,Telepon
     final wbx = isi('xl/workbook.xml');
     expect(RegExp('<sheet name="([^"]+)"').allMatches(wbx).map((m) => m.group(1)), ['Rekap Tahunan', 'September 2026', 'Oktober 2026']);
     expect(wbx, contains('_xlnm.Print_Titles'));
+    final rekap = isi('xl/worksheets/sheet1.xml');
+    expect(rekap, isNot(contains('r="A3"')));
+    expect(rekap, contains('r="A4"'));
+    expect(rekap, contains('>Bulan</t>'));
+    expect(rekap, contains('<f>SUM(C5:C6)</f>'));
+    expect(rekap, contains('topLeftCell="A5"'));
     final okt = isi('xl/worksheets/sheet3.xml');
     expect(okt, contains("<f>'September 2026'!J")); // saldo awal Oktober = saldo akhir September
     expect(okt, contains('IF(ABS('));

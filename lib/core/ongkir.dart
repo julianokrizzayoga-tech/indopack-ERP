@@ -1,4 +1,4 @@
-// Cek ongkir online lewat Biteship (termasuk J&T Cargo). Kunci API hanya di server web (env BITESHIP_API_KEY);
+// Cek ongkir online lewat Biteship. Kunci API disimpan di VPS (env BITESHIP_API_KEY).
 // HP mengirim token login staf, server yang memanggil Biteship.
 import 'dart:convert';
 import 'dart:math' as math;
@@ -6,7 +6,7 @@ import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 
 
-const ongkirApi = 'https://indopack-cup-store.vercel.app/api/ongkir';
+const ongkirApi = String.fromEnvironment('ONGKIR_API_URL', defaultValue: 'https://indopacklestari.com/api/ongkir');
 
 /// kode/kodeLayanan = kode kurir & layanan Biteship (kosong untuk tarif manual: tidak bisa dipesan dari aplikasi).
 typedef TarifKurir = ({String kurir, String kode, String layanan, String kodeLayanan, double harga, String estimasi});
@@ -136,9 +136,15 @@ Future<Map<String, dynamic>> _post(Map<String, Object?> body, String? token) asy
       .post(Uri.parse(ongkirApi),
           headers: {'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token'}, body: jsonEncode(body))
       .timeout(const Duration(seconds: 25));
-  final m = jsonDecode(r.body) as Map<String, dynamic>;
-  if (r.statusCode != 200) throw Exception(m['error'] ?? 'Gagal (${r.statusCode})');
-  return m;
+  if (r.statusCode != 200) {
+    Object? error;
+    if (r.headers['content-type']?.contains('application/json') == true) {
+      final data = jsonDecode(r.body);
+      if (data is Map) error = data['error'];
+    }
+    throw Exception(error ?? 'Layanan ongkir gagal (${r.statusCode})');
+  }
+  return jsonDecode(r.body) as Map<String, dynamic>;
 }
 
 /// Lacak resi lewat Biteship (pelacakan publik, berlaku untuk resi dari loket ekspedisi juga).

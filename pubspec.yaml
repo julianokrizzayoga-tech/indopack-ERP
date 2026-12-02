@@ -2,7 +2,7 @@ name: gudangku
 description: "A new Flutter project."
 publish_to: 'none'
 # versionCode harus di atas app Kotlin (9) supaya APK ini bisa menimpa app lama di HP.
-version: 4.48.1+66
+version: 4.55.0+74
 
 environment:
   sdk: ^3.13.5
@@ -63,6 +63,9 @@ flutter:
     - assets/lid_dome.jpeg
     - assets/lid_strawless.jpeg
     - assets/straws.jpeg
+    - assets/images/logo_indopack.png
+    - assets/images/logo_indopack_circle.png
+    - assets/stitch/
   fonts:
     - family: PlusJakartaSans
       fonts:

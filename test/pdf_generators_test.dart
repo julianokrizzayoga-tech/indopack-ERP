@@ -63,7 +63,11 @@ void main() {
 
   group('InvoiceTemplate Settings & Defaults', () {
     test('defaults are populated accurately matching owner profile', () {
-      final tpl = InvoiceTemplate.defaults();
+      final tpl = InvoiceTemplate.defaults(const CompanyProfileEntity(
+        namaBank: 'BANK BCA',
+        atasNama: 'ANDRIANSYAH',
+        nomorRekening: '0450940534',
+      ));
       expect(tpl.companyName, equals('INDOPACK LESTARI'));
       expect(tpl.invoiceTitle, equals('PROFORMA INVOICE'));
       expect(tpl.bankName, equals('BANK BCA'));
@@ -387,8 +391,9 @@ void main() {
       expect(pdfCicil, contains('SISA TAGIHAN'));
       expect(pdfCicil, contains('Rp 0'));
 
-      // 3. Rekening utama dengan nomor kosong / tunai kembali ke default
+      // 3. Rekening utama dengan nomor kosong / tunai kembali ke default profil
       final tplTunai = InvoiceTemplate.load(
+        profile: const CompanyProfileEntity(namaBank: 'BANK BCA', atasNama: 'ANDRIANSYAH', nomorRekening: '0450940534'),
         utama: const PaymentMethod(id: 'kas', nama: 'Kas Tunai', jenis: 'TUNAI', nomorRekening: '', atasNama: ''),
       );
       expect(tplTunai.bankName, 'BANK BCA');

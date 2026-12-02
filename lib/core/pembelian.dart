@@ -102,9 +102,24 @@ List<double> alokasiOngkirBaris(
   return [for (final x in dasar) x.toDouble()];
 }
 
+/// Total qty yang sudah diproses diterima (baik + reject QC) per kodeBarang untuk PO tertentu.
+Map<String, int> qtyDiterimaPo(IndopackRepository r, PurchaseOrderEntity po) {
+  final hasil = <String, int>{};
+  final ref = 'Ref: ${po.nomorPO}';
+  final rejRe = RegExp(r'Reject QC (\d+)');
+  for (final m in r.db.stockMovements) {
+    if (m.tipe == 'MASUK' && (m.catatan ?? '').contains(ref)) {
+      final rejMatch = rejRe.firstMatch(m.catatan ?? '');
+      final rej = int.tryParse(rejMatch?.group(1) ?? '') ?? 0;
+      hasil[m.kodeBarang] = (hasil[m.kodeBarang] ?? 0) + m.qty + rej;
+    }
+  }
+  return hasil;
+}
+
 /// 1) barang baik masuk stok (catatan "Ref: nomor PO", modal = harga + ongkir pabrik per pcs),
 /// 2) tempo → hutang "Menunggu Faktur" (langsung lengkap bila [nomorFaktur] diisi); tunai → kas keluar,
-/// 3) ongkir pabrik → kas keluar sendiri (dibayar ke ekspedisi, bukan supplier), 4) PO jadi Diterima.
+/// 3) ongkir pabrik → kas keluar sendiri (dibayar ke ekspedisi, bukan supplier), 4) PO jadi Parsial / Diterima.
 Future<void> terimaPo(
   IndopackRepository r, {
   required PurchaseOrderEntity po,
@@ -113,6 +128,7 @@ Future<void> terimaPo(
   double ongkir = 0,
   bool ongkirRataPerPcs = false,
   bool tempo = true,
+  bool prepaid = false,
   String? nomorFaktur,
   String? perkiraanFaktur,
   PaymentMethod? rekening,
@@ -135,7 +151,7 @@ Future<void> terimaPo(
   if (supNama.trim().isEmpty) throw ArgumentError('Pilih supplier untuk PO ini.');
 
   // 3. Faktur ganda
-  if (tempo && (nomorFaktur ?? '').isNotEmpty) {
+  if (!prepaid && tempo && (nomorFaktur ?? '').isNotEmpty) {
     r.pastikanFakturBelumAda(supId, nomorFaktur!);
   }
 
@@ -150,7 +166,7 @@ Future<void> terimaPo(
   final now = DateTime.now().millisecondsSinceEpoch;
   final tunai = rekening?.tunai ?? false;
 
-  if (tempo && (nilai + ppn) <= 0.0) {
+  if (!prepaid && tempo && (nilai + ppn) <= 0.0) {
     throw ArgumentError('Nominal utang harus lebih dari 0');
   }
 
@@ -265,7 +281,7 @@ Future<void> terimaPo(
   }
 
   HutangPiutangEntity? hutangToCommit;
-  if (tempo) {
+  if (!prepaid && tempo) {
     final termin = r.db.store.suppliers[supId]?.terminHari ?? 30;
     var h = HutangPiutangEntity(
       id: 'HTG-$now-${IndopackRepository.nextSeq()}',
@@ -294,7 +310,7 @@ Future<void> terimaPo(
   }
 
   CashflowTransactionEntity? cashflowBeliToCommit;
-  if (!tempo) {
+  if (!prepaid && !tempo) {
     cashflowBeliToCommit = CashflowTransactionEntity(
       id: 'CSH-BELI-${po.id}-$now',
       tanggal: tgl,
@@ -328,10 +344,20 @@ Future<void> terimaPo(
     );
   }
 
+  final poItems = r.db.store.getPoItems(po.id);
+  final sudahMasuk = qtyDiterimaPo(r, po);
+  for (final b in baris) {
+    if (b.baik > 0 || b.reject > 0) {
+      sudahMasuk[b.item.kodeBarang] = (sudahMasuk[b.item.kodeBarang] ?? 0) + b.baik + b.reject;
+    }
+  }
+  final semuaLengkap = poItems.isEmpty ||
+      poItems.every((it) => (sudahMasuk[it.kodeBarang] ?? 0) >= it.qty);
+
   final updatedPo = po.copyWith(
-    status: 'Diterima',
+    status: semuaLengkap ? 'Diterima' : 'Parsial',
     diterimaTanggal: Formatters.getCurrentDateTimeStr(),
-    ongkir: math.max(0.0, ongkir),
+    ongkir: po.ongkir + math.max(0.0, ongkir),
   );
 
   // Tulis semua entitas sekaligus lewat satu WriteBatch ke Firestore
@@ -342,7 +368,7 @@ Future<void> terimaPo(
     cashflowBeli: cashflowBeliToCommit,
     cashflowOngkir: cashflowOngkirToCommit,
     po: updatedPo,
-    poItems: r.db.store.getPoItems(po.id),
+    poItems: poItems,
   );
 
   // Terapkan ke memori lokal setelah WriteBatch berhasil
@@ -423,6 +449,7 @@ Future<void> barangMasukManual(
         'Barang masuk tanpa PO',
         if (supNama.isNotEmpty) 'Supplier: $supNama',
         'Ref: $ref',
+        if (pembayaran == 'PREPAID') 'Sudah dibayar (Prepaid)',
         if (pembayaran == 'NONE') 'Tanpa pencatatan keuangan',
       ].join(' | '),
       hargaSatuan: b.harga,

@@ -1,0 +1,765 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>07_Buat_Invoice_Terpadu — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-stone text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[104px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar (64px min-height, #FFFFFF, bottom border 1px #DCD9D0) -->
+    <header class="min-h-[64px] bg-surface border-b border-border-stone px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-md min-w-0">
+        <button type="button" aria-label="Kembali ke Daftar Invoice" class="inline-flex items-center justify-center w-10 h-10 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface hover:bg-surface-stone-track transition-colors duration-state-change shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight truncate">
+            Buat Invoice Baru
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted truncate">
+            Nomor INV/IPL terbit otomatis
+          </p>
+        </div>
+      </div>
+
+      <span data-design-text-token="label-sm" class="px-md py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm shrink-0">
+        Draft Baru
+      </span>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Bento Card 1 — Customer Mitra, Deadline (DL) & Tanpa DP Rule -->
+      <section aria-label="Customer Mitra dan Deadline" class="bg-surface rounded-2xl border border-border-stone p-lg shadow-[0_6px_16px_rgba(24,24,27,0.06)] flex flex-col gap-md">
+        <!-- Customer Selector Pill -->
+        <div class="relative">
+          <button id="customer-btn" type="button" aria-haspopup="listbox" aria-expanded="false" class="w-full min-h-[48px] px-md py-xs rounded-md bg-surface-stone-soft border border-border-stone flex items-center justify-between gap-sm hover:border-primary/40 transition-colors duration-state-change">
+            <div class="flex items-center gap-sm min-w-0">
+              <span id="customer-monogram" class="w-8 h-8 rounded-full bg-stub-rose text-primary font-headline text-label-md flex items-center justify-center shrink-0">
+                KS
+              </span>
+              <span id="customer-name" data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface truncate">
+                Kopi Senja Nusantara
+              </span>
+            </div>
+            <span class="material-symbols-outlined text-[20px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+          </button>
+
+          <!-- Vertical Scroll Picker with Search & + Customer Baru Cepat -->
+          <div id="customer-dropdown" role="listbox" aria-label="Pilih Customer Mitra" class="hidden absolute left-0 right-0 top-14 z-30 bg-surface rounded-xl border border-border-stone shadow-[0_12px_28px_rgba(24,24,27,0.14)] p-sm flex flex-col gap-sm">
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-2.5 pointer-events-none" aria-hidden="true">search</span>
+              <input type="search" id="customer-search" placeholder="Cari nama mitra..." class="w-full h-9 pl-8 pr-sm rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-body-sm text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            </div>
+            <div class="max-h-40 overflow-y-auto flex flex-col gap-xs">
+              <button type="button" role="option" data-mono="KS" data-name="Kopi Senja Nusantara" class="customer-opt w-full text-left px-sm py-sm rounded-sm bg-primary-container text-primary font-label text-label-md flex items-center justify-between">
+                <span>Kopi Senja Nusantara</span>
+                <span class="text-label-sm">Plafon 50 Jt</span>
+              </button>
+              <button type="button" role="option" data-mono="KK" data-name="Kopi Kenangan Mitra JKT" class="customer-opt w-full text-left px-sm py-sm rounded-sm hover:bg-surface-stone-soft text-on-surface font-label text-label-md flex items-center justify-between">
+                <span>Kopi Kenangan Mitra JKT</span>
+                <span class="text-label-sm text-on-surface-muted">Plafon 80 Jt</span>
+              </button>
+              <button type="button" role="option" data-mono="TP" data-name="Teh Poci Nusantara BDG" class="customer-opt w-full text-left px-sm py-sm rounded-sm hover:bg-surface-stone-soft text-on-surface font-label text-label-md flex items-center justify-between">
+                <span>Teh Poci Nusantara BDG</span>
+                <span class="text-label-sm text-on-surface-muted">Plafon 40 Jt</span>
+              </button>
+            </div>
+            <button type="button" class="w-full h-9 rounded-DEFAULT border border-dashed border-primary text-primary font-label text-label-sm flex items-center justify-center gap-xs hover:bg-primary-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person_add</span>
+              <span>+ Customer Baru Cepat</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Creative 2-Column Credit Limit Tiles -->
+        <div class="grid grid-cols-2 gap-sm items-stretch">
+          <div class="bg-surface-stone-soft rounded-md px-md py-sm border border-border-hairline flex flex-col justify-between gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Plafon Kredit
+            </span>
+            <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums">
+              Rp 50.000.000
+            </span>
+          </div>
+          <div class="bg-success-container rounded-md px-md py-sm border border-success-light flex flex-col justify-between gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container">
+              Sisa Plafon Aman
+            </span>
+            <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-success-container tabular-nums">
+              Rp 31.500.000
+            </span>
+          </div>
+        </div>
+
+        <!-- Target Deadline (DL) Picker Row -->
+        <div class="flex flex-col gap-sm">
+          <div class="h-11 bg-surface rounded-DEFAULT border border-border-stone px-md flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <span class="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">calendar_today</span>
+              <span id="dl-text" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface tabular-nums truncate">
+                Deadline Target (DL): 07-12-2026
+              </span>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">edit_calendar</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-sm" role="group" aria-label="Pintasan Deadline">
+            <button type="button" data-dl="03-12-2026" class="dl-chip h-8 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm tabular-nums hover:border-primary/40 transition-colors duration-state-change">
+              +3 Hari
+            </button>
+            <button type="button" data-dl="07-12-2026" class="dl-chip h-8 rounded-DEFAULT bg-primary text-on-primary font-label text-label-sm tabular-nums shadow-sm transition-colors duration-state-change">
+              +7 Hari
+            </button>
+            <button type="button" data-dl="14-12-2026" class="dl-chip h-8 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm tabular-nums hover:border-primary/40 transition-colors duration-state-change">
+              +14 Hari
+            </button>
+          </div>
+        </div>
+
+        <!-- Tanpa DP Rule Toggle Strip -->
+        <div class="bg-stub-cream rounded-DEFAULT px-md py-sm flex items-center justify-between gap-md border border-border-hairline">
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">
+              Ajukan Produksi Tanpa DP
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Memerlukan ACC Owner sebelum masuk mesin
+            </span>
+          </div>
+          <button id="tanpa-dp-toggle" type="button" role="switch" aria-checked="true" aria-label="Ajukan Produksi Tanpa DP" class="w-11 h-6 rounded-full bg-primary p-0.5 flex items-center justify-end transition-colors duration-state-change shrink-0">
+            <span class="w-5 h-5 rounded-full bg-surface shadow-sm"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. Bento Card 2 — Dual-Column Bundling (Body Cup | Tutup) & Screen Printing -->
+      <section aria-label="Paket Item Bundling dan Sablon" class="bg-surface rounded-2xl border border-border-stone p-lg shadow-[0_6px_16px_rgba(24,24,27,0.06)] flex flex-col gap-md">
+        <!-- Header -->
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface">
+            Paket Item Bundling
+          </h2>
+          <button type="button" class="h-8 px-md rounded-DEFAULT bg-warning-container text-on-warning-container font-label text-label-sm font-bold flex items-center gap-xs hover:opacity-90 transition-opacity duration-state-change shrink-0">
+            <span>+ Tambah SKU</span>
+          </button>
+        </div>
+
+        <!-- Connected 2-Column Bundling Split Cards (50% : 50%, 8px gap) -->
+        <div class="grid grid-cols-2 gap-sm items-stretch">
+          <!-- Left Column: Body Cup -->
+          <div class="bg-surface-stone-soft rounded-md p-md flex flex-col justify-between gap-sm border border-border-hairline">
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center justify-between gap-xs">
+                <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-surface text-on-surface-muted font-label text-label-sm">
+                  Body Cup
+                </span>
+                <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                  Kontrak
+                </span>
+              </div>
+              <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface leading-snug">
+                Cup PET 16oz Oval
+              </h3>
+            </div>
+
+            <div class="flex flex-col gap-xs">
+              <div class="h-9 bg-surface rounded-DEFAULT border border-border-stone px-xs flex items-center justify-between">
+                <button type="button" id="qty-minus" aria-label="Kurangi jumlah" class="w-7 h-7 rounded-sm bg-surface-stone-soft text-on-surface font-headline text-label-lg flex items-center justify-center hover:bg-surface-stone-track">
+                  −
+                </button>
+                <span id="qty-cup" data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums">
+                  5.000
+                </span>
+                <button type="button" id="qty-plus" aria-label="Tambah jumlah" class="w-7 h-7 rounded-sm bg-surface-stone-soft text-on-surface font-headline text-label-lg flex items-center justify-center hover:bg-surface-stone-track">
+                  +
+                </button>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                Rp 850 / pcs
+              </span>
+            </div>
+          </div>
+
+          <!-- Right Column: Tutup / Lid -->
+          <div class="bg-surface-stone-soft rounded-md p-md flex flex-col justify-between gap-sm border border-border-hairline">
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center justify-between gap-xs">
+                <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-surface text-on-surface-muted font-label text-label-sm">
+                  Tutup / Lid
+                </span>
+                <span class="material-symbols-outlined text-[16px] text-on-surface-muted" aria-hidden="true">expand_more</span>
+              </div>
+              <h3 data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface leading-snug">
+                Flat Lid PET 92mm
+              </h3>
+            </div>
+
+            <div class="flex flex-col gap-xs">
+              <div class="h-9 bg-surface rounded-DEFAULT border border-border-stone px-xs flex items-center justify-between">
+                <button type="button" id="lid-minus" aria-label="Kurangi jumlah tutup" class="w-7 h-7 rounded-sm bg-surface-stone-soft text-on-surface font-headline text-label-lg flex items-center justify-center hover:bg-surface-stone-track">
+                  −
+                </button>
+                <span id="qty-lid" data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums">
+                  5.000
+                </span>
+                <button type="button" id="lid-plus" aria-label="Tambah jumlah tutup" class="w-7 h-7 rounded-sm bg-surface-stone-soft text-on-surface font-headline text-label-lg flex items-center justify-center hover:bg-surface-stone-track">
+                  +
+                </button>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                Rp 250 / pcs
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Production Type Segmented Switcher -->
+        <div role="tablist" aria-label="Jenis Produksi" class="h-11 bg-surface-stone-track rounded-2xl p-xs grid grid-cols-2 gap-xs">
+          <button id="prod-sablon" role="tab" type="button" aria-selected="true" class="h-full rounded-xl bg-primary text-on-primary font-headline text-label-lg shadow-sm transition-colors duration-state-change">
+            Sablon Custom
+          </button>
+          <button id="prod-polos" role="tab" type="button" aria-selected="false" class="h-full rounded-xl text-on-surface-muted font-label text-label-lg hover:text-on-surface transition-colors duration-state-change">
+            Cup Polos (Bypass)
+          </button>
+        </div>
+
+        <!-- Screen Printing Studio Block -->
+        <div id="sablon-studio" class="flex flex-col gap-sm">
+          <!-- Color Count Selector -->
+          <div class="grid grid-cols-4 gap-xs" role="group" aria-label="Jumlah Warna Sablon">
+            <button type="button" class="color-count-btn h-9 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm">
+              1 Warna
+            </button>
+            <button type="button" class="color-count-btn h-9 rounded-DEFAULT bg-primary text-on-primary font-headline text-label-sm shadow-sm">
+              2 Warna
+            </button>
+            <button type="button" class="color-count-btn h-9 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm">
+              3 Warna
+            </button>
+            <button type="button" class="color-count-btn h-9 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm">
+              4 Warna
+            </button>
+          </div>
+
+          <!-- Ink Color Swatch Picker Dropdown -->
+          <button type="button" class="w-full h-11 bg-surface rounded-DEFAULT border border-border-stone px-md flex items-center justify-between gap-sm hover:border-primary/40 transition-colors duration-state-change">
+            <div class="flex items-center gap-sm min-w-0">
+              <div class="flex items-center -space-x-1 shrink-0">
+                <span class="w-4 h-4 rounded-full bg-primary border border-surface"></span>
+                <span class="w-4 h-4 rounded-full bg-bank-mandiri border border-surface"></span>
+              </div>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface truncate">
+                Warna Tinta Sablon (2 dipilih)
+              </span>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+          </button>
+
+          <!-- Removable Color Swatch Chips -->
+          <div class="flex flex-wrap items-center gap-xs">
+            <span class="inline-flex items-center gap-xs px-sm py-1 rounded-full bg-stub-rose border border-border-stone text-primary font-label text-label-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-primary"></span>
+              <span>Merah Crimson</span>
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span>
+            </span>
+            <span class="inline-flex items-center gap-xs px-sm py-1 rounded-full bg-info-container border border-border-stone text-bank-mandiri font-label text-label-sm">
+              <span class="w-2.5 h-2.5 rounded-full bg-bank-mandiri"></span>
+              <span>Biru Navy</span>
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span>
+            </span>
+          </div>
+
+          <!-- 3D Cup & Ink Layer Swatch Inspector -->
+          <div class="bg-surface-stone-soft rounded-xl border border-border-stone p-md flex items-center gap-md">
+            <div class="w-14 h-16 rounded-xl bg-surface border border-border-stone flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 64 80" class="w-12 h-14" aria-label="Pratinjau 3D Cup dan Lapisan Tinta">
+                <defs>
+                  <linearGradient id="invCup3d" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#E2E8F0"></stop>
+                    <stop offset="35%" stop-color="#FFFFFF"></stop>
+                    <stop offset="100%" stop-color="#CBD5E1"></stop>
+                  </linearGradient>
+                </defs>
+                <ellipse cx="32" cy="14" rx="22" ry="5" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5"></ellipse>
+                <path d="M12 16 L18 68 Q32 73 46 68 L52 16 Q32 21 12 16 Z" fill="url(#invCup3d)" stroke="#94A3B8" stroke-width="1.5"></path>
+                <path d="M14.5 34 Q32 39 49.5 34 L48.5 44 Q32 49 15.5 44 Z" fill="#9B0B24"></path>
+                <path d="M15.8 46 Q32 51 48.2 46 L47.6 51 Q32 56 16.4 51 Z" fill="#003D79"></path>
+              </svg>
+            </div>
+            <div class="flex flex-col gap-xs min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-xs">
+                <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface truncate">
+                  Pratinjau 3D Cup &amp; Tinta
+                </span>
+                <span class="px-sm py-0.5 rounded-full bg-primary-container text-primary font-headline text-[10px] shrink-0">
+                  RAK B-04
+                </span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+                2 Lapisan Tinta · Posisi Tengah 360°
+              </span>
+              <div class="flex items-center gap-xs">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface border border-border-stone font-label text-[10px] text-on-surface">
+                  <span class="w-2 h-2 rounded-full bg-primary"></span> Crimson
+                </span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface border border-border-stone font-label text-[10px] text-on-surface">
+                  <span class="w-2 h-2 rounded-full bg-bank-mandiri"></span> Navy
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Screen Fee & Artwork Row -->
+          <div class="grid grid-cols-2 gap-sm items-stretch">
+            <div class="bg-surface-stone-soft rounded-DEFAULT border border-border-stone px-md py-sm flex flex-col justify-center">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+                Biaya Screen
+              </span>
+              <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums">
+                Rp 150.000
+              </span>
+            </div>
+
+            <button type="button" class="rounded-DEFAULT border border-dashed border-border-stone-dashed bg-stub-cream px-sm py-sm flex items-center justify-center gap-xs text-primary font-label text-label-sm hover:bg-primary-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_photo_alternate</span>
+              <span>+ Desain Sablon</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Editable Invoice Note Section with 3 Default Presets -->
+        <div class="flex flex-col gap-sm pt-xs">
+          <div class="flex items-center justify-between gap-sm">
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">
+              Catatan / Note Invoice (Dapat Diedit)
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Edit teks bebas
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-xs" role="group" aria-label="Template Catatan Invoice">
+            <button type="button" data-note="Acc desain sablon 2 warna sebelum naik mesin. Toleransi produksi ±3%." class="note-preset-btn h-8 px-xs rounded-DEFAULT bg-primary text-on-primary font-headline text-label-sm shadow-sm truncate transition-colors duration-state-change">
+              Note Produksi
+            </button>
+            <button type="button" data-note="DP minimal 50% wajib masuk sebelum antrean mesin sablon dijadwalkan." class="note-preset-btn h-8 px-xs rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm truncate transition-colors duration-state-change">
+              Note Syarat DP
+            </button>
+            <button type="button" data-note="Packing dus standar isi 1.000 pcs per karton dengan segel plastik dalam." class="note-preset-btn h-8 px-xs rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm truncate transition-colors duration-state-change">
+              Note Packing
+            </button>
+          </div>
+
+          <div class="bg-surface rounded-DEFAULT border border-border-stone px-md py-sm focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+            <label for="invoice-note" class="sr-only">Isi Catatan Invoice</label>
+            <textarea id="invoice-note" rows="2" class="w-full border-0 p-0 bg-transparent font-body text-body-sm text-on-surface placeholder:text-on-surface-muted focus:ring-0 focus:outline-none resize-none">Acc desain sablon 2 warna sebelum naik mesin. Toleransi produksi ±3%.</textarea>
+          </div>
+        </div>
+
+        <!-- Soft Mint Subtotal Strip -->
+        <div class="bg-success-container rounded-DEFAULT px-md py-sm flex items-center justify-between gap-sm">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-success-container">
+            Subtotal Paket Item
+          </span>
+          <span id="subtotal-item" data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container tabular-nums">
+            Rp 5.650.000
+          </span>
+        </div>
+      </section>
+
+      <!-- 4. Bento Card 3 — Billing Summary, Nominal Bayar, & Sisa Tagihan Card -->
+      <section aria-label="Ringkasan Tagihan dan Pembayaran Awal" class="bg-surface rounded-2xl border border-border-stone p-lg shadow-[0_6px_16px_rgba(24,24,27,0.06)] flex flex-col gap-md">
+        <!-- PPN Toggle & Diskon -->
+        <div class="flex items-center justify-between gap-md">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">
+            Gunakan PPN 11% (Faktur Pajak)
+          </span>
+          <button id="ppn-toggle" type="button" role="switch" aria-checked="true" aria-label="Gunakan PPN 11% (Faktur Pajak)" class="w-11 h-6 rounded-full bg-primary p-0.5 flex items-center justify-end transition-colors duration-state-change shrink-0">
+            <span class="w-5 h-5 rounded-full bg-surface shadow-sm"></span>
+          </button>
+        </div>
+
+        <div class="h-11 bg-surface-stone-soft rounded-DEFAULT border border-border-stone px-md flex items-center justify-between gap-sm">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">
+            Diskon (Rp)
+          </span>
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums">
+            Rp 0
+          </span>
+        </div>
+
+        <!-- Two-Column Breakdown -->
+        <div class="grid grid-cols-2 gap-sm pt-xs">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Subtotal
+            </span>
+            <span id="ticket-subtotal" data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface tabular-nums">
+              Rp 5.650.000
+            </span>
+          </div>
+          <div class="flex flex-col text-right">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              PPN 11%
+            </span>
+            <span id="ticket-ppn" data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface tabular-nums">
+              Rp 621.500
+            </span>
+          </div>
+        </div>
+
+        <!-- Dashed Ticket Divider -->
+        <div class="border-t border-dashed border-border-stone-dashed"></div>
+
+        <!-- Total Tagihan Row -->
+        <div class="flex items-center justify-between gap-sm">
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface">
+            Total Tagihan
+          </span>
+          <span id="total-invoice" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums">
+            Rp 6.271.500
+          </span>
+        </div>
+
+        <!-- Payment Input & Live Remaining Balance Split -->
+        <div class="flex flex-col gap-sm pt-xs">
+          <!-- Quick-Ratio Pills -->
+          <div class="grid grid-cols-4 gap-xs" role="group" aria-label="Rasio Pembayaran Awal">
+            <button type="button" data-ratio="0" class="dp-ratio-btn h-9 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm">
+              Tanpa DP
+            </button>
+            <button type="button" data-ratio="0.3" class="dp-ratio-btn h-9 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm tabular-nums">
+              DP 30%
+            </button>
+            <button type="button" data-ratio="0.5" class="dp-ratio-btn h-9 rounded-DEFAULT bg-primary text-on-primary font-headline text-label-sm tabular-nums shadow-sm">
+              DP 50%
+            </button>
+            <button type="button" data-ratio="1" class="dp-ratio-btn h-9 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm tabular-nums">
+              Lunas 100%
+            </button>
+          </div>
+
+          <!-- Two-Column Input Row: Nominal Bayar (Rp) + Bank BCA Utama -->
+          <div class="grid grid-cols-2 gap-sm items-stretch">
+            <div class="min-h-[48px] bg-surface rounded-DEFAULT border border-border-stone px-md py-xs flex flex-col justify-center">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+                Nominal Bayar (Rp)
+              </span>
+              <span id="dp-nominal" data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums">
+                Rp 3.135.750
+              </span>
+            </div>
+
+            <button type="button" class="min-h-[48px] bg-surface rounded-DEFAULT border border-border-stone px-sm py-xs flex items-center justify-between gap-xs hover:border-primary/40 transition-colors duration-state-change">
+              <div class="flex items-center gap-xs min-w-0">
+                <span class="px-1.5 py-0.5 rounded-sm bg-bank-bca text-on-primary font-headline text-label-sm shrink-0">
+                  BCA
+                </span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface truncate">
+                  BCA Utama
+                </span>
+              </div>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+            </button>
+          </div>
+
+          <!-- Live Remaining Balance Callout (Sisa Tagihan) -->
+          <div class="bg-stub-rose border border-primary/25 rounded-md px-md py-md flex items-center justify-between gap-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-primary font-semibold">
+              Sisa Tagihan Belum Lunas
+            </span>
+            <span id="sisa-tagihan" data-design-text-token="title-md" class="font-headline text-title-md text-primary tabular-nums">
+              Rp 3.135.750
+            </span>
+          </div>
+
+          <!-- Dashed Upload Strip -->
+          <button type="button" class="w-full rounded-DEFAULT bg-stub-cream border border-dashed border-border-stone-dashed px-md py-md flex items-center justify-center gap-sm text-on-surface hover:bg-primary-container hover:text-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">upload_file</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">
+              + Upload Bukti Transfer (Opsional)
+            </span>
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 6. Sticky Bottom Dual Action Bar -->
+    <footer class="fixed bottom-0 left-0 right-0 max-w-[390px] mx-auto bg-surface border-t border-border-stone px-page-margin py-md z-40 shadow-[0_-6px_20px_rgba(24,24,27,0.06)]">
+      <div class="flex items-center gap-sm">
+        <button type="button" class="w-[35%] h-12 rounded-lg border border-border-stone bg-surface text-on-surface font-headline text-label-lg hover:bg-surface-stone-soft transition-colors duration-state-change">
+          Simpan Draft
+        </button>
+        <button type="button" class="w-[65%] h-12 rounded-lg bg-primary text-on-primary font-headline text-label-lg shadow-[0_6px_16px_rgba(155,11,36,0.24)] hover:bg-primary-deep transition-colors duration-state-change">
+          Terbitkan Invoice
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const fmtRp = (n) => 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      const fmtNum = (n) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+      let qty = 5000;
+      let isSablon = true;
+      let usePpn = true;
+      let dpRatio = 0.5;
+
+      const recalc = () => {
+        const cupTotal = qty * 850;
+        const lidTotal = qty * 250;
+        const screenFee = isSablon ? 150000 : 0;
+        const subtotal = cupTotal + lidTotal + screenFee;
+        const ppn = usePpn ? Math.round(subtotal * 0.11) : 0;
+        const total = subtotal + ppn;
+        const dpVal = Math.round(total * dpRatio);
+        const sisa = total - dpVal;
+
+        document.getElementById('qty-cup').textContent = fmtNum(qty);
+        document.getElementById('qty-lid').textContent = fmtNum(qty);
+        document.getElementById('subtotal-item').textContent = fmtRp(subtotal);
+        document.getElementById('ticket-subtotal').textContent = fmtRp(subtotal);
+        document.getElementById('ticket-ppn').textContent = fmtRp(ppn);
+        document.getElementById('total-invoice').textContent = fmtRp(total);
+        document.getElementById('dp-nominal').textContent = fmtRp(dpVal);
+        document.getElementById('sisa-tagihan').textContent = fmtRp(sisa);
+      };
+
+      // Customer picker toggle
+      const custBtn = document.getElementById('customer-btn');
+      const custDrop = document.getElementById('customer-dropdown');
+      custBtn.addEventListener('click', () => {
+        const hidden = custDrop.classList.toggle('hidden');
+        custBtn.setAttribute('aria-expanded', String(!hidden));
+      });
+      document.querySelectorAll('.customer-opt').forEach((opt) => {
+        opt.addEventListener('click', () => {
+          document.getElementById('customer-monogram').textContent = opt.dataset.mono;
+          document.getElementById('customer-name').textContent = opt.dataset.name;
+          custDrop.classList.add('hidden');
+          custBtn.setAttribute('aria-expanded', 'false');
+        });
+      });
+
+      // Deadline chips
+      document.querySelectorAll('.dl-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('.dl-chip').forEach((c) => {
+            c.className = 'dl-chip h-8 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm tabular-nums hover:border-primary/40 transition-colors duration-state-change';
+          });
+          chip.className = 'dl-chip h-8 rounded-DEFAULT bg-primary text-on-primary font-label text-label-sm tabular-nums shadow-sm transition-colors duration-state-change';
+          document.getElementById('dl-text').textContent = 'Deadline Target (DL): ' + chip.dataset.dl;
+        });
+      });
+
+      // Toggle helper
+      const setupToggle = (id, onChange) => {
+        const el = document.getElementById(id);
+        el.addEventListener('click', () => {
+          const checked = el.getAttribute('aria-checked') === 'true';
+          const next = !checked;
+          el.setAttribute('aria-checked', String(next));
+          el.classList.toggle('bg-primary', next);
+          el.classList.toggle('justify-end', next);
+          el.classList.toggle('bg-surface-stone-track', !next);
+          el.classList.toggle('justify-start', !next);
+          if (onChange) onChange(next);
+        });
+      };
+      setupToggle('tanpa-dp-toggle');
+      setupToggle('ppn-toggle', (next) => {
+        usePpn = next;
+        recalc();
+      });
+
+      // Steppers
+      const stepQty = (delta) => {
+        qty = Math.max(1000, qty + delta);
+        recalc();
+      };
+      document.getElementById('qty-minus').addEventListener('click', () => stepQty(-1000));
+      document.getElementById('qty-plus').addEventListener('click', () => stepQty(1000));
+      document.getElementById('lid-minus').addEventListener('click', () => stepQty(-1000));
+      document.getElementById('lid-plus').addEventListener('click', () => stepQty(1000));
+
+      // Production Type Switcher
+      const prodSablon = document.getElementById('prod-sablon');
+      const prodPolos = document.getElementById('prod-polos');
+      const sablonStudio = document.getElementById('sablon-studio');
+      prodSablon.addEventListener('click', () => {
+        isSablon = true;
+        prodSablon.className = 'h-full rounded-xl bg-primary text-on-primary font-headline text-label-lg shadow-sm transition-colors duration-state-change';
+        prodPolos.className = 'h-full rounded-xl text-on-surface-muted font-label text-label-lg hover:text-on-surface transition-colors duration-state-change';
+        sablonStudio.classList.remove('hidden');
+        recalc();
+      });
+      prodPolos.addEventListener('click', () => {
+        isSablon = false;
+        prodPolos.className = 'h-full rounded-xl bg-primary text-on-primary font-headline text-label-lg shadow-sm transition-colors duration-state-change';
+        prodSablon.className = 'h-full rounded-xl text-on-surface-muted font-label text-label-lg hover:text-on-surface transition-colors duration-state-change';
+        sablonStudio.classList.add('hidden');
+        recalc();
+      });
+
+      // Color count pills
+      document.querySelectorAll('.color-count-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.color-count-btn').forEach((b) => {
+            b.className = 'color-count-btn h-9 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm';
+          });
+          btn.className = 'color-count-btn h-9 rounded-DEFAULT bg-primary text-on-primary font-headline text-label-sm shadow-sm';
+        });
+      });
+
+      // DP ratio pills
+      document.querySelectorAll('.dp-ratio-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.dp-ratio-btn').forEach((b) => {
+            b.className = 'dp-ratio-btn h-9 rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm tabular-nums';
+          });
+          btn.className = 'dp-ratio-btn h-9 rounded-DEFAULT bg-primary text-on-primary font-headline text-label-sm tabular-nums shadow-sm';
+          dpRatio = parseFloat(btn.dataset.ratio);
+          recalc();
+        });
+      });
+
+      // Note preset pills
+      const invoiceNote = document.getElementById('invoice-note');
+      document.querySelectorAll('.note-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.note-preset-btn').forEach((b) => {
+            b.className = 'note-preset-btn h-8 px-xs rounded-DEFAULT bg-surface-stone-soft border border-border-stone text-on-surface font-label text-label-sm truncate transition-colors duration-state-change';
+          });
+          btn.className = 'note-preset-btn h-8 px-xs rounded-DEFAULT bg-primary text-on-primary font-headline text-label-sm shadow-sm truncate transition-colors duration-state-change';
+          invoiceNote.value = btn.dataset.note;
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

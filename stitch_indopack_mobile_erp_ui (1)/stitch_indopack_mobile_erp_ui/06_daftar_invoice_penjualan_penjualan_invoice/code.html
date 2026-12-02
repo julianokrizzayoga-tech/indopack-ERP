@@ -1,0 +1,564 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>06_Daftar_Invoice_Penjualan — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-stone text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[160px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar (64px min-height, #FFFFFF, bottom border 1px #DCD9D0) -->
+    <header class="min-h-[64px] bg-surface border-b border-border-stone px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex flex-col min-w-0">
+        <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+          Penjualan &amp; Invoice
+        </h1>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted tabular-nums">
+          24 Pesanan Terdaftar · Nov 2026
+        </p>
+      </div>
+
+      <div class="flex items-center gap-sm shrink-0">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Data Customer" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface border border-border-stone text-on-surface hover:bg-surface-stone-soft transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">group</span>
+        </button>
+
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Penawaran Harga" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface border border-border-stone text-on-surface hover:bg-surface-stone-soft transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">description</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Search Pill & Filter Controls (ZERO Horizontal Filter Chips) -->
+      <section aria-label="Pencarian dan Filter Invoice" class="flex flex-col gap-sm">
+        <!-- Search Pill (44px height) -->
+        <label class="relative flex items-center w-full">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-muted absolute left-3.5 pointer-events-none" aria-hidden="true">search</span>
+          <input type="search" placeholder="Cari No. Invoice, Customer, atau SKU..." aria-label="Cari No. Invoice, Customer, atau SKU" class="w-full h-11 pl-10 pr-lg rounded-md bg-surface border border-border-stone text-body-md text-on-surface placeholder:text-on-surface-muted shadow-[0_2px_8px_rgba(24,24,27,0.04)] focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+        </label>
+
+        <!-- Segmented Pill Switcher (Aktif | Selesai) -->
+        <div role="tablist" aria-label="Status Pesanan" class="h-11 bg-surface-stone-track rounded-2xl p-xs grid grid-cols-2 gap-xs">
+          <button id="tab-aktif" role="tab" type="button" aria-selected="true" class="h-full rounded-xl bg-primary text-on-primary font-headline text-label-lg shadow-sm transition-colors duration-state-change">
+            Aktif
+          </button>
+          <button id="tab-selesai" role="tab" type="button" aria-selected="false" class="h-full rounded-xl text-on-surface-muted font-label text-label-lg hover:text-on-surface transition-colors duration-state-change">
+            Selesai
+          </button>
+        </div>
+
+        <!-- Two Equal Dropdown Pills (50% : 50%) -->
+        <div class="grid grid-cols-2 gap-sm">
+          <!-- Left Dropdown: Tahap -->
+          <div class="relative">
+            <button id="tahap-btn" type="button" aria-haspopup="listbox" aria-expanded="false" class="w-full h-11 px-md rounded-md bg-surface border border-border-stone flex items-center justify-between gap-xs text-on-surface hover:bg-surface-input transition-colors duration-state-change">
+              <span id="tahap-label" data-design-text-token="label-md" class="text-label-md font-label text-on-surface truncate">
+                Tahap: Semua
+              </span>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+            </button>
+            <div id="tahap-dropdown" role="listbox" aria-label="Pilih Tahap Produksi" class="hidden absolute left-0 right-0 top-12 z-30 bg-surface rounded-xl border border-border-stone shadow-[0_12px_28px_rgba(24,24,27,0.12)] p-xs max-h-56 overflow-y-auto">
+              <button type="button" role="option" data-val="Tahap: Semua" class="w-full text-left px-sm py-sm rounded-sm text-body-sm font-semibold text-primary bg-primary-container">Semua Tahap</button>
+              <button type="button" role="option" data-val="Tahap: ACC" class="w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-stone-soft">Menunggu ACC</button>
+              <button type="button" role="option" data-val="Tahap: Sablon" class="w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-stone-soft">Produksi Sablon</button>
+              <button type="button" role="option" data-val="Tahap: Siap Kirim" class="w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-stone-soft">Siap Kirim</button>
+              <button type="button" role="option" data-val="Tahap: Dikirim" class="w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-stone-soft">Dalam Pengiriman</button>
+              <button type="button" role="option" data-val="Tahap: POD" class="w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-stone-soft">Terkirim (POD)</button>
+            </div>
+          </div>
+
+          <!-- Right Dropdown: Status -->
+          <div class="relative">
+            <button id="status-btn" type="button" aria-haspopup="listbox" aria-expanded="false" class="w-full h-11 px-md rounded-md bg-surface border border-border-stone flex items-center justify-between gap-xs text-on-surface hover:bg-surface-input transition-colors duration-state-change">
+              <span id="status-label" data-design-text-token="label-md" class="text-label-md font-label text-on-surface truncate">
+                Status: Semua
+              </span>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-muted shrink-0" aria-hidden="true">expand_more</span>
+            </button>
+            <div id="status-dropdown" role="listbox" aria-label="Pilih Status Pembayaran" class="hidden absolute left-0 right-0 top-12 z-30 bg-surface rounded-xl border border-border-stone shadow-[0_12px_28px_rgba(24,24,27,0.12)] p-xs max-h-56 overflow-y-auto">
+              <button type="button" role="option" data-val="Status: Semua" class="w-full text-left px-sm py-sm rounded-sm text-body-sm font-semibold text-primary bg-primary-container">Semua Status</button>
+              <button type="button" role="option" data-val="Status: Menunggu DP" class="w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-stone-soft">Menunggu DP</button>
+              <button type="button" role="option" data-val="Status: Sudah DP" class="w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-stone-soft">Sudah DP (Cicilan)</button>
+              <button type="button" role="option" data-val="Status: Lunas 100%" class="w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-stone-soft">Lunas 100%</button>
+              <button type="button" role="option" data-val="Status: Jatuh Tempo" class="w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-stone-soft">Lewat Jatuh Tempo</button>
+              <button type="button" role="option" data-val="Status: Bebas DP" class="w-full text-left px-sm py-sm rounded-sm text-body-sm text-on-surface hover:bg-surface-stone-soft">Bebas DP</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Real-Ads Style 2-Column Micro Bento Summary Strip -->
+      <section aria-label="Ringkasan Filter Omzet dan Piutang" class="grid grid-cols-2 gap-md items-stretch">
+        <!-- Left Micro Card: Omzet Filter -->
+        <div class="bg-surface rounded-xl border border-border-stone p-md shadow-[0_6px_16px_rgba(24,24,27,0.06)] flex flex-col justify-between gap-xs">
+          <div class="flex items-center justify-between gap-xs">
+            <span data-design-text-token="label-sm" class="text-label-sm text-on-surface-muted">Omzet Filter</span>
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container text-label-sm font-label tabular-nums whitespace-nowrap">24 INV</span>
+          </div>
+          <p data-design-text-token="title-md" class="font-headline text-title-md text-on-surface tabular-nums whitespace-nowrap">
+            Rp 742.000.000
+          </p>
+        </div>
+
+        <!-- Right Micro Card: Sisa Piutang -->
+        <div class="bg-stub-rose rounded-xl border border-primary/25 p-md shadow-[0_6px_16px_rgba(155,11,36,0.06)] flex flex-col justify-between gap-xs">
+          <div class="flex items-center justify-between gap-xs">
+            <span data-design-text-token="label-sm" class="text-label-sm text-primary">Sisa Piutang</span>
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-label tabular-nums whitespace-nowrap">6 Belum</span>
+          </div>
+          <p data-design-text-token="title-md" class="font-headline text-title-md text-primary tabular-nums whitespace-nowrap">
+            Rp 184.500.000
+          </p>
+        </div>
+      </section>
+
+      <!-- 3. Split Bento Ticket Invoice Cards (Inverted: Colored Bubble/Wave Top Zone + Clean #F3F5F8 Nominal Stub) -->
+      <section aria-label="Daftar Invoice" class="flex flex-col gap-lg">
+
+        <!-- Ticket Card 1: Produksi Sablon (Soft Royal Cobalt Top + Clean Ice Stub) -->
+        <article data-component-id="card-ticket" data-component-type="card" data-component-variant="elevated" class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <!-- Top Zone: Soft Royal Cobalt Gradient + Visible Bubble/Wave Motif (14% opacity) -->
+          <div class="relative overflow-hidden px-lg pt-lg pb-md flex flex-col gap-md" style="background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);">
+            <svg viewBox="0 0 360 132" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+              <circle cx="322" cy="18" r="52" fill="#2563EB"></circle>
+              <circle cx="272" cy="48" r="28" fill="#2563EB"></circle>
+              <path d="M0 98 Q95 62 195 94 T360 72 L360 132 L0 132 Z" fill="#2563EB"></path>
+            </svg>
+
+            <!-- Row 1: White Squircle Monogram + Ink Dots + Metadata & White Status Pill -->
+            <div class="relative flex items-start justify-between gap-sm">
+              <div class="flex items-start gap-md min-w-0">
+                <div class="relative w-10 h-10 rounded-DEFAULT bg-surface border border-info/20 shadow-sm flex items-center justify-center shrink-0">
+                  <span class="font-headline text-label-lg text-info">KK</span>
+                  <div class="absolute -bottom-1 -right-1 flex items-center -space-x-1" aria-label="Warna tinta sablon: Merah dan Hitam">
+                    <span class="w-3 h-3 rounded-full bg-primary border border-surface"></span>
+                    <span class="w-3 h-3 rounded-full bg-obsidian border border-surface"></span>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-0.5 min-w-0">
+                  <div class="flex items-center gap-xs min-w-0">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                      INV/IPL/2026/11/0142
+                    </span>
+                    <button type="button" aria-label="Salin nomor invoice INV/IPL/2026/11/0142" class="text-on-surface-muted hover:text-primary shrink-0">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">content_copy</span>
+                    </button>
+                  </div>
+                  <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug text-balance">
+                    Kopi Kenangan Mitra JKT
+                  </h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted leading-snug">
+                    Cup PET 16oz + Flat Lid · 5.000 pcs · 2 Warna
+                  </p>
+                </div>
+              </div>
+
+              <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-surface border border-info/20 text-info text-label-sm font-headline whitespace-nowrap shrink-0 shadow-sm">
+                Produksi Sablon
+              </span>
+            </div>
+
+            <!-- Row 2: Sleek 6-Node Horizontal Lifecycle Stepper -->
+            <div class="relative flex items-center w-full" aria-label="Progres pesanan tahap 3 dari 6">
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-success"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-success"></span>
+              <span class="w-3 h-3 rounded-full bg-surface border-2 border-primary shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-surface/80"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-surface border-2 border-border-platinum-dashed shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-surface/80"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-surface border-2 border-border-platinum-dashed shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-surface/80"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-surface border-2 border-border-platinum-dashed shrink-0"></span>
+            </div>
+          </div>
+
+          <!-- Perforated Ticket Divider with Left & Right Cutout Notches -->
+          <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #DBEAFE 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+          </div>
+
+          <!-- Bottom Ticket Stub: Clean Solid #F3F5F8 Ice Gray -->
+          <footer class="bg-surface-ice px-lg py-md flex items-center justify-between gap-sm">
+            <div class="flex flex-col min-w-0">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-primary tabular-nums">
+                Sisa Rp 7.250.000
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                Total Rp 14.500.000 · Tempo 12-12-2026
+              </span>
+            </div>
+
+            <span data-design-text-token="label-sm" class="px-md py-1 rounded-full bg-primary-container border border-primary/20 text-primary font-headline text-label-sm shrink-0 whitespace-nowrap">
+              DP 50%
+            </span>
+          </footer>
+        </article>
+
+        <!-- Ticket Card 2: Menunggu ACC (Soft Warm Amber Top + Clean Ice Stub) -->
+        <article data-component-id="card-ticket" data-component-type="card" data-component-variant="elevated" class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <!-- Top Zone: Soft Warm Amber Gradient + Visible Bubble/Wave Motif (14% opacity) -->
+          <div class="relative overflow-hidden px-lg pt-lg pb-md flex flex-col gap-md" style="background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);">
+            <svg viewBox="0 0 360 132" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+              <circle cx="322" cy="18" r="52" fill="#D97706"></circle>
+              <circle cx="272" cy="48" r="28" fill="#D97706"></circle>
+              <path d="M0 98 Q95 62 195 94 T360 72 L360 132 L0 132 Z" fill="#D97706"></path>
+            </svg>
+
+            <!-- Row 1: White Squircle Monogram + Ink Dot + Metadata & White Status Pill -->
+            <div class="relative flex items-start justify-between gap-sm">
+              <div class="flex items-start gap-md min-w-0">
+                <div class="relative w-10 h-10 rounded-DEFAULT bg-surface border border-warning/25 shadow-sm flex items-center justify-center shrink-0">
+                  <span class="font-headline text-label-lg text-on-warning-container">TP</span>
+                  <div class="absolute -bottom-1 -right-1 flex items-center" aria-label="Warna tinta sablon: Hijau">
+                    <span class="w-3 h-3 rounded-full bg-success border border-surface"></span>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-0.5 min-w-0">
+                  <div class="flex items-center gap-xs min-w-0">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                      INV/IPL/2026/11/0145
+                    </span>
+                    <button type="button" aria-label="Salin nomor invoice INV/IPL/2026/11/0145" class="text-on-surface-muted hover:text-primary shrink-0">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">content_copy</span>
+                    </button>
+                  </div>
+                  <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug text-balance">
+                    Teh Poci Nusantara BDG
+                  </h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted leading-snug">
+                    Cup PP 14oz + Dome Lid · 10.000 pcs · 1 Warna
+                  </p>
+                </div>
+              </div>
+
+              <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-surface border border-warning/25 text-on-warning-container text-label-sm font-headline whitespace-nowrap shrink-0 shadow-sm">
+                Menunggu ACC
+              </span>
+            </div>
+
+            <!-- Row 2: Sleek 6-Node Horizontal Lifecycle Stepper -->
+            <div class="relative flex items-center w-full" aria-label="Progres pesanan tahap 2 dari 6">
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-success"></span>
+              <span class="w-3 h-3 rounded-full bg-surface border-2 border-primary shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-surface/80"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-surface border-2 border-border-platinum-dashed shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-surface/80"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-surface border-2 border-border-platinum-dashed shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-surface/80"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-surface border-2 border-border-platinum-dashed shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-surface/80"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-surface border-2 border-border-platinum-dashed shrink-0"></span>
+            </div>
+          </div>
+
+          <!-- Perforated Ticket Divider -->
+          <div class="relative h-4 flex items-center bg-gradient-to-b from-warning-container from-50% to-surface-ice to-50%">
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+          </div>
+
+          <!-- Bottom Ticket Stub: Clean Solid #F3F5F8 Ice Gray -->
+          <footer class="bg-surface-ice px-lg py-md flex items-center justify-between gap-sm">
+            <div class="flex flex-col min-w-0">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-primary tabular-nums">
+                Sisa Rp 26.800.000
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                Total Rp 26.800.000 · Tempo 14-12-2026
+              </span>
+            </div>
+
+            <span data-design-text-token="label-sm" class="px-md py-1 rounded-full bg-warning-container border border-warning/25 text-on-warning-container font-headline text-label-sm shrink-0 whitespace-nowrap">
+              Perlu ACC
+            </span>
+          </footer>
+        </article>
+
+        <!-- Ticket Card 3: Lunas (Soft Mint Emerald Top + Clean Ice Stub) -->
+        <article data-component-id="card-ticket" data-component-type="card" data-component-variant="elevated" class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <!-- Top Zone: Soft Mint Emerald Gradient + Visible Bubble/Wave Motif (14% opacity) -->
+          <div class="relative overflow-hidden px-lg pt-lg pb-md flex flex-col gap-md" style="background: linear-gradient(135deg, #ECFDF3 0%, #D1FAE5 100%);">
+            <svg viewBox="0 0 360 132" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+              <circle cx="322" cy="18" r="52" fill="#0D8A4E"></circle>
+              <circle cx="272" cy="48" r="28" fill="#0D8A4E"></circle>
+              <path d="M0 98 Q95 62 195 94 T360 72 L360 132 L0 132 Z" fill="#0D8A4E"></path>
+            </svg>
+
+            <!-- Row 1: White Squircle Monogram + Metadata & White Status Pill -->
+            <div class="relative flex items-start justify-between gap-sm">
+              <div class="flex items-start gap-md min-w-0">
+                <div class="relative w-10 h-10 rounded-DEFAULT bg-surface border border-success/25 shadow-sm flex items-center justify-center shrink-0">
+                  <span class="font-headline text-label-lg text-on-success-container">JJ</span>
+                  <div class="absolute -bottom-1 -right-1 flex items-center" aria-label="Cup polos tanpa sablon">
+                    <span class="w-3 h-3 rounded-full bg-surface-slate-peek border border-surface"></span>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-0.5 min-w-0">
+                  <div class="flex items-center gap-xs min-w-0">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                      INV/IPL/2026/11/0138
+                    </span>
+                    <button type="button" aria-label="Salin nomor invoice INV/IPL/2026/11/0138" class="text-on-surface-muted hover:text-primary shrink-0">
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">content_copy</span>
+                    </button>
+                  </div>
+                  <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug text-balance">
+                    Janji Jiwa Kemitraan SBY
+                  </h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted leading-snug">
+                    Cup PET 12oz Polos · 8.000 pcs · Bypass
+                  </p>
+                </div>
+              </div>
+
+              <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-surface border border-success/25 text-on-success-container text-label-sm font-headline whitespace-nowrap shrink-0 shadow-sm">
+                Lunas
+              </span>
+            </div>
+
+            <!-- Row 2: Sleek 6-Node Horizontal Lifecycle Stepper (All 6 Emerald) -->
+            <div class="relative flex items-center w-full" aria-label="Progres pesanan selesai 6 dari 6">
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-success"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-success"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-success"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-success"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+              <span class="flex-1 h-0.5 bg-success"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>
+            </div>
+          </div>
+
+          <!-- Perforated Ticket Divider -->
+          <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #D1FAE5 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+          </div>
+
+          <!-- Bottom Ticket Stub: Clean Solid #F3F5F8 Ice Gray -->
+          <footer class="bg-surface-ice px-lg py-md flex items-center justify-between gap-sm">
+            <div class="flex flex-col min-w-0">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-on-success-container tabular-nums">
+                Lunas Rp 19.200.000
+              </span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+                Total Rp 19.200.000 · Tempo 09-12-2026
+              </span>
+            </div>
+
+            <span data-design-text-token="label-sm" class="px-md py-1 rounded-full bg-success-container border border-success/25 text-on-success-container font-headline text-label-sm shrink-0 whitespace-nowrap">
+              Lunas 100%
+            </span>
+          </footer>
+        </article>
+
+      </section>
+    </main>
+  </div>
+
+  <!-- 5. Sticky Bottom Single CTA + Floating Pill Bottom Navigation Bar -->
+  <div class="fixed bottom-[88px] left-1/2 -translate-x-1/2 z-40 w-[358px]">
+    <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-xs h-12 px-xl rounded-xl bg-primary text-on-primary font-headline shadow-[0_8px_20px_rgba(155,11,36,0.28)] hover:bg-primary-deep active:scale-[0.98] transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+      <span data-design-text-token="title-sm" class="text-title-sm font-headline">Buat Invoice Baru</span>
+    </button>
+  </div>
+
+  <!-- Dynamic Island Floating Pill Navigation (Penjualan Active) -->
+  <nav data-component-id="tabs-floating-pill" data-component-type="tabs" data-component-variant="dynamic-island" aria-label="Navigasi Utama" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[354px] h-16 px-sm rounded-full bg-obsidian border border-white/10 shadow-[0_10px_24px_rgba(15,23,42,0.22)] flex items-center justify-between">
+    <a href="../03-beranda-command-center/03_Beranda_Command_Center.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">home</span>
+      <span class="font-body text-[11px] font-medium leading-none">Beranda</span>
+    </a>
+    <a href="#penjualan" aria-current="page" class="h-12 px-3.5 rounded-full bg-primary text-on-primary flex flex-col items-center justify-center gap-0.5 shrink-0">
+      <span class="material-symbols-outlined text-[20px] leading-none text-on-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">receipt_long</span>
+      <span class="font-headline text-[11px] font-bold text-on-primary leading-none">Penjualan</span>
+    </a>
+    <a href="../09-papan-produksi/09_Papan_Produksi_Mesin_Rotary.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">precision_manufacturing</span>
+      <span class="font-body text-[11px] font-medium leading-none">Produksi</span>
+    </a>
+    <a href="../11-gudang-fifo/11_Gudang_Kartu_Stok_FIFO.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">inventory_2</span>
+      <span class="font-body text-[11px] font-medium leading-none">Gudang</span>
+    </a>
+    <a href="../16-hub-lainnya/16_Hub_Lainnya_Owner_Admin.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">grid_view</span>
+      <span class="font-body text-[11px] font-medium leading-none">Lainnya</span>
+    </a>
+  </nav>
+
+  <script>
+    (function () {
+      // Segmented Switcher (Aktif | Selesai)
+      var tabAktif = document.getElementById('tab-aktif');
+      var tabSelesai = document.getElementById('tab-selesai');
+      if (tabAktif && tabSelesai) {
+        function setTab(active, inactive) {
+          active.setAttribute('aria-selected', 'true');
+          active.className = 'h-full rounded-xl bg-primary text-on-primary font-headline text-label-lg shadow-sm transition-colors duration-state-change';
+          inactive.setAttribute('aria-selected', 'false');
+          inactive.className = 'h-full rounded-xl text-on-surface-muted font-label text-label-lg hover:text-on-surface transition-colors duration-state-change';
+        }
+        tabAktif.addEventListener('click', function () { setTab(tabAktif, tabSelesai); });
+        tabSelesai.addEventListener('click', function () { setTab(tabSelesai, tabAktif); });
+      }
+
+      // Dropdown Pickers
+      function setupPicker(btnId, dropId, labelId) {
+        var btn = document.getElementById(btnId);
+        var drop = document.getElementById(dropId);
+        var lbl = document.getElementById(labelId);
+        if (!btn || !drop || !lbl) return;
+        btn.addEventListener('click', function () {
+          var isHidden = drop.classList.contains('hidden');
+          drop.classList.toggle('hidden');
+          btn.setAttribute('aria-expanded', String(isHidden));
+        });
+        drop.querySelectorAll('[role="option"]').forEach(function (opt) {
+          opt.addEventListener('click', function () {
+            lbl.textContent = opt.getAttribute('data-val');
+            drop.classList.add('hidden');
+            btn.setAttribute('aria-expanded', 'false');
+          });
+        });
+      }
+      setupPicker('tahap-btn', 'tahap-dropdown', 'tahap-label');
+      setupPicker('status-btn', 'status-dropdown', 'status-label');
+    })();
+  </script>
+
+
+</body></html>

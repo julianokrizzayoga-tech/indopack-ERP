@@ -1,0 +1,31 @@
+{
+  "tanggal": "2026-11-19",
+  "mode": "loopback-sintetis",
+  "workerPids": [
+    34612,
+    34764
+  ],
+  "sebelum": {
+    "stokPP16": 1000,
+    "piutangInvAcc01": 150000,
+    "jumlahJurnal": 0
+  },
+  "sesudah": {
+    "stokPP16": 900,
+    "piutangInvAcc01": 0,
+    "saldoKas": {
+      "1102 Bank BCA": 85000,
+      "1103 Mandiri Saving": 25000
+    },
+    "jumlahJurnal": 3
+  },
+  "verifikasiBackupRestore": {
+    "arsipNativeDanBuktiPulih": true,
+    "metode": "snapshot-transaksional-lengkap-jsonb-dan-mirror-relasional",
+    "databasePulih": "uji_pulih_lengkap",
+    "databaseRollbackDrill": "uji_rollback_drill",
+    "jsonbCocok": true,
+    "mirrorRelasionalCocok": true,
+    "rollbackBersihDariInvRusak": true
+  }
+}

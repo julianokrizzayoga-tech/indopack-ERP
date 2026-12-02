@@ -841,9 +841,9 @@ class _JurnalScreenState extends State<JurnalScreen> {
                   ),
                   const SizedBox(width: 12),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text('${v >= 0 ? '+' : '−'}${angka(v.abs())}', style: TextStyle(fontFamily: GK.mono, fontSize: 13, fontWeight: FontWeight.w600, color: GK.ink)),
+                    Text('${v >= 0 ? '+' : '−'}${angka(v.abs())}', style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()], color: GK.ink)),
                     const SizedBox(height: 2),
-                    Text(angka(saldo += v), style: TextStyle(fontFamily: GK.mono, fontSize: 12, color: GK.muted)),
+                    Text(angka(saldo += v), style: TextStyle(fontFamily: GK.font, fontSize: 12, fontFeatures: const [FontFeature.tabularFigures()], color: GK.muted)),
                   ]),
                 ]),
               ),
@@ -900,7 +900,7 @@ class _Angka extends StatelessWidget {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text('${tanda ? (nilai >= 0 ? '+' : '−') : (nilai < 0 ? '−' : '')}${angka(nilai.abs())}',
-              style: TextStyle(fontFamily: GK.mono, fontSize: 15, fontWeight: tebal ? FontWeight.w800 : FontWeight.w600, color: GK.ink)),
+              style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: tebal ? FontWeight.w800 : FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()], color: GK.ink)),
         ),
       ]));
 }

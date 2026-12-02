@@ -22,7 +22,9 @@ void main() {
     ]);
     await r.postingJurnal('2026-11-09');
 
-    final n = await r.neracaKekayaan('2026-11-30');
+    final now = DateTime.now();
+    final akhirBulan = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final n = await r.neracaKekayaan(akhirBulan);
     expect(n.kas, closeTo(1000000, 0.5));
     expect(n.piutang, closeTo(0, 0.5), reason: 'jurnal baru mengakui piutang saat barang dikirim');
     expect(n.modalDisetor, closeTo(6000000, 0.5), reason: 'setoran 1 jt + saldo awal stok 5.000 × Rp1.000');

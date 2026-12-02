@@ -1,0 +1,312 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>17_Cashflow_MultiBank_dan_Detail_Mutasi — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-2xl flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Arus Kas &amp; Multi-Bank
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            Rekonsiliasi &amp; Mutasi · Des 2026
+          </p>
+        </div>
+      </div>
+
+      <button type="button" aria-label="Impor Mutasi CSV" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors shrink-0">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">upload_file</span>
+      </button>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md tabular-nums">
+
+      <!-- 2. Stacked 3D Bank Card Wallet Deck (Official Corporate Bank Colors) -->
+      <section aria-label="Dompet Rekening Multi-Bank" class="flex flex-col gap-sm">
+        <div id="wallet-stack" class="relative w-full overflow-hidden rounded-2xl" style="height: 215px;">
+          <!-- Back Card: BRI (#0284C7 -> #00529C + #F97316 Orange Wave) -->
+          <div class="absolute left-0 right-0 text-left rounded-2xl text-on-primary px-lg pt-2.5 pb-lg shadow-[0_-4px_12px_rgba(0,40,90,0.2)] overflow-hidden flex flex-col justify-between" style="top: 0px; height: 158px; z-index: 10; background: linear-gradient(135deg, #0284C7 0%, #00529C 100%);">
+            <svg viewBox="0 0 360 158" class="absolute inset-0 w-full h-full opacity-20 pointer-events-none" aria-hidden="true">
+              <path d="M0 110 Q100 65 200 105 T360 80 L360 158 L0 158 Z" fill="#F97316"></path>
+            </svg>
+            <div class="relative flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-xs">
+                <span class="px-2 py-0.5 rounded-sm bg-surface text-bank-bri font-headline text-[10px] shadow-sm">BRI</span>
+                <span class="font-label text-[11px] text-white/95">BRI Bisnis • 1109</span>
+              </div>
+              <span class="font-headline text-[11px] text-white">Rp 42.150.000</span>
+            </div>
+          </div>
+
+          <!-- Middle Card: Bank Mandiri (#003D79 -> #00264D + #F59E0B Gold Wave) -->
+          <div class="absolute left-0 right-0 text-left rounded-2xl text-on-primary px-lg pt-2.5 pb-lg shadow-[0_-6px_16px_rgba(0,30,70,0.28)] overflow-hidden flex flex-col justify-between" style="top: 28px; height: 158px; z-index: 20; background: linear-gradient(135deg, #003D79 0%, #00264D 100%);">
+            <svg viewBox="0 0 360 158" class="absolute inset-0 w-full h-full opacity-20 pointer-events-none" aria-hidden="true">
+              <path d="M0 110 Q100 65 200 105 T360 80 L360 158 L0 158 Z" fill="#F59E0B"></path>
+            </svg>
+            <div class="relative flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-xs">
+                <span class="px-2 py-0.5 rounded-sm bg-surface text-bank-mandiri font-headline text-[10px] shadow-sm">Mandiri</span>
+                <span class="font-label text-[11px] text-white/95">Mandiri Ops • 7742</span>
+              </div>
+              <span class="font-headline text-[11px] text-bank-mandiri-gold">Rp 86.400.000</span>
+            </div>
+          </div>
+
+          <!-- Front Active Hero Card: BCA Utama (#00529C -> #003875 + #38BDF8 Wave) -->
+          <div class="absolute left-0 right-0 text-left rounded-2xl text-on-primary p-lg shadow-[0_-8px_20px_rgba(0,56,117,0.3)] overflow-hidden flex flex-col justify-between" style="top: 56px; height: 158px; z-index: 30; background: linear-gradient(135deg, #00529C 0%, #003875 100%);">
+            <svg viewBox="0 0 360 158" class="absolute inset-0 w-full h-full opacity-[0.16] pointer-events-none" aria-hidden="true">
+              <circle cx="310" cy="24" r="70" fill="#38BDF8"></circle>
+              <path d="M0 118 Q95 72 195 110 T360 84 L360 158 L0 158 Z" fill="#38BDF8"></path>
+            </svg>
+            <div class="relative flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-sm">
+                <span class="w-9 h-9 rounded-md bg-surface text-bank-bca font-headline text-[11px] font-extrabold inline-flex items-center justify-center shadow-sm shrink-0">BCA</span>
+                <span class="font-headline text-label-md text-white">BCA Utama • 8821</span>
+              </div>
+              <span class="px-sm py-0.5 rounded-full bg-white/15 text-white font-headline text-[10px] whitespace-nowrap">↗ +12,4% Bulan Ini</span>
+            </div>
+            <div class="relative flex items-end justify-between gap-sm">
+              <div class="flex flex-col">
+                <span class="font-label text-[11px] text-white/80">Total Saldo Likuid Gabungan</span>
+                <span class="font-display text-headline-lg text-white whitespace-nowrap">Rp 314.850.000</span>
+              </div>
+              <button type="button" class="px-md py-1.5 rounded-full bg-surface text-bank-bca font-headline text-label-sm shadow-sm whitespace-nowrap">+ Catat Kas</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating 3-Button Quick Action Dock -->
+        <div class="bg-surface rounded-2xl border border-border-platinum p-xs shadow-[0_6px_16px_rgba(15,23,42,0.06)] grid grid-cols-3 gap-xs">
+          <button type="button" class="h-10 rounded-xl bg-primary text-on-primary font-headline text-label-sm inline-flex items-center justify-center gap-xs whitespace-nowrap">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+            <span>Catat Kas</span>
+          </button>
+          <button type="button" class="h-10 rounded-xl bg-surface-ice text-on-surface font-headline text-label-sm inline-flex items-center justify-center gap-xs whitespace-nowrap">
+            <span class="material-symbols-outlined text-[16px] text-info" aria-hidden="true">swap_horiz</span>
+            <span>Transfer Bank</span>
+          </button>
+          <button type="button" class="h-10 rounded-xl bg-surface-ice text-on-surface font-headline text-label-sm inline-flex items-center justify-center gap-xs whitespace-nowrap">
+            <span class="material-symbols-outlined text-[16px] text-on-success-container" aria-hidden="true">fact_check</span>
+            <span>Rekonsiliasi</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. Two-Tone Split Bento Cashflow Ledger Cards -->
+      <section aria-label="Mutasi Kas Multi-Bank" class="flex flex-col gap-lg">
+        <div class="flex items-center justify-between px-xs">
+          <h2 class="font-headline text-title-sm text-on-surface">Mutasi Terbaru (01-12-2026)</h2>
+          <span class="font-label text-[11px] text-bank-mandiri font-semibold">Semua Bank ▾</span>
+        </div>
+
+        <!-- Card 1: Pemasukan (Soft Mint Emerald #D1FAE5 -> #ECFDF3 + Bubble Motifs) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="relative overflow-hidden px-lg pt-lg pb-md flex flex-col gap-sm" style="background: linear-gradient(135deg, #D1FAE5 0%, #ECFDF3 100%);">
+            <svg viewBox="0 0 360 120" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+              <circle cx="322" cy="18" r="52" fill="#0D8A4E"></circle>
+              <circle cx="272" cy="48" r="28" fill="#0D8A4E"></circle>
+              <path d="M0 90 Q95 56 195 86 T360 66 L360 120 L0 120 Z" fill="#0D8A4E"></path>
+            </svg>
+
+            <div class="relative z-10 flex items-start justify-between gap-sm">
+              <div class="flex items-center gap-sm min-w-0">
+                <span class="w-10 h-10 rounded-md bg-surface border border-success/20 text-on-success-container inline-flex items-center justify-center shadow-sm shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">south_west</span>
+                </span>
+                <div class="flex flex-col min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded-sm bg-surface text-bank-bca font-headline text-[10px]">BCA</span>
+                    <span class="font-label text-[11px] text-on-surface-muted">01-12-2026 · 14:20</span>
+                  </div>
+                  <h3 class="font-headline text-title-sm text-on-surface leading-snug">DP 50% Kopi Kenangan Mitra JKT</h3>
+                  <p class="font-body text-[12px] text-on-surface-muted truncate">INV/IPL/2026/11/0142 · Cup PET 16oz (5.000 pcs)</p>
+                </div>
+              </div>
+              <span class="px-sm py-0.5 rounded-full bg-surface text-on-success-container font-headline text-[11px] shrink-0">Pemasukan</span>
+            </div>
+          </div>
+
+          <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #ECFDF3 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+          </div>
+
+          <footer class="bg-surface-ice px-lg py-md flex items-center justify-between gap-sm">
+            <span class="font-headline text-title-md text-on-success-container">+Rp 7.250.000</span>
+            <button type="button" class="px-md py-1 rounded-full bg-surface border border-border-platinum text-info font-headline text-[11px]">Lihat Struk ↗</button>
+          </footer>
+        </article>
+
+        <!-- Card 2: Pengeluaran (Soft Rose Crimson #FEE2E2 -> #FEF2F2 + Bubble Motifs) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+          <div class="relative overflow-hidden px-lg pt-lg pb-md flex flex-col gap-sm" style="background: linear-gradient(135deg, #FEE2E2 0%, #FEF2F2 100%);">
+            <svg viewBox="0 0 360 120" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]" aria-hidden="true">
+              <circle cx="322" cy="18" r="52" fill="#9B0B24"></circle>
+              <circle cx="272" cy="48" r="28" fill="#9B0B24"></circle>
+              <path d="M0 90 Q95 56 195 86 T360 66 L360 120 L0 120 Z" fill="#9B0B24"></path>
+            </svg>
+
+            <div class="relative z-10 flex items-start justify-between gap-sm">
+              <div class="flex items-center gap-sm min-w-0">
+                <span class="w-10 h-10 rounded-md bg-surface border border-primary/20 text-primary inline-flex items-center justify-center shadow-sm shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">north_east</span>
+                </span>
+                <div class="flex flex-col min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded-sm bg-surface text-bank-mandiri font-headline text-[10px]">Mandiri</span>
+                    <span class="font-label text-[11px] text-on-surface-muted">01-12-2026 · 11:05</span>
+                  </div>
+                  <h3 class="font-headline text-title-sm text-on-surface leading-snug">Beli Tinta PVC &amp; Solvent M3</h3>
+                  <p class="font-body text-[12px] text-on-surface-muted truncate">5 Kaleng Crimson + 10L Solvent M3 · Toko Kimia</p>
+                </div>
+              </div>
+              <span class="px-sm py-0.5 rounded-full bg-surface text-primary font-headline text-[11px] shrink-0">Pengeluaran</span>
+            </div>
+          </div>
+
+          <div class="relative h-4 flex items-center" style="background: linear-gradient(to bottom, #FEF2F2 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -ml-2 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-4 h-4 rounded-full bg-surface-platinum border border-border-platinum -mr-2 shrink-0"></span>
+          </div>
+
+          <footer class="bg-surface-ice px-lg py-md flex items-center justify-between gap-sm">
+            <span class="font-headline text-title-md text-primary">−Rp 1.450.000</span>
+            <button type="button" class="px-md py-1 rounded-full bg-surface border border-border-platinum text-info font-headline text-[11px]">Lihat Struk ↗</button>
+          </footer>
+        </article>
+
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

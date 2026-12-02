@@ -9,6 +9,17 @@ const {
   prosesJurnalDokumen,
 } = require('./jurnal_server');
 
+test('invoice pembukaan tidak menghasilkan jurnal penjualan historis', () => {
+  const rencana = buatJurnalInvoiceServer('IMP-INV-SINTETIS', {
+    statusApproval: 'Disetujui',
+    statusPesanan: 'Dikirim',
+    tanggalKirim: '2026-10-31',
+    totalAkhir: 100000,
+    remainingAmount: 60000,
+  });
+  assert.deepEqual(rencana, []);
+});
+
 test('I10: bulatRupiah & validasiJurnalSeimbang memvalidasi keseimbangan debit=kredit', () => {
   assert.equal(bulatRupiah(1234.6), 1235);
   assert.equal(

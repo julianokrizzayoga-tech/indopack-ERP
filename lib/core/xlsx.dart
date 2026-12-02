@@ -1,6 +1,6 @@
 // Penulis .xlsx kecil (pengganti syncfusion_flutter_xlsio yang berlisensi komersial). Mendukung yang dipakai
 // laporan (setara Apache POI di app Kotlin): teks, angka, tebal/miring, ukuran & warna huruf, warna latar, rata,
-// indentasi, garis tipis keliling atau garis atas/bawah (tipis/ganda), format angka, lebar kolom, gabung sel,
+// indentasi, garis tipis keliling atau garis atas/bawah tunggal, format angka, lebar kolom, gabung sel,
 // kunci baris judul, filter, tanpa garis grid, cetak A4, tinggi baris, dan gambar PNG (logo).
 import 'dart:convert';
 
@@ -11,7 +11,7 @@ enum HAlignType { left, center, right }
 
 enum VAlignType { center }
 
-enum LineStyle { none, thin, double }
+enum LineStyle { none, thin, medium, thick }
 
 class _Garis {
   LineStyle lineStyle = LineStyle.none;
@@ -34,10 +34,11 @@ class CellStyle {
   bool wrap = false;
   LineStyle borderTop = LineStyle.none;
   LineStyle borderBottom = LineStyle.none;
+  String? borderColor;
   final borders = _Borders();
 
   String get _font => '$bold|$italic|$fontSize|$fontColor';
-  String get _border => '${borders.all.lineStyle}|$borderTop|$borderBottom';
+  String get _border => '${borders.all.lineStyle}|$borderTop|$borderBottom|$borderColor';
   String get _kunci => '$_font|$backColor|$hAlign|$vAlign|$numberFormat|$indent|$wrap|$_border';
 }
 
@@ -92,19 +93,22 @@ class _GayaBanyak extends CellStyle {
 }
 
 class _Gambar {
-  const _Gambar(this.png, this.baris, this.kolom, this.lebar, this.tinggi, this.geserX, this.geserY);
+  const _Gambar(this.png, this.baris, this.kolom, this.lebar, this.tinggi, this.geserX, this.geserY, {this.jarakKanan});
   final List<int> png;
   final int baris, kolom;
-  final double lebar, tinggi, geserX, geserY;
+  final double lebar, tinggi, geserY;
+  final double? geserX;
+  final double? jarakKanan;
 }
 
 class _Pie {
-  const _Pie(this.judul, this.refKategori, this.refNilai, this.kategori, this.nilai, this.baris, this.kolom, this.lebar, this.tinggi);
+  const _Pie(this.judul, this.refKategori, this.refNilai, this.kategori, this.nilai, this.baris, this.kolom, this.lebar, this.tinggi, this.palet);
   final String judul, refKategori, refNilai;
   final List<String> kategori;
   final List<double> nilai;
   final int baris, kolom;
   final double lebar, tinggi;
+  final List<String> palet;
 }
 
 class Worksheet {
@@ -112,6 +116,10 @@ class Worksheet {
   String name;
   final Map<int, Map<int, _Sel>> _baris = {};
   final Map<int, double> _lebar = {};
+  final Set<int> _kolomLogoKop = {};
+  double _lebarCetak(int kolom) => _kolomLogoKop.contains(kolom)
+      ? (_lebar[kolom] ?? 10).clamp(10.0, double.infinity).toDouble()
+      : _lebar[kolom] ?? 8.43;
   final Map<int, double> _tinggi = {};
   final List<_Gambar> _gambar = [];
   final List<_Pie> _grafik = [];
@@ -119,22 +127,72 @@ class Worksheet {
   /// Grafik pie Excel asli (ikut berubah bila sel sumbernya berubah) di sel (1-based), [lebar] x [tinggi] piksel.
   /// [refKategori]/[refNilai]: rentang sel, mis. 'SUMMARY CF'!$A$2:$A$9. [kategori]/[nilai]: isi saat ini (cache tampilan).
   void addPieChart(String judul, String refKategori, String refNilai, List<String> kategori, List<double> nilai, int baris, int kolom,
-          {double lebar = 600, double tinggi = 370}) =>
-      _grafik.add(_Pie(judul, refKategori, refNilai, kategori, nilai, baris, kolom, lebar, tinggi));
+          {double lebar = 600, double tinggi = 370, List<String> palet = const []}) =>
+      _grafik.add(_Pie(judul, refKategori, refNilai, kategori, nilai, baris, kolom, lebar, tinggi, palet));
 
   /// Tinggi baris (1-based) dalam poin.
   void setRowHeight(int r, double poin) => _tinggi[r] = poin;
 
+  void setMinimumRowHeight(int r, double poin) {
+    if ((_tinggi[r] ?? 0) < poin) setRowHeight(r, poin);
+  }
+
   /// Gambar PNG menempel di sel (1-based), digeser [geserX]/[geserY] piksel, berukuran [lebar] x [tinggi] piksel.
   /// Ukuran tetap walau lebar kolom diubah (oneCellAnchor), jadi rasio logo tidak gepeng.
-  void addPicture(List<int> png, int baris, int kolom, {required double lebar, required double tinggi, double geserX = 0, double geserY = 0}) =>
+  void addPicture(List<int> png, int baris, int kolom, {required double lebar, required double tinggi, double? geserX = 0, double geserY = 0}) =>
       _gambar.add(_Gambar(png, baris, kolom, lebar, tinggi, geserX, geserY));
+  /// Kop merah pada tempat yang disediakan generator. Logo dan teks memakai
+  /// offset yang sama untuk semua lebar tabel.
+  void applyIndoPackBanner({
+    required int baris,
+    required int jumlahBaris,
+    required int kiri,
+    required int kanan,
+    required String judul,
+    List<int>? logo,
+  }) {
+    const tinggiKop = 46.0;
+    const sisiLogo = 34.0;
+    final adaLogo = kiri < kanan && logo != null && logo.length >= 24;
+    final awalJudul = adaLogo ? kiri + 1 : kiri;
+    for (var r = baris; r < baris + jumlahBaris; r++) {
+      setRowHeight(r, tinggiKop / jumlahBaris);
+      for (var c = kiri; c <= kanan; c++) {
+        getRangeByIndex(r, c).cellStyle.backColor = '8E0E24';
+      }
+    }
+    final sel = getRangeByIndex(baris, awalJudul)..setText(judul);
+    sel.cellStyle
+      ..fontColor = 'FFFFFF'
+      ..fontSize = 13
+      ..bold = true
+      ..wrap = true
+      ..hAlign = HAlignType.left
+      ..vAlign = VAlignType.center
+      ..indent = 1;
+    if (jumlahBaris > 1 || awalJudul < kanan) {
+      merge(baris, awalJudul, baris + jumlahBaris - 1, kanan);
+    }
+    if (adaLogo) {
+      int ukuran(int i) =>
+          (logo[i] << 24) | (logo[i + 1] << 16) | (logo[i + 2] << 8) | logo[i + 3];
+      final lebar = ukuran(16), tinggi = ukuran(20);
+      if (lebar <= 0 || tinggi <= 0) return;
+      final skala = sisiLogo / (lebar > tinggi ? lebar : tinggi);
+      _kolomLogoKop.add(kiri);
+      _lebar.putIfAbsent(kiri, () => 10);
+      _gambar.add(_Gambar(logo, baris, kiri, lebar * skala, tinggi * skala,
+          null, (tinggiKop * 4 / 3 - tinggi * skala) / 2, jarakKanan: 1));
+    }
+  }
+
   final List<String> _gabung = [];
   int? _bekuBaris, _bekuKolom;
   String? _filter;
+  ({String name, String ref, List<String> headers})? _table;
   bool showGridlines = true;
   bool landscape = false;
-  bool fitToWidth = false;
+  bool fitToWidth = true;
 
   /// Footer cetak (kode Excel: &L kiri, &R kanan, &P halaman, &N jumlah halaman).
   String? footer;
@@ -155,6 +213,11 @@ class Worksheet {
   }
 
   void autoFilter(int r, int c1, int c2) => _filter = '${_ref(r, c1)}:${_ref(r, c2)}';
+
+  /// Tabel Excel dengan kepala satu baris dan tanpa baris total di dalam rentang.
+  void addTable(String name, int headerRow, int lastRow, List<String> headers) {
+    _table = (name: name, ref: 'A$headerRow:${_ref(lastRow, headers.length)}', headers: headers);
+  }
 
   _Sel _ambil(int r, int c) => _baris.putIfAbsent(r, () => {}).putIfAbsent(c, _Sel.new);
 
@@ -242,9 +305,14 @@ class Workbook {
       }
       for (var k = 0; k < g.length; k++) {
         final x = g[k];
+        // Lebar kolom OOXML memakai satuan karakter Calibri bawaan.
+        final lebar = worksheets._l[i]._lebarCetak(x.kolom);
+        final kiri = x.jarakKanan != null
+            ? (lebar * 7.5 - x.lebar - x.jarakKanan!).clamp(0, double.infinity)
+            : x.geserX ?? ((lebar * 7.5 - x.lebar) / 2).clamp(0, double.infinity);
         rels.write('<Relationship Id="rId${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
             'Target="../media/image${idMedia(x.png)}.png"/>');
-        anchors.write('<xdr:oneCellAnchor><xdr:from><xdr:col>${x.kolom - 1}</xdr:col><xdr:colOff>${(x.geserX * emu).round()}</xdr:colOff>'
+        anchors.write('<xdr:oneCellAnchor><xdr:from><xdr:col>${x.kolom - 1}</xdr:col><xdr:colOff>${(kiri * emu).round()}</xdr:colOff>'
             '<xdr:row>${x.baris - 1}</xdr:row><xdr:rowOff>${(x.geserY * emu).round()}</xdr:rowOff></xdr:from>'
             '<xdr:ext cx="${(x.lebar * emu).round()}" cy="${(x.tinggi * emu).round()}"/>'
             '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${k + 2}" name="Gambar ${k + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
@@ -281,7 +349,7 @@ class Workbook {
       if (w._lebar.isNotEmpty) {
         sb.write('<cols>');
         for (final e in (w._lebar.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))) {
-          sb.write('<col min="${e.key}" max="${e.key}" width="${e.value}" customWidth="1"/>');
+          sb.write('<col min="${e.key}" max="${e.key}" width="${w._lebarCetak(e.key)}" customWidth="1"/>');
         }
         sb.write('</cols>');
       }
@@ -319,6 +387,7 @@ class Workbook {
       }
       if (w.footer != null) sb.write('<headerFooter><oddFooter>${esc(w.footer!)}</oddFooter></headerFooter>');
       if (w._gambar.isNotEmpty || w._grafik.isNotEmpty) sb.write('<drawing r:id="rId1"/>');
+      if (w._table != null) sb.write('<tableParts count="1"><tablePart r:id="rId2"/></tableParts>');
       sb.write('</worksheet>');
       sheetXml.add(sb.toString());
     }
@@ -328,9 +397,11 @@ class Workbook {
     final fonts = <String>[], borders = <String>[];
     String fontXml(CellStyle s) => '<font>${s.bold ? '<b/>' : ''}${s.italic ? '<i/>' : ''}<sz val="${s.fontSize}"/>'
         '${s.fontColor == null ? '' : '<color rgb="FF${s.fontColor!.replaceAll('#', '').toUpperCase()}"/>'}<name val="Calibri"/></font>';
-    String garis(String sisi, LineStyle l) =>
-        l == LineStyle.none ? '<$sisi/>' : '<$sisi style="${l == LineStyle.double ? 'double' : 'thin'}"><color auto="1"/></$sisi>';
     String borderXml(CellStyle s) {
+      final warna = s.borderColor?.replaceAll('#', '').toUpperCase();
+      final color = warna == null ? 'auto="1"' : 'rgb="FF$warna"';
+      String garis(String sisi, LineStyle l) =>
+          l == LineStyle.none ? '<$sisi/>' : '<$sisi style="${l.name}"><color $color/></$sisi>';
       final semua = s.borders.all.lineStyle;
       final atas = s.borderTop != LineStyle.none ? s.borderTop : semua;
       final bawah = s.borderBottom != LineStyle.none ? s.borderBottom : semua;
@@ -394,6 +465,9 @@ class Workbook {
     ];
     final judulCetak = ulang.isEmpty ? '' : '<definedNames>${ulang.join()}</definedNames>';
 
+    final tabel = {
+      for (var i = 1; i <= n; i++) i: ?worksheets._l[i - 1]._table,
+    };
     final files = <String, String>{
       '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -402,6 +476,7 @@ class Workbook {
           '${media.isEmpty ? '' : '<Default Extension="png" ContentType="image/png"/>'}'
           '${drawing.keys.map((i) => '<Override PartName="/xl/drawings/drawing$i.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>').join()}'
           '${[for (var i = 1; i <= charts.length; i++) '<Override PartName="/xl/charts/chart$i.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>'].join()}'
+          '${tabel.keys.map((i) => '<Override PartName="/xl/tables/table$i.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>').join()}'
           '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
           '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
           '${[for (var i = 1; i <= n; i++) '<Override PartName="/xl/worksheets/sheet$i.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'].join()}'
@@ -425,11 +500,19 @@ class Workbook {
       for (final i in drawing.keys) ...{
         'xl/drawings/drawing$i.xml': drawing[i]!,
         'xl/drawings/_rels/drawing$i.xml.rels': drawingRels[i]!,
+      },
+      for (final e in tabel.entries)
+        'xl/tables/table${e.key}.xml': '<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+            ' id="${e.key}" name="${esc(e.value.name)}" displayName="${esc(e.value.name)}" ref="${e.value.ref}" totalsRowShown="0">'
+            '<autoFilter ref="${e.value.ref}"/><tableColumns count="${e.value.headers.length}">'
+            '${[for (var j = 0; j < e.value.headers.length; j++) '<tableColumn id="${j + 1}" name="${esc(e.value.headers[j])}"/>'].join()}'
+            '</tableColumns></table>',
+      for (final i in {...drawing.keys, ...tabel.keys})
         'xl/worksheets/_rels/sheet$i.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing$i.xml"/>'
+            '${drawing.containsKey(i) ? '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing$i.xml"/>' : ''}'
+            '${tabel.containsKey(i) ? '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table$i.xml"/>' : ''}'
             '</Relationships>',
-      },
     };
     final arsip = Archive();
     for (final e in files.entries) {
@@ -510,20 +593,29 @@ List<List<String>> _barisSheet(String xml, List<String> shared) {
 /// sebelum Excel menghitung ulang; isi sebenarnya tetap dari rentang sel.
 String _xmlPie(_Pie p, String Function(String) esc) {
   final n = p.kategori.length;
+  final bergaya = p.palet.isNotEmpty;
+  final segmen = [
+    for (final (i, warna) in p.palet.indexed)
+      '<c:dPt><c:idx val="$i"/><c:spPr><a:solidFill><a:srgbClr val="$warna"/></a:solidFill></c:spPr></c:dPt>',
+  ].join();
+  const legend = '<c:legend><c:legendPos val="r"/><c:overlay val="0"/></c:legend>';
+  const titleStyle = '<a:rPr lang="id-ID" sz="1400" b="1"';
   final strCache = '<c:strCache><c:ptCount val="$n"/>${[for (var i = 0; i < n; i++) '<c:pt idx="$i"><c:v>${esc(p.kategori[i])}</c:v></c:pt>'].join()}</c:strCache>';
   final numCache = '<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="$n"/>'
       '${[for (var i = 0; i < n; i++) '<c:pt idx="$i"><c:v>${p.nilai[i]}</c:v></c:pt>'].join()}</c:numCache>';
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:chart>'
-      '<c:title><c:tx><c:rich><a:bodyPr/><a:p><a:pPr><a:defRPr sz="1400" b="1"/></a:pPr><a:r><a:rPr lang="id-ID" sz="1400" b="1"/><a:t>${esc(p.judul)}</a:t></a:r></a:p></c:rich></c:tx>'
+      '<c:title><c:tx><c:rich><a:bodyPr/><a:p><a:pPr><a:defRPr sz="1400" b="1"/></a:pPr><a:r>$titleStyle'
+      '${bergaya ? '><a:solidFill><a:srgbClr val="111827"/></a:solidFill></a:rPr>' : '/>'}<a:t>${esc(p.judul)}</a:t></a:r></a:p></c:rich></c:tx>'
       '<c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/><c:pieChart><c:varyColors val="1"/>'
-      '<c:ser><c:idx val="0"/><c:order val="0"/>'
-      '<c:dLbls><c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="1"/><c:showSerName val="0"/><c:showPercent val="1"/>'
+      '<c:ser><c:idx val="0"/><c:order val="0"/>$segmen'
+      '<c:dLbls><c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="${bergaya ? 0 : 1}"/><c:showSerName val="0"/><c:showPercent val="1"/>'
       '<c:showBubbleSize val="0"/><c:showLeaderLines val="1"/></c:dLbls>'
       '<c:cat><c:strRef><c:f>${esc(p.refKategori)}</c:f>$strCache</c:strRef></c:cat>'
       '<c:val><c:numRef><c:f>${esc(p.refNilai)}</c:f>$numCache</c:numRef></c:val></c:ser>'
-      '<c:firstSliceAng val="0"/></c:pieChart></c:plotArea><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';
+      '<c:firstSliceAng val="0"/></c:pieChart></c:plotArea>'
+      '${bergaya ? legend : ''}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';
 }
 
 String _kolomHuruf(int c) {

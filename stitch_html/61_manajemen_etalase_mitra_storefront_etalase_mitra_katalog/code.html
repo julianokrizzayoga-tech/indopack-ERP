@@ -1,0 +1,257 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>61_Manajemen_Etalase_Mitra_Storefront — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[32px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Bar (64px) -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Etalase Mitra B2B
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            Katalog Online &amp; Harga Grosir Mitra
+          </p>
+        </div>
+      </div>
+      <button type="button" class="h-9 px-md rounded-full bg-info-container text-info font-headline text-[11px] flex items-center gap-1 shrink-0">
+        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">share</span>
+        <span>Bagikan</span>
+      </button>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md tabular-nums">
+
+      <!-- Rich Crimson Brand Banner -->
+      <section aria-label="Banner Etalase Mitra" class="relative overflow-hidden rounded-2xl p-lg text-on-primary shadow-[0_10px_24px_rgba(155,11,36,0.22)]" style="background: linear-gradient(135deg, #9B0B24 0%, #680617 100%);">
+        <svg aria-hidden="true" class="absolute -right-6 -bottom-6 w-36 h-36 text-white opacity-10 pointer-events-none" viewBox="0 0 100 100" fill="currentColor">
+          <circle cx="70" cy="70" r="35"></circle>
+          <circle cx="25" cy="30" r="18"></circle>
+        </svg>
+        <div class="relative z-10 flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-white font-headline text-[11px]">● Katalog Aktif</span>
+            <span class="font-label text-[11px] text-white/85">1.240 Kunjungan Minggu Ini</span>
+          </div>
+          <div class="flex items-center gap-md">
+            <div class="w-14 h-14 rounded-full overflow-hidden bg-surface shadow-sm shrink-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBEMcP17T9NxYGCraBHYSvgdzEZ26Hb3Hfkc8P0hcEVBtzNGmH5_BIrkfae44-qt-3QZiLHD34CsiCSIG8rqMBxF45eJk4GNHXoVt0y80w9VVExKZgQ53Ih3q7KVt8H3VHgpoaSIQ43GSdm6UZogIiSeaMeOM5v01YUB19uSI50EsYi0qDK7sm861cU6NPVYfGFQh3BR4UPKrf0tIY0L8aJsVHWYTRT1GAd-mxlqVIumBewnk8-dO3bMqWl" alt="Logo Resmi PT IndoPack Lestari" class="w-full h-full object-cover scale-[1.85]">
+            </div>
+            <h2 class="font-headline text-title-md text-white truncate">katalog.indopack.id/mitra</h2>
+          </div>
+          <div class="flex items-center gap-sm pt-xs">
+            <button type="button" class="h-9 px-md rounded-full bg-white text-primary font-headline text-[12px] flex items-center gap-1">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">content_copy</span>
+              <span>Salin Link</span>
+            </button>
+            <button type="button" class="h-9 px-md rounded-full bg-white/15 text-white font-headline text-[12px]">
+              Pratinjau Web
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 Rich Product Catalog Cards -->
+      <section aria-label="Produk di Etalase Mitra" class="flex flex-col gap-sm">
+        <div class="flex items-center justify-between px-xs">
+          <h2 class="font-headline text-title-sm text-on-surface">4 Produk Unggulan Etalase</h2>
+          <span class="font-label text-[11px] text-on-success-container font-semibold">Semua Tampil</span>
+        </div>
+
+        <!-- Product 1 -->
+        <article class="bg-surface rounded-2xl border border-border-platinum p-md shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrB8P0EpHCkTBrrnDNweG3PGquig7YxkOC26JH4oGLclp3i5ALjl_ImoJ8zOB_HqiZtZ8UQ7F8atRVkY3AE35I5jh4LPu_PgtI2d0RFH_1__Y7IPG4ZZ1L1mEymqEVZ77We2Ot-1-Wg-_gWb_1m0-GKbkVDh1kWqWrDBSJCdsYw9t0n3Tyiv-flhJ6SUVFuBUaI3eica9HgpvdS_CGHcu7sRG5xUsT1_VZMGk8eUxvKF-ND9I5_SrqT9M7Q6RQ" alt="Cup PET 16oz" class="w-12 h-12 rounded-md object-cover border border-border-platinum shrink-0">
+            <div class="flex flex-col min-w-0">
+              <span class="font-headline text-title-sm text-on-surface truncate">Cup PET 16oz Oval (92mm)</span>
+              <span class="font-label text-[11px] text-on-surface-muted">MOQ 2.000 pcs · Rp 585/pcs</span>
+              <span class="font-label text-[11px] text-info font-semibold">Custom Sablon 2 Warna</span>
+            </div>
+          </div>
+          <div class="w-11 h-6 rounded-full bg-on-success-container p-0.5 flex items-center justify-end shrink-0" role="switch" aria-checked="true" aria-label="Tampilkan Cup PET 16oz">
+            <span class="w-5 h-5 rounded-full bg-surface shadow"></span>
+          </div>
+        </article>
+
+        <!-- Product 2 -->
+        <article class="bg-surface rounded-2xl border border-border-platinum p-md shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <div class="w-12 h-12 rounded-md bg-info-container text-info flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">coffee</span>
+            </div>
+            <div class="flex flex-col min-w-0">
+              <span class="font-headline text-title-sm text-on-surface truncate">Flat Lid PET 92mm Bening</span>
+              <span class="font-label text-[11px] text-on-surface-muted">MOQ 2.000 pcs · Rp 165/pcs</span>
+              <span class="font-label text-[11px] text-on-success-container font-semibold">Stok Ready 48.000 pcs</span>
+            </div>
+          </div>
+          <div class="w-11 h-6 rounded-full bg-on-success-container p-0.5 flex items-center justify-end shrink-0" role="switch" aria-checked="true" aria-label="Tampilkan Flat Lid">
+            <span class="w-5 h-5 rounded-full bg-surface shadow"></span>
+          </div>
+        </article>
+
+        <!-- Product 3 -->
+        <article class="bg-surface rounded-2xl border border-border-platinum p-md shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <div class="w-12 h-12 rounded-md bg-primary-container text-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">local_drink</span>
+            </div>
+            <div class="flex flex-col min-w-0">
+              <span class="font-headline text-title-sm text-on-surface truncate">Cup PP 14oz Injection Tebal</span>
+              <span class="font-label text-[11px] text-on-surface-muted">MOQ 1.000 pcs · Rp 640/pcs</span>
+              <span class="font-label text-[11px] text-info font-semibold">Tahan Panas &amp; Sealer</span>
+            </div>
+          </div>
+          <div class="w-11 h-6 rounded-full bg-on-success-container p-0.5 flex items-center justify-end shrink-0" role="switch" aria-checked="true" aria-label="Tampilkan Cup PP 14oz">
+            <span class="w-5 h-5 rounded-full bg-surface shadow"></span>
+          </div>
+        </article>
+
+        <!-- Product 4 -->
+        <article class="bg-surface rounded-2xl border border-border-platinum p-md shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <div class="w-12 h-12 rounded-md bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">bakery_dining</span>
+            </div>
+            <div class="flex flex-col min-w-0">
+              <span class="font-headline text-title-sm text-on-surface truncate">Paper Cup 8oz Hot Double Wall</span>
+              <span class="font-label text-[11px] text-on-surface-muted">MOQ 1.000 pcs · Rp 790/pcs</span>
+              <span class="font-label text-[11px] text-on-warning-container font-semibold">Best Seller Kedai Kopi</span>
+            </div>
+          </div>
+          <div class="w-11 h-6 rounded-full bg-on-success-container p-0.5 flex items-center justify-end shrink-0" role="switch" aria-checked="true" aria-label="Tampilkan Paper Cup">
+            <span class="w-5 h-5 rounded-full bg-surface shadow"></span>
+          </div>
+        </article>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

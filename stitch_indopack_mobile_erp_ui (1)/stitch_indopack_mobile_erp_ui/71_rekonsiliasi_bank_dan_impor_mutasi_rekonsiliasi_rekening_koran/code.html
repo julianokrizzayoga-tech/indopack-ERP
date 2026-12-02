@@ -1,0 +1,289 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>71_Rekonsiliasi_Bank_dan_Impor_Mutasi — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-2xl flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Rekonsiliasi Bank
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            Mutasi BCA Utama · Nov 2026
+          </p>
+        </div>
+      </div>
+
+      <button type="button" class="h-10 px-md rounded-xl bg-primary text-on-primary font-headline text-label-sm shadow-sm hover:bg-primary-deep transition-colors duration-state-change whitespace-nowrap shrink-0">
+        Impor CSV
+      </button>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Reconciliation Health & Auto-Match Bento Card -->
+      <section aria-label="Kesehatan Rekonsiliasi dan Auto-Match" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center gap-sm">
+          <div class="w-8 h-8 rounded-md bg-bank-bca text-on-primary flex items-center justify-center shrink-0">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm">BCA</span>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-tight">
+              Mutasi BCA Utama
+            </h2>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+              Terakhir sinkron: 30-11-2026, 13:20
+            </span>
+          </div>
+        </div>
+
+        <!-- 3-Column Counter Row -->
+        <div class="bg-surface-ice rounded-lg p-sm grid grid-cols-3 gap-xs text-center tabular-nums">
+          <div class="flex flex-col gap-0.5 py-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Total Mutasi</span>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">48</span>
+          </div>
+          <div class="flex flex-col gap-0.5 py-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Cocok Otomatis</span>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-success-container">41</span>
+          </div>
+          <div class="flex flex-col gap-0.5 py-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Perlu Ditinjau</span>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-primary">7</span>
+          </div>
+        </div>
+
+        <!-- Auto-Matching Toggle Row -->
+        <div class="flex items-center justify-between gap-sm">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface leading-snug">
+            Jalankan Auto-Matching Nominal, Tanggal &amp; No. INV
+          </span>
+          <span class="inline-flex items-center w-11 h-6 rounded-full bg-primary p-0.5 justify-end shrink-0" aria-label="Auto-Matching Aktif">
+            <span class="w-5 h-5 rounded-full bg-surface"></span>
+          </span>
+        </div>
+
+        <!-- Soft Mint Progress Strip -->
+        <div class="bg-success-container rounded-DEFAULT px-md py-sm flex items-center gap-xs">
+          <span class="material-symbols-outlined text-[18px] text-on-success-container shrink-0" aria-hidden="true">check_circle</span>
+          <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container tabular-nums">
+            85% mutasi cocok otomatis (41 dari 48)
+          </span>
+        </div>
+      </section>
+
+      <!-- 3. Side-by-Side VS Comparison Reconciliation Cards -->
+      <section aria-label="Perbandingan Mutasi Rekening Koran dan Ledger" class="flex flex-col gap-md">
+
+        <!-- Card 1: Auto-Suggested Match (VS Green Badge) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum p-md shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+              Nominal &amp; Tanggal Sama
+            </span>
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm">
+              Saran Cocok 100%
+            </span>
+          </div>
+
+          <div class="relative grid grid-cols-2 gap-sm items-stretch">
+            <!-- Left Box: Rekening Koran -->
+            <div class="bg-surface-ice rounded-md border border-border-platinum p-sm pr-md flex flex-col justify-between gap-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Rekening Koran</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface leading-snug">TRSF KUMINTANG COFFEE</span>
+              <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container tabular-nums">+Rp 3.250.000</span>
+            </div>
+
+            <!-- Right Box: Ledger Internal -->
+            <div class="bg-surface-ice rounded-md border border-border-platinum p-sm pl-md flex flex-col justify-between gap-xs text-right">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Ledger Internal</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface leading-snug tabular-nums">DP INV/IPL/2026/11/0142</span>
+              <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container tabular-nums">+Rp 3.250.000</span>
+            </div>
+
+            <!-- Center Circular VS Badge -->
+            <span class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-on-success-container text-on-primary border-2 border-surface flex items-center justify-center shadow-sm" aria-hidden="true">
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm">VS</span>
+            </span>
+          </div>
+
+          <button type="button" class="w-full h-10 rounded-xl bg-primary text-on-primary font-headline text-label-sm hover:bg-primary-deep transition-colors duration-state-change">
+            Konfirmasi Cocok ✓
+          </button>
+        </article>
+
+        <!-- Card 2: Unmatched Bank Debit (? Crimson Badge) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum p-md shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-warning-container text-on-warning-container font-headline text-label-sm">
+              Perlu Tautan Manual
+            </span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+              30-11-2026
+            </span>
+          </div>
+
+          <div class="relative grid grid-cols-2 gap-sm items-stretch">
+            <!-- Left Box: Rekening Koran -->
+            <div class="bg-surface-ice rounded-md border border-border-platinum p-sm pr-md flex flex-col justify-between gap-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Rekening Koran</span>
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface leading-snug">BIAYA ADMIN &amp; SOLVENT</span>
+              <span data-design-text-token="title-sm" class="font-headline text-title-sm text-primary tabular-nums">−Rp 450.000</span>
+            </div>
+
+            <!-- Right Box: Ledger Internal -->
+            <div class="bg-surface-ice rounded-md border border-border-platinum p-sm pl-md flex flex-col justify-between gap-xs text-right">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Ledger Internal</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm italic text-on-surface-muted leading-snug">Belum ada di Buku Kas</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">—</span>
+            </div>
+
+            <!-- Center Circular ? Badge -->
+            <span class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-primary text-on-primary border-2 border-surface flex items-center justify-center shadow-sm" aria-hidden="true">
+              <span data-design-text-token="label-sm" class="font-headline text-label-sm">?</span>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-sm">
+            <button type="button" class="h-10 rounded-xl bg-surface border border-border-platinum text-on-surface font-headline text-label-sm hover:bg-surface-slate-peek transition-colors duration-state-change">
+              Cocokkan Manual
+            </button>
+            <button type="button" class="h-10 rounded-xl bg-primary text-on-primary font-headline text-label-sm hover:bg-primary-deep transition-colors duration-state-change">
+              Catat Bahan Baku
+            </button>
+          </div>
+        </article>
+
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

@@ -9,6 +9,9 @@ export 'rupiah.dart';
 
 const String kategoriTransferInternal = 'Transfer Internal';
 const String kategoriSaldoAwal = 'Saldo Awal';
+final RegExp _saldoAwalAkunRe = RegExp(r'saldo\s*awal|opening\s*balance|saldo_awal', caseSensitive: false);
+bool _isSaldoAwalTx(CashflowTransactionEntity tx) =>
+    tx.kategori == kategoriSaldoAwal || _saldoAwalAkunRe.hasMatch('${tx.kategori} ${tx.keterangan}');
 const String kategoriOngkirKirim = 'Ongkir Pengiriman';
 const List<String> prefixKreditCustomer = [
   'HTG-RETUR-',
@@ -472,7 +475,7 @@ RencanaJurnal? jurnalKas(
         : Akun.PIUTANG_LAIN;
   } else if (tx.invoiceId != null) {
     lawan = Akun.PIUTANG_USAHA;
-  } else if (tx.kategori == kategoriSaldoAwal) {
+  } else if (_isSaldoAwalTx(tx)) {
     lawan = Akun.EKUITAS_SALDO_AWAL;
   } else if (tx.kategori == 'Setoran Modal') {
     lawan = Akun.MODAL_DISETOR;

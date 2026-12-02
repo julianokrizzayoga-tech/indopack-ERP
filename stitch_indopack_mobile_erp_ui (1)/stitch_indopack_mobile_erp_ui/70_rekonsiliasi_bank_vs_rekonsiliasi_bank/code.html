@@ -1,0 +1,326 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>70_Rekonsiliasi_Bank_VS — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[32px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar (64px) -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight truncate">
+            Rekonsiliasi Bank
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted truncate">
+            Audit Rekening Koran &amp; Ledger Kas
+          </p>
+        </div>
+      </div>
+
+      <button type="button" class="h-10 px-md rounded-full bg-primary text-on-primary font-headline text-label-sm shadow-sm hover:opacity-95 whitespace-nowrap shrink-0">
+        + Impor CSV
+      </button>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md tabular-nums">
+
+      <!-- 2. Hero 3D Bank Audit Card (Official BCA Royal Blue Gradient #00529C -> #003875 + #38BDF8 Wave) -->
+      <section aria-label="Audit Saldo Bank BCA" class="relative overflow-hidden rounded-2xl p-lg text-on-primary shadow-[0_10px_24px_rgba(0,82,156,0.28)] flex flex-col gap-md" style="background: linear-gradient(135deg, #00529C 0%, #003875 100%);">
+        <svg viewBox="0 0 360 180" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.16]" aria-hidden="true">
+          <circle cx="316" cy="24" r="56" fill="#38BDF8"></circle>
+          <circle cx="264" cy="56" r="26" fill="#38BDF8"></circle>
+          <path d="M0 132 Q95 92 195 128 T360 108 L360 180 L0 180 Z" fill="#38BDF8"></path>
+        </svg>
+
+        <!-- Top Row: BCA Logo + Account Selector + Auto-Match Pill -->
+        <div class="relative z-10 flex items-center justify-between gap-xs">
+          <button type="button" class="inline-flex items-center gap-xs">
+            <span class="w-9 h-9 rounded-md bg-surface text-bank-bca font-headline text-[11px] font-extrabold flex items-center justify-center shadow-sm shrink-0">BCA</span>
+            <span class="font-headline text-title-sm text-white whitespace-nowrap">BCA Utama • 8821 ▾</span>
+          </button>
+          <button type="button" class="px-sm py-1 rounded-full bg-white/15 border border-white/25 text-white font-headline text-[11px] whitespace-nowrap shrink-0 hover:bg-white/25">
+            Aturan Auto-Match ↗
+          </button>
+        </div>
+
+        <!-- 2-Column Live Balance Audit Strip -->
+        <div class="relative z-10 grid grid-cols-2 gap-sm pt-xs">
+          <div class="flex flex-col gap-0.5">
+            <span class="font-label text-[11px] text-white/80">Saldo Rekening Koran</span>
+            <span class="font-headline text-headline-md text-white">Rp 314.865.000</span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span class="font-label text-[11px] text-white/80">Saldo Buku Sistem</span>
+            <span class="font-headline text-headline-md text-white">Rp 314.850.000</span>
+          </div>
+        </div>
+
+        <!-- Bottom Alert Pill inside card: Crisp Pure White Pill Strip -->
+        <div class="relative z-10 rounded-xl bg-surface px-md py-sm flex items-center justify-between gap-sm shadow-sm">
+          <div class="flex flex-col min-w-0">
+            <span class="inline-flex items-center gap-1 font-headline text-[13px] font-extrabold text-primary">
+              Selisih Audit: Rp 15.000
+            </span>
+            <span class="font-label text-[11px] text-on-surface-muted">1 Mutasi Belum Tercatat</span>
+          </div>
+          <button type="button" class="px-md py-1.5 rounded-full bg-primary text-on-primary font-headline text-[11px] whitespace-nowrap shrink-0 shadow-sm">
+            Auto-Sesuaikan
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. 3-Column Match Progress Strip (with 44x44px Emerald Radial Donut Ring 98%) -->
+      <section aria-label="Progres Pencocokan Mutasi" class="bg-surface rounded-xl border border-border-platinum p-md shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex items-center gap-sm">
+        <div class="relative w-11 h-11 shrink-0 flex items-center justify-center">
+          <svg class="w-11 h-11 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
+            <circle cx="22" cy="22" r="18" fill="none" stroke="#E2E8F0" stroke-width="5"></circle>
+            <circle cx="22" cy="22" r="18" fill="none" stroke="#0D8A4E" stroke-width="5" stroke-linecap="round" stroke-dasharray="113" stroke-dashoffset="3"></circle>
+          </svg>
+          <span class="absolute font-headline text-[10px] text-on-success-container">98%</span>
+        </div>
+
+        <div class="flex-1 grid grid-cols-3 gap-xs">
+          <div class="rounded-md bg-surface-ice px-xs py-sm flex flex-col items-center text-center">
+            <span class="font-headline text-label-md text-on-surface">48</span>
+            <span class="font-label text-[10px] text-on-surface-muted">Mutasi</span>
+          </div>
+          <div class="rounded-md bg-success-container px-xs py-sm flex flex-col items-center text-center">
+            <span class="font-headline text-label-md text-on-success-container">47 ✓</span>
+            <span class="font-label text-[10px] text-on-success-container">Cocok</span>
+          </div>
+          <div class="rounded-md bg-primary-container px-xs py-sm flex flex-col items-center text-center">
+            <span class="font-headline text-label-md text-primary">1 !</span>
+            <span class="font-label text-[10px] text-primary">Selisih</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Head-to-Head VS Duel Comparison Cards -->
+      <section aria-label="Perbandingan Mutasi VS Ledger" class="flex flex-col gap-md">
+
+        <!-- Card 1: Unmatched Item (Action Required) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum overflow-hidden shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col">
+          <!-- Soft Rose Header Strip with 12% Bubble Motif -->
+          <div class="relative overflow-hidden bg-primary-container px-lg py-md">
+            <svg viewBox="0 0 360 110" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.12]" aria-hidden="true">
+              <circle cx="320" cy="18" r="44" fill="#9B0B24"></circle>
+              <circle cx="40" cy="90" r="24" fill="#9B0B24"></circle>
+            </svg>
+
+            <div class="relative z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-sm">
+              <!-- Left: Mutasi Rekening Koran -->
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <span class="font-label text-[10px] text-primary font-semibold">Mutasi Rekening Koran</span>
+                <span class="font-headline text-[12px] text-on-surface leading-snug">BIAYA ADM BULANAN BCA</span>
+                <span class="font-headline text-title-sm text-primary">−Rp 15.000</span>
+                <span class="font-label text-[10px] text-on-surface-muted">01-12-2026</span>
+              </div>
+
+              <!-- Center: Glowing Crimson ? Circle -->
+              <div class="w-9 h-9 rounded-full bg-primary text-on-primary font-headline text-title-sm flex items-center justify-center shadow-[0_0_0_4px_rgba(155,11,36,0.16)] shrink-0">
+                ?
+              </div>
+
+              <!-- Right: Ledger Buku Kas -->
+              <div class="flex flex-col gap-0.5 min-w-0 text-right">
+                <span class="font-label text-[10px] text-on-surface-muted font-semibold">Ledger Buku Kas</span>
+                <span class="font-headline text-[12px] text-primary leading-snug">Belum Ada Catatan di Sistem</span>
+                <span class="font-label text-[10px] text-on-surface-muted">Perlu pencatatan beban admin</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Perforated Ticket Divider -->
+          <div class="relative h-3 flex items-center" style="background: linear-gradient(to bottom, #FEF2F2 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-3.5 h-3.5 rounded-full bg-surface-platinum border border-border-platinum -ml-1.5 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-3.5 h-3.5 rounded-full bg-surface-platinum border border-border-platinum -mr-1.5 shrink-0"></span>
+          </div>
+
+          <!-- Bottom Stub with Full Pill CTA -->
+          <footer class="bg-surface-ice px-lg py-sm">
+            <button type="button" class="w-full h-10 rounded-lg bg-primary text-on-primary font-headline text-[12px] flex items-center justify-center gap-xs shadow-sm hover:opacity-95">
+              <span>Catat sebagai Biaya Admin Bank ✓</span>
+            </button>
+          </footer>
+        </article>
+
+        <!-- Card 2: Matched Item (Verified) -->
+        <article class="bg-surface rounded-2xl border border-border-platinum overflow-hidden shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col">
+          <!-- Soft Mint Header Strip with 12% Bubble Motif -->
+          <div class="relative overflow-hidden bg-success-container px-lg py-md">
+            <svg viewBox="0 0 360 110" class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.12]" aria-hidden="true">
+              <circle cx="320" cy="18" r="44" fill="#0D8A4E"></circle>
+              <circle cx="40" cy="90" r="24" fill="#0D8A4E"></circle>
+            </svg>
+
+            <div class="relative z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-sm">
+              <!-- Left: Mutasi Koran -->
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <span class="font-label text-[10px] text-on-success-container font-semibold">Mutasi Koran</span>
+                <span class="font-headline text-title-sm text-on-success-container">+Rp 7.250.000</span>
+                <span class="font-label text-[11px] text-on-surface leading-snug">Kopi Kenangan Mitra JKT · BI-FAST</span>
+              </div>
+
+              <!-- Center: Glowing Emerald VS Circle -->
+              <div class="w-9 h-9 rounded-full bg-on-success-container text-on-primary font-headline text-[11px] flex items-center justify-center shadow-[0_0_0_4px_rgba(13,138,78,0.16)] shrink-0">
+                VS
+              </div>
+
+              <!-- Right: Invoice Match -->
+              <div class="flex flex-col gap-0.5 min-w-0 text-right">
+                <span class="font-label text-[10px] text-on-success-container font-semibold">Ledger Sistem</span>
+                <span class="font-headline text-[12px] text-on-surface">INV/IPL/2026/11/0142</span>
+                <span class="font-label text-[11px] text-on-surface-muted leading-snug">Slot 1 DP 50% · Terverifikasi</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Perforated Ticket Divider -->
+          <div class="relative h-3 flex items-center" style="background: linear-gradient(to bottom, #ECFDF3 50%, #F3F5F8 50%);">
+            <span aria-hidden="true" class="w-3.5 h-3.5 rounded-full bg-surface-platinum border border-border-platinum -ml-1.5 shrink-0"></span>
+            <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-1"></div>
+            <span aria-hidden="true" class="w-3.5 h-3.5 rounded-full bg-surface-platinum border border-border-platinum -mr-1.5 shrink-0"></span>
+          </div>
+
+          <!-- Bottom Stub -->
+          <footer class="bg-surface-ice px-lg py-sm flex items-center justify-between gap-sm">
+            <span class="font-label text-[11px] text-on-surface-muted leading-snug">
+              Cocok Otomatis via Aturan BI-FAST · 01-12-2026 14:20
+            </span>
+            <span class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-[11px] whitespace-nowrap shrink-0">
+              Klop 100% ✓
+            </span>
+          </footer>
+        </article>
+
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

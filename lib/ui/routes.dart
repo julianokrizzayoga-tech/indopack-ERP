@@ -2,14 +2,18 @@
 import 'screens/template_chat.dart';
 import '../core/jadwal_produksi.dart';
 import 'nav.dart';
+import 'screens/asisten_ai.dart';
 import 'screens/buat_invoice.dart';
 import 'screens/hpp.dart';
 import 'screens/impor_indopack.dart';
 import 'screens/invoices.dart';
+import 'screens/lacak_batch_qr.dart';
 import 'screens/order_detail.dart';
 import 'screens/gantt_produksi.dart';
 import 'screens/papan_produksi.dart';
+import 'screens/pemeliharaan_mesin.dart';
 import 'screens/produksi.dart';
+import 'screens/rak_screen_cetakan.dart';
 import 'screens/restock.dart';
 import 'screens/sistem.dart';
 import 'screens/stok.dart';
@@ -19,6 +23,7 @@ import 'screens/kontak.dart';
 import '../core/analitik.dart' show JenisGrafik;
 import 'screens/grafik.dart';
 import 'screens/legal.dart';
+import 'screens/log_afkir_scrap.dart';
 import 'screens/laporan.dart';
 import 'screens/ekspor.dart';
 import 'screens/backup.dart';
@@ -90,6 +95,11 @@ void daftarRute() {
     'notif_tema': () => const NotifTemaScreen(),
     'onboarding': () => const OnboardingScreen(),
     'error_screen': () => const ErrorScreen(),
+    'asisten_ai': () => const AsistenAiScreen(),
+    'lacak_batch': () => const LacakBatchQrScreen(),
+    'log_afkir': () => const LogAfkirScrapScreen(),
+    'pemeliharaan_mesin': () => const PemeliharaanMesinScreen(),
+    'rak_screen': () => const RakScreenCetakanScreen(),
     'hpp_customer': () => const HppCustomerScreen(),
     'penyesuaian_harga': () => const PenyesuaianHargaScreen(),
     'customers': () => const CustomersScreen(),

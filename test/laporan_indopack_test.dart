@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gudangku/core/laporan_indopack.dart';
+import 'package:gudangku/core/laporan_excel.dart';
 import 'package:gudangku/core/xlsx.dart' as xls;
 import 'package:gudangku/main.dart';
 import 'package:xml/xml.dart';
@@ -31,6 +32,35 @@ void main() {
     FirestoreSyncManager.disableCloudForTesting = true;
     db = AppDatabase();
     repo = IndopackRepository(db);
+  });
+
+  test('ekspor PPN menghasilkan tabel Excel dan angka mengikuti rekap bulanan', () async {
+    db.store.cashflowTransactions['T'] = const CashflowTransactionEntity(
+      id: 'T', tanggal: '2026-11-03', nominal: 111000,
+      kategori: 'Pembelian', tipe: 'KELUAR', ppn: 11000,
+    );
+    final bytes = await LaporanExcel.buat(
+      repo, ModulLaporan.ppnBulanan, '2026-11-05', '2026-11-10', logo: [],
+    );
+    final zip = ZipDecoder().decodeBytes(bytes);
+    XmlDocument xml(String path) => XmlDocument.parse(utf8.decode(zip.findFile(path)!.content));
+    final table = xml('xl/tables/table1.xml').rootElement;
+    expect(table.getAttribute('ref'), 'A4:E5');
+    expect(table.getElement('autoFilter')?.getAttribute('ref'), 'A4:E5');
+    expect(xml('xl/worksheets/_rels/sheet1.xml.rels').rootElement
+        .getElement('Relationship')?.getAttribute('Target'), '../tables/table1.xml');
+    final sel = selSheet(bytes, 1);
+    expect(sel['C5']?.v, '11000.0');
+    expect(sel['D5'], (f: 'B5-C5', v: '-11000.0'));
+    expect(sel['E5']?.v, 'Lebih bayar');
+    expect(sel['C6'], (f: 'SUM(C5:C5)', v: '11000.0'));
+    final sheet = xml('xl/worksheets/sheet1.xml');
+    final styles = xml('xl/styles.xml').rootElement;
+    final total = sheet.findAllElements('c').singleWhere((c) => c.getAttribute('r') == 'C6');
+    final xf = styles.getElement('cellXfs')!.childElements.elementAt(int.parse(total.getAttribute('s')!));
+    final border = styles.getElement('borders')!.childElements.elementAt(int.parse(xf.getAttribute('borderId')!));
+    expect(border.getElement('top')?.getAttribute('style'), 'medium');
+    expect(border.getElement('bottom')?.getAttribute('style'), isNull);
   });
 
   test('periode tutup buku: tanggal 5 sampai tanggal 4 bulan berikutnya', () {
@@ -207,14 +237,13 @@ void main() {
       return f == null ? null : utf8.decode(f.content as List<int>);
     }
 
-    // File stok: logo hanya di dashboard, di kotak B2:C3.
+    // Dua sheet memakai kop yang sama dan berbagi satu aset logo.
     final d = drawing(stok, 1)!;
     expect(RegExp(r'<xdr:col>(\d+)</xdr:col>.*?<xdr:row>(\d+)</xdr:row>').firstMatch(d)!.groups([1, 2]), ['1', '1']);
     final ext = RegExp(r'<xdr:ext cx="(\d+)" cy="(\d+)"/>').firstMatch(d)!;
     expect(int.parse(ext[1]!) / int.parse(ext[2]!), closeTo(3071 / 1063, 0.01), reason: 'tidak gepeng');
-    expect(drawing(stok, 2), isNull, reason: 'STOCK HARIAN di file stok Indopack tanpa logo');
-    // Pembukuan: DASHBOARD, CASHFLOW, DASHBOARD STOK CUP, STOCK HARIAN, PIUTANG (sheet ke-1,2,4,5,8).
-    expect([for (var i = 1; i <= 12; i++) if (drawing(pembukuan, i) != null) i], [1, 2, 4, 5, 8]);
+    expect(drawing(stok, 2), isNotNull);
+    expect([for (var i = 1; i <= 12; i++) if (drawing(pembukuan, i) != null) i], [1, 2, 4, 5, 6, 8, 9, 10]);
   });
 
   test('semua bagian XML di file valid (Excel menolak file bila satu saja rusak)', () {
@@ -233,7 +262,7 @@ void main() {
     final stok = buatStokIndopack(repo, '2026-11-05', '2026-12-04', logo: logo);
     final pembukuan = buatPembukuanIndopack(repo, '2026-11-05', '2026-12-04', logo: logo);
     final baris = xls.bacaBarisXlsx(stok);
-    expect(baris.expand((b) => b).contains('DASHBOARD STOCK CUP INDOPACK LESTARI NOVEMBER'), isTrue);
+    expect(baris.expand((b) => b).contains('DASHBOARD STOCK CUP INDOPACK LESTARI - NOVEMBER'), isTrue);
     expect(xls.bacaBarisXlsx(pembukuan).expand((b) => b).contains('TOTAL /NETT ( SETELAH DIKURANGI HUTANG)'), isTrue);
     Directory('build/tampilan').createSync(recursive: true);
     File('build/tampilan/contoh_stok_indopack.xlsx').writeAsBytesSync(stok);

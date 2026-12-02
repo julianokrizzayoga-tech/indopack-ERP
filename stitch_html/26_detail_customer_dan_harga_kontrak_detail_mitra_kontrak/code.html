@@ -1,0 +1,350 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>26_Detail_Customer_dan_Harga_Kontrak — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-24 flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Detail Mitra &amp; Kontrak
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            Kode Mitra: CST-0042
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-xs shrink-0">
+        <button type="button" aria-label="Chat WhatsApp Mitra" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-success-container text-on-success-container hover:opacity-90 transition-opacity duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat</span>
+        </button>
+        <button type="button" aria-label="Edit Profil Mitra" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. VIP Crimson Partner Pass Card -->
+      <section aria-label="Kartu Mitra VIP" class="rounded-2xl bg-gradient-to-br from-primary to-primary-deep text-on-primary p-lg shadow-[0_10px_24px_rgba(155,11,36,0.22)] flex flex-col gap-md">
+        <div class="flex items-start justify-between gap-sm">
+          <div class="flex items-center gap-md min-w-0">
+            <span class="inline-flex items-center justify-center w-11 h-11 rounded-md bg-surface text-primary font-headline text-title-md shrink-0 shadow-sm">
+              ET
+            </span>
+            <div class="flex flex-col min-w-0">
+              <h2 data-design-text-token="title-md" class="font-headline text-title-md text-on-primary leading-snug">
+                Es Teh Nusantara Pusat
+              </h2>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/85 tabular-nums">
+                PIC: Hendra · 0812-****-8891 · Tangerang
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-sm">
+          <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-on-primary/15 text-on-primary font-headline text-label-sm">
+            VIP Bebas DP
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/85 tabular-nums">
+            Sisa Piutang: Rp 12,5 Jt
+          </span>
+        </div>
+
+        <!-- 3-Column Translucent Sub-Tiles -->
+        <div class="grid grid-cols-3 gap-xs tabular-nums">
+          <div class="rounded-md bg-on-primary/15 px-sm py-sm flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/80">Total Belanja</span>
+            <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-primary">Rp 312,0 Jt</span>
+          </div>
+          <div class="rounded-md bg-on-primary/15 px-sm py-sm flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/80">Total Order</span>
+            <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-primary">18 Invoice</span>
+          </div>
+          <div class="rounded-md bg-on-primary/15 px-sm py-sm flex flex-col gap-0.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-primary/80">Sisa Plafon</span>
+            <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-primary">Rp 37,5 / 50 Jt</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Owner VIP Toggle Strip -->
+      <section aria-label="Pengaturan Produksi Tanpa DP" class="bg-surface rounded-lg border border-border-platinum px-md py-sm shadow-[0_4px_12px_rgba(15,23,42,0.04)] flex items-center justify-between gap-sm">
+        <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">
+          Izinkan Produksi Tanpa DP (VIP)
+        </span>
+        <span class="inline-flex items-center w-11 h-6 rounded-full bg-on-success-container p-0.5 justify-end shrink-0" aria-label="VIP Tanpa DP Aktif">
+          <span class="w-5 h-5 rounded-full bg-surface"></span>
+        </span>
+      </section>
+
+      <!-- 4. Contract Pricing per SKU Bento Card -->
+      <section aria-label="Harga Kontrak Khusus" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+            Harga Kontrak Khusus (3 SKU)
+          </h2>
+          <button type="button" class="px-sm py-1 rounded-full bg-warning-container text-on-warning-container font-headline text-label-sm whitespace-nowrap shrink-0">
+            + Tambah SKU
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-sm tabular-nums">
+          <!-- Item 1 -->
+          <div class="bg-surface-ice rounded-lg p-md flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCcWFoUKATO0IsKWczyhk8zki2QM7V9exzmwkgbLBb2QrQrut0HPWfHR3l21hL_NCom1FgLHKMs_UrsGtMsHrBvAoJ5V-fHPqEPZTSEBl_LMzGILEJWiHbCF7OEr_fkPxXCGHPppl1Qfl0Rz272S2EV-nuH-gs0Y-3RSJcgRFm1aPp_6QXvXHSzvbcG7eRG8j153CJUd7G9rCRskimCt7U1MNmL2XA1K-KGFp9AI-NM7AgJWDzN2IHhbxKQCA" alt="Cup PET 16oz Oval" class="w-10 h-10 rounded-md border border-border-platinum object-cover shrink-0">
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                  Cup PET 16oz Oval
+                </span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+                  Normal: Rp 950
+                </span>
+              </div>
+            </div>
+
+            <div class="flex flex-col items-end gap-xs shrink-0">
+              <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container whitespace-nowrap">
+                Rp 850 / pcs
+              </span>
+              <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm whitespace-nowrap">
+                Hemat 10,5%
+              </span>
+            </div>
+          </div>
+
+          <!-- Item 2 -->
+          <div class="bg-surface-ice rounded-lg p-md flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDWNGFZ73vBT_iRoAjByIjE7O5UKn2uh4k10wR6U--YvShrlxRdIJ-a8Sv2i3Le4SZMXAMh9DEuuFNzfPaAZKgJd6FJOJRco16DxsIvn5JnbCT6Pn7Y5vCoyOgMsX4PGTZBSOfDV46ECH-Rbp7odGWXL_-8nakrlR3KBqZPow73Sw0qqD81ZvsH7Ett0AVOtJ4oQTZEFAV3mZW7EIUbvsfp5sRKyUEceGPfRbgbvs9gK2gAG6LQrfznT6czEw" alt="Flat Lid PET 92mm" class="w-10 h-10 rounded-md border border-border-platinum object-cover shrink-0">
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                  Flat Lid PET 92mm
+                </span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+                  Normal: Rp 300
+                </span>
+              </div>
+            </div>
+
+            <div class="flex flex-col items-end gap-xs shrink-0">
+              <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container whitespace-nowrap">
+                Rp 250 / pcs
+              </span>
+              <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-label-sm whitespace-nowrap">
+                Hemat 16,6%
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Customer Screen Rack Card -->
+      <section aria-label="Cetakan Screen Sablon Mitra" class="bg-surface rounded-xl border border-border-platinum px-lg py-md shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex items-center justify-between gap-sm">
+        <div class="flex flex-col gap-xs min-w-0">
+          <div class="flex items-center gap-xs flex-wrap">
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-primary-container text-primary font-headline text-label-sm">
+              RAK B-02
+            </span>
+            <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">
+              SCR-ETN-01 · Logo Es Teh 2 Warna
+            </span>
+          </div>
+          <div class="flex items-center gap-xs">
+            <span class="w-2.5 h-2.5 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-warning" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">2 Warna Tinta Aktif</span>
+          </div>
+        </div>
+
+        <span data-design-text-token="label-sm" class="px-sm py-1 rounded-full bg-success-container text-on-success-container font-headline text-label-sm whitespace-nowrap shrink-0">
+          Siap Pakai
+        </span>
+      </section>
+
+      <!-- 6. Multi-Branch Delivery Location Card -->
+      <section aria-label="Lokasi Kirim Cabang Mitra" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-sm">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+            2 Alamat Kirim Aktif
+          </h2>
+          <span class="px-sm py-0.5 rounded-full bg-info-container text-info font-headline text-[11px]">Multi-Cabang</span>
+        </div>
+
+        <div class="bg-surface-ice rounded-lg p-md flex items-center justify-between gap-sm">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span class="font-headline text-label-md text-on-surface">Gudang Utama Tangerang</span>
+            <span class="font-label text-[11px] text-on-surface-muted">Jl. Industri Raya No. 18, Karawaci</span>
+          </div>
+          <button type="button" aria-label="Buka Peta Gudang Tangerang" class="px-sm py-1.5 rounded-DEFAULT bg-surface border border-border-platinum text-info font-headline text-[11px] inline-flex items-center gap-1 shrink-0">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">location_on</span>
+            Maps
+          </button>
+        </div>
+
+        <div class="bg-surface-ice rounded-lg p-md flex items-center justify-between gap-sm">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span class="font-headline text-label-md text-on-surface">Cabang Bekasi Barat</span>
+            <span class="font-label text-[11px] text-on-surface-muted">Ruko Grand Galaxy Blok C-09</span>
+          </div>
+          <button type="button" aria-label="Buka Peta Cabang Bekasi" class="px-sm py-1.5 rounded-DEFAULT bg-surface border border-border-platinum text-info font-headline text-[11px] inline-flex items-center gap-1 shrink-0">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">location_on</span>
+            Maps
+          </button>
+        </div>
+      </section>
+
+      <!-- 7. Transaksi Terakhir Quick Card -->
+      <section aria-label="Transaksi Terakhir Mitra" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex items-center justify-between gap-sm">
+        <div class="flex flex-col gap-0.5 min-w-0">
+          <span class="font-label text-[11px] text-on-surface-muted">Transaksi Terakhir · 28-11-2026</span>
+          <span class="font-headline text-title-sm text-on-surface tabular-nums">INV/IPL/2026/11/0142</span>
+          <span class="font-label text-label-sm text-on-surface-muted tabular-nums">Cup PET 16oz + Lid · 10.000 pcs</span>
+        </div>
+        <div class="flex flex-col items-end gap-xs shrink-0">
+          <span class="font-headline text-title-sm text-on-success-container tabular-nums">Rp 11.000.000</span>
+          <span class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-[11px]">Lunas</span>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 6. Sticky Bottom CTA -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 z-40 w-full max-w-[390px] bg-surface border-t border-border-platinum px-page-margin py-md">
+      <button type="button" class="w-full h-12 rounded-xl bg-primary text-on-primary font-headline text-label-lg shadow-sm hover:bg-primary-deep transition-colors duration-state-change">
+        1-Klik Repeat Order (Auto Harga Kontrak)
+      </button>
+    </div>
+  </div>
+
+
+</body></html>

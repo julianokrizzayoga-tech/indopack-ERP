@@ -6,34 +6,29 @@ const _namaHarian = 'STOCK HARIAN ';
 const _rumusHarian = "'STOCK HARIAN '";
 
 /// [logo]: PNG logo Indopack (assets/logo_ipl.png); tanpa logo, tempatnya dibiarkan kosong.
-Uint8List buatStokIndopack(IndopackRepository repo, String dari, String sampai, {List<int>? logo}) {
+Uint8List buatStokIndopack(IndopackRepository repo, String dari, String sampai, {List<int>? logo, List<int>? logoDashboard}) {
   final wb = xls.Workbook();
-  _tulisStok(wb, repo, dari, sampai, logo: logo);
+  _tulisStok(wb, repo, dari, sampai, logoDashboard: logoDashboard ?? logo);
   return Uint8List.fromList(wb.saveAsStream());
 }
 
 /// Menulis dua sheet stok dan mengembalikan baris TOTAL di dashboard, untuk dirujuk sheet DASHBOARD pembukuan.
-/// File stok hanya memasang logo di dashboard; file pembukuan juga di STOCK HARIAN ([logoHarian]).
-int _tulisStok(xls.Workbook wb, IndopackRepository repo, String dari, String sampai, {List<int>? logo, bool logoHarian = false}) {
+int _tulisStok(xls.Workbook wb, IndopackRepository repo, String dari, String sampai, {List<int>? logoDashboard}) {
   final hari = <String>[];
   final akhir = DateTime.parse(sampai);
   for (var d = DateTime.parse(dari); !d.isAfter(akhir); d = DateTime(d.year, d.month, d.day + 1)) {
     hari.add(_iso(d));
   }
   final baris = ringkasStokIndopack(repo, dari, sampai);
-  final dash = _sheet(wb, _namaDashStok)..showGridlines = false;
-  final ws = _sheet(wb, _namaHarian);
+  final dash = _sheet(wb, _namaDashStok);
+  final ws = _sheet(wb, _namaHarian)..showGridlines = true;
   final judul = 'STOCK BARANG IPL ${_bulanSebelum(dari)} - ${_bulan(dari)}';
   final kolom = _tulisHarian(ws, baris, hari, judul);
-  if (logoHarian) _logo(ws, logo, 1, 1, 260, geserX: 4, geserY: 4); // baris 1-5 kosong di atas judul
-  final rTotal = _tulisDashStok(dash, baris, dari, judul, kolom);
-  // Kotak logo B2:C3 (lebar ±157 px): logo 150 px di tengah, baris 2-3 ditinggikan supaya tidak terpotong.
-  dash
-    ..setRowHeight(2, 30)
-    ..setRowHeight(3, 30) // pita 80 px
-    ..setRowHeight(7, 31.5); // tinggi baris kepala sama dengan file Indopack
-  ws.setRowHeight(9, 18);
-  _logo(dash, logo, 2, 2, 196, geserX: 6, geserY: 6); // logo 68 px di dalam pita kiri, atas-bawah 6 px
+  ws.applyIndoPackBanner(baris: 2, jumlahBaris: 2, kiri: 1,
+      kanan: 14 + 2 * hari.length, judul: 'STOCK HARIAN INDOPACK LESTARI ${_bulan(dari)}',
+      logo: logoDashboard);
+  final rTotal = _tulisDashStok(dash, baris, dari, judul, kolom, logoDashboard);
+  ws.setMinimumRowHeight(9, 28);
   return rTotal;
 }
 
@@ -51,7 +46,7 @@ String _tulisHarian(xls.Worksheet ws, List<BarisStokIndopack> baris, List<String
     _kepalaGabung(ws, 7, c1, 7, c2, teks);
     _kepalaGabung(ws, 8, c1, 8, c2, 'QTY (PCS)');
     for (var i = 0; i < hari.length; i++) {
-      _sel(ws, 9, c1 + i, _tanggalExcel(hari[i]), tebal: true, latar: _merahTua, warna: _putih, fmt: _fmtTgl, rata: xls.HAlignType.center);
+      _sel(ws, 9, c1 + i, _tanggalExcel(hari[i]), tebal: true, latar: _merahTabelIndopack, warna: _putih, ukuran: 10.5, fmt: _fmtTgl, rata: xls.HAlignType.center);
     }
   }
 
@@ -87,16 +82,17 @@ String _tulisHarian(xls.Worksheet ws, List<BarisStokIndopack> baris, List<String
   }
   final rTotal = awalData + baris.length, rAkhir = rTotal - 1;
   for (var c = 1; c <= kStatus; c++) {
-    _sel(ws, rTotal, c, null, latar: _merahTua);
+    _sel(ws, rTotal, c, null, latar: _abuMuda);
   }
   String jml(int c) => baris.isEmpty ? '0' : 'SUM(${_kol(c)}$awalData:${_kol(c)}$rAkhir)';
-  void total(int c, Object nilai, String fmt) => _sel(ws, rTotal, c, nilai, tebal: true, latar: _merahTua, warna: _putih, fmt: fmt);
+  void total(int c, Object nilai, String fmt) => _sel(ws, rTotal, c, nilai, tebal: true, latar: _abuMuda, warna: _teksGelap, fmt: fmt);
   total(4, 'TOTAL', _fmtQty);
   total(8, (jml(8), _jumlah(baris, (b) => b.awal)), _fmtQty);
   total(10, (jml(10), _jumlah(baris, (b) => b.awal * b.produk.hargaBeli)), _fmtRp);
   total(kTotalMasuk, (jml(kTotalMasuk), _jumlah(baris, (b) => b.totalMasuk)), _fmtQty);
   total(kTotalKeluar, (jml(kTotalKeluar), _jumlah(baris, (b) => b.totalKeluar)), _fmtQty);
   total(kSisa, (jml(kSisa), _jumlah(baris, (b) => b.sisa)), _fmtQty);
+  _garisBaris(ws, rTotal, 1, kStatus, total: true);
   ws.freeze(awalData, 5);
   for (final (c, w) in [(1, 5.0), (2, 15.0), (3, 8.0), (4, 32.0), (5, 13.0), (6, 16.4), (7, 18.8), (8, 14.0), (9, 17.0), (10, 17.6)]) {
     ws.setColumnWidth(c, w);
@@ -110,40 +106,61 @@ String _tulisHarian(xls.Worksheet ws, List<BarisStokIndopack> baris, List<String
   return kS;
 }
 
-int _tulisDashStok(xls.Worksheet dash, List<BarisStokIndopack> baris, String dari, String judul, String kolomSisa) {
-  _band(dash, 2, 2, 3, 12, 'DASHBOARD STOCK CUP INDOPACK LESTARI ${_bulan(dari)}');
+int _tulisDashStok(xls.Worksheet dash, List<BarisStokIndopack> baris, String dari, String judul, String kolomSisa, List<int>? logo) {
+  _kopDashboard(dash, 12, 'DASHBOARD STOCK CUP INDOPACK LESTARI - ${_bulan(dari)}', logo);
   _band(dash, 6, 2, 6, 12, judul); // sampai kolom L (Nilai Stock Terkini)
   const kepala = ['No', 'Kategori', 'Kode', 'Item', 'Jumlah Dus', 'Isi per Dus (pcs)', 'Total Stock AWAL', 'Harga per pcs (Rp)', 'Nilai Stock Awal (Rp)', 'SISA STOCK', 'Nilai Stock Terkini'];
-  for (var i = 0; i < kepala.length; i++) {
-    _kepala(dash, 7, i + 2, kepala[i]);
-    _kepala(dash, 8, i + 2, switch (i) { 6 => 'PER TGL 05 (pcs)', 9 => 'SEKARANG', _ => '' });
+  dash.setRowHeight(7, 28);
+  dash.setRowHeight(8, 16);
+  for (final (i, judulKolom) in kepala.indexed) {
+    final c = i + 2;
+    final detail = switch (i) { 6 => 'PER TGL 05 (pcs)', 9 => 'SEKARANG', _ => '' };
+    _sel(dash, 7, c, detail.isEmpty ? judulKolom : '$judulKolom\n$detail',
+        tebal: true, latar: _merahTabelIndopack, warna: _putih, ukuran: 10.5,
+        lipat: true, rata: xls.HAlignType.center);
+    _sel(dash, 8, c, null, latar: _merahTabelIndopack);
+    _gayaSelDashboard(dash, 7, c);
+    _gayaSelDashboard(dash, 8, c);
+    dash.merge(7, c, 8, c);
   }
   for (var i = 0; i < baris.length; i++) {
     final b = baris[i], r = 9 + i, sumber = 10 + i, harga = b.produk.hargaBeli, isi = _isiDus(b.produk);
     _sel(dash, r, 2, i + 1, rata: xls.HAlignType.center);
     _sel(dash, r, 3, kategoriStokIndopack(b.produk));
     _sel(dash, r, 4, _kodeMerk(b.produk));
-    _sel(dash, r, 5, b.produk.namaBarang);
-    _sel(dash, r, 6, ('$_rumusHarian!E$sumber', b.awal / isi), fmt: 'General');
+    _sel(dash, r, 5, b.produk.namaBarang, lipat: true);
+    _sel(dash, r, 6, ('$_rumusHarian!E$sumber', b.awal / isi), fmt: 'General', rata: xls.HAlignType.center);
     _sel(dash, r, 7, ('$_rumusHarian!F$sumber', isi), fmt: _fmtQty);
     _sel(dash, r, 8, ('F$r*G$r', b.awal), fmt: _fmtQty);
-    _sel(dash, r, 9, ('$_rumusHarian!I$sumber', harga), fmt: _fmtRp, latar: _kuning, warna: _biruInput);
-    _sel(dash, r, 10, ('H$r*I$r', b.awal * harga), fmt: _fmtRp);
+    _sel(dash, r, 9, ('$_rumusHarian!I$sumber', harga), fmt: _rupiahDashboard, latar: 'FFFF99', warna: _biruInput);
+    _sel(dash, r, 10, ('H$r*I$r', b.awal * harga), fmt: _rupiahDashboard);
     _sel(dash, r, 11, ('$_rumusHarian!$kolomSisa$sumber', b.sisa), fmt: _fmtQty, tebal: true);
-    _sel(dash, r, 12, ('K$r*I$r', b.sisa * harga), fmt: _fmtRp);
+    _sel(dash, r, 12, ('K$r*I$r', b.sisa * harga), fmt: _rupiahDashboard);
+    dash.setRowHeight(r, b.produk.namaBarang.length > 32 ? 34 : 24);
+    for (var c = 2; c <= 12; c++) {
+      _gayaSelDashboard(dash, r, c, teks: c >= 3 && c <= 5);
+    }
   }
+  dash.freeze(9, 6);
   final rd = 9 + baris.length;
   for (var c = 2; c <= 12; c++) {
-    _sel(dash, rd, c, null, latar: _merahTua);
+    _sel(dash, rd, c, null, latar: _abuMuda);
   }
   String jd(String k) => baris.isEmpty ? '0' : 'SUM(${k}9:$k${rd - 1})';
-  void total(int c, Object nilai, String fmt) => _sel(dash, rd, c, nilai, tebal: true, latar: _merahTua, warna: _putih, fmt: fmt);
+  void total(int c, Object nilai, String fmt) => _sel(dash, rd, c, nilai, tebal: true, latar: _abuMuda, warna: _teksGelap, fmt: fmt);
   total(5, 'TOTAL', _fmtQty);
   total(6, (jd('F'), _jumlah(baris, (b) => b.awal / _isiDus(b.produk))), _fmtQty);
   total(8, (jd('H'), _jumlah(baris, (b) => b.awal)), _fmtQty);
-  total(10, (jd('J'), _jumlah(baris, (b) => b.awal * b.produk.hargaBeli)), _fmtRp);
+  total(10, (jd('J'), _jumlah(baris, (b) => b.awal * b.produk.hargaBeli)), _rupiahDashboard);
   total(11, (jd('K'), _jumlah(baris, (b) => b.sisa)), _fmtQty);
-  total(12, (jd('L'), _jumlah(baris, (b) => b.sisa * b.produk.hargaBeli)), _fmtRp);
+  total(12, (jd('L'), _jumlah(baris, (b) => b.sisa * b.produk.hargaBeli)), _rupiahDashboard);
+  dash.setRowHeight(rd, 26);
+  for (var c = 2; c <= 12; c++) {
+    _gayaSelDashboard(dash, rd, c);
+    dash.getRangeByIndex(rd, c).cellStyle
+      ..borderTop = xls.LineStyle.thin
+      ..borderBottom = xls.LineStyle.medium;
+  }
   _sel(dash, rd + 2, 2, 'CATATAN:', tebal: true, garis: false);
   const catatan = [
     'Data dari app. Stock awal dihitung mundur dari stok sekarang, per tanggal awal periode.',

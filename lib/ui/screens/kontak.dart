@@ -64,6 +64,43 @@ class CustomersScreen extends StatefulWidget {
 class _CustomersScreenState extends State<CustomersScreen> {
   String _q = '', _f = 'Semua';
 
+  void _pilihFilter(int nPiutang) {
+    final opsi = [
+      ('Semua', 'Semua Mitra'),
+      ('Punya piutang', 'Punya Piutang ($nPiutang)'),
+      ('Waktunya repeat', 'Waktunya Repeat'),
+      ('Tidak aktif', 'Tidak Aktif (>90 hari)'),
+    ];
+    showGkSheet<void>(
+      context,
+      title: 'Filter Data Customer',
+      builder: (ctx) => Column(
+        children: [
+          for (final o in opsi)
+            ListTile(
+              dense: true,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              tileColor: _f == o.$1 ? GK.redSoft : null,
+              title: Text(
+                o.$2,
+                style: TextStyle(
+                  fontFamily: GK.font,
+                  fontSize: 13,
+                  fontWeight: _f == o.$1 ? FontWeight.w700 : FontWeight.w500,
+                  color: _f == o.$1 ? GK.red : GK.ink,
+                ),
+              ),
+              trailing: _f == o.$1 ? Icon(Icons.check_rounded, size: 18, color: GK.red) : null,
+              onTap: () {
+                setState(() => _f = o.$1);
+                Navigator.pop(ctx);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
         final semua = gk.db.store.customers.values.toList()..sort((a, b) => _namaTampil(a).toLowerCase().compareTo(_namaTampil(b).toLowerCase()));
@@ -80,53 +117,579 @@ class _CustomersScreenState extends State<CustomersScreen> {
           return switch (_f) { 'Punya piutang' => piutang[c.id]! > 0, 'Waktunya repeat' => repeat(c), 'Tidak aktif' => tidakAktif(c), _ => true };
         }).toList();
         final nPiutang = semua.where((c) => piutang[c.id]! > 0).length;
-        return GkPage(
-          title: 'Customer',
-          subtitle: '${semua.where((c) => !tidakAktif(c)).length} aktif · $nPiutang punya piutang',
-          back: true,
-          actions: [GkIconButton(icon: Icons.campaign_outlined, label: 'Prospek', onTap: () => bukaRute(context, 'prospek'))],
-          bottom: StickyBar(children: [GkButton('Customer baru', icon: Icons.person_add_alt_1_rounded, wide: true, onTap: () => bukaRute(context, 'customer_baru'))]),
-          children: [
-            GkSearch(hint: 'Cari nama, PIC, nomor WA', onChanged: (v) => setState(() => _q = v)),
-            gap10,
-            FilterChips<String>(
-              items: [('Semua', 'Semua', null), ('Punya piutang', 'Punya piutang', nPiutang), ('Waktunya repeat', 'Waktunya repeat', null), ('Tidak aktif', 'Tidak aktif', null)],
-              value: _f,
-              onChanged: (v) => setState(() => _f = v),
-            ),
-            gap10,
-            if (list.isEmpty) const EmptyState(icon: Icons.groups_outlined, title: 'Tidak ada customer', message: 'Coba kata kunci atau filter lain.'),
-            if (list.isNotEmpty)
-              GkList(children: [
-                for (final c in list)
-                  GkTile(
-                    leading: Monogram(_namaTampil(c), tone: toneFor(_namaTampil(c)), small: true),
-                    title: _namaTampil(c),
-                    subWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(
-                        [
-                          '${c.semuaAlamat().length} alamat',
-                          if ((c.namaBisnis ?? '').trim().isNotEmpty) c.namaCustomer,
-                          if (_jedaRata(c.id) != null) 'repeat tiap ±${_jedaRata(c.id)} hari',
-                        ].join(' · '),
-                        style: tSmall,
-                        overflow: TextOverflow.ellipsis,
+        final nBebasDp = semua.where((c) => c.bolehTanpaDp).length;
+        final nKontrak = semua.where((c) => gk.db.specialPrices.values.any((h) => h.customerId == c.id)).length;
+        final nReguler = (semua.length - nKontrak - nBebasDp).clamp(0, semua.length);
+        final totalPlafon = semua.fold<double>(0, (a, c) => a + c.batasKredit);
+        final aktifCount = semua.where((c) => !tidakAktif(c)).length;
+
+        return Scaffold(
+          backgroundColor: GK.ground,
+          body: SafeArea(
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 768),
+                child: Column(
+                  children: [
+                    Container(
+                      constraints: const BoxConstraints(minHeight: 64),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: GK.surface,
+                        border: Border(bottom: BorderSide(color: GK.line)),
                       ),
-                      if (piutang[c.id]! > 0 || repeat(c)) ...[
-                        const SizedBox(height: 4),
-                        Wrap(spacing: 6, runSpacing: 4, children: [
-                          if (piutang[c.id]! > 0) Pill('Piutang ${rpRingkas(piutang[c.id]!)}', soft: Soft.amber),
-                          if (repeat(c)) const Pill('Waktunya repeat', soft: Soft.sky),
-                        ]),
-                      ],
-                    ]),
-                    trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
-                    onTap: () => bukaRute(context, 'customer:${c.id}'),
-                  ),
-              ]),
-          ],
+                      child: Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Kembali',
+                            onPressed: () => Navigator.maybePop(context),
+                            style: IconButton.styleFrom(
+                              backgroundColor: GK.segBg,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(color: GK.line),
+                              ),
+                            ),
+                            icon: Icon(Icons.arrow_back_rounded, size: 18, color: GK.ink),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Data Customer',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w700, color: GK.ink),
+                                ),
+                                Text(
+                                  '${semua.length} Mitra Terdaftar · B2B',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: GK.muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Prospek',
+                            onPressed: () => bukaRute(context, 'prospek'),
+                            style: IconButton.styleFrom(
+                              backgroundColor: GK.segBg,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(color: GK.line),
+                              ),
+                            ),
+                            icon: Icon(Icons.campaign_outlined, size: 18, color: GK.ink),
+                          ),
+                          const SizedBox(width: 6),
+                          FilledButton(
+                            onPressed: () => bukaRute(context, 'customer_baru'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: GK.red,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              minimumSize: const Size(0, 40),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            child: const Text('+ Customer', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+                        children: [
+                          _PartnerPortfolioCard(
+                            totalMitra: semua.length,
+                            aktifCount: aktifCount,
+                            totalPlafon: totalPlafon,
+                            nKontrak: nKontrak,
+                            nBebasDp: nBebasDp,
+                            nReguler: nReguler,
+                          ),
+                          const SizedBox(height: 12),
+                          GkSearch(hint: 'Cari nama mitra, PIC, WA, atau kota...', onChanged: (v) => setState(() => _q = v)),
+                          const SizedBox(height: 10),
+                          Material(
+                            color: GK.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => _pilihFilter(nPiutang),
+                              child: Container(
+                                height: 44,
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: GK.line),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Filter Mitra: $_f',
+                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: GK.ink),
+                                      ),
+                                    ),
+                                    Icon(Icons.expand_more_rounded, size: 18, color: GK.muted),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          if (list.isEmpty)
+                            const EmptyState(icon: Icons.groups_outlined, title: 'Tidak ada customer', message: 'Coba kata kunci atau filter lain.')
+                          else
+                            for (final c in list) ...[
+                              _CustomerBentoCard(
+                                customer: c,
+                                piutang: piutang[c.id]!,
+                                isRepeat: repeat(c),
+                                hasContract: gk.db.specialPrices.values.any((h) => h.customerId == c.id),
+                                invCount: _invoicesCustomer(c.id).where(_aktif).length,
+                                totalBelanja: _invoicesCustomer(c.id).where(_aktif).fold<double>(0, (a, i) => a + i.totalAkhir),
+                                onDetail: () => bukaRute(context, 'customer:${c.id}'),
+                                onRepeat: () => bukaRute(context, 'invoice_untuk:${c.id}'),
+                                onWa: () => bukaWa(context, c.phone),
+                              ),
+                              const SizedBox(height: 14),
+                            ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         );
       });
+}
+
+class _PartnerPortfolioCard extends StatelessWidget {
+  const _PartnerPortfolioCard({
+    required this.totalMitra,
+    required this.aktifCount,
+    required this.totalPlafon,
+    required this.nKontrak,
+    required this.nBebasDp,
+    required this.nReguler,
+  });
+
+  final int totalMitra;
+  final int aktifCount;
+  final double totalPlafon;
+  final int nKontrak;
+  final int nBebasDp;
+  final int nReguler;
+
+  @override
+  Widget build(BuildContext context) {
+    final sum = (nKontrak + nBebasDp + nReguler).clamp(1, 999999);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: GK.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0D0F172A), offset: Offset(0, 6), blurRadius: 16)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Portofolio Mitra Aktif', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: GK.muted)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: GK.okSoft, borderRadius: BorderRadius.circular(999)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.trending_up_rounded, size: 13, color: GK.okDeep),
+                    const SizedBox(width: 4),
+                    Text('$aktifCount Aktif', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '$totalMitra Mitra',
+            style: TextStyle(fontFamily: GK.font, fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.5, height: 1.1, color: GK.ink),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            totalPlafon > 0 ? 'Total Plafon Kredit Aktif: ${rpRingkas(totalPlafon)}' : 'Direktori mitra & kontrak harga khusus',
+            style: TextStyle(fontSize: 12, color: GK.muted),
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: SizedBox(
+              height: 8,
+              child: Row(
+                children: [
+                  if (nKontrak > 0) Expanded(flex: (nKontrak * 100 / sum).round().clamp(4, 100), child: Container(color: GK.red)),
+                  if (nKontrak > 0 && (nBebasDp > 0 || nReguler > 0)) const SizedBox(width: 2),
+                  if (nBebasDp > 0) Expanded(flex: (nBebasDp * 100 / sum).round().clamp(4, 100), child: Container(color: GK.okDeep)),
+                  if (nBebasDp > 0 && nReguler > 0) const SizedBox(width: 2),
+                  if (nReguler > 0) Expanded(flex: (nReguler * 100 / sum).round().clamp(4, 100), child: Container(color: GK.grid)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _LegendDot(color: GK.red, count: nKontrak, label: 'Kontrak'),
+              _LegendDot(color: GK.okDeep, count: nBebasDp, label: 'Bebas DP'),
+              _LegendDot(color: GK.grid, count: nReguler, label: 'Reguler'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.count, required this.label});
+  final Color color;
+  final int count;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 4),
+        Text('$count ', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.ink)),
+        Text(label, style: TextStyle(fontSize: 11, color: GK.muted)),
+      ],
+    );
+  }
+}
+
+class _CustomerBentoCard extends StatelessWidget {
+  const _CustomerBentoCard({
+    required this.customer,
+    required this.piutang,
+    required this.isRepeat,
+    required this.hasContract,
+    required this.invCount,
+    required this.totalBelanja,
+    required this.onDetail,
+    required this.onRepeat,
+    required this.onWa,
+  });
+
+  final CustomerEntity customer;
+  final double piutang;
+  final bool isRepeat;
+  final bool hasContract;
+  final int invCount;
+  final double totalBelanja;
+  final VoidCallback onDetail;
+  final VoidCallback onRepeat;
+  final VoidCallback onWa;
+
+  @override
+  Widget build(BuildContext context) {
+    final nama = _namaTampil(customer);
+    final inisial = nama.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
+    final limit = customer.batasKredit;
+    final pct = limit > 0 ? (piutang / limit).clamp(0.0, 1.0) : 0.0;
+
+    return Material(
+      color: GK.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onDetail,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: GK.line),
+            boxShadow: const [BoxShadow(color: Color(0x0D0F172A), offset: Offset(0, 6), blurRadius: 16)],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: GK.redSoft,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            inisial.isEmpty ? 'IP' : inisial,
+                            style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.red),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                nama,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                [
+                                  if ((customer.namaBisnis ?? '').trim().isNotEmpty) 'PIC: ${customer.namaCustomer}',
+                                  '${customer.semuaAlamat().length} alamat',
+                                ].join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11, color: GK.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: onWa,
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: GK.segBg,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: GK.line),
+                            ),
+                            child: Icon(Icons.chat_outlined, size: 16, color: GK.okDeep),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: onDetail,
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: GK.segBg,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: GK.line),
+                            ),
+                            child: Icon(Icons.location_on_outlined, size: 16, color: GK.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              if (hasContract) const Pill('Harga Kontrak', soft: Soft.amber),
+                              if (customer.bolehTanpaDp) const Pill('Bebas DP', soft: Soft.ok),
+                              if (isRepeat) const Pill('Waktunya Repeat', soft: Soft.sky),
+                              if (!hasContract && !customer.bolehTanpaDp && !isRepeat) const Pill('Mitra Reguler', soft: Soft.gray),
+                            ],
+                          ),
+                        ),
+                        if (limit > 0) ...[
+                          const SizedBox(width: 8),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 32,
+                                height: 32,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    CircularProgressIndicator(
+                                      value: pct,
+                                      strokeWidth: 3.5,
+                                      backgroundColor: GK.grid,
+                                      color: pct > 0.85 ? GK.red : GK.ok,
+                                    ),
+                                    Text('${(pct * 100).round()}%', style: TextStyle(fontFamily: GK.font, fontSize: 9, fontWeight: FontWeight.w700, color: GK.ink)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(pct > 0.85 ? 'Plafon Ketat' : 'Plafon Aman', style: TextStyle(fontSize: 10, color: GK.muted)),
+                                  Text(rpRingkas(limit), style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: pct > 0.85 ? GK.red : GK.okDeep)),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                height: 12,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Column(
+                      children: [
+                        Expanded(child: Container(color: GK.surface)),
+                        Expanded(child: Container(color: GK.segBg)),
+                      ],
+                    ),
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: CustomPaint(painter: _CustomerDashedPainter(GK.line)),
+                      ),
+                    ),
+                    Positioned(
+                      left: -6,
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: GK.ground,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: GK.line),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: -6,
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: GK.ground,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: GK.line),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                color: GK.segBg,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Total Belanja (${invCount}x):', style: TextStyle(fontSize: 11, color: GK.muted)),
+                            Text(rp(totalBelanja), style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.ink)),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text('Sisa Piutang:', style: TextStyle(fontSize: 11, color: GK.muted)),
+                            Text(
+                              rp(piutang),
+                              style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: piutang > 0 ? GK.red : GK.okDeep),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: onDetail,
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: GK.surface,
+                              foregroundColor: GK.ink,
+                              side: BorderSide(color: GK.line),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              minimumSize: const Size(0, 40),
+                            ),
+                            child: const Text('Detail & Kontrak', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: onRepeat,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: GK.red,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              minimumSize: const Size(0, 40),
+                            ),
+                            child: const Text('Repeat Order', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomerDashedPainter extends CustomPainter {
+  const _CustomerDashedPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    final y = size.height / 2;
+    for (double x = 0; x < size.width; x += 8) {
+      canvas.drawLine(Offset(x, y), Offset((x + 4).clamp(0, size.width), y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CustomerDashedPainter old) => old.color != color;
 }
 
 class CustomerDetailScreen extends StatefulWidget {
@@ -148,146 +711,558 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           final c = gk.db.store.customers[widget.id];
           if (c == null) return const Segera('Customer tidak ditemukan');
           final inv = _invoicesCustomer(c.id);
+          final invAktif = inv.where(_aktif).toList();
           final setahun = isoTgl(DateTime.now().subtract(const Duration(days: 365)));
-          final omset = inv.where((i) => _aktif(i) && normalTanggal(i.tanggal).compareTo(setahun) >= 0).fold(0.0, (a, i) => a + i.totalAkhir);
+          final omset = invAktif.where((i) => normalTanggal(i.tanggal).compareTo(setahun) >= 0).fold(0.0, (a, i) => a + i.totalAkhir);
           final piutang = _piutang(c.id);
           final jeda = _jedaRata(c.id), sejak = _hariSejak(c.id);
           final harga = gk.repo.daftarHargaKhususCustomer(c.id);
           final desain = galeriDesain(inv, [c], {for (final i in inv) i.id: gk.db.store.invoiceItems.values.where((x) => x.invoiceId == i.id).toList()});
           final dibuat = c.createdAt > 0 ? DateTime.fromMillisecondsSinceEpoch(c.createdAt) : null;
-          return GkPage(
-            title: _namaTampil(c),
-            subtitle: dibuat == null ? c.namaCustomer : 'Customer sejak ${bulanPendek[dibuat.month - 1]} ${dibuat.year}',
-            back: true,
-            actions: [
-              // ExcelService.exportCustomerOrderHistory Kotlin
-              GkIconButton(
-                icon: Icons.table_chart_outlined,
-                label: 'Ekspor riwayat',
-                onTap: () async {
-                  final items = <String, List<InvoiceItemEntity>>{};
-                  for (final x in gk.db.store.invoiceItems.values) {
-                    items.putIfAbsent(x.invoiceId, () => []).add(x);
-                  }
-                  try {
-                    await bagikanXlsx(LaporanExcel.riwayatPesanan(c, inv, items),
-                        'Riwayat_${c.namaCustomer.replaceAll(RegExp('[^A-Za-z0-9]+'), '_')}_${DateTime.now().millisecondsSinceEpoch}.xlsx');
-                  } catch (e) {
-                    if (context.mounted) toast(context, 'Gagal export: $e');
-                  }
-                },
-              ),
-              GkIconButton(icon: Icons.edit_outlined, label: 'Ubah', onTap: () => bukaRute(context, 'customer_edit:${c.id}')),
-            ],
-            children: [
-              GkCard(
-                leafL: true,
-                tone: Tone.ink,
-                padding: const EdgeInsets.all(18),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Omset 12 bulan', style: TextStyle(color: Color(0xFFD9D5CD), fontWeight: FontWeight.w600)),
-                  Text(rp(omset), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-                  Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 12, 0, 10)),
-                  Row(children: [
-                    Expanded(child: _Angka('${inv.where(_aktif).length}', 'pesanan')),
-                    Expanded(child: _Angka(rpRingkas(piutang), 'piutang')),
-                    // Basket size seperti CustomerDetailScreen Kotlin; izin tanpa DP ada di Kebiasaan.
-                    Expanded(child: _Angka(inv.where(_aktif).isEmpty ? '—' : rpRingkas(omset / inv.where(_aktif).length), 'rata per pesanan')),
-                  ]),
-                ]),
-              ),
-              gap10,
-              Row(children: [
-                Expanded(child: GkButton('WA ${c.namaCustomer.split(' ').first}', kind: BtnKind.outline, icon: Icons.chat_outlined, onTap: () => bukaWa(context, c.phone))),
-                const SizedBox(width: 10),
-                Expanded(child: GkButton('Invoice', icon: Icons.add_rounded, onTap: () => bukaRute(context, 'invoice_untuk:${c.id}'))),
-              ]),
-              gap14,
-              UnderlineTabs<String>(items: const [('Ringkas', 'Ringkas'), ('Pesanan', 'Pesanan'), ('Harga', 'Harga khusus')], value: _tab, onChanged: (v) => setState(() => _tab = v)),
-              gap10,
-              if (_tab == 'Ringkas') ...[
-                SectionHeader('Kebiasaan', trailing: Text('otomatis', style: tSmall)),
-                GkCard(
-                  child: Column(children: [
-                    if (kb.barang.isNotEmpty) KV('Produk favorit', gk.db.store.products[kb.barang.first]?.namaBarang ?? kb.barang.first),
-                    if ((kb.printSablon ?? '').isNotEmpty) KV('Sablon', [kb.printSablon, if ((kb.warnaSablon ?? '').isNotEmpty) kb.warnaSablon].join(' · ')),
-                    KV('Pembayaran', c.bolehTanpaDp ? 'Boleh tanpa DP' : 'DP dulu'),
-                    if (jeda != null) KV('Repeat', 'tiap ±$jeda hari'),
-                    if (jeda != null && sejak != null) KV('Pesan lagi kira-kira', tgl(DateTime.now().add(Duration(days: (jeda - sejak).clamp(0, 365))))),
-                    if (kb.barang.isEmpty && jeda == null) Text('Belum cukup riwayat pesanan.', style: tMuted),
-                  ]),
+          final namaTampil = _namaTampil(c);
+          final inisial = namaTampil.trim().isEmpty
+              ? '?'
+              : namaTampil.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
+          final subInfo = [
+            if (c.namaCustomer.isNotEmpty) 'PIC: ${c.namaCustomer}',
+            if ((c.phone ?? '').isNotEmpty) c.phone!,
+            if ((c.lokasi ?? '').isNotEmpty) c.lokasi!,
+          ].join(' · ');
+
+          return Scaffold(
+            backgroundColor: GK.ground,
+            bottomNavigationBar: SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                decoration: BoxDecoration(
+                  color: GK.surface,
+                  border: Border(top: BorderSide(color: GK.line)),
                 ),
-                if (sisa.isNotEmpty) ...[
-                  const SectionHeader('Sisa sablon'),
-                  GkList(children: [
-                    for (final x in sisa)
-                      GkTile(
-                        leading: const IconBox(Icons.layers_rounded, soft: Soft.amber),
-                        title: x.namaBarang,
-                        sub: 'Dipakai otomatis di pesanan berikutnya',
-                        trailing: Text('${angka(x.qty)} pcs', style: tB),
-                      ),
-                  ]),
-                ],
-                if (desain.isNotEmpty) ...[
-                  const SectionHeader('Desain / logo'),
-                  GkList(children: [
-                    for (final dz in desain)
-                      GkTile(
-                        leading: const IconBox(Icons.image_outlined, soft: Soft.sky),
-                        title: dz.ringkasanBarang.isEmpty ? 'Logo' : dz.ringkasanBarang,
-                        subWidget: Row(children: [DocNumber(dz.nomorInvoice), Text(' · ${tglDari(normalTanggal(dz.tanggal))}', style: tSmall)]),
-                        onTap: () => bukaRute(context, 'order:${dz.invoiceId}'),
-                      ),
-                  ]),
-                ],
-                SectionHeader('Alamat kirim', action: 'Alamat', onAction: () => _tambahAlamat(context, c)),
-                GkList(children: [
-                  for (final (i, a) in c.semuaAlamat().indexed)
-                    GkTile(
-                      leading: const IconBox(Icons.location_on_outlined, soft: Soft.gray),
-                      title: a,
-                      trailing: i == 0 ? const Pill('utama', soft: Soft.gray) : null,
+                child: SizedBox(
+                  height: 48,
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: GK.red,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      textStyle: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700),
                     ),
-                  if (c.semuaAlamat().isEmpty) const GkTile(title: 'Belum ada alamat'),
-                ]),
-                if ((c.lokasi ?? '').isNotEmpty || (c.phone ?? '').isNotEmpty) ...[
-                  const SectionHeader('Kontak'),
-                  GkCard(child: Column(children: [
-                    KV('PIC', c.namaCustomer),
-                    if ((c.phone ?? '').isNotEmpty) KV('WhatsApp', c.phone!),
-                    if ((c.lokasi ?? '').isNotEmpty) KV('Kota', c.lokasi!),
-                    if ((c.jenisUsaha ?? '').isNotEmpty) KV('Jenis usaha', c.jenisUsaha!),
-                    if (terminDariNama(c.terminDefault) case final t?) KV('Default pembayaran', t.label),
-                    if ((c.marketing ?? '').isNotEmpty) KV('Marketing', c.marketing!),
-                    if ((c.email ?? '').isNotEmpty) KV('Email', c.email!),
-                    if ((c.npwp ?? '').isNotEmpty) KV('NPWP', c.npwp!),
-                  ])),
+                    onPressed: () => bukaRute(context, 'invoice_untuk:${c.id}'),
+                    icon: const Icon(Icons.bolt_rounded, size: 18),
+                    label: const Text('1-Klik Repeat Order (Auto Harga Kontrak)'),
+                  ),
+                ),
+              ),
+            ),
+            body: SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                    decoration: BoxDecoration(
+                      color: GK.surface,
+                      border: Border(bottom: BorderSide(color: GK.line)),
+                    ),
+                    child: Row(
+                      children: [
+                        InkWell(
+                          onTap: () => Navigator.maybePop(context),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: GK.segBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: GK.line),
+                            ),
+                            child: Icon(Icons.arrow_back_rounded, size: 20, color: GK.ink),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Detail Mitra & Kontrak',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w700, color: GK.ink),
+                              ),
+                              Text(
+                                dibuat == null ? 'Kode: ${c.id}' : 'Kode: ${c.id} · Sejak ${bulanPendek[dibuat.month - 1]} ${dibuat.year}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11, color: GK.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => bukaWa(context, c.phone),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(color: GK.okSoft, borderRadius: BorderRadius.circular(10)),
+                            child: Icon(Icons.chat_outlined, size: 18, color: GK.okDeep),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: () async {
+                            final items = <String, List<InvoiceItemEntity>>{};
+                            for (final x in gk.db.store.invoiceItems.values) {
+                              items.putIfAbsent(x.invoiceId, () => []).add(x);
+                            }
+                            try {
+                              await bagikanXlsx(
+                                  LaporanExcel.riwayatPesanan(c, inv, items),
+                                  'Riwayat_${c.namaCustomer.replaceAll(RegExp('[^A-Za-z0-9]+'), '_')}_${DateTime.now().millisecondsSinceEpoch}.xlsx');
+                            } catch (e) {
+                              if (context.mounted) toast(context, 'Gagal export: $e');
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: GK.segBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: GK.line),
+                            ),
+                            child: Icon(Icons.table_chart_outlined, size: 18, color: GK.ink),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: () => bukaRute(context, 'customer_edit:${c.id}'),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: GK.segBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: GK.line),
+                            ),
+                            child: Icon(Icons.edit_outlined, size: 18, color: GK.ink),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [GK.red, GK.redDeep],
+                            ),
+                            boxShadow: const [BoxShadow(color: Color(0x389B0B24), blurRadius: 18, offset: Offset(0, 8))],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(color: GK.surface, borderRadius: BorderRadius.circular(10)),
+                                    child: Text(inisial, style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w800, color: GK.red)),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          namaTampil,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                                        ),
+                                        if (subInfo.isNotEmpty)
+                                          Text(
+                                            subInfo,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 11, color: Color(0xD9FFFFFF)),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(99)),
+                                    child: Text(
+                                      c.bolehTanpaDp ? 'VIP Bebas DP' : 'Wajib DP',
+                                      style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    'Sisa Piutang: ${rpRingkas(piutang)}',
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xE6FFFFFF)),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(child: _PassStatTile('Omset 12 Bln', rpRingkas(omset))),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: _PassStatTile('Total Order', '${invAktif.length} Invoice')),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _PassStatTile(
+                                      'Rata Order',
+                                      invAktif.isEmpty ? '—' : rpRingkas(omset / invAktif.length),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: GK.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: GK.line),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Izinkan Produksi Tanpa DP (VIP)',
+                                  style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: GK.ink),
+                                ),
+                              ),
+                              Switch.adaptive(
+                                value: c.bolehTanpaDp,
+                                activeTrackColor: GK.okDeep,
+                                onChanged: (v) async {
+                                  if (!gk.isOwner) {
+                                    toast(context, 'Izin tanpa DP hanya bisa diubah Owner.');
+                                    return;
+                                  }
+                                  await gk.act(context, (r) async {
+                                    await r.saveCustomer(c.copyWith(bolehTanpaDp: v));
+                                    return true;
+                                  }, done: v ? 'VIP Tanpa DP diaktifkan' : 'VIP Tanpa DP dimatikan');
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        UnderlineTabs<String>(
+                          items: const [('Ringkas', 'Ringkas'), ('Pesanan', 'Pesanan'), ('Harga', 'Harga khusus')],
+                          value: _tab,
+                          onChanged: (v) => setState(() => _tab = v),
+                        ),
+                        const SizedBox(height: 12),
+                        if (_tab == 'Ringkas') ...[
+                          _BentoCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Harga Kontrak Khusus (${harga.length} SKU)',
+                                        style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700, color: GK.ink),
+                                      ),
+                                    ),
+                                    InkWell(
+                                      onTap: () => bukaRute(context, 'hpp_untuk:${c.id}'),
+                                      borderRadius: BorderRadius.circular(99),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                        decoration: BoxDecoration(color: GK.amberSoft, borderRadius: BorderRadius.circular(99)),
+                                        child: Text('+ Atur SKU', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.amber)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                if (harga.isEmpty)
+                                  Text('Belum ada harga khusus. Tersimpan otomatis saat invoice disetujui.', style: tMuted)
+                                else
+                                  for (final h in harga.take(4)) ...[
+                                    Builder(builder: (context) {
+                                      final prod = gk.db.store.products[h.kodeBarang];
+                                      final normal = prod?.hargaJual ?? 0;
+                                      final hemat = normal > 0 && h.hargaKhusus < normal ? ((normal - h.hargaKhusus) / normal * 100) : 0.0;
+                                      return Container(
+                                        margin: const EdgeInsets.only(bottom: 8),
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(12)),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 36,
+                                              height: 36,
+                                              decoration: BoxDecoration(
+                                                color: GK.surface,
+                                                borderRadius: BorderRadius.circular(8),
+                                                border: Border.all(color: GK.line),
+                                              ),
+                                              child: Icon(Icons.inventory_2_outlined, size: 18, color: GK.muted),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(prod?.namaBarang ?? h.kodeBarang, maxLines: 1, overflow: TextOverflow.ellipsis, style: tB),
+                                                  Text(normal > 0 ? 'Normal: ${rp(normal)}' : h.kodeBarang, style: tSmall),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Column(
+                                              crossAxisAlignment: CrossAxisAlignment.end,
+                                              children: [
+                                                Text('${rp(h.hargaKhusus)} / pcs', style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                                                if (hemat > 0)
+                                                  Container(
+                                                    margin: const EdgeInsets.only(top: 3),
+                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                    decoration: BoxDecoration(color: GK.okSoft, borderRadius: BorderRadius.circular(99)),
+                                                    child: Text('Hemat ${hemat.toStringAsFixed(1)}%', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                                                  ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }),
+                                  ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          if ((kb.printSablon ?? '').isNotEmpty || sisa.isNotEmpty) ...[
+                            _BentoCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      if ((kb.printSablon ?? '').isNotEmpty)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(color: GK.redSoft, borderRadius: BorderRadius.circular(99)),
+                                          child: Text('SABLON MITRA', style: TextStyle(fontFamily: GK.font, fontSize: 10, fontWeight: FontWeight.w700, color: GK.red)),
+                                        ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          [if ((kb.printSablon ?? '').isNotEmpty) kb.printSablon!, if ((kb.warnaSablon ?? '').isNotEmpty) kb.warnaSablon!].join(' · '),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: tB,
+                                        ),
+                                      ),
+                                      if (sisa.isNotEmpty)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(color: GK.okSoft, borderRadius: BorderRadius.circular(99)),
+                                          child: Text('${angka(sisa.fold<double>(0, (a, x) => a + x.qty))} pcs sisa', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                                        ),
+                                    ],
+                                  ),
+                                  if (sisa.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    for (final x in sisa)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Expanded(child: Text(x.namaBarang, style: tSmall)),
+                                            Text('${angka(x.qty)} pcs', style: tB),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          _BentoCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${c.semuaAlamat().length} Alamat Kirim Aktif',
+                                        style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700, color: GK.ink),
+                                      ),
+                                    ),
+                                    InkWell(
+                                      onTap: () => _tambahAlamat(context, c),
+                                      borderRadius: BorderRadius.circular(99),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                        decoration: BoxDecoration(color: GK.skySoft, borderRadius: BorderRadius.circular(99)),
+                                        child: Text('+ Alamat', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.sky)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                if (c.semuaAlamat().isEmpty)
+                                  Text('Belum ada alamat kirim.', style: tMuted)
+                                else
+                                  for (final (i, a) in c.semuaAlamat().indexed)
+                                    Container(
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(12)),
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.location_on_outlined, size: 18, color: GK.sky),
+                                          const SizedBox(width: 8),
+                                          Expanded(child: Text(a, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: GK.ink))),
+                                          if (i == 0)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(color: GK.surface, borderRadius: BorderRadius.circular(8), border: Border.all(color: GK.line)),
+                                              child: Text('Utama', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: GK.muted)),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                              ],
+                            ),
+                          ),
+                          if (inv.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            InkWell(
+                              onTap: () => bukaRute(context, 'order:${inv.first.id}'),
+                              borderRadius: BorderRadius.circular(18),
+                              child: _BentoCard(
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Transaksi Terakhir · ${tglDari(normalTanggal(inv.first.tanggal))}', style: tSmall),
+                                          const SizedBox(height: 2),
+                                          Text(inv.first.nomorInvoice, style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700, color: GK.ink)),
+                                        ],
+                                      ),
+                                    ),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      children: [
+                                        Text(rp(inv.first.totalAkhir), style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                                        const SizedBox(height: 3),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: inv.first.remainingAmount <= 0 ? GK.okSoft : GK.amberSoft,
+                                            borderRadius: BorderRadius.circular(99),
+                                          ),
+                                          child: Text(
+                                            inv.first.remainingAmount <= 0 ? 'Lunas' : 'Sisa ${rpRingkas(inv.first.remainingAmount)}',
+                                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: inv.first.remainingAmount <= 0 ? GK.okDeep : GK.amber),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          SectionHeader('Kebiasaan & Profil', trailing: Text('otomatis', style: tSmall)),
+                          GkCard(
+                            child: Column(children: [
+                              if (kb.barang.isNotEmpty) KV('Produk favorit', gk.db.store.products[kb.barang.first]?.namaBarang ?? kb.barang.first),
+                              if (jeda != null) KV('Repeat', 'tiap ±$jeda hari'),
+                              if (jeda != null && sejak != null) KV('Pesan lagi kira-kira', tgl(DateTime.now().add(Duration(days: (jeda - sejak).clamp(0, 365))))),
+                              KV('PIC', c.namaCustomer),
+                              if ((c.phone ?? '').isNotEmpty) KV('WhatsApp', c.phone!),
+                              if ((c.lokasi ?? '').isNotEmpty) KV('Kota', c.lokasi!),
+                              if ((c.jenisUsaha ?? '').isNotEmpty) KV('Jenis usaha', c.jenisUsaha!),
+                              if (terminDariNama(c.terminDefault) case final t?) KV('Default pembayaran', t.label),
+                              if ((c.marketing ?? '').isNotEmpty) KV('Marketing', c.marketing!),
+                              if ((c.email ?? '').isNotEmpty) KV('Email', c.email!),
+                              if ((c.npwp ?? '').isNotEmpty) KV('NPWP', c.npwp!),
+                            ]),
+                          ),
+                          if (desain.isNotEmpty) ...[
+                            const SectionHeader('Desain / logo'),
+                            GkList(children: [
+                              for (final dz in desain)
+                                GkTile(
+                                  leading: const IconBox(Icons.image_outlined, soft: Soft.sky),
+                                  title: dz.ringkasanBarang.isEmpty ? 'Logo' : dz.ringkasanBarang,
+                                  subWidget: Row(children: [DocNumber(dz.nomorInvoice), Text(' · ${tglDari(normalTanggal(dz.tanggal))}', style: tSmall)]),
+                                  onTap: () => bukaRute(context, 'order:${dz.invoiceId}'),
+                                ),
+                            ]),
+                          ],
+                          OrangKontakSection(bacaOrangKontak(c.kontakLain), (l) => gk.repo.saveCustomer(c.copyWith(kontakLain: tulisOrangKontak(l)))),
+                          TugasSection(refTipe: refCustomer, refId: c.id),
+                          const SectionHeader('Riwayat perubahan'),
+                          RiwayatDokumen([c.id]),
+                        ],
+                        if (_tab == 'Pesanan') ...[
+                          if (inv.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada pesanan', message: 'Buat invoice pertama dari tombol di bawah.'),
+                          for (final i in inv.take(50)) ...[KartuInvoice(i), gap10],
+                        ],
+                        if (_tab == 'Harga') ...[
+                          GkButton('Atur HPP & harga customer ini', kind: BtnKind.outline, small: true, icon: Icons.calculate_outlined, wide: true, onTap: () => bukaRute(context, 'hpp_untuk:${c.id}')),
+                          gap10,
+                          if (harga.isEmpty) GkCard(child: Text('Belum ada harga khusus. Harga khusus tersimpan otomatis saat invoice disetujui.', style: tMuted)),
+                          if (harga.isNotEmpty)
+                            GkList(children: [
+                              for (final h in harga)
+                                GkTile(
+                                  title: gk.db.store.products[h.kodeBarang]?.namaBarang ?? h.kodeBarang,
+                                  subWidget: CodeTag(h.kodeBarang),
+                                  trailing: Text(rp(h.hargaKhusus), style: tB),
+                                ),
+                            ]),
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
-                OrangKontakSection(bacaOrangKontak(c.kontakLain), (l) => gk.repo.saveCustomer(c.copyWith(kontakLain: tulisOrangKontak(l)))),
-                TugasSection(refTipe: refCustomer, refId: c.id),
-                const SectionHeader('Riwayat perubahan'),
-                RiwayatDokumen([c.id]),
-              ],
-              if (_tab == 'Pesanan') ...[
-                if (inv.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada pesanan', message: 'Buat invoice pertama dari tombol di atas.'),
-                for (final i in inv.take(50)) ...[KartuInvoice(i), gap10],
-              ],
-              if (_tab == 'Harga') ...[
-                GkButton('Atur HPP & harga customer ini', kind: BtnKind.outline, small: true, icon: Icons.calculate_outlined, wide: true, onTap: () => bukaRute(context, 'hpp_untuk:${c.id}')),
-                gap10,
-                if (harga.isEmpty) GkCard(child: Text('Belum ada harga khusus. Harga khusus tersimpan otomatis saat invoice disetujui.', style: tMuted)),
-                if (harga.isNotEmpty)
-                  GkList(children: [
-                    for (final h in harga)
-                      GkTile(
-                        title: gk.db.store.products[h.kodeBarang]?.namaBarang ?? h.kodeBarang,
-                        subWidget: CodeTag(h.kodeBarang),
-                        trailing: Text(rp(h.hargaKhusus), style: tB),
-                      ),
-                  ]),
-              ],
-            ],
+              ),
+            ),
           );
         },
       );
@@ -312,6 +1287,42 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       ]),
     );
   }
+}
+
+class _PassStatTile extends StatelessWidget {
+  const _PassStatTile(this.label, this.value);
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(10)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xCCFFFFFF))),
+            const SizedBox(height: 2),
+            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
+          ],
+        ),
+      );
+}
+
+class _BentoCard extends StatelessWidget {
+  const _BentoCard({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: GK.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: GK.line),
+          boxShadow: const [BoxShadow(color: Color(0x0D0F172A), blurRadius: 16, offset: Offset(0, 6))],
+        ),
+        child: child,
+      );
 }
 
 class _Angka extends StatelessWidget {
@@ -500,6 +1511,41 @@ class ProspekScreen extends StatefulWidget {
 
 class _ProspekScreenState extends State<ProspekScreen> {
   late String _tahap = TAHAP_PROSPEK.firstWhere((t) => gk.db.store.prospeks.values.any((p) => p.tahap == t), orElse: () => 'Baru');
+  bool _modePipeline = true;
+
+  void _pilihTahap(List<ProspekEntity> semua) {
+    showGkSheet<void>(
+      context,
+      title: 'Filter Tahap Prospek',
+      builder: (ctx) => Column(
+        children: [
+          for (final t in TAHAP_PROSPEK)
+            ListTile(
+              dense: true,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              tileColor: _tahap == t ? GK.redSoft : null,
+              title: Text(
+                '$t (${semua.where((p) => p.tahap == t).length})',
+                style: TextStyle(
+                  fontFamily: GK.font,
+                  fontSize: 13,
+                  fontWeight: _tahap == t ? FontWeight.w700 : FontWeight.w500,
+                  color: _tahap == t ? GK.red : GK.ink,
+                ),
+              ),
+              trailing: _tahap == t ? Icon(Icons.check_rounded, size: 18, color: GK.red) : null,
+              onTap: () {
+                setState(() {
+                  _tahap = t;
+                  _modePipeline = t != 'Deal' && t != 'Batal';
+                });
+                Navigator.pop(ctx);
+              },
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
@@ -511,30 +1557,243 @@ class _ProspekScreenState extends State<ProspekScreen> {
         final batas = DateTime.now().subtract(const Duration(days: 90)).millisecondsSinceEpoch;
         final baru90 = semua.where((p) => p.createdAt >= batas).toList();
         final jadi90 = baru90.where((p) => p.tahap == 'Deal').length;
-        return GkPage(
-          title: 'Prospek',
-          subtitle: '${aktif.length} prospek aktif',
-          back: true,
-          actions: [GkIconButton(icon: Icons.add_rounded, label: 'Prospek baru', onTap: () => _form(context, null))],
-          children: [
-            FilterChips<String>(
-              items: [for (final t in TAHAP_PROSPEK) (t, t, semua.where((p) => p.tahap == t).length)],
-              value: _tahap,
-              onChanged: (v) => setState(() => _tahap = v),
+        final winRate = baru90.isEmpty ? 0.0 : jadi90 / baru90.length;
+
+        return Scaffold(
+          backgroundColor: GK.ground,
+          body: SafeArea(
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  decoration: BoxDecoration(
+                    color: GK.surface,
+                    border: Border(bottom: BorderSide(color: GK.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      InkWell(
+                        onTap: () => Navigator.maybePop(context),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: GK.segBg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: GK.line),
+                          ),
+                          child: Icon(Icons.arrow_back_rounded, size: 20, color: GK.ink),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Penawaran & Prospek B2B',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w700, color: GK.ink),
+                            ),
+                            Text(
+                              '${aktif.length} Prospek Aktif · ${semua.length} Total',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: GK.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: GK.red,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          textStyle: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                        onPressed: () => _form(context, null),
+                        child: const Text('+ Prospek'),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(99)),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() {
+                                  _modePipeline = true;
+                                  if (_tahap == 'Deal' || _tahap == 'Batal') _tahap = 'Baru';
+                                }),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 9),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: _modePipeline ? GK.red : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    'Pipeline Aktif',
+                                    style: TextStyle(
+                                      fontFamily: GK.font,
+                                      fontSize: 12,
+                                      fontWeight: _modePipeline ? FontWeight.w700 : FontWeight.w600,
+                                      color: _modePipeline ? Colors.white : GK.muted,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() {
+                                  _modePipeline = false;
+                                  if (_tahap != 'Deal' && _tahap != 'Batal') _tahap = 'Deal';
+                                }),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 9),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: !_modePipeline ? GK.red : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    'Deal & Selesai',
+                                    style: TextStyle(
+                                      fontFamily: GK.font,
+                                      fontSize: 12,
+                                      fontWeight: !_modePipeline ? FontWeight.w700 : FontWeight.w600,
+                                      color: !_modePipeline ? Colors.white : GK.muted,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      InkWell(
+                        onTap: () => _pilihTahap(semua),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: GK.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: GK.line),
+                            boxShadow: const [BoxShadow(color: Color(0x080F172A), blurRadius: 8, offset: Offset(0, 2))],
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Tahap: $_tahap (${list.length})',
+                                  style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w600, color: GK.ink),
+                                ),
+                              ),
+                              Icon(Icons.expand_more_rounded, size: 20, color: GK.muted),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: GK.surface,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: GK.line),
+                          boxShadow: const [BoxShadow(color: Color(0x0D0F172A), blurRadius: 16, offset: Offset(0, 6))],
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                    decoration: BoxDecoration(color: GK.okSoft, borderRadius: BorderRadius.circular(99)),
+                                    child: Text('Konversi 90 Hari', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    '$jadi90 dari ${baru90.length} Prospek',
+                                    style: TextStyle(fontFamily: GK.font, fontSize: 18, fontWeight: FontWeight.w800, color: GK.ink),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${aktif.length} Prospek Aktif · $hariIni Follow-Up Hari Ini',
+                                    style: TextStyle(fontSize: 11.5, color: GK.muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            GkRing(
+                              value: winRate,
+                              size: 64,
+                              center: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('${(winRate * 100).round()}%', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w800, color: GK.okDeep)),
+                                  Text('Win', style: TextStyle(fontSize: 9, color: GK.muted)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (hariIni > 0) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: GK.amberSoft,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0x33D97706)),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.event_rounded, size: 16, color: GK.amber),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '$hariIni follow-up jatuh hari ini',
+                                  style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.amber),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      if (list.isEmpty)
+                        EmptyState(icon: Icons.campaign_outlined, title: 'Kosong', message: 'Tidak ada prospek di tahap $_tahap.'),
+                      for (final p in list) ...[
+                        _KartuProspek(p, onEdit: () => _form(context, p)),
+                        const SizedBox(height: 12),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
-            if (hariIni > 0) ...[gap10, GkBanner(icon: Icons.event_rounded, soft: Soft.amber, text: '$hariIni follow-up jatuh hari ini')],
-            gap10,
-            if (list.isEmpty) EmptyState(icon: Icons.campaign_outlined, title: 'Kosong', message: 'Tidak ada prospek di tahap $_tahap.'),
-            for (final p in list) ...[_KartuProspek(p, onEdit: () => _form(context, p)), gap10],
-            const SectionHeader('Konversi 90 hari'),
-            GkCard(
-              child: Row(children: [
-                GkRing(value: baru90.isEmpty ? 0 : jadi90 / baru90.length, size: 64, center: Text(baru90.isEmpty ? '0%' : '${(jadi90 / baru90.length * 100).round()}%', style: tB)),
-                const SizedBox(width: 14),
-                Expanded(child: Text('$jadi90 dari ${baru90.length} prospek jadi customer', style: tB)),
-              ]),
-            ),
-          ],
+          ),
         );
       });
 
@@ -625,53 +1884,179 @@ class _KartuProspek extends StatelessWidget {
     final berikut = i >= 0 && i < TAHAP_PROSPEK.indexOf('Deal') - 1 ? TAHAP_PROSPEK[i + 1] : null;
     final hari = isoTgl(DateTime.now());
     final fu = (p.followUp ?? '').isEmpty ? null : normalTanggal(p.followUp!);
-    return GkCard(
-      leaf: true,
-      onTap: onEdit,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Monogram(p.nama, tone: toneFor(p.nama), small: true),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p.nama, style: tB),
-              Text([if ((p.lokasi ?? '').isNotEmpty) p.lokasi!, 'dari ${p.sumber}'].join(' · '), style: tSmall),
-            ]),
-          ),
-          if (fu != null) Pill(fu == hari ? 'Hari ini' : tglDari(fu), soft: fu.compareTo(hari) <= 0 ? Soft.amber : Soft.gray),
-        ]),
-        if ((p.produkMinat ?? '').isNotEmpty || (p.catatan ?? '').isNotEmpty) ...[
-          gap10,
-          if ((p.produkMinat ?? '').isNotEmpty) KV('Minat', p.produkMinat!),
-          if ((p.catatan ?? '').isNotEmpty) Text(p.catatan!, style: tMuted),
-        ],
-        if (p.tahap != 'Deal' && p.tahap != 'Batal') ...[
-          gap10,
-          Row(children: [
-            Expanded(flex: 8, child: GkButton('WA', kind: BtnKind.outline, small: true, icon: Icons.chat_outlined, onTap: () => bukaWa(context, p.wa))),
-            const SizedBox(width: 8),
-            if (berikut != null)
-              Expanded(
-                flex: 13,
-                child: GkButton('Geser ke $berikut', kind: BtnKind.tonal, small: true, onTap: () => gk.act(context, (r) async {
-                      await r.simpanProspek(p.copyWith(tahap: berikut));
-                      return true;
-                    })),
-              )
-            else
-              Expanded(
-                flex: 13,
-                child: GkButton('Jadi customer', small: true, icon: Icons.person_add_alt_1_rounded, onTap: () {
-                  Navigator.push(context, MaterialPageRoute<void>(builder: (_) => CustomerFormScreen(dariProspek: p)));
-                }),
+    final isDue = fu != null && fu.compareTo(hari) <= 0;
+    final statusLabel = fu != null ? (fu == hari ? 'Follow-Up Hari Ini' : 'FU: ${tglDari(fu)}') : p.tahap;
+    final statusBg = p.tahap == 'Deal'
+        ? GK.okSoft
+        : (isDue ? GK.amberSoft : GK.skySoft);
+    final statusFg = p.tahap == 'Deal'
+        ? GK.okDeep
+        : (isDue ? GK.amber : GK.sky);
+    final ringkasan = [
+      if ((p.lokasi ?? '').isNotEmpty) p.lokasi!,
+      if ((p.produkMinat ?? '').isNotEmpty) p.produkMinat!,
+    ].join(' · ');
+
+    return Container(
+      decoration: BoxDecoration(
+        color: GK.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0D0F172A), blurRadius: 16, offset: Offset(0, 6))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(17),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: onEdit,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('${p.id} · ${p.sumber}', style: TextStyle(fontSize: 11, color: GK.muted)),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(99)),
+                          child: Text(statusLabel, style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: statusFg)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(p.nama, style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink)),
+                    if (ringkasan.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(ringkasan, style: TextStyle(fontSize: 12, color: GK.muted)),
+                    ],
+                    if ((p.catatan ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(p.catatan!, maxLines: 2, overflow: TextOverflow.ellipsis, style: tMuted),
+                    ],
+                  ],
+                ),
               ),
-          ]),
-        ],
-        if (p.customerId != null) ...[
-          gap10,
-          GkButton('Lihat customer', kind: BtnKind.text, small: true, onTap: () => bukaRute(context, 'customer:${p.customerId}')),
-        ],
-      ]),
+            ),
+            SizedBox(
+              height: 12,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Column(
+                    children: [
+                      Expanded(child: Container(color: GK.surface)),
+                      Expanded(child: Container(color: GK.segBg)),
+                    ],
+                  ),
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: CustomPaint(painter: _CustomerDashedPainter(GK.line)),
+                    ),
+                  ),
+                  Positioned(
+                    left: -6,
+                    child: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(color: GK.ground, shape: BoxShape.circle, border: Border.all(color: GK.line)),
+                    ),
+                  ),
+                  Positioned(
+                    right: -6,
+                    child: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(color: GK.ground, shape: BoxShape.circle, border: Border.all(color: GK.line)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              color: GK.segBg,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: GK.surface,
+                        foregroundColor: GK.ink,
+                        side: BorderSide(color: GK.line),
+                        minimumSize: const Size(0, 36),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        textStyle: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700),
+                      ),
+                      onPressed: () => bukaWa(context, p.wa),
+                      icon: const Icon(Icons.chat_outlined, size: 15),
+                      label: const Text('Kirim WA'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (p.tahap != 'Deal' && p.tahap != 'Batal')
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: GK.red,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 36),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          textStyle: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                        onPressed: () {
+                          if (berikut != null) {
+                            gk.act(context, (r) async {
+                              await r.simpanProspek(p.copyWith(tahap: berikut));
+                              return true;
+                            });
+                          } else {
+                            Navigator.push(context, MaterialPageRoute<void>(builder: (_) => CustomerFormScreen(dariProspek: p)));
+                          }
+                        },
+                        child: Text(berikut != null ? 'Ke $berikut →' : 'Jadi Customer →'),
+                      ),
+                    )
+                  else if (p.customerId != null)
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: GK.surface,
+                          foregroundColor: GK.red,
+                          side: BorderSide(color: GK.line),
+                          minimumSize: const Size(0, 36),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          textStyle: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                        onPressed: () => bukaRute(context, 'customer:${p.customerId}'),
+                        child: const Text('Lihat Customer'),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: GK.surface,
+                          foregroundColor: GK.ink,
+                          side: BorderSide(color: GK.line),
+                          minimumSize: const Size(0, 36),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          textStyle: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                        onPressed: onEdit,
+                        child: const Text('Edit Prospek'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

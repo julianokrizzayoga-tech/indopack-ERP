@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IndoPack Lestari ERP - Portal 8 Layar Operasional & Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              crimson: '#b7102a',
+              dark: '#991b1b',
+              accent: '#e63946',
+            },
+            surface: {
+              bg: '#faf9f7',
+              card: '#ffffff',
+              border: '#e2e8f0',
+              muted: '#64748b',
+              dark: '#0f172a'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #faf9f7; font-family: 'Plus Jakarta Sans', sans-serif; color: #0f172a; }
+    .bento-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 20px; transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+    .bento-card:hover { transform: translateY(-3px); box-shadow: 0 16px 32px -8px rgba(15, 23, 42, 0.08); border-color: #cbd5e1; }
+    .screen-active { border: 2px solid #b7102a !important; box-shadow: 0 0 0 4px rgba(183, 16, 42, 0.12) !important; }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- Header Bar -->
+  <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-surface-border px-6 py-4">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-crimson to-brand-dark flex items-center justify-center text-white font-black text-xl shadow-md shadow-brand-crimson/20">
+          IP
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold text-surface-dark leading-tight">PT IndoPack Lestari Makmur</h1>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Stitch Production</span>
+          </div>
+          <p class="text-xs text-surface-muted">Industrial Cup Printing &amp; Packaging ERP — Suite 8 Layar Operasional Modern Bento</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="text-xs font-mono text-slate-500 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">Design System: NusaERP Bento (#b7102a)</span>
+        <a href="#preview-area" class="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-crimson text-white hover:bg-brand-dark transition-all shadow-sm shadow-brand-crimson/25">
+          Pratinjau Layar Terpilih
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-6 pt-8 space-y-8">
+
+    <!-- Top KPI Bento Highlights -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bento-card p-5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-surface-muted mb-1">Total Layar ERP Selesai</div>
+        <div class="text-3xl font-extrabold text-surface-dark font-mono">8 Layar</div>
+        <div class="text-xs text-emerald-600 font-medium mt-1.5 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 100% Fitur Riil IndoPack (Anti-Slop)
+        </div>
+      </div>
+
+      <div class="bento-card p-5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-surface-muted mb-1">Style Visual</div>
+        <div class="text-2xl font-extrabold text-brand-crimson">NusaERP Bento</div>
+        <div class="text-xs text-surface-muted mt-1.5">
+          Warm Gray #faf9f7, Rounded-2xl, Crimson #b7102a
+        </div>
+      </div>
+
+      <div class="bento-card p-5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-surface-muted mb-1">Mesin &amp; Produksi Terjadwal</div>
+        <div class="text-3xl font-extrabold text-surface-dark font-mono">3 Mesin</div>
+        <div class="text-xs text-slate-600 font-medium mt-1.5">
+          Gantt 2 Shift, 6 Warna, 16oz Oval &amp; Injection
+        </div>
+      </div>
+
+      <div class="bento-card p-5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-surface-muted mb-1">Modul Finansial &amp; Legal</div>
+        <div class="text-2xl font-extrabold text-slate-900">K4, K11, Odoo</div>
+        <div class="text-xs text-surface-muted mt-1.5">
+          Piutang WhatsApp, Komisi Agen, Surat Kuasa 1:1
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 Operational Screens Bento Catalog -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-xl font-bold text-surface-dark">Katalog 8 Layar Operasional Riil IndoPack</h2>
+          <p class="text-xs text-surface-muted">Klik salah satu layar untuk melihat pratinjau interaktif dan membuka kode HTML / gambar HD</p>
+        </div>
+        <span class="text-xs font-medium text-slate-500">Klik kartu untuk preview cepat</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+
+        <!-- Screen 1: Dashboard Operasional -->
+        <div class="bento-card p-4 cursor-pointer flex flex-col justify-between group" onclick="selectScreen('dashboard_operasional.html', 'indopack_dashboard_operasional.png', 'Layar 1: Dashboard Utama Operasional &amp; KPI Pabrik', 'Monitoring KPI produksi harian, status 3 mesin sablon, antrean SPK darurat, margin kotor 41.2%, dan ringkasan kas BCA harian.')" id="card-dashboard_operasional">
+          <div>
+            <div class="relative rounded-xl overflow-hidden mb-3 aspect-video bg-slate-100 border border-slate-200">
+              <img src="indopack_dashboard_operasional.png" alt="Dashboard Operasional" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-crimson text-white">Layar 1</span>
+            </div>
+            <h3 class="text-sm font-bold text-surface-dark group-hover:text-brand-crimson transition-colors">Dashboard Operasional</h3>
+            <p class="text-xs text-surface-muted mt-1 leading-relaxed">Command center pabrik, KPI omzet, utilisasi mesin, &amp; pesanan darurat.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="font-mono text-[11px] text-slate-500">dashboard_operasional.html</span>
+            <span class="font-bold text-brand-crimson group-hover:underline">Preview &rarr;</span>
+          </div>
+        </div>
+
+        <!-- Screen 2: Buat Invoice & Margin Gate -->
+        <div class="bento-card p-4 cursor-pointer flex flex-col justify-between group" onclick="selectScreen('buat_invoice.html', 'stitch_screen_buat_invoice.png', 'Layar 2: Buat Pesanan &amp; Invoice Baru (Validasi Margin Profit Gate)', 'Formulir pembuatan invoice &amp; SPK otomatis dengan validasi batas profit minimum (25%), kalkulasi biaya bahan baku PP/PET, tinta sablon, dan plafon kredit K4.')" id="card-buat_invoice">
+          <div>
+            <div class="relative rounded-xl overflow-hidden mb-3 aspect-video bg-slate-100 border border-slate-200">
+              <img src="stitch_screen_buat_invoice.png" alt="Buat Invoice" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-crimson text-white">Layar 2</span>
+            </div>
+            <h3 class="text-sm font-bold text-surface-dark group-hover:text-brand-crimson transition-colors">Buat Invoice &amp; Margin Gate</h3>
+            <p class="text-xs text-surface-muted mt-1 leading-relaxed">Validasi margin laba &gt;25% otomatis cegah boncos sebelum terbit SPK.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="font-mono text-[11px] text-slate-500">buat_invoice.html</span>
+            <span class="font-bold text-brand-crimson group-hover:underline">Preview &rarr;</span>
+          </div>
+        </div>
+
+        <!-- Screen 3: Detail Quotation PDF 1:1 -->
+        <div class="bento-card p-4 cursor-pointer flex flex-col justify-between group" onclick="selectScreen('detail_quotation.html', 'indopack_detail_quotation.png', 'Layar 3: Detail Pesanan &amp; Penawaran Harga (Quotation PDF 1:1)', 'Halaman detail pesanan komprehensif dengan dokumen penawaran harga resmi (Quotation) 1:1 berstandar korporat, syarat &amp; ketentuan, approval sign-off, dan tombol cetak PDF.')" id="card-detail_quotation">
+          <div>
+            <div class="relative rounded-xl overflow-hidden mb-3 aspect-video bg-slate-100 border border-slate-200">
+              <img src="indopack_detail_quotation.png" alt="Detail Quotation" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-crimson text-white">Layar 3</span>
+            </div>
+            <h3 class="text-sm font-bold text-surface-dark group-hover:text-brand-crimson transition-colors">Detail Quotation PDF 1:1</h3>
+            <p class="text-xs text-surface-muted mt-1 leading-relaxed">Dokumen penawaran harga resmi siap kirim ke klien B2B (Kopi Kenangan).</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="font-mono text-[11px] text-slate-500">detail_quotation.html</span>
+            <span class="font-bold text-brand-crimson group-hover:underline">Preview &rarr;</span>
+          </div>
+        </div>
+
+        <!-- Screen 4: Jadwal Produksi 3 Mesin Gantt -->
+        <div class="bento-card p-4 cursor-pointer flex flex-col justify-between group" onclick="selectScreen('jadwal_gantt.html', 'indopack_jadwal_gantt.png', 'Layar 4: Jadwal Produksi 3 Mesin Gantt &amp; Monitoring Antrean', 'Visualisasi Gantt chart interaktif 3 mesin sablon (Mesin 1 Heidelberg 6 Warna, Mesin 2 Otomatis 4 Warna, Mesin 3 Semi-Otomatis), alokasi 2 shift operator, dan status antrean job.')" id="card-jadwal_gantt">
+          <div>
+            <div class="relative rounded-xl overflow-hidden mb-3 aspect-video bg-slate-100 border border-slate-200">
+              <img src="indopack_jadwal_gantt.png" alt="Jadwal Produksi Gantt" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-crimson text-white">Layar 4</span>
+            </div>
+            <h3 class="text-sm font-bold text-surface-dark group-hover:text-brand-crimson transition-colors">Jadwal Produksi 3 Mesin Gantt</h3>
+            <p class="text-xs text-surface-muted mt-1 leading-relaxed">Gantt timeline 3 mesin sablon, pembagian shift operator, &amp; beban kerja.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="font-mono text-[11px] text-slate-500">jadwal_gantt.html</span>
+            <span class="font-bold text-brand-crimson group-hover:underline">Preview &rarr;</span>
+          </div>
+        </div>
+
+        <!-- Screen 5: Buku Kendali Piutang & Aging AR -->
+        <div class="bento-card p-4 cursor-pointer flex flex-col justify-between group" onclick="selectScreen('aging_piutang.html', 'indopack_aging_piutang.png', 'Layar 5: Buku Kendali Piutang &amp; Aging AR (K4 Credit Limit &amp; WhatsApp Dunning)', 'Pusat penagihan piutang dagang, pembagian umur piutang (Aging &lt;30, 31-60, &gt;60 hari), watchlist plafon kredit K4 pelanggan F&amp;B, dan integrasi WhatsApp Dunning 1-klik.')" id="card-aging_piutang">
+          <div>
+            <div class="relative rounded-xl overflow-hidden mb-3 aspect-video bg-slate-100 border border-slate-200">
+              <img src="indopack_aging_piutang.png" alt="Aging Piutang" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-crimson text-white">Layar 5</span>
+            </div>
+            <h3 class="text-sm font-bold text-surface-dark group-hover:text-brand-crimson transition-colors">Buku Kendali Piutang &amp; Aging AR</h3>
+            <p class="text-xs text-surface-muted mt-1 leading-relaxed">Monitoring K4 credit limit, aging overdue, &amp; penagihan WhatsApp cepat.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="font-mono text-[11px] text-slate-500">aging_piutang.html</span>
+            <span class="font-bold text-brand-crimson group-hover:underline">Preview &rarr;</span>
+          </div>
+        </div>
+
+        <!-- Screen 6: Master Pelanggan & Kontrak Odoo J7 -->
+        <div class="bento-card p-4 cursor-pointer flex flex-col justify-between group" onclick="selectScreen('pelanggan_kontrak.html', 'indopack_pelanggan_kontrak.png', 'Layar 6: Master Pelanggan &amp; Harga Kontrak Khusus (Odoo J7 Contract Pricelist)', 'CRM master pelanggan F&amp;B, daftar harga terkunci per kontrak SPK tahunan (Cup 16oz, 12oz, Injection, Sealer), MOQ per sku, profil PIC &amp; legalitas usaha.')" id="card-pelanggan_kontrak">
+          <div>
+            <div class="relative rounded-xl overflow-hidden mb-3 aspect-video bg-slate-100 border border-slate-200">
+              <img src="indopack_pelanggan_kontrak.png" alt="Pelanggan &amp; Kontrak" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-crimson text-white">Layar 6</span>
+            </div>
+            <h3 class="text-sm font-bold text-surface-dark group-hover:text-brand-crimson transition-colors">Master Pelanggan &amp; Kontrak J7</h3>
+            <p class="text-xs text-surface-muted mt-1 leading-relaxed">Daftar harga terkunci per kontrak tahunan (Odoo J7 style) &amp; CRM mitra.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="font-mono text-[11px] text-slate-500">pelanggan_kontrak.html</span>
+            <span class="font-bold text-brand-crimson group-hover:underline">Preview &rarr;</span>
+          </div>
+        </div>
+
+        <!-- Screen 7: Manajemen Agen & Surat Penunjukan 1:1 -->
+        <div class="bento-card p-4 cursor-pointer flex flex-col justify-between group" onclick="selectScreen('marketing_surat.html', 'indopack_marketing_surat.png', 'Layar 7: Manajemen Agen Marketing &amp; Surat Penunjukan Kuasa (K11 Komisi)', 'Manajemen tim agen marketing lapangan, tracking komisi on-demand K11 setelah piutang lunas, dan penerbitan Surat Kuasa Penunjukan Agen Resmi 1:1 berstempel digital.')" id="card-marketing_surat">
+          <div>
+            <div class="relative rounded-xl overflow-hidden mb-3 aspect-video bg-slate-100 border border-slate-200">
+              <img src="indopack_marketing_surat.png" alt="Marketing Surat Kuasa" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-crimson text-white">Layar 7</span>
+            </div>
+            <h3 class="text-sm font-bold text-surface-dark group-hover:text-brand-crimson transition-colors">Manajemen Agen &amp; Surat Kuasa</h3>
+            <p class="text-xs text-surface-muted mt-1 leading-relaxed">Hitung komisi agen K11 on-demand &amp; cetak Surat Kuasa Resmi 1:1.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="font-mono text-[11px] text-slate-500">marketing_surat.html</span>
+            <span class="font-bold text-brand-crimson group-hover:underline">Preview &rarr;</span>
+          </div>
+        </div>
+
+        <!-- Screen 8: Impor Massal Excel & Rekonsiliasi -->
+        <div class="bento-card p-4 cursor-pointer flex flex-col justify-between group" onclick="selectScreen('impor_excel.html', 'indopack_impor_excel.png', 'Layar 8: Impor Massal Excel &amp; Rekonsiliasi (Dry-Run Pembukuan)', 'Alat impor batch berkas PEMBUKUAN_INDOPACK_LESTARI.xlsx, validasi sintaks debit-kredit akuntansi, pencegahan invoice duplikat, dan eksekusi dry-run sebelum commit.')" id="card-impor_excel">
+          <div>
+            <div class="relative rounded-xl overflow-hidden mb-3 aspect-video bg-slate-100 border border-slate-200">
+              <img src="indopack_impor_excel.png" alt="Impor Excel" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-crimson text-white">Layar 8</span>
+            </div>
+            <h3 class="text-sm font-bold text-surface-dark group-hover:text-brand-crimson transition-colors">Impor Massal Excel &amp; Rekonsiliasi</h3>
+            <p class="text-xs text-surface-muted mt-1 leading-relaxed">Simulasi dry-run impor file pembukuan Excel riil, verifikasi saldo klop.</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="font-mono text-[11px] text-slate-500">impor_excel.html</span>
+            <span class="font-bold text-brand-crimson group-hover:underline">Preview &rarr;</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Interactive Live Preview Section -->
+    <section id="preview-area" class="bento-card p-6 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-surface-border">
+        <div>
+          <span class="text-xs font-mono uppercase tracking-wider text-brand-crimson font-bold" id="preview-screen-tag">Layar Terpilih</span>
+          <h2 class="text-xl font-bold text-surface-dark" id="preview-title">Layar 1: Dashboard Utama Operasional &amp; KPI Pabrik</h2>
+          <p class="text-xs text-surface-muted mt-0.5" id="preview-desc">Monitoring KPI produksi harian, status 3 mesin sablon, antrean SPK darurat, margin kotor 41.2%, dan ringkasan kas BCA harian.</p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <a id="btn-open-newtab" href="dashboard_operasional.html" target="_blank" class="px-4 py-2 rounded-xl text-xs font-semibold bg-surface-dark text-white hover:bg-slate-800 transition-all flex items-center gap-2">
+            <span>Buka Layar Interaktif di Tab Baru</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+          </a>
+          <a id="btn-view-hd-img" href="indopack_dashboard_operasional.png" target="_blank" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all border border-slate-200">
+            Lihat Gambar Desain HD
+          </a>
+        </div>
+      </div>
+
+      <!-- Live Frame Embed -->
+      <div class="w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 relative shadow-inner" style="height: 840px;">
+        <iframe id="screen-iframe" src="dashboard_operasional.html" class="w-full h-full border-0" title="Screen Preview"></iframe>
+      </div>
+    </section>
+
+    <!-- Reference Section: Original NusaERP Screens -->
+    <section class="bento-card p-6 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-surface-border">
+        <div>
+          <h3 class="text-base font-bold text-surface-dark">Arsip Acuan Desain: Proyek NusaERP Modern Bento Asli</h3>
+          <p class="text-xs text-surface-muted">3 Layar referensi asli dari Stitch Project ID: 7933440671464873109</p>
+        </div>
+        <span class="px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 text-slate-600 border border-slate-200">Reference Only</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+        <a href="nusa_overview.html" target="_blank" class="p-3 rounded-xl border border-slate-200 bg-white hover:border-brand-crimson transition-all flex items-center justify-between group">
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-red-50 text-brand-crimson font-bold flex items-center justify-center font-mono">01</div>
+            <div>
+              <div class="font-bold text-slate-900 group-hover:text-brand-crimson">NusaERP Overview Asli</div>
+              <div class="text-[11px] text-slate-500">nusa_overview.html</div>
+            </div>
+          </div>
+          <span class="text-slate-400 group-hover:text-brand-crimson">&rarr;</span>
+        </a>
+
+        <a href="nusa_inventory.html" target="_blank" class="p-3 rounded-xl border border-slate-200 bg-white hover:border-brand-crimson transition-all flex items-center justify-between group">
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-red-50 text-brand-crimson font-bold flex items-center justify-center font-mono">02</div>
+            <div>
+              <div class="font-bold text-slate-900 group-hover:text-brand-crimson">NusaERP Inventory &amp; Stock</div>
+              <div class="text-[11px] text-slate-500">nusa_inventory.html</div>
+            </div>
+          </div>
+          <span class="text-slate-400 group-hover:text-brand-crimson">&rarr;</span>
+        </a>
+
+        <a href="nusa_finance.html" target="_blank" class="p-3 rounded-xl border border-slate-200 bg-white hover:border-brand-crimson transition-all flex items-center justify-between group">
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-red-50 text-brand-crimson font-bold flex items-center justify-center font-mono">03</div>
+            <div>
+              <div class="font-bold text-slate-900 group-hover:text-brand-crimson">NusaERP Finance &amp; Cash</div>
+              <div class="text-[11px] text-slate-500">nusa_finance.html</div>
+            </div>
+          </div>
+          <span class="text-slate-400 group-hover:text-brand-crimson">&rarr;</span>
+        </a>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    function selectScreen(htmlFile, imgFile, title, desc) {
+      document.getElementById('screen-iframe').src = htmlFile;
+      document.getElementById('preview-title').innerText = title;
+      document.getElementById('preview-desc').innerText = desc;
+      document.getElementById('btn-open-newtab').href = htmlFile;
+      document.getElementById('btn-view-hd-img').href = imgFile;
+
+      // Update active card styling
+      document.querySelectorAll('.bento-card').forEach(card => card.classList.remove('screen-active'));
+      var activeCard = document.getElementById('card-' + htmlFile.replace('.html', ''));
+      if (activeCard) {
+        activeCard.classList.add('screen-active');
+      }
+
+      // Smooth scroll to preview
+      document.getElementById('preview-area').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // Default select first screen
+    window.onload = function() {
+      var firstCard = document.getElementById('card-dashboard_operasional');
+      if (firstCard) firstCard.classList.add('screen-active');
+    };
+  </script>
+
+</body>
+</html>

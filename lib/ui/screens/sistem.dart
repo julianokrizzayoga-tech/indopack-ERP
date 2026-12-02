@@ -23,6 +23,8 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
+import '../widgets/stitch_exact_components.dart' show StitchTokens;
 import 'wilayah_sheet.dart' show TombolWilayah;
 import 'invoices.dart' show marginInvoice;
 import 'lainnya.dart' show KartuAkun;
@@ -65,6 +67,48 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
           under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [const OwnerTag(), Text('$total menunggu', style: tSmall)]),
           back: true,
           children: [
+            Row(children: [
+              Expanded(
+                child: IndoPackBentoCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  borderRadius: 18,
+                  backgroundColor: inv.isNotEmpty ? StitchTokens.primaryContainer : StitchTokens.surface,
+                  borderColor: inv.isNotEmpty ? StitchTokens.primary.withValues(alpha: 0.25) : StitchTokens.border,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Invoice', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: inv.isNotEmpty ? StitchTokens.primary : StitchTokens.muted)),
+                    const SizedBox(height: 4),
+                    Text('${inv.length}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, fontFeatures: kIndoPackTabular, color: inv.isNotEmpty ? StitchTokens.primary : StitchTokens.obsidian)),
+                  ]),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: IndoPackBentoCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  borderRadius: 18,
+                  backgroundColor: kas.isNotEmpty ? StitchTokens.warningContainer : StitchTokens.surface,
+                  borderColor: kas.isNotEmpty ? StitchTokens.warning.withValues(alpha: 0.3) : StitchTokens.border,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Kas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: kas.isNotEmpty ? StitchTokens.warningInk : StitchTokens.muted)),
+                    const SizedBox(height: 4),
+                    Text('${kas.length}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, fontFeatures: kIndoPackTabular, color: kas.isNotEmpty ? StitchTokens.warningInk : StitchTokens.obsidian)),
+                  ]),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: IndoPackBentoCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  borderRadius: 18,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Opname', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StitchTokens.muted)),
+                    const SizedBox(height: 4),
+                    Text('${opname.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, fontFeatures: kIndoPackTabular, color: StitchTokens.obsidian)),
+                  ]),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 12),
             FilterChips<String>(
               items: [('Semua', 'Semua', total), ('Invoice', 'Invoice', inv.length), ('Kas', 'Kas', kas.length), ('Opname', 'Opname', opname.length)],
               value: _f,

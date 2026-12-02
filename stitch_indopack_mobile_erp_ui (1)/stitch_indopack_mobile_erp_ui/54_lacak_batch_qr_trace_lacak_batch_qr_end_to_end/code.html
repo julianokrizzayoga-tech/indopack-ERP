@@ -1,0 +1,206 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>54_Lacak_Batch_QR_Trace — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-2xl flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center gap-sm sticky top-0 z-30">
+      <button type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-ice border border-border-platinum text-on-surface hover:bg-surface-slate-peek shrink-0">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+      </button>
+      <div class="flex flex-col min-w-0">
+        <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+          Lacak Batch &amp; QR Trace
+        </h1>
+        <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+          Jejak Audit End-to-End Supply Chain
+        </p>
+      </div>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md tabular-nums">
+
+      <!-- Search Bar + Squircle Scan QR Code Button (44x44px, #9B0B24) -->
+      <div class="flex items-center gap-sm">
+        <label class="relative flex-1 flex items-center">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-muted absolute left-3.5" aria-hidden="true">search</span>
+          <input type="search" value="LOT-8821" aria-label="Cari Kode Batch atau QR" class="w-full h-11 pl-10 pr-md rounded-md bg-surface border border-border-platinum font-headline text-body-md text-on-surface">
+        </label>
+        <button type="button" aria-label="Scan QR Code" class="w-11 h-11 rounded-md bg-primary text-on-primary flex items-center justify-center shadow-sm shrink-0 hover:bg-primary-deep">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">qr_code_scanner</span>
+        </button>
+      </div>
+
+      <!-- 4-Stage Vertical Connected Supply-Chain Timeline Card -->
+      <section class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center justify-between pb-sm border-b border-border-platinum">
+          <div class="flex flex-col">
+            <span class="font-headline text-title-sm text-on-surface">LOT-8821 · Cup PET 16oz Oval</span>
+            <span class="font-label text-label-sm text-on-surface-muted">Total Batch: 10.000 pcs · Status Lengkap</span>
+          </div>
+          <span class="px-sm py-0.5 rounded-full bg-success-container text-on-success-container font-headline text-[11px]">Tervalidasi</span>
+        </div>
+
+        <div class="relative flex flex-col gap-lg pl-lg">
+          <div aria-hidden="true" class="absolute left-1.5 top-2 bottom-2 w-0.5 bg-success/35"></div>
+
+          <!-- Stage 1 -->
+          <div class="relative flex flex-col gap-xs">
+            <span aria-hidden="true" class="absolute -left-lg top-1 w-3.5 h-3.5 rounded-full bg-success ring-4 ring-success-container"></span>
+            <span class="font-headline text-title-sm text-on-surface">1. Asal PO Supplier</span>
+            <span class="font-label text-label-sm text-on-success-container">CV Plastik Jaya · 12-11-2026</span>
+            <p class="text-body-sm text-on-surface-muted">PO/IPL/2026/11/0042 · Surat Jalan Supplier Terverifikasi</p>
+          </div>
+
+          <!-- Stage 2 -->
+          <div class="relative flex flex-col gap-xs">
+            <span aria-hidden="true" class="absolute -left-lg top-1 w-3.5 h-3.5 rounded-full bg-success ring-4 ring-success-container"></span>
+            <span class="font-headline text-title-sm text-on-surface">2. Batch Gudang FIFO</span>
+            <span class="font-label text-label-sm text-on-success-container">LOT-8821 · RAK A-04</span>
+            <p class="text-body-sm text-on-surface-muted">Blind QC 100% Lolos · Disimpan di Zona Rak A-04</p>
+          </div>
+
+          <!-- Stage 3 -->
+          <div class="relative flex flex-col gap-xs">
+            <span aria-hidden="true" class="absolute -left-lg top-1 w-3.5 h-3.5 rounded-full bg-success ring-4 ring-success-container"></span>
+            <span class="font-headline text-title-sm text-on-surface">3. Produksi Sablon</span>
+            <span class="font-label text-label-sm text-on-success-container">WO-0091 · Rotary 01 · Op. Dani</span>
+            <p class="text-body-sm text-on-surface-muted">Sablon 2 Warna · Lolos QC Cetak 5.000 pcs</p>
+          </div>
+
+          <!-- Stage 4 -->
+          <div class="relative flex flex-col gap-xs">
+            <span aria-hidden="true" class="absolute -left-lg top-1 w-3.5 h-3.5 rounded-full bg-success ring-4 ring-success-container"></span>
+            <span class="font-headline text-title-sm text-on-surface">4. Terkirim POD</span>
+            <span class="font-label text-label-sm text-on-success-container">SJ-0094 · Kopi Kenangan MKS</span>
+            <p class="text-body-sm text-on-surface-muted">Diterima 30-11-2026 · Foto POD &amp; Tanda Tangan Lengkap</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

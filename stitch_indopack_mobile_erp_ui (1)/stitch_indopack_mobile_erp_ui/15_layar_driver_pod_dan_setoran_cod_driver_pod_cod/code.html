@@ -1,0 +1,304 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>15_Layar_Driver_POD_dan_Setoran_COD — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-platinum text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto pb-[160px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top App Bar -->
+    <header class="min-h-16 bg-surface border-b border-border-platinum px-page-margin py-sm flex items-center justify-between gap-sm sticky top-0 z-30">
+      <div class="flex items-center gap-sm min-w-0">
+        <div class="w-10 h-10 rounded-full overflow-hidden bg-surface border border-border-platinum shrink-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrADcibIatPlv8XABSIVpKN3fIyZLnA2vRdrF2P4WBPsjt12VfGQMyZyqKqN68IRxIYLv436kxMJCnil5h7MXZhzR4Oyuh0KD1eQzjE7DCsFoDXIf290TU7vBOeEgS_1qJ6BgTntD5xgFZAdKycPf6o9sLlYwwU3WbVuZ29OOfZ_iEjQ7pX5tEs3u-z48qJL_5u5AEFGsEYg7X-_sFn-Y7yo6x1rx2JLKHEIg15Arm_Yjb_PD2i8w2WvpRJS" alt="Logo PT IndoPack Lestari" class="w-full h-full object-cover scale-[1.85]">
+        </div>
+        <div class="flex flex-col min-w-0">
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">
+            Halo, Driver Agus
+          </h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+            Armada Truk Engkel B 9124 UYT
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-xs shrink-0">
+        <span data-design-text-token="label-sm" class="px-sm py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm whitespace-nowrap">
+          2 Rute Aktif
+        </span>
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBGOdm6_gHG1htpDXCCVOKptwvAhsDOo5haTViZaXOujYGyL0sI6XoCNgH9KQGq97cOONINcX50yFPpv2pH9ZOKPDalj7JEFwu8A5Ip9710NWGSCq9jwPBKDhPjYZz5tsP8JA_k6e_OEqE6F0Gcza7KqgCm5r8SezdDUJ-37OlEuGOcjNybjvNkK_s69UR-4czyQE3Z5_zWx9OCV_lWusTCUE4UoZwqV7VMewqNyoT9woDMv2FaBubZZnr2nWM" alt="Foto Driver Agus" class="w-10 h-10 rounded-full object-cover border border-border-platinum shrink-0">
+      </div>
+    </header>
+
+    <main class="px-page-margin pt-md flex flex-col gap-md">
+
+      <!-- 2. Active Delivery Ticket Card -->
+      <article aria-label="Tiket Pengiriman Aktif" class="bg-surface rounded-2xl border border-border-platinum shadow-[0_6px_16px_rgba(15,23,42,0.05)] overflow-hidden flex flex-col">
+        <!-- Top Zone -->
+        <div class="p-lg pb-md flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted tabular-nums">
+              SJ/IPL/2026/11/0089
+            </span>
+            <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-info-container text-info font-label text-label-sm">
+              Tiba Tujuan
+            </span>
+          </div>
+
+          <div class="flex flex-col gap-xs">
+            <h2 data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-snug">
+              Kopi Kenangan Mitra JKT
+            </h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted leading-snug">
+              Jl. TB Simatupang Kav. 18, Jakarta Selatan · PIC: Hendra
+            </p>
+          </div>
+
+          <!-- Borderless 3-Column Cargo Strip -->
+          <div class="grid grid-cols-3 gap-sm pt-xs tabular-nums">
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Muatan</span>
+              <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">12 Dus (5.000 pcs)</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Berat</span>
+              <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">144 kg</span>
+            </div>
+            <div class="flex flex-col text-right">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Penerima</span>
+              <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface">PIC Hendra</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Perforated Ticket Divider -->
+        <div class="relative flex items-center">
+          <span class="w-3 h-6 rounded-r-full bg-surface-platinum border-y border-r border-border-platinum -ml-px shrink-0" aria-hidden="true"></span>
+          <div class="flex-1 border-t border-dashed border-border-platinum-dashed mx-xs"></div>
+          <span class="w-3 h-6 rounded-l-full bg-surface-platinum border-y border-l border-border-platinum -mr-px shrink-0" aria-hidden="true"></span>
+        </div>
+
+        <!-- Bottom COD Callout Stub -->
+        <div class="bg-warning-container px-lg py-md flex items-center justify-between gap-sm">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-warning-container">
+              Tagihan COD Wajib Terima
+            </span>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-warning-container tabular-nums">
+              Rp 7.250.000
+            </span>
+          </div>
+
+          <div class="flex items-center gap-sm shrink-0">
+            <button type="button" aria-label="Navigasi Google Maps" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface border border-border-platinum text-info shadow-sm hover:bg-surface-ice transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">directions</span>
+            </button>
+            <button type="button" aria-label="WhatsApp PIC Hendra" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface border border-border-platinum text-on-success-container shadow-sm hover:bg-surface-ice transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat</span>
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. Mandatory Proof of Delivery (Serah Terima POD) Bento Card -->
+      <section aria-label="Serah Terima POD" class="bg-surface rounded-2xl border border-border-platinum p-lg shadow-[0_6px_16px_rgba(15,23,42,0.05)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+            Serah Terima POD &amp; COD
+          </h2>
+          <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-primary-container text-primary font-label text-label-sm">
+            Wajib Lengkap
+          </span>
+        </div>
+
+        <!-- Receiver Name Input -->
+        <label class="flex flex-col gap-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            Nama Penerima di Lokasi
+          </span>
+          <input type="text" value="Hendra (Kepala Gudang)" class="w-full h-11 px-md rounded-md bg-surface-ice border border-border-platinum font-body text-body-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none">
+        </label>
+
+        <!-- Digital Signature Pad -->
+        <div class="flex flex-col gap-xs">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">
+            Tanda Tangan Digital Penerima
+          </span>
+          <div class="relative h-28 rounded-lg bg-surface-ice border-2 border-dashed border-border-platinum-dashed flex items-center justify-center overflow-hidden">
+            <svg viewBox="0 0 260 80" class="w-56 h-20 text-on-surface" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-label="Tanda tangan penerima Hendra">
+              <path d="M28 54 C36 22, 48 16, 44 58 M42 42 L68 38 M74 28 C66 56, 86 58, 96 38 C104 22, 108 52, 120 46 C132 40, 140 24, 144 48 C148 58, 168 34, 186 42 C202 48, 218 36, 232 40"></path>
+            </svg>
+            <button type="button" class="absolute top-2 right-2 px-sm py-1 rounded bg-surface border border-border-platinum font-label text-label-sm text-on-surface hover:bg-surface-slate-peek transition-colors duration-state-change">
+              Ulangi TTD
+            </button>
+          </div>
+        </div>
+
+        <!-- Mandatory Arrival Photo Dropzone -->
+        <button type="button" class="w-full rounded-lg bg-surface-ice border-2 border-dashed border-primary px-md py-md flex items-center justify-center gap-sm text-primary hover:bg-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">photo_camera</span>
+          <span data-design-text-token="label-md" class="font-headline text-label-md">
+            Ambil Foto Barang Tiba &amp; Stempel SJ (Wajib)
+          </span>
+        </button>
+
+        <!-- Locked COD Cash Confirmation Checkbox Strip -->
+        <label class="rounded-md bg-stub-rose border border-primary/20 px-md py-sm flex items-center gap-sm cursor-pointer">
+          <input type="checkbox" checked class="w-5 h-5 rounded text-on-success-container border-border-platinum focus:ring-primary shrink-0">
+          <span data-design-text-token="label-md" class="font-headline text-label-md text-primary leading-snug tabular-nums">
+            Saya telah menerima uang tunai COD Rp 7.250.000 secara utuh
+          </span>
+        </label>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 4. Sticky Bottom CTA & Isolated 3-Tab Driver Navigation Bar -->
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[358px] flex flex-col gap-sm">
+    <div role="button" tabindex="0" aria-label="Geser untuk Konfirmasi POD dan Setoran COD" class="w-full h-14 rounded-full bg-surface border border-success/30 p-1.5 shadow-[0_8px_20px_rgba(6,95,70,0.22)] flex items-center justify-between gap-sm cursor-pointer">
+      <span class="w-11 h-11 rounded-full bg-on-success-container text-on-primary inline-flex items-center justify-center shrink-0 shadow-sm">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">double_arrow</span>
+      </span>
+      <span class="font-headline text-label-md text-on-success-container text-center flex-1">
+        Geser untuk Konfirmasi POD &amp; Setoran COD
+      </span>
+      <span class="w-3 shrink-0" aria-hidden="true"></span>
+    </div>
+
+    <nav aria-label="Navigasi Driver" class="w-full h-16 px-md rounded-full bg-obsidian border border-white/10 shadow-[0_10px_24px_rgba(15,23,42,0.22)] flex items-center justify-between">
+      <a href="../14-surat-jalan/14_Surat_Jalan_dan_Volumetrik.html" class="flex flex-col items-center justify-center gap-0.5 px-sm py-1 text-slate-400 hover:text-white transition-colors">
+        <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">local_shipping</span>
+        <span class="font-body text-[11px] font-medium leading-none">Surat Jalan</span>
+      </a>
+      <a href="#rute" class="flex flex-col items-center justify-center gap-0.5 px-sm py-1 text-slate-400 hover:text-white transition-colors">
+        <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">location_on</span>
+        <span class="font-body text-[11px] font-medium leading-none">Rute Hari Ini</span>
+      </a>
+      <a href="#pod" aria-current="page" class="h-12 px-3.5 rounded-full bg-primary text-on-primary flex flex-col items-center justify-center gap-0.5 shrink-0">
+        <span class="material-symbols-outlined text-[20px] leading-none text-on-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">fact_check</span>
+        <span class="font-headline text-[11px] font-bold text-on-primary leading-none">POD &amp; COD</span>
+      </a>
+    </nav>
+  </div>
+
+
+</body></html>

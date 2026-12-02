@@ -1,0 +1,950 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>03_Beranda_Command_Center — PT IndoPack Lestari</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#9B0B24',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#6B0718',
+        'primary-container': '#FEF2F2',
+        'on-primary-container': '#9B0B24',
+        'obsidian': '#18181B',
+        'on-obsidian': '#FFFFFF',
+        'surface-canvas': '#E8ECF2',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F3F5F8',
+        'surface-input': '#F3F5F8',
+        'on-surface': '#18181B',
+        'on-surface-muted': '#52525B',
+        'border-hairline': '#D5DCE4',
+        'border-input': '#D5DCE4',
+        'success': '#0D8A4E',
+        'on-success': '#090909',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#065F46',
+        'success-light': '#6EE7B7',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#2563EB',
+        'info-container': '#EFF6FF',
+        'bank-bca': '#0060AF',
+        'bank-mandiri': '#003D79',
+        'bank-mandiri-gold': '#FFB81C',
+        'bank-bri': '#00529C',
+        'surface-stone': '#E8ECF2',
+        'surface-stone-track': '#E2E8F0',
+        'surface-stone-soft': '#F3F5F8',
+        'border-stone': '#D5DCE4',
+        'border-stone-dashed': '#CBD5E1',
+        'stub-cream': '#F3F5F8',
+        'stub-rose': '#FDF2F4',
+        'stub-mint': '#F0FDF4',
+        'surface-platinum': '#E8ECF2',
+        'surface-ice': '#F3F5F8',
+        'surface-slate-peek': '#E2E8F0',
+        'border-platinum': '#D5DCE4',
+        'border-platinum-dashed': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '22px',
+        '3xl': '24px',
+        'card-auth': '28px',
+        'pill': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-hero': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-canvas text-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto px-page-margin pt-md pb-[104px] flex flex-col gap-md" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Top Header (64px height) -->
+    <header class="min-h-[64px] flex items-center justify-between gap-sm">
+      <div class="flex items-center gap-sm min-w-0">
+        <div class="w-10 h-10 rounded-full overflow-hidden bg-surface border border-border-hairline shrink-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrADcibIatPlv8XABSIVpKN3fIyZLnA2vRdrF2P4WBPsjt12VfGQMyZyqKqN68IRxIYLv436kxMJCnil5h7MXZhzR4Oyuh0KD1eQzjE7DCsFoDXIf290TU7vBOeEgS_1qJ6BgTntD5xgFZAdKycPf6o9sLlYwwU3WbVuZ29OOfZ_iEjQ7pX5tEs3u-z48qJL_5u5AEFGsEYg7X-_sFn-Y7yo6x1rx2JLKHEIg15Arm_Yjb_PD2i8w2WvpRJS" alt="Logo PT IndoPack Lestari" class="w-full h-full object-cover scale-[1.85]">
+        </div>
+        <div class="flex flex-col min-w-0 pr-xs">
+          <h1 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-tight">
+            Selamat Pagi, Andriansyah
+          </h1>
+          <p data-design-text-token="label-sm" class="font-body text-label-sm text-on-surface-muted tabular-nums">
+            PT IndoPack Lestari · Owner · 30-11-2026
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-sm shrink-0">
+        <!-- Notifications Button with Crimson Dot Badge -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifikasi" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface border border-border-hairline text-on-surface shadow-[0_2px_8px_rgba(24,24,27,0.04)] hover:bg-surface-subtle transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Notifikasi baru" class="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-primary ring-2 ring-surface"></span>
+        </button>
+
+        <!-- Staff Profile Avatar -->
+        
+      </div>
+    </header>
+
+    <!-- 1b. Live Factory & Delivery Activity Pill (Revolut Dynamic Island Style) -->
+    <a href="#produksi" aria-label="Aktivitas Produksi Mesin Rotary 01 Berjalan" class="h-11 px-md rounded-full text-on-primary shadow-[0_8px_20px_rgba(15,23,42,0.22)] flex items-center justify-between gap-sm hover:opacity-95 transition-opacity" style="background-color: #1E293B;">
+      <div class="flex items-center gap-xs min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-success-light shrink-0"></span>
+        <span class="font-headline text-[12px] text-white truncate">Rotary 01 · Kopi Kenangan JKT</span>
+      </div>
+      <div class="relative w-7 h-7 shrink-0 flex items-center justify-center">
+        <svg class="w-7 h-7 -rotate-90" viewBox="0 0 28 28" aria-hidden="true">
+          <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="3"></circle>
+          <circle cx="14" cy="14" r="11" fill="none" stroke="#10B981" stroke-width="3" stroke-linecap="round" stroke-dasharray="69" stroke-dashoffset="11"></circle>
+        </svg>
+        <span class="absolute font-headline text-[8px] text-white tabular-nums">84%</span>
+      </div>
+    </a>
+
+    <!-- 2. Clean Period Selector Pill (44px height) -->
+    <div class="relative">
+      <button id="period-picker-btn" type="button" aria-haspopup="listbox" aria-expanded="false" class="w-full h-[44px] px-lg rounded-md bg-surface border border-border-hairline shadow-[0_4px_12px_rgba(24,24,27,0.03)] flex items-center justify-between text-on-surface hover:bg-surface-input transition-colors duration-state-change">
+        <span class="flex items-center gap-sm">
+          <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">calendar_month</span>
+          <span id="period-label" data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface tabular-nums">
+            Periode: Bulan Ini (Nov 2026)
+          </span>
+        </span>
+        <span class="material-symbols-outlined text-[20px] text-on-surface-muted" aria-hidden="true">expand_more</span>
+      </button>
+
+      <!-- Vertical Scroll-Picker Dropdown (hidden by default) -->
+      <div id="period-dropdown" role="listbox" aria-label="Pilih Periode" class="hidden absolute left-0 right-0 top-12 z-30 bg-surface rounded-xl border border-border-hairline shadow-[0_12px_28px_rgba(24,24,27,0.12)] p-sm max-h-56 overflow-y-auto">
+        <button type="button" role="option" data-period="Periode: Hari Ini (30-11-2026)" class="w-full text-left px-md py-sm rounded-sm text-body-md text-on-surface hover:bg-surface-subtle">Hari Ini (30-11-2026)</button>
+        <button type="button" role="option" data-period="Periode: Minggu Ini" class="w-full text-left px-md py-sm rounded-sm text-body-md text-on-surface hover:bg-surface-subtle">Minggu Ini</button>
+        <button type="button" role="option" data-period="Periode: Bulan Ini (Nov 2026)" class="w-full text-left px-md py-sm rounded-sm text-body-md font-semibold text-primary bg-primary-container">Bulan Ini (Nov 2026)</button>
+        <button type="button" role="option" data-period="Periode: Tahun Ini (2026)" class="w-full text-left px-md py-sm rounded-sm text-body-md text-on-surface hover:bg-surface-subtle">Tahun Ini (2026)</button>
+        <button type="button" role="option" data-period="Periode: Semua Waktu" class="w-full text-left px-md py-sm rounded-sm text-body-md text-on-surface hover:bg-surface-subtle">Semua Waktu</button>
+      </div>
+    </div>
+
+    <!-- 3. Main Crimson Hero Card with Cutout Notch -->
+    <section aria-label="Ekuitas Bersih Usaha" class="relative rounded-3xl bg-gradient-to-br from-primary to-primary-deep text-on-primary p-lg shadow-[0_10px_24px_rgba(155,11,36,0.22)] overflow-hidden">
+      <!-- Subtle Cutout Notch Accent at Bottom-Right -->
+      <div aria-hidden="true" class="absolute -bottom-3 -right-3 w-16 h-16 rounded-full bg-surface-canvas/15"></div>
+
+      <div class="relative flex flex-col gap-md">
+        <!-- Top Row: Label + Trend Pill -->
+        <div class="flex items-center justify-between gap-sm">
+          <span data-design-text-token="label-md" class="text-label-md font-label text-on-primary/85">
+            Ekuitas Bersih Usaha
+          </span>
+          <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-on-primary/15 text-on-primary">
+            <span data-design-text-token="label-sm" class="text-label-sm font-label tabular-nums">↗ +12,4%</span>
+          </span>
+        </div>
+
+        <!-- Main Figure (Single Line, No Ellipsis) -->
+        <div class="flex flex-col gap-xs">
+          <p data-design-text-token="display-hero" class="font-display text-display-hero text-on-primary tabular-nums whitespace-nowrap">
+            Rp 1.482.500.000
+          </p>
+          <p data-design-text-token="body-sm" class="text-body-sm text-on-primary/80 tabular-nums">
+            Kas + Piutang + Stok − Hutang · Per 30-11-2026
+          </p>
+        </div>
+
+        <!-- Bottom Row: 3 Clean Metric Blocks -->
+        <div class="grid grid-cols-3 gap-sm pt-md border-t border-on-primary/15">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="text-label-sm text-on-primary/80">Total Invoice</span>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-primary tabular-nums">24</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="text-label-sm text-on-primary/80">Belum Lunas</span>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-primary tabular-nums">6</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="text-label-sm text-on-primary/80">Surat Jalan</span>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-primary tabular-nums">14</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Two Side-by-Side Tinted Fintech Cards: Pemasukan (Soft Mint) & Pengeluaran (Soft Rose) + Area Sparklines -->
+    <section aria-label="Ringkasan Arus Kas" class="grid grid-cols-2 gap-md items-stretch">
+      <!-- Left Card: Pemasukan (Soft Mint) -->
+      <a href="#cashflow-masuk" data-component-id="card-interactive-income" data-component-type="card" data-component-variant="interactive-income" class="h-full bg-success-container rounded-xl border border-success/25 p-md shadow-[0_6px_16px_rgba(13,138,78,0.08)] flex flex-col justify-between gap-sm hover:opacity-95 transition-opacity duration-state-change">
+        <div class="flex items-center justify-between gap-xs">
+          <span data-design-text-token="label-md" class="text-label-md font-headline text-on-success-container">Pemasukan</span>
+          <span class="w-7 h-7 rounded-full bg-surface text-on-success-container inline-flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">south_west</span>
+          </span>
+        </div>
+        <p data-design-text-token="title-sm" class="font-headline text-title-sm text-on-success-container tabular-nums whitespace-nowrap">
+          +Rp 685.400.000
+        </p>
+        <svg viewBox="0 0 120 26" class="w-full h-6" aria-hidden="true">
+          <defs>
+            <linearGradient id="mintGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0D8A4E" stop-opacity="0.28"></stop>
+              <stop offset="100%" stop-color="#0D8A4E" stop-opacity="0"></stop>
+            </linearGradient>
+          </defs>
+          <path d="M0 22 L20 18 L40 20 L65 11 L90 14 L120 4 L120 26 L0 26 Z" fill="url(#mintGrad)"></path>
+          <path d="M0 22 L20 18 L40 20 L65 11 L90 14 L120 4" fill="none" stroke="#0D8A4E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </a>
+
+      <!-- Right Card: Pengeluaran (Soft Rose) -->
+      <a href="#cashflow-keluar" data-component-id="card-interactive-expense" data-component-type="card" data-component-variant="interactive-expense" class="h-full bg-primary-container rounded-xl border border-primary/20 p-md shadow-[0_6px_16px_rgba(155,11,36,0.08)] flex flex-col justify-between gap-sm hover:opacity-95 transition-opacity duration-state-change">
+        <div class="flex items-center justify-between gap-xs">
+          <span data-design-text-token="label-md" class="text-label-md font-headline text-primary">Pengeluaran</span>
+          <span class="w-7 h-7 rounded-full bg-surface text-primary inline-flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">north_east</span>
+          </span>
+        </div>
+        <p data-design-text-token="title-sm" class="font-headline text-title-sm text-primary tabular-nums whitespace-nowrap">
+          -Rp 272.900.000
+        </p>
+        <svg viewBox="0 0 120 26" class="w-full h-6" aria-hidden="true">
+          <defs>
+            <linearGradient id="roseGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#9B0B24" stop-opacity="0.24"></stop>
+              <stop offset="100%" stop-color="#9B0B24" stop-opacity="0"></stop>
+            </linearGradient>
+          </defs>
+          <path d="M0 10 L25 14 L50 8 L75 18 L100 13 L120 20 L120 26 L0 26 Z" fill="url(#roseGrad)"></path>
+          <path d="M0 10 L25 14 L50 8 L75 18 L100 13 L120 20" fill="none" stroke="#9B0B24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </a>
+    </section>
+
+    <!-- 5. Action Alert Strip (48px min-height, #FEF3C7 Soft Amber) -->
+    <section aria-label="Peringatan Tindakan" class="min-h-[48px] bg-warning-container rounded-lg px-md py-sm flex items-center justify-between gap-sm border border-warning/25">
+      <div class="flex items-center gap-sm min-w-0">
+        <span class="material-symbols-outlined text-[20px] text-warning shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">warning</span>
+        <p data-design-text-token="label-md" class="text-label-md font-label text-on-warning-container leading-snug">
+          3 Perlu Tindakan: ACC Tanpa DP, Opname, Jatuh Tempo
+        </p>
+      </div>
+      <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="shrink-0 inline-flex items-center justify-center h-8 px-md rounded-full bg-primary text-on-primary font-label hover:bg-primary-deep active:scale-[0.98] transition-colors duration-state-change">
+        <span data-design-text-token="label-md" class="text-label-md font-label">Periksa</span>
+      </button>
+    </section>
+
+    <!-- 5b. Quick Shortcuts Strip (Akses Cepat — 4-Column Horizontal Bento) -->
+    <section aria-label="Akses Cepat" class="bg-surface rounded-xl border border-border-hairline p-md shadow-[0_6px_16px_rgba(24,24,27,0.04)]">
+      <div class="grid grid-cols-4 gap-sm">
+        <a href="#buat-invoice" class="flex flex-col items-center text-center gap-xs group">
+          <span class="w-11 h-11 rounded-md bg-primary-container text-primary inline-flex items-center justify-center group-hover:scale-105 transition-transform duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">post_add</span>
+          </span>
+          <span data-design-text-token="label-sm" class="text-label-sm font-label text-on-surface leading-tight">+ Invoice</span>
+        </a>
+
+        <a href="#catat-kas" class="flex flex-col items-center text-center gap-xs group">
+          <span class="w-11 h-11 rounded-md bg-success-container text-on-success-container inline-flex items-center justify-center group-hover:scale-105 transition-transform duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">account_balance_wallet</span>
+          </span>
+          <span data-design-text-token="label-sm" class="text-label-sm font-label text-on-surface leading-tight">Catat Kas</span>
+        </a>
+
+        <a href="#surat-jalan" class="flex flex-col items-center text-center gap-xs group">
+          <span class="w-11 h-11 rounded-md bg-info-container text-info inline-flex items-center justify-center group-hover:scale-105 transition-transform duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">local_shipping</span>
+          </span>
+          <span data-design-text-token="label-sm" class="text-label-sm font-label text-on-surface leading-tight">Surat Jalan</span>
+        </a>
+
+        <a href="#stok-opname" class="flex flex-col items-center text-center gap-xs group">
+          <span class="w-11 h-11 rounded-md bg-warning-container text-on-warning-container inline-flex items-center justify-center group-hover:scale-105 transition-transform duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">qr_code_scanner</span>
+          </span>
+          <span data-design-text-token="label-sm" class="text-label-sm font-label text-on-surface leading-tight">Stok Opname</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- 6. 2x2 Bento KPI Grid (1 Highlighted Crimson + 3 Pure White) -->
+    <section aria-label="Indikator Kinerja Utama" class="grid grid-cols-2 gap-md items-stretch">
+      <!-- Card 1: Total Omzet (Solid Crimson, Tappable to Analitik Total Omzet) -->
+      <a href="../21b-analitik-omzet/21B_Analitik_Total_Omzet_dan_Penjualan.html" class="block h-full group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl">
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full bg-primary text-on-primary rounded-xl p-md shadow-[0_6px_16px_rgba(155,11,36,0.16)] flex flex-col justify-between gap-sm group-hover:opacity-95 transition-opacity duration-state-change">
+          <header class="flex items-center justify-between gap-xs">
+            <h2 data-design-text-token="label-md" class="text-label-md font-label text-on-primary/85">Total Omzet</h2>
+            <span class="material-symbols-outlined text-[16px] text-on-primary/80" aria-hidden="true">arrow_outward</span>
+          </header>
+          <p data-design-text-token="title-md" class="font-headline text-title-md text-on-primary tabular-nums whitespace-nowrap">
+            Rp 742.000.000
+          </p>
+          <div>
+            <span data-design-text-token="label-sm" class="inline-block px-sm py-0.5 rounded-full bg-on-primary/15 text-on-primary text-label-sm font-label tabular-nums">24 INV</span>
+          </div>
+        </article>
+      </a>
+
+      <!-- Card 2: Total Piutang -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface rounded-xl border border-border-hairline p-md shadow-[0_6px_16px_rgba(24,24,27,0.04)] flex flex-col justify-between gap-sm">
+        <header class="flex flex-col items-start gap-xs">
+          <h2 data-design-text-token="label-md" class="text-label-md font-label text-on-surface-muted">Total Piutang</h2>
+        </header>
+        <p data-design-text-token="title-md" class="font-headline text-title-md text-on-surface tabular-nums whitespace-nowrap">
+          Rp 184.500.000
+        </p>
+        <div>
+          <span data-design-text-token="label-sm" class="inline-block px-sm py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-label tabular-nums">6 Belum Lunas</span>
+        </div>
+      </article>
+
+      <!-- Card 3: Total Hutang -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface rounded-xl border border-border-hairline p-md shadow-[0_6px_16px_rgba(24,24,27,0.04)] flex flex-col justify-between gap-sm">
+        <header class="flex flex-col items-start gap-xs">
+          <h2 data-design-text-token="label-md" class="text-label-md font-label text-on-surface-muted">Total Hutang</h2>
+        </header>
+        <p data-design-text-token="title-md" class="font-headline text-title-md text-on-surface tabular-nums whitespace-nowrap">
+          Rp 92.300.000
+        </p>
+        <div>
+          <span data-design-text-token="label-sm" class="inline-block px-sm py-0.5 rounded-full bg-surface-subtle text-on-surface-muted text-label-sm font-label tabular-nums">3 PO Aktif</span>
+        </div>
+      </article>
+
+      <!-- Card 4: Nilai Stok FIFO -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface rounded-xl border border-border-hairline p-md shadow-[0_6px_16px_rgba(24,24,27,0.04)] flex flex-col justify-between gap-sm">
+        <header class="flex flex-col items-start gap-xs">
+          <h2 data-design-text-token="label-md" class="text-label-md font-label text-on-surface-muted">Nilai Stok FIFO</h2>
+        </header>
+        <p data-design-text-token="title-md" class="font-headline text-title-md text-on-surface tabular-nums whitespace-nowrap">
+          Rp 518.200.000
+        </p>
+        <div>
+          <span data-design-text-token="label-sm" class="inline-block px-sm py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-label tabular-nums">2 SKU Menipis</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- 6b. Ringkasan Pergerakan Barang (Hari Ini | 30 Hari) -->
+    <section aria-label="Ringkasan Pergerakan Barang" class="bg-surface rounded-2xl border border-border-hairline p-lg shadow-[0_6px_16px_rgba(24,24,27,0.04)] flex flex-col gap-md">
+      <header class="flex items-center justify-between gap-sm">
+        <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+          Ringkasan Pergerakan Barang
+        </h2>
+        <div role="tablist" aria-label="Periode Pergerakan Barang" class="bg-surface-ice rounded-full p-xs flex items-center gap-xs shrink-0">
+          <button type="button" role="tab" aria-selected="true" class="px-sm py-1 rounded-full bg-primary text-on-primary font-headline text-[11px]">Hari Ini</button>
+          <button type="button" role="tab" aria-selected="false" class="px-sm py-1 rounded-full text-on-surface-muted font-label text-[11px]">30 Hari</button>
+        </div>
+      </header>
+
+      <div class="grid grid-cols-2 gap-sm items-stretch tabular-nums">
+        <div class="bg-success-container rounded-2xl p-md flex flex-col justify-between gap-xs">
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-headline text-label-sm text-on-success-container">Barang Masuk</span>
+            <span class="w-7 h-7 rounded-full bg-surface text-on-success-container inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">north_east</span>
+            </span>
+          </div>
+          <span class="font-headline text-title-md text-on-success-container">+48.500 pcs</span>
+          <span class="font-label text-[11px] text-on-success-container/85 leading-snug">12 Batch PO &amp; Hasil Sablon</span>
+        </div>
+
+        <div class="bg-stub-rose rounded-2xl p-md flex flex-col justify-between gap-xs">
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-headline text-label-sm text-primary">Barang Keluar</span>
+            <span class="w-7 h-7 rounded-full bg-surface text-primary inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">south_east</span>
+            </span>
+          </div>
+          <span class="font-headline text-title-md text-primary">-39.200 pcs</span>
+          <span class="font-label text-[11px] text-primary/85 leading-snug">9 Surat Jalan Terkirim</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Stacked 3D Bank Card Wallet Deck (215px height, 14px-28px peek, tap-to-front) -->
+    <section aria-label="Saldo Kas dan Rekening Bank" class="flex flex-col gap-sm">
+      <header class="flex items-center justify-between gap-sm px-xs">
+        <div class="flex flex-col min-w-0">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+            Dompet Multi-Bank
+          </h2>
+          <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted tabular-nums">
+            Ketuk kartu untuk lihat detail saldo
+          </p>
+        </div>
+        <span data-design-text-token="label-sm" class="px-sm py-0.5 rounded-full bg-surface border border-border-hairline text-on-surface-muted font-label text-label-sm">
+          3 Rekening Aktif
+        </span>
+      </header>
+
+      <!-- Vertical Overlapping Stacked Wallet (215px total height) -->
+      <div id="wallet-stack" class="relative w-full overflow-hidden rounded-2xl" style="height: 215px;">
+        <!-- Back Card: BRI (#0284C7 -> #00529C + #F97316 Orange Wave) -->
+        <button type="button" data-wallet-card="bri" aria-label="Pilih Kartu BRI Bisnis" class="wallet-card absolute left-0 right-0 text-left rounded-2xl text-on-primary px-lg pt-2.5 pb-lg shadow-[0_-4px_12px_rgba(0,40,90,0.2)] transition-all duration-surface-enter overflow-hidden flex flex-col justify-between" style="top: 0px; height: 158px; z-index: 10; background: linear-gradient(135deg, #0284C7 0%, #00529C 100%);">
+          <svg viewBox="0 0 360 158" class="absolute inset-0 w-full h-full opacity-20 pointer-events-none" aria-hidden="true">
+            <path d="M0 110 Q100 65 200 105 T360 80 L360 158 L0 158 Z" fill="#F97316"></path>
+          </svg>
+          <div class="relative flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-xs">
+              <span class="px-2 py-0.5 rounded-sm bg-surface text-bank-bri font-headline text-[10px] shadow-sm">BRI</span>
+              <span class="font-label text-[11px] text-on-primary/95 tabular-nums">BRI Bisnis • 1109</span>
+            </div>
+            <span class="font-headline text-[11px] text-on-primary tabular-nums">Rp 42.150.000</span>
+          </div>
+          <div class="wallet-detail hidden relative flex items-end justify-between mt-auto">
+            <div class="flex flex-col">
+              <span class="font-label text-[11px] text-on-primary/80">Saldo BRI Bisnis</span>
+              <span class="font-display text-headline-lg text-on-primary tabular-nums">Rp 42.150.000</span>
+            </div>
+            <span class="px-md py-1.5 rounded-full bg-surface text-bank-bri font-headline text-label-sm">+ Catat Kas</span>
+          </div>
+        </button>
+
+        <!-- Middle Card: Bank Mandiri (#003D79 -> #00264D + #F59E0B Gold Wave) -->
+        <button type="button" data-wallet-card="mandiri" aria-label="Pilih Kartu Mandiri Ops" class="wallet-card absolute left-0 right-0 text-left rounded-2xl text-on-primary px-lg pt-2.5 pb-lg shadow-[0_-6px_16px_rgba(0,30,70,0.28)] transition-all duration-surface-enter overflow-hidden flex flex-col justify-between" style="top: 28px; height: 158px; z-index: 20; background: linear-gradient(135deg, #003D79 0%, #00264D 100%);">
+          <svg viewBox="0 0 360 158" class="absolute inset-0 w-full h-full opacity-20 pointer-events-none" aria-hidden="true">
+            <path d="M0 110 Q100 65 200 105 T360 80 L360 158 L0 158 Z" fill="#F59E0B"></path>
+          </svg>
+          <div class="relative flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-xs">
+              <span class="px-2 py-0.5 rounded-sm bg-surface text-bank-mandiri font-headline text-[10px] shadow-sm">Mandiri</span>
+              <span class="font-label text-[11px] text-on-primary/95 tabular-nums">Mandiri Ops • 7742</span>
+            </div>
+            <span class="font-headline text-[11px] text-bank-mandiri-gold tabular-nums">Rp 86.400.000</span>
+          </div>
+          <div class="wallet-detail hidden relative flex items-end justify-between mt-auto">
+            <div class="flex flex-col">
+              <span class="font-label text-[11px] text-on-primary/80">Saldo Mandiri Operasional</span>
+              <span class="font-display text-headline-lg text-on-primary tabular-nums">Rp 86.400.000</span>
+            </div>
+            <span class="px-md py-1.5 rounded-full bg-surface text-bank-mandiri font-headline text-label-sm">+ Catat Kas</span>
+          </div>
+        </button>
+
+        <!-- Front Active Hero Card: BCA Utama (#00529C -> #003875 + #38BDF8 Wave) -->
+        <button type="button" data-wallet-card="bca" aria-label="Kartu Aktif BCA Utama" class="wallet-card absolute left-0 right-0 text-left rounded-2xl text-on-primary p-lg shadow-[0_-8px_20px_rgba(0,56,117,0.3)] transition-all duration-surface-enter overflow-hidden flex flex-col justify-between" style="top: 56px; height: 158px; z-index: 30; background: linear-gradient(135deg, #00529C 0%, #003875 100%);">
+          <svg viewBox="0 0 360 158" class="absolute inset-0 w-full h-full opacity-[0.16] pointer-events-none" aria-hidden="true">
+            <circle cx="310" cy="24" r="70" fill="#38BDF8"></circle>
+            <path d="M0 118 Q95 72 195 110 T360 84 L360 158 L0 158 Z" fill="#38BDF8"></path>
+          </svg>
+
+          <div class="relative flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm">
+              <span class="w-9 h-9 rounded-md bg-surface text-bank-bca font-headline text-[11px] font-extrabold inline-flex items-center justify-center shadow-sm shrink-0">BCA</span>
+              <span class="font-headline text-label-md text-on-primary">BCA Utama (Andriansyah)</span>
+            </div>
+            <svg viewBox="0 0 36 26" class="w-8 h-5 rounded-sm shrink-0" aria-hidden="true">
+              <rect width="36" height="26" rx="4" fill="#FDE68A"></rect>
+              <path d="M12 0 V26 M24 0 V26 M0 9 H12 M24 9 H36 M0 17 H12 M24 17 H36" stroke="#B45309" stroke-width="1.2" fill="none"></path>
+            </svg>
+          </div>
+
+          <div class="relative flex items-end justify-between gap-sm">
+            <div class="flex flex-col">
+              <span class="font-label text-[11px] text-on-primary/80">Total Saldo Likuid Gabungan</span>
+              <span class="font-display text-headline-lg text-on-primary tabular-nums whitespace-nowrap">Rp 314.850.000</span>
+            </div>
+            <span class="px-sm py-0.5 rounded-full bg-on-primary/15 text-on-primary font-headline text-[10px] tabular-nums whitespace-nowrap">↗ +12,4% Bulan Ini</span>
+          </div>
+
+          <div class="relative flex items-center justify-between gap-sm pt-xs">
+            <span class="font-label text-label-sm text-on-primary/85 tabular-nums">•••• •••• 8821</span>
+            <span class="px-md py-1 rounded-xl bg-surface text-bank-bca font-headline text-label-sm shadow-sm">+ Catat Kas</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Floating 3-Button Quick Action Dock -->
+      <div class="bg-surface rounded-2xl border border-border-hairline p-xs shadow-[0_6px_16px_rgba(24,24,27,0.06)] grid grid-cols-3 gap-xs">
+        <button type="button" class="h-10 rounded-xl bg-primary text-on-primary font-headline text-label-sm inline-flex items-center justify-center gap-xs hover:bg-primary-deep transition-colors duration-state-change whitespace-nowrap">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+          <span>Catat Kas</span>
+        </button>
+        <button type="button" class="h-10 rounded-xl bg-surface-subtle text-on-surface font-headline text-label-sm inline-flex items-center justify-center gap-xs hover:bg-surface-slate-peek transition-colors duration-state-change whitespace-nowrap">
+          <span class="material-symbols-outlined text-[16px] text-info" aria-hidden="true">swap_horiz</span>
+          <span>Transfer Bank</span>
+        </button>
+        <button type="button" class="h-10 rounded-xl bg-surface-subtle text-on-surface font-headline text-label-sm inline-flex items-center justify-center gap-xs hover:bg-surface-slate-peek transition-colors duration-state-change whitespace-nowrap">
+          <span class="material-symbols-outlined text-[16px] text-on-success-container" aria-hidden="true">fact_check</span>
+          <span>Rekonsiliasi</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 8. Cashflow Rounded Pill Bar Chart & Category Donut Card -->
+    <section aria-label="Grafik Arus Kas dan Kategori Pengeluaran" class="bg-surface rounded-2xl border border-border-hairline p-lg shadow-[0_6px_16px_rgba(24,24,27,0.04)] flex flex-col gap-lg">
+      <header class="flex items-center justify-between gap-sm">
+        <div class="flex flex-col min-w-0">
+          <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+            Arus Kas &amp; Biaya
+          </h2>
+          <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted">
+            Mingguan &amp; kategori Nov 2026
+          </p>
+        </div>
+        <div class="flex items-center gap-sm text-label-sm text-on-surface-muted shrink-0">
+          <span class="inline-flex items-center gap-xs">
+            <span class="w-2 h-2 rounded-full bg-success"></span>Masuk
+          </span>
+          <span class="inline-flex items-center gap-xs">
+            <span class="w-2 h-2 rounded-full bg-primary"></span>Keluar
+          </span>
+        </div>
+      </header>
+
+      <!-- Elongated 6-Month Dual-Bar Cashflow Chart (210px plot area, 280px card section) -->
+      <div class="flex flex-col gap-sm pb-md border-b border-border-hairline">
+        <div class="relative flex gap-sm" style="height: 210px;">
+          <!-- Y-Axis Nominal Labels -->
+          <div class="flex flex-col justify-between items-end pr-xs text-label-sm font-label text-on-surface-muted tabular-nums shrink-0 pb-6" style="font-size: 10px;">
+            <span>Rp 150 Jt</span>
+            <span>Rp 100 Jt</span>
+            <span>Rp 50 Jt</span>
+            <span>Rp 0</span>
+          </div>
+
+          <!-- Plot Area with Dashed Gridlines + 6-Month Dual Bars -->
+          <div class="relative flex-1 flex flex-col justify-end pb-6">
+            <!-- Horizontal Dashed Gridlines -->
+            <div aria-hidden="true" class="absolute inset-x-0 top-1 bottom-6 flex flex-col justify-between pointer-events-none">
+              <div class="border-t border-dashed border-border-platinum-dashed w-full"></div>
+              <div class="border-t border-dashed border-border-platinum-dashed w-full"></div>
+              <div class="border-t border-dashed border-border-platinum-dashed w-full"></div>
+              <div class="border-t border-border-hairline w-full"></div>
+            </div>
+
+            <!-- Floating Tooltip Callout on Active Bar (Nov) -->
+            <div class="absolute right-0 top-0 z-10 bg-obsidian text-on-obsidian rounded-xl px-sm py-xs shadow-[0_8px_16px_rgba(24,24,27,0.2)] flex flex-col tabular-nums pointer-events-none">
+              <span class="font-headline text-[10px] text-on-obsidian/80">Nov 2026</span>
+              <span class="font-headline text-[11px] text-success-light">+Rp 142,5 Jt</span>
+              <span class="font-headline text-[11px] text-primary-container">-Rp 88,2 Jt</span>
+            </div>
+
+            <!-- 6-Month Dual Bars -->
+            <div class="relative z-[1] grid grid-cols-6 gap-xs items-end h-full pt-8">
+              <!-- Jun -->
+              <div class="flex flex-col items-center justify-end h-full">
+                <div class="flex items-end gap-1 h-full">
+                  <div class="w-2.5 rounded-t-lg bg-success/75" style="height: 58%;" title="Jun Masuk: Rp 96 Jt"></div>
+                  <div class="w-2.5 rounded-t-lg bg-primary/75" style="height: 38%;" title="Jun Keluar: Rp 62 Jt"></div>
+                </div>
+              </div>
+              <!-- Jul -->
+              <div class="flex flex-col items-center justify-end h-full">
+                <div class="flex items-end gap-1 h-full">
+                  <div class="w-2.5 rounded-t-lg bg-success/75" style="height: 68%;" title="Jul Masuk: Rp 112 Jt"></div>
+                  <div class="w-2.5 rounded-t-lg bg-primary/75" style="height: 44%;" title="Jul Keluar: Rp 72 Jt"></div>
+                </div>
+              </div>
+              <!-- Agu -->
+              <div class="flex flex-col items-center justify-end h-full">
+                <div class="flex items-end gap-1 h-full">
+                  <div class="w-2.5 rounded-t-lg bg-success/75" style="height: 62%;" title="Agu Masuk: Rp 104 Jt"></div>
+                  <div class="w-2.5 rounded-t-lg bg-primary/75" style="height: 48%;" title="Agu Keluar: Rp 79 Jt"></div>
+                </div>
+              </div>
+              <!-- Sep -->
+              <div class="flex flex-col items-center justify-end h-full">
+                <div class="flex items-end gap-1 h-full">
+                  <div class="w-2.5 rounded-t-lg bg-success/75" style="height: 76%;" title="Sep Masuk: Rp 124 Jt"></div>
+                  <div class="w-2.5 rounded-t-lg bg-primary/75" style="height: 52%;" title="Sep Keluar: Rp 84 Jt"></div>
+                </div>
+              </div>
+              <!-- Okt -->
+              <div class="flex flex-col items-center justify-end h-full">
+                <div class="flex items-end gap-1 h-full">
+                  <div class="w-2.5 rounded-t-lg bg-success/75" style="height: 82%;" title="Okt Masuk: Rp 131 Jt"></div>
+                  <div class="w-2.5 rounded-t-lg bg-primary/75" style="height: 50%;" title="Okt Keluar: Rp 81 Jt"></div>
+                </div>
+              </div>
+              <!-- Nov (Active) -->
+              <div class="flex flex-col items-center justify-end h-full">
+                <div class="flex items-end gap-1 h-full">
+                  <div class="w-2.5 rounded-t-lg bg-success ring-2 ring-success/25" style="height: 92%;" title="Nov Masuk: Rp 142,5 Jt"></div>
+                  <div class="w-2.5 rounded-t-lg bg-primary ring-2 ring-primary/25" style="height: 57%;" title="Nov Keluar: Rp 88,2 Jt"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- X-Axis Month Labels -->
+            <div class="absolute inset-x-0 bottom-0 grid grid-cols-6 gap-xs text-center tabular-nums">
+              <span data-design-text-token="label-sm" class="text-label-sm text-on-surface-muted">Jun</span>
+              <span data-design-text-token="label-sm" class="text-label-sm text-on-surface-muted">Jul</span>
+              <span data-design-text-token="label-sm" class="text-label-sm text-on-surface-muted">Agu</span>
+              <span data-design-text-token="label-sm" class="text-label-sm text-on-surface-muted">Sep</span>
+              <span data-design-text-token="label-sm" class="text-label-sm text-on-surface-muted">Okt</span>
+              <span data-design-text-token="label-sm" class="text-label-sm font-headline text-primary">Nov</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Donut Chart + Legend -->
+      <div class="flex items-center justify-between gap-md">
+        <!-- SVG Donut Ring -->
+        <div class="relative w-24 h-24 shrink-0 flex items-center justify-center">
+          <svg viewBox="0 0 36 36" class="w-24 h-24 -rotate-90" aria-label="Diagram Donat Kategori Pengeluaran">
+            <!-- Background track -->
+            <circle cx="18" cy="18" r="14" fill="none" stroke="#F1F0EC" stroke-width="4.5"></circle>
+            <!-- Bahan Baku 54% (Primary Crimson) -->
+            <circle cx="18" cy="18" r="14" fill="none" stroke="#9B0B24" stroke-width="4.5" stroke-dasharray="47.5 88" stroke-dashoffset="0"></circle>
+            <!-- Tinta & Screen 21% (Obsidian) -->
+            <circle cx="18" cy="18" r="14" fill="none" stroke="#18181B" stroke-width="4.5" stroke-dasharray="18.5 88" stroke-dashoffset="-47.5"></circle>
+            <!-- Gaji & Pabrik 16% (Safety Emerald) -->
+            <circle cx="18" cy="18" r="14" fill="none" stroke="#0D8A4E" stroke-width="4.5" stroke-dasharray="14.1 88" stroke-dashoffset="-66"></circle>
+            <!-- Ongkir 9% (Warm Amber) -->
+            <circle cx="18" cy="18" r="14" fill="none" stroke="#D97706" stroke-width="4.5" stroke-dasharray="7.9 88" stroke-dashoffset="-80.1"></circle>
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span data-design-text-token="label-sm" class="text-label-sm text-on-surface-muted">Keluar</span>
+            <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tabular-nums">272,9 Jt</span>
+          </div>
+        </div>
+
+        <!-- Category Legend -->
+        <div class="flex-1 flex flex-col gap-xs">
+          <div class="flex items-center justify-between gap-sm">
+            <span class="flex items-center gap-xs text-body-sm text-on-surface">
+              <span class="w-2.5 h-2.5 rounded-full bg-primary shrink-0"></span>Bahan Baku
+            </span>
+            <span data-design-text-token="label-md" class="text-label-md font-label text-on-surface tabular-nums">54%</span>
+          </div>
+          <div class="flex items-center justify-between gap-sm">
+            <span class="flex items-center gap-xs text-body-sm text-on-surface">
+              <span class="w-2.5 h-2.5 rounded-full bg-obsidian shrink-0"></span>Tinta &amp; Screen
+            </span>
+            <span data-design-text-token="label-md" class="text-label-md font-label text-on-surface tabular-nums">21%</span>
+          </div>
+          <div class="flex items-center justify-between gap-sm">
+            <span class="flex items-center gap-xs text-body-sm text-on-surface">
+              <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0"></span>Gaji &amp; Pabrik
+            </span>
+            <span data-design-text-token="label-md" class="text-label-md font-label text-on-surface tabular-nums">16%</span>
+          </div>
+          <div class="flex items-center justify-between gap-sm">
+            <span class="flex items-center gap-xs text-body-sm text-on-surface">
+              <span class="w-2.5 h-2.5 rounded-full bg-warning shrink-0"></span>Ongkir
+            </span>
+            <span data-design-text-token="label-md" class="text-label-md font-label text-on-surface tabular-nums">9%</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. Grouped Timeline Ledger (Sticky Date Headers + Circular Icons + Hairline Dividers) -->
+    <section aria-label="Riwayat Transaksi Terkini" class="bg-surface rounded-3xl border border-border-hairline shadow-[0_6px_16px_rgba(24,24,27,0.04)] overflow-hidden flex flex-col">
+      <header class="px-lg py-md flex items-center justify-between gap-sm border-b border-border-hairline">
+        <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+          Riwayat Transaksi Terkini
+        </h2>
+        <a href="#riwayat-transaksi" data-design-text-token="label-md" class="text-label-md font-label text-primary hover:text-primary-deep transition-colors duration-state-change whitespace-nowrap shrink-0">
+          Lihat Semua →
+        </a>
+      </header>
+
+      <!-- Date Group: Hari Ini -->
+      <div class="bg-surface-subtle border-b border-border-hairline px-lg py-xs flex items-center justify-between">
+        <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface tabular-nums">30-11-2026 · Hari Ini</span>
+        <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container tabular-nums">+Rp 14.250.000</span>
+      </div>
+
+      <div class="divide-y divide-border-hairline">
+        <!-- Row 1 (Masuk) -->
+        <div class="flex items-center justify-between gap-sm px-lg py-md">
+          <div class="flex items-center gap-md min-w-0">
+            <span class="w-9 h-9 rounded-full bg-success-container text-on-success-container ring-4 ring-success-container/50 inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">south_west</span>
+            </span>
+            <div class="flex flex-col min-w-0">
+              <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                Pelunasan INV/IPL/2026/11/0138
+              </span>
+              <span data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted tabular-nums">
+                BCA Utama · 14:15 WIB
+              </span>
+            </div>
+          </div>
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-success-container tabular-nums whitespace-nowrap shrink-0">
+            +Rp 18.500.000
+          </span>
+        </div>
+
+        <!-- Row 2 (Keluar) -->
+        <div class="flex items-center justify-between gap-sm px-lg py-md">
+          <div class="flex items-center gap-md min-w-0">
+            <span class="w-9 h-9 rounded-full bg-primary-container text-primary ring-4 ring-primary-container/50 inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">north_east</span>
+            </span>
+            <div class="flex flex-col min-w-0">
+              <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+                Pembelian Tinta Sablon &amp; Solvent
+              </span>
+              <span data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted tabular-nums">
+                BCA Utama · 10:30 WIB
+              </span>
+            </div>
+          </div>
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg text-primary tabular-nums whitespace-nowrap shrink-0">
+            -Rp 4.250.000
+          </span>
+        </div>
+      </div>
+
+      <!-- Date Group: Kemarin -->
+      <div class="bg-surface-subtle border-y border-border-hairline px-lg py-xs flex items-center justify-between">
+        <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface tabular-nums">29-11-2026 · Kemarin</span>
+        <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-success-container tabular-nums">+Rp 7.250.000</span>
+      </div>
+
+      <div class="flex items-center justify-between gap-sm px-lg py-md">
+        <div class="flex items-center gap-md min-w-0">
+          <span class="w-9 h-9 rounded-full bg-info-container text-info ring-4 ring-info-container/50 inline-flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_balance</span>
+          </span>
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+              DP 50% Kopi Senja Nusantara
+            </span>
+            <span data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted tabular-nums">
+              Mandiri · 16:40 WIB
+            </span>
+          </div>
+        </div>
+        <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-success-container tabular-nums whitespace-nowrap shrink-0">
+          +Rp 7.250.000
+        </span>
+      </div>
+    </section>
+
+    <!-- 10. Log Aktivitas Terbaru (Audit & Operational Activity Log) -->
+    <section aria-label="Log Aktivitas Terbaru" class="bg-surface rounded-2xl border border-border-hairline p-lg shadow-[0_6px_16px_rgba(24,24,27,0.04)] flex flex-col gap-md">
+      <header class="flex items-center justify-between gap-sm">
+        <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+          Log Aktivitas Terbaru
+        </h2>
+        <a href="#audit-trail" data-design-text-token="label-md" class="text-label-md font-label text-on-surface-muted hover:text-on-surface transition-colors duration-state-change whitespace-nowrap shrink-0">
+          Audit Trail →
+        </a>
+      </header>
+
+      <!-- Timeline Rows with Vertical Connector -->
+      <div class="relative flex flex-col gap-md pl-lg">
+        <!-- Vertical Connector Line -->
+        <div aria-hidden="true" class="absolute left-1 top-2 bottom-2 w-px bg-border-hairline"></div>
+
+        <!-- Event 1 -->
+        <div class="relative flex flex-col gap-xs">
+          <span aria-hidden="true" class="absolute -left-lg top-1.5 w-2.5 h-2.5 rounded-full bg-success ring-4 ring-surface"></span>
+          <p data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+            Admin Rina menerbitkan INV/IPL/2026/11/0142
+          </p>
+          <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted tabular-nums">
+            14:25 WIB · Kopi Kenangan Mitra JKT (Rp 14,5 Jt)
+          </p>
+        </div>
+
+        <!-- Event 2 -->
+        <div class="relative flex flex-col gap-xs">
+          <span aria-hidden="true" class="absolute -left-lg top-1.5 w-2.5 h-2.5 rounded-full bg-info ring-4 ring-surface"></span>
+          <p data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+            Operator Dani menyelesaikan WO/IPL/2026/11/0064
+          </p>
+          <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted tabular-nums">
+            13:10 WIB · Mesin Rotary 01 · 5.000 pcs Lolos QC
+          </p>
+        </div>
+
+        <!-- Event 3 -->
+        <div class="relative flex flex-col gap-xs">
+          <span aria-hidden="true" class="absolute -left-lg top-1.5 w-2.5 h-2.5 rounded-full bg-warning ring-4 ring-surface"></span>
+          <p data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface leading-snug">
+            Driver Budi konfirmasi POD SJ/IPL/2026/11/0089
+          </p>
+          <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-muted tabular-nums">
+            11:40 WIB · Foto POD &amp; Setoran COD Rp 7,25 Jt
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11. Riwayat Mutasi Barang Terbaru -->
+    <section aria-label="Riwayat Mutasi Barang Terbaru" class="flex flex-col gap-sm">
+      <header class="flex items-center justify-between gap-sm px-xs">
+        <h2 data-design-text-token="title-sm" class="font-headline text-title-sm text-on-surface">
+          Riwayat Mutasi Barang Terbaru
+        </h2>
+        <a href="../12b-riwayat-mutasi/12B_Riwayat_Mutasi_Barang_Masuk_Keluar.html" class="font-headline text-label-md text-primary hover:underline whitespace-nowrap shrink-0">
+          Lihat Semua ↗
+        </a>
+      </header>
+
+      <div class="bg-surface rounded-2xl border border-border-platinum p-md shadow-[0_6px_16px_rgba(24,24,27,0.04)] divide-y divide-border-hairline tabular-nums">
+        <!-- Row 1: IN -->
+        <div class="pb-md flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <span class="w-9 h-9 rounded-xl bg-success-container text-on-success-container font-headline text-label-sm inline-flex items-center justify-center shrink-0">IN</span>
+            <div class="flex flex-col min-w-0">
+              <span class="font-headline text-label-lg text-on-surface truncate">Cup PET 16oz Oval (92mm)</span>
+              <span class="font-label text-[11px] text-on-surface-muted truncate">Terima PO/IPL/2026/11/0042 · 01-12-2026</span>
+            </div>
+          </div>
+          <span class="font-headline text-label-md text-on-success-container whitespace-nowrap shrink-0">+15.000 pcs</span>
+        </div>
+
+        <!-- Row 2: OUT -->
+        <div class="py-md flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <span class="w-9 h-9 rounded-xl bg-stub-rose text-primary font-headline text-label-sm inline-flex items-center justify-center shrink-0">OUT</span>
+            <div class="flex flex-col min-w-0">
+              <span class="font-headline text-label-lg text-on-surface truncate">Cup PP 14oz Sablon Kopi Kenangan</span>
+              <span class="font-label text-[11px] text-on-surface-muted truncate">Surat Jalan SJ/IPL/2026/11/0094 · 01-12-2026</span>
+            </div>
+          </div>
+          <span class="font-headline text-label-md text-primary whitespace-nowrap shrink-0">-8.000 pcs</span>
+        </div>
+
+        <!-- Row 3: IN -->
+        <div class="pt-md flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-sm min-w-0">
+            <span class="w-9 h-9 rounded-xl bg-success-container text-on-success-container font-headline text-label-sm inline-flex items-center justify-center shrink-0">IN</span>
+            <div class="flex flex-col min-w-0">
+              <span class="font-headline text-label-lg text-on-surface truncate">Flat Lid PET 92mm Bening</span>
+              <span class="font-label text-[11px] text-on-surface-muted truncate">Hasil QC Produksi WO-0118 · 30-11-2026</span>
+            </div>
+          </div>
+          <span class="font-headline text-label-md text-on-success-container whitespace-nowrap shrink-0">+10.000 pcs</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- 9. Dynamic Island Floating Pill Navigation (Beranda Active) -->
+  <nav data-component-id="tabs-floating-pill" data-component-type="tabs" data-component-variant="dynamic-island" aria-label="Navigasi Utama" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[354px] h-16 px-sm rounded-full bg-obsidian border border-white/10 shadow-[0_10px_24px_rgba(15,23,42,0.22)] flex items-center justify-between">
+    <a href="#beranda" aria-current="page" class="h-12 px-3.5 rounded-full bg-primary text-on-primary flex flex-col items-center justify-center gap-0.5 shrink-0">
+      <span class="material-symbols-outlined text-[20px] leading-none text-on-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+      <span class="font-headline text-[11px] font-bold text-on-primary leading-none">Beranda</span>
+    </a>
+    <a href="../06-daftar-invoice-penjualan/06_Daftar_Invoice_Penjualan.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">receipt_long</span>
+      <span class="font-body text-[11px] font-medium leading-none">Penjualan</span>
+    </a>
+    <a href="../09-papan-produksi/09_Papan_Produksi_Mesin_Rotary.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">precision_manufacturing</span>
+      <span class="font-body text-[11px] font-medium leading-none">Produksi</span>
+    </a>
+    <a href="../11-gudang-fifo/11_Gudang_Kartu_Stok_FIFO.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">inventory_2</span>
+      <span class="font-body text-[11px] font-medium leading-none">Gudang</span>
+    </a>
+    <a href="../16-hub-lainnya/16_Hub_Lainnya_Owner_Admin.html" class="flex flex-col items-center justify-center gap-0.5 px-xs py-1 text-slate-400 hover:text-white transition-colors">
+      <span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">grid_view</span>
+      <span class="font-body text-[11px] font-medium leading-none">Lainnya</span>
+    </a>
+  </nav>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('period-picker-btn');
+      var dropdown = document.getElementById('period-dropdown');
+      var label = document.getElementById('period-label');
+      if (btn && dropdown && label) {
+        btn.addEventListener('click', function () {
+          var isHidden = dropdown.classList.contains('hidden');
+          dropdown.classList.toggle('hidden');
+          btn.setAttribute('aria-expanded', String(isHidden));
+        });
+        dropdown.querySelectorAll('[role="option"]').forEach(function (opt) {
+          opt.addEventListener('click', function () {
+            label.textContent = opt.getAttribute('data-period');
+            dropdown.classList.add('hidden');
+            btn.setAttribute('aria-expanded', 'false');
+          });
+        });
+      }
+
+      var cards = Array.prototype.slice.call(document.querySelectorAll('#wallet-stack .wallet-card'));
+      cards.forEach(function (card) {
+        card.addEventListener('click', function () {
+          var rest = cards.filter(function (c) { return c !== card; });
+          rest[0].style.top = '0px';
+          rest[0].style.zIndex = '10';
+          rest[1].style.top = '28px';
+          rest[1].style.zIndex = '20';
+          card.style.top = '56px';
+          card.style.zIndex = '30';
+          rest.forEach(function (r) {
+            var d = r.querySelector('.wallet-detail');
+            if (d) d.classList.add('hidden');
+          });
+          var activeDetail = card.querySelector('.wallet-detail');
+          if (activeDetail) activeDetail.classList.remove('hidden');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
