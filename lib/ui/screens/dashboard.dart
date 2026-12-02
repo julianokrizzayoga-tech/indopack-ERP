@@ -140,78 +140,74 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           onPick: () => _bukaPemilihRentang(context, r),
                         ),
                         const SizedBox(height: 12),
-                        if (d.kosong) ...[
-                          _StitchHeroCard(d, r, owner: owner),
+                        _StitchHeroCard(d, r, owner: owner),
+                        if (owner) ...[
                           const SizedBox(height: 12),
-                          const _QuickShortcutsStrip(),
+                          Row(children: [
+                            Expanded(
+                              child: BentoSparklineCard(
+                                isIncome: true,
+                                valueText: d.kasMasuk > 0 ? '+${rpRingkas(d.kasMasuk)}' : rpRingkas(0),
+                                series: d.sparkMasuk,
+                                onTap: () => bukaRute(context, 'cashflow'),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: BentoSparklineCard(
+                                isIncome: false,
+                                valueText: d.uangKeluar > 0 ? '−${rpRingkas(d.uangKeluar)}' : rpRingkas(0),
+                                series: d.sparkKeluar,
+                                onTap: () => bukaRute(context, 'cashflow'),
+                              ),
+                            ),
+                          ]),
+                        ],
+                        if (_butuhTindakan(d) > 0) ...[
+                          const SizedBox(height: 12),
+                          _ActionAlertStrip(d, owner: owner),
+                        ],
+                        const SizedBox(height: 12),
+                        const _QuickShortcutsStrip(),
+                        const SizedBox(height: 12),
+                        _BentoKpiGrid(d, owner: owner),
+                        const SizedBox(height: 12),
+                        StockMovementSummaryCard(
+                          masukHariIni: d.masukHariIniPcs,
+                          keluarHariIni: d.keluarHariIniPcs,
+                          masuk30Hari: d.masuk30HariPcs,
+                          keluar30Hari: d.keluar30HariPcs,
+                          batchMasukCount: d.mutasiMasukCount,
+                          sjKeluarCount: d.sjKeluarCount,
+                        ),
+                        if (owner) ...[
+                          const SizedBox(height: 12),
+                          Interactive3DBankCardStack(
+                            totalSaldo: d.saldo,
+                            rekeningAktif: rekAktif,
+                            rekeningUtama: rekUtama,
+                            saldoPerRekening: d.saldoRekening,
+                            onCatatKas: (rek) => catatKasSheet(context, rekeningAwal: rek),
+                          ),
+                          const SizedBox(height: 12),
+                          TallCashflowBarChartCard(
+                            labels: d.bulanLabel,
+                            masuk: d.bulanMasuk,
+                            keluar: d.bulanKeluar,
+                            kategoriKeluar: d.kategoriKeluar,
+                            totalKeluar: d.uangKeluar,
+                            periodLabel: r.label,
+                          ),
+                          const SizedBox(height: 12),
+                          _CompactActivityHubCard(d, owner: owner),
+                        ],
+                        if (!owner) ...[
+                          const SizedBox(height: 12),
+                          _CompactActivityHubCard(d, owner: false),
+                        ],
+                        if (d.kosong) ...[
                           const SizedBox(height: 12),
                           const _HariPertama(),
-                        ] else ...[
-                          _StitchHeroCard(d, r, owner: owner),
-                          if (owner) ...[
-                            const SizedBox(height: 12),
-                            Row(children: [
-                              Expanded(
-                                child: BentoSparklineCard(
-                                  isIncome: true,
-                                  valueText: d.kasMasuk > 0 ? '+${rpRingkas(d.kasMasuk)}' : rpRingkas(0),
-                                  series: d.sparkMasuk,
-                                  onTap: () => bukaRute(context, 'cashflow'),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: BentoSparklineCard(
-                                  isIncome: false,
-                                  valueText: d.uangKeluar > 0 ? '−${rpRingkas(d.uangKeluar)}' : rpRingkas(0),
-                                  series: d.sparkKeluar,
-                                  onTap: () => bukaRute(context, 'cashflow'),
-                                ),
-                              ),
-                            ]),
-                          ],
-                          if (_butuhTindakan(d) > 0) ...[
-                            const SizedBox(height: 12),
-                            _ActionAlertStrip(d, owner: owner),
-                          ],
-                          const SizedBox(height: 12),
-                          const _QuickShortcutsStrip(),
-                          const SizedBox(height: 12),
-                          _BentoKpiGrid(d, owner: owner),
-                          const SizedBox(height: 12),
-                          StockMovementSummaryCard(
-                            masukHariIni: d.masukHariIniPcs,
-                            keluarHariIni: d.keluarHariIniPcs,
-                            masuk30Hari: d.masuk30HariPcs,
-                            keluar30Hari: d.keluar30HariPcs,
-                            batchMasukCount: d.mutasiMasukCount,
-                            sjKeluarCount: d.sjKeluarCount,
-                          ),
-                          if (owner) ...[
-                            const SizedBox(height: 12),
-                            Interactive3DBankCardStack(
-                              totalSaldo: d.saldo,
-                              rekeningAktif: rekAktif,
-                              rekeningUtama: rekUtama,
-                              saldoPerRekening: d.saldoRekening,
-                              onCatatKas: (rek) => catatKasSheet(context, rekeningAwal: rek),
-                            ),
-                            const SizedBox(height: 12),
-                            TallCashflowBarChartCard(
-                              labels: d.bulanLabel,
-                              masuk: d.bulanMasuk,
-                              keluar: d.bulanKeluar,
-                              kategoriKeluar: d.kategoriKeluar,
-                              totalKeluar: d.uangKeluar,
-                              periodLabel: r.label,
-                            ),
-                            const SizedBox(height: 12),
-                            _CompactActivityHubCard(d, owner: owner),
-                          ],
-                          if (!owner) ...[
-                            const SizedBox(height: 12),
-                            _CompactActivityHubCard(d, owner: false),
-                          ],
                         ],
                       ],
                     ),

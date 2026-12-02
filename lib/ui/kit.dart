@@ -145,7 +145,7 @@ class GkPage extends StatelessWidget {
     this.back = false,
     required this.children,
     this.bottom,
-    this.padding = const EdgeInsets.fromLTRB(16, 0, 16, 24),
+    this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 24),
     this.onRefresh,
     this.docTitle = false,
   });
@@ -199,46 +199,71 @@ class GkAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 72),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(back ? 4 : 20, 14, 8, 12),
-        child: Row(children: [
-          if (back) GkIconButton(icon: Icons.arrow_back_rounded, label: 'Kembali', onTap: () => Navigator.maybePop(context)),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (docTitle)
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontFamily: GK.font,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: GK.redDeep,
-                  ),
-                )
-              else
-                Text(title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15)),
-              if (subtitle != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(subtitle!, style: TextStyle(fontSize: 13, color: GK.muted, fontWeight: FontWeight.w500)),
-                ),
-              ?under == null ? null : Padding(padding: const EdgeInsets.only(top: 4), child: under),
-            ]),
-          ),
-          ...actions,
-        ]),
+    return Container(
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: EdgeInsets.fromLTRB(back ? 12 : 16, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: GK.surface,
+        border: Border(bottom: BorderSide(color: GK.line)),
       ),
+      child: Row(children: [
+        if (back) ...[
+          Semantics(
+            button: true,
+            label: 'Kembali',
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: () => Navigator.maybePop(context),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: GK.segBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: GK.line),
+                ),
+                child: Icon(Icons.arrow_back_rounded, size: 20, color: GK.ink),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            if (docTitle)
+              Text(
+                title,
+                style: TextStyle(
+                  fontFamily: GK.font,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: GK.redDeep,
+                ),
+              )
+            else
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w700, height: 1.2, color: GK.ink),
+              ),
+            if (subtitle != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: GK.muted, fontWeight: FontWeight.w500)),
+              ),
+            ?under == null ? null : Padding(padding: const EdgeInsets.only(top: 4), child: under),
+          ]),
+        ),
+        ...actions,
+      ]),
     );
   }
 }
 
-/// Tombol ikon 44×44 (.ib), dengan badge angka opsional.
+/// Tombol ikon 40×40 Stitch rounded-square / circle, dengan badge angka opsional.
 class GkIconButton extends StatelessWidget {
   const GkIconButton({super.key, required this.icon, required this.label, this.onTap, this.badge = 0, this.tonal = false, this.color});
 
@@ -251,24 +276,30 @@ class GkIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: badge > 0 ? '$label, $badge' : label,
-      excludeSemantics: true,
-      child: Material(
-        color: tonal ? GK.surface : Colors.transparent,
-        shape: const CircleBorder(),
-        elevation: 0,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-              Icon(icon, color: color ?? GK.ink),
-              if (badge > 0) Positioned(top: 5, right: 5, child: CountBadge(badge)),
-            ]),
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: Semantics(
+        button: true,
+        label: badge > 0 ? '$label, $badge' : label,
+        excludeSemantics: true,
+        child: Material(
+          color: tonal ? GK.surface : GK.segBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: GK.line),
+          ),
+          elevation: 0,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                Icon(icon, size: 20, color: color ?? GK.ink),
+                if (badge > 0) Positioned(top: 4, right: 4, child: CountBadge(badge)),
+              ]),
+            ),
           ),
         ),
       ),
