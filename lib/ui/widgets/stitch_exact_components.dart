@@ -103,98 +103,104 @@ class StitchTopAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 60),
-      child: Row(children: [
-        const StitchLogoAvatar(size: 40),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(
-              greetingTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: StitchTokens.obsidian, height: 1.25),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Row(children: [
+            const StitchLogoAvatar(size: 40),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(
+                  greetingTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: StitchTokens.obsidian, height: 1.25),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StitchTokens.muted),
+                ),
+              ]),
             ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StitchTokens.muted),
+            const SizedBox(width: 8),
+            Semantics(
+              button: true,
+              label: notifCount > 0 ? 'Notifikasi, $notifCount' : 'Notifikasi',
+              excludeSemantics: true,
+              child: Material(
+                color: StitchTokens.surface,
+                shape: const CircleBorder(side: BorderSide(color: StitchTokens.border)),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => bukaRute(context, 'notifikasi'),
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Stack(alignment: Alignment.center, children: [
+                      const Icon(Icons.notifications_none_rounded, size: 20, color: StitchTokens.obsidian),
+                      if (notifCount > 0)
+                        Positioned(
+                          top: 8,
+                          right: 9,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: StitchTokens.primary,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: StitchTokens.surface, width: 1.5),
+                            ),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
             ),
+            if (avatarInitials != null && avatarInitials!.trim().isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Semantics(
+                button: true,
+                label: 'Profil staf',
+                excludeSemantics: true,
+                child: Material(
+                  color: StitchTokens.obsidian,
+                  shape: const CircleBorder(side: BorderSide(color: StitchTokens.border)),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onAvatarTap ?? () => pindahTab?.call(3),
+                    child: SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Center(
+                        child: Text(
+                          avatarInitials!.trim().toUpperCase(),
+                          style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ]),
         ),
-        const SizedBox(width: 8),
         if (syncOnline != null) ...[
+          const SizedBox(height: 6),
           VpsSyncStatusPill(
             online: syncOnline!,
             pendingCount: syncPending,
             onTap: onSyncTap,
           ),
-          const SizedBox(width: 6),
         ],
-        Semantics(
-          button: true,
-          label: notifCount > 0 ? 'Notifikasi, $notifCount' : 'Notifikasi',
-          excludeSemantics: true,
-          child: Material(
-            color: StitchTokens.surface,
-            shape: const CircleBorder(side: BorderSide(color: StitchTokens.border)),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => bukaRute(context, 'notifikasi'),
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: Stack(alignment: Alignment.center, children: [
-                  const Icon(Icons.notifications_none_rounded, size: 20, color: StitchTokens.obsidian),
-                  if (notifCount > 0)
-                    Positioned(
-                      top: 8,
-                      right: 9,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: StitchTokens.primary,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: StitchTokens.surface, width: 1.5),
-                        ),
-                      ),
-                    ),
-                ]),
-              ),
-            ),
-          ),
-        ),
-        if (avatarInitials != null && avatarInitials!.trim().isNotEmpty) ...[
-          const SizedBox(width: 8),
-          Semantics(
-            button: true,
-            label: 'Profil staf',
-            excludeSemantics: true,
-            child: Material(
-              color: StitchTokens.obsidian,
-              shape: const CircleBorder(side: BorderSide(color: StitchTokens.border)),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onAvatarTap ?? () => pindahTab?.call(3),
-                child: SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Center(
-                    child: Text(
-                      avatarInitials!.trim().toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ]),
+      ],
     );
   }
 }
@@ -307,14 +313,20 @@ class FloatingDynamicIslandNav extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final w = constraints.maxWidth;
-          final slotW = slotCount > 0 ? w / slotCount : w;
-          final targetCenterX = slotW * (activeSlot + 0.5);
+          const hPad = 10.0;
+          final innerW = (w - hPad * 2).clamp(1.0, double.infinity);
+          final slotW = slotCount > 0 ? innerW / slotCount : innerW;
+          const r = 22.0;
+          const notchHalfW = 26.0;
+          final rawCenterX = hPad + slotW * (activeSlot + 0.5);
+          final targetCenterX = rawCenterX.clamp(r + notchHalfW + 2, w - r - notchHalfW - 2);
 
           return TweenAnimationBuilder<double>(
             tween: Tween<double>(begin: targetCenterX, end: targetCenterX),
             duration: const Duration(milliseconds: 240),
             curve: Curves.easeOutCubic,
             builder: (context, notchCenterX, _) {
+              final clampedX = notchCenterX.clamp(r + notchHalfW + 2, w - r - notchHalfW - 2);
               return SizedBox(
                 height: 60,
                 child: Stack(
@@ -322,12 +334,15 @@ class FloatingDynamicIslandNav extends StatelessWidget {
                   children: [
                     Positioned.fill(
                       child: CustomPaint(
-                        painter: _LiquidNotchCapsulePainter(centerX: notchCenterX),
+                        painter: _LiquidNotchCapsulePainter(centerX: clampedX),
                       ),
                     ),
-                    Row(children: [for (var s = 0; s < slotCount; s++) buildSlot(s)]),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: hPad),
+                      child: Row(children: [for (var s = 0; s < slotCount; s++) buildSlot(s)]),
+                    ),
                     Positioned(
-                      left: notchCenterX - 24,
+                      left: clampedX - 24,
                       top: -14,
                       child: IgnorePointer(
                         child: Container(
@@ -388,10 +403,10 @@ class _LiquidNotchCapsulePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    const r = 30.0;
-    const notchHalfW = 33.0;
-    const notchDepth = 24.0;
-    final cx = centerX.clamp(r + notchHalfW + 4, w - r - notchHalfW - 4);
+    const r = 22.0;
+    const notchHalfW = 26.0;
+    const notchDepth = 23.0;
+    final cx = centerX.clamp(r + notchHalfW + 2, w - r - notchHalfW - 2);
 
     final path = Path()
       ..moveTo(r, 0)

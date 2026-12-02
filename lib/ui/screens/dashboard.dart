@@ -140,9 +140,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           onPick: () => _bukaPemilihRentang(context, r),
                         ),
                         const SizedBox(height: 12),
-                        if (d.kosong)
-                          const _HariPertama()
-                        else ...[
+                        if (d.kosong) ...[
+                          _StitchHeroCard(d, r, owner: owner),
+                          const SizedBox(height: 12),
+                          const _QuickShortcutsStrip(),
+                          const SizedBox(height: 12),
+                          const _HariPertama(),
+                        ] else ...[
                           _StitchHeroCard(d, r, owner: owner),
                           if (owner) ...[
                             const SizedBox(height: 12),

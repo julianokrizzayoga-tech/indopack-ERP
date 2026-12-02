@@ -200,7 +200,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         final belumList = list.where((i) => i.remainingAmount > 0.5 && tahapInvoice(i).done >= 2 && tahapInvoice(i) != Tahap.batal).toList();
         final belum = belumList.fold(0.0, (a, i) => a + i.remainingAmount);
         final inShell = context.findAncestorWidgetOfExactType<Scaffold>() != null;
-        final ctaBottom = inShell ? 88.0 : 16.0;
+        final bottomInset = MediaQuery.paddingOf(context).bottom;
+        final ctaBottom = (inShell ? 108.0 : 16.0) + bottomInset;
 
         return Scaffold(
           backgroundColor: GK.ground,
@@ -261,7 +262,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                         ),
                         Expanded(
                           child: ListView(
-                            padding: EdgeInsets.fromLTRB(16, 12, 16, ctaBottom + 72),
+                            padding: EdgeInsets.fromLTRB(16, 12, 16, ctaBottom + 76),
                             children: [
                               if (!gk.online) ...[
                                 const GkBanner(
