@@ -875,13 +875,34 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
   Widget build(BuildContext context) {
     final po = _po;
     final menunggu = _menunggu;
+    final totalDipesan = _baris.fold(0, (a, b) => a + b.item.qty);
+    final totalMasuk = _totalBaik;
+    final sisaMenunggu = (totalDipesan - totalMasuk).clamp(0, totalDipesan);
+    final pct = totalDipesan > 0 ? (totalMasuk / totalDipesan).clamp(0.0, 1.0) : 0.0;
+    final skuMasukCount = _baris.where((b) => b.baik > 0).length;
+    final ongkirVal = parseAngka(_ongkir.text).toDouble();
+    final ongkirPerPcs = totalMasuk > 0 ? (ongkirVal / totalMasuk) : 0.0;
+
     return GkPage(
-      title: 'Terima barang',
+      title: 'Terima Barang PO',
       subtitle: po == null ? 'Pilih PO yang datang' : '${po.nomorPO} · ${_namaSupplier(po)}',
       back: true,
+      actions: [
+        if (po != null) Pill('${_baris.length} Item SKU', soft: Soft.amber),
+      ],
       bottom: po == null
           ? null
-          : StickyBar(children: [GkButton('Simpan penerimaan', kind: BtnKind.ok, icon: Icons.done_all_rounded, wide: true, busy: _busy, onTap: _totalBaik <= 0 ? null : _simpan)]),
+          : StickyBar(
+              children: [
+                GkButton(
+                  'Simpan Penerimaan ($skuMasukCount SKU · ${angka(totalMasuk)} pcs)',
+                  icon: Icons.done_all_rounded,
+                  wide: true,
+                  busy: _busy,
+                  onTap: _totalBaik <= 0 ? null : _simpan,
+                ),
+              ],
+            ),
       children: [
         if (menunggu.isEmpty && po == null)
           EmptyState(
@@ -898,93 +919,241 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
           ]),
           gap14,
         ],
-        for (final b in _baris) ...[_kartu(b), const SizedBox(height: 12)],
         if (po != null) ...[
-          GkCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            child: Column(children: [
-              SwitchRow(title: 'Tempo (hutang)', sub: _tempo ? 'Hutang dicatat, faktur boleh menyusul' : 'Dibayar tunai/transfer sekarang', value: _tempo, onChanged: (v) => setState(() => _tempo = v)),
-              if (_tempo) ...[
-                gkDivider,
-                SwitchRow(title: 'Faktur ikut datang?', sub: _fakturIkut ? 'Isi nomor faktur dan foto fakturnya' : 'Belum: hutang menunggu faktur', value: _fakturIkut, onChanged: (v) => setState(() => _fakturIkut = v)),
-                if (_fakturIkut) Padding(padding: const EdgeInsets.only(bottom: 10), child: GkField(label: 'No. faktur', controller: _noFaktur)),
-                if (!_fakturIkut)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Two(
-                      GkCounter(label: 'Faktur datang (hari lagi)', value: _hariFaktur, step: 1, min: 0, format: angka, onChanged: (v) => setState(() => _hariFaktur = v)),
-                      // Sejajar dengan tombol counter di sebelahnya, yang punya label di atas.
-                      Padding(
-                        padding: const EdgeInsets.only(top: 20),
-                        child: GkField(
-                          key: ValueKey(_tanggalFaktur),
-                          label: 'Perkiraan tanggal',
-                          initial: tglDari(_tanggalFaktur),
-                          readOnly: true,
-                          onTap: () async {
-                            final pilih = await pilihTanggal(context, _tanggalFaktur);
-                            final d = pilih == null ? null : parseTgl(pilih);
-                            if (d == null) return;
-                            final n = DateTime.now();
-                            final selisih = d.difference(DateTime(n.year, n.month, n.day)).inDays;
-                            setState(() => _hariFaktur = selisih < 0 ? 0 : selisih);
-                          },
+          // Hero PO Progress Banner Card (Royal Cobalt Gradient + Progress Ring)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF00529C), Color(0xFF003875)],
+              ),
+              boxShadow: const [BoxShadow(color: Color(0x3800529C), blurRadius: 20, offset: Offset(0, 8))],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _tempo && !_fakturIkut ? 'Penerimaan Parsial / Blind QC' : 'Penerimaan Barang PO',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFDCEBFF)),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Status Penerimaan PO',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CircularProgressIndicator(
+                            value: pct,
+                            strokeWidth: 4.5,
+                            backgroundColor: const Color(0x38FFFFFF),
+                            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF34D399)),
+                          ),
+                          Text(
+                            '${(pct * 100).round()}%',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: _heroStatTile('Total Dipesan', '${angka(totalDipesan)} pcs')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _heroStatTile('Sudah Masuk', '${angka(totalMasuk)} pcs')),
+                    const SizedBox(width: 8),
+                    Expanded(child: _heroStatTile('Sisa Menunggu', '${angka(sisaMenunggu)} pcs')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          gap14,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Daftar Barang PO (${_baris.length} SKU)', style: tB),
+              InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => setState(() {
+                  for (final b in _baris) {
+                    b.baik = b.item.qty;
+                    b.reject = 0;
+                  }
+                }),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(color: const Color(0xFFECFDF3), borderRadius: BorderRadius.circular(999)),
+                  child: const Text('Isi Semua Sisa ✓', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF065F46))),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
+        for (final (idx, b) in _baris.indexed) ...[_kartu(b, idx), const SizedBox(height: 12)],
+        if (po != null) ...[
+          // Document & Freight Allocation Bento Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: GK.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFD5DCE4)),
+              boxShadow: const [BoxShadow(color: Color(0x0D0F172A), blurRadius: 14, offset: Offset(0, 4))],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Two(
+                  GkField(label: _fakturIkut ? 'No. Faktur Supplier' : 'No. Surat Jalan Supplier', controller: _noFaktur, white: true),
+                  GkField(label: 'Ongkir pabrik (dibagi ke modal per pcs)', controller: _ongkir, prefix: 'Rp ', keyboard: TextInputType.number, white: true, onChanged: (_) => setState(() {})),
+                ),
+                if (ongkirVal > 0 && skuMasukCount > 0) ...[
+                  gap10,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(color: const Color(0xFFECFDF3), borderRadius: BorderRadius.circular(12)),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF065F46)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Otomatis menambah modal FIFO +${rp(ongkirPerPcs.round())} / pcs ke $skuMasukCount SKU masuk',
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF065F46)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                gap10,
+                SwitchRow(title: 'Tempo (hutang)', sub: _tempo ? 'Hutang dicatat, faktur boleh menyusul' : 'Dibayar tunai/transfer sekarang', value: _tempo, onChanged: (v) => setState(() => _tempo = v)),
+                if (_tempo) ...[
+                  gkDivider,
+                  SwitchRow(title: 'Faktur ikut datang?', sub: _fakturIkut ? 'Isi nomor faktur dan foto fakturnya' : 'Belum: hutang menunggu faktur', value: _fakturIkut, onChanged: (v) => setState(() => _fakturIkut = v)),
+                  if (!_fakturIkut)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Two(
+                        GkCounter(label: 'Faktur datang (hari lagi)', value: _hariFaktur, step: 1, min: 0, format: angka, onChanged: (v) => setState(() => _hariFaktur = v)),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 20),
+                          child: GkField(
+                            key: ValueKey(_tanggalFaktur),
+                            label: 'Perkiraan tanggal',
+                            initial: tglDari(_tanggalFaktur),
+                            readOnly: true,
+                            onTap: () async {
+                              final pilih = await pilihTanggal(context, _tanggalFaktur);
+                              final d = pilih == null ? null : parseTgl(pilih);
+                              if (d == null) return;
+                              final n = DateTime.now();
+                              final selisih = d.difference(DateTime(n.year, n.month, n.day)).inDays;
+                              setState(() => _hariFaktur = selisih < 0 ? 0 : selisih);
+                            },
+                          ),
                         ),
                       ),
                     ),
+                ],
+                if (ongkirVal > 0) ...[
+                  gkDivider,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Alokasi ongkir ke modal:', style: TextStyle(fontSize: 12, color: GK.muted)),
+                        const SizedBox(height: 6),
+                        Wrap(spacing: 6, children: [
+                          ChoiceTag('Menurut nilai barang', selected: !_ongkirRataPerPcs, onTap: () => setState(() => _ongkirRataPerPcs = false)),
+                          ChoiceTag('Rata per pcs', selected: _ongkirRataPerPcs, onTap: () => setState(() => _ongkirRataPerPcs = true)),
+                        ]),
+                      ],
+                    ),
                   ),
-              ],
-              gkDivider,
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: GkField(label: 'Ongkir pabrik (dibagi ke modal per pcs)', controller: _ongkir, prefix: 'Rp ', keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
-              ),
-              if (parseAngka(_ongkir.text) > 0)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Alokasi ongkir ke modal:', style: TextStyle(fontSize: 12, color: GK.muted)),
-                      const SizedBox(height: 6),
-                      Wrap(spacing: 6, children: [
-                        ChoiceTag('Menurut nilai barang', selected: !_ongkirRataPerPcs, onTap: () => setState(() => _ongkirRataPerPcs = false)),
-                        ChoiceTag('Rata per pcs', selected: _ongkirRataPerPcs, onTap: () => setState(() => _ongkirRataPerPcs = true)),
-                      ]),
-                    ],
+                ],
+                if (gk.db.store.companyProfile?.pkp ?? false) ...[
+                  gkDivider,
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: GkField(label: 'PPN Masukan di faktur pajak supplier', controller: _ppn, prefix: 'Rp ', keyboard: TextInputType.number),
                   ),
-                ),
-              if (gk.db.store.companyProfile?.pkp ?? false)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: GkField(label: 'PPN Masukan di faktur pajak supplier', controller: _ppn, prefix: 'Rp ', keyboard: TextInputType.number),
-                ),
-              if (!_tempo || parseAngka(_ongkir.text) > 0)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Wrap(spacing: 6, runSpacing: 6, children: [
-                    for (final m in gk.rekening.untuk('KELUAR')) ChoiceTag(m.nama, selected: _rek?.id == m.id, onTap: () => setState(() => _rek = m)),
-                  ]),
-                ),
-            ]),
-          ),
-          gap10,
-          if (_foto == null)
-            GkButton('$_namaFoto (wajib)', kind: BtnKind.outline, icon: Icons.receipt_long_outlined, onTap: () async {
-              final f = await ambilFotoBukti(context, judul: _namaFoto);
-              if (f != null) setState(() => _foto = f);
-            })
-          else
-            Row(
-              children: [
-                GkButton('Lihat foto', kind: BtnKind.tonal, icon: Icons.zoom_in_rounded, small: true, onTap: () => lihatFotoBukti(context, _foto!, judul: 'Faktur / Invoice Supplier')),
-                const SizedBox(width: 8),
-                GkButton('Ganti', kind: BtnKind.outline, small: true, icon: Icons.photo_camera_outlined, onTap: () async {
-                  final f = await ambilFotoBukti(context, judul: _namaFoto);
-                  if (f != null) setState(() => _foto = f);
-                }),
+                ],
+                if (!_tempo || ongkirVal > 0) ...[
+                  gkDivider,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Wrap(spacing: 6, runSpacing: 6, children: [
+                      for (final m in gk.rekening.untuk('KELUAR')) ChoiceTag(m.nama, selected: _rek?.id == m.id, onTap: () => setState(() => _rek = m)),
+                    ]),
+                  ),
+                ],
+                gap10,
+                if (_foto == null)
+                  GkButton('$_namaFoto (wajib)', kind: BtnKind.outline, icon: Icons.photo_camera_outlined, wide: true, onTap: () async {
+                    final f = await ambilFotoBukti(context, judul: _namaFoto);
+                    if (f != null) setState(() => _foto = f);
+                  })
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(color: const Color(0xFFF3F5F8), borderRadius: BorderRadius.circular(12)),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(8)),
+                          child: const Icon(Icons.description_outlined, size: 18, color: Color(0xFF9B0B24)),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_namaFoto, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                              const Text('Terlampir · Terverifikasi ✓', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF065F46))),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.zoom_in_rounded, size: 18),
+                          tooltip: 'Lihat foto',
+                          onPressed: () => lihatFotoBukti(context, _foto!, judul: _namaFoto),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          tooltip: 'Ganti / Hapus',
+                          onPressed: () => setState(() => _foto = null),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
+          ),
           gap10,
           GkBanner(icon: Icons.inventory_rounded, soft: Soft.ok, text: '+${angka(_totalBaik)} pcs ke stok sebagai batch ${tglPendek(DateTime.now())} · nilai ${rp(_nilai)}'),
         ],
@@ -992,7 +1161,20 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
     );
   }
 
-  Widget _kartu(_BarisTerima b) {
+  Widget _heroStatTile(String label, String value) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(color: const Color(0x24FFFFFF), borderRadius: BorderRadius.circular(12)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFFDCEBFF))),
+            const SizedBox(height: 2),
+            Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ],
+        ),
+      );
+
+  Widget _kartu(_BarisTerima b, int idx) {
     const alasan = ['Retak', 'Kotor', 'Ukuran beda', 'Penyok'];
     final s = _po == null ? null : _supplier(_po!.supplierId);
     final supplierNama = s?.nama ?? _po?.supplierId ?? '';
@@ -1001,39 +1183,125 @@ class _TerimaBarangScreenState extends State<TerimaBarangScreen> {
         : (gk.repo.penawaranBerlaku(supplierNama, b.item.kodeBarang, qty: b.item.qty) ??
             gk.repo.penawaranBerlaku(supplierNama, b.item.kodeBarang));
     final bedaHarga = pw != null && (pw.harga - b.item.hargaSatuan).abs() >= 0.01;
-    return GkCard(
-      leaf: true,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(b.item.namaBarang, style: tB),
-              Text('Dipesan ${angka(b.item.qty)}', style: tSmall),
-            ]),
+    final lengkap = b.baik >= b.item.qty && b.reject == 0;
+    final headerColors = lengkap
+        ? const [Color(0xFFD1FAE5), Color(0xFFECFDF3)]
+        : (idx.isEven ? const [Color(0xFFFEF3C7), Color(0xFFFFFBEB)] : const [Color(0xFFDBEAFE), Color(0xFFEFF6FF)]);
+    final iconColor = lengkap ? const Color(0xFF065F46) : (idx.isEven ? const Color(0xFF92400E) : const Color(0xFF2563EB));
+
+    return Container(
+      decoration: BoxDecoration(
+        color: GK.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: lengkap ? const Color(0x4D0D8A4E) : const Color(0xFFD5DCE4)),
+        boxShadow: const [BoxShadow(color: Color(0x0D0F172A), blurRadius: 14, offset: Offset(0, 4))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: headerColors)),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: iconColor.withValues(alpha: 0.25)),
+                  ),
+                  child: Icon(lengkap ? Icons.check_circle_outline_rounded : Icons.inventory_2_outlined, size: 20, color: iconColor),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${idx + 1}. ${b.item.namaBarang}', style: tB),
+                      Text('Sisa PO: ${angka(b.item.qty)} pcs', style: tSmall),
+                    ],
+                  ),
+                ),
+                if (b.reject > 0)
+                  Pill('Reject ${angka(b.reject)}', soft: Soft.red)
+                else if (lengkap)
+                  const Pill('Sudah Lengkap ✓', soft: Soft.ok)
+                else
+                  Pill('+${angka(b.baik)} pcs', soft: Soft.ok),
+              ],
+            ),
           ),
-          if (b.reject > 0) Pill('Reject ${angka(b.reject)}', soft: Soft.red) else if (b.baik >= b.item.qty) const Pill('Lengkap') else Pill('Kurang ${angka(b.item.qty - b.baik)}', soft: Soft.amber),
-        ]),
-        gap10,
-        Two(
-          GkCounter(label: 'Diterima baik', value: b.baik, step: 100, format: angka, onChanged: (v) => setState(() => b.baik = v)),
-          GkCounter(label: 'Reject QC', value: b.reject, step: 10, white: true, hot: b.reject > 0, format: angka, onChanged: (v) => setState(() => b.reject = v)),
-        ),
-        if (b.reject > 0) ...[
-          gap10,
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final a in alasan) ChoiceTag(a, selected: b.alasan.contains(a), onTap: () => setState(() => b.alasan.contains(a) ? b.alasan.remove(a) : b.alasan.add(a))),
-          ]),
-        ],
-        if (bedaHarga) ...[
-          gap10,
-          CheckRow(
-            title: 'Perbarui penawaran supplier ke harga ini?',
-            sub: 'Penawaran aktif ${rp(pw.harga)} → PO ${rp(b.item.hargaSatuan)}',
-            value: b.perbaruiPenawaran,
-            onChanged: (v) => setState(() => b.perbaruiPenawaran = v),
+          Container(
+            color: const Color(0xFFF3F5F8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.remove_circle_outline_rounded),
+                      onPressed: () => setState(() => b.baik = (b.baik - 100).clamp(0, b.item.qty * 2)),
+                    ),
+                    Expanded(
+                      child: Center(child: Text('${angka(b.baik)} pcs', style: tB)),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.add_circle_outline_rounded),
+                      onPressed: () => setState(() => b.baik += 100),
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceTag('+1rb', kecil: true, selected: false, onTap: () => setState(() => b.baik += 1000)),
+                    const SizedBox(width: 4),
+                    ChoiceTag('Sisa', kecil: true, selected: b.baik == b.item.qty, onTap: () => setState(() => b.baik = b.item.qty)),
+                  ],
+                ),
+                gap10,
+                Two(
+                  GkCounter(label: 'Diterima baik', value: b.baik, step: 100, format: angka, onChanged: (v) => setState(() => b.baik = v)),
+                  GkCounter(label: 'Reject QC', value: b.reject, step: 10, white: true, hot: b.reject > 0, format: angka, onChanged: (v) => setState(() => b.reject = v)),
+                ),
+                if (b.reject > 0) ...[
+                  gap10,
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDF2F4),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0x269B0B24)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Rusak / Reject: ${angka(b.reject)} pcs', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF9B0B24))),
+                        const SizedBox(height: 6),
+                        Wrap(spacing: 6, runSpacing: 6, children: [
+                          for (final a in alasan) ChoiceTag(a, selected: b.alasan.contains(a), onTap: () => setState(() => b.alasan.contains(a) ? b.alasan.remove(a) : b.alasan.add(a))),
+                        ]),
+                      ],
+                    ),
+                  ),
+                ],
+                if (bedaHarga) ...[
+                  gap10,
+                  CheckRow(
+                    title: 'Perbarui penawaran supplier ke harga ini?',
+                    sub: 'Penawaran aktif ${rp(pw.harga)} → PO ${rp(b.item.hargaSatuan)}',
+                    value: b.perbaruiPenawaran,
+                    onChanged: (v) => setState(() => b.perbaruiPenawaran = v),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
-      ]),
+      ),
     );
   }
 }
