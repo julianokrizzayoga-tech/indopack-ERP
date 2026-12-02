@@ -17,6 +17,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 import 'wilayah_sheet.dart' show TombolWilayah;
 import 'buat_invoice.dart' show Termin, TerminX, namaMarketing, terminDariNama;
 import 'ekspor.dart' show bagikanXlsx;
@@ -2092,6 +2093,18 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
           actions: [GkIconButton(icon: Icons.swap_horiz_rounded, label: 'Hutang Piutang', onTap: () => bukaRute(context, 'hutang_piutang'))],
           bottom: StickyBar(children: [GkButton('Tambah supplier', icon: Icons.add_business_rounded, wide: true, onTap: () => bukaRute(context, 'supplier_baru'))]),
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Mitra & Supplier',
+              heroValue: rpRingkas(total),
+              subtitle: '${semua.length} supplier terdaftar · Total hutang usaha',
+              trendLabel: total > 0 ? 'Ada Hutang' : 'Lunas',
+              metrics: [
+                (label: 'Total Mitra', value: '${semua.length}'),
+                (label: 'Barang', value: '${semua.where((s) => _jenisSupplier(s) == 'Barang').length}'),
+                (label: 'Sablon/Mkt', value: '${semua.where((s) => _jenisSupplier(s) != 'Barang').length}'),
+              ],
+            ),
+            gap14,
             GkSearch(hint: 'Cari supplier', onChanged: (v) => setState(() => _q = v)),
             gap10,
             FilterChips<String>(items: [for (final j in const ['Semua', 'Barang', 'Jasa sablon', 'Marketing']) (j, j, null)], value: _f, onChanged: (v) => setState(() => _f = v)),

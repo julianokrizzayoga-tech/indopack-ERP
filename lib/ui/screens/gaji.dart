@@ -6,6 +6,7 @@ import '../../core/indopack_repository.dart';
 import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
+import '../widgets/indopack_bento_kit.dart';
 
 const _namaSkema = {'BULANAN': 'Gaji tetap', 'HARIAN': 'Harian', 'BORONGAN': 'Borongan per pcs'};
 const _peran = ['Operator', 'Admin', 'Gudang', 'Kurir', 'Lainnya'];
@@ -319,6 +320,18 @@ class _GajiScreenState extends State<GajiScreen> {
           IconButton(onPressed: () => _geser(-1), icon: const Icon(Icons.chevron_left_rounded), tooltip: 'Periode sebelumnya'),
           IconButton(onPressed: () => _geser(1), icon: const Icon(Icons.chevron_right_rounded), tooltip: 'Periode berikutnya'),
         ]),
+        gap10,
+        IndoPackHeroCutoutCard(
+          title: 'Payroll · $_label',
+          heroValue: rp(rincian.fold(0.0, (a, r) => a + r.dibayar)),
+          subtitle: '${list.length} karyawan aktif (${_mingguan ? 'Mingguan' : 'Bulanan'})',
+          trendLabel: belum.isEmpty ? 'Semua Lunas' : '${belum.length} Belum Bayar',
+          metrics: [
+            (label: 'Belum Bayar', value: rpRingkas(belum.fold(0.0, (a, r) => a + r.dibayar))),
+            (label: 'Dibayar', value: '${rincian.length - belum.length}'),
+            (label: 'Karyawan', value: '${list.length}'),
+          ],
+        ),
         gap10,
         const Note('Borongan dihitung dari tugas produksi Selesai atas nama operator itu. Bayar mencatat kas keluar kategori "Gaji" (masuk Laba Rugi); kasbon terpotong otomatis. Kalau gaji sudah lewat sini, hapus "Gaji" dari Beban rutin supaya tidak dobel.'),
         gap10,

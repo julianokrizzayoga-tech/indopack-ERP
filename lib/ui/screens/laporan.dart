@@ -12,6 +12,7 @@ import '../kit.dart';
 import 'hpp.dart' show pilihDariDaftar;
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/excel_service.dart';
 import '../../core/kemas.dart' show BarisOngkir;
@@ -103,20 +104,21 @@ class _LaporanScreenState extends State<LaporanScreen> {
           children: [
             _PilihPeriode(_p, (v) => setState(() => _p = v)),
             gap14,
-            GkCard(
-              leafL: true,
-              tone: Tone.ink,
-              padding: const EdgeInsets.all(18),
+            GestureDetector(
               onTap: () => bukaRute(context, 'laba_rugi'),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Laba bersih · ${_p.label}', style: const TextStyle(color: Color(0xFFD9D5CD), fontWeight: FontWeight.w600)),
-                Text(lap == null ? '—' : rp(lap.labaBersih), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 6),
-                Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  if (lap != null && lap.pendapatan > 0) Text('Margin bersih ${persen(lap.labaBersih / lap.pendapatan)}', style: const TextStyle(color: Color(0xFFD9D5CD), fontSize: 12)),
-                  Pill(kunci ? 'Dikunci' : 'Belum dikunci', soft: Soft.white, icon: kunci ? Icons.lock_rounded : Icons.lock_open_rounded),
-                ]),
-              ]),
+              child: IndoPackHeroCutoutCard(
+                title: 'Laba bersih · ${_p.label}',
+                heroValue: lap == null ? '—' : rp(lap.labaBersih),
+                subtitle: lap != null && lap.pendapatan > 0
+                    ? 'Margin bersih ${persen(lap.labaBersih / lap.pendapatan)} · Ketuk untuk Laba Rugi'
+                    : 'Ketuk untuk buka rincian Laba Rugi',
+                trendLabel: kunci ? 'Dikunci' : 'Belum dikunci',
+                metrics: [
+                  (label: 'Omset', value: lap == null ? '—' : rpRingkas(lap.pendapatan)),
+                  (label: 'Beban', value: lap == null ? '—' : rpRingkas(lap.beban)),
+                  (label: 'Margin', value: lap != null && lap.pendapatan > 0 ? persen(lap.labaBersih / lap.pendapatan) : '—'),
+                ],
+              ),
             ),
             if (lap == null) ...[gap10, const GkBanner(icon: Icons.info_outline_rounded, soft: Soft.sky, text: 'Jurnal belum ada. Jurnal dibuat otomatis di HP Owner yang mencatat stok.')],
             ..._statusJurnal(context),

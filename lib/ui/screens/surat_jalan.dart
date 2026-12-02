@@ -14,6 +14,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/indopack_bento_kit.dart';
 import 'ongkir_sheet.dart';
 import '../../core/kemas.dart' show volumeKoli;
 import 'order_sheets.dart' show kirimSebagianSheet, suratJalanSheet;
@@ -133,6 +134,18 @@ class _SuratJalanListScreenState extends State<SuratJalanListScreen> {
             GkIconButton(icon: Icons.local_shipping_outlined, label: 'Hitung muatan', onTap: () => bandingkanOngkirSheet(context)),
           ],
           children: [
+            IndoPackHeroCutoutCard(
+              title: 'Logistik & Pengiriman',
+              heroValue: '${siap.length + sebagian.length} Siap',
+              subtitle: '${jalan.length} armada dalam perjalanan · ${selesai.length} diterima (30 hari)',
+              trendLabel: jalan.isNotEmpty ? '${jalan.length} Aktif' : 'Siap Muat',
+              metrics: [
+                (label: 'Siap Kirim', value: '${siap.length + sebagian.length}'),
+                (label: 'Di Jalan', value: '${jalan.length}'),
+                (label: 'Diterima', value: '${selesai.length}'),
+              ],
+            ),
+            gap14,
             UnderlineTabs<_TabSj>(
               items: [
                 (_TabSj.siap, 'Siap kirim (${siap.length + sebagian.length})'),

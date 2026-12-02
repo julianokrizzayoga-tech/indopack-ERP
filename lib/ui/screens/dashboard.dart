@@ -90,7 +90,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final nama = gk.namaPanggil;
           final rekAktif = gk.rekening.all.where((m) => m.aktif).toList();
           final rekUtama = gk.rekening.utama ?? rekAktif.firstOrNull;
-          final growth = d.masukSebelum > 0 ? (d.masuk - d.masukSebelum) / d.masukSebelum : null;
 
           return Scaffold(
             backgroundColor: StitchTokens.canvas,
