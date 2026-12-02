@@ -53,7 +53,7 @@ class FirebaseAuthManager {
 
   /// Override email saat testing unit/integrasi tanpa Firebase aktif.
   static String? testEmailOverride;
-  static UserRole currentCachedRole = UserRole.SUPER_ADMIN;
+  static UserRole currentCachedRole = UserRole.OPERATOR;
 
   static FirebaseAuth? _tryAuth() {
     try {
@@ -259,7 +259,7 @@ class FirebaseAuthManager {
 
   static Future<void> signOut() async {
     testEmailOverride = null;
-    currentCachedRole = UserRole.SUPER_ADMIN;
+    currentCachedRole = UserRole.OPERATOR;
     try {
       await _tryAuth()?.signOut();
       final prefs = await SharedPreferences.getInstance();

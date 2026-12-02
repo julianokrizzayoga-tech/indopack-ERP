@@ -421,9 +421,9 @@ class Gk extends ChangeNotifier {
   }
 
   /// Masuk dengan akun yang sama dengan app Kotlin. Mengembalikan pesan galat, atau null bila berhasil.
-  Future<String?> signIn(String email, String password) async {
+  Future<String?> signIn(String email, String password, {String? serverTicket}) async {
     try {
-      await FirebaseAuthManager.signIn(email, password);
+      await FirebaseAuthManager.signIn(email, password, serverTicket: serverTicket);
       return null;
     } on FirebaseAuthException catch (e) {
       return switch (e.code) {

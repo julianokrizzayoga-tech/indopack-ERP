@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/auth_manager.dart';
+import '../../core/vps_sync_client.dart';
 import '../app.dart';
 import '../kit.dart';
 import '../turnstile/turnstile.dart';
@@ -35,7 +36,24 @@ class _LoginScreenState extends State<LoginScreen> {
       _busy = true;
       _error = null;
     });
-    final e = await gk.signIn(_email.text, _pass.text);
+    String? serverTicket;
+    if (kIsWeb) {
+      final v = await VpsSyncClient.verifikasiTurnstileServer(
+        _turnstileToken!,
+        _email.text.trim(),
+      );
+      if (!v.success || v.ticket == null || v.ticket!.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            _error = v.error ?? 'Verifikasi Cloudflare Turnstile gagal.';
+          });
+        }
+        return;
+      }
+      serverTicket = v.ticket;
+    }
+    final e = await gk.signIn(_email.text, _pass.text, serverTicket: serverTicket);
     if (mounted) {
       setState(() {
         _busy = false;
@@ -49,9 +67,16 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _error = 'Tulis email dulu, lalu ketuk "Lupa Kata Sandi?".');
       return;
     }
+    if (kIsWeb && (_turnstileToken == null || _turnstileToken!.isEmpty)) {
+      setState(() => _error = 'Selesaikan verifikasi keamanan Cloudflare terlebih dahulu.');
+      return;
+    }
     try {
-      await FirebaseAuthManager.sendPasswordReset(_email.text);
-      if (mounted) toast(context, 'Tautan ganti kata sandi dikirim ke ${_email.text.trim()}');
+      final msg = await FirebaseAuthManager.sendPasswordReset(
+        _email.text,
+        turnstileToken: _turnstileToken,
+      );
+      if (mounted) toast(context, msg);
     } catch (e) {
       if (mounted) setState(() => _error = pesanGalat(e));
     }
