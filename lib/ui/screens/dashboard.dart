@@ -128,6 +128,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ],
                         const SizedBox(height: 10),
+                        _ConciergePriorityCard(d, owner: owner),
+                        const SizedBox(height: 10),
                         LiveFactoryActivityPill(
                           label: d.factoryStatusLabel,
                           progress: d.factoryProgress,
@@ -199,12 +201,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             periodLabel: r.label,
                           ),
                           const SizedBox(height: 12),
-                          _CompactActivityHubCard(d, owner: owner),
+                          GroupedTransactionLedgerCard(transactions: d.transaksiTerbaru),
                         ],
-                        if (!owner) ...[
-                          const SizedBox(height: 12),
-                          _CompactActivityHubCard(d, owner: false),
-                        ],
+                        const SizedBox(height: 12),
+                        _ActivityTimelineCard(d),
+                        const SizedBox(height: 12),
+                        RecentStockMutationCard(mutasi: d.mutasiTerbaru),
                         if (d.kosong) ...[
                           const SizedBox(height: 12),
                           const _HariPertama(),
@@ -733,6 +735,96 @@ class _HeroStat extends StatelessWidget {
   }
 }
 
+// ───────────────────────── 1a. Adaptive Concierge Focus Card ─────────────────────────
+
+class _ConciergePriorityCard extends StatelessWidget {
+  const _ConciergePriorityCard(this.d, {required this.owner});
+  final _Dash d;
+  final bool owner;
+
+  @override
+  Widget build(BuildContext context) {
+    final String headline;
+    final String ctaLabel;
+    final String route;
+    if (owner && d.approval > 0) {
+      headline = '${d.approval} Menunggu Persetujuan Owner';
+      ctaLabel = 'Periksa ↗';
+      route = 'approvals';
+    } else if (d.piutangN > 0 && d.piutang > 0) {
+      headline = '${d.piutangN} Piutang Aktif ${rpRingkas(d.piutang)}';
+      ctaLabel = 'Tagih WA ↗';
+      route = 'tindak_lanjut';
+    } else if (d.telat > 0 || d.habis.isNotEmpty) {
+      headline = '${d.telat} Produksi Telat · ${d.habis.length} SKU Habis';
+      ctaLabel = 'Periksa ↗';
+      route = 'notifikasi';
+    } else if (d.kosong) {
+      headline = 'Data Lokal Kosong · Siap Buat Pesanan';
+      ctaLabel = 'Buat INV ↗';
+      route = 'invoice_baru';
+    } else {
+      headline = '${d.tugasAktif} Tugas Produksi Aktif · ${d.sku} SKU Aman';
+      ctaLabel = 'Produksi ↗';
+      route = 'production';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: StitchTokens.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: StitchTokens.primary.withValues(alpha: 0.25)),
+        boxShadow: const [BoxShadow(color: Color(0x149B0B24), blurRadius: 20, offset: Offset(0, 8))],
+      ),
+      child: Row(children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: StitchTokens.stubRose,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: StitchTokens.primary.withValues(alpha: 0.20)),
+          ),
+          child: const Icon(Icons.priority_high_rounded, size: 20, color: StitchTokens.primary),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text(
+              'PRIORITAS HARI INI',
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: StitchTokens.primary),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              headline,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: StitchTokens.obsidian, height: 1.25),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Material(
+          color: StitchTokens.primary,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: () => bukaRute(context, route),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Text(
+                ctaLabel,
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 // ───────────────────────── Alert Strip, Quick Shortcuts & 2x2 KPI ─────────────────────────
 
 class _ActionAlertStrip extends StatelessWidget {
@@ -756,19 +848,19 @@ class _ActionAlertStrip extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: StitchTokens.warningContainer,
+        color: StitchTokens.stubRose,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: StitchTokens.warning.withValues(alpha: 0.25)),
+        border: Border.all(color: StitchTokens.primary.withValues(alpha: 0.20)),
       ),
       child: Row(children: [
-        const Icon(Icons.warning_rounded, size: 20, color: StitchTokens.warning),
+        const Icon(Icons.notifications_active_rounded, size: 20, color: StitchTokens.primary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             teks,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: StitchTokens.warningInk, height: 1.3),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: StitchTokens.primary, height: 1.3),
           ),
         ),
         const SizedBox(width: 8),
@@ -781,7 +873,7 @@ class _ActionAlertStrip extends StatelessWidget {
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               child: Text(
-                'Periksa',
+                'Periksa ↗',
                 style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),
@@ -883,11 +975,16 @@ class _BentoKpiGrid extends StatelessWidget {
       IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
+            flex: 54,
             child: Container(
               decoration: BoxDecoration(
-                color: GK.red,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [StitchTokens.primary, StitchTokens.primaryDeep],
+                ),
                 borderRadius: BorderRadius.circular(18),
-                boxShadow: [BoxShadow(color: GK.red.withValues(alpha: 0.18), offset: const Offset(0, 6), blurRadius: 16)],
+                boxShadow: [BoxShadow(color: GK.red.withValues(alpha: 0.20), offset: const Offset(0, 8), blurRadius: 20)],
               ),
               child: Material(
                 color: Colors.transparent,
@@ -903,30 +1000,38 @@ class _BentoKpiGrid extends StatelessWidget {
                         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                           Text(
                             'Total Omzet',
-                            style: TextStyle(color: Colors.white.withValues(alpha: 0.86), fontSize: 12, fontWeight: FontWeight.w500),
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.90), fontSize: 12, fontWeight: FontWeight.w600),
                           ),
-                          Icon(Icons.arrow_outward_rounded, size: 16, color: Colors.white.withValues(alpha: 0.8)),
+                          const Icon(Icons.arrow_outward_rounded, size: 16, color: Colors.white),
                         ]),
                         const SizedBox(height: 8),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            rpRingkas(d.masuk),
-                            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+                        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              rpRingkas(d.masuk),
+                              style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(999),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${d.invoiceBaru} INV',
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                            ),
                           ),
-                          child: Text(
-                            '${d.invoiceBaru} INV',
-                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
-                          ),
+                        ]),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 30,
+                          width: double.infinity,
+                          child: CustomPaint(painter: _OmzetWhiteSparkPainter(d.sparkMasuk)),
                         ),
                       ],
                     ),
@@ -937,39 +1042,82 @@ class _BentoKpiGrid extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: _KpiWhiteTile(
-              label: 'Total Piutang',
-              value: rpRingkas(d.piutang),
-              pillText: '${d.piutangN} Belum Lunas',
-              pillSoft: Soft.amber,
-              onTap: () => bukaRute(context, 'umur_piutang'),
+            flex: 46,
+            child: Column(
+              children: [
+                Expanded(
+                  child: _KpiWhiteTile(
+                    label: 'Total Piutang',
+                    value: rpRingkas(d.piutang),
+                    pillText: '${d.piutangN} INV',
+                    pillSoft: Soft.amber,
+                    onTap: () => bukaRute(context, 'umur_piutang'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: _KpiWhiteTile(
+                    label: 'Total Hutang',
+                    value: rpRingkas(d.hutang),
+                    pillText: d.hutangLewat > 0 ? '${d.hutangLewat} Tempo' : '${d.poAktif} PO',
+                    pillSoft: d.hutangLewat > 0 ? Soft.red : Soft.gray,
+                    onTap: () => bukaRute(context, 'hutang_piutang'),
+                  ),
+                ),
+              ],
             ),
           ),
         ]),
       ),
       const SizedBox(height: 12),
-      IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: _KpiWhiteTile(
-              label: 'Total Hutang',
-              value: rpRingkas(d.hutang),
-              pillText: d.hutangLewat > 0 ? '${d.hutangLewat} Lewat Tempo' : '${d.poAktif} PO Aktif',
-              pillSoft: d.hutangLewat > 0 ? Soft.red : Soft.gray,
-              onTap: () => bukaRute(context, 'hutang_piutang'),
+      Material(
+        color: StitchTokens.surface,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => bukaRute(context, 'stock'),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: StitchTokens.border),
+              boxShadow: const [BoxShadow(color: Color(0x0A18181B), offset: Offset(0, 4), blurRadius: 12)],
             ),
+            child: Row(children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: StitchTokens.successContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.inventory_2_rounded, size: 19, color: StitchTokens.successDeep),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Nilai Stok FIFO', style: TextStyle(fontSize: 11.5, color: StitchTokens.muted, fontWeight: FontWeight.w500)),
+                  Text(rpRingkas(d.nilaiStok), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: StitchTokens.obsidian)),
+                ]),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: kritis > 0 ? StitchTokens.warningContainer : StitchTokens.successContainer,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  kritis > 0 ? '$kritis SKU Menipis' : '${d.sku} SKU Aman',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: kritis > 0 ? StitchTokens.warningInk : StitchTokens.successDeep,
+                  ),
+                ),
+              ),
+            ]),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _KpiWhiteTile(
-              label: 'Nilai Stok FIFO',
-              value: rpRingkas(d.nilaiStok),
-              pillText: kritis > 0 ? '$kritis SKU Kritis' : '${d.sku} SKU Aman',
-              pillSoft: kritis > 0 ? Soft.amber : Soft.ok,
-              onTap: () => bukaRute(context, 'stock'),
-            ),
-          ),
-        ]),
+        ),
       ),
     ]);
   }
@@ -1229,99 +1377,55 @@ class _Memuat extends StatelessWidget {
       );
 }
 
-class _CompactActivityHubCard extends StatefulWidget {
-  const _CompactActivityHubCard(this.d, {required this.owner});
-  final _Dash d;
-  final bool owner;
+class _OmzetWhiteSparkPainter extends CustomPainter {
+  const _OmzetWhiteSparkPainter(this.series);
+  final List<double> series;
 
   @override
-  State<_CompactActivityHubCard> createState() => _CompactActivityHubCardState();
-}
+  void paint(Canvas canvas, Size size) {
+    final pts = series.length >= 2 ? series : const [12.0, 20.0, 16.0, 30.0, 24.0, 40.0, 48.0];
+    final maxV = pts.fold<double>(1.0, (a, b) => math.max(a, b));
+    final allZero = pts.every((v) => v <= 0);
+    final vals = allZero ? const [0.18, 0.28, 0.24, 0.42, 0.36, 0.56, 0.68] : [for (final v in pts) (v / maxV).clamp(0.1, 1.0)];
 
-class _CompactActivityHubCardState extends State<_CompactActivityHubCard> {
-  int _tab = 0;
+    final line = Path();
+    final area = Path();
+    final step = size.width / (vals.length - 1);
+    for (var i = 0; i < vals.length; i++) {
+      final x = i * step;
+      final y = size.height - (vals[i] * (size.height - 4)) - 2;
+      if (i == 0) {
+        line.moveTo(x, y);
+        area.moveTo(x, size.height);
+        area.lineTo(x, y);
+      } else {
+        line.lineTo(x, y);
+        area.lineTo(x, y);
+      }
+    }
+    area.lineTo(size.width, size.height);
+    area.close();
 
-  @override
-  Widget build(BuildContext context) {
-    final tabs = widget.owner
-        ? const ['Pesanan', 'Mutasi Barang', 'Log Aktivitas']
-        : const ['Mutasi Barang', 'Log Aktivitas'];
-    final activeIdx = _tab.clamp(0, tabs.length - 1);
-    final label = tabs[activeIdx];
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: StitchTokens.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: StitchTokens.border),
-        boxShadow: const [BoxShadow(color: Color(0x0A18181B), blurRadius: 16, offset: Offset(0, 6))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            height: 40,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: StitchTokens.surfaceSubtle,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: StitchTokens.border),
-            ),
-            child: Row(
-              children: List.generate(tabs.length, (i) {
-                final selected = i == activeIdx;
-                return Expanded(
-                  child: BentoTapScale(
-                    onTap: () => setState(() => _tab = i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 140),
-                      decoration: BoxDecoration(
-                        color: selected ? StitchTokens.obsidian : Colors.transparent,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      alignment: Alignment.center,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Text(
-                            tabs[i],
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: selected ? Colors.white : StitchTokens.muted,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (label == 'Pesanan')
-            widget.d.transaksiTerbaru.isEmpty
-                ? const BentoEmptyStateCard(
-                    icon: Icons.receipt_long_outlined,
-                    title: 'Belum ada transaksi kas',
-                    message: 'Catat pemasukan atau pengeluaran untuk melihat ringkasan di sini.',
-                  )
-                : GroupedTransactionLedgerCard(transactions: widget.d.transaksiTerbaru)
-          else if (label == 'Mutasi Barang')
-            widget.d.mutasiTerbaru.isEmpty
-                ? const BentoEmptyStateCard(
-                    icon: Icons.inventory_2_outlined,
-                    title: 'Belum ada mutasi barang',
-                    message: 'Mutasi masuk dan keluar gudang akan muncul otomatis.',
-                  )
-                : RecentStockMutationCard(mutasi: widget.d.mutasiTerbaru)
-          else
-            _ActivityTimelineCard(widget.d),
-        ],
-      ),
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withValues(alpha: 0.32), Colors.white.withValues(alpha: 0.0)],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
+    );
+    canvas.drawPath(
+      line,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
     );
   }
+
+  @override
+  bool shouldRepaint(covariant _OmzetWhiteSparkPainter old) => old.series != series;
 }
