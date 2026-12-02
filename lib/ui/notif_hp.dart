@@ -33,8 +33,13 @@ class NotifHp {
     if (kIsWeb) return;
     try {
       tzdata.initializeTimeZones();
-      // shortcut: zona tetap WIB (gudang di Tangerang); pakai zona HP bila ada staf di WITA/WIT.
-      tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
+      final offsetHours = DateTime.now().timeZoneOffset.inHours;
+      final zoneName = switch (offsetHours) {
+        8 => 'Asia/Makassar',
+        9 => 'Asia/Jayapura',
+        _ => 'Asia/Jakarta',
+      };
+      tz.setLocalLocation(tz.getLocation(zoneName));
       await _p.initialize(
         settings: const InitializationSettings(android: AndroidInitializationSettings('logo_cupprint')),
         onDidReceiveNotificationResponse: (r) {
