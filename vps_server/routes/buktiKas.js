@@ -193,6 +193,7 @@ router.post('/', unggah, async (req, res, next) => {
     } catch (e) {
       if (e.code !== 'EEXIST') throw e;
     }
+    await unlink(sementara).catch(() => {});
     return res.status(201).json({ id });
   } catch (e) {
     return next(e);
