@@ -1219,6 +1219,21 @@ function processPoReceipt({ po, body, req, products }) {
     supplierName
   });
 
+  const qcTotalBagus = itemsWithStock.reduce((s, it) => s + Number(it.qtyBagus ?? it.qtyDiterima ?? 0), 0);
+  const qcTotalReject = itemsWithStock.reduce((s, it) => s + Number(it.qtyReject || 0), 0);
+  const qcTotal = qcTotalBagus + qcTotalReject;
+  const qcRejectPct = qcTotal > 0 ? Math.round((qcTotalReject / qcTotal) * 1000) / 10 : 0;
+  const qcInspection = {
+    status: qcTotalReject === 0 ? 'LOLOS' : (qcTotalBagus > 0 ? 'BERSYARAT' : 'DITOLAK'),
+    totalBagus: qcTotalBagus,
+    totalReject: qcTotalReject,
+    rejectPct: qcRejectPct,
+    inspector: req.user?.email || 'Staff',
+    catatan: String(body.qcCatatan || body.catatan || '').trim(),
+    parameter: (body.qcParameter && typeof body.qcParameter === 'object') ? body.qcParameter : {},
+    checkedAt: new Date().toISOString(),
+  };
+
   const receipt = {
     id: receiptId,
     poId: po.id,
@@ -1237,6 +1252,7 @@ function processPoReceipt({ po, body, req, products }) {
     matchingStatus: operatorMode ? 'MENUNGGU_FAKTUR' : matchingStatus,
     selisihQty,
     selisihNominal: operatorMode ? 0 : selisihNominal,
+    qcInspection,
     docs,
     receivedBy: req.user?.email || 'Staff',
     receivedByRole: req.userRole || 'operator',
@@ -1627,6 +1643,45 @@ router.get('/compare-suppliers', requireRole('owner', 'admin'), (req, res) => {
 
   rows.sort((a, b) => a.hargaBersihPerPcs - b.hargaBersihPerPcs);
   return res.json({ success: true, count: rows.length, data: rows });
+});
+
+// GET /api/purchase-orders/qc-logs — riwayat inspeksi QC penerimaan PO
+router.get('/qc-logs', requireRole('owner', 'admin'), (req, res) => {
+  const { supplier = '', status = '' } = req.query;
+  const supFilter = normKey(supplier);
+  const statusFilter = String(status || '').trim().toUpperCase();
+  const receipts = readJSON(DATA_PATHS.poReceipts);
+
+  const logs = receipts
+    .filter((r) => {
+      if (supFilter && !normKey(r.supplierName).includes(supFilter)) return false;
+      const qcSt = String(r.qcInspection?.status || ((r.items || []).some((it) => Number(it.qtyReject || 0) > 0) ? 'BERSYARAT' : 'LOLOS')).toUpperCase();
+      if (statusFilter && qcSt !== statusFilter) return false;
+      return true;
+    })
+    .map((r) => {
+      const totalBagus = r.qcInspection?.totalBagus ?? (r.items || []).reduce((s, it) => s + Number(it.qtyBagus ?? it.qtyDiterima ?? 0), 0);
+      const totalReject = r.qcInspection?.totalReject ?? (r.items || []).reduce((s, it) => s + Number(it.qtyReject || 0), 0);
+      const total = totalBagus + totalReject;
+      return {
+        receiptId: r.id,
+        poId: r.poId,
+        noPo: r.noPo,
+        supplierName: r.supplierName,
+        tanggalTerima: r.tanggalTerima,
+        status: r.qcInspection?.status || (totalReject === 0 ? 'LOLOS' : (totalBagus > 0 ? 'BERSYARAT' : 'DITOLAK')),
+        totalBagus,
+        totalReject,
+        rejectPct: r.qcInspection?.rejectPct ?? (total > 0 ? Math.round((totalReject / total) * 1000) / 10 : 0),
+        inspector: r.qcInspection?.inspector || r.receivedBy || 'Staff',
+        catatan: r.qcInspection?.catatan || r.catatan || '',
+        parameter: r.qcInspection?.parameter || {},
+        checkedAt: r.qcInspection?.checkedAt || r.createdAt,
+      };
+    })
+    .sort((a, b) => String(b.checkedAt || '').localeCompare(String(a.checkedAt || '')));
+
+  return res.json({ success: true, count: logs.length, data: logs });
 });
 
   return router;

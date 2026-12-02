@@ -1,4 +1,5 @@
 import express from 'express';
+import { isDateInLockedPeriod } from '../middleware/security.js';
 
 /**
  * Router Rekonsiliasi Bank 2-Sisi, Anti-Duplikasi Referensi & CoreTax PPN Summary
@@ -227,6 +228,61 @@ export function buatRouterRekonsiliasi({
     _audit(req.user?.email, 'RECONCILE_BANK', `Cocokkan ${cleanRef} (Rp ${nomMatch.toLocaleString('id-ID')}) -> ${tp} ${targetId}`);
 
     res.json({ success: true, data: { log: logEntry, transaction: updatedTx, target: updatedDoc } });
+  });
+
+  // POST /api/rekonsiliasi/unreconcile — batal pasang mutasi bank yang keliru direkonsiliasi
+  router.post('/unreconcile', roleGuard('owner', 'admin'), async (req, res) => {
+    await pastikanDeps();
+    const { transactionId, alasan = '' } = req.body || {};
+    if (!transactionId) {
+      return res.status(400).json({ success: false, error: 'transactionId wajib diisi.' });
+    }
+    const tx = _dbGet('transactions', String(transactionId));
+    if (!tx) {
+      return res.status(404).json({ success: false, error: 'Transaksi mutasi tidak ditemukan.' });
+    }
+    if (!tx.reconciled) {
+      return res.status(409).json({ success: false, error: 'Transaksi ini belum direkonsiliasi.' });
+    }
+    const tgl = String(tx.tanggal || '').slice(0, 10);
+    const locked = isDateInLockedPeriod(tgl);
+    if (locked && req.userRole !== 'owner') {
+      return res.status(409).json({
+        success: false,
+        code: 'PERIOD_LOCKED',
+        error: `Periode ${locked.label || locked.dari} sudah dikunci.`,
+      });
+    }
+
+    const prevTarget = `${tx.reconciledType || 'TARGET'} ${tx.reconciledTargetId || '-'}`;
+    const updatedTx = {
+      ...tx,
+      reconciled: false,
+      reconciledType: null,
+      reconciledTargetId: null,
+      reconciledAt: null,
+      unreconciledAt: new Date().toISOString(),
+      unreconciledBy: req.user?.email || 'admin',
+      unreconcileReason: String(alasan || '').trim(),
+    };
+    _dbUpsert('transactions', updatedTx.id, updatedTx);
+
+    for (const log of _dbAll('rekonsiliasi')) {
+      if (String(log.transactionId) === String(transactionId) && !log.unreconciledAt) {
+        _dbUpsert('rekonsiliasi', log.id, {
+          ...log,
+          unreconciledAt: updatedTx.unreconciledAt,
+          unreconciledBy: updatedTx.unreconciledBy,
+          unreconcileReason: updatedTx.unreconcileReason,
+        });
+      }
+    }
+    _audit(
+      req.user?.email,
+      'UNRECONCILE_BANK',
+      `Batal pasang ${tx.referensiTransaksi || tx.id} dari ${prevTarget}${updatedTx.unreconcileReason ? ` (${updatedTx.unreconcileReason})` : ''}`
+    );
+    return res.json({ success: true, data: { transaction: updatedTx } });
   });
 
   // GET /api/rekonsiliasi/ppn-summary (CoreTax Pajak PPN Keluaran vs PPN Masukan)

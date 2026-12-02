@@ -478,6 +478,49 @@ async function postInvoiceRecognitionJournal(inv, userEmail, bypassLock = false)
   return rec;
 }
 
+function assertCustomerCreditLimit({
+  invoices,
+  customerId,
+  customerName,
+  tambahanPiutang,
+  excludeInvoiceId = null,
+  overrideCreditLimit = false,
+  userRole = 'admin',
+}) {
+  const customersForCredit = readJSON(DATA_PATHS.customers);
+  const custNameLower = String(customerName || '').trim().toLowerCase();
+  const matchedCreditCust = customersForCredit.find(
+    (c) => (customerId && c.id === customerId) || (custNameLower && String(c.name || '').trim().toLowerCase() === custNameLower)
+  );
+  const limitKredit = Number(matchedCreditCust?.limitKredit ?? matchedCreditCust?.batasKredit ?? 0);
+  if (limitKredit <= 0) return null;
+
+  const currentPiutang = invoices
+    .filter((i) => {
+      if (excludeInvoiceId && i.id === excludeInvoiceId) return false;
+      const stLower = normKey(i.status);
+      const stPesLower = normKey(i.statusPesanan);
+      if (stLower === 'cancelled' || stLower === 'batal' || stPesLower === 'batal' || stLower === 'draft') return false;
+      const iCustName = String(i.customerName || i.customer?.name || '').trim().toLowerCase();
+      return (matchedCreditCust?.id && i.customerId === matchedCreditCust.id) || (custNameLower && iCustName === custNameLower);
+    })
+    .reduce((s, i) => s + Math.max(0, Number(i.sisaTagihan ?? i.remainingAmount ?? 0)), 0);
+
+  const projectedPiutang = currentPiutang + Math.max(0, Number(tambahanPiutang || 0));
+  const ownerOverride = overrideCreditLimit === true && userRole === 'owner';
+  if (projectedPiutang > limitKredit && !ownerOverride) {
+    return {
+      success: false,
+      code: 'CREDIT_LIMIT_EXCEEDED',
+      error: `Melebihi limit kredit customer (Rp ${projectedPiutang.toLocaleString('id-ID')} > batas Rp ${limitKredit.toLocaleString('id-ID')}). Butuh otorisasi Owner.`,
+      currentPiutang,
+      limitKredit,
+      projectedPiutang,
+    };
+  }
+  return null;
+}
+
 // POST /api/invoices (Create Invoice + Idempotency + Period Lock + Multi-Line PPN Split Journal)
 router.post('/', async (req, res, next) => {
   const invoices = readJSON(DATA_PATHS.invoices);
@@ -528,34 +571,16 @@ router.post('/', async (req, res, next) => {
   }
 
   // Credit Limit Check (SAP/Odoo B2B Receivable Control)
-  const customersForCredit = readJSON(DATA_PATHS.customers);
-  const custNameLower = String(req.body?.customerName || customer?.name || '').trim().toLowerCase();
-  const matchedCreditCust = customersForCredit.find(
-    (c) => (customerId && c.id === customerId) || (custNameLower && String(c.name || '').trim().toLowerCase() === custNameLower)
-  );
-  const limitKredit = Number(matchedCreditCust?.limitKredit ?? matchedCreditCust?.batasKredit ?? 0);
-  if (limitKredit > 0 && normKey(status) !== 'draft') {
-    const currentPiutang = invoices
-      .filter((i) => {
-        const stLower = normKey(i.status);
-        const stPesLower = normKey(i.statusPesanan);
-        if (stLower === 'cancelled' || stLower === 'batal' || stPesLower === 'batal' || stLower === 'draft') return false;
-        const iCustName = String(i.customerName || i.customer?.name || '').trim().toLowerCase();
-        return (matchedCreditCust?.id && i.customerId === matchedCreditCust.id) || (custNameLower && iCustName === custNameLower);
-      })
-      .reduce((s, i) => s + Math.max(0, Number(i.sisaTagihan ?? i.remainingAmount ?? 0)), 0);
-    const projectedPiutang = currentPiutang + Math.max(0, Number(totals.sisaTagihan || 0));
-    const ownerOverride = req.body?.overrideCreditLimit === true && req.userRole === 'owner';
-    if (projectedPiutang > limitKredit && !ownerOverride) {
-      return res.status(409).json({
-        success: false,
-        code: 'CREDIT_LIMIT_EXCEEDED',
-        error: `Melebihi limit kredit customer (Rp ${projectedPiutang.toLocaleString('id-ID')} > batas Rp ${limitKredit.toLocaleString('id-ID')}). Butuh otorisasi Owner.`,
-        currentPiutang,
-        limitKredit,
-        projectedPiutang,
-      });
-    }
+  const checkKredit = assertCustomerCreditLimit({
+    invoices,
+    customerId,
+    customerName: req.body?.customerName || customer?.name || '',
+    tambahanPiutang: Math.max(0, Number(totals.sisaTagihan || 0)),
+    overrideCreditLimit: req.body?.overrideCreditLimit === true,
+    userRole: req.userRole,
+  });
+  if (normKey(status) !== 'draft' && checkKredit) {
+    return res.status(409).json(checkKredit);
   }
 
   let finalCustomerId = customerId;
@@ -752,9 +777,24 @@ router.put('/:id/status', async (req, res, next) => {
 
       const { status } = req.body;
       const oldStatus = invoice.status;
+      const normStatus = normKey(status);
+      const normOldStatus = normKey(oldStatus);
+      if (normOldStatus === 'draft' && !['draft', 'batal', 'cancelled', 'canceled', 'void'].includes(normStatus)) {
+        const checkKredit = assertCustomerCreditLimit({
+          invoices,
+          customerId: invoice.customerId,
+          customerName: invoice.customerName || invoice.customer?.name || '',
+          tambahanPiutang: Math.max(0, Number(invoice.sisaTagihan ?? invoice.remainingAmount ?? invoice.total ?? 0)),
+          excludeInvoiceId: invoice.id,
+          overrideCreditLimit: req.body?.overrideCreditLimit === true,
+          userRole: req.userRole,
+        });
+        if (checkKredit) {
+          throw Object.assign(new Error(checkKredit.error), { status: 409, code: checkKredit.code, payload: checkKredit });
+        }
+      }
       invoice.status = status;
       invoice.updatedAt = new Date().toISOString();
-      const normStatus = normKey(status);
       if (['lunas', 'paid'].includes(normStatus)) {
         invoice.paidAt = new Date().toISOString();
         invoice.downPayment = invoice.total;
