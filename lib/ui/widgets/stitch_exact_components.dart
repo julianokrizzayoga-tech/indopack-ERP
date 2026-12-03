@@ -192,10 +192,10 @@ class StitchTopAppBar extends StatelessWidget {
             ],
           ]),
         ),
-        if (syncOnline != null) ...[
+        if (syncOnline == false || syncPending > 0) ...[
           const SizedBox(height: 6),
           VpsSyncStatusPill(
-            online: syncOnline!,
+            online: syncOnline ?? true,
             pendingCount: syncPending,
             onTap: onSyncTap,
           ),
