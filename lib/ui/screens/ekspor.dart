@@ -13,6 +13,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/stitch_exact_components.dart';
 import 'order_sheets.dart' show pilihTanggal;
 
 const _mimeXlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -63,6 +64,7 @@ class _EksporScreenState extends State<EksporScreen> {
   late String _dari;
   late String _sampai;
   bool _busy = false;
+  int _tab = 0;
   String _preset = 'Tutup buku (tgl 5)';
   ModulLaporan _modul = ModulLaporan.pembukuanIndopack;
 
@@ -81,11 +83,15 @@ class _EksporScreenState extends State<EksporScreen> {
         _sampai = t;
       });
 
-  Future<void> _ekspor({required bool share}) async {
-    setState(() => _busy = true);
+  Future<void> _ekspor({required bool share, ModulLaporan? modulOverride}) async {
+    final target = modulOverride ?? _modul;
+    setState(() {
+      _modul = target;
+      _busy = true;
+    });
     try {
-      final bytes = await LaporanExcel.buat(gk.repo, _modul, _dari, _sampai);
-      final filename = '${_modul.awalanFile}_${_dari}_$_sampai.xlsx';
+      final bytes = await LaporanExcel.buat(gk.repo, target, _dari, _sampai);
+      final filename = '${target.awalanFile}_${_dari}_$_sampai.xlsx';
       await bagikanXlsx(bytes, filename);
       if (mounted) toast(context, 'Berkas Excel berhasil dibuat.');
     } catch (e) {
@@ -103,31 +109,17 @@ class _EksporScreenState extends State<EksporScreen> {
         final terkunci = tutupBuku != null && _sampai.compareTo(tutupBuku) <= 0;
 
         return GkPage(
-          title: 'Ekspor Excel',
-          subtitle: 'laporan sesuai template',
+          title: 'Kunci Periode & Pusat Ekspor',
+          subtitle: 'Tutup Buku & Laporan Resmi (.xlsx)',
           back: true,
-          bottom: StickyBar(children: [
-            Row(children: [
-              Expanded(
-                flex: 10,
-                child: GkButton(
-                  'Bagikan',
-                  kind: BtnKind.outline,
-                  icon: Icons.share_rounded,
-                  onTap: _busy ? null : () => _ekspor(share: true),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 13,
-                child: GkButton(
-                  'Unduh .xlsx',
-                  icon: Icons.download_rounded,
-                  onTap: _busy ? null : () => _ekspor(share: false),
-                ),
-              ),
-            ]),
-          ]),
+          bottom: StitchBottomCta(
+            label: 'Unduh .xlsx',
+            icon: Icons.download_rounded,
+            busy: _busy,
+            onTap: _busy ? null : () => _ekspor(share: false),
+            secondaryLabel: 'Bagikan',
+            secondaryOnTap: _busy ? null : () => _ekspor(share: true),
+          ),
           children: [
             // Stitch 20: Verifikasi Tutup Buku 2x2 Mint/Amber Checklist Card
             _StitchVerifikasiTutupBukuCard(
@@ -139,95 +131,149 @@ class _EksporScreenState extends State<EksporScreen> {
               tutupBukuLabel: tutupBuku == null ? 'Belum dikunci' : tglDari(normalTanggal(tutupBuku)),
               onBukaKunci: () => bukaRute(context, 'kunci_periode'),
             ),
-            gap14,
-            const SectionHeader('Periode'),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final p in const ['Tutup buku (tgl 5)', 'Bulan Ini', '7 Hari Terakhir', 'Bulan Lalu', 'Semua'])
-                ChoiceTag(p, selected: _preset == p, onTap: () => _pakaiPreset(p)),
-            ]),
-            gap14,
-            // Rentang tanggal Dari & Sampai (custom)
-            Row(children: [
-              Expanded(
-                child: InkWell(
-                  onTap: () async {
-                    final d = await pilihTanggal(context, _dari);
-                    if (d == null) return;
-                    setState(() {
-                      _dari = d;
-                      _preset = 'Custom';
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: GK.surface,
-                      border: Border.all(color: GK.line),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Dari', style: TextStyle(fontSize: 11, color: GK.muted)),
-                      const SizedBox(height: 2),
-                      Text(Formatters.formatDateIndo(_dari), style: const TextStyle(fontWeight: FontWeight.w600)),
-                    ]),
+            const SizedBox(height: 14),
+            StitchCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('Pusat Dokumen Resmi', style: TextStyle(fontFamily: GK.font, fontSize: 14.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                      ),
+                      InkWell(
+                        onTap: () => bukaRute(context, 'kunci_periode'),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(999), border: Border.all(color: GK.line)),
+                          child: Text('Kunci Periode →', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.ink)),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: InkWell(
-                  onTap: () async {
-                    final d = await pilihTanggal(context, _sampai);
-                    if (d == null) return;
-                    setState(() {
-                      _sampai = d;
-                      _preset = 'Custom';
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: GK.surface,
-                      border: Border.all(color: GK.line),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Sampai', style: TextStyle(fontSize: 11, color: GK.muted)),
-                      const SizedBox(height: 2),
-                      Text(Formatters.formatDateIndo(_sampai), style: const TextStyle(fontWeight: FontWeight.w600)),
-                    ]),
+                  const SizedBox(height: 12),
+                  StitchSegmentedPill<int>(
+                    items: [(0, '${ModulLaporan.values.length} Laporan .XLSX'), const (1, 'Periode & Filter')],
+                    value: _tab,
+                    onChanged: (v) => setState(() => _tab = v),
                   ),
-                ),
-              ),
-            ]),
-            gap14,
-
-            const SectionHeader('Jenis laporan'),
-            GkCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              child: Column(children: [
-                for (final m in ModulLaporan.values) ...[
-                  if (m.index > 0) const Divider(height: 1),
-                  CheckRow(title: m.judul, value: _modul == m, radio: true, onChanged: (_) => setState(() => _modul = m)),
+                  const SizedBox(height: 12),
+                  if (_tab == 0)
+                    for (final m in ModulLaporan.values) ...[
+                      if (m.index > 0) const SizedBox(height: 8),
+                      InkWell(
+                        onTap: () => setState(() => _modul = m),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: _modul == m ? StitchTokens.stubRose : GK.surface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: _modul == m ? StitchTokens.primary : GK.line, width: _modul == m ? 1.4 : 1),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: _modul == m ? Colors.white : GK.segBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: GK.line),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text('XLSX', style: TextStyle(fontFamily: GK.font, fontSize: 8, fontWeight: FontWeight.w800, color: StitchTokens.primary)),
+                                    Text('${m.index + 1}'.padLeft(2, '0'), style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w800, color: GK.ink)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 11),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(m.judul, style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                                    const SizedBox(height: 2),
+                                    Text('${tglDari(_dari)} – ${tglDari(_sampai)}', style: TextStyle(fontFamily: GK.font, fontSize: 11, color: GK.muted)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              InkWell(
+                                onTap: _busy ? null : () => _ekspor(share: false, modulOverride: m),
+                                customBorder: const CircleBorder(),
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: const BoxDecoration(color: StitchTokens.primary, shape: BoxShape.circle),
+                                  child: const Icon(Icons.download_rounded, size: 17, color: Colors.white),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ]
+                  else ...[
+                    Text('Pilih Preset Periode', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.muted)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final p in const ['Tutup buku (tgl 5)', 'Bulan Ini', '7 Hari Terakhir', 'Bulan Lalu', 'Semua'])
+                          StitchPillChoice(label: p, compact: true, selected: _preset == p, onTap: () => _pakaiPreset(p)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Two(
+                      GkField(
+                        key: ValueKey('d_$_dari'),
+                        label: 'Dari',
+                        initial: Formatters.formatDateIndo(_dari),
+                        readOnly: true,
+                        icon: Icons.calendar_today_outlined,
+                        onTap: () async {
+                          final d = await pilihTanggal(context, _dari);
+                          if (d == null) return;
+                          setState(() {
+                            _dari = d;
+                            _preset = 'Custom';
+                          });
+                        },
+                      ),
+                      GkField(
+                        key: ValueKey('s_$_sampai'),
+                        label: 'Sampai',
+                        initial: Formatters.formatDateIndo(_sampai),
+                        readOnly: true,
+                        icon: Icons.calendar_today_outlined,
+                        onTap: () async {
+                          final d = await pilihTanggal(context, _sampai);
+                          if (d == null) return;
+                          setState(() {
+                            _sampai = d;
+                            _preset = 'Custom';
+                          });
+                        },
+                      ),
+                    ),
+                  ],
                 ],
-              ]),
-            ),
-            gap14,
-
-            if (terkunci)
-              GkBanner(
-                icon: Icons.lock_rounded,
-                soft: Soft.ok,
-                text: 'Periode sudah dikunci sampai ${tglDari(normalTanggal(tutupBuku))}',
-              )
-            else
-              const GkBanner(
-                icon: Icons.lock_open_rounded,
-                soft: Soft.amber,
-                text: 'Periode belum dikunci · angka masih bisa berubah',
               ),
+            ),
+            const SizedBox(height: 10),
+            StitchInfoBanner(
+              icon: terkunci ? Icons.lock_rounded : Icons.lock_open_rounded,
+              bgColor: terkunci ? StitchTokens.successContainer : StitchTokens.warningContainer,
+              borderColor: terkunci ? const Color(0xFFBBF7D0) : const Color(0xFFFDE68A),
+              textColor: terkunci ? StitchTokens.successDeep : StitchTokens.warningInk,
+              text: terkunci ? 'Periode sudah dikunci sampai ${tglDari(normalTanggal(tutupBuku))}' : 'Periode belum dikunci · angka masih bisa berubah',
+            ),
           ],
         );
       },

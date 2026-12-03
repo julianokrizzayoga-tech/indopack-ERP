@@ -333,18 +333,17 @@ class _GajiScreenState extends State<GajiScreen> {
               ],
             ),
           ),
-          if (!lunas)
+          if (!lunas && (r.lembur > 0 || r.bonus > 0 || r.potongan > 0 || r.kasbon > 0))
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
-                  KV('Pokok · ${r.ketPokok}', rp(r.pokok)),
-                  if (r.tunjangan > 0) KV('Tunjangan', rp(r.tunjangan)),
-                  if (r.lembur > 0) KV('Lembur', rp(r.lembur)),
-                  if (r.bonus > 0) KV('Bonus', rp(r.bonus)),
-                  if (r.potongan > 0) KV('Potongan', '− ${rp(r.potongan)}'),
-                  if (r.kasbon > 0) KV('Potong kasbon', '− ${rp(r.kasbon)}'),
+                  if (r.lembur > 0) Pill('Lembur +${rpRingkas(r.lembur)}', soft: Soft.sky),
+                  if (r.bonus > 0) Pill('Bonus +${rpRingkas(r.bonus)}', soft: Soft.ok),
+                  if (r.potongan > 0) Pill('Potongan -${rpRingkas(r.potongan)}', soft: Soft.amber),
+                  if (r.kasbon > 0) Pill('Kasbon -${rpRingkas(r.kasbon)}', soft: Soft.red),
                 ],
               ),
             ),
@@ -394,16 +393,24 @@ class _GajiScreenState extends State<GajiScreen> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                const SizedBox(height: 10),
+                Row(
                   children: [
-                    if (!lunas) GkButton('Ubah isian', kind: BtnKind.outline, small: true, onTap: () => _ubahIsian(r)),
-                    GkButton('Slip WA', kind: BtnKind.tonal, small: true, icon: Icons.share_outlined, onTap: () {
-                      SharePlus.instance.share(ShareParams(text: dibayar == null ? r.teksSlip(usaha) : '*SLIP GAJI · $usaha*\n$dibayar'));
-                    }),
-                    GkButton('Kasbon', kind: BtnKind.text, small: true, onTap: () => _kasbon(k)),
+                    if (!lunas) ...[
+                      StitchPillChoice(label: 'Ubah isian', compact: true, selected: false, icon: Icons.tune_rounded, onTap: () => _ubahIsian(r)),
+                      const SizedBox(width: 6),
+                    ],
+                    StitchPillChoice(
+                      label: 'Slip WA',
+                      compact: true,
+                      selected: false,
+                      icon: Icons.chat_outlined,
+                      onTap: () {
+                        SharePlus.instance.share(ShareParams(text: dibayar == null ? r.teksSlip(usaha) : '*SLIP GAJI · $usaha*\n$dibayar'));
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    StitchPillChoice(label: 'Kasbon', compact: true, selected: false, icon: Icons.receipt_outlined, onTap: () => _kasbon(k)),
                   ],
                 ),
               ],
@@ -417,49 +424,41 @@ class _GajiScreenState extends State<GajiScreen> {
   @override
   Widget build(BuildContext context) {
     if (gk.isOperator) {
-      return GkPage(title: 'Gaji karyawan', back: true, children: const [Note('Hanya Owner dan Admin yang bisa membuka gaji.')]);
+      return GkPage(title: 'Gaji karyawan', back: true, children: const [StitchInfoBanner(text: 'Hanya Owner dan Admin yang bisa membuka gaji.')]);
     }
     final semua = gk.db.store.karyawans.values.where((k) => k.aktif).toList()..sort((a, b) => a.nama.compareTo(b.nama));
     final list = semua.where((k) => (k.siklus == 'MINGGUAN') == _mingguan).toList();
     final rincian = [for (final k in list) _rincian(k)];
     final belum = rincian.where((r) => gk.repo.keteranganGaji(r) == null && r.bruto > 0).toList();
     return GkPage(
-      title: 'Gaji karyawan',
-      subtitle: _label,
+      title: 'Penggajian & SDM',
+      subtitle: 'Periode Gaji · $_label',
       back: true,
-      actions: [GkIconButton(icon: Icons.person_add_alt_1_rounded, label: 'Karyawan baru', onTap: () => _ubahKaryawan())],
+      actions: [
+        GkIconButton(icon: Icons.chevron_left_rounded, label: 'Periode sebelumnya', onTap: () => _geser(-1)),
+        GkIconButton(icon: Icons.chevron_right_rounded, label: 'Periode berikutnya', onTap: () => _geser(1)),
+        GkIconButton(icon: Icons.person_add_alt_1_rounded, label: 'Karyawan baru', onTap: () => _ubahKaryawan()),
+      ],
       bottom: belum.isEmpty
           ? null
-          : StickyBar(children: [
-              Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Belum dibayar', style: tSmall),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(rp(belum.fold(0.0, (a, r) => a + r.dibayar)), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                    ),
-                  ]),
-                ),
-                GkButton('Bayar semua (${belum.length})', busy: _busy, onTap: () => _bayar(belum)),
-              ]),
-            ]),
+          : StitchBottomSummaryDock(
+              overline: 'Belum dibayar (${belum.length} orang)',
+              value: rp(belum.fold(0.0, (a, r) => a + r.dibayar)),
+              action: StitchHeaderCtaPill(
+                label: 'Bayar semua (${belum.length})',
+                onTap: _busy ? () {} : () => _bayar(belum),
+              ),
+            ),
       children: [
-        Row(children: [
-          ChoiceTag('Bulanan', kecil: true, selected: !_mingguan, onTap: () => setState(() {
-                _mingguan = false;
-                _isian.clear();
-              })),
-          const SizedBox(width: 6),
-          ChoiceTag('Mingguan', kecil: true, selected: _mingguan, onTap: () => setState(() {
-                _mingguan = true;
-                _isian.clear();
-              })),
-          const Spacer(),
-          IconButton(onPressed: () => _geser(-1), icon: const Icon(Icons.chevron_left_rounded), tooltip: 'Periode sebelumnya'),
-          IconButton(onPressed: () => _geser(1), icon: const Icon(Icons.chevron_right_rounded), tooltip: 'Periode berikutnya'),
-        ]),
-        gap10,
+        StitchSegmentedPill<bool>(
+          items: const [(false, 'Bulanan'), (true, 'Mingguan')],
+          value: _mingguan,
+          onChanged: (v) => setState(() {
+            _mingguan = v;
+            _isian.clear();
+          }),
+        ),
+        const SizedBox(height: 12),
         IndoPackHeroCutoutCard(
           title: 'Payroll · $_label',
           heroValue: rp(rincian.fold(0.0, (a, r) => a + r.dibayar)),
@@ -472,14 +471,11 @@ class _GajiScreenState extends State<GajiScreen> {
           ],
         ),
         gap10,
-        const Note('Borongan dihitung dari tugas produksi Selesai atas nama operator itu. Bayar mencatat kas keluar kategori "Gaji" (masuk Laba Rugi); kasbon terpotong otomatis. Kalau gaji sudah lewat sini, hapus "Gaji" dari Beban rutin supaya tidak dobel.'),
+        const StitchInfoBanner(text: 'Borongan dihitung dari tugas Selesai. Bayar otomatis catat beban Gaji & potong kasbon.'),
         gap10,
         if (list.isEmpty)
-          GkCard(
-            child: Text(
-              semua.isEmpty ? 'Belum ada karyawan. Ketuk ikon tambah di atas.' : 'Tidak ada karyawan yang digaji ${_mingguan ? 'mingguan' : 'bulanan'}.',
-              style: tMuted,
-            ),
+          StitchInfoBanner(
+            text: semua.isEmpty ? 'Belum ada karyawan. Ketuk ikon tambah di atas.' : 'Tidak ada karyawan yang digaji ${_mingguan ? 'mingguan' : 'bulanan'}.',
           ),
         for (final r in rincian) ...[_kartu(r), gap10],
       ],

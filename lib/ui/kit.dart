@@ -214,16 +214,16 @@ class GkAppBar extends StatelessWidget {
             excludeSemantics: true,
             child: InkWell(
               onTap: () => Navigator.maybePop(context),
-              borderRadius: BorderRadius.circular(12),
+              customBorder: const CircleBorder(),
               child: Container(
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: GK.segBg,
-                  borderRadius: BorderRadius.circular(12),
+                  color: GK.surface,
+                  shape: BoxShape.circle,
                   border: Border.all(color: GK.line),
                 ),
-                child: Icon(Icons.arrow_back_rounded, size: 20, color: GK.ink),
+                child: Icon(Icons.arrow_back_rounded, size: 19, color: GK.ink),
               ),
             ),
           ),
@@ -237,7 +237,7 @@ class GkAppBar extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: GK.font,
                   fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   fontFeatures: const [FontFeature.tabularFigures()],
                   color: GK.redDeep,
                 ),
@@ -247,12 +247,12 @@ class GkAppBar extends StatelessWidget {
                 title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w700, height: 1.2, color: GK.ink),
+                style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w800, height: 1.2, color: GK.ink),
               ),
             if (subtitle != null)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: GK.muted, fontWeight: FontWeight.w500)),
+                child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: GK.font, fontSize: 11.5, color: GK.muted, fontWeight: FontWeight.w500)),
               ),
             ?under == null ? null : Padding(padding: const EdgeInsets.only(top: 4), child: under),
           ]),
@@ -263,7 +263,7 @@ class GkAppBar extends StatelessWidget {
   }
 }
 
-/// Tombol ikon 40×40 Stitch rounded-square / circle, dengan badge angka opsional.
+/// Tombol ikon 40×40 Stitch bulat, dengan badge angka opsional.
 class GkIconButton extends StatelessWidget {
   const GkIconButton({super.key, required this.icon, required this.label, this.onTap, this.badge = 0, this.tonal = false, this.color});
 
@@ -283,21 +283,18 @@ class GkIconButton extends StatelessWidget {
         label: badge > 0 ? '$label, $badge' : label,
         excludeSemantics: true,
         child: Material(
-          color: tonal ? GK.surface : GK.segBg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: GK.line),
-          ),
+          color: tonal ? GK.segBg : GK.surface,
+          shape: CircleBorder(side: BorderSide(color: GK.line)),
           elevation: 0,
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            customBorder: const CircleBorder(),
             onTap: onTap,
             child: SizedBox(
               width: 40,
               height: 40,
               child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                Icon(icon, size: 20, color: color ?? GK.ink),
-                if (badge > 0) Positioned(top: 4, right: 4, child: CountBadge(badge)),
+                Icon(icon, size: 19, color: color ?? GK.ink),
+                if (badge > 0) Positioned(top: 3, right: 3, child: CountBadge(badge)),
               ]),
             ),
           ),
@@ -359,7 +356,7 @@ class OwnerTag extends StatelessWidget {
       );
 }
 
-/// Judul bagian + tautan di kanan (.tv).
+/// Judul bagian + tautan di kanan (.tv — gaya Stitch).
 class SectionHeader extends StatelessWidget {
   const SectionHeader(this.title, {super.key, this.action, this.onAction, this.trailing});
   final String title;
@@ -370,20 +367,20 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+      padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
       child: Row(children: [
-        Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+        Expanded(child: Text(title, style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w800, color: GK.ink))),
         if (trailing != null) ...[trailing!, const SizedBox(width: 8)],
         if (action != null)
           InkWell(
             onTap: onAction,
-            borderRadius: BorderRadius.circular(8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
+            borderRadius: BorderRadius.circular(999),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(action!, style: TextStyle(color: GK.red, fontWeight: FontWeight.w700, fontSize: 14)),
-                const SizedBox(width: 2),
-                Icon(Icons.arrow_forward_rounded, size: 18, color: GK.red),
+                Text(action!, style: TextStyle(fontFamily: GK.font, color: GK.red, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                const SizedBox(width: 3),
+                Icon(Icons.arrow_forward_rounded, size: 15, color: GK.red),
               ]),
             ),
           ),
@@ -807,18 +804,31 @@ class GkBanner extends StatelessWidget {
   }
 }
 
-/// Catatan abu dengan ikon (.note).
+/// Catatan info lembut bergaya Stitch (.note).
 class Note extends StatelessWidget {
   const Note(this.text, {super.key, this.icon = Icons.info_outline_rounded});
   final String text;
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 18, color: GK.muted),
-        const SizedBox(width: 8),
-        Expanded(child: Text(text, style: TextStyle(fontSize: 13, color: GK.muted, height: 1.45))),
-      ]);
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: GK.gelap ? GK.segBg : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: GK.line),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 16, color: GK.blue)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w600, color: GK.muted, height: 1.4),
+            ),
+          ),
+        ]),
+      );
 }
 
 /// Avatar inisial bergradien (.mg).
@@ -965,7 +975,7 @@ class Ribbon extends StatelessWidget {
 
 // ───────────────────────── Kontrol ─────────────────────────
 
-/// Chip filter bulat bergaris merah (.chip), bisa digeser horizontal.
+/// Chip filter bulat gaya Stitch (.chip), bisa digeser horizontal.
 class FilterChips<T> extends StatelessWidget {
   const FilterChips({super.key, required this.items, required this.value, required this.onChanged});
   final List<(T, String, int?)> items;
@@ -975,7 +985,7 @@ class FilterChips<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 44,
+      height: 38,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
@@ -989,23 +999,39 @@ class FilterChips<T> extends StatelessWidget {
             button: true,
             child: Material(
               color: on ? GK.red : GK.surface,
-              shape: StadiumBorder(side: BorderSide(color: GK.red, width: on ? 0 : 1.2)),
+              shape: StadiumBorder(side: BorderSide(color: on ? GK.red : GK.line, width: 1)),
               child: InkWell(
                 customBorder: const StadiumBorder(),
                 onTap: () => onChanged(v),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: Row(children: [
-                    Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: on ? Colors.white : GK.red)),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontFamily: GK.font,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: on ? Colors.white : GK.ink,
+                      ),
+                    ),
                     if (n != null) ...[
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                         decoration: BoxDecoration(
-                          color: on ? const Color(0x40FFFFFF) : GK.redSoft,
+                          color: on ? const Color(0x33FFFFFF) : GK.segBg,
                           borderRadius: BorderRadius.circular(99),
                         ),
-                        child: Text('$n', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: on ? Colors.white : GK.redDeep)),
+                        child: Text(
+                          '$n',
+                          style: TextStyle(
+                            fontFamily: GK.font,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: on ? Colors.white : GK.muted,
+                          ),
+                        ),
                       ),
                     ],
                   ]),
@@ -1019,7 +1045,7 @@ class FilterChips<T> extends StatelessWidget {
   }
 }
 
-/// Pilihan kecil kotak (.mchip).
+/// Pilihan pill/kartu gaya Stitch tanpa lingkaran radio Material.
 class ChoiceTag extends StatelessWidget {
   const ChoiceTag(this.label, {super.key, required this.selected, this.onTap, this.icon, this.enabled = true, this.kecil = false, this.keterangan});
   final String label;
@@ -1036,23 +1062,58 @@ class ChoiceTag extends StatelessWidget {
         child: SizedBox(
           width: double.infinity,
           child: Material(
-            color: selected ? GK.redSoft : GK.surface,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: selected ? GK.red : GK.line)),
+            color: selected ? (GK.gelap ? GK.redSoft : const Color(0xFFFDF2F4)) : GK.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: selected ? GK.red : GK.line, width: selected ? 1.5 : 1),
+            ),
             child: InkWell(
               onTap: enabled ? onTap : null,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   child: Row(children: [
-                    if (icon != null && !selected)
-                      Icon(icon, size: 20, color: GK.muted)
-                    else
-                      Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded, size: 20, color: selected ? GK.red : GK.hint),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(label, style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w600, fontSize: 14, color: selected ? GK.redDeep : GK.ink))),
-                    if (keterangan != null) ...[const SizedBox(width: 8), Text(keterangan!, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: selected ? GK.redDeep : GK.muted))],
+                    if (icon != null) ...[
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: selected ? GK.red.withValues(alpha: 0.12) : GK.segBg,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(icon, size: 17, color: selected ? GK.red : GK.muted),
+                      ),
+                      const SizedBox(width: 11),
+                    ],
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontFamily: GK.font,
+                          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                          fontSize: 13.5,
+                          color: selected ? GK.redDeep : GK.ink,
+                        ),
+                      ),
+                    ),
+                    if (keterangan != null) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        keterangan!,
+                        style: TextStyle(
+                          fontFamily: GK.font,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: selected ? GK.redDeep : GK.muted,
+                        ),
+                      ),
+                    ],
+                    if (selected) ...[
+                      const SizedBox(width: 8),
+                      Icon(Icons.check_circle_rounded, size: 18, color: GK.red),
+                    ],
                   ]),
                 ),
               ),
@@ -1067,26 +1128,30 @@ class ChoiceTag extends StatelessWidget {
     return Opacity(
       opacity: enabled ? 1 : 0.45,
       child: Material(
-        color: selected ? GK.redSoft : GK.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: selected ? GK.redSoft : const Color(0xFF807D77)),
-        ),
+        color: selected ? GK.red : GK.surface,
+        shape: StadiumBorder(side: BorderSide(color: selected ? GK.red : GK.line)),
         child: InkWell(
           onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(10),
+          customBorder: const StadiumBorder(),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 36),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (selected || icon != null) ...[
-                  Icon(selected ? Icons.check_rounded : icon, size: 16, color: selected ? GK.redDeep : GK.ink),
-                  const SizedBox(width: 4),
+                  Icon(selected ? Icons.check_rounded : icon, size: 15, color: selected ? Colors.white : GK.muted),
+                  const SizedBox(width: 5),
                 ],
                 Flexible(
-                  child: Text(label,
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: selected ? GK.redDeep : GK.ink)),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: GK.font,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                      color: selected ? Colors.white : GK.ink,
+                    ),
+                  ),
                 ),
               ]),
             ),
@@ -1421,10 +1486,19 @@ class GkField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       borderSide: BorderSide(color: GK.line, width: 1),
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.muted),
+        ),
+      ),
       TextFormField(
         controller: controller,
         focusNode: focusNode,
@@ -1439,29 +1513,28 @@ class GkField extends StatelessWidget {
         onTap: onTap,
         autofocus: autofocus,
         validator: validator,
-        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: GK.ink),
+        style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink),
         decoration: InputDecoration(
-          labelText: label,
           hintText: hint,
-          floatingLabelBehavior: FloatingLabelBehavior.always,
-          labelStyle: TextStyle(fontSize: 13, color: GK.muted, fontWeight: FontWeight.w600),
-          hintStyle: TextStyle(fontSize: 15, color: GK.hint, fontWeight: FontWeight.w500),
+          hintStyle: TextStyle(fontFamily: GK.font, fontSize: 13.5, color: GK.hint, fontWeight: FontWeight.w500),
           prefixText: prefix,
-          prefixStyle: TextStyle(color: GK.muted, fontWeight: FontWeight.w600, fontSize: 15),
+          prefixStyle: TextStyle(fontFamily: GK.font, color: GK.muted, fontWeight: FontWeight.w700, fontSize: 14),
           suffixText: suffix,
-          suffixIcon: icon == null ? null : Icon(icon, color: GK.muted),
+          suffixStyle: TextStyle(fontFamily: GK.font, color: GK.muted, fontWeight: FontWeight.w600, fontSize: 13),
+          suffixIcon: icon == null ? null : Icon(icon, color: GK.muted, size: 19),
           filled: true,
-          fillColor: white ? GK.surface : GK.ground,
-          contentPadding: const EdgeInsets.fromLTRB(14, 18, 14, 10),
+          fillColor: white ? GK.surface : GK.segBg,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           border: border,
           enabledBorder: border,
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: GK.red, width: 1.5)),
-          errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: GK.red, width: 1.5)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: GK.red, width: 1.5)),
+          errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: GK.red, width: 1.5)),
           errorText: error,
-          errorStyle: TextStyle(color: GK.redDeep, fontWeight: FontWeight.w600),
+          errorStyle: TextStyle(fontFamily: GK.font, color: GK.redDeep, fontWeight: FontWeight.w600),
         ),
       ),
-      if (help != null && error == null) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(help!, style: tSmall)),
+      if (help != null && error == null) Padding(padding: const EdgeInsets.fromLTRB(2, 6, 2, 0), child: Text(help!, style: tSmall)),
     ]);
   }
 }
@@ -1732,14 +1805,14 @@ class GkButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bg, fg) = switch (kind) {
       BtnKind.filled => (GK.red, Colors.white),
-      BtnKind.outline => (GK.gelap ? Colors.transparent : Colors.white, GK.red),
+      BtnKind.outline => (GK.gelap ? Colors.transparent : GK.surface, GK.red),
       BtnKind.tonal => (GK.redSoft, GK.redDeep),
       BtnKind.ink => (GK.gelap ? const Color(0xFF33312E) : GK.ink, Colors.white),
       BtnKind.ok => (GK.ok, Colors.white),
       BtnKind.text => (Colors.transparent, GK.red),
     };
-    final h = kind == BtnKind.text || small ? 44.0 : 52.0;
-    final radius = BorderRadius.circular(small ? 999 : 16);
+    final h = kind == BtnKind.text || small ? 40.0 : 48.0;
+    final radius = BorderRadius.circular(999);
     final enabled = onTap != null && !busy;
     return Opacity(
       opacity: enabled || busy ? 1 : 0.45,
@@ -1750,7 +1823,7 @@ class GkButton extends StatelessWidget {
           color: bg,
           shape: RoundedRectangleBorder(
             borderRadius: radius,
-            side: kind == BtnKind.outline ? BorderSide(color: GK.red, width: 1.4) : BorderSide.none,
+            side: kind == BtnKind.outline ? BorderSide(color: GK.red, width: 1.1) : BorderSide.none,
           ),
           child: InkWell(
             onTap: enabled ? onTap : null,
@@ -1759,14 +1832,14 @@ class GkButton extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: kind == BtnKind.text ? 10 : (small ? 14 : 18)),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                 if (busy)
-                  SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+                  SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
                 else if (icon != null)
-                  Icon(icon, size: 20, color: fg),
+                  Icon(icon, size: 18, color: fg),
                 if (busy || icon != null) const SizedBox(width: 8),
                 Flexible(
                   child: Text(label,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: small ? 14 : 15, color: fg)),
+                      style: TextStyle(fontFamily: GK.font, fontWeight: FontWeight.w800, fontSize: small ? 13 : 14, color: fg)),
                 ),
               ]),
             ),
@@ -1777,7 +1850,7 @@ class GkButton extends StatelessWidget {
   }
 }
 
-/// Bar aksi menempel di bawah layar form (.bb).
+/// Bar aksi menempel di bawah layar form gaya Stitch (.bb).
 class StickyBar extends StatelessWidget {
   const StickyBar({super.key, required this.children});
   final List<Widget> children;
@@ -1787,12 +1860,12 @@ class StickyBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: GK.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [BoxShadow(color: Color(0x1F2C2C2A), blurRadius: 16, offset: Offset(0, -2))],
+        border: Border(top: BorderSide(color: GK.line)),
+        boxShadow: const [BoxShadow(color: Color(0x0D18181B), blurRadius: 12, offset: Offset(0, -3))],
       ),
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 18 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 12), children[i]],
+        for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 10), children[i]],
       ]),
     );
   }
@@ -1800,24 +1873,24 @@ class StickyBar extends StatelessWidget {
 
 // ───────────────────────── Sheet & dialog ─────────────────────────
 
-/// Bottom sheet krem dengan pegangan dan judul (.sheet).
+/// Bottom sheet ala Stitch dengan pegangan dan judul (.sheet).
 Future<T?> showGkSheet<T>(BuildContext context, {required String title, required Widget Function(BuildContext) builder, Widget? trailing}) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: GK.ground,
-    barrierColor: const Color(0x7A2C2C2A),
+    barrierColor: const Color(0x7A18181B),
     constraints: const BoxConstraints(maxWidth: 640),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (context) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 32, height: 4, margin: const EdgeInsets.fromLTRB(0, 14, 0, 8), decoration: BoxDecoration(color: GK.hint, borderRadius: BorderRadius.circular(2))),
+        Container(width: 36, height: 4, margin: const EdgeInsets.fromLTRB(0, 12, 0, 8), decoration: BoxDecoration(color: GK.line, borderRadius: BorderRadius.circular(2))),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 12, 10),
+          padding: const EdgeInsets.fromLTRB(18, 4, 14, 10),
           child: Row(children: [
-            Expanded(child: Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+            Expanded(child: Text(title, style: TextStyle(fontFamily: GK.font, fontSize: 17, fontWeight: FontWeight.w800, color: GK.ink))),
             ?trailing,
             GkIconButton(icon: Icons.close_rounded, label: 'Tutup', onTap: () => Navigator.pop(context)),
           ]),

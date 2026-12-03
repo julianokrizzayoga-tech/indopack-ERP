@@ -52,6 +52,7 @@ class _HppCustomerScreenState extends State<HppCustomerScreen> {
   late String _pilihan = widget.customerId ?? _standar;
   String? _previewKode;
   int _marginPct = 30;
+  int _tab = 0;
 
   String _namaPilihan() => _pilihan == _standar ? 'Standar (semua customer)' : namaCustomer(_pilihan);
 
@@ -69,75 +70,123 @@ class _HppCustomerScreenState extends State<HppCustomerScreen> {
           final preview = previewKode == null ? null : rincian[previewKode];
           return GkPage(
             title: 'Kalkulator HPP & Harga Jual',
-            subtitle: _namaPilihan(),
+            subtitle: 'Simulasi Margin & Master List',
             back: true,
-            bottom: StickyBar(children: [GkButton('Tambah barang', icon: Icons.add_rounded, wide: true, onTap: () => _tambah(context, kode))]),
+            bottom: StitchBottomCta(
+              label: 'Tambah barang resep',
+              icon: Icons.add_rounded,
+              onTap: () => _tambah(context, kode),
+            ),
             children: [
-              GkButton('Customer: ${_namaPilihan()}', kind: BtnKind.outline, icon: Icons.person_search_rounded, wide: true, onTap: () async {
-                final c = gk.db.store.customers.values.toList()..sort((a, b) => (adaResep.contains(b.id) ? 1 : 0).compareTo(adaResep.contains(a.id) ? 1 : 0));
-                final p = await pilihDariDaftar(context, 'Pilih customer', [
-                  ('-', 'Standar (semua customer)'),
-                  for (final x in c) (x.id, '${namaCustomer(x.id)}${adaResep.contains(x.id) ? '  · punya resep' : ''}'),
-                ]);
-                if (p != null) {
-                  setState(() {
-                    _pilihan = p == '-' ? _standar : p;
-                    _previewKode = null;
-                  });
-                }
-              }),
-              const SizedBox(height: 8),
-              if (preview != null && previewKode != null) ...[
-                _StitchHppSimulatorSection(
-                  kodeBarang: previewKode,
-                  namaBarang: gk.db.store.products[previewKode]?.namaBarang ?? previewKode,
-                  rincian: preview,
-                  marginPct: _marginPct,
-                  onPickSku: kode.length > 1
-                      ? () async {
-                          final picked = await pilihDariDaftar(context, 'Pilih Paket SKU', [
-                            for (final k in kode) (k, gk.db.store.products[k]?.namaBarang ?? k),
-                          ]);
-                          if (picked != null && mounted) setState(() => _previewKode = picked);
-                        }
-                      : null,
-                  onMarginChanged: (m) => setState(() => _marginPct = m),
-                  onEditResep: () => _edit(context, previewKode),
+              StitchSegmentedPill<int>(
+                items: const [(0, 'Simulasi HPP / BOM'), (1, 'Master List Harga')],
+                value: _tab,
+                onChanged: (v) => setState(() => _tab = v),
+              ),
+              const SizedBox(height: 12),
+              StitchCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                onTap: () async {
+                  final c = gk.db.store.customers.values.toList()..sort((a, b) => (adaResep.contains(b.id) ? 1 : 0).compareTo(adaResep.contains(a.id) ? 1 : 0));
+                  final p = await pilihDariDaftar(context, 'Pilih customer', [
+                    ('-', 'Standar (semua customer)'),
+                    for (final x in c) (x.id, '${namaCustomer(x.id)}${adaResep.contains(x.id) ? '  · punya resep' : ''}'),
+                  ]);
+                  if (p != null) {
+                    setState(() {
+                      _pilihan = p == '-' ? _standar : p;
+                      _previewKode = null;
+                    });
+                  }
+                },
+                child: Row(
+                  children: [
+                    const IconBox(Icons.person_outline_rounded, soft: Soft.sky, size: 36),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Customer / Profil Harga', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted)),
+                          Text(_namaPilihan(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.keyboard_arrow_down_rounded, color: StitchTokens.muted),
+                  ],
                 ),
-                const SizedBox(height: 10),
+              ),
+              const SizedBox(height: 10),
+              if (_tab == 0) ...[
+                if (preview != null && previewKode != null) ...[
+                  _StitchHppSimulatorSection(
+                    kodeBarang: previewKode,
+                    namaBarang: gk.db.store.products[previewKode]?.namaBarang ?? previewKode,
+                    rincian: preview,
+                    marginPct: _marginPct,
+                    onPickSku: kode.length > 1
+                        ? () async {
+                            final picked = await pilihDariDaftar(context, 'Pilih Paket SKU', [
+                              for (final k in kode) (k, gk.db.store.products[k]?.namaBarang ?? k),
+                            ]);
+                            if (picked != null && mounted) setState(() => _previewKode = picked);
+                          }
+                        : null,
+                    onMarginChanged: (m) => setState(() => _marginPct = m),
+                    onEditResep: () => _edit(context, previewKode),
+                  ),
+                  const SizedBox(height: 10),
+                ] else
+                  const EmptyState(icon: Icons.calculate_outlined, title: 'Belum ada resep', message: 'Tekan "Tambah barang resep" di bawah.'),
+              ] else ...[
+                if (kode.isEmpty)
+                  const EmptyState(icon: Icons.calculate_outlined, title: 'Belum ada resep', message: 'Tekan "Tambah barang resep" di bawah.')
+                else
+                  StitchCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    child: Column(
+                      children: [
+                        for (final (idx, k) in kode.indexed) ...[
+                          if (idx > 0) Divider(height: 1, color: GK.line),
+                          Builder(builder: (context) {
+                            final r = rincian[k]!;
+                            final m = r.marginPersen;
+                            return GkTile(
+                              title: gk.db.store.products[k]?.namaBarang ?? k,
+                              sub: 'HPP ${rp(r.total)}/pcs · modal cup ${rp(r.modalCup)}',
+                              onTap: () => _edit(context, k),
+                              trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                if (r.hargaJual != null) Text(rp(r.hargaJual!), style: tB),
+                                if (m != null) MarginBadge(m),
+                                if (_pilihan != _standar)
+                                  Text('${r.dibawahTarget ? 'di bawah target · ' : ''}saran ${rp(r.hargaSaran)}', style: TextStyle(fontSize: 11, color: r.dibawahTarget ? GK.redDeep : GK.muted)),
+                              ]),
+                            );
+                          }),
+                        ],
+                      ],
+                    ),
+                  ),
               ],
-              Note(_pilihan == _standar
-                  ? 'Resep standar dipakai customer yang belum punya resep sendiri. Modal cup selalu dari harga beli di stok.'
-                  : 'Resep khusus customer ini. Harga jual di sini otomatis jadi harga saat membuat invoice untuk customer ini.'),
-              if (_pilihan != _standar && adaResep.any((c) => c != _pilihan))
-                GkButton('Salin resep dari customer lain', kind: BtnKind.text, small: true, onTap: () async {
-                  final dari = await pilihDariDaftar(context, 'Salin semua resep dari', [for (final c in adaResep.where((c) => c != _pilihan)) (c, namaCustomer(c))]);
-                  if (dari == null || !context.mounted) return;
-                  await gk.act(context, (r) async => '${await r.salinHppCustomer(dari, _pilihan)} resep disalin').then((m) {
-                    if (m != null && context.mounted) toast(context, m);
-                  });
-                }),
-              gap10,
-              if (kode.isEmpty) const EmptyState(icon: Icons.calculate_outlined, title: 'Belum ada resep', message: 'Tekan "Tambah barang".'),
-              if (kode.isNotEmpty)
-                GkList(children: [
-                  for (final k in kode)
-                    Builder(builder: (context) {
-                      final r = rincian[k]!;
-                      final m = r.marginPersen;
-                      return GkTile(
-                        title: gk.db.store.products[k]?.namaBarang ?? k,
-                        sub: 'HPP ${rp(r.total)}/pcs · modal cup ${rp(r.modalCup)}',
-                        onTap: () => _edit(context, k),
-                        trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          if (r.hargaJual != null) Text(rp(r.hargaJual!), style: tB),
-                          if (m != null) MarginBadge(m),
-                          if (_pilihan != _standar)
-                            Text('${r.dibawahTarget ? 'di bawah target · ' : ''}saran ${rp(r.hargaSaran)}', style: TextStyle(fontSize: 11, color: r.dibawahTarget ? GK.redDeep : GK.muted)),
-                        ]),
-                      );
-                    }),
-                ]),
+              if (_pilihan != _standar && adaResep.any((c) => c != _pilihan)) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: GkButton('Salin resep dari customer lain', kind: BtnKind.text, small: true, onTap: () async {
+                    final dari = await pilihDariDaftar(context, 'Salin semua resep dari', [for (final c in adaResep.where((c) => c != _pilihan)) (c, namaCustomer(c))]);
+                    if (dari == null || !context.mounted) return;
+                    await gk.act(context, (r) async => '${await r.salinHppCustomer(dari, _pilihan)} resep disalin').then((m) {
+                      if (m != null && context.mounted) toast(context, m);
+                    });
+                  }),
+                ),
+              ],
+              const SizedBox(height: 10),
+              StitchInfoBanner(
+                text: _pilihan == _standar
+                    ? 'Resep standar dipakai customer yang belum punya resep sendiri. Modal cup selalu dari harga beli di stok.'
+                    : 'Resep khusus customer ini. Harga jual di sini otomatis jadi harga saat membuat invoice untuk customer ini.',
+              ),
             ],
           );
         },

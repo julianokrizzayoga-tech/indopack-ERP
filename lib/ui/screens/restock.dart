@@ -2036,9 +2036,9 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
                       style: tSmall),
                 ),
               gap10,
-              Wrap(spacing: 6, children: [
-                ChoiceTag('Harga per pcs', selected: !b.hargaPerDus, onTap: () => setState(() => b.hargaPerDus = false)),
-                if (b.isi > 1) ChoiceTag('Harga per dus', selected: b.hargaPerDus, onTap: () => setState(() => b.hargaPerDus = true)),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                StitchPillChoice(label: 'Harga per pcs', compact: true, selected: !b.hargaPerDus, onTap: () => setState(() => b.hargaPerDus = false)),
+                if (b.isi > 1) StitchPillChoice(label: 'Harga per dus', compact: true, selected: b.hargaPerDus, onTap: () => setState(() => b.hargaPerDus = true)),
               ]),
               const SizedBox(height: 6),
               GkField(
@@ -2101,7 +2101,7 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
             ),
           ];
         }(),
-        const SectionHeader('Dari supplier'),
+        const StitchSectionHeader('Dari supplier'),
         GkField(
           key: ValueKey(_supplier),
           label: 'Supplier',
@@ -2117,20 +2117,19 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
             });
           },
         ),
-        const SectionHeader('Pencatatan keuangan'),
-        GkCard(
+        const StitchSectionHeader('Pencatatan keuangan'),
+        StitchCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              ChoiceTag('Tempo (hutang supplier)', selected: _bayar == 'TEMPO', onTap: _supplier.isEmpty ? () => toast(context, 'Pilih supplier dulu untuk hutang.') : () => setState(() => _bayar = 'TEMPO')),
-              ChoiceTag('Bayar sekarang (tunai)', selected: _bayar == 'TUNAI', onTap: () => setState(() => _bayar = 'TUNAI')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              StitchPillChoice(label: 'Tempo (hutang supplier)', compact: true, selected: _bayar == 'TEMPO', onTap: _supplier.isEmpty ? () => toast(context, 'Pilih supplier dulu untuk hutang.') : () => setState(() => _bayar = 'TEMPO')),
+              StitchPillChoice(label: 'Bayar sekarang (tunai)', compact: true, selected: _bayar == 'TUNAI', onTap: () => setState(() => _bayar = 'TUNAI')),
             ]),
-            const SizedBox(height: 8),
-            Text(
-              switch (_bayar) {
+            const SizedBox(height: 10),
+            StitchInfoBanner(
+              text: switch (_bayar) {
                 'TUNAI' => 'Kas keluar ${rp(_nilai)} dicatat sebagai Pembelian Stok.',
                 _ => _supplier.isEmpty ? 'Pilih supplier untuk mencatat hutang.' : 'Hutang ${rp(_nilai)} ke $_supplier, menunggu faktur.',
               },
-              style: tSmall,
             ),
             if (gk.db.store.companyProfile?.pkp ?? false) ...[
               gap10,
@@ -2138,14 +2137,15 @@ class _BarangMasukScreenState extends State<BarangMasukScreen> {
             ],
             if (_bayar == 'TUNAI') ...[
               gap10,
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final m in gk.rekening.all.where((m) => m.aktif)) ChoiceTag(m.nama, selected: _rek?.id == m.id, onTap: () => setState(() => _rek = m)),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final m in gk.rekening.all.where((m) => m.aktif))
+                  StitchPillChoice(label: m.nama, compact: true, selected: _rek?.id == m.id, onTap: () => setState(() => _rek = m)),
               ]),
             ],
           ]),
         ),
-        const SectionHeader('Dokumen'),
-        GkCard(
+        const StitchSectionHeader('Dokumen'),
+        StitchCard(
           child: Column(children: [
             GkField(label: 'No. surat jalan / referensi (opsional)', controller: _ref),
             GkTile(

@@ -104,11 +104,6 @@ class _CashflowScreenState extends State<CashflowScreen> {
         final keluar = bulanIni.where((t) => t.tipe == 'KELUAR').fold(0.0, (a, t) => a + t.nominal);
         final saldo = saldoPerRekening();
         final total = saldo.values.fold(0.0, (a, b) => a + b);
-        final perKat = <String, double>{};
-        for (final t in bulanIni.where((t) => t.tipe == 'KELUAR')) {
-          perKat.update(t.kategori, (v) => v + t.nominal, ifAbsent: () => t.nominal);
-        }
-        final kat = perKat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
         final rek = saldo.keys.toList();
         final list = semua.where((t) {
           return switch (_f) { 'Semua' => true, 'Masuk' => t.tipe == 'MASUK', 'Keluar' => t.tipe == 'KELUAR', _ => rekeningTx(t) == _f };
@@ -117,7 +112,6 @@ class _CashflowScreenState extends State<CashflowScreen> {
         for (final t in list) {
           perHari.putIfAbsent(normalTanggal(t.tanggal), () => []).add(t);
         }
-        final warna = [GK.red, GK.amberMid, GK.sky, const Color(0xFFA5A29C)];
         final menunggu = gk.db.store.cashflowTransactions.values.where((t) => t.statusApproval == 'Menunggu Persetujuan').length;
         return GkPage(
           title: 'Arus Kas & Multi-Bank',
@@ -182,89 +176,109 @@ class _CashflowScreenState extends State<CashflowScreen> {
                     label: 'Hutang Piutang',
                     onTap: () => bukaRute(context, 'hutang_piutang'),
                   ),
+                  if (gk.lihatSemua) ...[
+                    const SizedBox(width: 8),
+                    _CashflowQuickPill(
+                      icon: Icons.account_balance_wallet_outlined,
+                      iconColor: GK.ink,
+                      label: 'Modal & Dividen',
+                      onTap: () => bukaRute(context, 'modal'),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  _CashflowQuickPill(
+                    icon: Icons.menu_book_outlined,
+                    iconColor: StitchTokens.primary,
+                    label: 'Jurnal Umum',
+                    onTap: () => bukaRute(context, 'jurnal'),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            // Ringkasan likuiditas bulan ini dalam dua bento mini (Masuk vs Keluar)
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
-                  child: BentoSparklineCard(
-                    isIncome: true,
-                    title: 'Masuk ${bulanPendek[now.month - 1]}',
-                    valueText: rpRingkas(masuk),
-                    series: [masuk * 0.4, masuk * 0.65, masuk * 0.55, masuk * 0.85, masuk],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Mutasi Kas Multi-Bank', style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w800, color: GK.ink)),
+                      Text(
+                        'Masuk ${rpRingkas(masuk)} · Keluar ${rpRingkas(keluar)}',
+                        style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w600, color: GK.muted),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: BentoSparklineCard(
-                    isIncome: false,
-                    title: 'Keluar ${bulanPendek[now.month - 1]}',
-                    valueText: rpRingkas(keluar),
-                    series: [keluar * 0.3, keluar * 0.5, keluar * 0.7, keluar * 0.6, keluar],
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () async {
+                    final pilih = await pilihDariDaftar(context, 'Filter Mutasi Kas', [
+                      ('Semua', 'Semua Bank & Tipe'),
+                      ('Masuk', 'Kas Masuk Saja'),
+                      ('Keluar', 'Kas Keluar Saja'),
+                      for (final r in rek) (r, 'Rekening: $r'),
+                    ]);
+                    if (pilih != null && mounted) setState(() => _f = pilih);
+                  },
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: GK.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: GK.line),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_f == 'Semua' ? 'Semua Bank' : _f, style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: StitchTokens.info)),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: StitchTokens.info),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
-            if (kat.isNotEmpty) ...[
-              const SectionHeader('Keluar per kategori'),
-              GkCard(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  StackedBar([
-                    for (var i = 0; i < kat.length && i < 3; i++) (kat[i].value.round(), warna[i]),
-                    if (kat.length > 3) (kat.skip(3).fold(0.0, (a, e) => a + e.value).round(), warna[3]),
-                  ]),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 14, runSpacing: 6, children: [
-                    for (var i = 0; i < kat.length && i < 4; i++)
-                      Row(mainAxisSize: MainAxisSize.min, children: [
-                        Container(width: 10, height: 10, decoration: BoxDecoration(color: warna[i], borderRadius: BorderRadius.circular(3))),
-                        const SizedBox(width: 6),
-                        Text('${i == 3 ? 'Lain' : kat[i].key} ${(kat[i].value / keluar * 100).round()}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      ]),
-                  ]),
-                ]),
-              ),
-            ],
-            const SizedBox(height: 14),
-            SectionHeader(
-              'Mutasi Kas Multi-Bank',
-              trailing: Text('Selisih ${rpRingkas(masuk - keluar)}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: (masuk - keluar) >= 0 ? GK.ok : GK.redDeep)),
-            ),
-            FilterChips<String>(items: [('Semua', 'Semua', null), ('Masuk', 'Masuk', null), ('Keluar', 'Keluar', null), for (final r in rek) (r, r, null)], value: _f, onChanged: (v) => setState(() => _f = v)),
+            const SizedBox(height: 12),
             for (final e in perHari.entries) ...[
-              SectionHeader(_judulHari(e.key),
-                  trailing: Text(_selisih(e.value), style: tSmall)),
-              GkList(children: [for (final t in e.value) _BarisKas(t)]),
-            ],
-            if (perHari.isEmpty) const EmptyState(icon: Icons.account_balance_wallet_outlined, title: 'Belum ada transaksi', message: 'Pembayaran invoice, hutang dan catat kas manual muncul di sini.'),
-            const SizedBox(height: 16),
-            GkList(children: [
-              GkTile(
-                leading: const IconBox(Icons.menu_book_rounded, soft: Soft.sky),
-                title: 'Lihat jurnal kas & umum',
-                sub: 'Entri pembukuan otomatis',
-                trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
-                onTap: () => bukaRute(context, 'jurnal'),
-              ),
-              if (gk.lihatSemua)
-                GkTile(
-                  leading: const IconBox(Icons.account_balance_wallet_rounded, soft: Soft.ink),
-                  title: 'Modal & dividen',
-                  sub: 'Setoran pemilik, penarikan',
-                  trailing: const OwnerTag(),
-                  onTap: () => bukaRute(context, 'modal'),
+              StitchCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(14, 11, 14, 10),
+                      decoration: BoxDecoration(
+                        color: GK.segBg,
+                        border: Border(bottom: BorderSide(color: GK.line)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _judulHari(e.key),
+                              style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w800, color: GK.ink),
+                            ),
+                          ),
+                          Text(
+                            '${e.value.length} Mutasi · ${_selisih(e.value)}',
+                            style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final (i, t) in e.value.indexed) ...[
+                      if (i > 0) Divider(height: 1, color: GK.line),
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: _BarisKas(t)),
+                    ],
+                  ],
                 ),
-              GkTile(
-                leading: const IconBox(Icons.rule_rounded, soft: Soft.gray),
-                title: 'Rekonsiliasi bank',
-                sub: 'Cocokkan mutasi rekening',
-                trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
-                onTap: () => bukaRute(context, 'rekonsiliasi'),
               ),
-            ]),
+              const SizedBox(height: 12),
+            ],
+            if (perHari.isEmpty)
+              const EmptyState(icon: Icons.account_balance_wallet_outlined, title: 'Belum ada transaksi', message: 'Pembayaran invoice, hutang dan catat kas manual muncul di sini.'),
           ],
         );
       });
@@ -759,85 +773,147 @@ Future<void> catatKasSheet(BuildContext context, {bool masukAwal = false, double
             ],
           ),
         ),
-        gap14,
-        GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true, autofocus: true, onChanged: (_) => set(() {})),
-        gap10,
-        GkField(
-          key: ValueKey(kat),
-          label: 'Kategori',
-          initial: kat,
-          readOnly: true,
-          white: true,
-          icon: Icons.arrow_drop_down_rounded,
-          onTap: () async {
-            const baru = '+ Kategori baru';
-            final k = await pilihDariDaftar(context, 'Pilih kategori', [for (final d in daftar) (d, d), (baru, baru)]);
-            if (k == null) return;
-            final hasil = k == baru && context.mounted ? await _kategoriBaru(context, masuk) : k;
-            if (hasil != null && hasil != baru) set(() => kat = hasil);
-          },
+        const SizedBox(height: 12),
+        StitchCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, autofocus: true, onChanged: (_) => set(() {})),
+            const SizedBox(height: 10),
+            Two(
+              GkField(
+                key: ValueKey(kat),
+                label: 'Kategori',
+                initial: kat,
+                readOnly: true,
+                icon: Icons.keyboard_arrow_down_rounded,
+                onTap: () async {
+                  const baru = '+ Kategori baru';
+                  final k = await pilihDariDaftar(context, 'Pilih kategori', [for (final d in daftar) (d, d), (baru, baru)]);
+                  if (k == null) return;
+                  final hasil = k == baru && context.mounted ? await _kategoriBaru(context, masuk) : k;
+                  if (hasil != null && hasil != baru) set(() => kat = hasil);
+                },
+              ),
+              GkField(
+                label: 'Tanggal',
+                key: ValueKey(tanggal),
+                initial: tglDari(tanggal),
+                readOnly: true,
+                icon: Icons.calendar_today_outlined,
+                onTap: () async {
+                  final t = await pilihTanggal(context, tanggal);
+                  if (t != null) set(() => tanggal = t);
+                },
+              ),
+            ),
+            if (!masuk && gk.repo.kategoriBeban[kat] != null)
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text('Kelompok: ${gk.repo.kategoriBeban[kat]}', style: tSmall)),
+            if (kat == 'Lainnya') ...[const SizedBox(height: 10), GkField(label: 'Nama kategori', controller: katLain)],
+            const SizedBox(height: 12),
+            Text('Rekening Tujuan / Sumber', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.muted)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final m in rekening)
+                  StitchPillChoice(
+                    label: m.nama,
+                    compact: true,
+                    icon: m.tunai ? Icons.payments_outlined : Icons.account_balance_outlined,
+                    selected: rek?.id == m.id,
+                    onTap: () => set(() => rek = m),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            GkField(label: 'Catatan / Rincian', controller: ket, lines: 2),
+            const SizedBox(height: 10),
+            GkButton(
+              foto == null ? 'Foto nota / struk' : 'Nota terlampir',
+              kind: foto == null ? BtnKind.outline : BtnKind.tonal,
+              icon: foto == null ? Icons.photo_camera_outlined : Icons.image_rounded,
+              wide: true,
+              small: true,
+              onTap: () async {
+                if (foto != null) {
+                  showGkSheet<void>(
+                    context,
+                    title: 'Foto Nota',
+                    builder: (ctx) => GkList(children: [
+                      GkTile(
+                        leading: const IconBox(Icons.zoom_in_rounded, soft: Soft.sky),
+                        title: 'Lihat Foto Nota',
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          lihatFotoBukti(context, foto!, judul: 'Foto Nota');
+                        },
+                      ),
+                      GkTile(
+                        leading: const IconBox(Icons.photo_camera_rounded, soft: Soft.amber),
+                        title: 'Ganti Foto',
+                        onTap: () async {
+                          Navigator.pop(ctx);
+                          final f = await ambilFotoBukti(context, judul: 'Foto nota');
+                          if (f != null) set(() => foto = f);
+                        },
+                      ),
+                      GkTile(
+                        leading: const IconBox(Icons.delete_outline_rounded, soft: Soft.red),
+                        title: 'Hapus Foto',
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          set(() => foto = null);
+                        },
+                      ),
+                    ]),
+                  );
+                } else {
+                  final f = await ambilFotoBukti(context, judul: 'Foto nota');
+                  if (f != null) set(() => foto = f);
+                }
+              },
+            ),
+          ]),
         ),
-        if (!masuk && gk.repo.kategoriBeban[kat] != null)
-          Padding(padding: const EdgeInsets.only(top: 6, left: 4), child: Text('Kelompok: ${gk.repo.kategoriBeban[kat]}', style: tSmall)),
-        if (kat == 'Lainnya') ...[gap10, GkField(label: 'Nama kategori', controller: katLain, white: true)],
-        Padding(padding: EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text('Rekening', style: TextStyle(fontSize: 12, color: GK.muted, fontWeight: FontWeight.w600))),
-        Wrap(spacing: 6, runSpacing: 6, children: [for (final m in rekening) ChoiceTag(m.nama, selected: rek?.id == m.id, onTap: () => set(() => rek = m))]),
-        gap10,
-        Two(
-          GkField(label: 'Tanggal', key: ValueKey(tanggal), initial: tglDari(tanggal), readOnly: true, white: true, onTap: () async {
-            final t = await pilihTanggal(context, tanggal);
-            if (t != null) set(() => tanggal = t);
-          }),
-          GkButton(
-            foto == null ? 'Foto nota' : 'Nota terlampir',
-            kind: foto == null ? BtnKind.outline : BtnKind.tonal,
-            icon: foto == null ? Icons.photo_camera_outlined : Icons.image_rounded,
-            onTap: () async {
-              if (foto != null) {
-                showGkSheet<void>(
-                  context,
-                  title: 'Foto Nota',
-                  builder: (ctx) => GkList(children: [
-                    GkTile(
-                      leading: const IconBox(Icons.zoom_in_rounded, soft: Soft.sky),
-                      title: 'Lihat Foto Nota',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        lihatFotoBukti(context, foto!, judul: 'Foto Nota');
-                      },
-                    ),
-                    GkTile(
-                      leading: const IconBox(Icons.photo_camera_rounded, soft: Soft.amber),
-                      title: 'Ganti Foto',
-                      onTap: () async {
-                        Navigator.pop(ctx);
-                        final f = await ambilFotoBukti(context, judul: 'Foto nota');
-                        if (f != null) set(() => foto = f);
-                      },
-                    ),
-                    GkTile(
-                      leading: const IconBox(Icons.delete_outline_rounded, soft: Soft.red),
-                      title: 'Hapus Foto',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        set(() => foto = null);
-                      },
-                    ),
-                  ]),
-                );
-              } else {
-                final f = await ambilFotoBukti(context, judul: 'Foto nota');
-                if (f != null) set(() => foto = f);
-              }
-            },
+        const SizedBox(height: 12),
+        StitchTicketCard(
+          headerTint: masuk ? StitchTokens.successContainer : StitchTokens.stubRose,
+          header: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('STRUK DIGITAL KAS · INDOPACK', style: TextStyle(fontFamily: GK.font, fontSize: 10, fontWeight: FontWeight.w800, color: GK.muted)),
+                    Text(kat, style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                  ],
+                ),
+              ),
+              Pill(masuk ? 'Pemasukan' : 'Pengeluaran', soft: masuk ? Soft.ok : Soft.red),
+            ],
+          ),
+          body: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${tglDari(tanggal)} · ${rek?.nama ?? '-'}', style: tSmall),
+                    if (ket.text.trim().isNotEmpty) Text(ket.text.trim(), maxLines: 1, overflow: TextOverflow.ellipsis, style: tSmall),
+                  ],
+                ),
+              ),
+              Text(
+                rp(nomSekarang),
+                style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w800, color: masuk ? StitchTokens.successDeep : StitchTokens.primary),
+              ),
+            ],
           ),
         ),
-        gap10,
-        GkField(label: 'Catatan', controller: ket, white: true),
-        gap10,
-        const Note('Bayar invoice & hutang dicatat dari menunya masing-masing, bukan di sini.'),
-        const SizedBox(height: 16),
-        GkButton('Simpan', wide: true, onTap: () async {
+        const SizedBox(height: 10),
+        const StitchInfoBanner(text: 'Bayar invoice & hutang dicatat dari menunya masing-masing, bukan di sini.'),
+        const SizedBox(height: 14),
+        GkButton('Simpan', wide: true, icon: Icons.check_circle_outline_rounded, onTap: () async {
           final n = parseAngka(jumlah.text);
           if (n <= 0) return toast(context, 'Isi jumlah.');
           final kategori = kat == 'Lainnya' && katLain.text.trim().isNotEmpty ? katLain.text.trim() : kat;
@@ -1547,11 +1623,13 @@ class _ModalDividenScreenState extends State<ModalDividenScreen> {
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 6,
-                    runSpacing: 6,
+                    runSpacing: 8,
                     children: [
                       for (final m in rekening)
-                        ChoiceTag(
-                          m.nama,
+                        StitchPillChoice(
+                          label: m.nama,
+                          compact: true,
+                          icon: m.tunai ? Icons.payments_outlined : Icons.account_balance_outlined,
                           selected: rekAktif?.id == m.id,
                           onTap: () => setState(() => _rek = m),
                         ),
@@ -1559,13 +1637,13 @@ class _ModalDividenScreenState extends State<ModalDividenScreen> {
                   ),
                   const SizedBox(height: 12),
                   Two(
-                    GkField(label: 'Nominal (Rp)', controller: _jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true),
+                    GkField(label: 'Nominal (Rp)', controller: _jumlah, prefix: 'Rp ', keyboard: TextInputType.number),
                     GkField(
                       key: ValueKey(_tanggal),
                       label: 'Tanggal',
                       initial: tglDari(_tanggal),
                       readOnly: true,
-                      white: true,
+                      icon: Icons.calendar_today_outlined,
                       onTap: () async {
                         final t = await pilihTanggal(context, _tanggal);
                         if (t != null && mounted) setState(() => _tanggal = t);
@@ -1573,7 +1651,7 @@ class _ModalDividenScreenState extends State<ModalDividenScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  GkField(label: 'Keterangan (mis. Ekspansi Rotary / Bagi Hasil)', controller: _ket, white: true),
+                  GkField(label: 'Keterangan (mis. Ekspansi Rotary / Bagi Hasil)', controller: _ket),
                   const SizedBox(height: 14),
                   SizedBox(
                     width: double.infinity,
@@ -1614,9 +1692,34 @@ class _ModalDividenScreenState extends State<ModalDividenScreen> {
                 ],
               ),
             ),
-            SectionHeader('Riwayat Modal & Dividen', trailing: Text('${tx.length} Mutasi', style: tSmall)),
-            if (tx.isEmpty) GkCard(child: Text('Belum ada setoran atau dividen.', style: tMuted)),
-            if (tx.isNotEmpty) GkList(children: [for (final t in tx) _BarisKas(t)]),
+            const SizedBox(height: 14),
+            StitchCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: GK.line))),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text('Riwayat Modal & Dividen', style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                        ),
+                        Text('${tx.length} Mutasi', style: tSmall),
+                      ],
+                    ),
+                  ),
+                  if (tx.isEmpty)
+                    Padding(padding: const EdgeInsets.all(14), child: Text('Belum ada setoran atau dividen.', style: tMuted))
+                  else
+                    for (final (i, t) in tx.indexed) ...[
+                      if (i > 0) Divider(height: 1, color: GK.line),
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: _BarisKas(t)),
+                    ],
+                ],
+              ),
+            ),
           ],
         );
       });
@@ -1937,23 +2040,40 @@ class _KartuCatatMutasi extends StatelessWidget {
           matched: false,
         ),
         if (isi.pilih) ...[
-          gap10,
-          Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            ChoiceTag(isi.kategori ?? 'Pilih kategori', selected: isi.kategori != null, icon: Icons.sell_outlined, onTap: () async {
-              final k = await pilihKategoriKas(context, _mutasiMasuk(x), isi.kategori);
-              if (k != null) {
-                isi.kategori = k;
-                onUbah();
-              }
-            }),
-            if (isi.kategori != null && gk.repo.saranKategoriMutasi(x) == isi.kategori) Text('saran', style: tSmall),
-            if (isi.kategori != null && gk.repo.aturanUntukMutasi(x) == null)
-              GkButton('Jadikan aturan', kind: BtnKind.text, small: true, onTap: () {
-                ubahAturanSheet(context, kataAwal: IndopackRepository.kataKunciMutasi(x.keterangan), masukAwal: _mutasiMasuk(x), kategoriAwal: isi.kategori);
-              }),
-          ]),
-          gap10,
-          GkField(label: 'Keterangan', controller: isi.ket, white: true),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              StitchPillChoice(
+                label: isi.kategori ?? 'Pilih kategori',
+                compact: true,
+                icon: Icons.sell_outlined,
+                selected: isi.kategori != null,
+                onTap: () async {
+                  final k = await pilihKategoriKas(context, _mutasiMasuk(x), isi.kategori);
+                  if (k != null) {
+                    isi.kategori = k;
+                    onUbah();
+                  }
+                },
+              ),
+              if (isi.kategori != null && gk.repo.saranKategoriMutasi(x) == isi.kategori)
+                const Pill('Saran otomatis', soft: Soft.ok),
+              if (isi.kategori != null && gk.repo.aturanUntukMutasi(x) == null)
+                InkWell(
+                  onTap: () => ubahAturanSheet(context, kataAwal: IndopackRepository.kataKunciMutasi(x.keterangan), masukAwal: _mutasiMasuk(x), kategoriAwal: isi.kategori),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Text('Jadikan aturan →', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.red)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          GkField(label: 'Keterangan', controller: isi.ket),
         ],
       ]),
     );

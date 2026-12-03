@@ -8,6 +8,7 @@ import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../widgets.dart';
+import '../widgets/stitch_exact_components.dart';
 
 class ImporIndopackScreen extends StatefulWidget {
   const ImporIndopackScreen({super.key, this.data, this.owner});
@@ -206,17 +207,30 @@ class _ImporIndopackScreenState extends State<ImporIndopackScreen> {
   }
 
   List<Widget> _pilihFile() => [
-        const Note('Pilih dua file template asli tanpa diubah. Yang diimpor hanya posisi awal dan transaksi yang masih terbuka, '
-            'bukan seluruh riwayat: stok awal + mutasi harian, saldo kas, invoice belum lunas, hutang supplier belum lunas.'),
-        gap14,
         if (gk.repo.appSudahBerisiData) ...[
           const GkBanner(icon: Icons.warning_amber_rounded, text: 'App sudah berisi data. Data yang sudah ada tidak diubah; cek hasilnya baik-baik.'),
-          gap14,
+          const SizedBox(height: 12),
         ],
-        _FileTile('File pembukuan', 'PEMBUKUAN INDOPACK LESTARI.xlsx', _pembukuan?.nama, () => _pilih(true)),
-        gap10,
-        _FileTile('File stok', 'STOCK_CUP_INDOPACK_LESTARI.xlsx', _stok?.nama, () => _pilih(false)),
-        gap14,
+        StitchCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('1. Siapkan & Unggah Berkas', style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                  ),
+                  const Pill('Template .XLSX', soft: Soft.gray),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _FileTile('File pembukuan', 'PEMBUKUAN INDOPACK LESTARI.xlsx', _pembukuan?.nama, () => _pilih(true)),
+              const SizedBox(height: 10),
+              _FileTile('File stok', 'STOCK_CUP_INDOPACK_LESTARI.xlsx', _stok?.nama, () => _pilih(false)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         GkButton('Baca & cek', icon: Icons.fact_check_outlined, wide: true, onTap: _pembukuan != null && _stok != null ? _baca : null),
       ];
 
@@ -287,14 +301,54 @@ class _FileTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GkList(children: [
-        GkTile(
-          leading: IconBox(nama == null ? Icons.upload_file_rounded : Icons.check_circle_rounded, soft: nama == null ? Soft.gray : Soft.ok),
-          title: judul,
-          sub: nama ?? contoh,
-          trailing: GkButton(nama == null ? 'Pilih' : 'Ganti', kind: BtnKind.tonal, small: true, onTap: onTap),
+  Widget build(BuildContext context) {
+    final ready = nama != null;
+    return Material(
+      color: ready ? StitchTokens.successContainer : StitchTokens.stubRose,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: ready ? const Color(0xFF86EFAC) : const Color(0xFFFDA4AF), width: 1.2),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: ready ? const Color(0xFFBBF7D0) : const Color(0xFFFECDD3)),
+                ),
+                child: Icon(
+                  ready ? Icons.check_circle_rounded : Icons.upload_file_rounded,
+                  size: 20,
+                  color: ready ? StitchTokens.successDeep : StitchTokens.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(judul, style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                    const SizedBox(height: 2),
+                    Text(nama ?? contoh, maxLines: 1, overflow: TextOverflow.ellipsis, style: tSmall),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              GkButton(ready ? 'Ganti' : 'Pilih', kind: ready ? BtnKind.outline : BtnKind.filled, small: true, onTap: onTap),
+            ],
+          ),
         ),
-      ]);
+      ),
+    );
+  }
 }
 
 class _Banding extends StatelessWidget {

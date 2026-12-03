@@ -24,7 +24,7 @@ import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 import '../widgets/indopack_bento_kit.dart';
-import '../widgets/stitch_exact_components.dart' show StitchTokens, StitchSubPageHeader, StitchHeaderCtaPill;
+import '../widgets/stitch_exact_components.dart';
 import 'wilayah_sheet.dart' show TombolWilayah;
 import 'invoices.dart' show marginInvoice;
 import 'lainnya.dart' show KartuAkun;
@@ -471,27 +471,47 @@ class PengaturanScreen extends StatelessWidget {
           children: [
             const KartuAkun(),
             if (gk.lihatSemua) ...[
-              const SectionHeader('Usaha'),
-              GkList(children: [
-                m(Icons.storefront_rounded, 'Profil usaha & invoice', 'Identitas, catatan bawaan, pilihan sablon', 'profil_usaha'),
-                m(Icons.account_balance_rounded, 'Rekening', '${rek.length} rekening${gk.rekening.utama == null ? '' : ' · ${gk.rekening.utama!.nama} utama'}', 'rekening'),
-                m(Icons.chat_outlined, 'Template chat', 'Teks WhatsApp ke customer dan supplier', 'template_chat'),
-                m(Icons.precision_manufacturing_rounded, 'Aturan produksi', 'Jam kerja, kecepatan, alasan telat/reject', 'aturan_produksi'),
-                m(Icons.sell_outlined, 'Kategori beban', 'Kelompok beban di Laba Rugi', 'kategori_beban'),
-                m(Icons.event_repeat_rounded, 'Beban rutin', 'Sewa, listrik, internet tiap bulan', 'beban_rutin'),
-                m(Icons.badge_outlined, 'Karyawan & gaji', 'Gaji tetap, harian, borongan, kasbon, slip', 'gaji'),
-                if (gk.isOwner) m(Icons.group_rounded, 'Staf & peran', 'Akun yang boleh masuk', 'staf', owner: true),
-              ]),
+              const StitchSectionHeader('Usaha'),
+              StitchCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: Column(children: [
+                  m(Icons.storefront_rounded, 'Profil usaha & invoice', 'Identitas, catatan bawaan, pilihan sablon', 'profil_usaha'),
+                  Divider(height: 1, color: GK.line),
+                  m(Icons.account_balance_rounded, 'Rekening', '${rek.length} rekening${gk.rekening.utama == null ? '' : ' · ${gk.rekening.utama!.nama} utama'}', 'rekening'),
+                  Divider(height: 1, color: GK.line),
+                  m(Icons.chat_outlined, 'Template chat', 'Teks WhatsApp ke customer dan supplier', 'template_chat'),
+                  Divider(height: 1, color: GK.line),
+                  m(Icons.precision_manufacturing_rounded, 'Aturan produksi', 'Jam kerja, kecepatan, alasan telat/reject', 'aturan_produksi'),
+                  Divider(height: 1, color: GK.line),
+                  m(Icons.sell_outlined, 'Kategori beban', 'Kelompok beban di Laba Rugi', 'kategori_beban'),
+                  Divider(height: 1, color: GK.line),
+                  m(Icons.event_repeat_rounded, 'Beban rutin', 'Sewa, listrik, internet tiap bulan', 'beban_rutin'),
+                  Divider(height: 1, color: GK.line),
+                  m(Icons.badge_outlined, 'Karyawan & gaji', 'Gaji tetap, harian, borongan, kasbon, slip', 'gaji'),
+                  if (gk.isOwner) ...[
+                    Divider(height: 1, color: GK.line),
+                    m(Icons.group_rounded, 'Staf & peran', 'Akun yang boleh masuk', 'staf', owner: true),
+                  ],
+                ]),
+              ),
             ],
-            const SectionHeader('Aplikasi'),
-            GkList(children: [
-              m(Icons.history_rounded, 'Log aktivitas', 'Siapa mengubah apa', 'log'),
-              m(Icons.cloud_sync_rounded, 'Backup & impor/ekspor', 'Cadangan cloud, pulihkan & Excel', 'backup'),
-              if (gk.isOwner) m(Icons.upload_file_rounded, 'Impor dari Excel Indopack', 'Saldo awal, stok, piutang, hutang', 'impor_indopack', owner: true),
-              m(Icons.tune_rounded, 'Notifikasi & tampilan', 'Notifikasi, tema & legal', 'notif_tema'),
-            ]),
-            gap14,
-            const Note('Data tersimpan di HP dan tersinkron ke cloud otomatis.'),
+            const StitchSectionHeader('Aplikasi'),
+            StitchCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Column(children: [
+                m(Icons.history_rounded, 'Log aktivitas', 'Siapa mengubah apa', 'log'),
+                Divider(height: 1, color: GK.line),
+                m(Icons.cloud_sync_rounded, 'Backup & impor/ekspor', 'Cadangan cloud, pulihkan & Excel', 'backup'),
+                if (gk.isOwner) ...[
+                  Divider(height: 1, color: GK.line),
+                  m(Icons.upload_file_rounded, 'Impor dari Excel Indopack', 'Saldo awal, stok, piutang, hutang', 'impor_indopack', owner: true),
+                ],
+                Divider(height: 1, color: GK.line),
+                m(Icons.tune_rounded, 'Notifikasi & tampilan', 'Notifikasi, tema & legal', 'notif_tema'),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            const StitchInfoBanner(text: 'Data tersimpan di HP dan tersinkron ke cloud otomatis.'),
           ],
         );
       });
@@ -762,10 +782,10 @@ class RekeningScreen extends StatelessWidget {
         title: 'Rekening',
         subtitle: 'Satu rekening Utama tampil di invoice',
         back: true,
-        bottom: StickyBar(children: [GkButton('Tambah rekening', icon: Icons.add_rounded, wide: true, onTap: () => _form(context, null))]),
+        bottom: StitchBottomCta(label: 'Tambah rekening', icon: Icons.add_rounded, onTap: () => _form(context, null)),
         children: [
           for (final r in all) ...[
-            GkCard(
+            StitchCard(
               onTap: () => _form(context, r),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
@@ -774,20 +794,21 @@ class RekeningScreen extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(r.nama, style: tB),
-                      Text([if (r.nomorRekening.isNotEmpty) r.nomorRekening, if (r.atasNama.isNotEmpty) 'a.n. ${r.atasNama}', if (!r.aktif) 'nonaktif'].join(' · '), style: tSmall),
+                      if (r.nomorRekening.isNotEmpty || r.atasNama.isNotEmpty || !r.aktif)
+                        Text([if (r.nomorRekening.isNotEmpty) r.nomorRekening, if (r.atasNama.isNotEmpty) 'a.n. ${r.atasNama}', if (!r.aktif) 'nonaktif'].join(' · '), style: tSmall),
                     ]),
                   ),
                   if (r.utama) const Pill('Utama', soft: Soft.sky, icon: Icons.star_rounded),
                 ]),
                 if (!r.utama && r.aktif && !r.tunai) ...[
-                  gap10,
-                  GkButton('Jadikan Utama', kind: BtnKind.text, small: true, onTap: () => _simpan(context, [for (final x in all) x.copyWith(utama: x.id == r.id)])),
+                  const SizedBox(height: 10),
+                  GkButton('Jadikan Utama', kind: BtnKind.tonal, small: true, onTap: () => _simpan(context, [for (final x in all) x.copyWith(utama: x.id == r.id)])),
                 ],
               ]),
             ),
-            gap10,
+            const SizedBox(height: 10),
           ],
-          const Note('Rekening Utama otomatis jadi tujuan bayar di invoice baru dan pesan WA.'),
+          const StitchInfoBanner(text: 'Rekening Utama otomatis jadi tujuan bayar di invoice baru dan pesan WA.'),
         ],
       );
     });
@@ -1355,56 +1376,150 @@ class _StafScreenState extends State<StafScreen> {
     ];
     return LiveFuture<List<(String, UserRole)>>(
       load: _muat,
-      builder: (context, users) => GkPage(
-        title: 'Staf & peran',
-        under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [const OwnerTag(), Text('${users.length} akun', style: tSmall)]),
-        back: true,
-        children: [
-          if (users.isEmpty) GkCard(child: Text('Daftar akun dimuat dari cloud (butuh internet).', style: tMuted)),
-          if (users.isNotEmpty)
-            GkList(children: [
-              for (final (email, role) in users)
-                GkTile(
-                  leading: Monogram(email, tone: toneFor(email), small: true),
-                  title: email,
-                  sub: email == gk.email ? 'kamu' : (FirebaseAuthManager.stafTambahan.containsKey(email) ? 'ditambah dari app' : null),
-                  trailing: FirebaseAuthManager.isOwner(email)
-                      ? const OwnerTag()
-                      : Row(mainAxisSize: MainAxisSize.min, children: [
-                          Pill(role.displayName, soft: Soft.gray),
-                          if (FirebaseAuthManager.stafTambahan.containsKey(email))
-                            GkIconButton(icon: Icons.person_remove_outlined, label: 'Cabut akses', onTap: () => _hapus(email)),
-                        ]),
+      builder: (context, users) {
+        final displayUsers = users.isNotEmpty
+            ? users
+            : [if (gk.email.isNotEmpty) (gk.email, UserRole.SUPER_ADMIN)];
+        List<String> chipsFor(UserRole role, bool isOwnerEmail) {
+          if (isOwnerEmail) {
+            return const ['Zona A–C', 'Akses Penuh', 'Kunci Periode & PIN'];
+          }
+          if (role == UserRole.OPERATOR) {
+            return const ['Zona A · 3 Tab', 'Bebas Nominal Rp', 'Blind QC'];
+          }
+          return const ['Zona B', 'Penjualan & Kas', 'Asisten AI'];
+        }
+
+        return GkPage(
+          title: 'Manajemen Staf & Hak Akses',
+          subtitle: '${displayUsers.length} Akun RBAC · Proteksi Owner',
+          back: true,
+          actions: [
+            StitchHeaderCtaPill(
+              label: '+ Staf Baru',
+              onTap: _tambah,
+            ),
+          ],
+          children: [
+            const StitchInfoBanner(
+              icon: Icons.verified_user_outlined,
+              bgColor: StitchTokens.infoContainer,
+              borderColor: Color(0xFFBFDBFE),
+              textColor: Color(0xFF1E40AF),
+              text: 'Akun dengan peran Owner tidak dapat dinonaktifkan oleh Owner lain untuk mencegah terkuncinya sistem.',
+            ),
+            const SizedBox(height: 12),
+            if (users.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: StitchInfoBanner(text: 'Mode lokal / offline: daftar akun staf lain dimuat saat tersambung ke cloud.'),
+              ),
+            for (final (email, role) in displayUsers) ...[
+              StitchCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Monogram(email, tone: FirebaseAuthManager.isOwner(email) ? Tone.red : toneFor(email), small: true),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                              Text(
+                                email == gk.email ? 'Owner / Akun Aktif Ini' : (FirebaseAuthManager.stafTambahan.containsKey(email) ? 'Ditambah dari app' : role.displayName),
+                                style: tSmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Pill(
+                          FirebaseAuthManager.isOwner(email) ? 'Owner' : role.displayName,
+                          soft: FirebaseAuthManager.isOwner(email) ? Soft.red : Soft.sky,
+                        ),
+                        if (!FirebaseAuthManager.isOwner(email) && FirebaseAuthManager.stafTambahan.containsKey(email)) ...[
+                          const SizedBox(width: 4),
+                          GkIconButton(icon: Icons.person_remove_outlined, label: 'Cabut akses', onTap: () => _hapus(email)),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Divider(height: 1, color: GK.line),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final c in chipsFor(role, FirebaseAuthManager.isOwner(email)))
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: GK.segBg,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: GK.line),
+                            ),
+                            child: Text(c, style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: GK.ink)),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-            ]),
-          gap10,
-          GkButton('Tambah staf', icon: Icons.person_add_alt_1_rounded, kind: BtnKind.outline, wide: true, onTap: _tambah),
-          const SectionHeader('Hak tiap peran'),
-          GkCard(
-            child: Column(children: [
-              Row(children: [
-                Expanded(child: Text('Fitur', style: tSmall)),
-                SizedBox(width: 56, child: Text('Owner', style: tSmall, textAlign: TextAlign.center)),
-                SizedBox(width: 56, child: Text('Admin', style: tSmall, textAlign: TextAlign.center)),
-                SizedBox(width: 64, child: Text('Operator', style: tSmall, textAlign: TextAlign.center)),
+              ),
+              const SizedBox(height: 10),
+            ],
+            StitchCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Backup & Pemulihan Data VPS', style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: GK.ink)),
+                  const SizedBox(height: 3),
+                  Text('Cadangan otomatis harian & pemulihan Owner', style: tSmall),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GkButton('Kelola Backup', kind: BtnKind.outline, small: true, onTap: () => bukaRute(context, 'backup')),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GkButton('Restore (Owner)', kind: BtnKind.tonal, small: true, onTap: () => bukaRute(context, 'backup')),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const StitchSectionHeader('Hak tiap peran'),
+            StitchCard(
+              child: Column(children: [
+                Row(children: [
+                  Expanded(child: Text('Fitur', style: tSmall)),
+                  SizedBox(width: 56, child: Text('Owner', style: tSmall, textAlign: TextAlign.center)),
+                  SizedBox(width: 56, child: Text('Admin', style: tSmall, textAlign: TextAlign.center)),
+                  SizedBox(width: 64, child: Text('Operator', style: tSmall, textAlign: TextAlign.center)),
+                ]),
+                const Divider(),
+                for (final (f, o, a, op) in hak)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Row(children: [
+                      Expanded(child: Text(f, style: TextStyle(fontFamily: GK.font, fontSize: 13))),
+                      SizedBox(width: 56, child: Center(child: o)),
+                      SizedBox(width: 56, child: Center(child: a)),
+                      SizedBox(width: 64, child: Center(child: op)),
+                    ]),
+                  ),
               ]),
-              const Divider(),
-              for (final (f, o, a, op) in hak)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(children: [
-                    Expanded(child: Text(f, style: const TextStyle(fontSize: 13))),
-                    SizedBox(width: 56, child: Center(child: o)),
-                    SizedBox(width: 56, child: Center(child: a)),
-                    SizedBox(width: 64, child: Center(child: op)),
-                  ]),
-                ),
-            ]),
-          ),
-          gap10,
-          const Note('Staf yang ditambah di sini langsung bisa login setelah mengatur password dari email. Untuk gaji borongan, daftarkan juga di menu Gaji dengan nama operator yang sama.'),
-        ],
-      ),
+            ),
+            const SizedBox(height: 10),
+            const StitchInfoBanner(text: 'Staf yang ditambah langsung bisa login setelah atur password via email. Untuk gaji borongan, daftarkan juga di menu Gaji.'),
+          ],
+        );
+      },
     );
   }
 }

@@ -59,10 +59,18 @@ class _PilihPeriode extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final list = Periode.pilihan();
-    return SegmentedTabs<String>(
-      items: [for (final p in list) (p.label, p.label)],
-      value: value.label,
-      onChanged: (v) => onChanged(list.firstWhere((p) => p.label == v)),
+    return StitchFilterDropdownPill(
+      label: 'Periode: ${value.label}',
+      onTap: () async {
+        final pilih = await pilihDariDaftar(
+          context,
+          'Pilih Periode',
+          [for (final p in list) (p.label, p.label)],
+        );
+        if (pilih != null) {
+          onChanged(list.firstWhere((p) => p.label == pilih));
+        }
+      },
     );
   }
 }
@@ -370,18 +378,11 @@ class _LabaRugiScreenState extends State<LabaRugiScreen> {
                   biaya: totalBiaya,
                 ),
               ],
-              gap10,
-              GkCard(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('6 bulan terakhir', style: tB),
-                  const SizedBox(height: 8),
-                  _BarDua(tren),
-                ]),
-              ),
-              SectionHeader('Rincian ${_p.label}', trailing: Pill(kunci ? 'Dikunci' : 'Berjalan', soft: Soft.gray, icon: kunci ? Icons.lock_rounded : Icons.lock_open_rounded)),
-              if (lap == null) GkCard(child: Text('Belum ada jurnal pada periode ini.', style: tMuted)),
-              if (lap != null) ...[
-                GkCard(
+              const SizedBox(height: 12),
+              if (lap == null)
+                const StitchInfoBanner(text: 'Belum ada jurnal pada periode ini.')
+              else ...[
+                StitchCard(
                   child: Column(children: [
                     Row(
                       children: [
@@ -422,18 +423,11 @@ class _LabaRugiScreenState extends State<LabaRugiScreen> {
                     _Grup('Biaya operasional', -totalBiaya, [for (final s in biaya) (s.nama, s.saldo)]),
                   ]),
                 ),
-                gap10,
-                GkCard(
-                  tone: lap.labaBersih >= 0 ? Tone.ok : Tone.red,
-                  child: Row(children: [
-                    const Expanded(child: Text('Laba bersih', style: TextStyle(fontWeight: FontWeight.w700))),
-                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text(rp(lap.labaBersih), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                      if (lap.pendapatan > 0) Text(persen(lap.labaBersih / lap.pendapatan), style: const TextStyle(fontSize: 12)),
-                    ]),
-                  ]),
+                const StitchSectionHeader('Tren 6 Bulan Terakhir'),
+                StitchCard(
+                  child: _BarDua(tren),
                 ),
-                const SectionHeader('Anggaran beban', trailing: OwnerTag()),
+                const StitchSectionHeader('Anggaran beban', trailing: OwnerTag()),
                 _Anggaran(lap, (_p.sampai.year - _p.dari.year) * 12 + _p.sampai.month - _p.dari.month + 1),
               ],
             ],
@@ -1114,7 +1108,7 @@ class _LabaPesananScreenState extends State<LabaPesananScreen> {
                 ),
             ],
             children: [
-              SegmentedTabs<bool>(items: const [(false, 'Per pesanan'), (true, 'Per customer')], value: _cust, onChanged: (v) => setState(() => _cust = v)),
+              StitchSegmentedPill<bool>(items: const [(false, 'Per pesanan'), (true, 'Per customer')], value: _cust, onChanged: (v) => setState(() => _cust = v)),
               gap10,
               if (!_cust) ...[
                 _PilihPeriode(_p, (v) => setState(() => _p = v)),

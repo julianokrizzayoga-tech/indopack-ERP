@@ -747,8 +747,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                     style: FilledButton.styleFrom(
                       backgroundColor: GK.red,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      textStyle: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700),
+                      shape: const StadiumBorder(),
+                      textStyle: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800),
                     ),
                     onPressed: () => bukaRute(context, 'invoice_untuk:${c.id}'),
                     icon: const Icon(Icons.bolt_rounded, size: 18),
@@ -771,16 +771,16 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                       children: [
                         InkWell(
                           onTap: () => Navigator.maybePop(context),
-                          borderRadius: BorderRadius.circular(10),
+                          customBorder: const CircleBorder(),
                           child: Container(
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: GK.segBg,
-                              borderRadius: BorderRadius.circular(10),
+                              color: GK.surface,
+                              shape: BoxShape.circle,
                               border: Border.all(color: GK.line),
                             ),
-                            child: Icon(Icons.arrow_back_rounded, size: 20, color: GK.ink),
+                            child: Icon(Icons.arrow_back_rounded, size: 19, color: GK.ink),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -792,13 +792,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                                 'Detail Mitra & Kontrak',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w700, color: GK.ink),
+                                style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w800, color: GK.ink),
                               ),
                               Text(
                                 dibuat == null ? 'Kode: ${c.id}' : 'Kode: ${c.id} · Sejak ${bulanPendek[dibuat.month - 1]} ${dibuat.year}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 11, color: GK.muted),
+                                style: TextStyle(fontFamily: GK.font, fontSize: 11, color: GK.muted),
                               ),
                             ],
                           ),
@@ -806,11 +806,11 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                         const SizedBox(width: 8),
                         InkWell(
                           onTap: () => bukaWa(context, c.phone),
-                          borderRadius: BorderRadius.circular(10),
+                          customBorder: const CircleBorder(),
                           child: Container(
                             width: 38,
                             height: 38,
-                            decoration: BoxDecoration(color: GK.okSoft, borderRadius: BorderRadius.circular(10)),
+                            decoration: BoxDecoration(color: GK.okSoft, shape: BoxShape.circle),
                             child: Icon(Icons.chat_outlined, size: 18, color: GK.okDeep),
                           ),
                         ),
@@ -829,13 +829,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                               if (context.mounted) toast(context, 'Gagal export: $e');
                             }
                           },
-                          borderRadius: BorderRadius.circular(10),
+                          customBorder: const CircleBorder(),
                           child: Container(
                             width: 38,
                             height: 38,
                             decoration: BoxDecoration(
-                              color: GK.segBg,
-                              borderRadius: BorderRadius.circular(10),
+                              color: GK.surface,
+                              shape: BoxShape.circle,
                               border: Border.all(color: GK.line),
                             ),
                             child: Icon(Icons.table_chart_outlined, size: 18, color: GK.ink),
@@ -844,13 +844,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                         const SizedBox(width: 6),
                         InkWell(
                           onTap: () => bukaRute(context, 'customer_edit:${c.id}'),
-                          borderRadius: BorderRadius.circular(10),
+                          customBorder: const CircleBorder(),
                           child: Container(
                             width: 38,
                             height: 38,
                             decoration: BoxDecoration(
-                              color: GK.segBg,
-                              borderRadius: BorderRadius.circular(10),
+                              color: GK.surface,
+                              shape: BoxShape.circle,
                               border: Border.all(color: GK.line),
                             ),
                             child: Icon(Icons.edit_outlined, size: 18, color: GK.ink),
@@ -979,7 +979,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        UnderlineTabs<String>(
+                        StitchSegmentedPill<String>(
                           items: const [('Ringkas', 'Ringkas'), ('Pesanan', 'Pesanan'), ('Harga', 'Harga khusus')],
                           value: _tab,
                           onChanged: (v) => setState(() => _tab = v),
@@ -1207,37 +1207,91 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                             ),
                           ],
                           const SizedBox(height: 12),
-                          SectionHeader('Kebiasaan & Profil', trailing: Text('otomatis', style: tSmall)),
-                          GkCard(
-                            child: Column(children: [
-                              if (kb.barang.isNotEmpty) KV('Produk favorit', gk.db.store.products[kb.barang.first]?.namaBarang ?? kb.barang.first),
-                              if (jeda != null) KV('Repeat', 'tiap ±$jeda hari'),
-                              if (jeda != null && sejak != null) KV('Pesan lagi kira-kira', tgl(DateTime.now().add(Duration(days: (jeda - sejak).clamp(0, 365))))),
-                              KV('PIC', c.namaCustomer),
-                              if ((c.phone ?? '').isNotEmpty) KV('WhatsApp', c.phone!),
-                              if ((c.lokasi ?? '').isNotEmpty) KV('Kota', c.lokasi!),
-                              if ((c.jenisUsaha ?? '').isNotEmpty) KV('Jenis usaha', c.jenisUsaha!),
-                              if (terminDariNama(c.terminDefault) case final t?) KV('Default pembayaran', t.label),
-                              if ((c.marketing ?? '').isNotEmpty) KV('Marketing', c.marketing!),
-                              if ((c.email ?? '').isNotEmpty) KV('Email', c.email!),
-                              if ((c.npwp ?? '').isNotEmpty) KV('NPWP', c.npwp!),
-                            ]),
+                          _BentoCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Kebiasaan & Profil',
+                                        style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(color: GK.okSoft, borderRadius: BorderRadius.circular(999)),
+                                      child: Text('Otomatis', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: GK.okDeep)),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Divider(height: 1, color: GK.line),
+                                const SizedBox(height: 4),
+                                if (kb.barang.isNotEmpty) KV('Produk favorit', gk.db.store.products[kb.barang.first]?.namaBarang ?? kb.barang.first),
+                                if (jeda != null) KV('Repeat', 'tiap ±$jeda hari'),
+                                if (jeda != null && sejak != null) KV('Pesan lagi kira-kira', tgl(DateTime.now().add(Duration(days: (jeda - sejak).clamp(0, 365))))),
+                                KV('PIC', c.namaCustomer),
+                                if ((c.phone ?? '').isNotEmpty) KV('WhatsApp', c.phone!),
+                                if ((c.lokasi ?? '').isNotEmpty) KV('Kota', c.lokasi!),
+                                if ((c.jenisUsaha ?? '').isNotEmpty) KV('Jenis usaha', c.jenisUsaha!),
+                                if (terminDariNama(c.terminDefault) case final t?) KV('Default pembayaran', t.label),
+                                if ((c.marketing ?? '').isNotEmpty) KV('Marketing', c.marketing!),
+                                if ((c.email ?? '').isNotEmpty) KV('Email', c.email!),
+                                if ((c.npwp ?? '').isNotEmpty) KV('NPWP', c.npwp!),
+                              ],
+                            ),
                           ),
                           if (desain.isNotEmpty) ...[
-                            const SectionHeader('Desain / logo'),
-                            GkList(children: [
-                              for (final dz in desain)
-                                GkTile(
-                                  leading: const IconBox(Icons.image_outlined, soft: Soft.sky),
-                                  title: dz.ringkasanBarang.isEmpty ? 'Logo' : dz.ringkasanBarang,
-                                  subWidget: Row(children: [DocNumber(dz.nomorInvoice), Text(' · ${tglDari(normalTanggal(dz.tanggal))}', style: tSmall)]),
-                                  onTap: () => bukaRute(context, 'order:${dz.invoiceId}'),
-                                ),
-                            ]),
+                            const SizedBox(height: 12),
+                            _BentoCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text('Desain / Logo Sablon', style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                                      ),
+                                      Pill('${desain.length} desain', soft: Soft.sky),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  for (final (idx, dz) in desain.indexed) ...[
+                                    if (idx > 0) Divider(height: 12, color: GK.line),
+                                    InkWell(
+                                      onTap: () => bukaRute(context, 'order:${dz.invoiceId}'),
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 4),
+                                        child: Row(
+                                          children: [
+                                            const IconBox(Icons.image_outlined, soft: Soft.sky),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(dz.ringkasanBarang.isEmpty ? 'Logo' : dz.ringkasanBarang, style: tB),
+                                                  const SizedBox(height: 2),
+                                                  Row(children: [DocNumber(dz.nomorInvoice), Text(' · ${tglDari(normalTanggal(dz.tanggal))}', style: tSmall)]),
+                                                ],
+                                              ),
+                                            ),
+                                            Icon(Icons.chevron_right_rounded, size: 18, color: GK.muted),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ],
                           OrangKontakSection(bacaOrangKontak(c.kontakLain), (l) => gk.repo.saveCustomer(c.copyWith(kontakLain: tulisOrangKontak(l)))),
                           TugasSection(refTipe: refCustomer, refId: c.id),
-                          const SectionHeader('Riwayat perubahan'),
+                          const StitchSectionHeader('Riwayat perubahan'),
                           RiwayatDokumen([c.id]),
                         ],
                         if (_tab == 'Pesanan') ...[

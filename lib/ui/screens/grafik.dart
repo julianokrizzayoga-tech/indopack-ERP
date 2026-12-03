@@ -9,6 +9,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import '../widgets/stitch_exact_components.dart';
 
 class GrafikScreen extends StatefulWidget {
   const GrafikScreen(this.jenis, {super.key});
@@ -90,7 +91,7 @@ class _GrafikScreenState extends State<GrafikScreen> {
                 _ => s.nilai.every((v) => v.abs() < 0.5) ? Text('Belum ada data.', style: tMuted) : _Batang(s.label, s.nilai, nilai),
               },
             ),
-            if (s.keterangan != null) ...[gap10, Note(s.keterangan!)],
+            if (s.keterangan != null) ...[const SizedBox(height: 10), StitchInfoBanner(text: s.keterangan!)],
             if (s.rincian.isNotEmpty) ...[
               const SectionHeader('Komposisi & Rincian'),
               GkCard(

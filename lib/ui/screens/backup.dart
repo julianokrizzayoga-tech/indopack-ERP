@@ -10,6 +10,7 @@ import '../../core/stock_repository.dart';
 import '../app.dart';
 import '../kit.dart';
 import '../nav.dart';
+import '../widgets/stitch_exact_components.dart';
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
@@ -263,14 +264,14 @@ class _BackupScreenState extends State<BackupScreen> {
         ),
 
         // Daftar Pulihkan
-        const SectionHeader('Pulihkan'),
+        const StitchSectionHeader('Pulihkan'),
         if (_memuatCadangan)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
             child: Center(child: CircularProgressIndicator()),
           )
         else if (_cadangan.isEmpty)
-          GkCard(
+          StitchCard(
             child: Row(
               children: [
                 const IconBox(Icons.cloud_off_rounded, soft: Soft.gray),
@@ -321,8 +322,8 @@ class _BackupScreenState extends State<BackupScreen> {
           ),
 
         // Impor & ekspor
-        const SectionHeader('Impor & ekspor'),
-        GkCard(
+        const StitchSectionHeader('Impor & ekspor'),
+        StitchCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: Column(
             children: [
@@ -352,8 +353,8 @@ class _BackupScreenState extends State<BackupScreen> {
             ],
           ),
         ),
-        const SectionHeader('Mulai pemakaian'),
-        GkCard(
+        const StitchSectionHeader('Mulai pemakaian'),
+        StitchCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: GkTile(
             leading: const IconBox(Icons.delete_sweep_outlined, soft: Soft.red),

@@ -107,9 +107,9 @@ class _TindakLanjutScreenState extends State<TindakLanjutScreen> {
   List<Widget> _daftarTagih(BuildContext context, List<ItemTagih> antrean) {
     final rek = gk.rekening.utama;
     return [
-      const Note('Muncul otomatis: H-1 pengingat, H+3 lewat tempo, H+7 tagihan tegas, H+14 eskalasi ke Owner. Sudah lunas = hilang sendiri.'),
-      gap10,
-      if (antrean.isEmpty) GkCard(child: Text('Tidak ada tagihan yang perlu diingatkan hari ini.', style: tMuted)),
+      const StitchInfoBanner(text: 'Muncul otomatis: H-1 pengingat, H+3 lewat tempo, H+7 tagihan tegas, H+14 eskalasi ke Owner. Sudah lunas = hilang sendiri.'),
+      const SizedBox(height: 10),
+      if (antrean.isEmpty) const StitchInfoBanner(text: 'Tidak ada tagihan yang perlu diingatkan hari ini.'),
       for (final x in antrean) ...[
         Builder(builder: (context) {
           final nama = namaCustomer(x.invoice.customerId);
@@ -210,9 +210,18 @@ class _TindakLanjutScreenState extends State<TindakLanjutScreen> {
 
   List<Widget> _daftarTugas(BuildContext context, List<AktivitasEntity> tugas) => [
         GkButton('Tambah tugas', icon: Icons.add_rounded, kind: BtnKind.outline, wide: true, onTap: () => tugasSheet(context)),
-        gap10,
-        if (tugas.isEmpty) GkCard(child: Text('Tidak ada tugas terbuka.', style: tMuted)),
-        if (tugas.isNotEmpty) GkList(children: [for (final a in tugas) _TileTugas(a)]),
+        const SizedBox(height: 10),
+        if (tugas.isEmpty) const StitchInfoBanner(text: 'Tidak ada tugas terbuka saat ini.'),
+        if (tugas.isNotEmpty)
+          StitchCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Column(children: [
+              for (final (i, a) in tugas.indexed) ...[
+                if (i > 0) Divider(height: 1, color: GK.line),
+                _TileTugas(a),
+              ],
+            ]),
+          ),
       ];
 }
 

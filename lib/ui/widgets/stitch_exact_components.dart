@@ -2078,3 +2078,473 @@ class StitchBottomSummaryDock extends StatelessWidget {
     );
   }
 }
+
+// ───────────────────────── Pure Stitch Shared Primitives ─────────────────────────
+
+/// Kartu putih Stitch (borderRadius 20, border hairline #D5DCE4, bayangan lembut).
+class StitchCard extends StatelessWidget {
+  const StitchCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 20,
+    this.color,
+    this.borderColor,
+    this.onTap,
+    this.header,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final double radius;
+  final Color? color;
+  final Color? borderColor;
+  final VoidCallback? onTap;
+  final Widget? header;
+
+  @override
+  Widget build(BuildContext context) {
+    final deco = BoxDecoration(
+      color: color ?? StitchTokens.surface,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: borderColor ?? StitchTokens.border, width: 1),
+      boxShadow: const [BoxShadow(color: Color(0x0A18181B), blurRadius: 12, offset: Offset(0, 3))],
+    );
+    final body = header == null
+        ? Padding(padding: padding, child: child)
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header!,
+              Padding(padding: padding, child: child),
+            ],
+          );
+    return Container(
+      decoration: deco,
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(radius), child: body),
+      ),
+    );
+  }
+}
+
+/// Header bagian ala Stitch dengan judul tegas dan tautan kanan opsional.
+class StitchSectionHeader extends StatelessWidget {
+  const StitchSectionHeader(this.title, {super.key, this.actionLabel, this.onAction, this.trailing});
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontFamily: GK.font, fontSize: 14.5, fontWeight: FontWeight.w800, color: GK.ink),
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+          if (actionLabel != null && onAction != null)
+            InkWell(
+              onTap: onAction,
+              borderRadius: BorderRadius.circular(999),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      actionLabel!,
+                      style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: StitchTokens.primary),
+                    ),
+                    const SizedBox(width: 3),
+                    const Icon(Icons.arrow_forward_rounded, size: 14, color: StitchTokens.primary),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Banner informasi lembut bergaya Stitch (tanpa teks abu polos di luar kartu).
+class StitchInfoBanner extends StatelessWidget {
+  const StitchInfoBanner({
+    super.key,
+    required this.text,
+    this.icon = Icons.info_outline_rounded,
+    this.bgColor,
+    this.borderColor,
+    this.textColor,
+    this.trailing,
+    this.onTap,
+  });
+
+  final String text;
+  final IconData icon;
+  final Color? bgColor;
+  final Color? borderColor;
+  final Color? textColor;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = bgColor ?? (GK.gelap ? StitchTokens.infoContainer.withValues(alpha: 0.14) : const Color(0xFFF8FAFC));
+    final bd = borderColor ?? (GK.gelap ? GK.line : const Color(0xFFE2E8F0));
+    final fg = textColor ?? (GK.gelap ? GK.muted : const Color(0xFF475569));
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: bd)),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 17, color: textColor ?? StitchTokens.info)),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  text,
+                  style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w600, height: 1.4, color: fg),
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opsi pilihan pill Stitch tanpa lingkaran radio Material.
+class StitchPillChoice extends StatelessWidget {
+  const StitchPillChoice({
+    super.key,
+    required this.label,
+    required this.selected,
+    this.onTap,
+    this.subtitle,
+    this.badge,
+    this.icon,
+    this.compact = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+  final String? subtitle;
+  final String? badge;
+  final IconData? icon;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    if (compact) {
+      return Material(
+        color: selected ? StitchTokens.primary : GK.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+          side: BorderSide(color: selected ? StitchTokens.primary : GK.line),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 15, color: selected ? Colors.white : GK.muted),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: GK.font,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : GK.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      color: selected ? StitchTokens.stubRose : GK.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: selected ? StitchTokens.primary : GK.line, width: selected ? 1.5 : 1),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: selected ? StitchTokens.primary.withValues(alpha: 0.12) : GK.segBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 17, color: selected ? StitchTokens.primary : GK.muted),
+                ),
+                const SizedBox(width: 11),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontFamily: GK.font,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? StitchTokens.primaryDeep : GK.ink,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(subtitle!, style: TextStyle(fontFamily: GK.font, fontSize: 11.5, color: GK.muted)),
+                      ),
+                  ],
+                ),
+              ),
+              if (badge != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  badge!,
+                  style: TextStyle(
+                    fontFamily: GK.font,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? StitchTokens.primaryDeep : GK.muted,
+                  ),
+                ),
+              ],
+              if (selected) ...[
+                const SizedBox(width: 8),
+                const Icon(Icons.check_circle_rounded, size: 18, color: StitchTokens.primary),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dock CTA bawah penuh gaya Stitch (putih, batas atas hairline, tombol pill merah/hijau).
+class StitchBottomCta extends StatelessWidget {
+  const StitchBottomCta({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.color,
+    this.secondaryLabel,
+    this.secondaryOnTap,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final IconData? icon;
+  final Color? color;
+  final String? secondaryLabel;
+  final VoidCallback? secondaryOnTap;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = color ?? StitchTokens.primary;
+    final enabled = onTap != null && !busy;
+    final primaryBtn = FilledButton.icon(
+      onPressed: enabled ? onTap : null,
+      icon: busy
+          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+          : (icon != null ? Icon(icon, size: 18) : const SizedBox.shrink()),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      style: FilledButton.styleFrom(
+        backgroundColor: bg,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        shape: const StadiumBorder(),
+        textStyle: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800),
+      ),
+    );
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.paddingOf(context).bottom),
+      decoration: BoxDecoration(
+        color: GK.surface,
+        border: Border(top: BorderSide(color: GK.line)),
+        boxShadow: const [BoxShadow(color: Color(0x0D18181B), blurRadius: 12, offset: Offset(0, -3))],
+      ),
+      child: secondaryLabel == null
+          ? SizedBox(width: double.infinity, child: primaryBtn)
+          : Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: secondaryOnTap,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: GK.ink,
+                      side: BorderSide(color: GK.line),
+                      minimumSize: const Size(0, 48),
+                      shape: const StadiumBorder(),
+                      textStyle: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700),
+                    ),
+                    child: Text(secondaryLabel!, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: primaryBtn),
+              ],
+            ),
+    );
+  }
+}
+
+/// Pembungkus field/dropdown dengan label bersih di atas kotak (gaya Stitch, tanpa floating border cut).
+class StitchFieldBox extends StatelessWidget {
+  const StitchFieldBox({super.key, required this.label, required this.child, this.trailing});
+  final String label;
+  final Widget child;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.muted),
+              ),
+            ),
+            if (trailing != null) ?trailing,
+          ],
+        ),
+        const SizedBox(height: 6),
+        child,
+      ],
+    );
+  }
+}
+
+/// Kartu tiket berlubang sisi ala Stitch (header pastel dengan gelombang/ikon + garis putus + body putih).
+class StitchTicketCard extends StatelessWidget {
+  const StitchTicketCard({
+    super.key,
+    required this.header,
+    required this.body,
+    this.headerTint = StitchTokens.infoContainer,
+    this.onTap,
+  });
+
+  final Widget header;
+  final Widget body;
+  final Color headerTint;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return StitchCard(
+      padding: EdgeInsets.zero,
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+            color: headerTint,
+            child: header,
+          ),
+          _StitchPerforatedLine(),
+          Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 14), child: body),
+        ],
+      ),
+    );
+  }
+}
+
+class _StitchPerforatedLine extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 16,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          LayoutBuilder(
+            builder: (_, c) {
+              const dashW = 5.0;
+              const gapW = 4.0;
+              final count = (c.maxWidth / (dashW + gapW)).floor();
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < count; i++)
+                    Container(
+                      width: dashW,
+                      height: 1.2,
+                      margin: EdgeInsets.only(right: i == count - 1 ? 0 : gapW),
+                      color: StitchTokens.borderDashed,
+                    ),
+                ],
+              );
+            },
+          ),
+          Positioned(
+            left: -8,
+            child: Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(color: GK.ground, shape: BoxShape.circle),
+            ),
+          ),
+          Positioned(
+            right: -8,
+            child: Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(color: GK.ground, shape: BoxShape.circle),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

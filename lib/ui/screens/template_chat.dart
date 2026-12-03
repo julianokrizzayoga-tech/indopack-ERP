@@ -84,16 +84,31 @@ class TemplateChatScreen extends StatelessWidget {
                 ],
               ),
             ),
-            gap14,
-            GkList(children: [
-              for (final t in daftarTemplateChat)
-                GkTile(
-                  title: t.judul,
-                  sub: tersimpan.containsKey(t.id) ? 'Sudah diubah' : 'Teks bawaan',
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _UbahTemplate(t))),
-                ),
-            ]),
+            const SizedBox(height: 14),
+            StitchCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Column(children: [
+                for (final (i, t) in daftarTemplateChat.indexed) ...[
+                  if (i > 0) Divider(height: 1, color: GK.line),
+                  GkTile(
+                    title: t.judul,
+                    sub: tersimpan.containsKey(t.id) ? 'Sudah diubah · custom' : 'Teks bawaan',
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (tersimpan.containsKey(t.id))
+                          const Padding(
+                            padding: EdgeInsets.only(right: 6),
+                            child: Pill('Custom', soft: Soft.ok),
+                          ),
+                        Icon(Icons.chevron_right_rounded, color: GK.muted),
+                      ],
+                    ),
+                    onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _UbahTemplate(t))),
+                  ),
+                ],
+              ]),
+            ),
           ],
         );
       });
@@ -131,14 +146,22 @@ class _UbahTemplateState extends State<_UbahTemplate> {
   @override
   Widget build(BuildContext context) => GkPage(
         title: widget.t.judul,
+        subtitle: 'Editor Template WhatsApp',
         back: true,
-        bottom: StickyBar(children: [GkButton('Simpan', icon: Icons.check_rounded, wide: true, busy: _busy, onTap: _simpan)]),
+        bottom: StitchBottomCta(label: 'Simpan Perubahan Template', icon: Icons.check_rounded, busy: _busy, onTap: _simpan),
         children: [
-          GkField(label: 'Isi chat', controller: _teks, lines: 10),
-          gap10,
-          const Note('Kosongkan lalu simpan untuk kembali ke teks bawaan.'),
-          const SectionHeader('Kolom yang bisa dipakai'),
-          GkCard(
+          StitchCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GkField(label: 'Isi Pesan Template', controller: _teks, lines: 8),
+                const SizedBox(height: 10),
+                const StitchInfoBanner(text: 'Kosongkan lalu simpan untuk kembali ke teks bawaan.'),
+              ],
+            ),
+          ),
+          const StitchSectionHeader('Variabel yang bisa dipakai'),
+          StitchCard(
             child: Column(children: [
               for (final e in widget.t.kolom.entries) KV('{${e.key}}', e.value),
             ]),

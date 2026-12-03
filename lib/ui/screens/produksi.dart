@@ -371,17 +371,40 @@ class _ProduksiScreenState extends State<ProduksiScreen> {
                         ),
                       ),
                       if (terancam.isNotEmpty) ...[
-                        gap14,
-                        GkCard(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            GkBanner(
-                              icon: Icons.warning_amber_rounded,
-                              soft: Soft.red,
-                              text: '${terancam.length} tugas diperkirakan lewat deadline: ${terancam.map((t) => t.task.nomorTask).take(4).join(', ')}${terancam.length > 4 ? ', …' : ''}.',
-                            ),
-                            const SizedBox(height: 6),
-                            Text('Pilihan: tambah lembur (Atur jam), geser tugas yang prioritasnya rendah ke slot lain, atau kabari customer perkiraan baru.', style: tSmall),
-                          ]),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: StitchTokens.stubRose,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 1),
+                                child: Icon(Icons.warning_amber_rounded, size: 19, color: StitchTokens.primary),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${terancam.length} tugas diperkirakan lewat deadline: ${terancam.map((t) => t.task.nomorTask).take(4).join(', ')}${terancam.length > 4 ? ', …' : ''}.',
+                                      style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w800, color: StitchTokens.primaryDeep),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Pilihan: tambah lembur (Atur jam), geser tugas prioritas rendah, atau kabari customer perkiraan baru.',
+                                      style: TextStyle(fontFamily: GK.font, fontSize: 11.5, color: GK.muted, height: 1.35),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                       if (kendala.isNotEmpty) ...[
@@ -790,23 +813,76 @@ class _KartuTugas extends StatelessWidget {
             Container(
               width: double.infinity,
               color: GK.segBg,
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              child: Row(
                 children: [
-                  if (!proses && t.urgency != 'Urgent' && !gk.isOperator)
-                    GkButton('Urgent', kind: BtnKind.text, icon: Icons.bolt_rounded, onTap: () => urgentDialog(context, t)),
-                  if (!proses && !gk.isOperator)
-                    GkButton('Slot', kind: BtnKind.text, icon: Icons.view_timeline_outlined, onTap: () => pindahSlotSheet(context, j, jadwal)),
-                  GkIconButton(icon: Icons.report_problem_outlined, label: 'Ada kendala', onTap: () => kendalaSheet(context, t)),
+                  if (!proses && t.urgency != 'Urgent' && !gk.isOperator) ...[
+                    InkWell(
+                      onTap: () => urgentDialog(context, t),
+                      borderRadius: BorderRadius.circular(999),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.bolt_rounded, size: 15, color: GK.red),
+                            const SizedBox(width: 3),
+                            Text('Urgent', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.red)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  if (!proses && !gk.isOperator) ...[
+                    InkWell(
+                      onTap: () => pindahSlotSheet(context, j, jadwal),
+                      borderRadius: BorderRadius.circular(999),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.view_timeline_outlined, size: 15, color: GK.red),
+                            const SizedBox(width: 4),
+                            Text('Slot', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.red)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  InkWell(
+                    onTap: () => kendalaSheet(context, t),
+                    customBorder: const CircleBorder(),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(color: GK.surface, shape: BoxShape.circle, border: Border.all(color: GK.line)),
+                      child: Icon(Icons.report_problem_outlined, size: 16, color: GK.ink),
+                    ),
+                  ),
+                  const Spacer(),
                   if (proses) ...[
                     GkButton('Belum selesai', kind: BtnKind.outline, small: true, onTap: () => progresSheet(context, t)),
+                    const SizedBox(width: 6),
                     GkButton('Telat?', kind: BtnKind.outline, small: true, onTap: () => alasanTelatSheet(context, t)),
+                    const SizedBox(width: 6),
                     GkButton('Selesai', small: true, icon: Icons.done_all_rounded, onTap: () => selesaiSheet(context, t)),
                   ] else
-                    GkButton('Mulai', kind: BtnKind.outline, small: true, icon: Icons.play_arrow_rounded, onTap: () => mulaiTugas(context, t)),
+                    FilledButton.icon(
+                      onPressed: () => mulaiTugas(context, t),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                      label: const Text('Mulai'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: GK.red,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: const StadiumBorder(),
+                        textStyle: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w800),
+                      ),
+                    ),
                 ],
               ),
             ),
