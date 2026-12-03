@@ -17,7 +17,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
-import '../widgets/indopack_bento_kit.dart';
+import '../widgets/stitch_exact_components.dart';
 import 'wilayah_sheet.dart' show TombolWilayah;
 import 'buat_invoice.dart' show Termin, TerminX, namaMarketing, terminDariNama;
 import 'ekspor.dart' show bagikanXlsx;
@@ -2079,6 +2079,29 @@ class SuppliersScreen extends StatefulWidget {
 class _SuppliersScreenState extends State<SuppliersScreen> {
   String _q = '', _f = 'Semua';
 
+  void _pilihKategori(BuildContext context) {
+    showGkSheet<void>(
+      context,
+      title: 'Filter Kategori Supplier',
+      builder: (ctx) => Column(
+        children: [
+          for (final j in const ['Semua', 'Barang', 'Jasa sablon', 'Marketing'])
+            ListTile(
+              dense: true,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              tileColor: _f == j ? GK.redSoft : null,
+              title: Text(j, style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: _f == j ? FontWeight.w700 : FontWeight.w500, color: _f == j ? GK.red : GK.ink)),
+              trailing: _f == j ? Icon(Icons.check_rounded, size: 18, color: GK.red) : null,
+              onTap: () {
+                setState(() => _f = j);
+                Navigator.pop(ctx);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
         final semua = gk.db.store.suppliers.values.toList()..sort((a, b) => a.nama.toLowerCase().compareTo(b.nama.toLowerCase()));
@@ -2086,93 +2109,261 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
         final total = hutang.values.fold(0.0, (a, b) => a + b);
         final q = _q.toLowerCase();
         final list = semua.where((s) => (_f == 'Semua' || _jenisSupplier(s) == _f) && (q.isEmpty || '${s.nama} ${s.pic ?? ''} ${s.catatan ?? ''}'.toLowerCase().contains(q))).toList();
-        return GkPage(
-          title: 'Supplier',
-          subtitle: '${semua.length} supplier · hutang ${rpRingkas(total)}',
-          back: true,
-          actions: [GkIconButton(icon: Icons.swap_horiz_rounded, label: 'Hutang Piutang', onTap: () => bukaRute(context, 'hutang_piutang'))],
-          bottom: StickyBar(children: [GkButton('Tambah supplier', icon: Icons.add_business_rounded, wide: true, onTap: () => bukaRute(context, 'supplier_baru'))]),
-          children: [
-            IndoPackHeroCutoutCard(
-              title: 'Mitra & Supplier',
-              heroValue: rpRingkas(total),
-              subtitle: '${semua.length} supplier terdaftar · Total hutang usaha',
-              trendLabel: total > 0 ? 'Ada Hutang' : 'Lunas',
-              metrics: [
-                (label: 'Total Mitra', value: '${semua.length}'),
-                (label: 'Barang', value: '${semua.where((s) => _jenisSupplier(s) == 'Barang').length}'),
-                (label: 'Sablon/Mkt', value: '${semua.where((s) => _jenisSupplier(s) != 'Barang').length}'),
-              ],
-            ),
-            gap14,
-            GkSearch(hint: 'Cari supplier', onChanged: (v) => setState(() => _q = v)),
-            gap10,
-            FilterChips<String>(items: [for (final j in const ['Semua', 'Barang', 'Jasa sablon', 'Marketing']) (j, j, null)], value: _f, onChanged: (v) => setState(() => _f = v)),
-            gap10,
-            if (_f == 'Marketing' && list.isNotEmpty) ...[
-              GkCard(
-                leaf: true,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Row(
-                  children: [
-                    const IconBox(Icons.picture_as_pdf_rounded, soft: Soft.red),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Surat Penunjukan Marketing', style: tB),
-                          Text('${list.length} personel marketing terdaftar · 1 halaman per orang', style: tSmall),
-                        ],
-                      ),
-                    ),
-                    GkButton(
-                      'Cetak Semua',
-                      icon: Icons.print_rounded,
-                      small: true,
-                      kind: BtnKind.tonal,
-                      onTap: () {
-                        final agents = list.map((m) => MarketingAgentData(
-                          id: m.id,
-                          nama: m.nama,
-                          alamat: m.alamat.isEmpty ? 'Padang, Sumatera Barat' : m.alamat,
-                          noHp: m.kontak ?? '-',
-                          wilayah: (m.catatan != null && m.catatan!.trim().isNotEmpty) ? m.catatan! : 'SUMATERA BARAT',
-                        )).toList();
-                        PdfService.printSuratMarketingPdf(
-                          daftarMarketing: agents,
-                          template: SuratMarketingTemplate.load(localDb: gk.local, profile: gk.db.store.companyProfile, utama: gk.rekening.utama),
-                        );
-                      },
+        final penawarans = gk.db.store.penawaranSuppliers.values.where((p) => p.harga > 0).toList()..sort((a, b) => a.harga.compareTo(b.harga));
+        final poCounts = <String, int>{};
+        for (final p in gk.db.store.purchaseOrders.values) {
+          poCounts[p.supplierId] = (poCounts[p.supplierId] ?? 0) + 1;
+        }
+
+        return Scaffold(
+          backgroundColor: GK.ground,
+          body: SafeArea(
+            child: Column(
+              children: [
+                StitchSubPageHeader(
+                  title: 'Master Supplier',
+                  subtitle: '${semua.length} Mitra · Hutang ${rpRingkas(total)}',
+                  actions: [
+                    StitchHeaderIconBtn(
+                      icon: Icons.swap_horiz_rounded,
+                      tooltip: 'Hutang Piutang',
+                      onTap: () => bukaRute(context, 'hutang_piutang'),
                     ),
                   ],
-                ),
-              ),
-              gap10,
-            ],
-            if (list.isEmpty) const EmptyState(icon: Icons.store_outlined, title: 'Tidak ada supplier', message: 'Tambah supplier dari tombol di bawah.'),
-            if (list.isNotEmpty)
-              GkList(children: [
-                for (final s in list)
-                  GkTile(
-                    leading: Monogram(s.nama, tone: toneFor(s.nama), small: true),
-                    title: s.nama,
-                    subWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(
-                        [
-                          _jenisSupplier(s),
-                          if (s.tarifSablonPerPcs > 0) '${rp(s.tarifSablonPerPcs)}/cup',
-                          s.terminHari > 0 ? 'tempo ${s.terminHari}' : 'COD',
-                        ].join(' · '),
-                        style: tSmall,
-                      ),
-                      if (hutang[s.id]! > 0) ...[const SizedBox(height: 4), Pill('Hutang ${rpRingkas(hutang[s.id]!)}', soft: Soft.red)],
-                    ]),
-                    trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
-                    onTap: () => bukaRute(context, 'supplier:${s.id}'),
+                  cta: StitchHeaderCtaPill(
+                    label: '+ Supplier',
+                    onTap: () => bukaRute(context, 'supplier_baru'),
                   ),
-              ]),
-          ],
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                    children: [
+                      GkSearch(hint: 'Cari nama supplier, PIC, atau produk...', onChanged: (v) => setState(() => _q = v)),
+                      const SizedBox(height: 10),
+                      StitchFilterDropdownPill(
+                        label: 'Kategori: $_f',
+                        onTap: () => _pilihKategori(context),
+                      ),
+                      if (penawarans.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: StitchTokens.successContainer,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFBBF7D0)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Komparasi Harga Penawaran Terbaru (${penawarans.first.kodeBarang})',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w800, color: StitchTokens.successDeep),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Pill('Harga Terbaik', soft: Soft.ok),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              for (var i = 0; i < penawarans.take(2).length; i++) ...[
+                                if (i > 0) const SizedBox(height: 6),
+                                Builder(builder: (_) {
+                                  final pw = penawarans[i];
+                                  final supObj = semua.where((x) => x.nama == pw.supplier).firstOrNull;
+                                  final selisih = i == 0 && penawarans.length > 1 ? penawarans[1].harga - pw.harga : 0.0;
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: i == 0 ? StitchTokens.successDeep : GK.line,
+                                        width: i == 0 ? 1.5 : 1,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(pw.supplier, style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w700, color: GK.ink)),
+                                              Text(
+                                                '${supObj != null ? 'Tempo ${supObj.terminHari} Hari' : 'Penawaran aktif'} · Berlaku ${tglDari(normalTanggal(pw.berlakuSampai))}',
+                                                style: TextStyle(fontSize: 10.5, color: GK.muted),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Column(
+                                          crossAxisAlignment: CrossAxisAlignment.end,
+                                          children: [
+                                            Text(
+                                              '${rp(pw.harga)} / pcs',
+                                              style: TextStyle(
+                                                fontFamily: GK.font,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w800,
+                                                color: i == 0 ? StitchTokens.successDeep : GK.ink,
+                                              ),
+                                            ),
+                                            if (selisih > 0)
+                                              Container(
+                                                margin: const EdgeInsets.only(top: 3),
+                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                decoration: BoxDecoration(color: StitchTokens.successContainer, borderRadius: BorderRadius.circular(999)),
+                                                child: Text('Hemat ${rp(selisih)}/pcs', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: StitchTokens.successDeep)),
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (_f == 'Marketing' && list.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        GkCard(
+                          leaf: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              const IconBox(Icons.picture_as_pdf_rounded, soft: Soft.red),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Surat Penunjukan Marketing', style: tB),
+                                    Text('${list.length} personel marketing terdaftar · 1 halaman per orang', style: tSmall),
+                                  ],
+                                ),
+                              ),
+                              GkButton(
+                                'Cetak Semua',
+                                icon: Icons.print_rounded,
+                                small: true,
+                                kind: BtnKind.tonal,
+                                onTap: () {
+                                  final agents = list.map((m) => MarketingAgentData(
+                                    id: m.id,
+                                    nama: m.nama,
+                                    alamat: m.alamat.isEmpty ? 'Padang, Sumatera Barat' : m.alamat,
+                                    noHp: m.kontak ?? '-',
+                                    wilayah: (m.catatan != null && m.catatan!.trim().isNotEmpty) ? m.catatan! : 'SUMATERA BARAT',
+                                  )).toList();
+                                  PdfService.printSuratMarketingPdf(
+                                    daftarMarketing: agents,
+                                    template: SuratMarketingTemplate.load(localDb: gk.local, profile: gk.db.store.companyProfile, utama: gk.rekening.utama),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      if (list.isEmpty)
+                        const EmptyState(icon: Icons.store_outlined, title: 'Tidak ada supplier', message: 'Tambah supplier dari tombol + Supplier di kanan atas.')
+                      else
+                        for (final s in list) ...[
+                          Container(
+                            decoration: BoxDecoration(
+                              color: GK.surface,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: GK.line),
+                              boxShadow: const [BoxShadow(color: Color(0x0A18181B), blurRadius: 10, offset: Offset(0, 3))],
+                            ),
+                            child: InkWell(
+                              onTap: () => bukaRute(context, 'supplier:${s.id}'),
+                              borderRadius: BorderRadius.circular(20),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Monogram(s.nama, tone: toneFor(s.nama), small: true),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(s.nama, style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w800, color: GK.ink)),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                '${s.alamat.isEmpty ? 'Indonesia' : s.alamat.split(',').first}${(s.pic ?? '').isNotEmpty ? ' · PIC: ${s.pic}' : ''}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(fontSize: 11.5, color: GK.muted),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                children: [
+                                                  Pill(_jenisSupplier(s), soft: Soft.gray),
+                                                  Pill(s.terminHari > 0 ? 'Tempo ${s.terminHari} Hr' : 'COD', soft: Soft.sky),
+                                                  if (hutang[s.id]! > 0) Pill('Hutang ${rpRingkas(hutang[s.id]!)}', soft: Soft.red),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Icon(Icons.chevron_right_rounded, color: GK.hint),
+                                      ],
+                                    ),
+                                  ),
+                                  Divider(height: 1, color: GK.line),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            'Total PO: ${poCounts[s.id] ?? poCounts[s.nama] ?? 0}×${s.tarifSablonPerPcs > 0 ? ' · ${rp(s.tarifSablonPerPcs)}/cup' : ''}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: GK.muted),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        StitchHeaderCtaPill(
+                                          label: 'Buat PO Baru',
+                                          icon: Icons.arrow_forward_rounded,
+                                          onTap: () => bukaRute(context, 'po_untuk:${s.id}'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       });
 }

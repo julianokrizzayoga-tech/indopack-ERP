@@ -14,7 +14,7 @@ import '../data.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../ocr.dart';
-import '../widgets/indopack_bento_kit.dart';
+import '../widgets/stitch_exact_components.dart' show StitchTokens;
 
 const _labelBayar = ['DP', 'Pembayaran 2', 'Pelunasan'];
 
@@ -371,16 +371,30 @@ Future<void> returSheet(BuildContext context, InvoiceWithDetails d) {
       final total = jual + rusak;
       final nilai = total * item.hargaSatuan * (1 - d.invoice.diskonPersen / 100);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        IndoPackHeroCutoutCard(
-          title: 'Retur Customer · ${d.invoice.nomorInvoice}',
-          heroValue: total > 0 ? '−${rp(nilai)}' : 'Rp 0',
-          subtitle: '${item.namaBarang} · Credit Note / Potong Piutang',
-          trendLabel: 'RMA Aktif',
-          metrics: [
-            (label: 'Terkirim', value: '${angka(item.qty)} pcs'),
-            (label: 'Layak Jual', value: angka(jual)),
-            (label: 'Rusak', value: angka(rusak)),
-          ],
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: GK.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: GK.line),
+          ),
+          child: Row(
+            children: [
+              const IconBox(Icons.assignment_return_outlined, soft: Soft.red),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.namaBarang, maxLines: 1, overflow: TextOverflow.ellipsis, style: tB),
+                    const SizedBox(height: 2),
+                    Text('${d.invoice.nomorInvoice} · Terkirim ${angka(item.qty)} pcs', style: tSmall),
+                  ],
+                ),
+              ),
+              Pill('RMA Aktif', soft: Soft.red),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         if (d.items.length > 1) ...[
@@ -413,7 +427,31 @@ Future<void> returSheet(BuildContext context, InvoiceWithDetails d) {
           for (final a in alasanList) ChoiceTag(a, selected: alasan == a, onTap: () => set(() => alasan = a)),
         ]),
         const SizedBox(height: 12),
-        Note('Tagihan berkurang ${rp(nilai)}. Bila sudah dibayar lebih, selisihnya jadi kredit customer (refund atau potong pesanan berikutnya) di Hutang Piutang.'),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: StitchTokens.stubRose,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: StitchTokens.primary.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Potong Sisa Piutang (Credit Note)', style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: StitchTokens.primary)),
+                    const SizedBox(height: 2),
+                    Text('Bila sudah lunas, selisihnya jadi kredit customer.', style: tSmall),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(total > 0 ? '−${rp(nilai)}' : 'Rp 0', style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: StitchTokens.primary)),
+            ],
+          ),
+        ),
         const SizedBox(height: 18),
         GkButton(
           'Simpan retur ${angka(total)} pcs',

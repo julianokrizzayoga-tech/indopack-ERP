@@ -374,8 +374,8 @@ class _MaintenanceSplitCard extends StatelessWidget {
                                 border: Border.all(color: accent.withValues(alpha: 0.25)),
                               ),
                               child: Text(
-                                isDone ? 'Selesai Servis ✓' : 'Terkunci Servis',
-                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: isDone ? StitchTokens.successDeep : StitchTokens.warningInk),
+                                isDone ? 'Selesai Servis' : 'Terkunci Servis',
+                                style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: isDone ? StitchTokens.successDeep : StitchTokens.warningInk),
                               ),
                             ),
                           ],
@@ -459,7 +459,14 @@ class _MaintenanceSplitCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      child: const Text('Tandai Selesai ✓', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Tandai Selesai', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700)),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.check_rounded, size: 14),
+                        ],
+                      ),
                     )
                   else
                     OutlinedButton(

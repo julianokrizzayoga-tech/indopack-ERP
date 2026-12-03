@@ -9,7 +9,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
-import '../widgets/indopack_bento_kit.dart';
+import '../widgets/stitch_exact_components.dart';
 import '../../core/template_chat.dart';
 import 'kontak.dart' show bukaWa;
 import 'order_sheets.dart' show pilihTanggal;
@@ -38,22 +38,61 @@ class _TindakLanjutScreenState extends State<TindakLanjutScreen> {
           subtitle: 'Tagihan dan tugas yang perlu dikerjakan',
           back: true,
           children: [
-            IndoPackHeroCutoutCard(
-              title: 'Tindak Lanjut & Tagihan',
-              heroValue: gk.isOperator ? '${tugas.length} Tugas' : rpRingkas(antrean.fold(0.0, (a, x) => a + x.sisa)),
-              subtitle: gk.isOperator
-                  ? '${tugas.length} tugas operasional terbuka'
-                  : '${antrean.length} tagihan jatuh tempo · ${tugas.length} tugas terbuka',
-              trendLabel: antrean.any((x) => x.info.eskalasi) ? 'Perlu Eskalasi' : 'Terkendali',
-              metrics: [
-                (label: 'Tagihan', value: '${antrean.length}'),
-                (label: 'Eskalasi', value: '${antrean.where((x) => x.info.eskalasi).length}'),
-                (label: 'Tugas', value: '${tugas.length}'),
-              ],
+            // Stitch 59: Kartu Obsidian Tindak Lanjut & Tagihan
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF18181B),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: const [BoxShadow(color: Color(0x1E000000), blurRadius: 16, offset: Offset(0, 6))],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          gk.isOperator ? '${tugas.length} Tugas Operasional' : '${antrean.length} Tagihan Jatuh Tempo',
+                          style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.72)),
+                        ),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            gk.isOperator ? '${tugas.length} Tugas' : rp(antrean.fold(0.0, (a, x) => a + x.sisa)),
+                            style: const TextStyle(fontFamily: GK.font, fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white, fontFeatures: [FontFeature.tabularFigures()]),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: antrean.any((x) => x.info.eskalasi) ? const Color(0xFF7F1D1D) : const Color(0xFF064E3B),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          antrean.any((x) => x.info.eskalasi) ? '${antrean.where((x) => x.info.eskalasi).length} Eskalasi' : 'Terkendali',
+                          style: const TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFFA7F3D0)),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text('${tugas.length} Tugas Terbuka', style: TextStyle(fontFamily: GK.font, fontSize: 11, color: Colors.white.withValues(alpha: 0.7))),
+                    ],
+                  ),
+                ],
+              ),
             ),
             gap14,
             if (!gk.isOperator) ...[
-              SegmentedTabs<_Tab>(
+              StitchSegmentedPill<_Tab>(
                 items: [(_Tab.tagih, 'Penagihan · ${antrean.length}'), (_Tab.tugas, 'Tugas · ${tugas.length}')],
                 value: _tab,
                 onChanged: (t) => setState(() => _tab = t),
@@ -65,22 +104,109 @@ class _TindakLanjutScreenState extends State<TindakLanjutScreen> {
         );
       });
 
-  List<Widget> _daftarTagih(BuildContext context, List<ItemTagih> antrean) => [
-        const Note('Muncul otomatis: H-1 pengingat, H+3 lewat tempo, H+7 tagihan tegas, H+14 eskalasi ke Owner. Sudah lunas = hilang sendiri.'),
-        gap10,
-        if (antrean.isEmpty) GkCard(child: Text('Tidak ada tagihan yang perlu diingatkan hari ini.', style: tMuted)),
-        if (antrean.isNotEmpty)
-          GkList(children: [
-            for (final x in antrean)
-              GkTile(
-                leading: IconBox(x.info.eskalasi ? Icons.priority_high_rounded : Icons.request_quote_rounded, soft: x.tingkat >= 2 ? Soft.red : Soft.amber),
-                title: namaCustomer(x.invoice.customerId),
-                sub: '${x.invoice.nomorInvoice} · sisa ${rp(x.sisa)} · ${x.telatHari > 0 ? 'telat ${x.telatHari} hari' : (x.telatHari == 0 ? 'jatuh tempo hari ini' : 'jatuh tempo besok')}',
-                trailing: Pill(x.info.label, soft: x.tingkat >= 2 ? Soft.red : Soft.amber),
-                onTap: () => _tagihSheet(context, x),
-              ),
-          ]),
-      ];
+  List<Widget> _daftarTagih(BuildContext context, List<ItemTagih> antrean) {
+    final rek = gk.rekening.utama;
+    return [
+      const Note('Muncul otomatis: H-1 pengingat, H+3 lewat tempo, H+7 tagihan tegas, H+14 eskalasi ke Owner. Sudah lunas = hilang sendiri.'),
+      gap10,
+      if (antrean.isEmpty) GkCard(child: Text('Tidak ada tagihan yang perlu diingatkan hari ini.', style: tMuted)),
+      for (final x in antrean) ...[
+        Builder(builder: (context) {
+          final nama = namaCustomer(x.invoice.customerId);
+          final preview = PengingatTagihan.pesanTingkat(
+            x.tingkat,
+            nama,
+            'pesanan ${x.invoice.nomorInvoice}',
+            x.sisa,
+            x.jatuhTempo,
+            x.telatHari,
+            isoTgl(DateTime.now()),
+            rek == null || rek.nomorRekening.isEmpty ? null : RekeningWa(rek.nama, rek.nomorRekening, rek.atasNama),
+            gk.repo.templateChatTersimpan,
+          );
+          final urgensiBg = x.tingkat >= 2 ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7);
+          final urgensiFg = x.tingkat >= 2 ? GK.redDeep : const Color(0xFF92400E);
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: GK.line),
+              boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 12, offset: Offset(0, 3))],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Monogram(nama, tone: x.tingkat >= 2 ? Tone.red : Tone.amber, small: true),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(nama, style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(
+                            '${x.invoice.nomorInvoice} · ${rp(x.sisa)}',
+                            style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w600, color: GK.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(color: urgensiBg, borderRadius: BorderRadius.circular(999)),
+                      child: Text(x.info.label, style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: urgensiFg)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFBBF7D0)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.chat_bubble_outline_rounded, size: 14, color: Color(0xFF15803D)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '"${preview.replaceAll('\n', ' ')}"',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontFamily: GK.font, fontSize: 11.5, fontStyle: FontStyle.italic, color: Color(0xFF065F46)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: StitchHeaderCtaPill(
+                        label: 'Kirim WA Sekarang',
+                        icon: Icons.send_rounded,
+                        color: const Color(0xFF065F46),
+                        onTap: () => _tagihSheet(context, x),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GkButton('Detail', kind: BtnKind.outline, small: true, onTap: () => _tagihSheet(context, x)),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    ];
+  }
 
   List<Widget> _daftarTugas(BuildContext context, List<AktivitasEntity> tugas) => [
         GkButton('Tambah tugas', icon: Icons.add_rounded, kind: BtnKind.outline, wide: true, onTap: () => tugasSheet(context)),

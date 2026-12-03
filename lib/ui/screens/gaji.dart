@@ -7,6 +7,7 @@ import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../widgets/indopack_bento_kit.dart';
+import '../widgets/stitch_exact_components.dart';
 
 const _namaSkema = {'BULANAN': 'Gaji tetap', 'HARIAN': 'Harian', 'BORONGAN': 'Borongan per pcs'};
 const _peran = ['Operator', 'Admin', 'Gudang', 'Kurir', 'Lainnya'];
@@ -232,46 +233,184 @@ class _GajiScreenState extends State<GajiScreen> {
   Widget _kartu(RincianGaji r) {
     final k = r.karyawan;
     final dibayar = gk.repo.keteranganGaji(r);
+    final lunas = dibayar != null;
     final sisaKasbon = gk.repo.sisaKasbon(k);
     final usaha = gk.db.store.companyProfile?.namaPerusahaan ?? 'Indopack Lestari';
-    return GkCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        InkWell(
-          onTap: () => _ubahKaryawan(k),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(k.nama, style: tB),
-                Text('${k.peran} · ${_namaSkema[k.skema] ?? k.skema}', style: tSmall),
-              ]),
+    final bgBand = lunas ? const Color(0xFFE6F7EE) : const Color(0xFFEFF6FF);
+    final badgeBg = lunas ? const Color(0xFFD1FAE5) : Colors.white;
+    final badgeFg = lunas ? const Color(0xFF065F46) : const Color(0xFF1D4ED8);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 12, offset: Offset(0, 3))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: () => _ubahKaryawan(k),
+            child: Container(
+              color: bgBand,
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+              child: Row(
+                children: [
+                  Monogram(k.nama, tone: lunas ? Tone.ok : Tone.sky, small: true),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                k.nama,
+                                style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: GK.ink),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(999)),
+                              child: Text(
+                                '${k.peran} · ${_namaSkema[k.skema] ?? k.skema}',
+                                style: TextStyle(fontFamily: GK.font, fontSize: 10, fontWeight: FontWeight.w700, color: badgeFg),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          lunas
+                              ? dibayar
+                              : '${r.ketPokok}${r.tunjangan > 0 ? ' · Tunjangan ${rpRingkas(r.tunjangan)}' : ''}${sisaKasbon > 0 ? ' · Kasbon ${rpRingkas(sisaKasbon)}' : ''}',
+                          style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!lunas) Icon(Icons.edit_outlined, size: 17, color: GK.muted),
+                ],
+              ),
             ),
-            if (dibayar != null) const Pill('Dibayar', soft: Soft.ok) else Icon(Icons.edit_outlined, size: 18, color: GK.hint),
-          ]),
-        ),
-        const Divider(height: 20),
-        if (dibayar != null)
-          Text(dibayar, style: TextStyle(fontSize: 13, height: 1.4, color: GK.ink))
-        else ...[
-          KV('Pokok · ${r.ketPokok}', rp(r.pokok)),
-          if (r.tunjangan > 0) KV('Tunjangan', rp(r.tunjangan)),
-          if (r.lembur > 0) KV('Lembur', rp(r.lembur)),
-          if (r.bonus > 0) KV('Bonus', rp(r.bonus)),
-          if (r.potongan > 0) KV('Potongan', '− ${rp(r.potongan)}'),
-          KV('Total gaji', rp(r.bruto), strong: true),
-          if (r.kasbon > 0) KV('Potong kasbon', '− ${rp(r.kasbon)}'),
-          KV('Diterima', rp(r.dibayar), strong: true),
+          ),
+          // Perforasi tiket
+          SizedBox(
+            height: 12,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: LayoutBuilder(
+                    builder: (_, c) {
+                      const w = 5.0;
+                      const gap = 4.0;
+                      final count = (c.maxWidth / (w + gap)).floor();
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [for (var i = 0; i < count; i++) Container(width: w, height: 1, color: GK.line)],
+                      );
+                    },
+                  ),
+                ),
+                Positioned(
+                  left: -6,
+                  child: Container(width: 12, height: 12, decoration: BoxDecoration(color: const Color(0xFFF4F5F7), shape: BoxShape.circle, border: Border.all(color: GK.line))),
+                ),
+                Positioned(
+                  right: -6,
+                  child: Container(width: 12, height: 12, decoration: BoxDecoration(color: const Color(0xFFF4F5F7), shape: BoxShape.circle, border: Border.all(color: GK.line))),
+                ),
+              ],
+            ),
+          ),
+          if (!lunas)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  KV('Pokok · ${r.ketPokok}', rp(r.pokok)),
+                  if (r.tunjangan > 0) KV('Tunjangan', rp(r.tunjangan)),
+                  if (r.lembur > 0) KV('Lembur', rp(r.lembur)),
+                  if (r.bonus > 0) KV('Bonus', rp(r.bonus)),
+                  if (r.potongan > 0) KV('Potongan', '− ${rp(r.potongan)}'),
+                  if (r.kasbon > 0) KV('Potong kasbon', '− ${rp(r.kasbon)}'),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Take Home Pay', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted)),
+                          Text(
+                            rp(r.dibayar),
+                            style: TextStyle(
+                              fontFamily: GK.font,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: lunas ? const Color(0xFF15803D) : GK.ink,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!lunas && r.bruto > 0)
+                      StitchHeaderCtaPill(
+                        label: 'Bayar',
+                        icon: Icons.payments_outlined,
+                        onTap: _busy ? () {} : () => _bayar([r]),
+                      )
+                    else if (lunas)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(999)),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('Sudah Transfer', style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF065F46))),
+                            SizedBox(width: 4),
+                            Icon(Icons.check_rounded, size: 14, color: Color(0xFF065F46)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (!lunas) GkButton('Ubah isian', kind: BtnKind.outline, small: true, onTap: () => _ubahIsian(r)),
+                    GkButton('Slip WA', kind: BtnKind.tonal, small: true, icon: Icons.share_outlined, onTap: () {
+                      SharePlus.instance.share(ShareParams(text: dibayar == null ? r.teksSlip(usaha) : '*SLIP GAJI · $usaha*\n$dibayar'));
+                    }),
+                    GkButton('Kasbon', kind: BtnKind.text, small: true, onTap: () => _kasbon(k)),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ],
-        if (sisaKasbon > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Sisa kasbon ${rp(sisaKasbon)}', style: tSmall)),
-        gap10,
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          if (dibayar == null) GkButton('Ubah isian', kind: BtnKind.outline, small: true, onTap: () => _ubahIsian(r)),
-          if (dibayar == null && r.bruto > 0) GkButton('Bayar', small: true, onTap: _busy ? null : () => _bayar([r])),
-          GkButton('Slip WA', kind: BtnKind.tonal, small: true, icon: Icons.share_outlined, onTap: () {
-            SharePlus.instance.share(ShareParams(text: dibayar == null ? r.teksSlip(usaha) : '*SLIP GAJI · $usaha*\n$dibayar'));
-          }),
-          GkButton('Kasbon', kind: BtnKind.text, small: true, onTap: () => _kasbon(k)),
-        ]),
-      ]),
+      ),
     );
   }
 

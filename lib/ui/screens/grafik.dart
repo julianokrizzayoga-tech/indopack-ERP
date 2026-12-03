@@ -1,4 +1,6 @@
 // Grafik dari kartu ringkasan dashboard: filter periode + pembanding periode sebelumnya (owner 2026-10-28).
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/analitik.dart';
@@ -90,12 +92,104 @@ class _GrafikScreenState extends State<GrafikScreen> {
             ),
             if (s.keterangan != null) ...[gap10, Note(s.keterangan!)],
             if (s.rincian.isNotEmpty) ...[
-              const SectionHeader('Rincian'),
-              GkCard(child: _Batang([for (final r in s.rincian) r.$1], [for (final r in s.rincian) r.$2], nilai)),
+              const SectionHeader('Komposisi & Rincian'),
+              GkCard(
+                padding: const EdgeInsets.all(15),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 82,
+                          height: 82,
+                          child: CustomPaint(
+                            painter: _GrafikDonutPainter([
+                              for (final r in s.rincian.take(4)) r.$2.abs(),
+                            ]),
+                            child: Center(
+                              child: Text(
+                                '${s.rincian.length}',
+                                style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w800, color: GK.ink),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < s.rincian.length && i < 4; i++) ...[
+                                Row(
+                                  children: [
+                                    Container(width: 8, height: 8, decoration: BoxDecoration(color: _grafikColors[i], shape: BoxShape.circle)),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        s.rincian[i].$1,
+                                        style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    Text(
+                                      nilai(s.rincian[i].$2),
+                                      style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.ink),
+                                    ),
+                                  ],
+                                ),
+                                if (i < 3 && i + 1 < s.rincian.length) const SizedBox(height: 6),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Container(height: 1, color: GK.line),
+                    const SizedBox(height: 10),
+                    _Batang([for (final r in s.rincian) r.$1], [for (final r in s.rincian) r.$2], nilai),
+                  ],
+                ),
+              ),
             ],
           ],
         );
       });
+}
+
+const _grafikColors = [Color(0xFF9B0B24), Color(0xFF2563EB), Color(0xFF15803D), Color(0xFFD97706)];
+
+class _GrafikDonutPainter extends CustomPainter {
+  _GrafikDonutPainter(this.values);
+  final List<double> values;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 - 6;
+    const stroke = 10.0;
+    canvas.drawCircle(center, radius, Paint()..color = const Color(0xFFF1F5F9)..style = PaintingStyle.stroke..strokeWidth = stroke);
+    final total = values.fold(0.0, (a, b) => a + b);
+    if (total <= 0) return;
+    var start = -math.pi / 2;
+    for (var i = 0; i < values.length; i++) {
+      final v = values[i];
+      if (v <= 0) continue;
+      final sweep = (v / total) * math.pi * 2;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        start,
+        sweep,
+        false,
+        Paint()..color = _grafikColors[i % _grafikColors.length]..style = PaintingStyle.stroke..strokeWidth = stroke,
+      );
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GrafikDonutPainter old) => true;
 }
 
 /// Batang mendatar berlabel (kategori, umur piutang, rincian teratas).

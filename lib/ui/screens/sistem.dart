@@ -24,7 +24,7 @@ import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 import '../widgets/indopack_bento_kit.dart';
-import '../widgets/stitch_exact_components.dart' show StitchTokens;
+import '../widgets/stitch_exact_components.dart' show StitchTokens, StitchSubPageHeader, StitchHeaderCtaPill;
 import 'wilayah_sheet.dart' show TombolWilayah;
 import 'invoices.dart' show marginInvoice;
 import 'lainnya.dart' show KartuAkun;
@@ -138,32 +138,104 @@ class _KartuApprovalInvoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = marginInvoice(inv);
     final dibuat = inv.createdAt > 0 ? DateTime.fromMillisecondsSinceEpoch(inv.createdAt) : null;
-    return GkCard(
-      leaf: true,
-      onTap: () => persetujuanSheet(context, inv, alasan),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const IconBox(Icons.error_outline_rounded, soft: Soft.red, size: 32),
-          const SizedBox(width: 10),
-          Expanded(child: Text(alasan.isEmpty ? 'Perlu persetujuan' : alasan.first, style: tB, maxLines: 2)),
-          if (dibuat != null) Text(lalu(dibuat), style: tSmall),
-        ]),
-        gap10,
-        Text(namaCustomer(inv.customerId), style: tTitle),
-        Row(children: [DocNumber(inv.nomorInvoice), Text(' · ${rp(inv.totalAkhir)}', style: tSmall)]),
-        if (alasan.length > 1) ...[const SizedBox(height: 6), for (final a in alasan.skip(1)) Text('• $a', style: tSmall)],
-        if (m != null && !alasan.any((a) => a.toLowerCase().contains('margin'))) ...[const SizedBox(height: 6), MarginBadge(m, label: true)],
-        if ((inv.catatan ?? '').trim().isNotEmpty) ...[const SizedBox(height: 6), Note(inv.catatan!.trim(), icon: Icons.format_quote_rounded)],
-        gap10,
-        Row(children: [
-          Expanded(flex: 10, child: GkButton('Tolak', kind: BtnKind.outline, small: true, onTap: () => _tolak(context, (r, a) => r.rejectInvoice(inv.id, a)))),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 13,
-            child: GkButton('Setujui', small: true, icon: Icons.check_rounded, onTap: () => gk.act(context, (r) => r.approveInvoice(inv.id), done: '${inv.nomorInvoice} disetujui')),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: () => persetujuanSheet(context, inv, alasan),
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: GK.line),
+            boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 12, offset: Offset(0, 3))],
           ),
-        ]),
-      ]),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Stitch 03B: Header pastel amber dengan badge kategori & usia permintaan
+              Container(
+                color: const Color(0xFFFEF3C7),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                          child: Text(
+                            alasan.isEmpty ? 'ACC Invoice' : alasan.first,
+                            style: const TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                          ),
+                        ),
+                        const Spacer(),
+                        if (dibuat != null) Text(lalu(dibuat), style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(namaCustomer(inv.customerId), style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w800, color: GK.ink)),
+                              const SizedBox(height: 2),
+                              Text(inv.nomorInvoice, style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w600, color: GK.muted)),
+                            ],
+                          ),
+                        ),
+                        if (m != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFFF59E0B))),
+                            child: Text('Margin ${desimal(m)}%', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: m < 10 ? GK.redDeep : const Color(0xFF92400E))),
+                          ),
+                      ],
+                    ),
+                    if (alasan.length > 1) ...[
+                      const SizedBox(height: 6),
+                      for (final a in alasan.skip(1)) Text('• $a', style: TextStyle(fontFamily: GK.font, fontSize: 11, color: GK.muted)),
+                    ],
+                    if ((inv.catatan ?? '').trim().isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text('"${inv.catatan!.trim()}"', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontStyle: FontStyle.italic, color: GK.muted)),
+                    ],
+                  ],
+                ),
+              ),
+              Container(height: 1, color: GK.line),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Nilai Pesanan', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, color: GK.muted)),
+                          Text(rp(inv.totalAkhir), style: TextStyle(fontFamily: GK.font, fontSize: 15.5, fontWeight: FontWeight.w800, color: GK.ink, fontFeatures: const [FontFeature.tabularFigures()])),
+                        ],
+                      ),
+                    ),
+                    GkButton('Tolak', kind: BtnKind.outline, small: true, onTap: () => _tolak(context, (r, a) => r.rejectInvoice(inv.id, a))),
+                    const SizedBox(width: 8),
+                    StitchHeaderCtaPill(
+                      label: 'Setujui',
+                      icon: Icons.check_rounded,
+                      color: const Color(0xFF065F46),
+                      onTap: () => gk.act(context, (r) => r.approveInvoice(inv.id), done: '${inv.nomorInvoice} disetujui'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -272,39 +344,91 @@ class _KartuApprovalKas extends StatelessWidget {
   final CashflowTransactionEntity t;
 
   @override
-  Widget build(BuildContext context) => GkCard(
-        leaf: true,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            IconBox(t.tipe == 'MASUK' ? Icons.south_west_rounded : Icons.north_east_rounded, soft: t.tipe == 'MASUK' ? Soft.ok : Soft.red, size: 32),
-            const SizedBox(width: 10),
-            Expanded(child: Text('Kas ${t.tipe == 'MASUK' ? 'masuk' : 'keluar'} · ${t.kategori}', style: tB)),
-            Text(tglDari(normalTanggal(t.tanggal)), style: tSmall),
-          ]),
-          gap10,
-          Text(rp(t.nominal), style: tTitle),
-          Text(t.keterangan, style: tMuted),
-          if ((t.buktiPath ?? '').isNotEmpty) ...[
-            const SizedBox(height: 6),
-            InkWell(
-              onTap: () => lihatFotoBukti(context, t.buktiPath!, judul: 'Bukti Kas: ${t.kategori}'),
-              child: Row(
-                children: [
-                  Icon(Icons.receipt_rounded, size: 16, color: GK.sky),
-                  const SizedBox(width: 4),
-                  Text('Lihat Foto Bukti (${rp(t.nominal)})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GK.sky)),
+  Widget build(BuildContext context) {
+    final masuk = t.tipe == 'MASUK';
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 12, offset: Offset(0, 3))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            color: masuk ? const Color(0xFFE6F7EE) : const Color(0xFFFCE8EB),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                      child: Text(
+                        masuk ? 'Kas Masuk' : 'Kas Keluar',
+                        style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: masuk ? const Color(0xFF065F46) : GK.redDeep),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(tglDari(normalTanggal(t.tanggal)), style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(t.kategori, style: TextStyle(fontFamily: GK.font, fontSize: 14.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                if (t.keterangan.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(t.keterangan, style: TextStyle(fontFamily: GK.font, fontSize: 11.5, color: GK.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
                 ],
-              ),
+                if ((t.buktiPath ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  InkWell(
+                    onTap: () => lihatFotoBukti(context, t.buktiPath!, judul: 'Bukti Kas: ${t.kategori}'),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.receipt_rounded, size: 15, color: GK.sky),
+                        const SizedBox(width: 4),
+                        Text('Lihat Foto Bukti', style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.sky)),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
-          gap10,
-          Row(children: [
-            Expanded(flex: 10, child: GkButton('Tolak', kind: BtnKind.outline, small: true, onTap: () => _tolak(context, (r, a) => r.rejectCashflow(t.id, a)))),
-            const SizedBox(width: 10),
-            Expanded(flex: 13, child: GkButton('Setujui', small: true, icon: Icons.check_rounded, onTap: () => gk.act(context, (r) => r.approveCashflow(t.id), done: 'Disetujui'))),
-          ]),
-        ]),
-      );
+          ),
+          Container(height: 1, color: GK.line),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Nominal Kas', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, color: GK.muted)),
+                      Text(rp(t.nominal), style: TextStyle(fontFamily: GK.font, fontSize: 15.5, fontWeight: FontWeight.w800, color: masuk ? const Color(0xFF047857) : GK.redDeep, fontFeatures: const [FontFeature.tabularFigures()])),
+                    ],
+                  ),
+                ),
+                GkButton('Tolak', kind: BtnKind.outline, small: true, onTap: () => _tolak(context, (r, a) => r.rejectCashflow(t.id, a))),
+                const SizedBox(width: 8),
+                StitchHeaderCtaPill(
+                  label: 'Setujui',
+                  icon: Icons.check_rounded,
+                  color: const Color(0xFF065F46),
+                  onTap: () => gk.act(context, (r) => r.approveCashflow(t.id), done: 'Disetujui'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 Future<void> _tolak(BuildContext context, Future<void> Function(IndopackRepository r, String? alasan) f) {
@@ -755,96 +879,202 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!gk.lihatSemua) return _hanyaOwner('Aturan produksi');
+    if (!gk.lihatSemua) return _hanyaOwner('Kapasitas & Lead Time');
+    final mesins = Mesin.baca(gk.db.store.companyProfile?.daftarMesin);
+    final aktifMesins = mesins.where((m) => m.aktif).toList();
+    final jkInfo = JadwalAturan.bacaJamKerja(_jamKerjaHarian);
+    final jamHari = (jkInfo?.kapasitas ?? _jam) > 0 ? (jkInfo?.kapasitas ?? _jam) : 7.0;
+    final perJamTotal = aktifMesins.isEmpty ? _cup : aktifMesins.fold(0, (a, m) => a + m.pcsPerJam);
+    final kapasitasHarian = (perJamTotal * jamHari * (_efisiensi / 100)).round();
+
     Widget daftar(String judul, List<String> l, ValueChanged<List<String>> on) => Column(children: [
           SectionHeader(judul, action: 'Alasan', onAction: () => _tambah(context, (v) => on([...l, v]))),
           GkList(children: [
             for (final (i, a) in l.indexed) GkTile(title: a, trailing: GkIconButton(icon: Icons.close_rounded, label: 'Hapus', onTap: () => on([...l]..removeAt(i)))),
           ]),
         ]);
-    return GkPage(
-      title: 'Aturan produksi',
-      under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [OwnerTag(), Text('dipakai menghitung jadwal', style: tSmall)]),
-      back: true,
-      bottom: StickyBar(children: [GkButton('Simpan', wide: true, busy: _busy, onTap: _simpan)]),
-      children: [
-        const SectionHeader('Jam kerja'),
-        GkCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final (i, label) in const [(0, 'Mulai kerja'), (1, 'Selesai kerja'), (2, 'Istirahat mulai'), (3, 'Istirahat selesai')])
-              GkTile(title: label, trailing: Text(_jk[i], style: tB), onTap: () => _pilihJam(i)),
-            gap10,
-            Note(switch (JadwalAturan.bacaJamKerja(_jamKerjaHarian)) {
-              final jk? when jk.kapasitas > 0 => '${desimal(jk.kapasitas)} jam kerja per hari = ${jk.kapasitas.floor()} slot 1 jam. Lembur, buka, atau libur per tanggal diatur dari Produksi → Atur jam.',
-              _ => 'Jam kerja tidak valid: selesai harus setelah mulai, istirahat di dalam jam kerja.',
-            }),
-            gap10,
-            GkButton('Ambil libur nasional', kind: BtnKind.outline, icon: Icons.event_busy_rounded, wide: true, onTap: _ambilLibur),
-          ]),
-        ),
-        const SectionHeader('Screening'),
-        GkCard(
-          child: Column(children: [
-            GkCounter(label: 'Logo baru (bikin screen)', value: _baru.round(), min: 0, max: 12, onChanged: (v) => setState(() => _baru = v.toDouble()), format: (v) => '$v jam'),
-            gap10,
-            GkCounter(label: 'Screen sudah ada', value: _ada.round(), min: 0, max: 12, onChanged: (v) => setState(() => _ada = v.toDouble()), format: (v) => '$v jam'),
-          ]),
-        ),
-        const SectionHeader('Pengiriman'),
-        GkCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            GkCounter(label: 'Hari kirim ekspedisi', value: _hariKirim, min: 0, max: 14, onChanged: (v) => setState(() => _hariKirim = v), format: (v) => '$v hari kerja'),
-            gap10,
-            const Note('Produksi dijadwalkan selesai sekian hari kerja sebelum tanggal barang dibutuhkan customer.'),
-          ]),
-        ),
-        SectionHeader('Mesin', action: 'Tambah', onAction: () => _ubahMesin()),
-        GkList(children: [
-          for (final m in Mesin.baca(gk.db.store.companyProfile?.daftarMesin))
-            GkTile(
-              leading: IconBox(Icons.print_rounded, soft: m.aktif ? Soft.sky : Soft.gray),
-              title: m.nama,
-              sub: '${m.warna} warna sekali jalan · ${angka(m.pcsPerJam)} cup/jam${m.aktif ? '' : ' · nonaktif'}',
-              trailing: Icon(Icons.chevron_right_rounded, color: GK.hint),
-              onTap: () => _ubahMesin(m),
+
+    return Scaffold(
+      backgroundColor: GK.ground,
+      body: SafeArea(
+        child: Column(
+          children: [
+            StitchSubPageHeader(
+              title: 'Kapasitas Mesin & Lead Time',
+              subtitle: '${mesins.isEmpty ? 'Default 1' : mesins.length} Mesin Rotary & Aturan Janji Kirim',
+              cta: StitchHeaderCtaPill(
+                label: '+ Mesin',
+                onTap: () => _ubahMesin(),
+              ),
             ),
-          if (Mesin.baca(gk.db.store.companyProfile?.daftarMesin).isEmpty)
-            const GkTile(title: 'Belum ada mesin', sub: 'Jadwal memakai satu mesin dengan kecepatan di bawah'),
-        ]),
-        const Note('Dengan 2 mesin atau lebih, tugas dibagi otomatis ke mesin yang paling cepat selesai. Pesanan 2 warna di mesin 1 warna dicetak 2 kali.'),
-        const SectionHeader('Kecepatan cetak'),
-        GkCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            GkCounter(label: 'Cup (PP Inject, PET)', value: _cup, min: 50, step: 50, onChanged: (v) => setState(() => _cup = v), format: (v) => '${angka(v)} / jam'),
-            gap10,
-            GkCounter(label: 'Paper bowl', value: _bowl, min: 50, step: 50, onChanged: (v) => setState(() => _bowl = v), format: (v) => '${angka(v)} / jam'),
-            gap10,
-            GkCounter(label: 'Efisiensi cetak (jeda, ganti tinta, dll.)', value: _efisiensi, min: 30, max: 150, step: 5, onChanged: (v) => setState(() => _efisiensi = v), format: (v) => '$v%'),
-            gap10,
-            Note('Jam tugas = screening + qty × jumlah warna ÷ kecepatan. Contoh: logo baru 1 warna, cup 5.000 → ${desimal(_baru)} + ${desimal(5000 / _cup)} = ${desimal(_baru + 5000 / _cup)} jam.'),
-            ...() {
-              final k = gk.repo.kecepatanAktual(gk.repo.aturanJadwal(_p));
-              Widget saran(String jenis, int? v, int n, ValueChanged<int> pakai) => v == null
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Row(children: [
-                        Expanded(child: Text('$jenis aktual ±${angka(v)} / jam (dari $n tugas terakhir)', style: tSmall)),
-                        GkButton('Pakai', kind: BtnKind.tonal, small: true, onTap: () => setState(() => pakai(((v / 50).round() * 50).clamp(50, 1 << 20).toInt()))),
-                      ]),
-                    );
-              return [
-                saran('Cup', k.cup, k.nCup, (v) => _cup = v),
-                saran('Bowl', k.bowl, k.nBowl, (v) => _bowl = v),
-                if (k.cup == null && k.bowl == null)
-                  Padding(padding: EdgeInsets.only(top: 10), child: Text('Kecepatan aktual muncul setelah operator menekan Mulai dan Selesai di tugas.', style: tSmall)),
-              ];
-            }(),
-          ]),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF111827), Color(0xFF1E293B)],
+                      ),
+                      borderRadius: BorderRadius.circular(22),
+                      boxShadow: const [BoxShadow(color: Color(0x28111827), blurRadius: 16, offset: Offset(0, 8))],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: StitchTokens.success.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: StitchTokens.success.withValues(alpha: 0.4)),
+                              ),
+                              child: Text(
+                                '• ${mesins.isEmpty ? 1 : mesins.length} Mesin Terdaftar',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: StitchTokens.successLight),
+                              ),
+                            ),
+                            Text(
+                              'Efisiensi $_efisiensi% · Owner',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFCBD5E1)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          '${angka(kapasitasHarian)} pcs/hari',
+                          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: Colors.white),
+                        ),
+                        const SizedBox(height: 14),
+                        Container(height: 1, color: Colors.white.withValues(alpha: 0.12)),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Screening Baru: ${desimal(_baru)} Jam',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFE2E8F0)),
+                            ),
+                            Text(
+                              'Buffer Kirim: $_hariKirim Hari',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFE2E8F0)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (mesins.isEmpty)
+                    _StitchMesinKapasitasCard(
+                      nama: 'Mesin Standar Pabrik',
+                      pcsPerJam: _cup,
+                      warna: 1,
+                      aktif: true,
+                      onTap: () => _ubahMesin(),
+                    )
+                  else
+                    for (final m in mesins) ...[
+                      _StitchMesinKapasitasCard(
+                        nama: m.nama,
+                        pcsPerJam: m.pcsPerJam,
+                        warna: m.warna,
+                        aktif: m.aktif,
+                        onTap: () => _ubahMesin(m),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  const Note('Dengan 2 mesin atau lebih, tugas dibagi otomatis ke mesin yang paling cepat selesai. Pesanan 2 warna di mesin 1 warna dicetak 2 kali.'),
+                  const SectionHeader('Jam kerja & Libur'),
+                  GkCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      for (final (i, label) in const [(0, 'Mulai kerja'), (1, 'Selesai kerja'), (2, 'Istirahat mulai'), (3, 'Istirahat selesai')])
+                        GkTile(title: label, trailing: Text(_jk[i], style: tB), onTap: () => _pilihJam(i)),
+                      gap10,
+                      Note(switch (jkInfo) {
+                        final jk? when jk.kapasitas > 0 => '${desimal(jk.kapasitas)} jam kerja per hari = ${jk.kapasitas.floor()} slot 1 jam. Lembur, buka, atau libur per tanggal diatur dari Produksi → Atur jam.',
+                        _ => 'Jam kerja tidak valid: selesai harus setelah mulai, istirahat di dalam jam kerja.',
+                      }),
+                      gap10,
+                      GkButton('Ambil libur nasional', kind: BtnKind.outline, icon: Icons.event_busy_rounded, wide: true, onTap: _ambilLibur),
+                    ]),
+                  ),
+                  const SectionHeader('Screening & Pengiriman'),
+                  GkCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      GkCounter(label: 'Logo baru (bikin screen)', value: _baru.round(), min: 0, max: 12, onChanged: (v) => setState(() => _baru = v.toDouble()), format: (v) => '$v jam'),
+                      gap10,
+                      GkCounter(label: 'Screen sudah ada', value: _ada.round(), min: 0, max: 12, onChanged: (v) => setState(() => _ada = v.toDouble()), format: (v) => '$v jam'),
+                      gap10,
+                      GkCounter(label: 'Hari kirim ekspedisi', value: _hariKirim, min: 0, max: 14, onChanged: (v) => setState(() => _hariKirim = v), format: (v) => '$v hari kerja'),
+                    ]),
+                  ),
+                  const SectionHeader('Kecepatan cetak'),
+                  GkCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      GkCounter(label: 'Cup (PP Inject, PET)', value: _cup, min: 50, step: 50, onChanged: (v) => setState(() => _cup = v), format: (v) => '${angka(v)} / jam'),
+                      gap10,
+                      GkCounter(label: 'Paper bowl', value: _bowl, min: 50, step: 50, onChanged: (v) => setState(() => _bowl = v), format: (v) => '${angka(v)} / jam'),
+                      gap10,
+                      GkCounter(label: 'Efisiensi cetak (jeda, ganti tinta, dll.)', value: _efisiensi, min: 30, max: 150, step: 5, onChanged: (v) => setState(() => _efisiensi = v), format: (v) => '$v%'),
+                      gap10,
+                      Note('Jam tugas = screening + qty × jumlah warna ÷ kecepatan. Contoh: logo baru 1 warna, cup 5.000 → ${desimal(_baru)} + ${desimal(5000 / _cup)} = ${desimal(_baru + 5000 / _cup)} jam.'),
+                      ...() {
+                        final k = gk.repo.kecepatanAktual(gk.repo.aturanJadwal(_p));
+                        Widget saran(String jenis, int? v, int n, ValueChanged<int> pakai) => v == null
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Row(children: [
+                                  Expanded(child: Text('$jenis aktual ±${angka(v)} / jam (dari $n tugas terakhir)', style: tSmall)),
+                                  GkButton('Pakai', kind: BtnKind.tonal, small: true, onTap: () => setState(() => pakai(((v / 50).round() * 50).clamp(50, 1 << 20).toInt()))),
+                                ]),
+                              );
+                        return [
+                          saran('Cup', k.cup, k.nCup, (v) => _cup = v),
+                          saran('Bowl', k.bowl, k.nBowl, (v) => _bowl = v),
+                          if (k.cup == null && k.bowl == null)
+                            Padding(padding: EdgeInsets.only(top: 10), child: Text('Kecepatan aktual muncul setelah operator menekan Mulai dan Selesai di tugas.', style: tSmall)),
+                        ];
+                      }(),
+                    ]),
+                  ),
+                  daftar('Alasan telat', _telat, (l) => setState(() => _telat = l)),
+                  daftar('Alasan reject', _reject, (l) => setState(() => _reject = l)),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              decoration: const BoxDecoration(
+                color: StitchTokens.surface,
+                border: Border(top: BorderSide(color: StitchTokens.border)),
+                boxShadow: [BoxShadow(color: Color(0x1418181B), blurRadius: 16, offset: Offset(0, -4))],
+              ),
+              child: SafeArea(
+                top: false,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: GK.red,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 46),
+                    shape: const StadiumBorder(),
+                    textStyle: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: _busy ? null : _simpan,
+                  child: const Text('Simpan Kapasitas & Lead Time'),
+                ),
+              ),
+            ),
+          ],
         ),
-        daftar('Alasan telat', _telat, (l) => setState(() => _telat = l)),
-        daftar('Alasan reject', _reject, (l) => setState(() => _reject = l)),
-      ],
+      ),
     );
   }
 
@@ -925,6 +1155,98 @@ class _AturanProduksiScreenState extends State<AturanProduksiScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok == true) Navigator.pop(context);
+  }
+}
+
+class _StitchMesinKapasitasCard extends StatelessWidget {
+  const _StitchMesinKapasitasCard({
+    required this.nama,
+    required this.pcsPerJam,
+    required this.warna,
+    required this.aktif,
+    required this.onTap,
+  });
+
+  final String nama;
+  final int pcsPerJam;
+  final int warna;
+  final bool aktif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: GK.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: GK.line),
+          boxShadow: const [BoxShadow(color: Color(0x0A18181B), blurRadius: 10, offset: Offset(0, 3))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    nama,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: GK.font, fontSize: 14.5, fontWeight: FontWeight.w700, color: GK.ink),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Pill(aktif ? 'Aktif' : 'Maintenance', soft: aktif ? Soft.ok : Soft.amber),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: StitchTokens.infoContainer,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '${angka(pcsPerJam)} pcs/jam · $warna Warna',
+                style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: StitchTokens.info),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                for (var i = 0; i < 6; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: aktif && i < 5 ? GK.red : (aktif ? StitchTokens.surfaceSubtle : StitchTokens.surfaceSubtle),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: aktif && i < 5 ? GK.red : GK.line),
+                      ),
+                      child: Text(
+                        const ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][i],
+                        style: TextStyle(
+                          fontFamily: GK.font,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: aktif && i < 5 ? Colors.white : GK.muted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

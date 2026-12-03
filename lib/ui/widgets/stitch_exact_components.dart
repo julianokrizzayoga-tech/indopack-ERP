@@ -7,7 +7,7 @@ import '../../core/entities.dart';
 import '../../core/payment_methods.dart';
 import '../app.dart';
 import '../format.dart';
-import '../kit.dart' show NavItem;
+import '../kit.dart' show GK, NavItem;
 import '../nav.dart';
 import 'bento_effects.dart';
 
@@ -561,12 +561,14 @@ class BentoSparklineCard extends StatelessWidget {
     required this.isIncome,
     required this.valueText,
     required this.series,
+    this.title,
     this.onTap,
   });
 
   final bool isIncome;
   final String valueText;
   final List<double> series;
+  final String? title;
   final VoidCallback? onTap;
 
   @override
@@ -594,7 +596,7 @@ class BentoSparklineCard extends StatelessWidget {
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Expanded(
                   child: Text(
-                    isIncome ? 'Pemasukan' : 'Pengeluaran',
+                    title ?? (isIncome ? 'Pemasukan' : 'Pengeluaran'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textCol),
@@ -1748,6 +1750,330 @@ class _StockMutationRow extends StatelessWidget {
             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: isMasuk ? StitchTokens.successDeep : StitchTokens.primary),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Primitif Halaman Sub-Layar Stitch ─────────────────────────
+
+class StitchHeaderIconBtn extends StatelessWidget {
+  const StitchHeaderIconBtn({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: active ? StitchTokens.primaryContainer : StitchTokens.surfaceSubtle,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: active ? StitchTokens.primary.withValues(alpha: 0.4) : StitchTokens.border),
+          ),
+          child: Icon(icon, size: 17, color: active ? StitchTokens.primary : StitchTokens.obsidian),
+        ),
+      ),
+    );
+  }
+}
+
+class StitchHeaderCtaPill extends StatelessWidget {
+  const StitchHeaderCtaPill({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.color = StitchTokens.primary,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 14, color: Colors.white),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: GK.font,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class StitchSubPageHeader extends StatelessWidget {
+  const StitchSubPageHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const [],
+    this.cta,
+    this.back = true,
+  });
+
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+  final Widget? cta;
+  final bool back;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: const BoxDecoration(
+        color: StitchTokens.surface,
+        border: Border(bottom: BorderSide(color: StitchTokens.border)),
+      ),
+      child: Row(
+        children: [
+          if (back) ...[
+            StitchHeaderIconBtn(
+              icon: Icons.arrow_back_rounded,
+              tooltip: 'Kembali',
+              onTap: () => Navigator.maybePop(context),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w700, color: StitchTokens.obsidian, height: 1.2),
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: GK.font, fontSize: 11, color: StitchTokens.muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          for (final a in actions) ...[
+            const SizedBox(width: 6),
+            a,
+          ],
+          if (cta != null) ...[
+            const SizedBox(width: 6),
+            cta!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class StitchSegmentedPill<T> extends StatelessWidget {
+  const StitchSegmentedPill({
+    super.key,
+    required this.items,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final List<(T, String)> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFDFE5EE),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: StitchTokens.border),
+      ),
+      child: Row(
+        children: [
+          for (final (v, label) in items)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onChanged(v),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: v == value ? StitchTokens.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: v == value ? const [BoxShadow(color: Color(0x289B0B24), blurRadius: 8, offset: Offset(0, 2))] : null,
+                  ),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: GK.font,
+                      fontSize: 12.5,
+                      fontWeight: v == value ? FontWeight.w700 : FontWeight.w600,
+                      color: v == value ? Colors.white : StitchTokens.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class StitchFilterDropdownPill extends StatelessWidget {
+  const StitchFilterDropdownPill({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: StitchTokens.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: StitchTokens.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w600, color: StitchTokens.obsidian),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: StitchTokens.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class StitchBottomSummaryDock extends StatelessWidget {
+  const StitchBottomSummaryDock({
+    super.key,
+    required this.overline,
+    required this.value,
+    this.valueColor,
+    required this.action,
+    this.leading,
+  });
+
+  final String overline;
+  final String value;
+  final Color? valueColor;
+  final Widget action;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      decoration: const BoxDecoration(
+        color: StitchTokens.surface,
+        border: Border(top: BorderSide(color: StitchTokens.border)),
+        boxShadow: [BoxShadow(color: Color(0x1418181B), blurRadius: 16, offset: Offset(0, -4))],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            if (leading != null) ...[
+              leading!,
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    overline.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: GK.font, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: StitchTokens.muted),
+                  ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      value,
+                      style: TextStyle(fontFamily: GK.font, fontSize: 16.5, fontWeight: FontWeight.w800, color: valueColor ?? StitchTokens.obsidian),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            action,
+          ],
+        ),
       ),
     );
   }

@@ -1881,26 +1881,33 @@ class _EtalaseScreenState extends State<EtalaseScreen> {
       ],
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
       children: [
-        // Ringkasan Banner
+        // Ringkasan Storefront Banner (Stitch 61 Crimson)
         GkCard(
           leaf: true,
-          tone: Tone.sky,
+          tone: Tone.red,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Katalog Toko Online & E-Commerce',
-                style: TextStyle(color: GK.skySoft, fontSize: 12, fontWeight: FontWeight.w600),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(999)),
+                    child: const Text('Katalog Aktif', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white)),
+                  ),
+                  const Spacer(),
+                  const Text('katalog.indopack.id', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFE5E7EB))),
+                ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               Text(
                 '$aktifCount Produk · ${_brands.where((b) => b.active).length} Logo Customer',
                 style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               const Text(
                 'Kelola produk katalog cup dan logo mitra customer yang tampil serentak di Web Storefront & HP.',
-                style: TextStyle(color: Color(0xD0FFFFFF), fontSize: 12, height: 1.4),
+                style: TextStyle(color: Color(0xE6FFFFFF), fontSize: 12, height: 1.4),
               ),
             ],
           ),

@@ -20,6 +20,8 @@ import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:gudangku/core/catat_galat.dart';
 import 'package:gudangku/ui/screens/galat_sinkron.dart';
 import 'package:gudangku/ui/screens/tindak_lanjut.dart';
+import 'package:gudangku/ui/screens/asisten_ai.dart';
+import 'package:gudangku/ui/screens/etalase.dart';
 import 'package:gudangku/ui/screens/buat_invoice.dart';
 import 'package:gudangku/ui/screens/kemasan_sheet.dart';
 import 'package:gudangku/ui/screens/ongkir_sheet.dart';
@@ -30,6 +32,10 @@ import 'package:gudangku/ui/screens/invoices.dart';
 import 'package:gudangku/ui/screens/order_detail.dart';
 import 'package:gudangku/ui/screens/gantt_produksi.dart';
 import 'package:gudangku/ui/screens/papan_produksi.dart';
+import 'package:gudangku/ui/screens/pemeliharaan_mesin.dart';
+import 'package:gudangku/ui/screens/log_afkir_scrap.dart';
+import 'package:gudangku/ui/screens/rak_screen_cetakan.dart';
+import 'package:gudangku/ui/screens/lacak_batch_qr.dart';
 import 'package:gudangku/ui/screens/produksi.dart';
 import 'package:gudangku/ui/screens/restock.dart';
 import 'package:gudangku/ui/screens/sistem.dart';
@@ -189,6 +195,17 @@ void main() {
   testWidgets('buat invoice', (t) async => render(t, 'buat_invoice', const BuatInvoiceScreen(dariInvoice: 'I-11'), h: 2600));
   testWidgets('produksi', (t) async => render(t, 'produksi', const ProduksiScreen(), h: 1500));
   testWidgets('tugas saya', (t) async => render(t, 'tugas_saya', const TugasSayaScreen(), h: 1100));
+  testWidgets('tugas saya aktif', (t) async {
+    final cand = gk.db.store.productionTasks.values.where((x) => x.status != 'Selesai').first;
+    final old = cand;
+    gk.db.store.productionTasks[cand.id] = cand.copyWith(status: 'Proses', mulaiTimestamp: DateTime.now().subtract(const Duration(minutes: 45)).millisecondsSinceEpoch, qtyJadi: (cand.qtyTarget * 0.4).round());
+    try {
+      await render(t, 'tugas_saya_aktif', const TugasSayaScreen(), h: 1250);
+    } finally {
+      gk.db.store.productionTasks[old.id] = old;
+      await t.pump(const Duration(milliseconds: 350));
+    }
+  });
   testWidgets('tugas detail', (t) async => render(t, 'tugas_detail', TugasDetailScreen(gk.db.store.productionTasks.keys.first), h: 1600));
   testWidgets('stok', (t) async => render(t, 'stok', const StokScreen(), h: 1500));
   testWidgets('produk detail', (t) async => render(t, 'produk_detail', const ProdukDetailScreen('PP-PPI12-F-BNG'), h: 1500));
@@ -319,6 +336,10 @@ void main() {
   });
   testWidgets('papan produksi', (t) async => render(t, 'papan_produksi', const PapanProduksiScreen(), h: 1400));
   testWidgets('gantt produksi', (t) async => render(t, 'gantt_produksi', const GanttProduksiScreen(), h: 900));
+  testWidgets('pemeliharaan mesin', (t) async => render(t, 'pemeliharaan_mesin', const PemeliharaanMesinScreen(), h: 1100));
+  testWidgets('log afkir scrap', (t) async => render(t, 'log_afkir', const LogAfkirScrapScreen(), h: 1100));
+  testWidgets('rak screen cetakan', (t) async => render(t, 'rak_screen', const RakScreenCetakanScreen(), h: 1100));
+  testWidgets('lacak batch qr', (t) async => render(t, 'lacak_batch', const LacakBatchQrScreen(), h: 1150));
   testWidgets('penyesuaian harga', (t) async {
     final sp = gk.db.specialPrices.values.firstOrNull;
     if (sp != null) await t.runAsync(() => gk.repo.saveCustomerSpecialPrice(sp.customerId, sp.kodeBarang, 1));
@@ -362,6 +383,11 @@ void main() {
     await render(t, 'hpp_customer', const HppCustomerScreen(customerId: 'C-KUM'));
   });
   testWidgets('surat jalan', (t) async => render(t, 'surat_jalan', const SuratJalanListScreen(), h: 1100));
+  testWidgets('pod terima', (t) async {
+    final inv = gk.db.store.invoices.values.first;
+    final sj = SuratJalanEntity(id: 'SJ-POD-UJI', nomorSuratJalan: 'SJ/IPL/2612/001', invoiceId: inv.id, tanggal: '2026-12-03', namaKurir: 'Agus Driver', ekspedisi: 'Armada Pabrik', createdAt: DateTime.now().millisecondsSinceEpoch);
+    await render(t, 'pod_terima', const LainnyaScreen(), h: 1100, buka: (c) => terimaSheet(c, sj));
+  });
   testWidgets('notifikasi', (t) async => render(t, 'notifikasi', const NotifikasiScreen()));
   testWidgets('log', (t) async => render(t, 'log', const LogScreen(), h: 1300));
   group('owner', () {
@@ -409,6 +435,7 @@ void main() {
     });
     testWidgets('quick add', (t) async => render(t, 'quick_add', layar, buka: (c) async => showQuickAdd(c)));
     testWidgets('restock', (t) async => render(t, 'restock', const RestockScreen(), h: 1300));
+    testWidgets('riwayat restock', (t) async => render(t, 'riwayat_restock', const RiwayatRestockScreen(), h: 1300));
     testWidgets('po detail', (t) async => render(t, 'po_detail', const PODetailScreen('PO-1'), h: 1300));
     testWidgets('angka counter bisa diketik manual dan tetap di dalam batas', (t) async {
       var nilai = 500;
@@ -459,6 +486,8 @@ void main() {
       await render(t, 'hitung_muatan', const SizedBox(), h: 1000, buka: bandingkanOngkirSheet);
     });
     testWidgets('template chat', (t) async => render(t, 'template_chat', const TemplateChatScreen(), h: 1100));
+    testWidgets('asisten ai', (t) async => render(t, 'asisten_ai', const AsistenAiScreen(), h: 900));
+    testWidgets('etalase', (t) async => render(t, 'etalase', const EtalaseScreen(), h: 1300));
     testWidgets('kemasan baru', (t) async => render(t, 'kemasan_baru', const SizedBox(), h: 1300, buka: (c) => ubahKemasanSheet(c, null)));
     testWidgets('terima barang', (t) async {
       await gk.repo.simpanPenawaran(const PenawaranSupplierEntity(

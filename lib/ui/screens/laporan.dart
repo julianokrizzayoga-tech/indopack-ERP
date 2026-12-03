@@ -1,4 +1,6 @@
 // Laporan (artboard G-*): hub, laba rugi, neraca, jurnal & buku besar, laba per pesanan, produksi, stok lambat, kunci periode.
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/akuntansi.dart';
@@ -13,6 +15,7 @@ import 'hpp.dart' show pilihDariDaftar;
 import '../nav.dart';
 import '../widgets.dart';
 import '../widgets/indopack_bento_kit.dart';
+import '../widgets/stitch_exact_components.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/excel_service.dart';
 import '../../core/kemas.dart' show BarisOngkir;
@@ -106,18 +109,13 @@ class _LaporanScreenState extends State<LaporanScreen> {
             gap14,
             GestureDetector(
               onTap: () => bukaRute(context, 'laba_rugi'),
-              child: IndoPackHeroCutoutCard(
+              child: _StitchLabaUsahaCard(
                 title: 'Laba bersih · ${_p.label}',
-                heroValue: lap == null ? '—' : rp(lap.labaBersih),
-                subtitle: lap != null && lap.pendapatan > 0
-                    ? 'Margin bersih ${persen(lap.labaBersih / lap.pendapatan)} · Ketuk untuk Laba Rugi'
-                    : 'Ketuk untuk buka rincian Laba Rugi',
-                trendLabel: kunci ? 'Dikunci' : 'Belum dikunci',
-                metrics: [
-                  (label: 'Omset', value: lap == null ? '—' : rpRingkas(lap.pendapatan)),
-                  (label: 'Beban', value: lap == null ? '—' : rpRingkas(lap.beban)),
-                  (label: 'Margin', value: lap != null && lap.pendapatan > 0 ? persen(lap.labaBersih / lap.pendapatan) : '—'),
-                ],
+                labaBersih: lap?.labaBersih,
+                pendapatan: lap?.pendapatan,
+                beban: lap?.beban,
+                badgeText: kunci ? 'Dikunci' : 'Belum dikunci',
+                kunci: kunci,
               ),
             ),
             if (lap == null) ...[gap10, const GkBanner(icon: Icons.info_outline_rounded, soft: Soft.sky, text: 'Jurnal belum ada. Jurnal dibuat otomatis di HP Owner yang mencatat stok.')],
@@ -192,21 +190,62 @@ class PpnScreen extends StatelessWidget {
           return (b, gk.repo.rekapPpn('${b.year}-${b.month.toString().padLeft(2, '0')}'));
         }(),
     ].where((x) => x.$2.keluaran > 0 || x.$2.masukan > 0).toList();
+    final pkp = gk.db.store.companyProfile?.pkp ?? false;
+    final totKeluar = rekap.fold(0.0, (a, x) => a + x.$2.keluaran);
+    final totMasuk = rekap.fold(0.0, (a, x) => a + x.$2.masukan);
     return GkPage(
       title: 'PPN bulanan',
-      subtitle: (gk.db.store.companyProfile?.pkp ?? false) ? 'PKP aktif' : 'PKP belum aktif',
+      subtitle: pkp ? 'PKP aktif' : 'PKP belum aktif',
       back: true,
       children: [
-        IndoPackHeroCutoutCard(
-          title: 'Rekap PPN Bulanan',
-          heroValue: '${rekap.length} Bulan',
-          subtitle: (gk.db.store.companyProfile?.pkp ?? false) ? 'Status PKP Aktif · Keluaran vs Masukan' : 'Status PKP Belum Aktif',
-          trendLabel: (gk.db.store.companyProfile?.pkp ?? false) ? 'PKP Aktif' : 'Non-PKP',
-          metrics: [
-            (label: 'Keluaran', value: rekap.isEmpty ? 'Rp 0' : rpRingkas(rekap.first.$2.keluaran)),
-            (label: 'Masukan', value: rekap.isEmpty ? 'Rp 0' : rpRingkas(rekap.first.$2.masukan)),
-            (label: 'Periode', value: '${rekap.length} bln'),
-          ],
+        GkCard(
+          padding: const EdgeInsets.all(15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Rekap PPN (${rekap.length} Bulan)', style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: GK.ink)),
+                      Text(pkp ? 'PKP Aktif · Keluaran vs Masukan' : 'Status Non-PKP', style: TextStyle(fontFamily: GK.font, fontSize: 11, color: GK.muted)),
+                    ]),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: pkp ? const Color(0xFFD1FAE5) : const Color(0xFFF4F5F7), borderRadius: BorderRadius.circular(999)),
+                    child: Text(pkp ? 'PKP Aktif' : 'Non-PKP', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: pkp ? const Color(0xFF065F46) : GK.muted)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(12)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('PPN Keluaran', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, color: Color(0xFF065F46))),
+                        Text(rpRingkas(totKeluar), style: const TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF065F46))),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: const Color(0xFFFFF1F2), borderRadius: BorderRadius.circular(12)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('PPN Masukan', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, color: GK.redDeep)),
+                        Text(rpRingkas(totMasuk), style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: GK.redDeep)),
+                      ]),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         gap14,
         const Note('Keluaran dari invoice yang sudah dikirim, masukan dari faktur pembelian. Lapor dan setor lewat e-Faktur/DJP; app ini bukan faktur pajak. Catat setoran di Kas dengan kategori "Setor PPN".'),
@@ -288,12 +327,50 @@ class _LabaRugiScreenState extends State<LabaRugiScreen> {
           final totalHpp = hpp.fold(0.0, (a, s) => a + s.saldo), totalBiaya = biaya.fold(0.0, (a, s) => a + s.saldo);
           final kunci = _terkunci(tutup, _p);
           return GkPage(
-            title: 'Laba rugi',
-            subtitle: '${_p.label} · ${tglPendek(_p.dari)}–${tglPendek(_p.sampai)}',
+            title: 'Laporan Keuangan',
+            subtitle: 'Akuntansi Otomatis · ${_p.label}',
             back: true,
             children: [
+              // Stitch 19B: Tab navigasi Laba Rugi | Neraca | Jurnal Umum
+              StitchSegmentedPill<int>(
+                value: 0,
+                items: const [
+                  (0, 'Laba Rugi'),
+                  (1, 'Neraca'),
+                  (2, 'Jurnal Umum'),
+                ],
+                onChanged: (v) {
+                  if (v == 1) bukaRute(context, 'neraca');
+                  if (v == 2) bukaRute(context, 'jurnal');
+                },
+              ),
+              const SizedBox(height: 10),
               _PilihPeriode(_p, (v) => setState(() => _p = v)),
               gap14,
+              // Stitch 19B: Kartu Laba Bersih Usaha + Ring Margin
+              _StitchLabaUsahaCard(
+                title: 'Laba Bersih Usaha',
+                labaBersih: lap?.labaBersih,
+                pendapatan: lap?.pendapatan,
+                beban: lap == null ? null : (totalHpp + totalBiaya),
+                badgeText: kunci ? 'Dikunci' : 'Berjalan',
+                kunci: kunci,
+              ),
+              if (lap != null) ...[
+                gap10,
+                _StitchKomposisiLabaCard(
+                  pendapatan: lap.pendapatan,
+                  hpp: totalHpp,
+                  biaya: totalBiaya,
+                  labaBersih: lap.labaBersih,
+                ),
+                gap10,
+                _StitchKomposisiBebanDonutCard(
+                  hpp: totalHpp,
+                  biaya: totalBiaya,
+                ),
+              ],
+              gap10,
               GkCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('6 bulan terakhir', style: tB),
@@ -306,6 +383,35 @@ class _LabaRugiScreenState extends State<LabaRugiScreen> {
               if (lap != null) ...[
                 GkCard(
                   child: Column(children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.all(11),
+                            decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(14)),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              const Text('Laba Kotor', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF065F46))),
+                              Text(rp(lap.labaKotor), style: const TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF065F46))),
+                            ]),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.all(11),
+                            decoration: BoxDecoration(
+                              color: lap.labaBersih >= 0 ? const Color(0xFFF0FDF4) : const Color(0xFFFFF1F2),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('Laba Bersih', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: lap.labaBersih >= 0 ? const Color(0xFF065F46) : GK.redDeep)),
+                              Text(rp(lap.labaBersih), style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: lap.labaBersih >= 0 ? const Color(0xFF065F46) : GK.redDeep)),
+                            ]),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 22),
                     _Grup('Pendapatan', lap.pendapatan, [for (final s in gol('4')) (s.nama, -s.saldo)]),
                     const Divider(height: 24),
                     _Grup('HPP & biaya produksi', -totalHpp, [for (final s in hpp) (s.nama, s.saldo)]),
@@ -1013,6 +1119,24 @@ class _LabaPesananScreenState extends State<LabaPesananScreen> {
               if (!_cust) ...[
                 _PilihPeriode(_p, (v) => setState(() => _p = v)),
                 gap14,
+                Builder(builder: (context) {
+                  final totOmzet = list.fold(0.0, (a, e) => a + e.$2.pendapatan);
+                  final totLaba = list.fold(0.0, (a, e) => a + e.$2.laba);
+                  final totHppBiaya = totOmzet - totLaba;
+                  final avgMargin = totOmzet <= 0 ? 0.0 : totLaba / totOmzet;
+                  return IndoPackHeroCutoutCard(
+                    title: 'Laba Kotor Periode ${_p.label}',
+                    heroValue: rp(totLaba),
+                    subtitle: '${list.length} invoice · Analisis Margin per Pesanan (FIFO)',
+                    trendLabel: 'Margin ${persen(avgMargin)}',
+                    metrics: [
+                      (label: 'Total Omzet', value: rpRingkas(totOmzet)),
+                      (label: 'HPP FIFO + Biaya', value: rpRingkas(totHppBiaya)),
+                      (label: 'Invoice', value: '${list.length}'),
+                    ],
+                  );
+                }),
+                gap14,
                 GkCard(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Sebaran margin', style: tB),
@@ -1022,18 +1146,17 @@ class _LabaPesananScreenState extends State<LabaPesananScreen> {
                     Wrap(spacing: 12, runSpacing: 4, children: [for (final (l, c, v) in rentang) _Legenda(c, '$l · $v')]),
                   ]),
                 ),
-                const SectionHeader('Margin terendah dulu'),
+                const SectionHeader('Profitabilitas per Invoice'),
                 if (list.isEmpty) GkCard(child: Text('Belum ada pesanan pada periode ini.', style: tMuted)),
-                if (list.isNotEmpty)
-                  GkList(children: [
-                    for (final (inv, l) in list)
-                      GkTile(
-                        title: namaCustomer(inv.customerId),
-                        subWidget: DocNumber(inv.nomorInvoice),
-                        onTap: () => bukaRute(context, 'order:${inv.id}'),
-                        trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(rpRingkas(l.laba), style: tB), MarginBadge(l.marginPersen)]),
-                      ),
-                  ]),
+                for (final (inv, l) in list) ...[
+                  _StitchProfitInvoiceCard(
+                    inv: inv,
+                    customerName: namaCustomer(inv.customerId),
+                    laba: l,
+                    onTap: () => bukaRute(context, 'order:${inv.id}'),
+                  ),
+                  gap10,
+                ],
               ],
               if (_cust) ...[
                 if (cust.isEmpty) GkCard(child: Text('Belum ada pesanan.', style: tMuted)),
@@ -1222,15 +1345,29 @@ class StokLambatScreen extends StatelessWidget {
           subtitle: 'Tidak keluar > 30 hari · ${list.length} produk',
           back: true,
           children: [
-            IndoPackHeroCutoutCard(
-              title: 'Stok Lambat Laku (>30 Hari)',
-              heroValue: '${list.length} SKU',
-              subtitle: list.isEmpty ? 'Seluruh stok aktif bergerak normal' : '${list.length} produk tidak ada pergerakan keluar >30 hari',
-              trendLabel: list.isEmpty ? 'Sehat' : 'Perlu Promo',
-              metrics: [
-                (label: 'SKU Diam', value: '${list.length}'),
-                (label: 'Total Pcs', value: angka(list.fold(0, (a, p) => a + p.stockQty))),
-                (label: 'Batas', value: '>30 hari'),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: GK.line)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('SKU Diam', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, color: GK.muted)),
+                      Text('${list.length} SKU', style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w800, color: GK.ink)),
+                    ]),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: GK.line)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Total Pcs', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, color: GK.muted)),
+                      Text(angka(list.fold(0, (a, p) => a + p.stockQty)), style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w800, color: GK.amber)),
+                    ]),
+                  ),
+                ),
               ],
             ),
             gap14,
@@ -1302,18 +1439,41 @@ class KunciPeriodeScreen extends StatelessWidget {
             ),
           ]),
           children: [
-            IndoPackHeroCutoutCard(
-              title: 'Tutup Buku · ${p.label}',
-              heroValue: sudah ? 'Sudah Dikunci' : 'Belum Dikunci',
-              subtitle: 'Periode $rentang',
-              trendLabel: seimbang && menunggu == 0 ? 'Siap Kunci' : 'Cek Syarat',
-              metrics: [
-                (label: 'Approval', value: menunggu == 0 ? 'OK' : '$menunggu'),
-                (label: 'Faktur', value: faktur == 0 ? 'OK' : '$faktur'),
-                (label: 'Neraca', value: seimbang ? 'Seimbang' : 'Belum'),
-              ],
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: GK.line),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Checklist Tutup Buku · ${p.label}', style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                          Text('Periode $rentang', style: TextStyle(fontFamily: GK.font, fontSize: 11, color: GK.muted)),
+                        ]),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: sudah ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          sudah ? 'Sudah Dikunci' : 'Belum Dikunci',
+                          style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: sudah ? const Color(0xFF065F46) : const Color(0xFF92400E)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            gap14,
+            gap10,
             GkCard(
               child: Column(children: [
                 _Cek(menunggu == 0 ? _C.ok : _C.gagal, menunggu == 0 ? 'Semua invoice sudah diputuskan' : '$menunggu invoice menunggu persetujuan'),
@@ -1437,4 +1597,402 @@ class _LaporanOngkirScreenState extends State<LaporanOngkirScreen> {
           ],
         );
       });
+}
+
+// ───────────────────────── Widget Bantu Stitch (Laporan) ─────────────────────────
+
+class _StitchLabaUsahaCard extends StatelessWidget {
+  const _StitchLabaUsahaCard({
+    required this.title,
+    required this.labaBersih,
+    required this.pendapatan,
+    required this.beban,
+    required this.badgeText,
+    required this.kunci,
+  });
+
+  final String title;
+  final double? labaBersih;
+  final double? pendapatan;
+  final double? beban;
+  final String badgeText;
+  final bool kunci;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = labaBersih ?? 0;
+    final p = pendapatan ?? 0;
+    final pct = (p > 0 && labaBersih != null) ? (l / p).clamp(-1.0, 1.0) : 0.0;
+    final positif = l >= 0;
+    final ringColor = positif ? const Color(0xFF047857) : GK.redDeep;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 14, offset: Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(title, style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w600, color: GK.muted)),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: kunci ? const Color(0xFFD1FAE5) : const Color(0xFFF4F5F7),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(badgeText, style: TextStyle(fontFamily: GK.font, fontSize: 10, fontWeight: FontWeight.w700, color: kunci ? const Color(0xFF065F46) : GK.muted)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        labaBersih == null ? '—' : rp(l),
+                        style: TextStyle(
+                          fontFamily: GK.font,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: labaBersih == null ? GK.ink : ringColor,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text('Margin Bersih Usaha · Ketuk untuk detail', style: TextStyle(fontFamily: GK.font, fontSize: 11, color: GK.muted)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 60,
+                height: 60,
+                child: CustomPaint(
+                  painter: _RingGaugePainter(fraction: pct.abs(), color: ringColor),
+                  child: Center(
+                    child: Text(
+                      p > 0 && labaBersih != null ? persen(l / p) : '—',
+                      style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w800, color: ringColor),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (pendapatan != null || beban != null) ...[
+            const SizedBox(height: 12),
+            Container(height: 1, color: GK.line),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Omzet: ${pendapatan == null ? '—' : rpRingkas(pendapatan!)}', style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.ink)),
+                ),
+                Text('Total Beban: ${beban == null ? '—' : rpRingkas(beban!)}', style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.muted)),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RingGaugePainter extends CustomPainter {
+  _RingGaugePainter({required this.fraction, required this.color});
+  final double fraction;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 - 5;
+    canvas.drawCircle(center, radius, Paint()..color = const Color(0xFFF1F5F9)..style = PaintingStyle.stroke..strokeWidth = 6);
+    if (fraction <= 0) return;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      fraction.clamp(0.0, 1.0) * math.pi * 2,
+      false,
+      Paint()..color = color..style = PaintingStyle.stroke..strokeCap = StrokeCap.round..strokeWidth = 6,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingGaugePainter old) => old.fraction != fraction || old.color != color;
+}
+
+class _StitchKomposisiLabaCard extends StatelessWidget {
+  const _StitchKomposisiLabaCard({
+    required this.pendapatan,
+    required this.hpp,
+    required this.biaya,
+    required this.labaBersih,
+  });
+
+  final double pendapatan, hpp, biaya, labaBersih;
+
+  @override
+  Widget build(BuildContext context) {
+    final maks = [pendapatan.abs(), hpp.abs(), biaya.abs(), labaBersih.abs(), 1.0].reduce(math.max);
+    Widget colBar(String label, double val, Color color) {
+      final frac = (val.abs() / maks).clamp(0.08, 1.0);
+      return Expanded(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text(
+              rpRingkas(val),
+              style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: color),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 6),
+            Container(
+              height: 92,
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                width: 34,
+                height: 82 * frac,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(14), bottom: Radius.circular(6)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return GkCard(
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Komposisi Laba Rugi', style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink))),
+              Text('Ringkasan Periode', style: TextStyle(fontFamily: GK.font, fontSize: 11, color: GK.muted)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              colBar('Pendapatan', pendapatan, const Color(0xFF047857)),
+              colBar('HPP FIFO', hpp, const Color(0xFF9B0B24)),
+              colBar('Beban Ops', biaya, const Color(0xFFD97706)),
+              colBar('Laba Bersih', labaBersih, labaBersih >= 0 ? const Color(0xFF2563EB) : GK.redDeep),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StitchKomposisiBebanDonutCard extends StatelessWidget {
+  const _StitchKomposisiBebanDonutCard({required this.hpp, required this.biaya});
+  final double hpp, biaya;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = hpp + biaya;
+    final pctHpp = total <= 0 ? 0 : ((hpp / total) * 100).round();
+    final pctBiaya = total <= 0 ? 0 : (100 - pctHpp);
+
+    return GkCard(
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Komposisi HPP & Beban', style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink))),
+              Text('Total ${rpRingkas(total)}', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.muted)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              SizedBox(
+                width: 80,
+                height: 80,
+                child: CustomPaint(
+                  painter: _BebanDonutPainter(hpp: hpp, biaya: biaya),
+                  child: Center(
+                    child: Text(rpRingkas(total), style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w800, color: GK.ink)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF9B0B24), shape: BoxShape.circle)),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text('HPP & Produksi ($pctHpp%)', style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w600, color: GK.muted))),
+                        Text(rpRingkas(hpp), style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF2563EB), shape: BoxShape.circle)),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text('Biaya Operasional ($pctBiaya%)', style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w600, color: GK.muted))),
+                        Text(rpRingkas(biaya), style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BebanDonutPainter extends CustomPainter {
+  _BebanDonutPainter({required this.hpp, required this.biaya});
+  final double hpp, biaya;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 - 6;
+    const stroke = 10.0;
+    canvas.drawCircle(center, radius, Paint()..color = const Color(0xFFF1F5F9)..style = PaintingStyle.stroke..strokeWidth = stroke);
+    final total = hpp + biaya;
+    if (total <= 0) return;
+    final sweep1 = (hpp / total) * math.pi * 2;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      sweep1,
+      false,
+      Paint()..color = const Color(0xFF9B0B24)..style = PaintingStyle.stroke..strokeWidth = stroke,
+    );
+    if (biaya > 0) {
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        -math.pi / 2 + sweep1,
+        (biaya / total) * math.pi * 2,
+        false,
+        Paint()..color = const Color(0xFF2563EB)..style = PaintingStyle.stroke..strokeWidth = stroke,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BebanDonutPainter old) => old.hpp != hpp || old.biaya != biaya;
+}
+
+class _StitchProfitInvoiceCard extends StatelessWidget {
+  const _StitchProfitInvoiceCard({
+    required this.inv,
+    required this.customerName,
+    required this.laba,
+    required this.onTap,
+  });
+
+  final InvoiceEntity inv;
+  final String customerName;
+  final LabaPesanan laba;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hppBiaya = laba.pendapatan - laba.laba;
+    final ok = laba.marginPersen >= 15;
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: GK.line),
+            boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 10, offset: Offset(0, 3))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(inv.nomorInvoice, style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                        Text(customerName, style: TextStyle(fontFamily: GK.font, fontSize: 11.5, color: GK.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: ok ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Margin ${desimal(laba.marginPersen)}%',
+                      style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: ok ? const Color(0xFF065F46) : const Color(0xFF92400E)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(height: 1, color: GK.line),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Omzet ${rpRingkas(laba.pendapatan)} · HPP ${rpRingkas(hppBiaya)}',
+                      style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    '${laba.laba >= 0 ? '+' : ''}${rp(laba.laba)}',
+                    style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w800, color: laba.laba >= 0 ? const Color(0xFF047857) : GK.redDeep, fontFeatures: const [FontFeature.tabularFigures()]),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

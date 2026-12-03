@@ -239,9 +239,16 @@ class _LacakBatchQrScreenState extends State<LacakBatchQrScreen> {
                                           color: StitchTokens.successContainer,
                                           borderRadius: BorderRadius.circular(999),
                                         ),
-                                        child: const Text(
-                                          'Terverifikasi ✓',
-                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: StitchTokens.successDeep),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.check_rounded, size: 13, color: StitchTokens.successDeep),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              'Terverifikasi',
+                                              style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: StitchTokens.successDeep),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ],
@@ -338,14 +345,14 @@ class _LacakBatchQrScreenState extends State<LacakBatchQrScreen> {
                                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: StitchTokens.muted),
                                   ),
                                   const SizedBox(height: 4),
-                                  RichText(
-                                    text: TextSpan(
-                                      style: const TextStyle(fontSize: 12, color: StitchTokens.obsidian),
+                                  Text.rich(
+                                    TextSpan(
+                                      style: TextStyle(fontFamily: GK.font, fontSize: 12, color: StitchTokens.obsidian),
                                       children: [
                                         const TextSpan(text: 'Status Jejak Batch: '),
                                         TextSpan(
                                           text: '${movements.length} Mutasi Terlacak',
-                                          style: const TextStyle(fontWeight: FontWeight.w700, color: StitchTokens.successDeep),
+                                          style: TextStyle(fontFamily: GK.font, fontWeight: FontWeight.w700, color: StitchTokens.successDeep),
                                         ),
                                       ],
                                     ),
@@ -400,7 +407,15 @@ class _LacakBatchQrScreenState extends State<LacakBatchQrScreen> {
                         minimumSize: const Size(0, 48),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      child: const Text('Buka Kartu Stok ↗', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Buka Kartu Stok', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700)),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.open_in_new_rounded, size: 14),
+                        ],
+                      ),
                     ),
                   ),
                 ],

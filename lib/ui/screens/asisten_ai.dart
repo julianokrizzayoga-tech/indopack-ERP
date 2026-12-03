@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../data.dart';
 import '../format.dart';
+import '../kit.dart' show GK;
 import '../nav.dart';
 import '../widgets/bento_effects.dart';
 import '../widgets/stitch_exact_components.dart' show StitchLogoAvatar, StitchTokens;
@@ -98,7 +99,7 @@ class _AsistenAiScreenState extends State<AsistenAiScreen> {
                 : '${namaCustomer(belumLunas.first.customerId)} (${rp(belumLunas.first.remainingAmount)})'
           ),
         ],
-        actionLabel: 'Buka Piutang →',
+        actionLabel: 'Buka Piutang',
         actionRoute: 'umur_piutang',
       );
     }
@@ -123,7 +124,7 @@ class _AsistenAiScreenState extends State<AsistenAiScreen> {
           ('Total Kas Keluar:', '−${rp(keluar)}'),
           ('Saldo Kas Bersih:', rp(masuk - keluar)),
         ],
-        actionLabel: 'Buka Cashflow →',
+        actionLabel: 'Buka Cashflow',
         actionRoute: 'cashflow',
       );
     }
@@ -142,7 +143,7 @@ class _AsistenAiScreenState extends State<AsistenAiScreen> {
             ('Stok Aktual:', '${angka(match.stockQty)} pcs (Batas aman ${angka(match.reorderPoint)} pcs)'),
             ('Harga Jual Standar:', '${rp(match.hargaJual)} / pcs'),
           ],
-          actionLabel: 'Lihat Produk →',
+          actionLabel: 'Lihat Produk',
           actionRoute: 'produk:${match.kodeBarang}',
         );
       }
@@ -154,7 +155,7 @@ class _AsistenAiScreenState extends State<AsistenAiScreen> {
           ('Stok Menipis / Habis:', '${menipis.length} SKU perlu restock'),
           if (menipis.isNotEmpty) ('Prioritas Utama:', '${menipis.first.namaBarang} (sisa ${angka(menipis.first.stockQty)} pcs)'),
         ],
-        actionLabel: 'Buka Gudang →',
+        actionLabel: 'Buka Gudang',
         actionRoute: 'stock',
       );
     }
@@ -169,7 +170,7 @@ class _AsistenAiScreenState extends State<AsistenAiScreen> {
           ('Batas Kredit:', cust.batasKredit > 0 ? rp(cust.batasKredit) : 'Tanpa limit khusus'),
           ('Status:', cust.bolehTanpaDp ? 'Bebas DP Aktif' : 'Wajib DP Standar'),
         ],
-        actionLabel: 'Terbitkan Invoice →',
+        actionLabel: 'Terbitkan Invoice',
         actionRoute: 'invoice_untuk:${cust.id}',
       );
     }
@@ -182,7 +183,7 @@ class _AsistenAiScreenState extends State<AsistenAiScreen> {
         ('Tugas Produksi:', '${store.productionTasks.length} Work Order'),
         ('Customer Terdaftar:', '${store.customers.length} mitra'),
       ],
-      actionLabel: 'Buat Invoice Baru →',
+      actionLabel: 'Buat Invoice Baru',
       actionRoute: 'invoice_baru',
     );
   }
@@ -323,11 +324,11 @@ class _AsistenAiScreenState extends State<AsistenAiScreen> {
                                       decoration: const BoxDecoration(color: StitchTokens.primary, shape: BoxShape.circle),
                                     ),
                                     Expanded(
-                                      child: RichText(
-                                        text: TextSpan(
-                                          style: const TextStyle(fontSize: 12.5, color: StitchTokens.obsidian, height: 1.35),
+                                      child: Text.rich(
+                                        TextSpan(
+                                          style: TextStyle(fontFamily: GK.font, fontSize: 12.5, color: StitchTokens.obsidian, height: 1.35),
                                           children: [
-                                            TextSpan(text: '${b.$1} ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                            TextSpan(text: '${b.$1} ', style: TextStyle(fontFamily: GK.font, fontWeight: FontWeight.w700)),
                                             TextSpan(text: b.$2),
                                           ],
                                         ),
@@ -362,7 +363,14 @@ class _AsistenAiScreenState extends State<AsistenAiScreen> {
                                         padding: const EdgeInsets.symmetric(horizontal: 14),
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                                       ),
-                                      child: Text(m.actionLabel!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(m.actionLabel!, style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700)),
+                                          const SizedBox(width: 4),
+                                          const Icon(Icons.arrow_forward_rounded, size: 14),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),

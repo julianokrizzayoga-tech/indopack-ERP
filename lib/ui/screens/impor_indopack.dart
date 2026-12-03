@@ -8,7 +8,6 @@ import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../widgets.dart';
-import '../widgets/indopack_bento_kit.dart';
 
 class ImporIndopackScreen extends StatefulWidget {
   const ImporIndopackScreen({super.key, this.data, this.owner});
@@ -126,15 +125,62 @@ class _ImporIndopackScreenState extends State<ImporIndopackScreen> {
                 ])
               : null,
           children: [
-            IndoPackHeroCutoutCard(
-              title: 'Impor Pembukaan IndoPack',
-              heroValue: _d == null ? 'Pilih 2 File' : '${_d!.invoice.length + _d!.hutang.length} Baris',
-              subtitle: 'Pembukuan & Stock Cup Excel · Saldo awal, stok, piutang, hutang',
-              trendLabel: _d != null ? 'Siap Simpan' : (_owner ? 'Akses Owner' : 'Hanya Owner'),
-              metrics: [
-                (label: 'Invoice', value: '${_d?.invoice.length ?? 0}'),
-                (label: 'Hutang', value: '${_d?.hutang.length ?? 0}'),
-                (label: 'Barang', value: '${_d?.barang.length ?? 0}'),
+            // Stitch 73: Soft info banner + 3 compact counters replacing unwanted hero cutout
+            Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline_rounded, size: 18, color: Color(0xFF1D4ED8)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Pembukuan & Stock Cup Excel · Saldo awal, stok, piutang & hutang tanpa mengubah data berjalan.',
+                      style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w600, color: const Color(0xFF1E40AF)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: GK.line)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Invoice', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, color: GK.muted)),
+                      Text('${_d?.invoice.length ?? 0} Baris', style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                    ]),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFA7F3D0))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Hutang', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, color: Color(0xFF065F46))),
+                      Text('${_d?.hutang.length ?? 0} Baris', style: const TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF065F46))),
+                    ]),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(color: const Color(0xFFFFF1F2), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFFECDD3))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Barang', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, color: GK.redDeep)),
+                      Text('${_d?.barang.length ?? 0} SKU', style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.redDeep)),
+                    ]),
+                  ),
+                ),
               ],
             ),
             gap14,

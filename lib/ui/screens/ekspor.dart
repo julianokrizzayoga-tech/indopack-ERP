@@ -11,8 +11,8 @@ import '../../core/helpers.dart';
 import '../app.dart';
 import '../format.dart';
 import '../kit.dart';
+import '../nav.dart';
 import '../widgets.dart';
-import '../widgets/indopack_bento_kit.dart';
 import 'order_sheets.dart' show pilihTanggal;
 
 const _mimeXlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -129,16 +129,15 @@ class _EksporScreenState extends State<EksporScreen> {
             ]),
           ]),
           children: [
-            IndoPackHeroCutoutCard(
-              title: 'Pusat Ekspor Excel',
-              heroValue: '8 Laporan',
-              subtitle: 'Periode ${tglDari(_dari)} – ${tglDari(_sampai)}',
-              trendLabel: terkunci ? 'Periode Dikunci' : 'Siap Ekspor',
-              metrics: [
-                (label: 'Format', value: '.XLSX'),
-                (label: 'Status', value: terkunci ? 'Dikunci' : 'Terbuka'),
-                (label: 'Modul', value: '8'),
-              ],
+            // Stitch 20: Verifikasi Tutup Buku 2x2 Mint/Amber Checklist Card
+            _StitchVerifikasiTutupBukuCard(
+              dari: _dari,
+              sampai: _sampai,
+              preset: _preset,
+              modulJudul: _modul.judul,
+              terkunci: terkunci,
+              tutupBukuLabel: tutupBuku == null ? 'Belum dikunci' : tglDari(normalTanggal(tutupBuku)),
+              onBukaKunci: () => bukaRute(context, 'kunci_periode'),
             ),
             gap14,
             const SectionHeader('Periode'),
@@ -232,6 +231,148 @@ class _EksporScreenState extends State<EksporScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+class _StitchVerifikasiTutupBukuCard extends StatelessWidget {
+  const _StitchVerifikasiTutupBukuCard({
+    required this.dari,
+    required this.sampai,
+    required this.preset,
+    required this.modulJudul,
+    required this.terkunci,
+    required this.tutupBukuLabel,
+    required this.onBukaKunci,
+  });
+
+  final String dari;
+  final String sampai;
+  final String preset;
+  final String modulJudul;
+  final bool terkunci;
+  final String tutupBukuLabel;
+  final VoidCallback onBukaKunci;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget cell(String title, String val, {bool ok = true}) {
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: ok ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: ok ? const Color(0xFFBBF7D0) : const Color(0xFFFDE68A)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(title, style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                  Icon(
+                    ok ? Icons.check_circle_rounded : Icons.schedule_rounded,
+                    size: 14,
+                    color: ok ? const Color(0xFF15803D) : const Color(0xFFD97706),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                val,
+                style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w800, color: ok ? const Color(0xFF065F46) : const Color(0xFF92400E)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 14, offset: Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Verifikasi Tutup Buku', style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: GK.ink)),
+                    Text('${tglDari(dari)} - ${tglDari(sampai)}', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted)),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: terkunci ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  terkunci ? 'Terkunci' : 'Terbuka',
+                  style: TextStyle(
+                    fontFamily: GK.font,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: terkunci ? const Color(0xFF065F46) : const Color(0xFF92400E),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              cell('Status Kunci', tutupBukuLabel, ok: terkunci),
+              const SizedBox(width: 8),
+              cell('Preset Periode', preset),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              cell('Modul Dipilih', modulJudul),
+              const SizedBox(width: 8),
+              cell('Format Ekspor', '${ModulLaporan.values.length} Modul .XLSX'),
+            ],
+          ),
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: onBukaKunci,
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: GK.red.withValues(alpha: 0.35)),
+                color: const Color(0xFFFFF5F6),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.double_arrow_rounded, size: 15, color: GK.redDeep),
+                  const SizedBox(width: 6),
+                  Text('Kelola Kunci Periode', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.redDeep)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

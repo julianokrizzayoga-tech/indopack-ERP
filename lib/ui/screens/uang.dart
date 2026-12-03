@@ -2,6 +2,7 @@
 import 'hpp.dart' show pilihDariDaftar;
 import '../../core/template_chat.dart';
 import 'dart:convert' show latin1;
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +30,7 @@ import '../nav.dart';
 import '../widgets.dart';
 import '../widgets/indopack_bento_kit.dart';
 import '../widgets/interactive_bank_wallet_stack.dart';
+import '../widgets/stitch_exact_components.dart';
 import 'aturan_mutasi.dart';
 import 'ekspor.dart' show bagikanXlsx, pilihPeriodeEkspor;
 import 'order_sheets.dart' show pilihTanggal;
@@ -118,16 +120,13 @@ class _CashflowScreenState extends State<CashflowScreen> {
         final warna = [GK.red, GK.amberMid, GK.sky, const Color(0xFFA5A29C)];
         final menunggu = gk.db.store.cashflowTransactions.values.where((t) => t.statusApproval == 'Menunggu Persetujuan').length;
         return GkPage(
-          title: 'Cashflow',
-          subtitle: 'Buku Kas · ${bulanPanjang[now.month - 1]} ${now.year}',
+          title: 'Arus Kas & Multi-Bank',
+          subtitle: 'Rekonsiliasi & Mutasi · ${bulanPendek[now.month - 1]} ${now.year}',
           back: true,
           actions: [
             GkIconButton(icon: Icons.account_balance_wallet_outlined, label: 'Saldo Awal', onTap: () => _saldoAwalDialog(context)),
-            GkIconButton(icon: Icons.sync_alt_rounded, label: 'Pindah antar rekening', onTap: () => transferSheet(context)),
-            GkIconButton(icon: Icons.request_quote_outlined, label: 'Hutang Piutang', onTap: () => bukaRute(context, 'hutang_piutang')),
             GkIconButton(icon: Icons.table_chart_outlined, label: 'Ekspor Excel', onTap: () => _eksporExcel(context)),
           ],
-          bottom: StickyBar(children: [GkButton('Catat kas', icon: Icons.add_rounded, wide: true, onTap: () => catatKasSheet(context))]),
           children: [
             Builder(builder: (context) {
               final rekAktif = gk.rekening.all.where((m) => m.aktif).toList();
@@ -142,18 +141,6 @@ class _CashflowScreenState extends State<CashflowScreen> {
                 onCatatKas: (m) => catatKasSheet(context, rekeningAwal: m),
               );
             }),
-            gap14,
-            IndoPackHeroCutoutCard(
-              title: 'Saldo Semua Rekening',
-              heroValue: rp(total),
-              subtitle: 'Periode ${bulanPanjang[now.month - 1]} ${now.year}',
-              trendLabel: '${saldo.length} Rekening',
-              metrics: [
-                (label: 'Masuk ${bulanPendek[now.month - 1]}', value: '+${rpRingkas(masuk)}'),
-                (label: 'Keluar ${bulanPendek[now.month - 1]}', value: '−${rpRingkas(keluar)}'),
-                (label: 'Selisih Bersih', value: rpRingkas(masuk - keluar)),
-              ],
-            ),
             if (menunggu > 0) ...[
               gap10,
               IndoPackActionAlertStrip(
@@ -162,37 +149,64 @@ class _CashflowScreenState extends State<CashflowScreen> {
                 onAction: () => bukaRute(context, 'approvals'),
               ),
             ],
-            gap14,
-            SizedBox(
-              height: 104,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                itemCount: saldo.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 10),
-                itemBuilder: (context, i) {
-                  final e = saldo.entries.elementAt(i);
-                  final m = gk.rekening.all.where((x) => x.nama == e.key).firstOrNull;
-                  return SizedBox(
-                    width: 168,
-                    child: GkCard(
-                      padding: const EdgeInsets.all(14),
-                      onTap: () => setState(() => _f = e.key),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          Icon(m?.tunai ?? e.key.toLowerCase().contains('tunai') ? Icons.payments_rounded : Icons.account_balance_rounded, size: 18, color: GK.sky),
-                          const SizedBox(width: 6),
-                          Expanded(child: Text(e.key, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
-                          if (m?.utama == true) const Pill('Utama', soft: Soft.sky),
-                        ]),
-                        const SizedBox(height: 8),
-                        Text(rpRingkas(e.value), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                        if ((m?.nomorRekening ?? '').isNotEmpty) Text(m!.nomorRekening, style: TextStyle(fontSize: 11, color: GK.muted)),
-                      ]),
-                    ),
-                  );
-                },
+            const SizedBox(height: 14),
+            // Stitch 17: Bilah aksi cepat pill (+ Catat Kas, Transfer Bank, Rekonsiliasi, Hutang)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              child: Row(
+                children: [
+                  StitchHeaderCtaPill(
+                    label: 'Catat Kas',
+                    icon: Icons.add_rounded,
+                    onTap: () => catatKasSheet(context),
+                  ),
+                  const SizedBox(width: 8),
+                  _CashflowQuickPill(
+                    icon: Icons.swap_horiz_rounded,
+                    iconColor: const Color(0xFF1D4ED8),
+                    label: 'Transfer Bank',
+                    onTap: () => transferSheet(context),
+                  ),
+                  const SizedBox(width: 8),
+                  _CashflowQuickPill(
+                    icon: Icons.fact_check_outlined,
+                    iconColor: const Color(0xFF15803D),
+                    label: 'Rekonsiliasi',
+                    onTap: () => bukaRute(context, 'rekonsiliasi'),
+                  ),
+                  const SizedBox(width: 8),
+                  _CashflowQuickPill(
+                    icon: Icons.request_quote_outlined,
+                    iconColor: GK.amber,
+                    label: 'Hutang Piutang',
+                    onTap: () => bukaRute(context, 'hutang_piutang'),
+                  ),
+                ],
               ),
+            ),
+            const SizedBox(height: 12),
+            // Ringkasan likuiditas bulan ini dalam dua bento mini (Masuk vs Keluar)
+            Row(
+              children: [
+                Expanded(
+                  child: BentoSparklineCard(
+                    isIncome: true,
+                    title: 'Masuk ${bulanPendek[now.month - 1]}',
+                    valueText: rpRingkas(masuk),
+                    series: [masuk * 0.4, masuk * 0.65, masuk * 0.55, masuk * 0.85, masuk],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: BentoSparklineCard(
+                    isIncome: false,
+                    title: 'Keluar ${bulanPendek[now.month - 1]}',
+                    valueText: rpRingkas(keluar),
+                    series: [keluar * 0.3, keluar * 0.5, keluar * 0.7, keluar * 0.6, keluar],
+                  ),
+                ),
+              ],
             ),
             if (kat.isNotEmpty) ...[
               const SectionHeader('Keluar per kategori'),
@@ -214,7 +228,11 @@ class _CashflowScreenState extends State<CashflowScreen> {
                 ]),
               ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            SectionHeader(
+              'Mutasi Kas Multi-Bank',
+              trailing: Text('Selisih ${rpRingkas(masuk - keluar)}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: (masuk - keluar) >= 0 ? GK.ok : GK.redDeep)),
+            ),
             FilterChips<String>(items: [('Semua', 'Semua', null), ('Masuk', 'Masuk', null), ('Keluar', 'Keluar', null), for (final r in rek) (r, r, null)], value: _f, onChanged: (v) => setState(() => _f = v)),
             for (final e in perHari.entries) ...[
               SectionHeader(_judulHari(e.key),
@@ -306,18 +324,6 @@ class _CashflowScreenState extends State<CashflowScreen> {
       ),
     );
   }
-}
-
-class _Dua extends StatelessWidget {
-  const _Dua(this.v, this.l, this.c);
-  final String v, l;
-  final Color c;
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(v, style: TextStyle(color: c, fontWeight: FontWeight.w800)),
-        Text(l, style: const TextStyle(color: Color(0xFFD9D5CD), fontSize: 12)),
-      ]);
 }
 
 class _BarisKas extends StatelessWidget {
@@ -635,18 +641,126 @@ Future<void> catatKasSheet(BuildContext context, {bool masukAwal = false, double
           : (rekening.where((m) => m.tunai).firstOrNull ?? (rekening.isEmpty ? null : rekening.first)));
   var tanggal = tanggalAwal ?? Formatters.getCurrentDateStr();
   String? foto;
+  final saldoMap = saldoPerRekening();
   return showGkSheet<void>(
     context,
     title: 'Catat kas',
     builder: (context) => StatefulBuilder(builder: (context, set) {
       final daftar = kategori(masuk);
+      final nomSekarang = parseAngka(jumlah.text).toDouble();
+      final saldoRek = rek == null ? 0.0 : (saldoMap[rek!.nama] ?? 0.0);
+      final proyeksi = masuk ? saldoRek + nomSekarang : saldoRek - nomSekarang;
+      void tambahNominal(int delta) {
+        final total = parseAngka(jumlah.text).toInt() + delta;
+        jumlah.text = angka(total);
+        set(() {});
+      }
+
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SegmentedTabs<bool>(items: const [(true, 'Uang masuk'), (false, 'Uang keluar')], value: masuk, onChanged: (v) => set(() {
-              masuk = v;
-              kat = kategori(v).first;
-            })),
+        // Stitch 67: 3-way tab Pemasukan | Pengeluaran | Transfer Bank
+        StitchSegmentedPill<int>(
+          value: masuk ? 0 : 1,
+          items: const [
+            (0, 'Uang masuk'),
+            (1, 'Uang keluar'),
+            (2, 'Transfer Bank'),
+          ],
+          onChanged: (v) {
+            if (v == 2) {
+              Navigator.pop(context);
+              transferSheet(context);
+              return;
+            }
+            set(() {
+              masuk = v == 0;
+              kat = kategori(masuk).first;
+            });
+          },
+        ),
+        const SizedBox(height: 12),
+        // Stitch 67: Banner crimson saldo rekening aktif + quick nominal +50 Rb / +100 Rb / +500 Rb / +1 Jt
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [GK.redDeep, GK.red],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [BoxShadow(color: Color(0x28991B1B), blurRadius: 16, offset: Offset(0, 6))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(999)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon((rek?.tunai ?? false) ? Icons.payments_rounded : Icons.account_balance_rounded, size: 13, color: Colors.white),
+                        const SizedBox(width: 6),
+                        Text(
+                          rek?.nama ?? 'Pilih Rekening',
+                          style: const TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    'Saldo ${rpRingkas(saldoRek)}',
+                    style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.85)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                masuk ? 'Nominal Pemasukan (Rp)' : 'Nominal Pengeluaran (Rp)',
+                style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.8)),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                rp(nomSekarang),
+                style: const TextStyle(fontFamily: GK.font, fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white, fontFeatures: [FontFeature.tabularFigures()]),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final q in const [(50000, '+50 Rb'), (100000, '+100 Rb'), (500000, '+500 Rb'), (1000000, '+1 Jt')])
+                    InkWell(
+                      onTap: () => tambahNominal(q.$1),
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                        ),
+                        child: Text(q.$2, style: const TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(height: 1, color: Colors.white.withValues(alpha: 0.18)),
+              const SizedBox(height: 8),
+              Text(
+                'Proyeksi Saldo ${rek?.nama ?? 'Kas'} Setelah Transaksi: ${rp(proyeksi)}',
+                style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.9)),
+              ),
+            ],
+          ),
+        ),
         gap14,
-        GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true, autofocus: true),
+        GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true, autofocus: true, onChanged: (_) => set(() {})),
         gap10,
         GkField(
           key: ValueKey(kat),
@@ -944,8 +1058,8 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
           final totalHutang = hutangAktif.fold(0.0, (a, h) => a + h.nominal);
           final totalPiutang = umur.fold(0.0, (a, p) => a + p.belumJatuhTempo + p.telat1sd30 + p.telat31sd60 + p.telatLebih60);
           return GkPage(
-            title: 'Hutang Piutang',
-            subtitle: 'Per ${tgl(DateTime.now())}',
+            title: 'Piutang, Hutang & PPN',
+            subtitle: 'Aging Tagihan, Faktur & Pajak · ${tgl(DateTime.now())}',
             back: true,
             actions: [
               GkIconButton(
@@ -1004,10 +1118,21 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
               GkIconButton(icon: Icons.post_add_rounded, label: 'Tagihan lain', onTap: () => bukaRute(context, 'tagihan_lain')),
             ],
             children: [
-              SegmentedTabs<bool>(
-                items: [(false, 'Hutang · ${rpRingkas(totalHutang)}'), (true, 'Piutang · ${rpRingkas(totalPiutang)}')],
-                value: _piutang,
-                onChanged: (v) => setState(() => _piutang = v),
+              // Stitch 18: Segmented tab Hutang | Piutang | Pajak PPN
+              StitchSegmentedPill<int>(
+                value: _piutang ? 1 : 0,
+                items: const [
+                  (0, 'Hutang'),
+                  (1, 'Piutang'),
+                  (2, 'Pajak PPN'),
+                ],
+                onChanged: (v) {
+                  if (v == 2) {
+                    bukaRute(context, 'ppn');
+                    return;
+                  }
+                  setState(() => _piutang = v == 1);
+                },
               ),
               gap14,
               ...(_piutang ? _isiPiutang(context, umur, totalPiutang) : _isiHutang(context, hutangTampil, totalHutang, hari)),
@@ -1017,142 +1142,119 @@ class _HutangPiutangScreenState extends State<HutangPiutangScreen> {
       );
 
   List<Widget> _isiHutang(BuildContext context, List<HutangPiutangEntity> hutang, double total, String hari) {
-    final lewat = hutang.where((h) => (h.jatuhTempo ?? '').isNotEmpty && normalTanggal(h.jatuhTempo!).compareTo(hari) < 0).toList();
+    final lewat = hutang.where((h) => h.status == 'Belum Lunas' && (h.jatuhTempo ?? '').isNotEmpty && normalTanggal(h.jatuhTempo!).compareTo(hari) < 0).toList();
     final minggu = isoTgl(DateTime.now().add(const Duration(days: 7)));
-    final segera = hutang.where((h) => (h.jatuhTempo ?? '').isNotEmpty && normalTanggal(h.jatuhTempo!).compareTo(minggu) <= 0).fold(0.0, (a, h) => a + h.nominal);
+    final segera = hutang.where((h) => h.status == 'Belum Lunas' && (h.jatuhTempo ?? '').isNotEmpty && normalTanggal(h.jatuhTempo!).compareTo(hari) >= 0 && normalTanggal(h.jatuhTempo!).compareTo(minggu) <= 0).toList();
+    final bLewat = lewat.fold(0.0, (a, h) => a + h.nominal);
+    final bSegera = segera.fold(0.0, (a, h) => a + h.nominal);
+    final bLancar = (total - bLewat - bSegera).clamp(0.0, double.infinity);
     final jenis = ['Semua', ...{for (final h in hutang) _jenisHutang(h)}];
     final list = hutang.where((h) => _jenis == 'Semua' || _jenisHutang(h) == _jenis).toList();
     final grup = <String, List<HutangPiutangEntity>>{};
     for (final h in list) {
       grup.putIfAbsent(_jenisHutang(h), () => []).add(h);
     }
+    final pctLancar = total <= 0 ? 100 : ((bLancar / total) * 100).round().clamp(0, 100);
     return [
-      GkCard(
-        leafL: true,
-        tone: Tone.red,
-        padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Total hutang', style: TextStyle(color: GK.onRed, fontWeight: FontWeight.w600)),
-          Text(rp(total), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (lewat.isNotEmpty) Pill('${lewat.length} lewat tempo', soft: Soft.white, icon: Icons.error_rounded),
-            Text('${rpRingkas(segera)} jatuh tempo ≤ 7 hari', style: TextStyle(color: GK.onRed, fontSize: 12)),
-          ]),
-        ]),
+      // Stitch 18: Dua filter pill dropdown Status & Jenis
+      Row(
+        children: [
+          Expanded(
+            child: StitchFilterDropdownPill(
+              label: 'Status: ${_statusFilter == 'Semua' ? 'Semua' : _statusFilter}',
+              onTap: () async {
+                final picked = await pilihDariDaftar(context, 'Filter Status Hutang', const [
+                  ('Semua', 'Semua status'),
+                  ('Belum Lunas', 'Belum Lunas'),
+                  ('Lunas', 'Lunas'),
+                ]);
+                if (picked != null && mounted) setState(() => _statusFilter = picked);
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: StitchFilterDropdownPill(
+              label: 'Jenis: $_jenis',
+              onTap: () async {
+                final picked = await pilihDariDaftar(context, 'Filter Jenis Hutang', [
+                  for (final j in jenis) (j, j == 'Semua' ? 'Semua jenis' : j),
+                ]);
+                if (picked != null && mounted) setState(() => _jenis = picked);
+              },
+            ),
+          ),
+        ],
       ),
-      gap14,
-      FilterChips<String>(
-        items: const [('Semua', 'Semua status', null), ('Belum Lunas', 'Belum Lunas', null), ('Lunas', 'Lunas', null)],
-        value: _statusFilter,
-        onChanged: (v) => setState(() => _statusFilter = v),
+      const SizedBox(height: 12),
+      // Stitch 18: White Aging Donut Card
+      _StitchAgingDonutCard(
+        total: total,
+        totalLabel: 'Total Sisa',
+        b1Label: 'Belum JT (Lancar)',
+        b1Value: bLancar,
+        b2Label: 'Segera (<=7 Hari)',
+        b2Value: bSegera,
+        b3Label: 'Lewat Jatuh Tempo',
+        b3Value: bLewat,
+        summaryLabel: 'Rasio Hutang Lancar',
+        summaryBadge: '$pctLancar% Lancar',
       ),
       gap10,
-      FilterChips<String>(items: [for (final j in jenis) (j, j, j == 'Semua' ? null : hutang.where((h) => _jenisHutang(h) == j).length)], value: _jenis, onChanged: (v) => setState(() => _jenis = v)),
       if (list.isEmpty) const EmptyState(icon: Icons.check_circle_outline_rounded, title: 'Tidak ada hutang', message: 'Semua hutang sudah lunas.'),
       for (final e in grup.entries) ...[
         SectionHeader(e.key, trailing: Text(rpRingkas(e.value.fold(0.0, (a, h) => a + h.nominal)), style: tSmall)),
-        GkList(children: [
-          for (final h in e.value)
-            Builder(builder: (context) {
-              final telat = (h.jatuhTempo ?? '').isNotEmpty && normalTanggal(h.jatuhTempo!).compareTo(hari) < 0;
-              final menunggu = h.statusFaktur == 'MENUNGGU';
-              final po = h.poId == null ? null : gk.db.store.purchaseOrders[h.poId];
-              return GkTile(
-                leading: IconBox(telat ? Icons.error_rounded : (menunggu ? Icons.pending_outlined : Icons.receipt_outlined), soft: telat ? Soft.red : (menunggu ? Soft.gray : Soft.amber)),
-                title: h.pihak,
-                sub: [
-                  if (telat) 'Lewat ${DateTime.now().difference(parseTgl(normalTanggal(h.jatuhTempo!))!).inDays} hari',
-                  if (!telat && (h.jatuhTempo ?? '').isNotEmpty) 'Jatuh tempo ${tglDari(normalTanggal(h.jatuhTempo!))}',
-                  if (menunggu) 'Menunggu Faktur',
-                  if (po != null) po.nomorPO else if (h.keterangan.isNotEmpty) h.keterangan,
-                ].join(' · '),
-                onTap: () => _detailHutangSheet(context, h),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-                      padding: EdgeInsets.zero,
-                      icon: Icon(Icons.print_outlined, size: 20, color: GK.muted),
-                      tooltip: 'Cetak / Bagikan Faktur Hutang',
-                      onPressed: () => _cetakFakturHutangSheet(context, h),
-                    ),
-                    const SizedBox(width: 4),
-                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text(rp(h.nominal), style: tB),
-                      GkButton('Bayar', kind: BtnKind.tonal, small: true, onTap: () => bayarHutangSheet(context, h)),
-                    ]),
-                  ],
-                ),
-              );
-            }),
-        ]),
+        for (final h in e.value) ...[
+          _StitchHutangTicketCard(
+            h: h,
+            hari: hari,
+            onTap: () => _detailHutangSheet(context, h),
+            onCetak: () => _cetakFakturHutangSheet(context, h),
+            onBayar: () => bayarHutangSheet(context, h),
+          ),
+          gap10,
+        ],
       ],
     ];
   }
 
   List<Widget> _isiPiutang(BuildContext context, List<PiutangCustomer> umur, double total) {
-    final b1 = umur.fold(0.0, (a, p) => a + p.belumJatuhTempo), b2 = umur.fold(0.0, (a, p) => a + p.telat1sd30), b3 = umur.fold(0.0, (a, p) => a + p.telat31sd60 + p.telatLebih60);
+    final b1 = umur.fold(0.0, (a, p) => a + p.belumJatuhTempo);
+    final b2 = umur.fold(0.0, (a, p) => a + p.telat1sd30);
+    final b3 = umur.fold(0.0, (a, p) => a + p.telat31sd60 + p.telatLebih60);
     final list = umur.toList()..sort((a, b) => b.hariTerlamaTelat.compareTo(a.hariTerlamaTelat));
+    final pctLancar = total <= 0 ? 100 : ((b1 / total) * 100).round().clamp(0, 100);
     return [
-      GkCard(
-        leafL: true,
-        tone: Tone.amber,
-        padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Piutang customer', style: TextStyle(color: GK.amberSoft, fontWeight: FontWeight.w600)),
-          Text(rp(total), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
-          Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.fromLTRB(0, 14, 0, 12)),
-          Row(children: [
-            Expanded(child: _Dua(rpRingkas(b1), 'belum jatuh tempo', Colors.white)),
-            Expanded(child: _Dua(rpRingkas(b2), 'telat ≤ 30 hari', Colors.white)),
-            Expanded(child: _Dua(rpRingkas(b3), 'telat > 30 hari', Colors.white)),
-          ]),
-        ]),
+      _StitchAgingDonutCard(
+        total: total,
+        totalLabel: 'Total Sisa',
+        b1Label: '0-30 Hari (Lancar)',
+        b1Value: b1,
+        b2Label: '31-60 Hari (Perhatian)',
+        b2Value: b2,
+        b3Label: '>60 Hari (Jatuh Tempo)',
+        b3Value: b3,
+        summaryLabel: 'Piutang Dalam Tempo',
+        summaryBadge: 'Lancar: $pctLancar%',
       ),
-      const SectionHeader('Umur piutang'),
-      GkCard(child: StackedBar([(b1.round(), GK.ok), (b2.round(), GK.amberMid), (b3.round(), GK.redDeep)])),
-      SectionHeader('Per customer', trailing: Text('urut terlama', style: tSmall)),
+      SectionHeader('Per customer', trailing: Text('${list.length} pelanggan · urut terlama', style: tSmall)),
       if (list.isEmpty) const EmptyState(icon: Icons.check_circle_outline_rounded, title: 'Tidak ada piutang', message: 'Semua pesanan sudah lunas.'),
       for (final p in list) ...[
-        GkCard(
-          leaf: true,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Monogram(p.nama, tone: toneFor(p.nama), small: true),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p.nama, style: tB),
-                  Text(
-                    p.hariTerlamaTelat > 0 ? 'Telat ${p.hariTerlamaTelat} hari · ${p.tagihan.length} tagihan' : '${p.tagihan.length} tagihan · belum jatuh tempo',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: p.hariTerlamaTelat > 30 ? GK.redDeep : (p.hariTerlamaTelat > 0 ? GK.amber : GK.muted)),
-                  ),
-                ]),
-              ),
-              Text(rp(p.tagihan.fold(0.0, (a, t) => a + t.$3)), style: tB),
-            ]),
-            gap10,
-            Row(children: [
-              Expanded(
-                child: GkButton('Ingatkan', kind: BtnKind.outline, small: true, icon: Icons.chat_outlined, onTap: () {
-                  final rek = gk.rekening.utama;
-                  final teks = gk.repo.chat('ingat_piutang', {
-                    'nama': p.nama,
-                    'rincian': p.tagihan.map((t) => '- ${t.$1} (${tglDari(normalTanggal(t.$2))}): ${rp(t.$3)}').join('\n'),
-                    'total': rp(p.tagihan.fold(0.0, (a, t) => a + t.$3)),
-                    'rekening': (rek == null || rek.nomorRekening.trim().isEmpty)
-                        ? null
-                        : 'Transfer ke ${rek.nama} ${rek.nomorRekening}${rek.atasNama.trim().isNotEmpty ? ' a.n. ${rek.atasNama}' : ''}.',
-                  });
-                  launchUrl(Uri.parse('https://wa.me/${nomorWa(p.phone)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
-                }),
-              ),
-              const SizedBox(width: 8),
-              Expanded(child: GkButton('Detail', kind: BtnKind.tonal, small: true, onTap: () => bukaRute(context, 'customer:${p.customerId}'))),
-            ]),
-          ]),
+        _StitchPiutangTicketCard(
+          p: p,
+          onWa: () {
+            final rek = gk.rekening.utama;
+            final teks = gk.repo.chat('ingat_piutang', {
+              'nama': p.nama,
+              'rincian': p.tagihan.map((t) => '- ${t.$1} (${tglDari(normalTanggal(t.$2))}): ${rp(t.$3)}').join('\n'),
+              'total': rp(p.tagihan.fold(0.0, (a, t) => a + t.$3)),
+              'rekening': (rek == null || rek.nomorRekening.trim().isEmpty)
+                  ? null
+                  : 'Transfer ke ${rek.nama} ${rek.nomorRekening}${rek.atasNama.trim().isNotEmpty ? ' a.n. ${rek.atasNama}' : ''}.',
+            });
+            launchUrl(Uri.parse('https://wa.me/${nomorWa(p.phone)}?text=${Uri.encodeComponent(teks)}'), mode: LaunchMode.externalApplication);
+          },
+          onDetail: () => bukaRute(context, 'customer:${p.customerId}'),
         ),
         gap10,
       ],
@@ -1379,89 +1481,145 @@ Future<void> bayarHutangSheet(BuildContext context, HutangPiutangEntity h) {
 
 // ───────────────────────── Modal & dividen ─────────────────────────
 
-class ModalDividenScreen extends StatelessWidget {
+class ModalDividenScreen extends StatefulWidget {
   const ModalDividenScreen({super.key});
+
+  @override
+  State<ModalDividenScreen> createState() => _ModalDividenScreenState();
+}
+
+class _ModalDividenScreenState extends State<ModalDividenScreen> {
+  bool _setoran = true;
+  final _jumlah = TextEditingController();
+  final _ket = TextEditingController();
+  String _tanggal = Formatters.getCurrentDateStr();
+  PaymentMethod? _rek;
+
+  @override
+  void dispose() {
+    _jumlah.dispose();
+    _ket.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Live(builder: (context) {
         final tx = gk.db.store.cashflowTransactions.values.where((t) => KATEGORI_EKUITAS.contains(t.kategori) && _sah(t)).toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
         final setor = tx.where((t) => t.kategori == 'Setoran Modal').fold(0.0, (a, t) => a + t.nominal);
         final dividen = tx.where((t) => t.kategori != 'Setoran Modal').fold(0.0, (a, t) => a + t.nominal);
-        Future<void> catat(bool setoran) => _modalSheet(context, setoran);
+        final rekening = gk.rekening.all.where((m) => m.aktif).toList();
+        final rekAktif = _rek ?? gk.rekening.utama ?? (rekening.isEmpty ? null : rekening.first);
         return GkPage(
-          title: 'Modal & dividen',
-          under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [OwnerTag(), Text('Di luar laba rugi', style: tSmall)]),
+          title: 'Modal & Dividen Owner',
+          subtitle: 'Buku Ekuitas Pemegang Saham',
+          under: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [const OwnerTag(), Text('Di luar laba rugi', style: tSmall)]),
           back: true,
-          bottom: StickyBar(children: [
-            Row(children: [
-              Expanded(child: GkButton('Setoran', kind: BtnKind.outline, icon: Icons.add_rounded, onTap: () => catat(true))),
-              const SizedBox(width: 12),
-              Expanded(child: GkButton('Dividen', icon: Icons.remove_rounded, onTap: () => catat(false))),
-            ]),
-          ]),
           children: [
             IndoPackHeroCutoutCard(
-              title: 'Modal & Dividen Owner',
+              title: 'Saldo Laba & Ekuitas',
               heroValue: rp(setor - dividen),
               subtitle: 'Selisih bersih modal disetor & dividen (di luar laba rugi)',
-              trendLabel: '${tx.length} Transaksi',
+              trendLabel: 'Tahun Buku ${DateTime.now().year}',
               metrics: [
-                (label: 'Setoran', value: rpRingkas(setor)),
-                (label: 'Dividen', value: rpRingkas(dividen)),
-                (label: 'Transaksi', value: '${tx.length}'),
+                (label: 'Total Modal Disetor', value: rpRingkas(setor)),
+                (label: 'Total Dividen Ditarik', value: rpRingkas(dividen)),
+                (label: 'Mutasi', value: '${tx.length}'),
               ],
             ),
             gap14,
-            Two(
-              StatCard(icon: Icons.south_west_rounded, soft: Soft.ok, value: rpRingkas(setor), label: 'Total setoran modal'),
-              StatCard(icon: Icons.north_east_rounded, soft: Soft.red, value: rpRingkas(dividen), label: 'Dividen / pengembalian'),
+            // Stitch 55: Switch Setoran Modal | Tarik Dividen
+            StitchSegmentedPill<bool>(
+              value: _setoran,
+              items: const [
+                (true, 'Setoran Modal'),
+                (false, 'Tarik Dividen'),
+              ],
+              onChanged: (v) => setState(() => _setoran = v),
             ),
-            const SectionHeader('Riwayat'),
+            const SizedBox(height: 12),
+            // Stitch 55: Form kartu putih Rekening Bank, Nominal & Tanggal
+            GkCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Rekening Bank Tujuan / Sumber', style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w600, color: GK.muted)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final m in rekening)
+                        ChoiceTag(
+                          m.nama,
+                          selected: rekAktif?.id == m.id,
+                          onTap: () => setState(() => _rek = m),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Two(
+                    GkField(label: 'Nominal (Rp)', controller: _jumlah, prefix: 'Rp ', keyboard: TextInputType.number, white: true),
+                    GkField(
+                      key: ValueKey(_tanggal),
+                      label: 'Tanggal',
+                      initial: tglDari(_tanggal),
+                      readOnly: true,
+                      white: true,
+                      onTap: () async {
+                        final t = await pilihTanggal(context, _tanggal);
+                        if (t != null && mounted) setState(() => _tanggal = t);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  GkField(label: 'Keterangan (mis. Ekspansi Rotary / Bagi Hasil)', controller: _ket, white: true),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: StitchHeaderCtaPill(
+                      label: 'Simpan Transaksi Ekuitas',
+                      icon: Icons.check_rounded,
+                      onTap: () async {
+                        final n = parseAngka(_jumlah.text);
+                        if (n <= 0) {
+                          toast(context, 'Isi nominal terlebih dahulu.');
+                          return;
+                        }
+                        final now = DateTime.now().millisecondsSinceEpoch;
+                        final setoran = _setoran;
+                        final rek = rekAktif;
+                        final ok = await gk.act(context, (r) async {
+                          await r.recordManualCashflow(CashflowTransactionEntity(
+                            id: 'CSH-EQ-$now',
+                            tanggal: _tanggal,
+                            timestamp: now,
+                            nominal: n.toDouble(),
+                            kategori: setoran ? 'Setoran Modal' : 'Pengembalian Modal / Dividen',
+                            tipe: setoran ? 'MASUK' : 'KELUAR',
+                            metodePembayaran: (rek?.tunai ?? false) ? 'Kas Tunai' : 'Transfer Bank',
+                            sumberDana: rek?.nama,
+                            keterangan: _ket.text.trim().isEmpty ? (setoran ? 'Setoran modal' : 'Dividen') : _ket.text.trim(),
+                            createdAt: now,
+                          ));
+                          return true;
+                        }, done: 'Dicatat');
+                        if (ok == true && mounted) {
+                          _jumlah.clear();
+                          _ket.clear();
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SectionHeader('Riwayat Modal & Dividen', trailing: Text('${tx.length} Mutasi', style: tSmall)),
             if (tx.isEmpty) GkCard(child: Text('Belum ada setoran atau dividen.', style: tMuted)),
-            if (tx.isNotEmpty)
-              GkList(children: [for (final t in tx) _BarisKas(t)]),
+            if (tx.isNotEmpty) GkList(children: [for (final t in tx) _BarisKas(t)]),
           ],
         );
       });
-
-  static Future<void> _modalSheet(BuildContext context, bool setoran) {
-    final jumlah = TextEditingController(), ket = TextEditingController();
-    final rekening = gk.rekening.all.where((m) => m.aktif).toList();
-    PaymentMethod? rek = gk.rekening.utama ?? (rekening.isEmpty ? null : rekening.first);
-    return showGkSheet<void>(
-      context,
-      title: setoran ? 'Setoran modal' : 'Dividen / pengembalian modal',
-      builder: (context) => StatefulBuilder(builder: (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            GkField(label: 'Jumlah', controller: jumlah, prefix: 'Rp ', keyboard: TextInputType.number, autofocus: true),
-            gap10,
-            GkField(label: 'Keterangan (mis. nama pemilik, keperluan)', controller: ket),
-            gap10,
-            Wrap(spacing: 6, runSpacing: 6, children: [for (final m in rekening) ChoiceTag(m.nama, selected: rek?.id == m.id, onTap: () => set(() => rek = m))]),
-            const SizedBox(height: 16),
-            GkButton('Simpan', wide: true, onTap: () async {
-              final n = parseAngka(jumlah.text);
-              if (n <= 0) return;
-              final now = DateTime.now().millisecondsSinceEpoch;
-              final ok = await gk.act(context, (r) async {
-                await r.recordManualCashflow(CashflowTransactionEntity(
-                  id: 'CSH-EQ-$now',
-                  tanggal: Formatters.getCurrentDateStr(),
-                  timestamp: now,
-                  nominal: n.toDouble(),
-                  kategori: setoran ? 'Setoran Modal' : 'Pengembalian Modal / Dividen',
-                  tipe: setoran ? 'MASUK' : 'KELUAR',
-                  metodePembayaran: (rek?.tunai ?? false) ? 'Kas Tunai' : 'Transfer Bank',
-                  sumberDana: rek?.nama,
-                  keterangan: ket.text.trim().isEmpty ? (setoran ? 'Setoran modal' : 'Dividen') : ket.text.trim(),
-                  createdAt: now,
-                ));
-                return true;
-              }, done: 'Dicatat');
-              if (ok == true && context.mounted) Navigator.pop(context);
-            }),
-          ])),
-    );
-  }
 }
 
 // ───────────────────────── Rekonsiliasi bank ─────────────────────────
@@ -1645,16 +1803,12 @@ class _RekonsiliasiScreenState extends State<RekonsiliasiScreen> {
                 ])
               : null,
           children: [
-            IndoPackHeroCutoutCard(
-              title: 'Rekonsiliasi Bank',
-              heroValue: '${belum.length} Belum Catat',
-              subtitle: '${_rekening ?? 'Semua rekening'} · ${m.length} mutasi rekening koran',
-              trendLabel: cek.isNotEmpty ? '${cek.length} Perlu Cek' : '${sudah.length} Cocok',
-              metrics: [
-                (label: 'Belum Catat', value: '${belum.length}'),
-                (label: 'Perlu Cek', value: '${cek.length}'),
-                (label: 'Cocok', value: '${sudah.length}'),
-              ],
+            // Stitch 71: White Bank Sync Summary Bento Card
+            _StitchBankSyncCard(
+              rekeningLabel: _rekening ?? (daftarRek.isEmpty ? 'Semua Rekening' : daftarRek.join(' / ')),
+              totalMutasi: m.length,
+              cocokCount: sudah.length,
+              tinjauCount: belum.length + cek.length,
             ),
             gap14,
             if (semua.isEmpty) ...[
@@ -1745,9 +1899,14 @@ class _KartuCatatMutasi extends StatelessWidget {
   final VoidCallback onUbah;
 
   @override
-  Widget build(BuildContext context) => GkCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget build(BuildContext context) {
+    final masuk = _mutasiMasuk(x);
+    final ket = _ketMutasi(x);
+    return GkCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(
+          children: [
             InkWell(
               borderRadius: BorderRadius.circular(8),
               onTap: () {
@@ -1755,33 +1914,50 @@ class _KartuCatatMutasi extends StatelessWidget {
                 onUbah();
               },
               child: Padding(
-                padding: const EdgeInsets.only(right: 10, top: 2),
+                padding: const EdgeInsets.only(right: 8),
                 child: Icon(isi.pilih ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, color: isi.pilih ? GK.red : GK.muted),
               ),
             ),
-            Expanded(child: _KepalaMutasi(x)),
-          ]),
-          if (isi.pilih) ...[
-            gap10,
-            Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              ChoiceTag(isi.kategori ?? 'Pilih kategori', selected: isi.kategori != null, icon: Icons.sell_outlined, onTap: () async {
-                final k = await pilihKategoriKas(context, _mutasiMasuk(x), isi.kategori);
-                if (k != null) {
-                  isi.kategori = k;
-                  onUbah();
-                }
-              }),
-              if (isi.kategori != null && gk.repo.saranKategoriMutasi(x) == isi.kategori) Text('saran', style: tSmall),
-              if (isi.kategori != null && gk.repo.aturanUntukMutasi(x) == null)
-                GkButton('Jadikan aturan', kind: BtnKind.text, small: true, onTap: () {
-                  ubahAturanSheet(context, kataAwal: IndopackRepository.kataKunciMutasi(x.keterangan), masukAwal: _mutasiMasuk(x), kategoriAwal: isi.kategori);
-                }),
-            ]),
-            gap10,
-            GkField(label: 'Keterangan', controller: isi.ket, white: true),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(999)),
+              child: const Text('Perlu Tautan Manual', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF92400E))),
+            ),
+            const Spacer(),
+            Text('${tglDari(normalTanggal(x.tanggal))}${x.rekening == null ? '' : ' · ${x.rekening}'}', style: tSmall),
           ],
-        ]),
-      );
+        ),
+        const SizedBox(height: 10),
+        _StitchReconcileSideCard(
+          koranTitle: ket.isEmpty ? '(tanpa keterangan)' : ket,
+          koranAmount: '${masuk ? '+' : '−'}${rp(x.nominal)}',
+          koranMasuk: masuk,
+          ledgerTitle: isi.kategori != null ? 'Kategori: ${isi.kategori}' : 'Belum ada di Buku Kas',
+          ledgerSub: isi.pilih ? 'Siap dicatat massal ke Buku Kas' : 'Lewati pencatatan',
+          matched: false,
+        ),
+        if (isi.pilih) ...[
+          gap10,
+          Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            ChoiceTag(isi.kategori ?? 'Pilih kategori', selected: isi.kategori != null, icon: Icons.sell_outlined, onTap: () async {
+              final k = await pilihKategoriKas(context, _mutasiMasuk(x), isi.kategori);
+              if (k != null) {
+                isi.kategori = k;
+                onUbah();
+              }
+            }),
+            if (isi.kategori != null && gk.repo.saranKategoriMutasi(x) == isi.kategori) Text('saran', style: tSmall),
+            if (isi.kategori != null && gk.repo.aturanUntukMutasi(x) == null)
+              GkButton('Jadikan aturan', kind: BtnKind.text, small: true, onTap: () {
+                ubahAturanSheet(context, kataAwal: IndopackRepository.kataKunciMutasi(x.keterangan), masukAwal: _mutasiMasuk(x), kategoriAwal: isi.kategori);
+              }),
+          ]),
+          gap10,
+          GkField(label: 'Keterangan', controller: isi.ket, white: true),
+        ],
+      ]),
+    );
+  }
 }
 
 /// Nominal sama dengan sisa tagihan / hutang: dicatat dari pelunasan supaya piutang/hutang ikut tertutup.
@@ -1796,9 +1972,41 @@ class _KartuSaranMutasi extends StatelessWidget {
     final h = inv == null ? gk.repo.saranHutangMutasi(x) : null;
     final calonKas = (inv == null && h == null) ? gk.repo.calonPasanganKas(x) : const <CashflowTransactionEntity>[];
     final pas = inv != null && (inv.remainingAmount - x.nominal).abs() < 1;
+    final masuk = _mutasiMasuk(x);
+    final ket = _ketMutasi(x);
+    final ledgerTitle = inv != null
+        ? '${inv.nomorInvoice} · ${namaCustomer(inv.customerId)}'
+        : h != null
+            ? 'Hutang ${h.pihak}'
+            : '${calonKas.length} kandidat transaksi kas';
+    final ledgerSub = inv != null
+        ? '${pas ? 'Cocok sisa tagihan' : 'Sebagian'} · Sisa ${rp(inv.remainingAmount)}'
+        : h != null
+            ? 'Sisa hutang ${rp(h.nominal)}'
+            : 'Tanggal & nominal sama';
     return GkCard(
+      padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _KepalaMutasi(x),
+        Row(
+          children: [
+            Text('Nominal & Tanggal Sama', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.muted)),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(999)),
+              child: const Text('Saran Cocok', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF065F46))),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _StitchReconcileSideCard(
+          koranTitle: ket.isEmpty ? '(tanpa keterangan)' : ket,
+          koranAmount: '${masuk ? '+' : '−'}${rp(x.nominal)}',
+          koranMasuk: masuk,
+          ledgerTitle: ledgerTitle,
+          ledgerSub: ledgerSub,
+          matched: true,
+        ),
         gap10,
         if (inv != null)
           Text('${pas ? 'Sama dengan sisa tagihan' : 'Pembayaran sebagian untuk'} ${inv.nomorInvoice} · ${namaCustomer(inv.customerId)} (sisa ${rp(inv.remainingAmount)}). '
@@ -2238,6 +2446,734 @@ class _TagihanLainScreenState extends State<TagihanLainScreen> {
           },
         ),
       ]),
+    );
+  }
+}
+
+// ───────────────────────── Widget Bantu Stitch (Uang) ─────────────────────────
+
+class _CashflowQuickPill extends StatelessWidget {
+  const _CashflowQuickPill({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: GK.line),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: iconColor),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.ink),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StitchAgingDonutCard extends StatelessWidget {
+  const _StitchAgingDonutCard({
+    required this.total,
+    required this.totalLabel,
+    required this.b1Label,
+    required this.b1Value,
+    required this.b2Label,
+    required this.b2Value,
+    required this.b3Label,
+    required this.b3Value,
+    required this.summaryLabel,
+    required this.summaryBadge,
+  });
+
+  final double total;
+  final String totalLabel;
+  final String b1Label;
+  final double b1Value;
+  final String b2Label;
+  final double b2Value;
+  final String b3Label;
+  final double b3Value;
+  final String summaryLabel;
+  final String summaryBadge;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 14, offset: Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 96,
+                height: 96,
+                child: CustomPaint(
+                  painter: _StitchAgingDonutPainter(
+                    b1: b1Value,
+                    b2: b2Value,
+                    b3: b3Value,
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(totalLabel, style: TextStyle(fontFamily: GK.font, fontSize: 9.5, fontWeight: FontWeight.w600, color: GK.muted)),
+                        Text(
+                          rpRingkas(total),
+                          style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w800, color: GK.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  children: [
+                    _AgingLegendRow(color: const Color(0xFF15803D), label: b1Label, value: rpRingkas(b1Value)),
+                    const SizedBox(height: 8),
+                    _AgingLegendRow(color: const Color(0xFFD97706), label: b2Label, value: rpRingkas(b2Value)),
+                    const SizedBox(height: 8),
+                    _AgingLegendRow(color: GK.red, label: b3Label, value: rpRingkas(b3Value)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(height: 1, color: GK.line),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(summaryLabel, style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w700, color: GK.ink)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(999)),
+                child: Text(summaryBadge, style: const TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF065F46))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          StackedBar([
+            (b1Value.round(), const Color(0xFF15803D)),
+            (b2Value.round(), const Color(0xFFD97706)),
+            (b3Value.round(), GK.red),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+class _AgingLegendRow extends StatelessWidget {
+  const _AgingLegendRow({required this.color, required this.label, required this.value});
+  final Color color;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(label, style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted), overflow: TextOverflow.ellipsis),
+          ),
+          Text(value, style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w800, color: GK.ink, fontFeatures: const [FontFeature.tabularFigures()])),
+        ],
+      );
+}
+
+class _StitchAgingDonutPainter extends CustomPainter {
+  _StitchAgingDonutPainter({required this.b1, required this.b2, required this.b3});
+  final double b1, b2, b3;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 - 7;
+    const stroke = 11.0;
+    final bg = Paint()
+      ..color = const Color(0xFFF1F5F9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    canvas.drawCircle(center, radius, bg);
+
+    final total = b1 + b2 + b3;
+    if (total <= 0) return;
+
+    var start = -math.pi / 2;
+    void drawSeg(double val, Color c) {
+      if (val <= 0) return;
+      final sweep = (val / total) * math.pi * 2;
+      final paint = Paint()
+        ..color = c
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.butt
+        ..strokeWidth = stroke;
+      canvas.drawArc(Rect.fromCircle(center: center, radius: radius), start, sweep, false, paint);
+      start += sweep;
+    }
+
+    drawSeg(b1, const Color(0xFF15803D));
+    drawSeg(b2, const Color(0xFFD97706));
+    drawSeg(b3, GK.red);
+  }
+
+  @override
+  bool shouldRepaint(covariant _StitchAgingDonutPainter old) => old.b1 != b1 || old.b2 != b2 || old.b3 != b3;
+}
+
+class _StitchHutangTicketCard extends StatelessWidget {
+  const _StitchHutangTicketCard({
+    required this.h,
+    required this.hari,
+    required this.onTap,
+    required this.onCetak,
+    required this.onBayar,
+  });
+
+  final HutangPiutangEntity h;
+  final String hari;
+  final VoidCallback onTap;
+  final VoidCallback onCetak;
+  final VoidCallback onBayar;
+
+  @override
+  Widget build(BuildContext context) {
+    final lunas = h.status != 'Belum Lunas';
+    final jt = (h.jatuhTempo ?? '').isNotEmpty ? normalTanggal(h.jatuhTempo!) : '';
+    final telat = !lunas && jt.isNotEmpty && jt.compareTo(hari) < 0;
+    final segera = !lunas && !telat && jt.isNotEmpty && (parseTgl(jt)?.difference(DateTime.now()).inDays ?? 99) <= 7;
+    final menunggu = h.statusFaktur == 'MENUNGGU';
+    final po = h.poId == null ? null : gk.db.store.purchaseOrders[h.poId];
+
+    final Color bgBand;
+    final Color chipBg;
+    final Color chipFg;
+    final String badgeText;
+    if (lunas) {
+      bgBand = const Color(0xFFE6F7EE);
+      chipBg = Colors.white;
+      chipFg = const Color(0xFF15803D);
+      badgeText = 'Lunas';
+    } else if (telat) {
+      final d = parseTgl(jt);
+      final days = d == null ? 0 : DateTime.now().difference(d).inDays.abs();
+      bgBand = const Color(0xFFFCE8EB);
+      chipBg = Colors.white;
+      chipFg = GK.redDeep;
+      badgeText = 'Lewat $days Hari';
+    } else if (menunggu) {
+      bgBand = const Color(0xFFFEF3C7);
+      chipBg = Colors.white;
+      chipFg = const Color(0xFFB45309);
+      badgeText = 'Menunggu Faktur';
+    } else if (segera) {
+      bgBand = const Color(0xFFFEF3C7);
+      chipBg = Colors.white;
+      chipFg = const Color(0xFFB45309);
+      badgeText = 'Segera JT';
+    } else {
+      bgBand = const Color(0xFFE6F7EE);
+      chipBg = Colors.white;
+      chipFg = const Color(0xFF15803D);
+      badgeText = 'Dalam Tempo';
+    }
+
+    final ref = (h.nomorFaktur ?? '').isNotEmpty
+        ? h.nomorFaktur!
+        : (po != null ? po.nomorPO : h.id);
+    final tempoText = jt.isNotEmpty ? 'Tempo ${tglDari(jt)}' : h.keterangan;
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: GK.line),
+            boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 12, offset: Offset(0, 3))],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              Container(
+                color: bgBand,
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                child: Row(
+                  children: [
+                    Monogram(h.pihak, tone: telat ? Tone.red : (lunas ? Tone.ok : Tone.amber), small: true),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$ref · $tempoText',
+                            style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            h.pihak,
+                            style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: GK.ink),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(color: chipBg, borderRadius: BorderRadius.circular(999)),
+                      child: Text(badgeText, style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: chipFg)),
+                    ),
+                  ],
+                ),
+              ),
+              const _TicketDashLine(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(lunas ? 'Nominal Lunas' : 'Sisa Hutang', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted)),
+                          Text(
+                            rp(h.nominal),
+                            style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w800, color: lunas ? GK.ok : GK.redDeep, fontFeatures: const [FontFeature.tabularFigures()]),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(Icons.print_outlined, size: 18, color: GK.muted),
+                      tooltip: 'Cetak / Bagikan Faktur Hutang',
+                      onPressed: onCetak,
+                    ),
+                    if (!lunas) ...[
+                      const SizedBox(width: 4),
+                      StitchHeaderCtaPill(label: 'Bayar', icon: Icons.payments_outlined, onTap: onBayar),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StitchPiutangTicketCard extends StatelessWidget {
+  const _StitchPiutangTicketCard({
+    required this.p,
+    required this.onWa,
+    required this.onDetail,
+  });
+
+  final PiutangCustomer p;
+  final VoidCallback onWa;
+  final VoidCallback onDetail;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = p.tagihan.fold(0.0, (a, t) => a + t.$3);
+    final telat = p.hariTerlamaTelat;
+    final Color bgBand;
+    final Color chipFg;
+    final String badgeText;
+    if (telat > 30) {
+      bgBand = const Color(0xFFFCE8EB);
+      chipFg = GK.redDeep;
+      badgeText = '>$telat Hari Lewat';
+    } else if (telat > 0) {
+      bgBand = const Color(0xFFFEF3C7);
+      chipFg = const Color(0xFFB45309);
+      badgeText = 'Telat $telat Hari';
+    } else {
+      bgBand = const Color(0xFFE6F7EE);
+      chipFg = const Color(0xFF15803D);
+      badgeText = '0-30 Hari';
+    }
+    final firstInv = p.tagihan.firstOrNull;
+    final subRef = firstInv == null
+        ? '${p.tagihan.length} tagihan'
+        : '${firstInv.$1} · ${p.tagihan.length} tagihan';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 12, offset: Offset(0, 3))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Container(
+            color: bgBand,
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+            child: Row(
+              children: [
+                Monogram(p.nama, tone: toneFor(p.nama), small: true),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(subRef, style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 2),
+                      Text(p.nama, style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w800, color: GK.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                  child: Text(badgeText, style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: chipFg)),
+                ),
+              ],
+            ),
+          ),
+          const _TicketDashLine(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Sisa Tagihan', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted)),
+                      Text(
+                        rp(total),
+                        style: TextStyle(fontFamily: GK.font, fontSize: 16, fontWeight: FontWeight.w800, color: GK.redDeep, fontFeatures: const [FontFeature.tabularFigures()]),
+                      ),
+                    ],
+                  ),
+                ),
+                StitchHeaderCtaPill(
+                  label: 'Kirim WA',
+                  icon: Icons.chat_outlined,
+                  color: const Color(0xFF065F46),
+                  onTap: onWa,
+                ),
+                const SizedBox(width: 6),
+                StitchHeaderCtaPill(label: 'Detail', icon: Icons.arrow_forward_rounded, onTap: onDetail),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TicketDashLine extends StatelessWidget {
+  const _TicketDashLine();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 14,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: LayoutBuilder(
+              builder: (_, c) {
+                const w = 5.0;
+                const gap = 4.0;
+                final count = (c.maxWidth / (w + gap)).floor();
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (var i = 0; i < count; i++) Container(width: w, height: 1, color: GK.line),
+                  ],
+                );
+              },
+            ),
+          ),
+          Positioned(
+            left: -7,
+            child: Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(color: const Color(0xFFF4F5F7), shape: BoxShape.circle, border: Border.all(color: GK.line)),
+            ),
+          ),
+          Positioned(
+            right: -7,
+            child: Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(color: const Color(0xFFF4F5F7), shape: BoxShape.circle, border: Border.all(color: GK.line)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StitchBankSyncCard extends StatelessWidget {
+  const _StitchBankSyncCard({
+    required this.rekeningLabel,
+    required this.totalMutasi,
+    required this.cocokCount,
+    required this.tinjauCount,
+  });
+
+  final String rekeningLabel;
+  final int totalMutasi;
+  final int cocokCount;
+  final int tinjauCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = totalMutasi == 0 ? 100 : ((cocokCount / totalMutasi) * 100).round().clamp(0, 100);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 14, offset: Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: const Color(0xFFE0F2FE), borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.account_balance_rounded, size: 20, color: Color(0xFF0369A1)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Mutasi $rekeningLabel', style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text('$totalMutasi mutasi rekening koran', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            decoration: BoxDecoration(color: const Color(0xFFF4F5F7), borderRadius: BorderRadius.circular(14)),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text('Total Mutasi', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted)),
+                      const SizedBox(height: 2),
+                      Text('$totalMutasi', style: TextStyle(fontFamily: GK.font, fontSize: 18, fontWeight: FontWeight.w800, color: GK.ink)),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text('Cocok Otomatis', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted)),
+                      const SizedBox(height: 2),
+                      Text('$cocokCount', style: const TextStyle(fontFamily: GK.font, fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF15803D))),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text('Perlu Ditinjau', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: GK.muted)),
+                      const SizedBox(height: 2),
+                      Text('$tinjauCount', style: TextStyle(fontFamily: GK.font, fontSize: 18, fontWeight: FontWeight.w800, color: GK.redDeep)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(12)),
+            child: Row(
+              children: [
+                const Icon(Icons.check_circle_outline_rounded, size: 16, color: Color(0xFF047857)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '$pct% mutasi cocok otomatis ($cocokCount dari $totalMutasi)',
+                    style: const TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF047857)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StitchReconcileSideCard extends StatelessWidget {
+  const _StitchReconcileSideCard({
+    required this.koranTitle,
+    required this.koranAmount,
+    required this.koranMasuk,
+    required this.ledgerTitle,
+    required this.ledgerSub,
+    required this.matched,
+  });
+
+  final String koranTitle;
+  final String koranAmount;
+  final bool koranMasuk;
+  final String ledgerTitle;
+  final String ledgerSub;
+  final bool matched;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: GK.line),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Rekening Koran', style: TextStyle(fontFamily: GK.font, fontSize: 10, fontWeight: FontWeight.w600, color: GK.muted)),
+                    const SizedBox(height: 2),
+                    Text(koranTitle, style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w800, color: GK.ink), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 4),
+                    Text(
+                      koranAmount,
+                      style: TextStyle(fontFamily: GK.font, fontSize: 12, fontWeight: FontWeight.w800, color: koranMasuk ? const Color(0xFF15803D) : GK.redDeep, fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                decoration: BoxDecoration(
+                  color: matched ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: matched ? const Color(0xFFBBF7D0) : GK.line),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('Ledger Internal', style: TextStyle(fontFamily: GK.font, fontSize: 10, fontWeight: FontWeight.w600, color: GK.muted)),
+                    const SizedBox(height: 2),
+                    Text(
+                      ledgerTitle,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        fontFamily: GK.font,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        fontStyle: matched ? FontStyle.normal : FontStyle.italic,
+                        color: matched ? GK.ink : GK.muted,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      ledgerSub,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: matched ? const Color(0xFF15803D) : GK.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: matched ? const Color(0xFF065F46) : GK.redDeep,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 2),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            matched ? 'VS' : '?',
+            style: const TextStyle(fontFamily: GK.font, fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -51,6 +51,75 @@ class LainnyaScreen extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
                         children: [
                           const KartuAkun(),
+                          if (!gk.isOperator) ...[
+                            const SizedBox(height: 12),
+                            // Stitch 16: Banner Crimson Asisten Administrasi AI
+                            Container(
+                              padding: const EdgeInsets.all(15),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [Color(0xFF9B0B24), Color(0xFF7F091D)],
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: const [BoxShadow(color: Color(0x28991B1B), blurRadius: 16, offset: Offset(0, 6))],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), shape: BoxShape.circle),
+                                        child: const Icon(Icons.auto_awesome_rounded, size: 18, color: Colors.white),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            const Text(
+                                              'Asisten Administrasi AI',
+                                              style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Tanya omzet, cek stok FIFO, atau draf tagihan otomatis',
+                                              style: TextStyle(fontFamily: GK.font, fontSize: 11.5, color: Colors.white.withValues(alpha: 0.85)),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: InkWell(
+                                      onTap: () => bukaRute(context, 'asisten_ai'),
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text('Buka Chat', style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF9B0B24))),
+                                            SizedBox(width: 5),
+                                            Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF9B0B24)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 16),
                           _SectionTitle('Penjualan & CRM'),
                           const SizedBox(height: 8),

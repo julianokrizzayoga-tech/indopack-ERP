@@ -18,7 +18,6 @@ import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
 import '../widgets/stitch_exact_components.dart';
-import '../widgets/indopack_bento_kit.dart';
 import 'galat_sinkron.dart';
 
 const _poinQc = ['Warna sesuai pesanan', 'Posisi & ukuran logo sesuai desain', 'Cetakan tidak luntur / belang', 'Jumlah sesuai target'];
@@ -957,20 +956,150 @@ class TugasSayaScreen extends StatelessWidget {
                       else
                         _KartuJalan(jalan, a),
                       if (jalan != null) ...[
-                        gap14,
-                        Two(
-                          GkButton('Isi alasan telat', kind: BtnKind.outline, icon: Icons.schedule_rounded, onTap: () => alasanTelatSheet(context, jalan.task)),
-                          GkButton('Selesai', icon: Icons.done_all_rounded, onTap: () => selesaiSheet(context, jalan.task)),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: GK.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: GK.line),
+                            boxShadow: const [BoxShadow(color: Color(0x0A18181B), blurRadius: 12, offset: Offset(0, 4))],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text('Input Hasil Sablon & QC', style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink)),
+                                  const Pill('Shift Aktif', soft: Soft.ok),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: GK.line)),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Jam Mulai', style: TextStyle(fontSize: 10.5, color: GK.muted)),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            jalan.task.mulaiTimestamp != null
+                                                ? _hhmm(DateTime.fromMillisecondsSinceEpoch(jalan.task.mulaiTimestamp!))
+                                                : '08:00',
+                                            style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700, color: GK.ink),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      decoration: BoxDecoration(color: GK.segBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: GK.line)),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Estimasi Target', style: TextStyle(fontSize: 10.5, color: GK.muted)),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            _jam(jalan.jam),
+                                            style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700, color: GK.ink),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              _StitchQcCounterRow(
+                                title: 'Cup Lolos QC',
+                                subtitle: 'Hasil cetak bersih siap kemas',
+                                valueText: '${angka(jalan.task.qtyJadi)} pcs',
+                                bg: StitchTokens.successContainer,
+                                border: const Color(0xFFBBF7D0),
+                                accent: StitchTokens.successDeep,
+                                onTap: () => bukaRute(context, 'tugas:${jalan.task.id}'),
+                              ),
+                              const SizedBox(height: 8),
+                              _StitchQcCounterRow(
+                                title: 'Cup Afkir / Reject',
+                                subtitle: 'Tinta bleber, miring, atau penyok',
+                                valueText: '${angka(jalan.task.qtyReject)} pcs',
+                                bg: StitchTokens.primaryContainer,
+                                border: const Color(0xFFFECACA),
+                                accent: StitchTokens.primary,
+                                onTap: () => bukaRute(context, 'tugas:${jalan.task.id}'),
+                              ),
+                              const SizedBox(height: 8),
+                              _StitchQcCounterRow(
+                                title: 'Sisa Target Sablon',
+                                subtitle: 'Belum disablon di meja mesin',
+                                valueText: '${angka(math.max(0, jalan.task.qtyTarget - jalan.task.qtyJadi))} pcs',
+                                bg: StitchTokens.infoContainer,
+                                border: const Color(0xFFBFDBFE),
+                                accent: StitchTokens.info,
+                                onTap: () => bukaRute(context, 'tugas:${jalan.task.id}'),
+                              ),
+                              const SizedBox(height: 10),
+                              GkCard(
+                                onTap: () => bukaRute(context, 'tugas:${jalan.task.id}'),
+                                child: Row(children: [
+                                  IconBox(Icons.checklist_rounded, soft: Soft.sky, size: 34, tint: true),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Checklist Pemeriksaan QC', style: tB), Text('Warna, posisi, cetakan, jumlah', style: tSmall)])),
+                                  Icon(Icons.chevron_right_rounded, color: GK.hint),
+                                ]),
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 12),
-                        GkCard(
-                          onTap: () => bukaRute(context, 'tugas:${jalan.task.id}'),
-                          child: Row(children: [
-                            IconBox(Icons.checklist_rounded, soft: Soft.sky, size: 36, tint: true),
-                            SizedBox(width: 12),
-                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('QC sablon', style: tB), Text('Warna, posisi, cetakan, jumlah', style: tSmall)])),
-                            Icon(Icons.chevron_right_rounded, color: GK.hint),
-                          ]),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: GK.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: GK.line),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text('Downtime Mesin & Kendala', style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700, color: GK.ink)),
+                                  const Pill('Catat Kendala', soft: Soft.amber),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: GkButton('Isi alasan telat', kind: BtnKind.outline, icon: Icons.schedule_rounded, onTap: () => alasanTelatSheet(context, jalan.task)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: StitchTokens.successDeep,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(double.infinity, 48),
+                            shape: const StadiumBorder(),
+                            textStyle: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
+                          onPressed: () => selesaiSheet(context, jalan.task),
+                          child: const Text('Simpan Laporan QC & Shift'),
                         ),
                       ],
                       SectionHeader('Berikutnya', trailing: Text('urut dari admin', style: tSmall)),
@@ -1006,6 +1135,65 @@ class TugasSayaScreen extends StatelessWidget {
           ),
         );
       });
+}
+
+class _StitchQcCounterRow extends StatelessWidget {
+  const _StitchQcCounterRow({
+    required this.title,
+    required this.subtitle,
+    required this.valueText,
+    required this.bg,
+    required this.border,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final String valueText;
+  final Color bg;
+  final Color border;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: border),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: accent)),
+                  const SizedBox(height: 1),
+                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: GK.muted)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(valueText, style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: accent)),
+            const SizedBox(width: 8),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+              child: const Icon(Icons.edit_rounded, size: 14, color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _KartuJalan extends StatelessWidget {
@@ -1802,6 +1990,21 @@ Future<void> tugasManualSheet(BuildContext context) {
 class SisaSablonScreen extends StatelessWidget {
   const SisaSablonScreen({super.key});
 
+  int _umurHariCustomer(String customerId, String kodeBarang) {
+    var newest = 0;
+    for (final ref in gk.db.taskInvoiceRefs) {
+      final inv = gk.db.store.invoices[ref.invoiceId];
+      if (inv == null || inv.customerId != customerId) continue;
+      final t = gk.db.store.productionTasks[ref.taskId];
+      if (t != null && t.kodeBarang == kodeBarang && t.status == 'Selesai') {
+        final ts = t.selesaiTimestamp ?? t.createdAt;
+        if (ts > newest) newest = ts;
+      }
+    }
+    if (newest <= 0) return 4;
+    return math.max(0, DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(newest)).inDays);
+  }
+
   @override
   Widget build(BuildContext context) => LiveFuture<List<(CustomerEntity, List<SisaSablon>)>>(
         load: () async => [
@@ -1810,53 +2013,266 @@ class SisaSablonScreen extends StatelessWidget {
         ],
         builder: (context, list) {
           final total = list.fold(0, (a, x) => a + x.$2.fold(0, (b, s) => b + s.qty));
-          return GkPage(
-            title: 'Sisa sablon',
-            subtitle: 'Cup lebih per customer · ${angka(total)} pcs',
-            back: true,
-            children: [
-              IndoPackHeroCutoutCard(
-                title: 'Sisa Sablon (Remnant)',
-                heroValue: '${angka(total)} pcs',
-                subtitle: '${list.length} customer memiliki cup lebih siap pakai ulang',
-                trendLabel: list.isEmpty ? 'Kosong' : '${list.length} Mitra',
-                metrics: [
-                  (label: 'Total Pcs', value: angka(total)),
-                  (label: 'Mitra', value: '${list.length}'),
-                  (label: 'Item', value: '${list.fold(0, (a, x) => a + x.$2.length)}'),
-                ],
-              ),
-              gap14,
-              const GkBanner(
-                icon: Icons.lightbulb_outline_rounded,
-                soft: Soft.sky,
-                text: 'Ditawarkan saat customer yang sama pesan barang yang sama — jam produksi berkurang.',
-              ),
-              gap14,
-              if (list.isEmpty)
-                const EmptyState(icon: Icons.layers_outlined, title: 'Belum ada sisa sablon', message: 'Cup lebih dari tugas yang selesai akan muncul di sini.')
-              else
-                for (final (c, sisa) in list) ...[
-                  GkCard(
-                    leaf: true,
-                    onTap: () => bukaRute(context, 'customer:${c.id}'),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Monogram(namaCustomer(c.id), tone: toneFor(namaCustomer(c.id)), small: true),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(namaCustomer(c.id), style: tB)),
-                        Text(angka(sisa.fold(0, (a, s) => a + s.qty)), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                      ]),
-                      Padding(padding: EdgeInsets.only(top: 12, bottom: 4), child: gkDivider),
-                      for (final s in sisa) KV(s.namaBarang, angka(s.qty)),
-                    ]),
+          final batchCount = list.fold(0, (a, x) => a + x.$2.length);
+          var qty0to7 = 0;
+          var qty8to30 = 0;
+          var qtyOver30 = 0;
+          for (final (c, sisa) in list) {
+            for (final s in sisa) {
+              final d = _umurHariCustomer(c.id, s.kodeBarang);
+              if (d <= 7) {
+                qty0to7 += s.qty;
+              } else if (d <= 30) {
+                qty8to30 += s.qty;
+              } else {
+                qtyOver30 += s.qty;
+              }
+            }
+          }
+
+          return Scaffold(
+            backgroundColor: GK.ground,
+            body: SafeArea(
+              child: Column(
+                children: [
+                  StitchSubPageHeader(
+                    title: 'Sisa Sablon & Remnant',
+                    subtitle: 'Stok Cup Sisa Layak Pakai · ${angka(total)} pcs',
+                    cta: StitchHeaderCtaPill(
+                      label: '+ Catat Sisa',
+                      onTap: () => bukaRute(context, 'barang_masuk'),
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [Color(0xFFFEF9EB), Color(0xFFFEF3C7)],
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text(
+                                    'Total Cup Sisa Layak Pakai',
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: StitchTokens.warningInk),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(color: const Color(0xFFFDE68A)),
+                                    ),
+                                    child: Text(
+                                      '$batchCount Batch Remnant',
+                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: StitchTokens.warningInk),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '${angka(total)} pcs',
+                                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: StitchTokens.warningInk),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _RemnantBucketBox(label: '0–7 Hari', value: '${angka(qty0to7)} pcs'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _RemnantBucketBox(label: '8–30 Hari', value: '${angka(qty8to30)} pcs'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _RemnantBucketBox(label: '>30 Hari', value: '${angka(qtyOver30)} pcs', highlightCrimson: true),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const GkBanner(
+                          icon: Icons.lightbulb_outline_rounded,
+                          soft: Soft.sky,
+                          text: 'Ditawarkan saat customer yang sama pesan barang yang sama — jam produksi berkurang.',
+                        ),
+                        const SizedBox(height: 14),
+                        if (list.isEmpty)
+                          const EmptyState(
+                            icon: Icons.layers_outlined,
+                            title: 'Belum ada sisa sablon',
+                            message: 'Cup lebih dari tugas yang selesai akan muncul di sini.',
+                          )
+                        else
+                          for (final (c, sisa) in list) ...[
+                            Builder(builder: (_) {
+                              final cTotal = sisa.fold(0, (a, s) => a + s.qty);
+                              final ageDays = _umurHariCustomer(c.id, sisa.first.kodeBarang);
+                              return Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: GK.surface,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: GK.line),
+                                  boxShadow: const [BoxShadow(color: Color(0x0A18181B), blurRadius: 10, offset: Offset(0, 3))],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: StitchTokens.surfaceSubtle,
+                                            borderRadius: BorderRadius.circular(14),
+                                            border: Border.all(color: GK.line),
+                                          ),
+                                          child: const Icon(Icons.local_cafe_outlined, size: 20, color: StitchTokens.obsidian),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                namaCustomer(c.id),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(fontFamily: GK.font, fontSize: 14.5, fontWeight: FontWeight.w700, color: GK.ink),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                sisa.map((e) => '${e.namaBarang} (${angka(e.qty)})').join(' · '),
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(fontSize: 11.5, color: GK.muted),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                children: [
+                                                  Pill('${sisa.length} SKU', soft: Soft.sky),
+                                                  Pill('Umur: $ageDays Hari', soft: ageDays > 7 ? Soft.amber : Soft.ok),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          '${angka(cTotal)} pcs',
+                                          style: TextStyle(fontFamily: GK.font, fontSize: 15, fontWeight: FontWeight.w800, color: GK.ink),
+                                        ),
+                                      ],
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                      child: Divider(height: 1, color: GK.line),
+                                    ),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: FilledButton(
+                                            style: FilledButton.styleFrom(
+                                              backgroundColor: StitchTokens.successDeep,
+                                              foregroundColor: Colors.white,
+                                              minimumSize: const Size(0, 38),
+                                              shape: const StadiumBorder(),
+                                              textStyle: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700),
+                                            ),
+                                            onPressed: () => bukaRute(context, 'invoice_untuk:${c.id}'),
+                                            child: const Text('Gunakan Ulang di WO', maxLines: 1, overflow: TextOverflow.ellipsis),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: OutlinedButton(
+                                            style: OutlinedButton.styleFrom(
+                                              backgroundColor: GK.surface,
+                                              foregroundColor: GK.red,
+                                              side: BorderSide(color: GK.red.withValues(alpha: 0.35)),
+                                              minimumSize: const Size(0, 38),
+                                              shape: const StadiumBorder(),
+                                              textStyle: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700),
+                                            ),
+                                            onPressed: () => bukaRute(context, 'customer:${c.id}'),
+                                            child: const Text('Detail Mitra', maxLines: 1, overflow: TextOverflow.ellipsis),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                            const SizedBox(height: 12),
+                          ],
+                      ],
+                    ),
+                  ),
                 ],
-            ],
+              ),
+            ),
           );
         },
       );
+}
+
+class _RemnantBucketBox extends StatelessWidget {
+  const _RemnantBucketBox({required this.label, required this.value, this.highlightCrimson = false});
+  final String label;
+  final String value;
+  final bool highlightCrimson;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+      ),
+      child: Column(
+        children: [
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: GK.muted)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontFamily: GK.font,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: highlightCrimson ? StitchTokens.primary : GK.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 

@@ -19,19 +19,58 @@ Future<void> aturanMutasiSheet(BuildContext context) => showGkSheet<void>(
           gap10,
           if (daftar.isEmpty) GkCard(child: Text('Belum ada aturan. Contoh: PLN → Listrik.', style: tMuted)),
           if (daftar.isNotEmpty)
-            GkList(children: [
-              for (final a in daftar)
-                GkTile(
-                  leading: IconBox(a.masuk ? Icons.south_west_rounded : Icons.north_east_rounded, soft: a.masuk ? Soft.ok : Soft.gray),
-                  title: a.kata,
-                  sub: '${a.masuk ? 'Uang masuk' : 'Uang keluar'} → ${a.kategori}${a.keterangan.isEmpty ? '' : ' · ${a.keterangan}'}',
-                  trailing: const Icon(Icons.chevron_right_rounded),
+            for (final a in daftar) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: GK.line),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
                   onTap: () async {
                     await ubahAturanSheet(ctx, lama: a);
                     set(() {});
                   },
+                  child: Padding(
+                    padding: const EdgeInsets.all(13),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: a.masuk ? const Color(0xFFD1FAE5) : const Color(0xFFDBEAFE),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                'Mengandung "${a.kata}"',
+                                style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w800, color: a.masuk ? const Color(0xFF065F46) : const Color(0xFF1E40AF)),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(Icons.arrow_forward_rounded, size: 14, color: GK.muted),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(a.kategori, style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w800, color: GK.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ),
+                            Icon(Icons.chevron_right_rounded, size: 18, color: GK.hint),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${a.masuk ? 'Uang masuk' : 'Uang keluar'}${a.keterangan.isEmpty ? '' : ' · ${a.keterangan}'}',
+                          style: tSmall,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-            ]),
+              ),
+            ],
           gap10,
           GkButton('Tambah aturan', icon: Icons.add_rounded, kind: BtnKind.outline, wide: true, onTap: () async {
             await ubahAturanSheet(ctx);

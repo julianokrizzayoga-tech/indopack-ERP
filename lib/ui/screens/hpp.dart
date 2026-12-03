@@ -1,5 +1,7 @@
 // HPP per customer & standar (HppCustomerScreen.kt): modal cup/tutup dari stok; di sini sablon, fee, ongkir, diskon,
 // bahan produksi, biaya tambahan, harga jual & target margin.
+import 'dart:math' as math;
+
 import '../../core/template_chat.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,7 +14,7 @@ import '../data.dart';
 import '../format.dart';
 import '../kit.dart';
 import '../widgets.dart';
-import '../widgets/indopack_bento_kit.dart';
+import '../widgets/stitch_exact_components.dart';
 import 'uang.dart' show nomorWa;
 
 const _standar = '';
@@ -48,6 +50,8 @@ class HppCustomerScreen extends StatefulWidget {
 
 class _HppCustomerScreenState extends State<HppCustomerScreen> {
   late String _pilihan = widget.customerId ?? _standar;
+  String? _previewKode;
+  int _marginPct = 30;
 
   String _namaPilihan() => _pilihan == _standar ? 'Standar (semua customer)' : namaCustomer(_pilihan);
 
@@ -61,33 +65,47 @@ class _HppCustomerScreenState extends State<HppCustomerScreen> {
         builder: (context, rincian) {
           final kode = rincian.keys.toList()..sort((a, b) => (gk.db.store.products[a]?.namaBarang ?? a).compareTo(gk.db.store.products[b]?.namaBarang ?? b));
           final adaResep = {for (final h in gk.db.store.hppCustomers.values) h.customerId};
+          final previewKode = (_previewKode != null && rincian.containsKey(_previewKode)) ? _previewKode! : (kode.isNotEmpty ? kode.first : null);
+          final preview = previewKode == null ? null : rincian[previewKode];
           return GkPage(
-            title: 'HPP per customer',
+            title: 'Kalkulator HPP & Harga Jual',
             subtitle: _namaPilihan(),
             back: true,
             bottom: StickyBar(children: [GkButton('Tambah barang', icon: Icons.add_rounded, wide: true, onTap: () => _tambah(context, kode))]),
             children: [
-              IndoPackHeroCutoutCard(
-                title: 'Kalkulator HPP & Margin',
-                heroValue: '${kode.length} Resep',
-                subtitle: _namaPilihan(),
-                trendLabel: _pilihan == _standar ? 'Resep Standar' : 'Resep Khusus',
-                metrics: [
-                  (label: 'SKU', value: '${kode.length}'),
-                  (label: 'Customer', value: '${adaResep.length}'),
-                  (label: 'Mode', value: _pilihan == _standar ? 'Standar' : 'Khusus'),
-                ],
-              ),
-              gap14,
               GkButton('Customer: ${_namaPilihan()}', kind: BtnKind.outline, icon: Icons.person_search_rounded, wide: true, onTap: () async {
                 final c = gk.db.store.customers.values.toList()..sort((a, b) => (adaResep.contains(b.id) ? 1 : 0).compareTo(adaResep.contains(a.id) ? 1 : 0));
                 final p = await pilihDariDaftar(context, 'Pilih customer', [
                   ('-', 'Standar (semua customer)'),
                   for (final x in c) (x.id, '${namaCustomer(x.id)}${adaResep.contains(x.id) ? '  · punya resep' : ''}'),
                 ]);
-                if (p != null) setState(() => _pilihan = p == '-' ? _standar : p);
+                if (p != null) {
+                  setState(() {
+                    _pilihan = p == '-' ? _standar : p;
+                    _previewKode = null;
+                  });
+                }
               }),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
+              if (preview != null && previewKode != null) ...[
+                _StitchHppSimulatorSection(
+                  kodeBarang: previewKode,
+                  namaBarang: gk.db.store.products[previewKode]?.namaBarang ?? previewKode,
+                  rincian: preview,
+                  marginPct: _marginPct,
+                  onPickSku: kode.length > 1
+                      ? () async {
+                          final picked = await pilihDariDaftar(context, 'Pilih Paket SKU', [
+                            for (final k in kode) (k, gk.db.store.products[k]?.namaBarang ?? k),
+                          ]);
+                          if (picked != null && mounted) setState(() => _previewKode = picked);
+                        }
+                      : null,
+                  onMarginChanged: (m) => setState(() => _marginPct = m),
+                  onEditResep: () => _edit(context, previewKode),
+                ),
+                const SizedBox(height: 10),
+              ],
               Note(_pilihan == _standar
                   ? 'Resep standar dipakai customer yang belum punya resep sendiri. Modal cup selalu dari harga beli di stok.'
                   : 'Resep khusus customer ini. Harga jual di sini otomatis jadi harga saat membuat invoice untuk customer ini.'),
@@ -404,4 +422,284 @@ class PenyesuaianHargaScreen extends StatelessWidget {
           );
         },
       );
+}
+
+class _StitchHppSimulatorSection extends StatelessWidget {
+  const _StitchHppSimulatorSection({
+    required this.kodeBarang,
+    required this.namaBarang,
+    required this.rincian,
+    required this.marginPct,
+    this.onPickSku,
+    required this.onMarginChanged,
+    required this.onEditResep,
+  });
+
+  final String kodeBarang;
+  final String namaBarang;
+  final RincianHpp rincian;
+  final int marginPct;
+  final VoidCallback? onPickSku;
+  final ValueChanged<int> onMarginChanged;
+  final VoidCallback onEditResep;
+
+  @override
+  Widget build(BuildContext context) {
+    final sablonBahan = rincian.modalSablon + rincian.bahan + rincian.bahanSablon + rincian.bahanKemas;
+    final lainnya = rincian.feeMarketing + rincian.ongkirKirim + rincian.biayaLain + rincian.diskon;
+    final total = rincian.total;
+    final pctUse = marginPct == 0 ? rincian.targetMargin.clamp(5, 85) : marginPct.toDouble();
+    final hargaRekom = total <= 0 ? 0.0 : (total / (1 - pctUse / 100) / 5).ceilToDouble() * 5;
+    final laba5k = (hargaRekom - total) * 5000;
+
+    return Column(
+      children: [
+        // Kartu 1: Paket SKU selector
+        GkCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: onPickSku,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: GK.line),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Paket SKU: $namaBarang',
+                          style: TextStyle(fontFamily: GK.font, fontSize: 12.5, fontWeight: FontWeight.w700, color: GK.ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (onPickSku != null) Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: GK.muted),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10)),
+                      child: Row(
+                        children: [
+                          Text('Kode:', style: TextStyle(fontFamily: GK.font, fontSize: 11, color: GK.muted)),
+                          const Spacer(),
+                          Text(kodeBarang, style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.ink)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10)),
+                      child: Row(
+                        children: [
+                          Text('Harga Jual:', style: TextStyle(fontFamily: GK.font, fontSize: 11, color: GK.muted)),
+                          const Spacer(),
+                          Text(rincian.hargaJual != null ? rp(rincian.hargaJual!) : '—', style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: GK.ink)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Kartu 2: Komposisi Modal HPP per Pcs Donut Chart
+        GkCard(
+          padding: const EdgeInsets.all(15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Komposisi Modal HPP per Pcs', style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: GK.ink)),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: const Color(0xFFE0F2FE), borderRadius: BorderRadius.circular(999)),
+                    child: Text('Total HPP: ${rp(total)}', style: const TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF0369A1))),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 88,
+                    height: 88,
+                    child: CustomPaint(
+                      painter: _HppDonutPainter(
+                        cup: rincian.modalCup,
+                        tutup: rincian.modalTutup,
+                        sablon: sablonBahan,
+                        lain: lainnya,
+                      ),
+                      child: Center(
+                        child: Text(
+                          rp(total),
+                          style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w800, color: GK.ink),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _hppBaris(const Color(0xFF9B0B24), 'Body Cup FIFO', rincian.modalCup, total),
+                        const SizedBox(height: 6),
+                        _hppBaris(const Color(0xFF2563EB), 'Tutup / Lid', rincian.modalTutup, total),
+                        const SizedBox(height: 6),
+                        _hppBaris(const Color(0xFF15803D), 'Sablon & Bahan', sablonBahan, total),
+                        const SizedBox(height: 6),
+                        _hppBaris(const Color(0xFFD97706), 'Ongkir, Fee & Lain', lainnya, total),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Kartu 3: Margin +20% / +30% / +35% + Rekomendasi Harga Jual
+        GkCard(
+          padding: const EdgeInsets.all(15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  for (final m in const [(20, '+20%'), (30, '+30%'), (35, '+35%'), (0, 'Target')]) ...[
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => onMarginChanged(m.$1),
+                        child: Container(
+                          margin: EdgeInsets.only(right: m.$1 == 0 ? 0 : 6),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: marginPct == m.$1 ? GK.redDeep : const Color(0xFFF4F5F7),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            m.$2,
+                            style: TextStyle(fontFamily: GK.font, fontSize: 11.5, fontWeight: FontWeight.w700, color: marginPct == m.$1 ? Colors.white : GK.ink),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Rekomendasi Harga Jual', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF065F46))),
+                          Text('${rp(hargaRekom)} / pcs', style: const TextStyle(fontFamily: GK.font, fontSize: 15.5, fontWeight: FontWeight.w800, color: Color(0xFF065F46))),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Text('Proyeksi Laba (5.000 pcs)', style: TextStyle(fontFamily: GK.font, fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF065F46))),
+                        Text('+${rp(laba5k)}', style: const TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF047857))),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: StitchHeaderCtaPill(
+                  label: 'Ubah & Terapkan Resep SKU',
+                  icon: Icons.tune_rounded,
+                  onTap: onEditResep,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _hppBaris(Color c, String label, double val, double total) {
+    final pct = total <= 0 ? 0 : ((val / total) * 100).round();
+    return Row(
+      children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+        const SizedBox(width: 6),
+        Expanded(child: Text(label, style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted), overflow: TextOverflow.ellipsis)),
+        Text('${rp(val)} · $pct%', style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: GK.ink)),
+      ],
+    );
+  }
+}
+
+class _HppDonutPainter extends CustomPainter {
+  _HppDonutPainter({required this.cup, required this.tutup, required this.sablon, required this.lain});
+  final double cup, tutup, sablon, lain;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 - 7;
+    const stroke = 10.0;
+    canvas.drawCircle(center, radius, Paint()..color = const Color(0xFFF1F5F9)..style = PaintingStyle.stroke..strokeWidth = stroke);
+    final total = cup + tutup + sablon + lain;
+    if (total <= 0) return;
+    var start = -math.pi / 2;
+    void drawSeg(double val, Color color) {
+      if (val <= 0) return;
+      final sweep = (val / total) * math.pi * 2;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        start,
+        sweep,
+        false,
+        Paint()..color = color..style = PaintingStyle.stroke..strokeCap = StrokeCap.butt..strokeWidth = stroke,
+      );
+      start += sweep;
+    }
+
+    drawSeg(cup, const Color(0xFF9B0B24));
+    drawSeg(tutup, const Color(0xFF2563EB));
+    drawSeg(sablon, const Color(0xFF15803D));
+    drawSeg(lain, const Color(0xFFD97706));
+  }
+
+  @override
+  bool shouldRepaint(covariant _HppDonutPainter old) => old.cup != cup || old.tutup != tutup || old.sablon != sablon || old.lain != lain;
 }
