@@ -422,6 +422,23 @@ class _BuatInvoiceScreenState extends State<BuatInvoiceScreen> {
               const SizedBox(height: 8),
             ],
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Estimasi Total Invoice', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: GK.muted)),
+                Text(
+                  rp(_total),
+                  style: TextStyle(
+                    fontFamily: GK.font,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: GK.red,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
               children: [
                 Expanded(
                   flex: 35,

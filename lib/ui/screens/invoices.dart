@@ -10,6 +10,7 @@ import '../format.dart';
 import '../kit.dart';
 import '../nav.dart';
 import '../widgets.dart';
+import 'order_detail.dart' show opsiPdfOrder;
 import 'order_sheets.dart';
 
 enum _Periode { semua, hari, minggu, bulan, bulanLalu }
@@ -75,6 +76,7 @@ class InvoicesScreen extends StatefulWidget {
 
 class _InvoicesScreenState extends State<InvoicesScreen> {
   final _f = _Filter();
+  final Map<String, bool> _expanded = {};
 
   List<InvoiceEntity> _saring(List<InvoiceEntity> semua, {bool pakaiTahap = true, bool pakaiTab = true}) {
     final r = _f.rentang;
@@ -408,7 +410,12 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                       : null,
                                 )
                               else
-                                for (final inv in list) ...[KartuInvoice(inv), const SizedBox(height: 14)],
+                                _StitchInvoiceListCard(
+                                  list: list,
+                                  tabLabel: _f.selesaiTab ? 'Selesai' : 'Aktif',
+                                  isOpen: (id, idx) => _expanded[id] ?? (idx == 0),
+                                  onToggle: (id, cur) => setState(() => _expanded[id] = !cur),
+                                ),
                             ],
                           ),
                         ),
@@ -1046,4 +1053,384 @@ class _DashedLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedLinePainter old) => old.color != color;
+}
+
+class _StitchInvoiceListCard extends StatelessWidget {
+  const _StitchInvoiceListCard({
+    required this.list,
+    required this.tabLabel,
+    required this.isOpen,
+    required this.onToggle,
+  });
+
+  final List<InvoiceEntity> list;
+  final String tabLabel;
+  final bool Function(String id, int index) isOpen;
+  final void Function(String id, bool current) onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: GK.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: GK.line),
+        boxShadow: const [BoxShadow(color: Color(0x0A18181B), offset: Offset(0, 6), blurRadius: 16)],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Daftar Invoice $tabLabel (${list.length})',
+                    style: TextStyle(fontFamily: GK.font, fontSize: 13.5, fontWeight: FontWeight.w700, color: GK.ink),
+                  ),
+                ),
+                Text(
+                  'Ketuk baris untuk aksi cepat',
+                  style: TextStyle(fontSize: 11, color: GK.muted),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: GK.line),
+          for (var i = 0; i < list.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: GK.line),
+            _StitchInvoiceRow(
+              inv: list[i],
+              expanded: isOpen(list[i].id, i),
+              onToggle: () => onToggle(list[i].id, isOpen(list[i].id, i)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StitchInvoiceRow extends StatelessWidget {
+  const _StitchInvoiceRow({
+    required this.inv,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final InvoiceEntity inv;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tahapInvoice(inv);
+    final nama = namaCustomer(inv.customerId);
+    final items = itemsOf(inv.id);
+    final totalPcs = items.fold<int>(0, (s, it) => s + it.qty);
+    final inisial = nama.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
+    final bayar = terbayar(inv);
+    final deadline = parseTgl(normalTanggal(inv.deadlineTanggal ?? ''));
+    final dpInfo = bayar > 0
+        ? 'DP ${(bayar / (inv.totalAkhir > 0 ? inv.totalAkhir : 1) * 100).round()}%'
+        : (inv.produksiTanpaDp ? 'Tanpa DP' : 'Belum DP');
+
+    final (amountText, amountColor) = switch (t) {
+      Tahap.lunas => (rp(inv.totalAkhir), GK.okDeep),
+      Tahap.batal => (rp(inv.totalAkhir), GK.muted),
+      _ when inv.remainingAmount > 0.5 && bayar > 0 => ('Sisa ${rp(inv.remainingAmount)}', GK.red),
+      _ => (rp(inv.totalAkhir), GK.ink),
+    };
+
+    final warnaTinta = <Color>[];
+    for (final it in items) {
+      for (final w in [it.warnaSablon, it.warnaSablon2]) {
+        final s = (w ?? '').trim().toLowerCase();
+        if (s.isEmpty || s == '-') continue;
+        final c = s.contains('merah') || s.contains('red') || s.contains('crimson')
+            ? GK.red
+            : s.contains('hijau') || s.contains('green')
+                ? GK.ok
+                : s.contains('biru') || s.contains('blue')
+                    ? GK.blue
+                    : s.contains('kuning') || s.contains('emas') || s.contains('gold') || s.contains('amber')
+                        ? GK.amberMid
+                        : GK.ink;
+        if (!warnaTinta.contains(c)) warnaTinta.add(c);
+        if (warnaTinta.length >= 2) break;
+      }
+      if (warnaTinta.length >= 2) break;
+    }
+
+    return InkWell(
+      onTap: onToggle,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${inv.nomorInvoice} · ${angka(totalPcs)} pcs',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: GK.muted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: GK.muted,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: t.soft.bg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: t.soft.fg.withValues(alpha: 0.25)),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          inisial.isEmpty ? 'IP' : inisial,
+                          style: TextStyle(fontFamily: GK.font, fontSize: 13, fontWeight: FontWeight.w700, color: t.soft.fg),
+                        ),
+                      ),
+                      if (warnaTinta.isNotEmpty)
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var idx = 0; idx < warnaTinta.length; idx++)
+                                Transform.translate(
+                                  offset: Offset(idx * -3.0, 0),
+                                  child: Container(
+                                    width: 11,
+                                    height: 11,
+                                    decoration: BoxDecoration(
+                                      color: warnaTinta[idx],
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: GK.surface, width: 1.5),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => bukaRute(context, 'order:${inv.id}'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nama,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: GK.font, fontSize: 14, fontWeight: FontWeight.w700, color: GK.ink, height: 1.2),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          ringkasBarang(inv.id, angka),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, color: GK.muted, height: 1.3),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      amountText,
+                      style: TextStyle(
+                        fontFamily: GK.font,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: amountColor,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Pill(t.label, soft: t.soft),
+                  ],
+                ),
+              ],
+            ),
+            if (expanded) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: GK.segBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: GK.line),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Total ${rp(inv.totalAkhir)} · $dpInfo',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.muted),
+                          ),
+                        ),
+                        if (deadline != null)
+                          Text(
+                            'Tempo ${tglPendek(deadline)}',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: GK.ink),
+                          ),
+                      ],
+                    ),
+                    if (t != Tahap.batal && t != Tahap.draft) ...[
+                      const SizedBox(height: 10),
+                      _Stitch6NodeStepper(done: t.done, total: 6),
+                    ],
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _QuickActionChip(
+                            icon: Icons.chat_outlined,
+                            label: 'Kirim WA',
+                            bg: GK.okSoft,
+                            fg: GK.okDeep,
+                            border: GK.ok.withValues(alpha: 0.25),
+                            onTap: () async {
+                              final d = await gk.repo.getInvoiceWithDetails(inv.id);
+                              if (d != null && context.mounted) await kirimWaSheet(context, d);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _QuickActionChip(
+                            icon: Icons.picture_as_pdf_outlined,
+                            label: 'PDF',
+                            bg: GK.surface,
+                            fg: GK.ink,
+                            border: GK.line,
+                            onTap: () async {
+                              final d = await gk.repo.getInvoiceWithDetails(inv.id);
+                              if (d != null && context.mounted) opsiPdfOrder(context, d, gk.repo);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _QuickActionChip(
+                            icon: inv.remainingAmount > 0.5 && !gk.isOperator ? Icons.payments_outlined : Icons.open_in_new_rounded,
+                            label: inv.remainingAmount > 0.5 && !gk.isOperator ? 'Catat Bayar' : 'Detail',
+                            bg: GK.red,
+                            fg: Colors.white,
+                            border: GK.red,
+                            onTap: () async {
+                              if (inv.remainingAmount > 0.5 && !gk.isOperator) {
+                                final d = await gk.repo.getInvoiceWithDetails(inv.id);
+                                if (d != null && context.mounted) await catatBayarSheet(context, d);
+                              } else {
+                                bukaRute(context, 'order:${inv.id}');
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionChip extends StatelessWidget {
+  const _QuickActionChip({
+    required this.icon,
+    required this.label,
+    required this.bg,
+    required this.fg,
+    required this.border,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color bg;
+  final Color fg;
+  final Color border;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: border),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 14, color: fg),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: TextStyle(fontFamily: GK.font, fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

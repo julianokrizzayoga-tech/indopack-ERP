@@ -195,22 +195,26 @@ class OrderDetailScreen extends StatelessWidget {
                               child: IconButton(
                                 tooltip: 'Lihat jurnal',
                                 onPressed: () => bukaRute(context, 'jurnal:${inv.nomorInvoice}'),
+                                constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                                padding: EdgeInsets.zero,
                                 style: IconButton.styleFrom(
                                   backgroundColor: GK.segBg,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: GK.line)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: GK.line)),
                                 ),
-                                icon: Icon(Icons.menu_book_outlined, size: 19, color: GK.ink),
+                                icon: Icon(Icons.menu_book_outlined, size: 17, color: GK.ink),
                               ),
                             ),
                           const SizedBox(width: 6),
                           IconButton(
                             tooltip: 'PDF invoice',
-                            onPressed: () => _opsiPdf(context, x.d, gk.repo),
+                            onPressed: () => opsiPdfOrder(context, x.d, gk.repo),
+                            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                            padding: EdgeInsets.zero,
                             style: IconButton.styleFrom(
                               backgroundColor: GK.segBg,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: GK.line)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: GK.line)),
                             ),
-                            icon: Icon(Icons.picture_as_pdf_outlined, size: 19, color: GK.ink),
+                            icon: Icon(Icons.picture_as_pdf_outlined, size: 17, color: GK.ink),
                           ),
                           _Menu(x),
                         ],
@@ -303,31 +307,6 @@ class OrderDetailScreen extends StatelessWidget {
                                       ),
                                     ),
                                   ],
-                                ),
-                                const SizedBox(height: 10),
-                                Container(
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    gradient: Tone.red.gradient,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('Total Tagihan', style: TextStyle(fontSize: 11, color: GK.onRed)),
-                                      const SizedBox(height: 2),
-                                      FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        alignment: Alignment.centerLeft,
-                                        child: Text(rp(inv.totalAkhir), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-                                      ),
-                                      Container(height: 1, color: const Color(0x38FFFFFF), margin: const EdgeInsets.symmetric(vertical: 10)),
-                                      Row(children: [
-                                        Expanded(child: _Putih(rp(x.d.totalPaid), 'sudah dibayar')),
-                                        Expanded(child: _Putih(rp(sisa), 'sisa tagihan')),
-                                      ]),
-                                    ],
-                                  ),
                                 ),
                                 if (t != Tahap.batal) ...[
                                   const SizedBox(height: 12),
@@ -1113,17 +1092,6 @@ class _OrderDashedPainter extends CustomPainter {
   bool shouldRepaint(covariant _OrderDashedPainter oldDelegate) => oldDelegate.color != color;
 }
 
-class _Putih extends StatelessWidget {
-  const _Putih(this.v, this.l);
-  final String v, l;
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Colors.white))),
-        Text(l, style: TextStyle(color: GK.onRed, fontSize: 12)),
-      ]);
-}
-
 class _Laba extends StatelessWidget {
   const _Laba(this.l);
   final LabaPesanan l;
@@ -1304,7 +1272,7 @@ class _Menu extends StatelessWidget {
 
 }
 
-void _opsiPdf(BuildContext context, InvoiceWithDetails d, IndopackRepository r) {
+void opsiPdfOrder(BuildContext context, InvoiceWithDetails d, IndopackRepository r) {
   showGkSheet<void>(
     context,
     title: 'PDF ${d.invoice.nomorInvoice}',
